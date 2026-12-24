@@ -20,9 +20,9 @@ import type { ClaimRow, ClaimStanding, OfficeClaim } from './claims';
 
 /** Where a claim stands: its word, its colour and its icon. */
 const STANDINGS: Record<ClaimStanding, { key: MessageKey; tone: StateTone; icon: IconName }> = {
-  onPhone: { key: 'expenses.states.onPhone', tone: 'warning', icon: 'needsYou' },
+  onPhone: { key: 'expenses.unsent.onPhone', tone: 'warning', icon: 'needsYou' },
   draft: { key: 'expenses.states.draft', tone: 'warning', icon: 'needsYou' },
-  toSend: { key: 'expenses.states.toSend', tone: 'info', icon: 'waits' },
+  toSend: { key: 'expenses.unsent.toSend', tone: 'info', icon: 'waits' },
   submitted: { key: 'expenses.states.submitted', tone: 'info', icon: 'waits' },
   manager_approved: { key: 'expenses.states.manager_approved', tone: 'info', icon: 'waits' },
   approved: { key: 'expenses.states.approved', tone: 'success', icon: 'done' },

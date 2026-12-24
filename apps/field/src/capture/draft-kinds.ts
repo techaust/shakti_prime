@@ -51,7 +51,7 @@ export interface CheckInDraft {
   /** When the photo was taken, by the office's clock as the phone last measured it. */
   at: string;
   /** The same by the phone's own clock. */
-  phoneAt?: string;
+  deviceAt?: string;
   /** Where the person was, once the phone has found it. */
   position?: Position;
   /** The photo's local id. */

@@ -472,9 +472,11 @@
     "askRemovePlain": "It goes from the claim, and its receipt photo with it.",
     "removeYes": "Remove the spend",
     "removeNo": "Keep it",
-    "states": {
+    "unsent": {
       "onPhone": "On this phone only",
-      "toSend": "Waits to be sent",
+      "toSend": "Waits to be sent"
+    },
+    "states": {
       "draft": "Not sent yet",
       "submitted": "Waiting for approval",
       "manager_approved": "Approved by the manager",

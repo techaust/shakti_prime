@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field-2` on GitHub, from `main` once `vs-field` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
-| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | built and reported; the full security suite on the tree with `main` in it has one red test, which failed by chance (Report, For the lead 2) |
-| Next step | the review |
+| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026; the fix round by seat 13, Opus 5.6 at high, 24-12-2026 |
+| State | the review's 13 findings are mended and the checks are green (Report, the fix round) |
+| Next step | the re-check of the fixes |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -226,6 +226,69 @@ The other reads are in the early check.
 3. **A photo that lands while a sync runs.** The engine answers that it is busy, so the change that names the photo waits for the loop's next round, up to 5 minutes. Send now asks once more by itself; without it the wait stays. The loop is not this slice's to change.
 4. `FIELD_MIN_APP_VERSION` rises with the first release, as the early check says.
 5. The words "checks you in or out" of the selfie camera (`checkIn.whoSees`) could be split in two.
+
+**Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
+
+### 24-12-2026, seat 13: the fix round (lane 871)
+Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `vs-field-2` (Postgres 54333; the full suite on 54336). All 13 findings of the review are mended. Neither `main` nor `feat/vs-field` came in. No migration.
+
+**What was mended, and the test that failed on the code before it** (each new test was run on the old code, the app's files or the contract's and commands' of `e72429baa`, and failed there for the finding's own reason; `day-hands.test.tsx` is new and drives the real app)
+
+| # | The mend | Its test |
+|---|---|---|
+| 1 | Whether the office has a claim is read, as each change is kept, from what the phone has of it: the office's record, the outbox (what is sent included) and the draft. So it is changed, never made again. The page drops what it began with once anything of the claim is kept. A photo that ends after an alert goes into the claim as it is by then. When the sending stops half-way the draft knows that the claim itself was kept | `day-hands.test.tsx`: "is changed, not made again, when the pull after its first sending was lost" (a); "keeps a spend whose photo was being kept as an alert opened a job" (b, and c by the same path); "is one claim when its sending stopped half-way" (d) |
+| 2 | A command the office applied stays in the outbox as `sent` until a pull that began after it has ended, whatever the command. The pages read drafts, then the outbox, then the office's records, the order the work travels in, and keep the last reading until the next is whole | "stays on the page from the shutter to the office's own record, however long that takes": it looks at the page every millisecond. And the flaky test of `capture-screens.test.tsx`, whose waiting was not touched |
+| 3 | A draft with nothing unsaved in it gives way to the outbox's or the office's claim, and is dropped when the claims are next read. **The two side by side:** a change of a claim carries the spends the person began from. After the pull and before the push the engine compares them with the office's; where the website changed the claim since, the change is not sent but waits in Changes to check, both claims with their totals and spends, and one is chosen. Its sending for approval waits behind it | "shows what the website added, and the next change keeps it"; "changed here with no signal and on the website, is a choice of the two side by side" (mine, theirs) |
+| 4 | After each pull a change waiting for a choice takes the office's record as the phone has it now. A choice belongs to the value it was made over, and is asked afresh when that changes | `conflicts-screen.test.tsx`: "sets the choice beside what the phone knows of the office now, and asks afresh" |
+| 5 | A check-in's `at` is the engine's office time. The phone's own stands beside it as `deviceAt`. The page tells its day and hours by the office's clock | "is made at the office's time on a phone whose clock is … hours off" (48 and 2 behind, 3 ahead); on Postgres, `attendance-expenses.test.ts`: "keeps the phone's own time beside the office's, in the audit row alone" |
+| 6 | A job with no site is not offered, and is named with the reason; the first visit that has a site is the one chosen | "is not offered at a job with no site, which is named, and never becomes one at the office" |
+| 7 | A check-out from a job names that job and its site, from the check-in itself | "out of a job the office took away is out of that job, not of the office" |
+| 8 | A check-in the phone cannot keep as a command stays its draft, now with the place found, and goes at the next start or when the app comes back to the screen | "stays when the phone cannot keep the change, with its place, and goes when it can"; `check-in.test.ts`, whose old case said the opposite |
+| 9 | The label of a claim has a line of its own, under the day and the amount | `capture-screens.test.tsx`: "gives the day of a claim a line that no long label shares"; sheet 4 |
+| 10 | A day still to come is refused by the phone, with a sentence at the box, and by the office (`expense_day_to_come`), by India's day | "takes no day still to come, and says so"; `capture.test.ts`; on Postgres: "takes no spend of a day still to come, today in India being the last" |
+| 11 | A second press finds the claim on its way | `capture.test.ts`: "goes once, however often it is pressed in one instant" |
+| 12 | The list shows such a claim as the office has it, with the office's sum, and says that what is typed here is not in it. It opens on the two side by side: the spends the office lacks go into a new claim, or what was typed is taken off, after a question | "sent from the website while more is typed here, shows both, and … loses neither unseen" (both ways out) |
+| 13 | One comment is left | |
+
+**What changed outside the app, all small**
+- `CheckInRequest` takes an optional `deviceAt`. It was `phoneAt` until the full suite showed that the audit trail takes any key with "phone" in it for a phone number and hid the time; the redaction is as it was. It is kept in the audit row's input alone: no column, no migration, and the review mark and the rights are as they were. An app that sends none is taken as before (tested).
+- The check-in in the pull (`attendance_events`) has `siteId`, the id of the job's site and nothing about it. Without it a phone that has only the office's record cannot say which site a check-out is from. The collection is this slice's own and has not been released, so its code stays `ae1`.
+- `expense_day_to_come` in the two claim commands, with its sentence on the website and in the app. Three test files that claimed spends of 02-03-2031, or of today in a month of a past century, now use a day that has come.
+
+**For the lead**
+1. **6: a check-in at a job with no site cannot be recorded without a change of the database.** The contract, the check `attendance_events_place_check` and the policy `attendance_events_insert` all ask for the site. That is not small, so the visit is left out and named. If the office should take a job's id with no place, it is a slice on the server.
+2. **7: the office refuses the check-out of a person it has taken off the job.** `visitPlace()` and the same policy ask for an assignment. The app sends the true thing, and it comes back in Changes to check as "This site was not one of your visits". A job completed or put on hold, with the person still on it, is recorded. Taking a check-out on the strength of the person's own check-in there would be a change of rights; I did not make it.
+3. **1, on the server:** `finance.expense.claim.create` still answers "applied" to a second `create` with other lines. No path of this app sends one any more. The route `POST /expenses` already refuses it (`expense_claim_lines_differ`, `apps/web/src/field-capture/routes.ts`); the command could do the same.
+4. **3, on the server:** the comparison is made on the phone after its pull, so a change the website makes in the second or two before the push is still written over. Only the command can close that, by taking what the change began from.
+5. A person who sent a claim for approval and then keeps the office's version sends that one: the sentence over the choice says so.
+
+**Checks**
+
+**The commits the checks ran on.** `d501ebef2`: the mends and their tests. `db0294c58`: after it, the app's two words moved, one test typed, and this report. `e85555a67`: the check-in's `deviceAt`. `17600abe8`, the last: `apps/web/tests/field-day.test.ts` alone changed since `e85555a67`.
+
+| Check | Commit | Exit | Result |
+|---|---|---|---|
+| `capture-screens.test.tsx` by itself, ten times (`va-c1.log` to `va-c10.log`) | `d501ebef2` | 0, ten times | 24 passed each time |
+| The field app's whole suite, three times (`va-f1.log` to `va-f3.log`) | `d501ebef2` | 0, three times | 679 passed each time |
+| The same, twice more after the app's later changes | `e85555a67` | 0, 0 | 679 passed each time |
+| `pnpm typecheck`, all workspaces | `db0294c58`, `e85555a67` | 0, 0 | web again at `17600abe8`: 0 |
+| `pnpm lint`, the whole repository | `db0294c58` | 0 | `e85555a67` was committed while it ran, so the folders that changed were linted again there and at `17600abe8`: 0 each. None of these logs holds an out-of-memory line |
+| `pnpm format:check`, `pnpm copy-lint` | `17600abe8` | 0, 0 | |
+| Unit tests: contracts, domain | `d501ebef2` | 0, 0 | 383 and 4,423 passed |
+| Unit tests: web | `d501ebef2`, `e85555a67` | 1, 0 | first 1 failed: `expense-words.test.tsx`, red since this slice put the phone's own two words among the office's states. They have a place of their own now (`expenses.unsent`); the test is as it was. Then 2,789 passed, 1 skipped |
+| `check-doc-links.py` | `d501ebef2` | 1 | one line, not this slice's: `docs/runs/phase7/fu-label-files.md` names a branch in a way the check takes for a path, on `main` too |
+| `attendance-expenses`, `expense-approval` (domain), `field-day`, `attendance-expenses` (web), on 54333 | `e85555a67` | 0, 0 | 61 and 39 passed |
+| `field-day.test.ts`, five times, on 54333 | `17600abe8` | 0, five times | 23 passed each time |
+| **The full security suite**, on 54336, empty | `db0294c58` | 1 | db 3,898 passed; domain 3,304 passed, **1 failed**; web 914 passed, 3 skipped. The failure was a fault of this round: the audit trail hid `phoneAt`. Mended as `deviceAt` |
+| **The full security suite**, on 54336, empty again | `e85555a67` | 1 | db 3,898 passed; domain 3,305 passed; web 913 passed, **1 failed**, 3 skipped. The failure was the test's: it looked for "26.45" in the bare text, and a time read "13:23:26.456Z". The records are compared whole now; with a coordinate, the distance or the photo's id sent on purpose, the test fails |
+| The web suite alone (`--filter=web`), on 54336, empty again | `992ca2ac7` | 0 | 914 passed, 3 skipped. db and domain were not run a third time: only that web test changed since `e85555a67`. `17600abe8` takes one unused import out of it |
+
+I looked through the tests this slice added for the same shape, a short number sought in a bare text: there is no other.
+
+**Not run:** the app on a phone or an emulator; any Playwright journey (no web page changed); `pnpm build` and `js-budget` (of `apps/web` only one sentence of `en.json` and two suites changed); `db:docs` (no migration); `EXPLAIN` again (one more column of a row already read).
+
+**The sheets,** at commit `3c221c593` and out of the tree since, drawn as before, at 360 and 320 px and at 1, 1.3 and 2 times the text. I opened each: nothing is cut or off the screen, and nothing to press is under 44 px. One label was cut at 320 px and twice the text; it was mended and drawn again.
+[two claims side by side](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-01-two-claims-sizes.png), [dark and higher contrast](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-02-looks.png), [the choice in Changes to check](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-03-to-check-sizes.png), [my claims](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-04-my-claims-sizes.png), [a job with no site](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-05-job-with-no-site-sizes.png), [a day still to come](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-06-day-to-come-sizes.png), [taking mine off](https://github.com/techaust/shakti_prime/blob/3c221c5937eb097f68598cab35de36919a3ce902/docs/14-reviews/2026-12-vs-field-2/fix-07-take-mine-off-sizes.png).
 
 **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 

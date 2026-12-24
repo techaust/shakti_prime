@@ -1,10 +1,4 @@
-import {
-  newId,
-  STAFF_ROLE_KEYS,
-  SyncAttendanceEventRecord,
-  type StaffRoleKey,
-  type SyncChange,
-} from '@shakti/contracts';
+import { newId, STAFF_ROLE_KEYS, type StaffRoleKey, type SyncChange } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
@@ -94,7 +88,13 @@ async function person(
 }
 
 /** A check-in the office holds of the person at `at`, with a place and a selfie. */
-async function checkedIn(of: Person, at: number, entityId = E, projectId?: string) {
+async function checkedIn(
+  of: Person,
+  at: number,
+  entityId = E,
+  projectId?: string,
+  siteId = newId(),
+) {
   const id = newId();
   const selfie = newId();
   const when = new Date(at);
@@ -111,7 +111,7 @@ async function checkedIn(of: Person, at: number, entityId = E, projectId?: strin
         values (${id}, ${entityId}, ${of.staff[entityId] ?? ''},
                 ${projectId === undefined ? 'office_in' : 'site_in'}, ${when}, 26.4508, 74.6399, 12,
                 431, false, true, ${projectId ?? null},
-                ${projectId === undefined ? null : newId()}, ${selfie}, ${of.id})`;
+                ${projectId === undefined ? null : siteId}, ${selfie}, ${of.id})`;
     }),
   );
   return id;
@@ -182,30 +182,28 @@ describe("a person's own check-ins", () => {
     const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
     const at = today();
     const office = await checkedIn(engineer, at);
-    const site = await checkedIn(engineer, at + 1, E, job.id);
+    const siteId = newId();
+    const site = await checkedIn(engineer, at + 1, E, job.id, siteId);
     const changes = await engineer.phone.pull();
-    expect(recordOf(changes, office)).toEqual({
-      entityId: E,
-      type: 'office_in',
-      occurredAt: new Date(at).toISOString(),
-      attendanceSiteId: null,
-      projectId: null,
-      siteId: null,
+    // The two whole, so nothing else of a check-in can go with them. The site of that job is named
+    // by its id, which a check-out from there names too; never where it is.
+    const sent = (id: string, type: string, occurredAt: number, job: object) => ({
+      op: 'upsert',
+      collection: 'attendance_events',
+      id,
+      updatedAt: expect.stringMatching(/^[-0-9T:.]+Z$/) as string,
+      record: {
+        entityId: E,
+        type,
+        occurredAt: new Date(occurredAt).toISOString(),
+        attendanceSiteId: null,
+        ...job,
+      },
     });
-    const record = recordOf(changes, site);
-    // The site of that job by its id, which a check-out from there names; never where it is.
-    expect(record).toMatchObject({
-      type: 'site_in',
-      projectId: job.id,
-      siteId: expect.any(String),
-    });
-    expect(Object.keys(record ?? {}).sort()).toEqual(
-      Object.keys(SyncAttendanceEventRecord.shape).sort(),
-    );
-    const sent = JSON.stringify(changes.filter((c) => c.collection === 'attendance_events'));
-    for (const secret of ['26.45', '74.63', '431', 'selfie', 'review']) {
-      expect(sent).not.toContain(secret);
-    }
+    expect(changes.filter((c) => c.collection === 'attendance_events')).toEqual([
+      sent(office, 'office_in', at, { projectId: null, siteId: null }),
+      sent(site, 'site_in', at + 1, { projectId: job.id, siteId }),
+    ]);
   });
 
   it("are never a colleague's or another company's, even for those who may read them at the office", async () => {

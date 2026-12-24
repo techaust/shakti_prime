@@ -183,7 +183,7 @@ describe("a person's own day", () => {
       await claim('180', 'Lunch for two', 'food');
       await press(t('expenses.send'));
       expect(await screen.findByText(t('expenses.sent'))).toBeTruthy();
-      expect(screen.getByText(t('expenses.states.toSend'))).toBeTruthy();
+      expect(screen.getByText(t('expenses.unsent.toSend'))).toBeTruthy();
 
       await phone.today();
       await press(new RegExp(t('today.kept', { count: 3 })));
