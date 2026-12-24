@@ -2,6 +2,7 @@ import { CreditReleaseSeen, ReleaseCreditInput, SalesOrderDto } from '@shakti/co
 import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { toPaise } from '../../money/paise';
+import { maskTypedIdentity } from '../../privacy/input-masking';
 import { heldOrderCredit } from '../../queries/sales/order-credit';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { ORDER_AUDIT_FIELDS } from '../../sales/save-order';
@@ -28,8 +29,6 @@ export const releaseCredit = defineCommand({
   input: ReleaseCreditInput,
   output: SalesOrderDto,
   auditFields: [...ORDER_AUDIT_FIELDS],
-  // An invoice's number may be as long as an Aadhaar number.
-  unmaskedFields: ['seen.oldestInvoiceNo'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
     transition(salesOrderMachine, salesOrderRecordOf(row, accountType), 'credit.release', {
@@ -47,7 +46,8 @@ export const releaseCredit = defineCommand({
           toPaise(owesWithOrder) > toPaise(seen.owesWithOrder) ? owesWithOrder : seen.owesWithOrder,
         limit,
         creditDays,
-        oldestInvoiceNo,
+        // As the runner masks what the page sent: a number may be as long as an Aadhaar number.
+        oldestInvoiceNo: oldestInvoiceNo === null ? null : maskTypedIdentity(oldestInvoiceNo).text,
       },
       dto: CreditReleaseSeen,
       // The figures rest on many rows, some of which name nobody.

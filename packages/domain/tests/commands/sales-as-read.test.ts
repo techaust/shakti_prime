@@ -398,6 +398,20 @@ describe('a release is of the debt that was read', () => {
     await act(exec, releaseCredit, third);
     expect(await releaseOf(mine)).toEqual([{ held: false, released: true }]);
   });
+
+  it('is not stopped by an invoice number as long as an Aadhaar number', async () => {
+    const { customer, mine } = await twoHeld();
+    // As a figure from the books may hold it: what a person types is masked when it is saved.
+    await asMigrator(
+      (m) => m`insert into dealer_outstanding (id, entity_id, account_id, outstanding,
+                 oldest_unpaid_invoice_date, oldest_unpaid_invoice_no, as_of, entered_by)
+               values (${newId()}, ${E}, ${customer}, 0, '2026-04-02', '234567890124', ${today()}, ${accounts.id})`,
+    );
+    const question = await releaseQuestion(customer, mine);
+    expect(question.seen.oldestInvoiceNo).toBe('234567890124');
+    await act(exec, releaseCredit, question);
+    expect(await releaseOf(mine)).toEqual([{ held: false, released: true }]);
+  });
 });
 
 describe('a cancellation is of the order that was read', () => {
