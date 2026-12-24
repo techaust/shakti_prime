@@ -15,6 +15,7 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/number-value';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { createItem, updateItem } from '../../actions/catalogue';
@@ -59,7 +60,7 @@ function typedMonths(typed: string): number | null | undefined {
 
 /** A purchase unit's factor typed with up to three decimals, at least 1; undefined when wrong. */
 function typedFactor(typed: string): string | undefined {
-  const plain = typed.trim().replaceAll(',', '');
+  const plain = withoutCommas(typed) ?? '';
   return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 

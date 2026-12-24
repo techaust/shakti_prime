@@ -24,6 +24,7 @@ import { useCatalogueText } from '../catalogue/use-spec-text';
 import { useFieldFailure } from '../screens/failure';
 import { FailureWords, SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import type { HubChoice } from './stock-dialogs';
 
@@ -55,25 +56,28 @@ export function LevelDialog({
   const t = useTranslations('inventory.level');
   const common = useTranslations('common');
   const catalogue = useCatalogueText();
+  const commaWords = useCommaWords();
   const [hubId, setHubId] = useState(rules[0]?.warehouseId ?? hubs[0]?.id ?? '');
   const rule = rules.find((r) => r.warehouseId === hubId);
   const { run, pending, failure } = useCommand(setReorderRule);
   const { fieldError, formFailure } = useFieldFailure(failure, ['reorderLevel', 'reorderQty']);
-  const [problem, setProblem] = useState<'level' | 'qty' | undefined>();
+  const [problem, setProblem] = useState<{ of: 'level' | 'qty'; words: string } | undefined>();
   const unit = catalogue.unit(item.unit);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
-    const reorderLevel = quantityFromTyped(formText(data, 'reorderLevel'));
-    const reorderQty = quantityFromTyped(formText(data, 'reorderQty'));
+    const level = formText(data, 'reorderLevel');
+    const qty = formText(data, 'reorderQty');
+    const reorderLevel = quantityFromTyped(level);
+    const reorderQty = quantityFromTyped(qty);
     if (reorderLevel === undefined) {
-      setProblem('level');
+      setProblem({ of: 'level', words: commaWords(level) ?? t('qtyInvalid') });
       return;
     }
     if (reorderQty === undefined) {
-      setProblem('qty');
+      setProblem({ of: 'qty', words: commaWords(qty) ?? t('qtyInvalid') });
       return;
     }
     setProblem(undefined);
@@ -114,7 +118,7 @@ export function LevelDialog({
             id="level-level"
             label={t('level', { unit })}
             helper={t('levelHelper')}
-            error={problem === 'level' ? t('qtyInvalid') : fieldError('reorderLevel')}
+            error={problem?.of === 'level' ? problem.words : fieldError('reorderLevel')}
           >
             <Input
               key={`level-${hubId}`}
@@ -128,7 +132,7 @@ export function LevelDialog({
             id="level-qty"
             label={t('qty', { unit })}
             helper={t('qtyHelper')}
-            error={problem === 'qty' ? t('qtyInvalid') : fieldError('reorderQty')}
+            error={problem?.of === 'qty' ? problem.words : fieldError('reorderQty')}
           >
             <Input
               key={`qty-${hubId}`}

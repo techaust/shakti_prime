@@ -1,6 +1,7 @@
 // Display formats for the BOS screens (docs/08-design-system.md §9, §11.1 rule 5). They only format values a
 // DTO already carries; no screen computes a price, a tax or a total.
 
+import { withoutCommas } from '@shakti/ui/number-value';
 import { formatDate, formatRupees } from '../print/format';
 
 export { formatDate, formatRupees };
@@ -37,7 +38,7 @@ const MONEY_TYPED = /^(\d{1,12})(?:\.(\d{1,2}))?$/;
  * the digits are kept as typed, so no rounding happens here.
  */
 export function moneyFromTyped(typed: string): string | undefined {
-  const cleaned = typed.replaceAll(/[\s,₹]/g, '');
+  const cleaned = withoutCommas(typed.replaceAll(/[\s₹]/g, '')) ?? '';
   const match = MONEY_TYPED.exec(cleaned);
   if (!match) return undefined;
   const [, whole = '', paise = ''] = match;

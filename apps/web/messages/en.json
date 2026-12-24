@@ -2549,6 +2549,10 @@
     },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "tryAgain": "Try again",
+    "number": {
+      "withPoint": "Write {number}, with a point.",
+      "noCommas": "Write the number without commas."
+    },
     "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
     "firstShown": "The first {count, number} are shown. Search or filter to find the others."
   },

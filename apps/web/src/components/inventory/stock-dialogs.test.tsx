@@ -123,6 +123,22 @@ describe('Adjust stock', () => {
     expect(adjust.action.mock.calls[0]?.[0]).toMatchObject({ qty: '1.5' });
   });
 
+  it('takes the commas of thousands, and asks for a point where another was typed', async () => {
+    await mount(<AdjustDialog {...form} item={item({ unit: 'metre' })} />);
+    await typeIn(boxOf('stock-adjust-qty'), '1,5');
+    await note();
+    // It foretells nothing from a number it cannot take.
+    expect(document.querySelector('[role="status"]')?.textContent ?? '').toBe('');
+    await click(button(words.adjustSubmit));
+    expect(document.getElementById('stock-adjust-qty-error')?.textContent).toBe(
+      'Write 1.5, with a point.',
+    );
+    expect(adjust.action).not.toHaveBeenCalled();
+    await typeIn(boxOf('stock-adjust-qty'), '1,200');
+    await click(button(words.adjustSubmit));
+    expect(adjust.action.mock.calls[0]?.[0]).toMatchObject({ qty: '1200' });
+  });
+
   it('waits for a serial number that is still being looked up, then saves it', async () => {
     await mount(<AdjustDialog {...form} item={item({ isSerialTracked: true })} />);
     await typeIn(boxOf('stock-adjust-serials'), 'SN-9');

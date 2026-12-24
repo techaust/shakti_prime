@@ -16,6 +16,7 @@ import {
 } from '../../../screens/stock-counts';
 import { partOfPiece } from '../../../screens/whole-pieces';
 import { SaveFailure } from '../../screens/save-failure';
+import { useCommaWords } from '../../screens/use-comma-words';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountFailure, CountMore } from './count-tasks';
@@ -343,6 +344,7 @@ function QuantityCount(props: CountFormProps) {
   const shelf = useTranslations('inventory.shelf');
   const { row } = props;
   const { save, fieldError, formFailure } = useSaveCount(props);
+  const commaWords = useCommaWords();
   const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
   const [wrong, setWrong] = useState<'qty' | 'whole'>();
   return (
@@ -368,7 +370,7 @@ function QuantityCount(props: CountFormProps) {
             ? fieldError('qty')
             : wrong === 'whole'
               ? shelf('qtyWhole')
-              : t('qtyInvalid')
+              : (commaWords(typed, partOfPiece(row.unit, 0.5)) ?? t('qtyInvalid'))
         }
       >
         <Input

@@ -9,6 +9,7 @@ import type {
   StockCountState,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 
 /** The counting screen of a count, in its company, on one bin when one is named. */
@@ -114,8 +115,8 @@ export function linesChangingStock(lines: readonly { variance: string | null }[]
 
 /** A counted quantity as the record command takes it: zero or more, up to three decimals. */
 export function countedQtyFromTyped(typed: string): string | undefined {
-  const text = typed.trim().replaceAll(',', '');
-  return /^\d{1,9}(\.\d{1,3})?$/.test(text) ? text : undefined;
+  const text = withoutCommas(typed);
+  return text !== undefined && /^\d{1,9}(\.\d{1,3})?$/.test(text) ? text : undefined;
 }
 
 /**

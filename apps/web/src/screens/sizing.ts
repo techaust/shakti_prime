@@ -2,6 +2,7 @@
 // panel and its tests share them; the calculators themselves run only on the server.
 
 import type { SizingDto, SizingKind, StaleSizingDto } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/number-value';
 
 /** The measurements of a pump sizing, in the order the panel asks for them. */
 export const PUMP_MEASUREMENTS = [
@@ -38,7 +39,7 @@ export function sizingFields(kind: SizingKind): string[] {
  * field that is missing rather than taking zero for it.
  */
 export function measurement(typed: string): number | undefined {
-  const plain = typed.trim().replaceAll(',', '');
+  const plain = withoutCommas(typed) ?? '';
   if (!/^\d+(\.\d+)?$|^\.\d+$/.test(plain)) return undefined;
   return Number(plain);
 }

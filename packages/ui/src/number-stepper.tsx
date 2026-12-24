@@ -11,7 +11,7 @@ import { boxText, decimalsOf, stepped, typedValue } from './number-value';
  * on an order line. It can be typed, and the up and down arrows change it. The steps are for the
  * two buttons and the arrows: a number that is typed stays as it was typed and is handed over as it
  * is, one outside the range too. The caller refuses such a number in words, with the field's
- * `error` (`numberProblem()` in `number-value.ts` finds it). It stands inside a `Field`, which
+ * `error` (`numberProblem()` and `commaProblem()` in `number-value.ts` find it). It stands inside a `Field`, which
  * names it.
  */
 export function NumberStepper({
@@ -28,7 +28,8 @@ export function NumberStepper({
 }: {
   /** Null while no number stands in the box. */
   value: number | null;
-  onValueChange: (value: number | null) => void;
+  /** `typed` is what stands in the box, for the words of a number that cannot be taken. */
+  onValueChange: (value: number | null, typed?: string) => void;
   /** The ends of the two buttons. */
   min?: number;
   max?: number;
@@ -84,7 +85,7 @@ export function NumberStepper({
         value={boxText(typed, value)}
         onChange={(event) => {
           setTyped(event.target.value);
-          onValueChange(typedValue(event.target.value));
+          onValueChange(typedValue(event.target.value), event.target.value);
         }}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;

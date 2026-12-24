@@ -25,6 +25,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/inventory/counts/x',
 }));
+// The scanning is a file of its own, fetched when a sheet needs it: here it always comes late.
+vi.mock('./serial-count', async (original) => {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  return original();
+});
 vi.mock('./count-tasks', () => ({ CountFailure: () => null, CountMore: () => null }));
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock('@shakti/ui', async (original) => ({ ...(await original<object>()), toast: said }));
@@ -115,6 +120,17 @@ describe('how much is here', () => {
     expect(record.action.mock.calls[0]?.[0]).toMatchObject({ qty: '7.5' });
   });
 
+  it('asks for a point where a comma was typed for one, and takes the commas of thousands', async () => {
+    await show(row({ unit: 'metre' }));
+    await typeIn(boxOf('count-qty'), '1,5');
+    await save();
+    expect(problem()).toBe('Write 1.5, with a point.');
+    expect(record.action).not.toHaveBeenCalled();
+    await typeIn(boxOf('count-qty'), '1,250.5');
+    await save();
+    expect(record.action.mock.calls[0]?.[0]).toMatchObject({ qty: '1250.5' });
+  });
+
   it('says that another person had counted it, with no figure', async () => {
     await show(row({}));
     await typeIn(boxOf('count-qty'), '7');
@@ -138,7 +154,10 @@ describe('how much is here', () => {
 describe('the serial numbers in the bin', () => {
   it('names the one the records do not know', async () => {
     await show(row({ isSerialTracked: true }));
-    await settled();
+    await vi.waitFor(async () => {
+      await settled();
+      boxOf('count-serial');
+    });
     for (const code of ['SN-1', 'SN-X', 'SN-3']) {
       await typeIn(boxOf('count-serial'), code);
       await click(button(en.inventory.shelf.add));

@@ -1,6 +1,7 @@
 // H1's stock screens (docs/03-roadmap-appendix/phase3.md §6.2): links, and reading what a person
 // types. Pure functions, so the screens and their tests share them.
 
+import { withoutCommas } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 import { groupIndian } from '../print/format';
 import { withQuery } from './grown-list';
@@ -15,7 +16,7 @@ export function formatQty(qty: string): string {
 
 /** A typed quantity as the commands take it: above zero, up to three decimals; else undefined. */
 export function quantityFromTyped(typed: string): string | undefined {
-  const text = typed.trim().replaceAll(',', '');
+  const text = withoutCommas(typed) ?? '';
   if (!/^\d{1,9}(\.\d{1,3})?$/.test(text)) return undefined;
   return Number(text) > 0 ? text : undefined;
 }

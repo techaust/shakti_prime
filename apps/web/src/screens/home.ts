@@ -4,6 +4,7 @@ import type {
   TargetMetric,
   TargetPeriod,
 } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/number-value';
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 import { formatDate } from './format';
 
@@ -131,7 +132,7 @@ export function parseSubject(value: string): { scope: 'caller' | 'team'; id: str
 
 /** A typed target figure: digits with up to two decimals, or nothing for the form to refuse. */
 export function parseTargetValue(typed: string): number | undefined {
-  const text = typed.trim().replaceAll(',', '');
+  const text = withoutCommas(typed) ?? '';
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(text)) return undefined;
   return Number(text);
 }

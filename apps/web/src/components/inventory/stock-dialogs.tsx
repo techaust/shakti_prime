@@ -37,6 +37,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useHubBins } from './use-hub-bins';
 import { useBinKindText } from './use-inventory-text';
@@ -238,12 +239,15 @@ function WhatField({
 }) {
   const t = useTranslations('inventory.dialogs');
   const shelf = useTranslations('inventory.shelf');
+  const commaWords = useCommaWords();
   const wrong =
     what.problem === undefined
       ? error
       : what.problem === 'whole'
         ? shelf('qtyWhole')
-        : t(item.isSerialTracked ? 'serialsInvalid' : 'qtyInvalid');
+        : item.isSerialTracked
+          ? t('serialsInvalid')
+          : (commaWords(what.typed, partOfPiece(item.unit, 0.5)) ?? t('qtyInvalid'));
   return item.isSerialTracked ? (
     <ScanField
       id={`${id}-serials`}
