@@ -15,7 +15,7 @@
     "@sentry/react-native": "8.40.1",
     "@shakti/contracts": "workspace:*",
     "@shakti/tokens": "workspace:*",
-    "expo": "58.1.4",
+    "expo": "59.0.5",
     "expo-camera": "58.0.15",
     "expo-constants": "58.0.16",
     "expo-crypto": "58.0.9",
