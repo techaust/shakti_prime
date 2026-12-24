@@ -348,11 +348,15 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 
 Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying fixes` with your scores and the list of pictures; each reviewer looks again at their own.
 
+### 24-12-2026, the lead: seat 4's review is whole
+
+S9 joins the round, every small thing in it: goods for checking are said as held and not as *Into stock*; a reversed receipt shows who and why; *1,000* is a number everywhere; the archive's question names the open orders. And one test for each of its planted faults that nothing caught, as for seat 15's seven.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
 
-**Under way, not finished: no verdict yet.** Seat 15 reviews the same branch by data and rights under its own heading. Pressed in the browser on this slot's database, each step compared with the rows. Paths are under `apps/web/src`.
+**Verdict: nothing critical and nothing high of this slice's own, and no rate where it may not be. It may merge after its fix round, with S1, S2, S3, S5 and S8 mended in it;** S4, S6, S7 and S9 are small and can go in the same round. The high rows of `fix/fu-read-then-done` for this area stay open there. Pressed in the browser on this slot's database, on the code of b9361461a (only this file has changed on the branch since, up to d0e17751c), each step compared with the rows. Seat 15 reviews data and rights under its own heading. Paths are under `apps/web/src`.
 
 | # | Severity | Where | What a person meets, and the evidence | Smallest fix |
 |---|---|---|---|---|
@@ -360,22 +364,54 @@ Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying 
 | S2 | medium, confirmed | `components/procurement/order-band.tsx:159,175`, `buying.order.band.receiveWho`, `lateNote`, `receiveNote` | **The Store Manager is told *Count the goods when they do* and *The store receives the goods*, and has no button:** the role has no `procurement.grn.write`; the Inventory Manager and the Executive have it. A General Manager and Accounts read the same | Name who can: *The Inventory Manager receives the goods*, and leave out the order to count for whoever cannot |
 | S3 | medium, confirmed | `components/procurement/order-band.tsx`, `order-form.tsx`, `purchase_order_vendor_inactive` | **A draft to a vendor archived since is approved with no word of it.** The archive's question says *takes no new orders*; the draft keeps *To approve*, neither the order's page nor the approval's question says that the vendor is archived, and an Executive approved it. Changing it is refused with *Choose an active vendor for the purchase order*, which the draft's form cannot do. The vendor's page does not show the draft either (S5) | Say on the draft that its vendor is archived, with *Cancel* as the way out, and offer no Approve |
 | S4 | low, confirmed | `components/procurement/order-band.tsx:34` | An approved order that was never sent, past its day: its page says *14 days late* in red over *Send it to Revathi Pumps*; the list says *To send* | Count no day late before the order is sent |
-| S5 | medium, confirmed | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | A vendor with 12 open orders: the page shows ten, and *See all of them* opens *Due in* with four, because the orders still to be sent stand under *Needs attention*. The other eight look gone, and a buyer orders again. Drafts are left out of the ten as well, though the drawing shows one *To approve* there | One address that holds all the open orders of a vendor, or name both lists; the drafts counted or named |
+| S5 | medium, confirmed | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | A vendor with 12 open orders: the page shows ten, and *See all of them* opens *Due in* with four, because the orders still to be sent stand under *Needs attention*. The other eight look gone, and a buyer may order again. Drafts are left out of the ten as well, though the drawing shows one *To approve* there | One address that holds all the open orders of a vendor, or name both lists; the drafts counted or named |
 | S6 | low, confirmed | `help/procurement.md:1` | Help is still titled *Procurement* | The title |
 | S7 | low, confirmed | `components/procurement/order-sheet.tsx` and `vendor-page.tsx` (the number to call), `components/imports/match-step.tsx`, `upload-form.tsx` | With the text at double size a page grows wider than the screen: the number to call and *Goes into* at 1280 px, *Get the file to fill in* and *Columns to match* at 400 px. The builder names the last one and not the others | Let a button's words wrap; give the two columns the full width at that size |
 | S8 | medium, confirmed | `components/procurement/order-tasks.tsx:31-35`, `vendor-tasks.tsx:27-34`, `add-vendor.tsx:12` | With no signal, *Send by email* on an order or *Add a quote* on a vendor takes the whole page away: "Something went wrong on our side. Please try again in a minute. If it happens again, tell your manager what you were doing." The question's code is fetched at the press, and nothing catches the failure. Nothing is lost or stored, and *Try again* brings the page back once there is signal; but it blames the office for a lost signal, while the receive form and the leave question say it right | Catch the failed fetch where the question opens, as `components/screens/use-leave-guard.tsx:45` does, and say there is no connection |
+| S9 | low, confirmed | the receipt's question (`receive-screen.tsx`), `order-sheet.tsx`, `order-form.tsx`, `purchase_order` pages | Small things met on the way: goods put in the bin for damaged goods read *Into stock: 4 pieces* though 2 are held for checking, and that a part-broken line needs two receipts is said nowhere; a receipt that was reversed shows neither who nor why; *1,000* in *How many came* is refused as no number, while other boxes take the comma; archiving a vendor with 12 open orders does not name them; the comparison on a phone lists *No quote* for every vendor above the lowest rate; an old link to change an order that is approved by now says the link may be typed wrongly | One line each |
 
 **Known, and met again:** two people who count the same delivery of 4 both save, and 8 are in stock (`fu-read-then-done`, the row of `procurement.grn.post`).
 
-**Tried and sound so far.** *Rates:* 14 addresses (the lists, an order, its form, receiving, the PDF, vendors, the comparison) as the Store Manager, General Manager, Project Manager, Field Engineer, a caller, and the Inventory Manager of another company: no rate, amount or total in any page, page data or action answer; the PDF answers 404 to each; Accounts, the Inventory Manager and the Executive have them. The letter to the vendor names no amount; no rate stands in the audit trail, the events, the notices or the kept answers. *Receiving:* the answer lost and pressed again, twice at once: one receipt; no signal: the count stays and is saved later; 7 of 6, below zero, letters and Hindi digits refused under the box; 50.25 metres; 8 good and 2 into *held for checking* as a second receipt; a receipt reversed, with its movement back. A vendor's quote changed after the order: the receipt takes the order's rate. The goods of an archived vendor's sent order come in.
+**Tried and sound.** *Rates:* 14 addresses (the lists, an order, its form, receiving, the PDF, vendors, the comparison) as the Store Manager, General Manager, Project Manager, Field Engineer, a caller, and the Inventory Manager of another company: no rate, amount or total in any page, page data or action answer; the PDF answers 404 to each; Accounts, the Inventory Manager and the Executive have them. The letter to the vendor names no amount; no rate stands in the audit trail, the events, the notices or the kept answers. *Receiving:* the answer lost and pressed again, twice at once: one receipt; no signal: the count stays and is saved later; 7 of 6, below zero, letters and Hindi digits refused under the box; 50.25 metres; 8 good and 2 into *held for checking* as a second receipt; a receipt reversed, with its movement back. A vendor's quote changed after the order: the receipt takes the order's rate. The goods of an archived vendor's sent order come in.
 
 *Imports, as an Executive:* an empty file, headings alone, a picture, a PDF, an old Excel file, another encoding and 50,001 rows are each refused in words that say what to do; nine rows with a missing name, *30 din*, a wrong number, formula text and a name twice: three to correct, two pointed out as possibly the same, six added, as the rows say; the file of rows to correct opens formula text as text; the same file again, under another name too, is refused; an undo takes all six off; thrown away: the rows are empty and the old address says so; 20,000 rows checked in 3.4 seconds.
 
-*Screens:* 19 screens at 1280, 400 and 320 px, light and dark: axe finds nothing, none is wider than the window. The questions (email, close, archive, a quote, a vendor) on a dark phone the same. Every answer given, focus stands on the next box and Enter saves; a new order was made by keyboard alone.
+*Screens:* 19 screens at 1280, 400 and 320 px, light and dark: axe finds nothing, none is wider than the window. The questions (email, close, archive, a quote, a vendor) on a dark phone the same. After an item is chosen, focus stands in its quantity, and Enter saves: a new order was made by keyboard alone.
 
-*Rates, further:* the activity log as the GM reads it, details opened row by row: drafted, changed, approved, sent, cancelled, received, reversed: no amount and no rate; home, stock, returns, reports, the inbox and the catalogue for seven roles: none, but for the stock value, which only the Executive and Accounts open; `/api/v1` answers nothing about orders or vendors; an opening stock file with its costs answers *not found* to the GM, and no screen to the Store Manager, the Inventory Manager and Accounts.
+*Rates, further:* the activity log as the GM reads it, details opened row by row: drafted, changed, approved, sent, cancelled, received, reversed: no amount and no rate; home, stock, returns, reports, the inbox and the catalogue for seven roles: none of the amounts of these orders and quotes, but for the stock value, which only the Executive and Accounts are given; `/api/v1` has no route for orders or vendors; an opening stock file with its costs answers *not found* to the GM, and no screen to the Store Manager, the Inventory Manager and Accounts.
 
 *Imports, further:* the signal lost at *Add 6 vendors*: "The answer did not arrive. Check your connection and try again.", none added, then six and not twelve; a second tab still at *Check the rows* is told that the import has moved on; an opening stock row that names another company, an unknown item and a quantity below zero are each named in their row.
+
+**The builder's questions and assumptions, looked at**
+
+| Point | Answer |
+|---|---|
+| Assumption: an approved order past its day says *Send*, not *Late* | The list does, the order's page does not (S4) |
+| Assumption: a vendor's open orders leave out the drafts | Refuted: the drawing shows a draft there, and a draft to an archived vendor is seen nowhere on the vendor's page (S3) |
+| Assumption: *Received* names its last receipt, and there is no list of goods received | Confirmed for the last receipt; a Store Manager finds a delivery by the order alone |
+| Assumption: anyone who may bring in that kind may throw an import away; the reorder's drafts a kind of their own; a vendor's first person | Confirmed as built |
+| Decision: a rate equal to the quote is sent as the quote's | Not safe as built: seat 15's D1 |
+| Decision: a shared list is recorded under the first company and reads *For every company* | Confirmed |
+| Decision: the last way of matching is used at once; saved views gone; *Not now* | Not tried apart; seen in passing, no fault met |
+| Owner's question: does the comparison stay | It works and only readers of rates reach it. Open for the owner; on a phone it is weak (S9) |
+| Owner's question: who may import | Today the Executive and the GM, opening stock the Executive alone. Open for the owner |
+| No running total in the form, amounts after saving | As the brief says; the drawing has one. The question of the approval names the total |
+| Serial numbers in full, a row corrected in the file, no *State* column for a vendor without GSTIN | Confirmed as named; the state of a vendor without a GSTIN cannot be brought in from a file |
+
+**Scores,** each screen group on its 10/10 checklist, the builder's in brackets where I differ:
+
+| Point | Orders | Receiving | Vendors | Imports | What is taken off |
+|---|---|---|---|---|---|
+| 1 Tokens and shared parts | 10 | 10 | 10 | 10 | |
+| 2 Layout | 10 | 10 | 9 (10) | 10 | the comparison on a phone (S9) |
+| 3 Actions | 8 (10) | 9 | 9 (10) | 10 | an Approve that should not be there (S3); the same count refused again and again (S1); a link to the wrong list (S5) |
+| 4 The way there and back | 9 | 9 (10) | 9 (10) | 10 | old links (S9); a finished order's receiving page (S1); *See all of them* (S5) |
+| 5 Words and states | 8 (10) | 8 (10) | 9 (10) | 9 | S2, S4, S6, S8; *Into stock* for held goods |
+| 6 Accessibility | 9 (8) | 9 | 9 | 8 | double text (S7) |
+| 7 Weight | 7 | 9 | 10 | 10 | the draft's form has no room left; Lighthouse not measured |
+| 8 Journeys and pictures | 7 | 7 | 7 | 7 | the pictures are still to be made; two journeys count rows a used database has more of |
+| 9 Beside the drawing | 9 | 9 | 8 (9) | 9 | the draft missing among a vendor's open orders was not named as a difference |
+| 10 Critique | 8 (9) | 7 (8) | 8 (9) | 8 | S1 to S3, S5 |
 
 | Check | Result |
 |---|---|
@@ -383,7 +419,24 @@ Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying 
 | Build; `js-budget` | passed; a draft's form 188.0 of 188 kB, a new order 187.8 of 188, receiving 205.3 of 206 |
 | Journeys `purchase-orders`, `procurement`, `imports`, light, without pictures | 43 passed, set-up included |
 | The same, dark, on the used database | 41 passed, 2 failed: `procurement.spec.ts:312`, as `gm` and as `storeManager`, looks for one *Solar cable 4 sq mm* on the vendor's page and finds three, two of them orders the light run had left. A fault of the test on a used database, not of the screen |
+| The same, phone, on the used database | 40 passed, 3 failed: `:312` twice as above, and `:67`, whose locator meets the new vendor in four cards because of three cable items of my own. The picture of the failure shows the right screen |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format:check`, `pnpm copy-lint`, whole | each exit 0 |
+| `db:generate`, `db:docs`, `machines:docs` | exit 0 each, nothing changed |
+| `js-budget` again on a clean build | exit 0 |
+| `check-doc-links.py` | 3 bad: `fu-label-files.md` (not this slice's) and two to `vs-stock.md`, which is on its own branch |
+
+**Planted faults in the pages,** taken out again each time (seat 15 did the same in the reads and commands). 16 faults, each alone over the area's unit tests (899, control round passed): 7 caught. Ten of the 16 then stood together in one build, over the journeys: the comparison opened to everybody, and an order's page that gives everybody the right to rates, are caught there (`procurement.spec.ts:312`, `purchase-orders.spec.ts:496`). In none of them did an amount reach the wrong person, since the server refuses the read by itself. What nothing caught:
+
+| Fault nothing caught | What a test should hold |
+|---|---|
+| A draft without rates says *Some rates are missing* to a General Manager or a Store Manager | `order-page.test.tsx`: the band and the badge of a draft that came without rates |
+| The list asks for the totals and shows their column to whoever reads no rates | `purchase-orders.spec.ts:496` looks for ₹ alone; look for the heading *Total with GST* as well |
+
+Leaving a count without being asked, and saving a receipt without its question, pass the unit tests (`receive-screen.test.tsx` has one test); the journey `purchase-orders.spec.ts:232` presses both questions, as read. It could not show it here, since its order was received in the first run.
+
+The form's rate boxes and the new order's, given to everybody, change nothing a role can reach today: every role that writes orders reads rates.
+
+**Not checked:** pictures compared pixel by pixel, Lighthouse, a real letter sent, `.xlsx` files, Realtime messages of other people's work read line by line, a screen reader, the journeys `returns`, `dispatch-gates`, `shell`, `catalogue` and `uat` (the builder ran them), and anything the fix round changes. My test rows stand only in this slot's database, which needs to be made fresh before the pictures.
 
 ### Review 2, data and rights (seat 15, lane 957)
 
