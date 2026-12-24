@@ -150,6 +150,15 @@ const REFUSALS = {
     is: 'The numbers changed three times while you were asked: somebody still writes in this database',
     todo: 'Find out who or what writes, stop it, make a new copy and start again',
   },
+  // The files.
+  'files-unreadable': {
+    is: "The files' store could not be read, so this tool could not tell when it is empty",
+    todo: 'Check that you are signed in to AWS as the administrator, then start again',
+  },
+  'files-left': {
+    is: 'Files of the time before go-live are still in the store',
+    todo: 'Empty the store in the S3 console, with every earlier version, then start again',
+  },
   // During the run and at its end.
   'records-came-back': {
     is: 'A clean start was stopped in the middle here, and the database holds records again: a copy was put back',
@@ -206,6 +215,12 @@ export class CleanStartRefused extends Error {
   at(standing: Standing): CleanStartRefused {
     return new CleanStartRefused(this.code, this.detail, standing, { cause: this.cause });
   }
+}
+
+/** Throws the first of the problems a check found, if it found any. */
+export function refuseFirst(problems: readonly CleanStartRefused[]): void {
+  const [first] = problems;
+  if (first !== undefined) throw first;
 }
 
 /** Stops the clean start. `detail` is shown: never an address, a password or the project's name. */

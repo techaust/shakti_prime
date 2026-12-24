@@ -1,5 +1,5 @@
 import { supabaseProjectRef, THIS_MACHINE } from '../project-address';
-import { refuse } from './refusal';
+import { CleanStartRefused, refuse, refuseFirst, type RefusalCode } from './refusal';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -25,84 +25,115 @@ const APP_SETTINGS =
 
 const given = (value: string | undefined): value is string => value !== undefined && value !== '';
 
-/** Refuses a shell that carries a site's settings, or one told to skip certificate checks. */
-export function assertOwnShell(env: Environment): void {
-  if (given(env.BOS_ENVIRONMENT)) refuse('environment-named');
-  const found = Object.entries(env).find(
-    ([name, value]) => given(value) && APP_SETTINGS.test(name.toUpperCase()),
-  );
-  if (found !== undefined) refuse('app-settings', `${found[0]} is set`);
-  if (given(env.NODE_TLS_REJECT_UNAUTHORIZED)) {
-    refuse('app-settings', 'NODE_TLS_REJECT_UNAUTHORIZED is set');
+/** A shell that carries a site's settings, or one told to skip certificate checks. */
+export function shellProblems(env: Environment): CleanStartRefused[] {
+  const problems: CleanStartRefused[] = [];
+  if (given(env.BOS_ENVIRONMENT)) problems.push(new CleanStartRefused('environment-named'));
+  const found = Object.entries(env)
+    .filter(([name, value]) => given(value) && name.toUpperCase() !== 'BOS_ENVIRONMENT')
+    .filter(
+      ([name]) =>
+        APP_SETTINGS.test(name.toUpperCase()) ||
+        name.toUpperCase() === 'NODE_TLS_REJECT_UNAUTHORIZED',
+    )
+    .map(([name]) => name);
+  if (found.length > 0) {
+    problems.push(new CleanStartRefused('app-settings', `set here: ${found.join(', ')}`));
   }
+  return problems;
+}
+
+export function assertOwnShell(env: Environment): void {
+  refuseFirst(shellProblems(env));
 }
 
 /** One address read whole: one host, a login, a port and a database, and no settings of its own. */
-function readAddress(name: string, address: string): URL {
-  let url: URL | undefined;
+function readAddress(address: string): URL | undefined {
+  let url: URL;
   try {
     url = new URL(address);
   } catch {
-    url = undefined;
+    return undefined;
   }
   const whole =
-    url !== undefined &&
     /^postgres(ql)?:$/.test(url.protocol) &&
     // postgres.js reads `a,b` as two hosts, and takes a host, a user or a port from the address's
     // settings or from PGHOST and the like where the address itself leaves them out.
     !/[?#,\s]/.test(address) &&
     address.indexOf('@') === address.lastIndexOf('@') &&
     [url.hostname, url.username, url.port, url.pathname.slice(1)].every((part) => part !== '');
-  if (url === undefined || !whole) refuse('address-unreadable', name);
-  return url;
+  return whole ? url : undefined;
 }
 
-function localSite(env: Environment): string {
-  const site = env.CLEAN_START_LOCAL_SITE ?? '';
+function localSite(env: Environment): string | undefined {
   try {
-    const url = new URL(site);
-    if (url.protocol === 'http:' && THIS_MACHINE.has(url.hostname)) return url.origin;
+    const url = new URL(env.CLEAN_START_LOCAL_SITE ?? '');
+    return url.protocol === 'http:' && THIS_MACHINE.has(url.hostname) ? url.origin : undefined;
   } catch {
-    // Refused below, as one on another machine is.
+    return undefined;
   }
-  return refuse('address-mixed', 'CLEAN_START_LOCAL_SITE is not a site on this computer');
+}
+
+const LOCAL_FOLDERS = ['CLEAN_START_LOCAL_COPIES', 'CLEAN_START_LOCAL_FILES'] as const;
+
+/** Reads where a run would work from its environment alone, with everything that is wrong in it. */
+export function readTarget(env: Environment): {
+  target: CleanStartTarget | undefined;
+  problems: CleanStartRefused[];
+} {
+  const problems: CleanStartRefused[] = [];
+  const wrong = (code: RefusalCode, detail?: string) => {
+    problems.push(new CleanStartRefused(code, detail));
+  };
+  const owner = env.DATABASE_URL_MIGRATOR ?? '';
+  if (owner === '') wrong('address-missing');
+  // The transaction pooler gives each transaction another session, and with it no lock.
+  if (/:6543(\/|$)/.test(owner)) wrong('address-pooled');
+
+  const addresses: { name: string; url: URL }[] = [];
+  for (const [name, value] of Object.entries(env)) {
+    if (!name.toUpperCase().startsWith('DATABASE_URL') || !given(value)) continue;
+    const url = readAddress(value);
+    if (url === undefined) wrong('address-unreadable', name);
+    else addresses.push({ name, url });
+  }
+  const here = addresses.filter(({ url }) => THIS_MACHINE.has(url.hostname));
+  const local = here.length > 0 && here.length === addresses.length;
+  const names: string[] = [];
+  const site = local ? localSite(env) : SITE;
+
+  if (local) {
+    if (site === undefined) {
+      wrong('address-mixed', 'CLEAN_START_LOCAL_SITE is not a site on this computer');
+    }
+    for (const name of LOCAL_FOLDERS) {
+      if (!given(env[name])) wrong('address-mixed', `${name} names no folder`);
+    }
+    names.push(...here.map(({ url }) => `127.0.0.1:${url.port}${url.pathname}`));
+  } else {
+    if (here.length > 0) wrong('address-mixed', here.map(({ name }) => name).join(', '));
+    const left = ['CLEAN_START_LOCAL_SITE', ...LOCAL_FOLDERS].filter((name) => given(env[name]));
+    if (left.length > 0) wrong('address-mixed', `set for this computer: ${left.join(', ')}`);
+    for (const { name, url } of addresses.filter((address) => !here.includes(address))) {
+      const project = supabaseProjectRef(url);
+      const known =
+        project !== undefined && (name !== 'DATABASE_URL_MIGRATOR' || OWNER_ADDRESS.test(owner));
+      if (known) names.push(project);
+      else wrong('address-unreadable', name);
+    }
+  }
+  const target: CleanStartTarget | undefined =
+    problems.length === 0 && site !== undefined
+      ? { kind: local ? 'local' : 'hosted', url: owner, site, names }
+      : undefined;
+  return { target, problems };
 }
 
 /** Decides where the run works from its environment alone; nothing is opened. */
 export function cleanStartTarget(env: Environment): CleanStartTarget {
-  const owner = env.DATABASE_URL_MIGRATOR;
-  if (!given(owner)) refuse('address-missing');
-  // The transaction pooler gives each transaction another session, and with it no lock.
-  if (/:6543(\/|$)/.test(owner)) refuse('address-pooled');
-  const addresses = Object.entries(env)
-    .filter(([name, value]) => name.toUpperCase().startsWith('DATABASE_URL') && given(value))
-    .map(([name, value]) => ({ name, url: readAddress(name, value ?? '') }));
-  const here = addresses.filter(({ url }) => THIS_MACHINE.has(url.hostname));
-
-  if (here.length === addresses.length) {
-    if (!given(env.CLEAN_START_LOCAL_COPIES)) {
-      refuse('address-mixed', 'CLEAN_START_LOCAL_COPIES names no folder of copies');
-    }
-    return {
-      kind: 'local',
-      url: owner,
-      site: localSite(env),
-      names: addresses.map(({ url }) => `127.0.0.1:${url.port}${url.pathname}`),
-    };
-  }
-  if (here.length > 0) refuse('address-mixed', here.map(({ name }) => name).join(', '));
-  if (given(env.CLEAN_START_LOCAL_SITE) || given(env.CLEAN_START_LOCAL_COPIES)) {
-    refuse('address-mixed', 'the site or the copies of this computer are set');
-  }
-  if (!OWNER_ADDRESS.test(owner)) refuse('address-unreadable', 'DATABASE_URL_MIGRATOR');
-  return {
-    kind: 'hosted',
-    url: owner,
-    site: SITE,
-    names: addresses.map(
-      ({ name, url }) => supabaseProjectRef(url) ?? refuse('address-unreadable', name),
-    ),
-  };
+  const { target, problems } = readTarget(env);
+  refuseFirst(problems);
+  return target ?? refuse('address-missing');
 }
 
 /** Refuses unless the person typed the project of every address. It never says which one it is. */

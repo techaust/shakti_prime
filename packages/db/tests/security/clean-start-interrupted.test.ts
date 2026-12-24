@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CleanStartRefused } from '../../src/clean-start/refusal';
 import { cleanStart } from '../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../src/database-marks';
-import { openBench, type Bench } from './support/clean-start-bench';
+import { agree, openBench, type Bench } from './support/clean-start-bench';
 
 // The clean start stopped between any two of its steps, by ending its process at that point as a
 // closed window or a power cut does, so nothing it would do on the way out runs. After it the site
@@ -64,13 +64,13 @@ describe('stopped before the emptying is kept', () => {
     await runAndKill(at);
     expect(await bench.state()).toEqual({ mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] });
     await cleanStart(bench.tools);
-    expect(bench.questions).toHaveLength(3);
+    expect(bench.questions).toHaveLength(4);
     expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
   });
 });
 
 describe('stopped after it', () => {
-  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'problems'])(
+  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'files', 'problems'])(
     'leaves the site shut (%s), and a second run ends it',
     async (at) => {
       await runAndKill(at);
@@ -81,8 +81,9 @@ describe('stopped after it', () => {
 
       await cleanStart(bench.tools);
       // The project and the agreement; no copy is asked for, since nothing is left to copy.
-      expect(bench.questions).toHaveLength(2);
-      expect(bench.questions.join()).not.toContain('copy');
+      const asked = bench.questions.filter((q) => !q.includes('files are gone'));
+      expect(asked).toHaveLength(2);
+      expect(asked.join()).not.toContain('copy');
       expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
     },
   );
@@ -172,6 +173,25 @@ describe('the end of the run', () => {
     expect((await bench.state()).signIn).toEqual([false, false]);
     bench.site.reply = closed;
     bench.hooks.worked = worked;
+    await cleanStart(bench.tools);
+    expect((await bench.state()).mark).toBeNull();
+  });
+
+  it('stays shut while a file is left, asks three times, and a second run ends it', async () => {
+    const answer = bench.hooks.answer;
+    let asked = 0;
+    bench.hooks.answer = (question) => {
+      if (!question.includes('files are gone')) return answer?.(question) ?? '';
+      asked += 1;
+      return agree(question);
+    };
+    const error = await refused();
+    expect(error.code).toBe('files-left');
+    expect(error.message).toContain('The database is emptied, and the site must stay shut');
+    expect(asked).toBe(3);
+    expect(bench.lines.join('\n')).toContain('Files in the store: 1.');
+    expect((await bench.state()).signIn).toEqual([false, false]);
+    bench.hooks.answer = answer;
     await cleanStart(bench.tools);
     expect((await bench.state()).mark).toBeNull();
   });

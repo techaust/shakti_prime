@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline/promises';
-import { refuse } from './refusal';
+import { CleanStartRefused, refuseFirst } from './refusal';
 
 /** Where the person types and reads. */
 export interface Terminal {
@@ -40,16 +40,24 @@ export const AUTOMATION = [
   'GEMINI_CLI',
 ] as const;
 
-/** Refuses unless a person sits at a terminal and nothing says that a program started this. */
-export function assertPerson(env: Environment, terminal: Terminal): void {
-  if (!terminal.isPerson) refuse('no-person');
+/** Why this may not be a person who sits at a terminal and started it; none when nothing says so. */
+export function starterProblems(env: Environment, terminal: Terminal): CleanStartRefused[] {
+  const problems: CleanStartRefused[] = [];
+  if (!terminal.isPerson) problems.push(new CleanStartRefused('no-person'));
   const set = new Set(
     Object.entries(env)
       .filter(([, value]) => value !== undefined && value !== '')
       .map(([name]) => name.toUpperCase()),
   );
-  const found = AUTOMATION.find((name) => set.has(name.toUpperCase()));
-  if (found !== undefined) refuse('automated', `${found} is set`);
+  const found = AUTOMATION.filter((name) => set.has(name.toUpperCase()));
+  if (found.length > 0) {
+    problems.push(new CleanStartRefused('automated', `set here: ${found.join(', ')}`));
+  }
+  return problems;
+}
+
+export function assertPerson(env: Environment, terminal: Terminal): void {
+  refuseFirst(starterProblems(env, terminal));
 }
 
 /** The terminal of this process: a person's only when both what is read and what is written are one. */

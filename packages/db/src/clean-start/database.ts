@@ -64,7 +64,7 @@ export function assertOneSession(sessions: readonly number[]): void {
   if (sessions.length < 2 || new Set(sessions).size !== 1) refuse('session-not-one');
 }
 
-async function phaseIn(tx: postgres.ISql): Promise<Phase> {
+export async function phaseIn(tx: postgres.ISql): Promise<Phase> {
   const marks = await readDatabaseMarks(tx);
   if (marks.live) refuse('live');
   if (madeUpDataOnly(marks)) return { kind: 'first' };
@@ -152,15 +152,13 @@ export async function recordsIn(tx: postgres.ISql): Promise<number> {
   return records;
 }
 
-/** Refuses when something stands here that neither the app nor Supabase made. */
+/** Refuses when something stands here that neither the app nor Supabase made, naming all of it. */
 export async function assertNoStrangers(
   tx: postgres.ISql,
   logins: readonly string[],
 ): Promise<void> {
   const found = await strangersIn(tx, madeByMigrations(migrationTexts()), logins);
-  if (found.length === 0) return;
-  const more = found.length > 5 ? ` and ${String(found.length - 5)} more` : '';
-  refuse('stranger', `${found.slice(0, 5).join(', ')}${more}`);
+  if (found.length > 0) refuse('stranger', found.join(', '));
 }
 
 /**
@@ -168,7 +166,10 @@ export async function assertNoStrangers(
  * emptying that it may not. What the catalogue can tell is read there; the marks and the logins are
  * changed for real, with the run's own statements, and taken back at once.
  */
-async function assertRights(tx: postgres.TransactionSql, logins: readonly string[]): Promise<void> {
+export async function assertRights(
+  tx: postgres.TransactionSql,
+  logins: readonly string[],
+): Promise<void> {
   const [may] = await tx<{ schemas: boolean; tables: boolean; sessions: boolean }[]>`
     select has_database_privilege(current_database(), 'create') as schemas,
            has_schema_privilege('public', 'create') as tables,
@@ -202,7 +203,7 @@ async function assertRights(tx: postgres.TransactionSql, logins: readonly string
      where not pg_has_role(s.owner, 'usage')
        and not exists (select 1 from pg_depend d
                         where d.classid = s.catalogue and d.objid = s.oid and d.deptype = 'e')
-     order by 1 limit 5`;
+     order by 1`;
   if (others.length > 0) lacking.push(`drop ${others.map((o) => o.name).join(', ')}`);
 
   const takenBack = new Error('the trial is taken back');
@@ -250,9 +251,11 @@ export class CleanStartDatabase {
     private readonly session: number,
   ) {}
 
+  /** Opens the session of a run, or with `lookOnly` one that takes no lock and only reads. */
   static async open(
     url: string,
     env: Readonly<Record<string, string | undefined>>,
+    lookOnly = false,
   ): Promise<CleanStartDatabase> {
     let sql: postgres.Sql | undefined;
     try {
@@ -275,7 +278,7 @@ export class CleanStartDatabase {
       }
       const [row] = await sql<{ session: number; reads: boolean; locked: boolean }[]>`
         select pg_backend_pid() as session, rolsuper or rolbypassrls as reads,
-               pg_try_advisory_lock(hashtext('shakti.clean-start')) as locked
+               ${lookOnly} or pg_try_advisory_lock(hashtext('shakti.clean-start')) as locked
           from pg_roles where rolname = current_user`;
       if (row === undefined) return refuse('database-unreadable');
       assertOneSession([...sessions, row.session]);
@@ -312,6 +315,34 @@ export class CleanStartDatabase {
       return value;
     } catch (error) {
       return asRefusal(error, 'database-unreadable');
+    }
+  }
+
+  /** Reads in a transaction that may write nothing and holds no lock of this tool's. */
+  async look<T>(run: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+    try {
+      const { value } = await this.sql.begin('read only', async (tx) => {
+        await tx`set local lock_timeout = '10s'`;
+        await tx`set local statement_timeout = 0`;
+        return { value: await run(tx) };
+      });
+      return value;
+    } catch (error) {
+      return asRefusal(error, 'database-unreadable');
+    }
+  }
+
+  /** Runs something that writes, and takes the whole transaction back whatever it did. */
+  async tryOnly(run: (tx: postgres.TransactionSql) => Promise<void>): Promise<void> {
+    const takenBack = new Error('taken back');
+    try {
+      await this.sql.begin(async (tx) => {
+        await tx`set local lock_timeout = '10s'`;
+        await run(tx);
+        throw takenBack;
+      });
+    } catch (error) {
+      if (error !== takenBack) asRefusal(error, 'database-unreadable');
     }
   }
 
@@ -365,6 +396,19 @@ export class CleanStartDatabase {
   async close(): Promise<void> {
     await this.sql.end({ timeout: 5 });
   }
+}
+
+/** Whether another session holds one of the two locks now, read without taking either. */
+export async function assertNobodyElse(tx: postgres.ISql, which: 'run' | 'release'): Promise<void> {
+  const lock = which === 'run' ? 'shakti.clean-start' : 'shakti.migrate';
+  const [row] = await tx<{ held: boolean }[]>`
+    with own as (select hashtext(${lock})::bigint as key)
+    select exists (
+      select 1 from pg_locks l, own
+       where l.locktype = 'advisory' and l.granted and l.objsubid = 1 and l.pid <> pg_backend_pid()
+         and l.database = (select oid from pg_database where datname = current_database())
+         and (l.classid::bigint << 32 | l.objid::bigint) = own.key) as held`;
+  if (row?.held !== false) refuse(which === 'run' ? 'someone-else' : 'release-running');
 }
 
 export async function clockIn(tx: postgres.ISql): Promise<Date> {

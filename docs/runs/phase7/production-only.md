@@ -550,4 +550,15 @@ The order and the refusals are right, and so is building them before anything ca
 
 Another seat now tries to get past the refusals, while you build the next stage. **The part that empties comes last of that stage,** after the review's findings are in, and its rehearsal runs on local databases only. `report: production-only part one`.
 
+### 24-12-2026, seat 12 (lane 991): part one, in work
+
+#### The mark of go-live, for G7's list
+The owner, in the SQL editor of the database, as the last step before the group's first real record:
+
+```sql
+comment on schema public is 'shakti live: the group works here';
+```
+
+It is read back with `select obj_description('public'::regnamespace);`, which must answer those words. From then on the clean start, the demo data and the load test refuse, whatever other mark is there. Any other words stop them too, so a slip of the pen does no harm; an empty comment does not stop them.
+
 ## Review
