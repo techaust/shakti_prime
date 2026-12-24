@@ -150,22 +150,17 @@ export async function JobTotals({
 async function Budgets({ group }: { group: JobCostGroupDto }) {
   const t = await getTranslations('jobCosts.budget');
   const { budget, variance, budgetIncompleteJobs: incomplete } = group;
-  const by = variance === null ? 0n : toPaise(variance);
+  const none = toPaise(budget) === 0n;
+  const by = toPaise(variance);
   const note = 'text-text-muted text-body-dense';
   return (
     <span className="flex flex-col items-end">
-      {budget === null ? (
-        <span className="text-text-muted">{t('none')}</span>
-      ) : (
-        formatRupees(budget)
-      )}
-      {budget === null ? null : (
+      {none ? <span className="text-text-muted">{t('none')}</span> : formatRupees(budget)}
+      {none ? null : (
         <span className={by > 0n ? 'text-danger text-body-dense' : note}>
           {by === 0n
             ? t('on')
-            : t(by > 0n ? 'over' : 'under', {
-                by: formatRupees((variance ?? '').replace('-', '')),
-              })}
+            : t(by > 0n ? 'over' : 'under', { by: formatRupees(variance.replace('-', '')) })}
         </span>
       )}
       {incomplete === 0 ? null : (

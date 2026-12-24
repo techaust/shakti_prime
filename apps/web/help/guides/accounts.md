@@ -25,8 +25,8 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 
 - Tally records reach the system within a few minutes while the office computer is on.
 - Match the records that name no order on [Tally work](/finance/reconciliation).
-- When a daily check waits on [Tally checks](/tally-checks), mark its records as removed only after looking for them in Tally.
-- Set Tally's closing stock value beside ours each month on [Month-end stock check](/finance/stock-valuation).
+- When many records are gone from Tally at once, open [Daily check](/tally-checks) and mark its records as removed only after looking for them in Tally.
+- Set Tally's closing stock value beside ours each month on [Month-end stock](/finance/stock-valuation).
 - The system only reads Tally. Nothing is written back.
 
 ## Rules to keep
