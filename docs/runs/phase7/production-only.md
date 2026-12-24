@@ -657,3 +657,25 @@ Started from another worktree or a branch ahead of the release, it empties produ
 | 5 | The Redis store emptied, new secrets for sign-in and the field app | the old secrets, if kept; without them a copy put back lets no one with a second factor in | nothing in the brief | keep the old ones until the lead has read back |
 | 6 | The note taken off, the logins let in | none: no second run | the last transaction | yes, once M1 is closed |
 | 7 | The S3 copies gone, by the owner or by themselves after a day | Supabase's daily backups, 7 days | nothing | only after the lead's reading back: M5 |
+
+**The builder's fixes, looked at again** (`796021fcc` and `8a2904df3`, each in a copy of its own; only what answers a finding was read)
+
+| Finding | State | Evidence |
+|---|---|---|
+| H1 | fixed, `796021fcc` | The copy's rows are now compared with the database's by a sum for each table, again with every table held. The four cases of H1 refuse with `written-since-copy` and leave 0 sessions, 0 locks, the mark and all rows; so do a row changed by one microsecond and an undated row. Tabs, line ends, `\.`, a 300 kB text, json, `NaN`, bytes, a generated and a dropped column do not refuse by mistake. 500,000 rows of 200 bytes take 3 s here; on the hosted database the whole of it travels to the owner's computer twice, once with the tables held: time it with the load test's rows, since the copy may be an hour old at most. Still to prove with a real `pg_dump` 17: the bench writes the copy itself |
+| H2 | fixed, `8a2904df3` | After a clean start `public` says `shakti: started fresh on …`, and the pre-launch mark set again by hand refuses with `live`; so do the go-live words on the schema `app` or on a table. The lead's word is still needed for the trace |
+| M1 | fixed, `8a2904df3` | Set inside the emptying: refused, all put back. Set after the seed: `live-too-early` says how to take it off, and the next run ends |
+| M2 | fixed, but see H3 | |
+| M3 | fixed but for one form | `localhost:5432/postgres` and `postgres.<ref>` refuse with `address-tunnel`. Percent-coded (`/%70ostgres`, `postgres%2E<ref>`) they still pass as local: decode both before they are compared. Low |
+| M4 | fixed, but see M8 | The first day is checked before the files are asked for |
+| M5 | partly | The time until which the copy is kept is said. The way back itself and Supabase's daily backups are still to be written. A copy put back now stands under `started fresh`, so the lines must say how that is taken off |
+| M7 | fixed for the suites and the connection's own check | read; `demo-data-target.ts` still takes `?host=` |
+
+**H3, high, new with `8a2904df3`. After a migration that fails, no run can ever end the clean start** (`database.ts`, `assertOwnMigrations`).
+The migrator makes the schema `drizzle` and its table of applied migrations *before* the transaction that applies them (`drizzle-orm`, `pg-core/dialect.js`, `migrate`). When a migration fails, or the process or the connection ends inside it, which is the likeliest accident after the emptying, the table stays and is empty. The next run finds the table, reads 0 hashes and refuses.
+*Tried* with the table left as the migrator leaves it: the first run says "Start again to end it"; the second and the third refuse with `other-migrations` ("0 only there, 472 only here. Start this from the commit that production runs"), which is not what is wrong. Left behind for good: the note, the logins barred, no tables. The bench's stand-in migrates in one piece, so no test sees it.
+*Fix:* in the phase `again` the note's own hash decides; there, take an empty table as no table, and refuse only for hashes that this folder does not have. Add the point "inside the migration" to the interrupted runs, with the real migrator once it is plugged in.
+
+**M8, medium, new with the same commit. A rehearsal on this computer tells the owner to empty production's bucket** (`run.ts`, `filesGone`).
+*Tried:* a local run with one file in its own folder asks: "Empty the bucket shakti-prime-production-files in the S3 console now, with every earlier version." The store of a local run is `CLEAN_START_LOCAL_FILES`. A tired person at a rehearsal empties the real files, which no copy holds, while the testers work on them. `files-left` names the S3 console too.
+*Fix:* the words come from the target: the folder's path for a local run, the bucket's name for a hosted one alone. One line, to be done now.
