@@ -12,6 +12,6 @@ PM Surya Ghar projects of a company by stage, and the approvals from the portal 
 
 - When an approval is recorded, the project moves on to its next stage.
 - The person who sent a stage for approval cannot record the decision; someone else does.
-- Cancel project, on the Subsidy tab, cancels the whole project with its subsidy steps. It cannot be opened again. Its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told.
+- Cancel project, on the Subsidy tab, cancels the whole project with its subsidy steps. It cannot be opened again. Its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told. Their customer is told on WhatsApp once for all of them, or the question asks you to call them.
 - A returned approval keeps its reason in the history until it is sent again.
 - The sanctioned load is fixed once feasibility is approved.
