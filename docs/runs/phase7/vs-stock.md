@@ -436,3 +436,21 @@ The other computer journeys of the suite were not run.
 **Databases:** I made `vs_dev` and `vs_base` on this slot's own Postgres for the screens and journeys, by changing the address in my own shell only, and dropped them at the end. `postgres` was only migrated before the whole suite ran on it.
 
 ## Review
+
+**State of this review: in progress (wip).** Nothing below is the verdict yet. Each line says whether it was run or only read.
+
+**Databases.** The slot's `postgres` was migrated, seeded and given the journeys' rows (`e2e:seed`); nothing else has run on it. Copies on the same server carry the rest: `rv_app` for the browser, `rv_vol` for the volume, `rv_brk` for the breaks. They were made by migrating a second database with a stand-in for `pg_cron`, and are dropped at the end.
+
+**Run so far:** migrate, seed, `e2e:seed`, `pnpm build` (passed), the journeys' sign-in project (19 of 19). No suite and no journey of the slice has been run yet.
+
+**Findings so far**
+
+| Severity | Where | What goes wrong, and when | Fix | Certainty |
+|---|---|---|---|---|
+| Medium, being measured further | `packages/domain/src/queries/inventory/reports.ts`, `stockOnHandRows` without `belowReorder` | The older report *Stock on hand* took 4.8 s at p95 for a Store Manager of one company at the brief's volume (178 ms for an Inventory Manager) on one state of the database, and 126 ms after its index was built again and the table analysed. The read itself is as on `main`; whether the slice's new index has a part in it is not settled. | Weigh the counter's policy on one row for each item, as `heldItem()` does with `offset 0` | Slow time measured; cause not yet shown |
+| Low | `packages/domain/src/queries/inventory/count-work.ts`, `readCountDifferences` | One run of the review's read for each count in review: 75 ms at p95 for one count of 2,500 lines, 683 ms for eight, against 300 ms and against the brief's "none runs a read for each row" | One read over all the counts of the page | Measured |
+| Medium, to be reproduced in the browser | `apps/web/src/components/inventory/stock-dialogs.tsx` lines 358 and 473 | *Adjust stock* and *Move between bins* show a lost answer through `FailureMessage`, not `SaveFailure`, so a person without signal is not told that nothing is saved twice, on the two forms of the item's page that write to the ledger | Use `SaveFailure` | Read only |
+
+**The camera.** The built app answers `/sign-in` with `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` (`apps/web/next.config.ts` line 55). `origin/main` has the same line, there since 04-12-2026 at the latest (this clone's history ends there), so the slice did not bring it. That the camera then refuses to open is still to be shown in the browser.
+
+**Reads at the brief's volume** (1,000,000 balances, 2,000,000 movements, 24,000 levels, four companies, eight counts in review of 2,500 lines), as `app_user` and `app_reader` with row security on, 40 runs each, p95 in ms: Running low by one item 44 and 39 (Inventory Manager), 198 and 202 (Store Manager, counts live); the older report below its level 42 and 41, and 199 and 200; All items over four companies 6 and 8, and 14 and 16; Running low over four companies 166 and 183, and 777 and 756 for a Store Manager, which confirms the miss the report names; Stock's tab numbers 39 and 39; who waits for an item 11 and 10; Dispatch's tab numbers 11 and 11; the counts' tab numbers 2 and 2. The overview's figure *no movement* takes 1,293 ms for a Store Manager; its rule is not one of the slice's reads to its knowledge and is still to be compared with `main`.
