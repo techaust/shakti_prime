@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-systems` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026 |
-| State | brief cut out, ready for the lead to read |
-| Next step | the lead reads the brief; then the early check, once the slices it waits for (under *Needs*) are on `main` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 18, Opus 5.6 at high, 24-12-2026 |
+| State | the early check is built and waits for the lead |
+| Next step | the lead reads the early check, then gives the lane for the screens |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -195,5 +195,67 @@ The brief stood in `vs-settings.md` on `feat/vs-settings` at `7129170f9`, with t
 | The lead's answers | 4 (the header of a form), 12 (the branch, this file, `checks-ok` in rule 8) |
 
 ## Report
+
+### 24-12-2026, seat 18: the early check
+**No path of `EVAL_PATHS` (`.github/workflows/automerge.yml`) changed**, nothing under `packages/domain/src/ai`, `apps/voice-agent` or `packages/voice`, and no file that needs `checks-ok`. No migration, no package, no screen. `origin/main` was taken in first by a merge commit (#475); its last migration is still 0454. Skill loaded: `add-command`.
+
+**The names and levels (point 3).** `en.json` only: the six names, the four levels, "assistant" for "agent" in every sentence, the refusals among them. "Agent Inbox" keeps its name (`vs-assistants`, its point 10). The help pages `inbox`, `admin-agents` and the Executive's guide say the same words, and the steps and texts of the journeys and unit tests that name an old one are changed. The prompts still say the old names and were not touched: `ai/triage/prompt.ts:10` ("the Intake and Triage assistant"), `ai/copilot/prompt.ts:44` and `:55` ("the Caller Co-pilot"), `ai/orchestrator/prompt.ts:25` ("the Project Orchestrator"), `ai/chief/prompt.ts:13` ("the Chief of Staff").
+
+**The write, `agents.settings.save`** (`packages/domain/src/commands/agents/config.ts`, contract `SaveAgentSettingsInput` in `packages/contracts/src/agents.ts`, action `saveAgentSettings`). The checks of `agents.config.set` are one function now, `assertAgentSettings()`, which both commands call, and both write through `writeAgentSetting()`. People only, `agents.autonomy.write:all`, `auditFields` as `agents.config.set`. Each setting carries `seen` and `value`; under the assistant's settings lock every `seen` must be what is stored, or nothing is saved (`agent_settings_changed`). A setting left as it was is held to the same and not written, so On its own stays when only the limit changes. One audit row for each setting changed.
+
+**The four reads**
+| Read | Where | Who |
+|---|---|---|
+| Spent today beside the daily limits, this month beside last month to the same day | `loadAgentSpendSummary()` (`queries/agents/spend.ts`), action `agentSpendSummary` | either agent control for every company (`assertAgentControl()`, taken out of `loadAgentSettings()`) |
+| Share by week, two measures kept apart | `loadAgentWeeks()` (`queries/agents/record-weeks.ts`), action `agentWeeks` | as the shadow reports (`checkShadowReader()`) |
+| What a page of runs was about | `listAgentRuns()`, `readAgentRunTrace()`: `subject` on each row | as today: `AGENT_TRACES_REQUIRE`; the name under the reader's own policies |
+| The month's spend for the assistants' page | the first read | as the first |
+
+**The verdict** (`apps/web/src/observability/connections.ts`, `connectionsVerdict()`), pure, over `readIntegrationHealth()`'s answer or none. The answer names what the store did not give in a new field `unread`, so a failed read of the store is never a Yes.
+
+**Tests added** (all pass)
+| File | Tests | What |
+|---|---|---|
+| `packages/domain/tests/commands/agent-settings-save.test.ts` | 14 | every case of the early check's list; also a double press, two saves at once, On its own kept, taken back by hand, never given back after a demotion |
+| `packages/domain/tests/queries/agent-record.test.ts` | 13 | weeks in India, gaps, equal to `promotionDecisions()`, 92 days at most, refusals and wrong company; spend by company and group, the 31st, limits, refusals |
+| `agent-runs`, `phase6-shadow`, `shadow-report` (`tests/queries`) | 5 more | the three kinds of subject and one the reader may not see; the weeks add up to each report's own figures |
+| `packages/domain/src/queries/agents/spend.test.ts` | 5 | the sum of the limits |
+| `apps/web/src/observability/connections.test.ts` | 37 | one for each state that needs a person, seven that do not, each part unread, the whole read failed |
+| `integration-health.test.ts` and its contract's | 2 more | the store down; the field is always there |
+
+The command stands in the shared lists too (`command-inputs`, `shared-write-commands`), the reads in `reader-parity`.
+
+**Seen to fail without what they test** (the guard taken out, the file run, the guard put back): people only; the permission (a General Manager's own in its place); the level check (wrong company, the group from one company); the unknown kind; the kind that only practises; On its own; the comparison with what was seen (four tests, the demotion's among them); the settings lock (two saves at once); a setting left alone written anyway; the weeks' guard, overtaken suggestions, other levels, weeks of UTC for India's; the spend's guard, last month whole, no clamp to its last day; `unread` left empty. With the permission swapped, the table's own policy still refused the General Manager, so that test now holds the refusal to the command's own check. All or nothing has no guard of its own to take out: it is the request's one transaction, and the tests find nothing written after each refusal.
+
+**Plans at volume** (`packages/domain/tests/spike/assistants-explain.ts`, `EXPLAIN (ANALYZE, BUFFERS)` of the statements as sent, under the policies; 400,000 runs in four companies over a year, 100,000 of them company 2's with a trace, 3,000 leads, and in 92 days 9,000 practised proposals of Lead sorting, 9,000 of Call notes and 9,000 decisions)
+| Read | Index | Rows read | Time |
+|---|---|---|---|
+| Spend, every company, Executive | `agent_runs_entity_created_idx` | 58,770 | 51 ms |
+| Spend, one company, General Manager | `agent_runs_entity_created_idx` | 14,737 | 20 ms |
+| The daily limits | `agent_configs_scope_unique` | 2 | under 0.1 ms |
+| Weeks, Lead sorting, practice | `agent_actions_shadow_idx` | 8,938 | 38 ms |
+| Weeks, Call notes, practice | `agent_actions_type_created_idx`, then each lookup by key | 8,946 | 182 ms; General Manager 179 ms |
+| Weeks, Call notes, decisions | `agent_actions_record_idx` | 8,921 | 16 ms; General Manager 16 ms |
+| Runs, first page of 50 | `agent_runs_entity_created_idx`, `agent_run_traces_run_unique` | 52 and 52 | 0.6 ms |
+| Their names | `opportunities_pkey`, `accounts_pkey` | 50 and 50 | 0.6 ms |
+
+No plan asks for an index, so there is no migration.
+
+**Checks**
+@@CHECKS@@
+
+**Not run:** the journeys and the pictures. This lane has no screen, but the new names change the words in journeys and pictures of others, whose baselines need making again at integration.
+
+**Decided here, for the lead to read**
+1. The spend is a read of its own, not a longer `readAgentSpend()`: Integration health and Home show no last month and would read about twice the rows for nothing.
+2. The daily limits' sum: an assistant with a limit in each company is held to the smaller of their sum and the group's; one with a limit in some companies only may reach the group's; none anywhere is "No limit set".
+3. "Same day" counts that day whole last month against today so far.
+4. A week belongs to when the assistant proposed (practice) and to when a person decided (approvals). A suggestion a person dismissed counts as practice, as the reports have it.
+5. A part of the store that does not answer is named in `unread`; a part of the database that cannot be read still fails the whole answer, as today, and the verdict then says nothing could be checked. To say it for one connection alone, the page must first show an unread part as unread: today's page would show it as empty. This belongs with the screen.
+6. The verdict's limits are the health check's states and the alerts' (`PHASE2_ALERT_THRESHOLDS`, `PHASE5_ALERT_THRESHOLDS`). It runs on the server, where those stand. A day with no message is "quiet", not a problem, since no alert calls it one; what is not set up is left out of "of 8". A computer never heard from needs a person.
+
+**Not available, so the page cannot show it yet:** health keeps no time of the last message from another system (the column Last is empty for WhatsApp, the forms, calls and voice); it says nothing of files waiting for their checks; Lead sorting has no cost of one lead (its report never had that figure).
+
+**Unfinished:** nothing of the early check. The screens wait for the lead's word.
 
 ## Review
