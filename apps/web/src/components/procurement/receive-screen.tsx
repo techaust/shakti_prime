@@ -109,9 +109,7 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   // Once saved, the buttons stay held until the order's page opens, so nothing is received twice.
   const [saved, setSaved] = useState(false);
   const mainButton = useRef<HTMLButtonElement>(null);
-  // What somebody else received is read out as the question closes on it, and not after that.
   const told = useRef<HTMLDivElement>(null);
-  const telling = useRef(false);
   const resolvers = useMemo(
     () => Object.fromEntries(order.lines.map((l) => [l.id, newSerialResolver(l.serialPattern)])),
     [order.lines],
@@ -156,7 +154,6 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         setMoved({ on: part.movedOn(opened, now), attempt, Notice: part.ReceiveMoved });
         setData(now);
         setChecked(true);
-        telling.current = true;
         setAsking(false);
       },
     );
@@ -182,7 +179,6 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
     if (post.pending || again.pending || saved) return;
     const [first] = read.problems;
     if (first === undefined && !dateWrong) {
-      telling.current = false;
       setAsking(true);
       return;
     }
@@ -294,6 +290,9 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
           </Button>
         ) : (
           <Button
+            // The question gives the keyboard back to the button that asked it, while it stands: a
+            // new one lets it go to what somebody else received instead, which is read out so.
+            key={moved?.attempt}
             ref={mainButton}
             type="submit"
             form={FORM}
@@ -481,7 +480,7 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         error={failureWords(reading)}
         failed={common('openFailed')}
         returnFocusTo={() => [
-          telling.current ? told.current?.querySelector<HTMLElement>('[role="group"]') : null,
+          told.current?.querySelector<HTMLElement>('[role="group"]'),
           mainButton.current,
         ]}
         onConfirm={save}
