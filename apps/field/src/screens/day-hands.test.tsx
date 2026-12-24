@@ -183,26 +183,25 @@ describe('a claim the office has', () => {
       await beginClaim();
       await fill('640', 'Diesel for the van');
       await saveSpend();
-      // Put away: it is handed over and sent, and the answer that would show it never comes.
-      at.signal.pulls = true;
-      const pull = mockPhone.api.syncPull;
-      let pulls = 0;
-      mockPhone.api.syncPull = (...args) => {
-        pulls += 1;
-        return pulls > 1 ? Promise.resolve({ ok: false, reason: 'offline' }) : pull(...args);
+      // Left open for another place of the app: it is handed over and sent, and the pull that would
+      // show what came of it is lost.
+      const push = mockPhone.api.syncPush;
+      mockPhone.api.syncPush = (...args) => {
+        at.signal.pulls = false;
+        return push(...args);
       };
-      await at.phone.wake();
+      await at.phone.today();
       await waitFor(async () => {
         await at.phone.wake();
-        pulls = 0;
         expect(claimsAt(at)).toHaveLength(1);
       });
-      await at.phone.today();
       await tab('expenses');
+      expect(await screen.findByRole('button', { name: t('expenses.addLine') })).toBeTruthy();
       await press(t('expenses.addLine'));
       await fill('180', 'Lunch for two');
       await saveSpend();
-      mockPhone.api.syncPull = pull;
+      mockPhone.api.syncPush = push;
+      at.signal.pulls = true;
       await press(t('expenses.send'));
       await waitFor(async () => {
         await at.phone.wake();

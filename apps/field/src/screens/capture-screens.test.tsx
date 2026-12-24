@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
@@ -477,6 +477,21 @@ describe('the Claims screen', () => {
       },
     ],
     ...extra,
+  });
+
+  it('gives the day of a claim a line that no long label shares', async () => {
+    const office = fakeOffice();
+    office.put('expense_claims', officeId(), record('manager_approved', '1000.00'));
+    await render(claims(await synced(office)));
+    const label = t('expenses.states.manager_approved');
+    expect(await screen.findByText(label)).toBeTruthy();
+    // The nearest part of the page that holds both the day and the amount holds nothing longer.
+    let line = screen.getByText(/^27-/).parent;
+    while (line !== null && within(line).queryByText(amount('1,000.00')) === null) {
+      line = line.parent;
+    }
+    if (line === null) throw new Error('the day and the amount share no line');
+    expect(within(line).queryByText(label)).toBeNull();
   });
 
   it('lists each claim with where it stands and what is to come back, and opens only a draft', async () => {
