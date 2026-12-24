@@ -72,7 +72,7 @@ export function SendForm({
   const portal = gate.gate === 'portal_registration';
   const send = useCommand(again ? resubmitSubsidyGate : submitSubsidyGate);
   const { fieldError, formFailure } = useFieldFailure(send.failure, ['handedInOn']);
-  const form = useProjectForm({ day: today }, back.href);
+  const form = useProjectForm<{ day: string | undefined }>({ day: today }, back.href);
   const [problem, setProblem] = useState<'day' | 'future' | undefined>();
   const missing = papers.list.filter((paper) => !paper.filed).length;
 

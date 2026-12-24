@@ -8,7 +8,7 @@ const nobody = { ownerId: OTHER, assigneeIds: [] };
 
 function rights(
   grants: Partial<Record<PermissionKey, Scope>>,
-  project: Parameters<typeof projectRights>[1] = nobody,
+  project: Parameters<typeof projectRights>[2] = nobody,
 ) {
   const permissions = Object.entries(grants).map(([key, scope]) => ({
     key: key as PermissionKey,

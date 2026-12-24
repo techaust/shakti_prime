@@ -97,7 +97,7 @@ export async function projectTitle(
 
 /** The way back from one of a project's own pages: to the project, by its name. */
 export function projectBack(
-  { ids, from }: Pick<OpenProject, 'ref' | 'from'>,
+  { ids, from }: Pick<OpenProject, 'ids' | 'from'>,
   name: string,
 ): PageBack {
   return { href: projectHref(ids.entityId, ids.projectId, { from }), label: name };

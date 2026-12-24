@@ -56,7 +56,12 @@ export function AnswerForm({
   const goBack = useTranslations('projects')('goBack');
   const portal = gate.gate === 'portal_registration';
   const asksLoad = gate.gate === 'feasibility';
-  const form = useProjectForm(
+  const form = useProjectForm<{
+    answer: Answer;
+    day: string | undefined;
+    load: string;
+    reason: string;
+  }>(
     {
       answer: own ? 'returned' : 'approved',
       day: today,
