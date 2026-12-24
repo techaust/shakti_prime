@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-work` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026 |
-| State | brief cut out, ready for the lead to read |
-| Next step | the lead reads the brief and the points under *For the lead*; then the early check, once `vs-shared` and `fu-settings-safety` are on `main` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026 |
+| State | early check done: `crm.pipeline.save`, no screen yet |
+| Next step | the lead reads the early check; the screens once `vs-shell` and `fu-settings-safety` are on `main` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -155,5 +155,84 @@ The brief stood in `vs-settings.md` on `feat/vs-settings` at `7129170f9`, with t
 | Not in this area | who takes leads, the settings list, what a Project Manager may read |
 
 ## Report
+
+### Early check, 24-12-2026, seat 16 (lane 826), Opus 5.6 at high
+
+The command `crm.pipeline.save` with its tests, and the plans at volume. No screen, no server action, no migration: the schema already held all it needs. Skill loaded: `add-command`.
+
+**Main.** `origin/main` at `4ca005c5c` (#475) was taken in once, by a merge commit.
+
+| Slice under *Needs* | On that `main` | What waits for it |
+|---|---|---|
+| `vs-shared` (#472), `vs-kit-more` | yes | nothing |
+| `fu-settings-safety` | **no** | rules 4 and 6: the guard, the questions, `useScopedList()`, `ListWait`, `requirementsToAdd()`. Its branch changes no file of this stage, so the command was built without it |
+| `vs-shell` | **no** | every screen: header, tabs, the settings list, `menu.ts` |
+
+**The brief against the code.** Still true: the pipelines page reads six settings at once; a save with nothing changed is silent (S8, `pipeline-card.tsx:89`); three addresses have no `loading.tsx` (S25). The reads named for points 5 to 8 exist and hold what the tables show: a source's last lead is `lastLeadAt`, a checklist's last change is `publishedAt`. No new read is needed.
+
+#### Built
+| File | What |
+|---|---|
+| `packages/contracts/src/commands/crm/config.ts` | `SavePipelineInput`, `SavedStageInput` |
+| `packages/domain/src/commands/crm/save-pipeline.ts` | the command |
+| `packages/domain/src/commands/crm/pipeline-settings.ts` | the five commands' checks and writes taken out as functions; the five call them, and their 31 tests pass with no assertion changed |
+| `packages/domain/src/queries/crm/pipeline-settings.ts` | the list uses the command's own `toPipelineDto()`, so the form is compared with what the page showed |
+| registry, `index.ts`, the refusal sweeps' inputs, the list of shared writes, the Activity log's name, two sentences in `en.json` | the command registered |
+| `docs/03-roadmap-appendix/phase1.md`, `docs/05-database.md` | one line each |
+
+**What the page sends:** the pipeline as it was opened, and every row of the form in its order. A removed stage stays in the list, marked `removed`. A new one has no id. A refusal names its row (`stages.2.name`), which reaches the page as `field`.
+
+#### Tests
+- `tests/commands/crm-pipeline-save.test.ts`, new, 42 tests: denied, wrong company, one company on a shared pipeline (also an Executive of all who chose one company), every refusal of the five, all or nothing, the audit rows, a double press, two Executives at once, a lead entering a removed stage both ways round.
+- One of them draws 40 changes and compares the save with the five commands run in turn on a twin pipeline: the same pipeline at the end, or both refused.
+- `pipeline-save.test.ts` in the contracts, new, 3 tests. The test pipelines moved to `tests/fixtures/pipelines.ts`, which both files use.
+
+**Seen to fail without the change:** the tests were committed first (`0149d9dea`), and the file could not load without the command. The refusal sweep then failed 10 tests until the command had its input there.
+
+**Each rule broken once:** 21 breaks, 20 caught by the new tests. The one not caught is the lock on the stages (`lockStages`), which the five commands' tests do not catch either. The pipeline's lock is taken first and already puts settings changes in turn; I left the stage lock as it was.
+
+#### Plans, `tests/spike/pipeline-settings-explain.ts`
+55,000 leads in four companies, on the lane's own Postgres. "Read" is the middle of 20 runs, and the longest.
+
+| What | Plan | Read |
+|---|---|---|
+| Leads by stage, open and followed up later, four companies | 20.4 ms, reads the table through | 16.8 (19.0) ms |
+| The same, one company | 7.4 ms, `opportunities_entity_score_idx` | 5.4 (7.9) ms |
+| The pipelines with their stages, four companies | not explained | 2.1 (7.8) ms |
+| `app.stage_has_open_leads()`, a stage with no lead | 0.3 ms, `opportunities_pipeline_stage_idx` | 5.2 (10.5) ms |
+| The same, 5,000 lost leads | 6.9 ms, reads the table through | 5.2 (5.8) ms |
+| The same, open leads | 0.1 ms | 0.4 (0.5) ms |
+| `crm.pipeline.save`, five changes, with the read before it | not explained | 27.5 (49.9) ms |
+
+The function has no index that starts with the stage, so it costs about 5 ms for each removed stage, and this grows with the leads. An Executive removes a stage rarely, so I made no migration.
+
+#### Checks
+| Check | Result |
+|---|---|
+| Full security suite and `db:verify` on a clean 54340, second run | passed: db 3,898, domain 3,344, web 859 (3 skipped) |
+| The same, first run | **failed:** 1 of domain's 3,344, `record-place.test.ts`; web did not run. See below |
+| `pnpm typecheck`, `format:check`, `copy-lint` | passed |
+| `eslint` on `packages/domain`, `packages/contracts`, `apps/web/src/screens` | passed |
+| Unit tests: contracts, db, domain, web, field, connector, each run alone | passed: 385, 240, 4,423, 2,789 (1 skipped), field, 148 (1 skipped) |
+| `pnpm test`, all at once | stopped at one timing test of the contracts, `model-text.test.ts`; it passed alone and in its package's own run |
+| Generated files, `pnpm build`, `js-budget` | passed, 137 pages within budget |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
+
+**The failed run was a fault of a test already on `main`, and I changed that test** (`packages/domain/tests/queries/record-place.test.ts`, a commit of its own, `2c0377b50`). It asks for the newest customer of company 2. The fixture makes three in one transaction, so with one time, and one of them also belongs to company 1. Which one came first depended on the plan. I read the tie from the database (three rows, one time), then had the test leave out a record other companies have. No assertion changed.
+
+**Not run:** the journeys and the whole-repository lint, which belong to the last stage.
+
+#### Assumptions
+1. **Names, and which stage is first, are judged by how the pipeline ends.** Two stages may swap names, and the first may go once another stands before it, as the refusal's own sentence tells the person to do.
+2. **"Changed meanwhile" compares what the form showed,** not a time: a pipeline's `updated_at` does not move when one of its stages changes.
+3. **One audit row for each changed thing, with all that changed of it.** The five in turn write one for each command. The recorded input leaves out `opened`.
+4. **A save with nothing changed** writes nothing, and one audit row for the call, as `crm.pipeline.update` does. The page answers "Nothing has changed" without calling.
+5. **A pipeline with no lock hours of its own** shows the default, and a save that left it alone does not write it.
+6. **At most 60 rows** in a form.
+
+#### For the lead
+1. **The screens wait for `vs-shell` and `fu-settings-safety`.** Neither was on the `main` taken in.
+2. **Words, for the next stage:** the refusals say "archive" where the drawing's button says "remove". I left them, since today's page shows them. The new page should settle on one word.
+3. **`record-place.test.ts`** is outside this slice's files. The commit stands alone, so it can be dropped or taken to `main` sooner: any branch can meet the same failure.
 
 ## Review
