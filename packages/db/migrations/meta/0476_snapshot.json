@@ -1,6 +1,6 @@
 {
-  "id": "2da47b64-2b94-4de0-9070-5a3d07662655",
-  "prevId": "72236368-dbe2-4089-b5a9-d4c3baafd469",
+  "id": "ea2f13e5-bff2-460b-b095-5b671999394e",
+  "prevId": "3915e30d-d71f-4783-bbf9-1873aa6c393a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9670,34 +9670,6 @@
           "method": "btree",
           "with": {}
         },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "dispatches_in_transit_idx": {
           "name": "dispatches_in_transit_idx",
           "columns": [
@@ -18384,27 +18356,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -21126,7 +21077,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -21325,7 +21276,7 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
@@ -36150,12 +36101,6 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": false,
@@ -47301,7 +47246,7 @@
         },
         "whatsapp_messages_refusal_check": {
           "name": "whatsapp_messages_refusal_check",
-          "value": "\"whatsapp_messages\".\"refusal\" is null or \"whatsapp_messages\".\"refusal\" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter')"
+          "value": "\"whatsapp_messages\".\"refusal\" is null or \"whatsapp_messages\".\"refusal\" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed')"
         },
         "whatsapp_messages_direction_shape_check": {
           "name": "whatsapp_messages_direction_shape_check",
@@ -47400,6 +47345,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "visit_times": {
+          "name": "visit_times",
+          "type": "timestamp with time zone[]",
+          "primaryKey": false,
+          "notNull": false
         },
         "requested_by": {
           "name": "requested_by",
@@ -47526,7 +47477,7 @@
       "checkConstraints": {
         "whatsapp_milestone_sends_milestone_check": {
           "name": "whatsapp_milestone_sends_milestone_check",
-          "value": "\"whatsapp_milestone_sends\".\"milestone\" in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'installed', 'payment_due', 'handover_kit')"
+          "value": "\"whatsapp_milestone_sends\".\"milestone\" in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'visit_cancelled', 'installed', 'payment_due', 'handover_kit')"
         },
         "whatsapp_milestone_sends_subject_kind_check": {
           "name": "whatsapp_milestone_sends_subject_kind_check",
@@ -47693,7 +47644,7 @@
       "checkConstraints": {
         "whatsapp_milestones_milestone_check": {
           "name": "whatsapp_milestones_milestone_check",
-          "value": "\"whatsapp_milestones\".\"milestone\" in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'installed', 'payment_due', 'handover_kit')"
+          "value": "\"whatsapp_milestones\".\"milestone\" in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'visit_cancelled', 'installed', 'payment_due', 'handover_kit')"
         }
       },
       "isRLSEnabled": false

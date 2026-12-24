@@ -4734,7 +4734,8 @@
         "visit_reminder": "Site visit reminder",
         "installed": "Installed",
         "payment_due": "Payment due",
-        "handover_kit": "Handover documents"
+        "handover_kit": "Handover documents",
+        "visit_cancelled": "Site visit cancelled"
       },
       "quoteSendChannel": {
         "recorded": "Handed over and recorded",
@@ -8583,7 +8584,8 @@
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit"
     },
     "settings": {
       "title": "Notification settings",
@@ -8691,7 +8693,9 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8887,6 +8891,10 @@
     "chief_briefing": {
       "title": "Your morning briefing is ready",
       "body": "What is waiting on your team this morning. Tap to open your home page."
+    },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
     }
   },
   "orders": {
@@ -8972,7 +8980,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -9671,7 +9679,8 @@
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
-      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
+      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together."
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
@@ -11747,6 +11756,16 @@
         "keep": "Keep as it is",
         "submit": "Renew"
       }
+    },
+    "customerTold": {
+      "reading": "Checking whether the customer can be told on WhatsApp.",
+      "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
+      "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
+      "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
+      "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
+      "not_mapped": "The customer is not told: this company has no approved WhatsApp template for a cancelled visit yet. Please call them.",
+      "unknown": "We could not check whether the customer can be told on WhatsApp. If they are not, you get a notification."
     }
   },
   "projectSteps": {
@@ -13185,7 +13204,8 @@
       "phone": "Phone",
       "noPhone": "No number saved",
       "noCalls": "{phone} (asked not to be called)",
-      "phoneLoading": "Getting the number"
+      "phoneLoading": "Getting the number",
+      "noCallsButVisit": "{phone} (asked not to be called; you may call once, about this visit only)"
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",

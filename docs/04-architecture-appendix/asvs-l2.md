@@ -239,7 +239,7 @@
 | # | Requirement | Verdict | Evidence |
 |---|---|---|---|
 | 10.2.1 | No unauthorised phone-home or data collection | met | Sentry's telemetry off (`next.config.ts`); outbound calls only through the provider wrappers (`apps/web/src/integrations`) |
-| 10.2.2 | No unneeded access to privacy features | met | `Permissions-Policy` denies microphone, location and payment on the website, and gives the camera to its own pages alone, where serial numbers are scanned; the field app asks only for what its screens use |
+| 10.2.2 | No unneeded access to privacy features | met | `Permissions-Policy` denies location and payment on the website, and gives the camera (serial numbers) and the microphone (Talk to Shakti) to its own pages alone; the field app asks only for what its screens use |
 | 10.3.1 | Updates over secure, signed channels | met | the connector's signed self-updates; the field app through EAS |
 | 10.3.2 | Integrity protection; no code from untrusted sources | met | nonce-based scripts; Turnstile is the one third-party script (`csp.ts`) |
 | 10.3.3 | Protection against subdomain takeover | not met | SR1-L11: the DNS records of `shaktiprime.com` have no review on record; in the pentest's scope |

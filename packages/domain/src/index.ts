@@ -1292,6 +1292,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
   type StatusLine,
@@ -1652,6 +1653,7 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitCancelCheck,
   visitContact,
   visitsToCome,
 } from './queries/projects/project-visits';
@@ -1767,7 +1769,10 @@ export { istDay } from './projects/schedule';
 export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
+  cancelledVisitWords,
+  distinctTimes,
   pickVisitOffers,
+  visitMessageRefusal,
   visitMilestoneValues,
   visitOfferLine,
   visitTimeWords,
