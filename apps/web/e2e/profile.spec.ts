@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -12,6 +13,12 @@ import { seededUsers } from './support/users';
 // A person of this project's own (from the seed), so switching their theme never changes what
 // another journey running at the same time sees. The sign-in also passes the code screen.
 test.use(signedOut);
+
+/** The colour of a control's outline on the page as it is shown now. */
+const outline = (page: Page) =>
+  page
+    .locator('html')
+    .evaluate((html) => getComputedStyle(html).getPropertyValue('--border-strong').trim());
 
 test('the profile switches the theme and the higher contrast, and keeps them', async ({ page }) => {
   const person = seededUsers().profileUsers[projectName()];
@@ -74,4 +81,25 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await expect(contrast).toHaveAttribute('aria-checked', 'false');
   await saved();
   await choose('Same as device');
+
+  // Off is a choice too, and it wins over a device set to more contrast.
+  const standard = await outline(page);
+  await page.emulateMedia({ contrast: 'more' });
+  await page.reload();
+  await expect(contrast).toHaveAttribute('aria-checked', 'false');
+  expect(await outline(page)).toBe(standard);
+});
+
+test('a device set to more contrast gets it until a contrast is chosen', async ({ page }) => {
+  await page.goto('/sign-in');
+  const standard = await outline(page);
+  await page.emulateMedia({ contrast: 'more' });
+  const stronger = await outline(page);
+  expect(stronger).not.toBe(standard);
+  // The same outline as the choice itself gives, in this project's own theme.
+  await page.emulateMedia({ contrast: 'no-preference' });
+  await page.locator('html').evaluate((html) => {
+    html.dataset.contrast = 'high';
+  });
+  expect(await outline(page)).toBe(stronger);
 });
