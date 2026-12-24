@@ -21,7 +21,7 @@ import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { LookOnly, PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { JobMore } from './job-more';
 import { RowList, RowTabs } from './row-parts';
-import { SentBackBand, useSentBack } from './sent-back';
+import { SentBackBand, useAdded } from './sent-back';
 
 /** The columns are matched but the rows were not checked, as when checking them failed. */
 export function CheckRowsStep({ job, kind, company, may }: StepProps) {
@@ -214,7 +214,7 @@ function AddQuestion({
   const words = useFailureWords();
   const { run, pending, failure } = useCommand(commitImportJob);
   const { refresh, pending: reading } = useReadAgain();
-  const { note } = useSentBack();
+  const added = useAdded(job, refresh);
   const ready = job.validRows - job.committedRows;
   const count = { kind, count: ready, shown: formatCount(ready) };
   const left = job.invalidRows + job.skippedRows;
@@ -249,10 +249,7 @@ function AddQuestion({
       failed={common('openFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
-        run({ entityId: job.entityId, jobId: job.id }, (next) => {
-          note(next.state === 'previewed');
-          refresh();
-        });
+        run({ entityId: job.entityId, jobId: job.id }, added);
       }}
     />
   );
