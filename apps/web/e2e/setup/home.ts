@@ -428,11 +428,12 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
         await lead(third, p.third, -(10 + k) * DAY, { stage: k % 4, calledAt: -(9 + k) * DAY });
       }
 
+      // Archived, so HR's own journeys photograph their lists of shifts and leave types without them.
       const [shift, leaveType] = [next(), next()];
-      await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min, weekly_off_days, created_by)
-        values (${shift}, ${E}, 'Home journey shift', '09:30', '18:00', 60, 15, '{}', ${by})`;
-      await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
-        values (${leaveType}, ${E}, 'Home journey leave', 12, false, true, ${by})`;
+      await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min, weekly_off_days, archived_at, created_by)
+        values (${shift}, ${E}, 'Home journey shift', '09:30', '18:00', 60, 15, '{}', ${t(0)}, ${by})`;
+      await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, archived_at, created_by)
+        values (${leaveType}, ${E}, 'Home journey leave', 12, false, true, ${t(0)}, ${by})`;
       const leadEmployee = next();
       const employee = async (
         name: string,
