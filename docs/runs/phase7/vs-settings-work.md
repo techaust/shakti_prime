@@ -472,3 +472,74 @@ The checklist asks for 9. With 1 to 6 done, I would expect every screen but the 
 - No screen reader was used.
 
 **This slot's database is used up:** it holds my test leads, sources and turned-around papers, so it needs to be new before any journey runs on it.
+
+## Second review, data and rights (seat 7)
+
+24-12-2026, seat 7 (lane 947), Opus 5.6 at high. By data, not by eye.
+
+**Tested commit: `017756c12`**, one commit and not followed further. Its code is that of `2a9bc06a8`, so it holds the first commits of the fix round. "Tried" means run here on this slot's Postgres through the real commands, reads and the website's route, and compared with the tables asked directly. "Read" means the code only. "Older" means `main` has it too.
+
+**The slice's own part:** the first-parent commits from `22b622067` on, without the merges of `main` (`4aa5cfd40`) and of `feat/vs-shell` (`2a5832b0d`). It adds no migration, table or policy.
+
+**Verdict: nothing found here blocks the merge.** No role or company got past a rule, and no two saves at once left a wrong row in any setting that sends what it was opened on. Two settings do not send it (1), and four pages say something the data does not do (2 to 5).
+
+### Findings
+
+| # | Severity | Where | What is wrong, and the case | Fix |
+|---|---|---|---|---|
+| 1 | Medium, tried; older | `commands/crm/ingest-sources.ts` (`crm.source.set`), `commands/crm/referrals.ts` (`crm.referral_partner.set`) | **Two settings still let the second save undo the first without a word.** The ruling on findings 1 and 14 names five commands, not these two. Source: from one page A moved the website to another business line, then B changed only its name. Both were told it is saved, and the line was back to the old one. Partner: A stopped a code, then B, from the page opened before, changed its spelling. The code was on again, and a new lead was credited to it. | The same `opened` as the other five, with the same refusal. |
+| 2 | Medium, tried; the key rule is older | `screens/projects.ts:67` (`stepKeyFrom`), `screens/project-steps.ts` (`withKeys`), `components/projects/steps-view.tsx:134` | **A standard step taken out and typed again loses its papers and its checklist.** *Commissioning* typed again gets the key `commissioning`, not `commission`. With the step left alone, a project was refused without its commissioning report. After taking it out and typing it again, the next project was finished with no report. *Installation* lost its checklist the same way, and *Site survey* and *Material dispatched* get other keys too (read); only *Handover* keeps its own. The page then says nothing about papers at that step, and Papers to collect still lists the report as a must. | In `withKeys()`, give a new row the key of the step taken out, or of the standard step, that has the same name. |
+| 3 | Medium, tried; older, but the new table shows it | `components/pipelines/commission-dialog.tsx`, `commission-screen.tsx` (`datesBetween`); `app.order_commission_rule` | **A commission rule does not count on its last day.** A rule of 2.35 % "Until 30-11-2026" gave nothing for an order of 1,23,457.85 confirmed on 30-11; with that day counted it is 2,901.26. The form says "Until", and two rules in a row both show the same day. When a limited rule ends, the one before it does not come back: orders of 2 December earned nothing until the next rule began. | Say "Up to, not including", or show the day before and send the day after. Say in the helper that nothing is earned once it ends unless another rule starts. |
+| 4 | Medium, tried; older column | `screens/lead-sources.ts` (`lastLeadAt`), `app.ingest_record_questions()` | **A website always says "No lead yet".** Enquiries came in with its key (200, lead made), the key showed its last use, and the website's last lead stayed empty. Only the worker for Facebook and Google forms writes it. An Executive would look for a fault that is not there. | Write `last_lead_at` for a website's enquiry too, or show the key's last use for a website. |
+| 5 | Low, tried | `screens/lead-sources.ts:107` (`sourceState`), `en.json:9438`, `help/settings-lead-sources.md:14` | **A website with no matched questions says "Not finished", and that its leads are kept aside. They are not.** Its route has fixed fields and never reads the match: the enquiry became a lead at once. | For a website, leave the match out of the state, the sentence and the help. |
+| 6 | Low, tried | `en.json:9463` (`keysIntro`) | "Its leads go to the business line above." An enquiry that names another line goes to that one: a rooftop website's enquiry naming pumps became a pumps lead. | "…unless the enquiry names another one." |
+| 7 | Low, tried | `en.json`, `projectSteps.intro` and `askBody` | "What every new project goes through." A PM Surya Ghar project of the same business line takes none of these steps: it has its own flow. | "Every new project of this business line, but for PM Surya Ghar, …" |
+| 8 | Low, tried | `en.json`, `checklists.intro`, `editIntro`, `askBody` | Steps say that running projects keep theirs, and a checklist is the opposite, unsaid: one published after a project had started stopped that project's step until a check was signed off. | "It counts at once, for running projects too." |
+| 9 | Low, tried; older | `crm.commission_rule.set` | A wrong rule cannot be put right for the day it starts: 80 typed for 800 is refused as `commission_rule_overlap` on the same day, and no rule can be ended or removed. Orders of that day keep the wrong amount. | A follow-up: let a rule that no order has used be replaced. |
+| 10 | Low, read; older | `crm/lead-scoring.ts:78, 186`, `en.json:7051` | A score line for the system size fits no lead, and the page says "once the sizing panel is in use". The panel exists and records sizes, but the score never reads them. | Read the lead's newest size, or take the promise out of the sentence. |
+
+**Small, no fix asked:** the trail of a removed stage holds its id, not its name, and a renamed step's trail holds only keys (the versions keep both). *Every business line* on Call results does not say which lines have a list of their own.
+
+### Against the first review and its rulings
+- Findings 1, 13 and 14 hold for the five commands ruled on. Two at once gave one saved and one told, every time: score 20, steps, checklist, a paper's rule and a paper's move 12 each, call results 13. A paper's move wrote places only, and the places stayed 1 to 4.
+- They do not settle the two commands of finding 1 above.
+- Its table on the website's key says that the read of the keys answers any role of the company. Tried: with 5 sources and 4 keys in company 1, General Manager, Accounts, Sales Team Lead, tele-caller, Store Manager and HR Admin of that company got none of either.
+- Finding 8's sentence for *Handover* is in the form; finding 2 above is the same press for the other four steps.
+
+### Measured, and right
+
+| What | How | Result |
+|---|---|---|
+| Rights | 46 people: eleven roles, of company 1, of 2, of both and of all four, and an Executive with one company chosen; 19 actions each | Only Executives pass. What all companies share needs all four companies; a company's own needs that company |
+| Reads | the same people, against the tables | pipelines, open leads by stage, partners, rules, sources, keys, steps, checklists and papers show what each may see. Sources and keys are empty for all but Executives |
+| The pipeline saved whole | names swapped, order, a stage out, one in, needs, times | every value landed, the answer equalled the next read, one audit row for each thing changed with before and after. 25 pairs at once: one saved, one told. 15 against the single commands: places always 1 to n |
+| A removed stage | leads open, for later, lost and archived | it cannot go while an open lead or one for later is in it. A lost lead reopened later enters the first stage; a move into the removed one is refused |
+| A first stage taken out while leads arrive | 40 rounds, 160 enquiries by key and 80 leads by a caller | all 240 taken in, and no open lead was left in a removed stage |
+| Call results | 4 companies by 4 lines, and 25 views of the page, four times over | 41 lists compared each time, none wrong. A removed result stays on its call with its name; pressed afterwards it is refused |
+| The score | my own script, seven sets of rules, 551 leads each time | none wrong. Closed leads untouched, the leads' last change not moved |
+| Commission | 22 orders over eleven days, two partners | equal to the rules' rows each time, with the last day left out (3). A day begins at midnight in India. The partner's own rule goes before the general one |
+| The website's key | on, off, website gone, website back, no website, another company, not a person, wrong key, over 60 a minute | 401 once off or wrong, 403 for another company or a robot, 429 from the 61st. The old key stays without its website after it is connected again. The key itself is not in the trail |
+| A step, a checklist, a paper taken out | a project started before and one after | the running project keeps its steps; a paper turned off stops holding every project at once, as the page says; a step already done stays done |
+
+### The plans, once
+Made-up rows in this slot: 33,790 leads (26,009 open or for later), 202,582 audit rows, 607 partners.
+
+| Read | Time in Postgres |
+|---|---|
+| Open leads by stage, an Executive of all four | 14 ms, the whole table read, since most of it is asked for |
+| The same, a Sales Team Lead of one company | 5 ms, by index |
+| Partners, first page | 1.6 ms |
+| Whether a stage holds leads; who changed a stage last | under 0.2 ms each |
+| Pipelines, rules, results, sources, steps, papers | under 0.4 ms each |
+| Checklists | 19 small reads, 22 ms in all |
+
+Saving a score all companies share took 3.1 s when it reached all 26,009 leads, and 1.2 s the second time. For one company and line it took 0.5 s.
+
+### Not checked
+- **No journey was run,** since this session cannot sign in to them. I listed the tests of `pipelines`, `settings-pipeline-save`, `lead-sources`, `settings-safety`, `projects`, `qc-costs` and `documents`, and did not read them line by line. By their names none covers findings 1 to 4.
+- The full security suite, lint, typecheck, build, `js-budget` and the pictures. The slice's own tests were not run by me.
+- Facebook and Google forms from their own messages to a lead; only the website's route was tried.
+- A project's step finished from the field app, and a PM Surya Ghar project past its start.
+- The commits of the fix round after `017756c12`.
+
+**This slot's database is used up:** it holds the made-up rows above, and needs to be new before any journey runs on it.
