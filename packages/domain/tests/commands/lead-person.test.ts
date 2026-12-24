@@ -310,8 +310,9 @@ describe('a repeat enquiry', () => {
       source: 'verbal',
       textVersion: `again-${newId().slice(-12)}`,
     };
-    const attached = async (work: Promise<{ id: string; outcome: string }>) =>
+    const attached = async (work: Promise<{ id: string; outcome: string }>) => {
       expect(await work).toMatchObject({ id: lead, outcome: 'attached' });
+    };
     await attached(typed({ name: ramesh, phone }));
     await attached(typed({ name: sita, phone }, { consent: text }));
     // By the customer's own name with the number: which of its people is not said.
