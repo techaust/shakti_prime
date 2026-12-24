@@ -4,6 +4,7 @@ import {
   ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   closeDb,
   createTestExecutive,
   createTestPrincipal,
@@ -574,6 +575,8 @@ describe('a company put away while a sign-in is closed', () => {
   afterEach(async () => {
     await asMigrator(async (m) => {
       await m`delete from user_entity_roles where entity_id = ${EXTRA}`;
+      // The record of who was in which team is append-only, and names the company.
+      await m.begin((tx) => clearTeamChanges(tx, tx`entity_id = ${EXTRA}`));
       await m`delete from entities where id = ${EXTRA}`;
     });
   });
