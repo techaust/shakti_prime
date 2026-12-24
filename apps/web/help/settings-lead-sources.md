@@ -12,4 +12,5 @@ The Facebook and Instagram lead forms, Google lead forms and websites that send 
 ## Good to know
 
 - **Not finished** means that leads from the form are kept aside: its name or phone question is not matched, or its Facebook Page is not connected.
-- A new key is shown once. Copy it into the website straight away.
+- A new key is shown once. Copy it into the website straight away: the page asks before you leave a key you have not copied.
+- A key marked **never copied** was made while the connection was lost, so nobody has it. Turn it off and make another.

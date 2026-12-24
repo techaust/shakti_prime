@@ -646,14 +646,18 @@ describe('the seed keeps what an Executive set (DATABASE §9)', () => {
     expect(seeded).toEqual(
       WORKSHOP_DISPOSITIONS.map((d) => ({ key: d.key, code: d.code, next_action: d.nextAction })),
     );
-    await run(exec, setDispositions, await opened({
-      entityId: null,
-      segment: null,
-      dispositions: [
-        { key: 1, label: 'Interested', nextAction: 'callback' },
-        { key: 2, label: 'Busy, call later', nextAction: 'callback' },
-      ],
-    }));
+    await run(
+      exec,
+      setDispositions,
+      await opened({
+        entityId: null,
+        segment: null,
+        dispositions: [
+          { key: 1, label: 'Interested', nextAction: 'callback' },
+          { key: 2, label: 'Busy, call later', nextAction: 'callback' },
+        ],
+      }),
+    );
     await prepareDatabase();
     const after = await asMigrator(
       (m) => m<{ key: number; label: string }[]>`
@@ -709,14 +713,18 @@ describe('crm.disposition.set', () => {
 
   it('replaces a list as a set: unchanged outcomes keep their row, others are archived', async () => {
     const scope = { entityId: 1, segment: 'dealer_wholesale' as const };
-    const first = (await run(execOne, setDispositions, {
-      ...scope,
-      dispositions: [
-        { key: 1, label: 'Interested', nextAction: 'callback' },
-        { key: 2, label: 'Sample order', nextAction: 'qualified' },
-        { key: 3, label: 'No stock needed', nextAction: 'not_interested' },
-      ],
-    }))) as { dispositions: { id: string; key: number; code: string }[] };
+    const first = (await run(
+      execOne,
+      setDispositions,
+      await opened({
+        ...scope,
+        dispositions: [
+          { key: 1, label: 'Interested', nextAction: 'callback' },
+          { key: 2, label: 'Sample order', nextAction: 'qualified' },
+          { key: 3, label: 'No stock needed', nextAction: 'not_interested' },
+        ],
+      }),
+    )) as { dispositions: { id: string; key: number; code: string }[] };
     expect(first.dispositions.map((d) => [d.key, d.code])).toEqual([
       [1, 'interested'],
       [2, 'sample_order'],
@@ -751,16 +759,24 @@ describe('crm.disposition.set', () => {
     );
     expect(archived[0]?.n).toBe(2);
 
-    const cleared = await run(execOne, setDispositions, await opened({ ...scope, dispositions: [] }));
+    const cleared = await run(
+      execOne,
+      setDispositions,
+      await opened({ ...scope, dispositions: [] }),
+    );
     expect(cleared).toMatchObject({ dispositions: [] });
   });
 
   it('is read by staff of the company: the group list and their own company list, never another company', async () => {
-    await run(execTwo, setDispositions, await opened({
-      entityId: 2,
-      segment: 'residential_rooftop',
-      dispositions: [{ key: 4, label: 'Roof too small', nextAction: 'not_interested' }],
-    }));
+    await run(
+      execTwo,
+      setDispositions,
+      await opened({
+        entityId: 2,
+        segment: 'residential_rooftop',
+        dispositions: [{ key: 4, label: 'Roof too small', nextAction: 'not_interested' }],
+      }),
+    );
     const seen = async (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
         const rows = (await tx.execute(
@@ -770,11 +786,15 @@ describe('crm.disposition.set', () => {
       });
     expect(await seen(caller)).toEqual([null]);
     expect(await seen(principalFor('tele_caller_cc', [2]))).toEqual([2, null]);
-    await run(execTwo, setDispositions, await opened({
-      entityId: 2,
-      segment: 'residential_rooftop',
-      dispositions: [],
-    }));
+    await run(
+      execTwo,
+      setDispositions,
+      await opened({
+        entityId: 2,
+        segment: 'residential_rooftop',
+        dispositions: [],
+      }),
+    );
   });
 });
 
@@ -788,19 +808,27 @@ describe('effectiveDispositions', () => {
     expect(group).toMatchObject({ entityId: null, segment: null });
     expect(group.dispositions.length).toBeGreaterThan(0);
 
-    await run(execThree, setDispositions, await opened({
-      entityId: 3,
-      segment: null,
-      dispositions: [{ key: 1, label: 'Company wide', nextAction: 'callback' }],
-    }));
-    await run(execThree, setDispositions, await opened({
-      entityId: 3,
-      segment: 'dealer_wholesale',
-      dispositions: [
-        { key: 2, label: 'Dealer order', nextAction: 'qualified' },
-        { key: 3, label: 'Dealer later', nextAction: 'callback' },
-      ],
-    }));
+    await run(
+      execThree,
+      setDispositions,
+      await opened({
+        entityId: 3,
+        segment: null,
+        dispositions: [{ key: 1, label: 'Company wide', nextAction: 'callback' }],
+      }),
+    );
+    await run(
+      execThree,
+      setDispositions,
+      await opened({
+        entityId: 3,
+        segment: 'dealer_wholesale',
+        dispositions: [
+          { key: 2, label: 'Dealer order', nextAction: 'qualified' },
+          { key: 3, label: 'Dealer later', nextAction: 'callback' },
+        ],
+      }),
+    );
     try {
       const dealer = await read(3, 'dealer_wholesale');
       expect(dealer).toMatchObject({ entityId: 3, segment: 'dealer_wholesale' });

@@ -227,7 +227,7 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
 - **Commands:**
   - `documents.file` attaches a masked, clean file to a requirement of a project or a customer, and refuses a file of another customer (`file_customer_mismatch`);
   - `documents.unfile`;
-  - `documents.requirement.set` (Executive) edits the templates.
+  - `documents.requirement.set` (Executive) edits the templates: it adds a requirement, changes the rule of one or moves one, and like the publishing of steps and checklists it refuses a save from a page another person's change has made untrue, naming who changed what.
 - **The completeness check:** `app.project_missing_documents(project, step)` is a definer that the milestone and gate guards read.
 - **Screens:** the Documents tab (requirements with their state, upload, view masked) and Account 360's documents.
 - **Acceptance:** PRJ-03's first criterion. SECURITY §11 items 7 and 8: a file is only ever filed against its own customer, and no identity number's digits survive in storage, logs or a model call, proved by tests over the masking path with generated documents.

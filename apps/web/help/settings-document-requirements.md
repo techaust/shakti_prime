@@ -14,3 +14,4 @@ The papers each step of a project waits for, for each company and kind of instal
 - A step cannot finish while a paper it must have is missing.
 - A change counts for every project of the company from then on.
 - Identity papers always wait for a person.
+- If someone else changed a paper or the order while you were working, nothing of theirs is lost: you are told who changed what, and what you typed stays.
