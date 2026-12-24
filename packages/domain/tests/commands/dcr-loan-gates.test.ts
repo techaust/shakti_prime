@@ -615,6 +615,22 @@ describe('every reason a dispatch waits is named before Send off', () => {
     expect((await orderGates(orderId, lc)).payment).toBe('open');
     // The Store Manager reads the stock and its dispatch, and neither payments nor dispatches it.
     expect(await sheet(dispatchId, store)).toMatchObject({ payment: null, eway: null });
+    // Once the customer is theirs they read the order, and learn that a payment is awaited: yes or
+    // no, never how much.
+    const ownedBy = (owner: string) =>
+      asMigrator(
+        (m) => m`update account_entities set owner_id = ${owner}
+                  where account_id = ${f.account} and entity_id = ${E}`,
+      );
+    await ownedBy(store.id);
+    try {
+      expect(await sheet(dispatchId, store)).toMatchObject({ payment: 'open' });
+      const told = await orderGates(orderId, store);
+      expect(told.payment).toBe('open');
+      expect(JSON.stringify(told)).not.toContain('800');
+    } finally {
+      await ownedBy(lc.id);
+    }
     // Another caller's customer, and another company's warehouse, are answered nothing.
     await expect(orderGates(orderId, otherLc)).rejects.toMatchObject({
       code: 'not_found',
