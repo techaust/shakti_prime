@@ -356,6 +356,19 @@ Code under `apps/web/src` and `packages/*/src` is the same from `d05b2f6b9` to t
 1. The two questions of 24-12-2026 above: `leads-page` in `LOAD_PATHS`, for which one unit test is left failing, and a form pressed before its scripts arrive.
 2. `js-budget.json` has a new line for a lead's page (205 kB), which needs the owner's `checks-ok`.
 
+### 24-12-2026, the lead: the review of the leads area
+
+A review as it should be: met in the browser and held against the rows. **All fourteen are mended in one round,** and the two from outside; 1 first.
+
+1. **Finding 1, how it must work:** *an outcome belongs to a customer somebody was called about.* A key that repeats while it is held does nothing after its first press. On a lead where nothing was dialled and no number was shown since it opened, an outcome asks one question before it is held: "You have not called <name> from here. Save this result anyway?", with *Save it* and *Not now*; so a second press after the next lead has opened, by key, mouse or thumb, stores nothing. Whoever dials (`D`, Call, or *Show the number*) is never asked. Fifty calls in a row stay as quick as the reviewer measured them. Tests: the key held, two presses 200 to 1,000 ms apart by each way, and a call made by another phone.
+2. **Finding 2:** a ringing customer never takes the page away while a call, a question, a held outcome or typed text stands; the call window says who rings, and opens them with one press.
+3. **Findings 3 and 4** as the reviewer says. For 4 also: whatever was typed is never replaced by a draft.
+4. **Finding 5** belongs to `fix/fu-early-press`, which mends it for every form; put `method="post"` on these two now, since they merge first.
+5. **Finding 6:** the open lead is read with the list's poll when nothing is held or typed, and the hours are looked at by the clock.
+6. **From outside:** a number in the leads list is no `tel:` link; it goes by the one way to call that asks the hours, consent and the do-not-disturb list. A lint or source test names any `tel:` of a customer outside that way (a colleague's or a vendor's number may be one). A call left on the line by `N` is named until its outcome is saved.
+
+The second review, by data and rights, runs beside this (seat 15): its findings join the round if they come before your report. Then `report: vs-leads fixes` with your scores; the same reviewer looks again.
+
 ## Review
 
 Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
