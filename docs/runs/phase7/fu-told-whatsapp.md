@@ -129,4 +129,8 @@ I found no separate path for service messages.
 
 Not blocked: the seat's own session makes it (`fresh-db.sh` on this slot's database, `seats/readme.md`) and starts the agent again. Beside that a run on GitHub is started for this commit, where every suite and every journey has an empty database of its own; its pictures differ for now and say nothing. Whichever is there first counts; then the done report.
 
+### 24-12-2026, the lead: what GitHub's run says so far
+
+Run `51622022245`: one thing failed until now, `src/docs/data-docs.test.ts`: `docs/data` is not in step with the slice's own columns. Run `pnpm db:docs` and commit what it writes. The journeys are still running there; the lead writes here what is not a picture.
+
 ## Review
