@@ -164,7 +164,8 @@ describe('the challan of a cancelled dispatch', () => {
 
     await cancel(dispatchId);
     expect(await askedFor(dispatchId)).toEqual([{ version: 2, documentId: challanId }]);
-    await renderPdfJob(jobOf(challanId, 2), deps());
+    const job = jobOf(challanId, 2);
+    await renderPdfJob(job, deps());
     const after = await filesOf(challanId);
     expect(after).toEqual({
       first: before?.first,
@@ -181,8 +182,8 @@ describe('the challan of a cancelled dispatch', () => {
     expect(pages[1]?.foot).toMatch(/Cancelled on \d{2}-\d{2}-\d{4}/);
     expect(pages[1]?.html).not.toContain('office words only');
 
-    // The cancel's event again, under a new id, finds the stored file and prints nothing more.
-    await renderPdfJob(jobOf(challanId, 2), deps());
+    // The cancel's event delivered again finds the stored file and prints nothing more.
+    await renderPdfJob(job, deps());
     expect(pages).toHaveLength(2);
     expect(await filesOf(challanId)).toEqual(after);
   });

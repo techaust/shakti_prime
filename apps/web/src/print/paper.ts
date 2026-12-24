@@ -201,7 +201,10 @@ export function paperDocument(
       format: 'A4',
       margin: MARGIN,
       headerTemplate: '<span></span>',
-      footerTemplate: options.fonts === 'viewer' ? '<span></span>' : footTemplate(paper.foot, options, paper.cancelled),
+      footerTemplate:
+        options.fonts === 'viewer'
+          ? '<span></span>'
+          : footTemplate(paper.foot, options, paper.cancelled),
     },
   };
 }

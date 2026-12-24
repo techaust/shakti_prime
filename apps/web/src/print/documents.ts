@@ -525,9 +525,7 @@ export function proformaPrintOf(
       return {
         label: m.label,
         due:
-          m.waitsForLoan === null
-            ? rule
-            : t('proforma.afterLoan', { rule, loan: m.waitsForLoan }),
+          m.waitsForLoan === null ? rule : t('proforma.afterLoan', { rule, loan: m.waitsForLoan }),
         amount: m.amount,
       };
     }),

@@ -198,25 +198,25 @@ function paymentsTable(proforma: ProformaPrint, t: PrintCopy): Html | '' {
   if (proforma.payments.length === 0) return '';
   const due = proforma.ask.kind === 'now' ? proforma.ask.positions : [];
   return html`<table class="small schedule">
-    <thead>
-      <tr>
-        <th>${t('proforma.scheduleColumns.payment')}</th>
-        <th>${t('proforma.scheduleColumns.due')}</th>
-        <th class="num">${t('proforma.scheduleColumns.amount')}</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${proforma.payments.map(
-        (payment, index) =>
-          html`<tr class="${due.includes(index + 1) ? 'on' : ''}">
-            <td>${t('proforma.payment', { position: index + 1, label: payment.label })}</td>
-            <td>${payment.due}</td>
-            <td class="num">${formatAmount(payment.amount)}</td>
-          </tr>`,
-      )}
-    </tbody>
-  </table>
-  ${proforma.restNotAsked ? html`<p class="rest">${t('proforma.notAsked')}</p>` : ''}`;
+      <thead>
+        <tr>
+          <th>${t('proforma.scheduleColumns.payment')}</th>
+          <th>${t('proforma.scheduleColumns.due')}</th>
+          <th class="num">${t('proforma.scheduleColumns.amount')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${proforma.payments.map(
+          (payment, index) =>
+            html`<tr class="${due.includes(index + 1) ? 'on' : ''}">
+              <td>${t('proforma.payment', { position: index + 1, label: payment.label })}</td>
+              <td>${payment.due}</td>
+              <td class="num">${formatAmount(payment.amount)}</td>
+            </tr>`,
+        )}
+      </tbody>
+    </table>
+    ${proforma.restNotAsked ? html`<p class="rest">${t('proforma.notAsked')}</p>` : ''}`;
 }
 
 export async function renderProforma(

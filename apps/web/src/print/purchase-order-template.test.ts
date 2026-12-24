@@ -166,9 +166,7 @@ describe('the purchase order PDF', () => {
       const { html, options } = renderPurchaseOrder(cancelled, company, '2026-11-27', version);
       expect(words(options.footerTemplate ?? '')).toContain('Cancelled on 06-11-2026');
       const said = /<section class="void">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '';
-      expect(words(said)).toBe(
-        `Cancelled on 06-11-2026 ${en.print.purchaseOrder.cancelledNote}`,
-      );
+      expect(words(said)).toBe(`Cancelled on 06-11-2026 ${en.print.purchaseOrder.cancelledNote}`);
       expect(html).not.toContain('Ordered twice');
       // Where the goods were to go still stands on it.
       expect(words(html)).toContain('Deliver to Jaipur hub Plot 9, Sitapura, 302022');
