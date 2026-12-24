@@ -1033,8 +1033,9 @@ describe('WhatsApp does not take the message', () => {
     const project = await projectOf(c);
     const visit = await visitOf(project, 3 * DAY_MS, 'proposed');
     await confirmVisit(visit);
-    const report = async (messageId: string | undefined) => {
+    const report = async (messageId: string | undefined, meanwhile?: () => Promise<unknown>) => {
       const sent = await sender().send(messageId);
+      await meanwhile?.();
       const failed = {
         id: 'providerMessageId' in sent ? sent.providerMessageId : '',
         status: 'failed',
@@ -1083,6 +1084,13 @@ describe('WhatsApp does not take the message', () => {
     const [message] = await cancellations(project);
     await report(message?.id);
     expect((await cancellations(project)).map((m) => m.status)).toEqual(['failed']);
+    expect(await notTold(project)).toEqual([manager.id]);
+
+    // Nor when somebody comes at that time after all: there is nothing left to call off.
+    const other = await visitOf(project, 5 * DAY_MS);
+    await cancelByHand(other);
+    await deliver(await eventsOf([other]));
+    await report((await cancellations(project)).at(-1)?.id, () => visitOf(project, other.startsAt));
     expect(await notTold(project)).toEqual([manager.id]);
   });
 });

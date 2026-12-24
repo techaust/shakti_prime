@@ -15,5 +15,6 @@ Book, move and confirm engineers' visits to project sites, and see who is away.
 - A clash with another visit or time away is shown before you save.
 - Approved leave shows as time away by itself, so there is no need to record it. It stays while HR shows the leave as approved.
 - Cancel a booked visit still to come and its customer is told on WhatsApp. The question says so before you cancel, or asks you to call them when they can't be told.
-- If it later turns out that the customer was not told, you get a notification to call them.
+- The message names the time the customer was last told. If you moved the visit and they had not heard of the new time yet, it is not mentioned.
+- If the message does not reach the customer, or the time they were told has passed, you get a notification to call them.
 - The travel time between sites is counted when visits are suggested.

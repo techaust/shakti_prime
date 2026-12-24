@@ -578,3 +578,150 @@ $$;
 revoke execute on function app.notice_visit_cancel_people(smallint, uuid, uuid) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.notice_visit_cancel_people(smallint, uuid, uuid) to app_user;
+--> statement-breakpoint
+
+-- 7. app.field_alert_counts(): the reminders the hourly check counts as left out follow the queue's
+--    choice of a chat, so a customer whose only chat is on a number the company no longer uses is
+--    set aside, as one with no chat is. Every other line and its grants stay.
+create or replace function app.field_alert_counts(p_reminders_run_at timestamptz,
+                                                  p_cmc_days integer)
+  returns jsonb
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_now timestamptz := pg_catalog.now();
+  v_purposes text[] := array['survey_photo', 'qc_photo', 'arrival_photo', 'signature',
+                             'attendance_selfie', 'expense_receipt'];
+  v_run_day date;
+  v_from timestamptz;
+  v_phones jsonb;
+  v_uploads jsonb;
+  v_reminders jsonb := '[]'::jsonb;
+begin
+  if not app.has_perm('platform.jobs.check:all') then
+    raise exception 'platform.jobs.check:all is required' using errcode = '42501';
+  end if;
+  if p_reminders_run_at is not null and (p_cmc_days is null or p_cmc_days < 1) then
+    raise exception 'the CMC notice is at least a day' using errcode = '22023';
+  end if;
+
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+           'id', d.id,
+           'failures', d.sync_failures,
+           'failingSeconds',
+             case when d.sync_failing_since is null then null
+                  else greatest(0, pg_catalog.floor(extract(epoch from v_now - d.sync_failing_since)))::bigint end,
+           'syncedSecondsAgo',
+             case when d.last_synced_at is null then null
+                  else greatest(0, pg_catalog.floor(extract(epoch from v_now - d.last_synced_at)))::bigint end,
+           'photosWaiting', d.photos_waiting,
+           'oldestPhotoMinutes',
+             case when d.oldest_photo_at is null then null
+                  else greatest(0, pg_catalog.floor(extract(epoch from v_now - d.oldest_photo_at) / 60))::bigint end,
+           'commandsWaiting', d.commands_waiting) order by d.id), '[]'::jsonb)
+    into v_phones
+    from public.mobile_devices d
+   where d.revoked_at is null
+     and (d.sync_failures > 0 or coalesce(d.photos_waiting, 0) > 0);
+
+  -- Two ranges of the partial indexes `files_field_checking_idx` and `files_field_refused_idx`.
+  with stuck as (
+    select f.entity_id, f.created_at
+      from public.files f
+     where f.purpose = any (v_purposes)
+       and f.status in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked')
+       and f.created_at < v_now - interval '24 hours'
+  ), abandoned as (
+    select f.entity_id, f.created_at
+      from public.files f
+     where f.purpose = any (v_purposes)
+       and f.status = 'rejected'
+       and f.updated_at >= v_now - interval '24 hours'
+       and f.scan_result ->> 'rejectReason' = 'file_upload_abandoned'
+  ), counted as (
+    select x.entity_id, (count(*) filter (where x.kind = 's'))::integer as stuck,
+           (count(*) filter (where x.kind = 'a'))::integer as abandoned,
+           pg_catalog.min(x.created_at) as oldest
+      from (select s.entity_id, s.created_at, 's' as kind from stuck s
+            union all
+            select a.entity_id, a.created_at, 'a' from abandoned a) x
+     group by x.entity_id
+  )
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+           'entityId', e.id, 'code', e.code, 'stuck', c.stuck, 'abandoned', c.abandoned,
+           'oldestHours', greatest(0, pg_catalog.floor(extract(epoch from v_now - c.oldest) / 3600))::bigint)
+           order by e.id), '[]'::jsonb)
+    into v_uploads
+    from counted c
+    join public.entities e on e.id = c.entity_id;
+
+  if p_reminders_run_at is not null then
+    v_run_day := (p_reminders_run_at at time zone 'Asia/Kolkata')::date;
+    v_from := ((v_run_day + 1)::timestamp at time zone 'Asia/Kolkata');
+    -- Per company the run reminds (live, with its `visit_reminder` milestone mapped and on), a
+    -- range of `schedule_slots_entity_starts_idx` over the day the run reminds.
+    with visits as (
+      select e.entity_id, count(*)::integer as n
+        from (select x.id as entity_id from public.entities x
+               where x.archived_at is null
+                 and exists (select 1 from public.whatsapp_milestones m
+                              where m.entity_id = x.id and m.milestone = 'visit_reminder'
+                                and m.is_active)) e
+        cross join lateral (
+          select d.id, d.project_id, d.starts_at, d.state, d.updated_at
+            from public.schedule_slots d
+           where d.entity_id = e.entity_id
+             and d.starts_at >= v_from and d.starts_at < v_from + interval '1 day') s
+        join public.projects p on p.id = s.project_id and p.entity_id = e.entity_id
+       where s.state = 'confirmed' and p.state = 'active'
+         and s.updated_at <= p_reminders_run_at
+         and not exists (select 1 from public.whatsapp_milestone_sends ms
+                          where ms.milestone = 'visit_reminder' and ms.subject_kind = 'project'
+                            and ms.subject_id = s.project_id
+                            and ms.occasion = app.visit_milestone_occasion('visit_reminder', s.id,
+                                                                            s.starts_at))
+         -- The chat the reminder would go to, chosen as the milestones' queue chooses it (the run
+         -- names no chat, and a chat on a number the company no longer uses is none): no such chat,
+         -- an opted-out number (WA-01) or a number with no live WhatsApp consent is the run's
+         -- choice, not its failure.
+         and exists (select 1
+                       from (select t.wa_id, t.opted_out_at
+                               from public.whatsapp_threads t
+                              where t.entity_id = e.entity_id and t.account_id = p.account_id
+                                and t.wa_id is not null
+                                and exists (select 1 from public.entity_channels ec
+                                             where ec.id = t.channel_id and ec.is_active)
+                              order by t.last_inbound_at desc nulls last, t.id desc
+                              limit 1) chat
+                      where not app.whatsapp_number_opted_out('+' || chat.wa_id, chat.opted_out_at)
+                        and exists (select 1 from public.contact_phones cp
+                                      join public.account_contacts ac on ac.contact_id = cp.contact_id
+                                      join public.consents g on g.contact_id = cp.contact_id
+                                     where cp.e164 = '+' || chat.wa_id and ac.account_id = p.account_id
+                                       and g.channel = 'whatsapp' and g.withdrawn_at is null))
+       group by e.entity_id
+    ), terms as (
+      select c.entity_id, count(*)::integer as n
+        from public.cmc_register c
+        join public.entities x on x.id = c.entity_id and x.archived_at is null
+       where c.state in ('active', 'due')
+         and c.created_at <= p_reminders_run_at
+         and c.updated_at <= p_reminders_run_at
+         and c.reminded_year < c.term_years
+         and (c.starts_on + pg_catalog.make_interval(years => c.reminded_year + 1))::date
+               - p_cmc_days <= v_run_day
+       group by c.entity_id
+    )
+    select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+             'entityId', e.id, 'code', e.code,
+             'visits', coalesce(v.n, 0), 'cmc', coalesce(t.n, 0)) order by e.id), '[]'::jsonb)
+      into v_reminders
+      from public.entities e
+      left join visits v on v.entity_id = e.id
+      left join terms t on t.entity_id = e.id
+     where v.n is not null or t.n is not null;
+  end if;
+
+  return pg_catalog.jsonb_build_object('phones', v_phones, 'uploads', v_uploads,
+                                       'reminders', v_reminders);
+end
+$$;

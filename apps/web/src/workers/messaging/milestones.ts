@@ -239,7 +239,7 @@ export async function handleVisitCancelled(
       at,
       threadId: visit.threadId,
       ahead,
-      missed: !ahead && own > cancelledAt && !calledOff.has(at.getTime()),
+      missed: !ahead && (at > cancelledAt || own > cancelledAt) && !calledOff.has(at.getTime()),
     };
   });
   const toCome = told.filter((visit) => visit.ahead);
