@@ -30,6 +30,7 @@ import { incentiveMonthAt, incentiveRuleStandings } from '../../src/hr/incentive
 import { listIncentiveRules } from '../../src/queries/hr/incentives';
 import { countShiftPeople } from '../../src/queries/hr/settings';
 import { listStaff } from '../../src/queries/hr/staff';
+import { asRead } from '../fixtures/as-read';
 
 // HR's settings pages (docs/03-roadmap-appendix/phase5.md §5 and §8.3): the people counted by
 // shift, under each reader's own grants and companies, and the version of an incentive rule in
@@ -108,7 +109,7 @@ describe('countShiftPeople', () => {
     await employee(E, 'Own one', own.id);
     await employee(OTHER, 'Others one', others.id);
     await employee(E, 'Archived one', archived.id);
-    await run(setShift, { ...shift(E, 'Archived'), id: archived.id, archived: true });
+    await run(setShift, { ...asRead(archived), archived: true });
     const left = await employee(E, 'Own who left', own.id);
     await run(deactivateEmployee, { id: left.id, leftOn: '2031-06-30' });
   });
@@ -286,8 +287,9 @@ describe('the incentive rule in force is the month’s close’s', () => {
   beforeAll(async () => {
     const histories = Object.values(HISTORIES);
     for (const [i, pair] of PAIRS.entries()) {
+      let newest: number | null = null;
       for (const step of histories[i] ?? randomHistory(i)) {
-        made.push(
+        const version: IncentiveRuleDto =
           'from' in step
             ? await run<IncentiveRuleDto>(publishIncentiveRule, {
                 entityId: C,
@@ -296,13 +298,15 @@ describe('the incentive rule in force is the month’s close’s', () => {
                 releaseOn: 'month_confirmed',
                 effectiveFrom: month(step.from),
                 slabs: [{ fromPct: '50', perUnit: '1.00' }],
+                expectedVersion: newest,
               })
             : await run<IncentiveRuleDto>(archiveIncentiveRule, {
                 entityId: C,
                 ...pair,
                 effectiveFrom: month(step.stopFrom),
-              }),
-        );
+              });
+        newest = version.version;
+        made.push(version);
       }
     }
   });

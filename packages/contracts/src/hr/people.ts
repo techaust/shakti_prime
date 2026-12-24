@@ -20,6 +20,23 @@ export function isHalfDayStep(value: number): boolean {
   return Number.isInteger(value * 2);
 }
 
+/**
+ * When a setting was last changed, as the form that changes it read it (`updatedAt` of its row). A
+ * save over a row someone changed since is refused (`hr_setting_changed_meanwhile`), as the role
+ * editor refuses one over another's grants.
+ */
+export const ExpectedUpdatedAtSchema = z.iso.datetime();
+
+/** A setting that exists is saved only by who says which state of it they read; a new one has none. */
+export const saysWhatItRead = (setting: {
+  id?: string | undefined;
+  expectedUpdatedAt?: string | undefined;
+}): boolean => (setting.id === undefined) === (setting.expectedUpdatedAt === undefined);
+export const WHAT_IT_READ = {
+  error: 'an existing setting is saved with the time it was read at',
+  path: ['expectedUpdatedAt'],
+};
+
 /** Where a person works, as HR names it (an office or a hub). */
 const Office = z.string().trim().min(1).max(80);
 
@@ -90,6 +107,7 @@ export const SHIFT_GRACE_MAX_MIN = 120;
 export const SetShiftInput = z
   .object({
     id: IdSchema.optional(),
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.optional(),
     entityId: EntityIdSchema.nullable(),
     name: Name,
     startTime: ClockTimeSchema,
@@ -104,6 +122,7 @@ export const SetShiftInput = z
     archived: z.boolean().default(false),
   })
   .strict()
+  .refine(saysWhatItRead, WHAT_IT_READ)
   .refine((s) => s.startTime !== s.endTime, {
     error: 'a shift starts and ends at different times',
     path: ['endTime'],
@@ -121,6 +140,7 @@ export const ShiftDto = z
     graceMinutes: z.number().int(),
     weeklyOffDays: z.array(IsoWeekdaySchema),
     archived: z.boolean(),
+    updatedAt: z.iso.datetime(),
   })
   .strict();
 export type ShiftDto = z.infer<typeof ShiftDto>;
@@ -159,6 +179,7 @@ export const LEAVE_DAYS_PER_YEAR_MAX = 366;
 export const SetLeaveTypeInput = z
   .object({
     id: IdSchema.optional(),
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.optional(),
     entityId: EntityIdSchema.nullable(),
     name: Name,
     daysPerYear: z
@@ -170,7 +191,8 @@ export const SetLeaveTypeInput = z
     paid: z.boolean(),
     archived: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .refine(saysWhatItRead, WHAT_IT_READ);
 export type SetLeaveTypeInput = z.input<typeof SetLeaveTypeInput>;
 
 export const LeaveTypeDto = z
@@ -182,6 +204,7 @@ export const LeaveTypeDto = z
     carriesForward: z.boolean(),
     paid: z.boolean(),
     archived: z.boolean(),
+    updatedAt: z.iso.datetime(),
   })
   .strict();
 export type LeaveTypeDto = z.infer<typeof LeaveTypeDto>;

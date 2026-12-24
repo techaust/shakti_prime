@@ -72,7 +72,9 @@ async function publish(ctx: CommandContext, v: Version): Promise<IncentiveRuleDt
 /**
  * `hr.incentive.rule.publish`: HR publishes a new version of the company's rule for a staff role
  * and metric, with its slabs, in force from the first day of the month named. Audited with the
- * role, metric, version, month and the number of slabs, never a rate. People only.
+ * role, metric, version, month and the number of slabs, never a rate. The form names the newest
+ * version it read, and a rule published over another's since is refused
+ * (`incentive_rule_changed_meanwhile`), so nobody replaces a rule they never saw. People only.
  */
 export const publishIncentiveRule = defineCommand({
   name: 'hr.incentive.rule.publish',
@@ -83,7 +85,16 @@ export const publishIncentiveRule = defineCommand({
   output: IncentiveRuleDto,
   auditFields: RULE_AUDIT_FIELDS,
   constraintReasons: RULE_REASONS,
-  handler: (ctx, input) => publish(ctx, { ...input, archived: false }),
+  async handler(ctx, { expectedVersion, ...input }) {
+    const published = await publish(ctx, { ...input, archived: false });
+    // Versions count up by one, and no two are the same: any other number means one came between.
+    if (published.version !== (expectedVersion ?? 0) + 1) {
+      throw new DomainError('conflict', 'another version was published since the form read them', {
+        reason: 'incentive_rule_changed_meanwhile',
+      });
+    }
+    return published;
+  },
 });
 
 /**

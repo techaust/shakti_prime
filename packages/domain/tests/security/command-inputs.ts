@@ -1023,6 +1023,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     releaseOn: 'order_paid',
     effectiveFrom: '2099-01',
     slabs: [{ fromPct: '100', perUnit: '1.00' }],
+    expectedVersion: null,
   },
   'hr.incentive.rule.archive': {
     entityId: 1,

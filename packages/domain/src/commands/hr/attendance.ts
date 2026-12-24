@@ -17,6 +17,7 @@ import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
 import { measureCheckIn, type GeoPlace } from '../../hr/geofence';
 import { ownEmployee } from '../../hr/own-employee';
+import { assertSettingAsRead } from '../../hr/setting-as-read';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { assertConfigScope } from '../crm/config-scope';
 
@@ -42,6 +43,7 @@ function toSiteDto(row: SiteRow): AttendanceSiteDto {
     lng: Number(row.lng),
     radiusM: row.radiusM,
     archivedAt: row.archivedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -74,7 +76,7 @@ function auditedSite(row: SiteRow) {
   };
 }
 
-/** `hr.attendance.site.set`: a new office or hub, or the whole of one, archived or in use. */
+/** `hr.attendance.site.set`: a new office or hub, or the whole of one as it was read, archived or in use. */
 export const setAttendanceSite = defineCommand({
   name: 'hr.attendance.site.set',
   permission: 'hr.employee.write',
@@ -124,6 +126,7 @@ export const setAttendanceSite = defineCommand({
           reason: 'hr_setting_company_fixed',
         });
       }
+      assertSettingAsRead(before, input.expectedUpdatedAt);
       [row] = await ctx.tx
         .update(s)
         .set({

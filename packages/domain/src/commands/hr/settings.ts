@@ -18,6 +18,7 @@ import {
   toLeaveTypeDto,
   toShiftDto,
 } from '../../hr/rows';
+import { assertSettingAsRead } from '../../hr/setting-as-read';
 import { assertConfigScope } from '../crm/config-scope';
 
 /**
@@ -51,7 +52,7 @@ function auditedShift(row: ShiftRow) {
   };
 }
 
-/** `hr.shift.set`: a new shift, or the whole of one, archived or back in use. */
+/** `hr.shift.set`: a new shift, or the whole of one as it was read, archived or back in use. */
 export const setShift = defineCommand({
   name: 'hr.shift.set',
   permission: 'hr.employee.write',
@@ -96,6 +97,7 @@ export const setShift = defineCommand({
           reason: 'hr_setting_company_fixed',
         });
       }
+      assertSettingAsRead(before, input.expectedUpdatedAt);
       [row] = await ctx.tx
         .update(schema.shifts)
         .set({
@@ -206,7 +208,7 @@ function auditedLeaveType(row: LeaveTypeRow) {
   };
 }
 
-/** `hr.leave_type.set`: a new leave type, or the whole of one, archived or back in use. */
+/** `hr.leave_type.set`: a new leave type, or the whole of one as it was read, archived or in use. */
 export const setLeaveType = defineCommand({
   name: 'hr.leave_type.set',
   permission: 'hr.employee.write',
@@ -255,6 +257,7 @@ export const setLeaveType = defineCommand({
           reason: 'hr_setting_company_fixed',
         });
       }
+      assertSettingAsRead(before, input.expectedUpdatedAt);
       [row] = await ctx.tx
         .update(t)
         .set({

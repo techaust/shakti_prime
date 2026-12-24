@@ -45,6 +45,7 @@ import {
   listIncentiveMonth,
   listIncentiveMonths,
   listIncentivePayees,
+  listIncentiveRules,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
@@ -1437,9 +1438,14 @@ describe("the platform's commands are the platform's alone", () => {
 
 describe('incentive rules', () => {
   const thisMonth = (): string => istCalendarDate(new Date()).slice(0, 7);
-  const input = (roleKey: StaffRoleKey, month = thisMonth()) => ({
+  const input = (
+    roleKey: StaffRoleKey,
+    month = thisMonth(),
+    expectedVersion: number | null = null,
+  ) => ({
     entityId: E,
     roleKey,
+    expectedVersion,
     metric: 'kw' as const,
     mode: 'stepped' as const,
     releaseOn: 'order_paid' as const,
@@ -1450,9 +1456,52 @@ describe('incentive rules', () => {
     ],
   });
 
+  /** The newest version of a role's kW rule, as the page that publishes the next one reads it. */
+  async function newest(roleKey: StaffRoleKey): Promise<number | null> {
+    const { rules } = await asPrincipal(hr, (ctx) => listIncentiveRules(ctx, { entityId: E }));
+    return rules.find((r) => r.roleKey === roleKey && r.metric === 'kw')?.version ?? null;
+  }
+
+  it('refuses a rule over one its page never read, and keeps the other (review finding 9)', async () => {
+    const role = 'inventory_manager';
+    const read = await newest(role);
+    const publish = (from: number | null, perUnit: string) => ({
+      ...input(role, thisMonth(), from),
+      slabs: [{ fromPct: '80', perUnit }],
+    });
+    const first = await executeCommand(
+      hr,
+      { entityIds: [E] },
+      publishIncentiveRule,
+      publish(read, '500.00'),
+    );
+    const meanwhile = { code: 'conflict', reason: 'incentive_rule_changed_meanwhile' };
+    for (const old of [read, first.version + 1]) {
+      expect(await failure(hr, publishIncentiveRule, publish(old, '600.00'))).toEqual(meanwhile);
+    }
+    expect(await newest(role)).toBe(first.version);
+    // A stop is a version too, and a rule published over it with it read is the next one: so a
+    // stop still to come is taken back.
+    const stop = await executeCommand(hr, { entityIds: [E] }, archiveIncentiveRule, {
+      entityId: E,
+      roleKey: role,
+      metric: 'kw',
+      effectiveFrom: '2099-01',
+    });
+    expect(await failure(hr, publishIncentiveRule, publish(first.version, '700.00'))).toEqual(
+      meanwhile,
+    );
+    const back = await executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
+      ...publish(stop.version, '500.00'),
+      effectiveFrom: '2099-01',
+    });
+    expect(back).toMatchObject({ version: stop.version + 1, archived: false });
+    expect(back).not.toHaveProperty('expectedVersion');
+  });
+
   it('HR publishes a version from this month, then archives it', async () => {
     const published = await executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
-      ...input('store_manager'),
+      ...input('store_manager', thisMonth(), await newest('store_manager')),
     });
     expect(published).toMatchObject({ archived: false, mode: 'stepped', releaseOn: 'order_paid' });
     const archived = await executeCommand(hr, { entityIds: [E] }, archiveIncentiveRule, {

@@ -39,6 +39,7 @@ import {
 } from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { asRead } from '../fixtures/as-read';
 
 // HR1 (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): the directory, shifts,
 // holidays, leave types and leave. The people, shifts, leave types and requests are this file's
@@ -100,6 +101,9 @@ async function balanceAs(reader: Principal, employeeId: string, leaveTypeId: str
     return rows[0] ?? { n: 0, movements: 0 };
   });
 }
+
+/** A shift's values as those of one that does not exist yet. */
+const asNew = (s: ShiftDto) => ({ ...asRead(s), id: undefined, expectedUpdatedAt: undefined });
 
 const employeeInput = (extra: Record<string, unknown> = {}) => ({
   entityId: E,
@@ -215,7 +219,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
       createEmployee,
       employeeInput({ name: `Worker ${TAG}`, managerId: boss.id, shiftId: oldShift.id }),
     );
-    await run(hr, setShift, { ...oldShift, archived: true });
+    await run(hr, setShift, { ...asRead(oldShift), archived: true });
     await run(hr, deactivateEmployee, { id: boss.id, leftOn: '2031-01-31' });
     const edited = await run<EmployeeDto>(hr, updateEmployee, {
       id: worker.id,
@@ -401,18 +405,86 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
     });
     expect(made).toMatchObject({ weeklyOffDays: [6, 7], archived: false });
     const archived = await run<ShiftDto>(hr, setShift, {
-      ...made,
+      ...asRead(made),
       name: `Night two ${TAG}`,
       archived: true,
     });
     expect(archived).toMatchObject({ name: `Night two ${TAG}`, archived: true });
-    expect(await failure(hr, setShift, { ...made, entityId: OTHER })).toMatchObject({
+    expect(await failure(hr, setShift, { ...asRead(made), entityId: OTHER })).toMatchObject({
       code: 'validation_failed',
       reason: 'hr_setting_company_fixed',
     });
     expect(
-      await failure(hr, setShift, { ...shift, id: undefined, name: shift.name.toUpperCase() }),
+      await failure(hr, setShift, { ...asNew(shift), name: shift.name.toUpperCase() }),
     ).toMatchObject({ code: 'conflict', reason: 'shift_name_taken' });
+  });
+
+  it('a save over what another changed meanwhile is refused, and theirs stays (review finding 9)', async () => {
+    const day = await run<ShiftDto>(hr, setShift, {
+      entityId: E,
+      name: `Two people ${TAG}`,
+      startTime: '09:00',
+      endTime: '17:00',
+      lunchMinutes: 30,
+      graceMinutes: 10,
+      weeklyOffDays: [7],
+    });
+    const changed = await run<ShiftDto>(hr, setShift, { ...asRead(day), endTime: '16:22' });
+    expect(Date.parse(changed.updatedAt)).toBeGreaterThan(Date.parse(day.updatedAt));
+    const meanwhile = { code: 'conflict', reason: 'hr_setting_changed_meanwhile' };
+    // The older form, whether it changes the hours or takes the shift out of use.
+    expect(await failure(exec, setShift, { ...asRead(day), name: day.name })).toMatchObject(
+      meanwhile,
+    );
+    expect(await failure(exec, setShift, { ...asRead(day), archived: true })).toMatchObject(
+      meanwhile,
+    );
+    // One that does not say what it read is no form of this row.
+    expect(
+      await failure(exec, setShift, { ...asRead(day), expectedUpdatedAt: undefined }),
+    ).toMatchObject({ code: 'validation_failed' });
+    // A form saved after the shift was taken out of use does not bring it back.
+    const out = await run<ShiftDto>(hr, setShift, { ...asRead(changed), archived: true });
+    expect(await failure(exec, setShift, { ...asRead(changed), endTime: '15:00' })).toMatchObject(
+      meanwhile,
+    );
+    // Read again, it goes through, with the other's hours still in it.
+    expect(await run<ShiftDto>(exec, setShift, { ...asRead(out), archived: false })).toMatchObject({
+      endTime: '16:22',
+      archived: false,
+    });
+
+    const kind = await run<LeaveTypeDto>(hr, setLeaveType, {
+      entityId: E,
+      name: `Two people ${TAG}`,
+      daysPerYear: 6,
+      carriesForward: false,
+      paid: true,
+    });
+    await run(hr, setLeaveType, { ...asRead(kind), paid: false });
+    expect(await failure(exec, setLeaveType, { ...asRead(kind), daysPerYear: 7 })).toMatchObject(
+      meanwhile,
+    );
+  });
+
+  it('of two who save one shift in the same moment, one is told (review finding 9)', async () => {
+    const both = await run<ShiftDto>(hr, setShift, {
+      entityId: E,
+      name: `Same moment ${TAG}`,
+      startTime: '09:00',
+      endTime: '17:00',
+      lunchMinutes: 30,
+      graceMinutes: 10,
+      weeklyOffDays: [7],
+    });
+    const answers = await Promise.all([
+      failure(hr, setShift, { ...asRead(both), endTime: '16:00' }),
+      failure(exec, setShift, { ...asRead(both), endTime: '18:00' }),
+    ]);
+    expect(answers.map((a) => a.reason).sort()).toEqual([
+      'hr_setting_changed_meanwhile',
+      undefined,
+    ]);
   });
 
   it('a group-wide setting needs every company in the request, and another company outside the request is refused', async () => {
@@ -448,15 +520,13 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
     ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
     const made = await run<ShiftDto>(hr, setShift, group);
     expect(made.entityId).toBeNull();
-    await run(hr, setShift, { ...made, archived: true });
+    await run(hr, setShift, { ...asRead(made), archived: true });
   });
 
   it('is refused to anyone without hr.employee.write: forbidden', async () => {
     const holiday = { entityId: E, date: '2031-03-05', name: 'Day' };
     for (const p of [gm, lead, callerA]) {
-      expect((await failure(p, setShift, { ...shift, id: undefined, name: 'x' })).code).toBe(
-        'forbidden',
-      );
+      expect((await failure(p, setShift, { ...asNew(shift), name: 'x' })).code).toBe('forbidden');
       expect((await failure(p, setHoliday, holiday)).code).toBe('forbidden');
       expect(
         (
@@ -506,7 +576,7 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
       paid: true,
     });
     expect(sick).toMatchObject({ daysPerYear: 7.5, carriesForward: true, paid: true });
-    await run(hr, setLeaveType, { ...sick, archived: true });
+    await run(hr, setLeaveType, { ...asRead(sick), archived: true });
     expect(
       await failure(callerA, requestLeave, {
         employeeId: aEmployee.id,

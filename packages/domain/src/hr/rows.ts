@@ -49,6 +49,7 @@ export function toShiftDto(row: ShiftRow): ShiftDto {
     graceMinutes: row.graceMin,
     weeklyOffDays: [...row.weeklyOffDays].sort((a, b) => a - b),
     archived: row.archivedAt !== null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -61,6 +62,7 @@ export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {
     carriesForward: row.carriesForward,
     paid: row.isPaid,
     archived: row.archivedAt !== null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

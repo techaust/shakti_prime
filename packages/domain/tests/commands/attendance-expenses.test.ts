@@ -37,6 +37,7 @@ import {
 } from '../../src/commands/hr/attendance';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asRead } from '../fixtures/as-read';
 
 // F4 (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01 and FIN-07): HR's offices, a person's
 // check-ins measured against them or against a visit's site, and a person's expense claims made a
@@ -217,15 +218,21 @@ describe('hr.attendance.site.set', () => {
       kind: 'hub',
       radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres,
     });
+    const { archivedAt, ...values } = asRead(site);
+    expect(archivedAt).toBeNull();
+    // Another moves it meanwhile: the older form is refused, and the move stays.
+    const moved = await run<AttendanceSiteDto>(hr, setAttendanceSite, { ...values, lat: 27.5 });
+    expect(await failure(hr, setAttendanceSite, { ...values, archived: true })).toMatchObject({
+      code: 'conflict',
+      reason: 'hr_setting_changed_meanwhile',
+    });
     const archived = await run<AttendanceSiteDto>(hr, setAttendanceSite, {
-      id: site.id,
-      entityId: E,
-      name: site.name,
-      kind: site.kind,
-      lat: site.lat,
-      lng: site.lng,
+      ...values,
+      expectedUpdatedAt: moved.updatedAt,
+      lat: moved.lat,
       archived: true,
     });
+    expect(archived).toMatchObject({ lat: 27.5, lng: 76 });
     expect(archived.archivedAt).not.toBeNull();
   });
 });

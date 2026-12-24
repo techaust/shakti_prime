@@ -31,6 +31,7 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
+import { asRead } from '../fixtures/as-read';
 
 // HR1's reads (docs/03-roadmap-appendix/phase5.md §5): the directory, a person's page, the leave
 // screen and HR's settings, each read under the caller's own row security. The people, shifts and
@@ -249,7 +250,7 @@ describe('getEmployee', () => {
       days: 2,
       reason: 'Test grant',
     });
-    await run(hr, setLeaveType, { ...archived, archived: true });
+    await run(hr, setLeaveType, { ...asRead(archived), archived: true });
     const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: helper.id }));
     expect(sheet.employee.userId).toBeNull();
     expect(sheet.balances.map((b) => b.leaveTypeId)).toContain(archived.id);
@@ -318,15 +319,7 @@ describe('getLeaveScreen', () => {
 
 describe('the settings lists and the form’s choices', () => {
   it('lists shifts and leave types in use; archived ones only when asked', async () => {
-    await run(hr, setLeaveType, {
-      id: unused.id,
-      entityId: E,
-      name: unused.name,
-      daysPerYear: 6,
-      carriesForward: false,
-      paid: false,
-      archived: true,
-    });
+    await run(hr, setLeaveType, { ...asRead(unused), archived: true });
     const types = await asPrincipal(callerA, (ctx) => listLeaveTypes(ctx, {}));
     expect(types.leaveTypes.map((t) => t.id)).toContain(casual.id);
     expect(types.leaveTypes.map((t) => t.id)).not.toContain(unused.id);

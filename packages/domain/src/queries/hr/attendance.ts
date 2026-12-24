@@ -532,6 +532,7 @@ export async function listAttendanceSites(
       lng: Number(row.lng),
       radiusM: row.radiusM,
       archivedAt: row.archivedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt.toISOString(),
     })),
   };
 }

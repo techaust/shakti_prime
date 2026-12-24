@@ -89,6 +89,11 @@ export const PublishIncentiveRuleInput = z
     releaseOn: IncentiveReleaseSchema,
     effectiveFrom: IncentiveMonthSchema,
     slabs: z.array(IncentiveSlabSchema).min(1).max(INCENTIVE_SLABS_MAX),
+    /**
+     * The newest version of the role and metric the form read, null for none: a rule published over
+     * one it did not read is refused (`incentive_rule_changed_meanwhile`).
+     */
+    expectedVersion: z.number().int().min(1).nullable(),
   })
   .strict()
   .superRefine((input, ctx) => {
