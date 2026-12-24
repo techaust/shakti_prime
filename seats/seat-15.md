@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 16:44 UTC
+updated: 24-12-2026 16:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 974
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-read-then-done.md
 wait_for: report: fu-read-then-done helper mends
 done_when: review: fu-read-then-done helper mends
 note: The mends of your review alone, each by the way you found it, and the 12 faults you did not come to. Urgent: 75 commands wait for it.
+
+lane: 1007
+role: build
+branch: fix/fu-files-certain
+run_file: docs/runs/phase7/fu-files-certain.md
+wait_for: none
+done_when: report: fu-files-certain done
+note: Start now. A paper stored without its row is found by no erasure and no sweep, and it names a customer. Tests first, with two real runs beside each other.
