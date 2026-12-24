@@ -27,6 +27,7 @@ import { loseOpportunity } from '../../src/commands/crm/lose-opportunity';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 
@@ -243,6 +244,21 @@ describe('shadowReport', () => {
       ]) as unknown,
     );
     expect(summary.map((s) => s.kind)).toEqual(['pipeline', 'score', 'duplicate', 'assignee']);
+  });
+
+  it('gives the week the same agreement as the report', async () => {
+    const { summary } = await report(executive, {});
+    const total = (of: (s: (typeof summary)[number]) => number) =>
+      summary.reduce((n, s) => n + of(s), 0);
+    const { weeks } = await asPrincipal({ ...executive, entityIds: [ENTITY] }, (context) =>
+      loadAgentWeeks(context, { agent: 'agent:triage', entityId: ENTITY, from: today, to: today }),
+    );
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0]?.practice).toMatchObject({
+      compared: total((s) => s.agreed + s.disagreed),
+      same: total((s) => s.agreed),
+    });
+    expect(weeks[0]?.practice.compared).toBeGreaterThan(0);
   });
 
   it('is read by an Executive and a General Manager, in a request for the company only', async () => {

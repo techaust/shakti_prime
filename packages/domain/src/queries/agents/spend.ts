@@ -165,7 +165,8 @@ export async function loadAgentSpendSummary(
            coalesce(sum(r.cost_paise) filter (where r.created_at >= ${`${day.slice(0, 8)}01T00:00:00+05:30`}::timestamptz), 0)::text as month,
            coalesce(sum(r.cost_paise) filter (where r.created_at < ${last.until}::timestamptz), 0)::text as last_month
       from agent_runs r
-     where r.entity_id = any(${idList}::smallint[]) and r.created_at >= ${last.from}::timestamptz`)) as unknown as {
+     where r.entity_id = any(${idList}::smallint[]) and r.created_at >= ${last.from}::timestamptz
+       and r.created_at < ${`${day}T00:00:00+05:30`}::timestamptz + interval '1 day'`)) as unknown as {
     today: string;
     month: string;
     last_month: string;

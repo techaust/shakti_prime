@@ -39,7 +39,7 @@ const weekOf = (column: string) =>
  * `shadowActionsSql()` for the others) and their own verdicts, so a week never differs from the
  * report. A suggestion a person approved or rejected is left out: it is the other measure's.
  */
-export function practiceWeeksSql(
+function practiceWeeksSql(
   agent: RecordAgent,
   entityId: number,
   from: string,
@@ -64,12 +64,7 @@ export function practiceWeeksSql(
  * `promotionDecisions()`, whose totals a test holds these weeks to. Off
  * `agent_actions_record_idx`, one range for each of the agent's action types.
  */
-export function approvalWeeksSql(
-  agent: RecordAgent,
-  entityId: number,
-  from: string,
-  until: string,
-) {
+function approvalWeeksSql(agent: RecordAgent, entityId: number, from: string, until: string) {
   const types = Object.values(AGENT_ACTION_TYPES)
     .filter((t) => t.agents.includes(agent))
     .map((t) => t.name);

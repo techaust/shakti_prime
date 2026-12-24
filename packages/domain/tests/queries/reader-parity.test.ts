@@ -672,6 +672,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // G6: the runs and a run's trace.
   listAgentRuns: (ctx) => listAgentRuns(ctx, { entityId: 1, limit: 20 }),
   readAgentRunTrace: (ctx) => readAgentRunTrace(ctx, { entityId: 1, runId: newId() }),
+  loadAgentWeeks: (ctx) =>
+    loadAgentWeeks(ctx, {
+      agent: 'agent:copilot',
+      entityId: 1,
+      from: '2026-09-01',
+      to: '2026-09-30',
+    }),
+  loadAgentSpendSummary: (ctx) => loadAgentSpendSummary(ctx, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
