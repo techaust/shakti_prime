@@ -133,7 +133,7 @@ export function PhoneRow({
   return (
     <li
       className={join(
-        'border-border group flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3',
+        '@container border-border group flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3',
         // The tint reaches past the words, which keep their place.
         chosen && 'bg-accent-soft -mx-2 px-2',
         total && 'font-semibold',
@@ -158,12 +158,14 @@ export function PhoneRow({
             {end === undefined ? null : (
               <dl className="ml-auto max-w-full min-w-0 text-right">
                 <dt className="sr-only">{end.label}</dt>
+                {/* An amount broken between its digits reads as another one, so it gets smaller. */}
                 <dd
                   className={join(
                     'max-w-full break-words',
                     end.numeric === true && 'tabular-nums',
                     valueRoom,
                   )}
+                  style={{ fontSize: 'min(var(--font-body-size), 10cqi)' }}
                 >
                   {end.value}
                 </dd>

@@ -30,7 +30,7 @@ describe('Button', () => {
 });
 
 describe('CardList', () => {
-  it("shows a table's rows as labelled cards on a phone only, each with its title and lines", () => {
+  it("shows a table's rows as rows on a phone only, each with its title and lines", () => {
     const html = renderToStaticMarkup(
       <CardList
         label="Quote lines"
@@ -46,7 +46,9 @@ describe('CardList', () => {
     );
     expect(html).toMatch(/<ul class="[^"]*md:hidden[^"]*" aria-label="Quote lines">/);
     expect(html).toContain('5 HP pump');
-    expect(html).toMatch(/<dt[^>]*>Amount<\/dt><dd class="[^"]*tabular-nums[^"]*">₹12,000<\/dd>/);
+    expect(html).toMatch(
+      /<dt[^>]*>Amount<\/dt><dd class="[^"]*tabular-nums[^"]*"[^>]*>₹12,000<\/dd>/,
+    );
     expect(html).toContain('>Open<');
   });
 });

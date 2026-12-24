@@ -239,10 +239,11 @@ describe('PlainTable', () => {
     expect(wide).toMatch(/<tfoot>.*<th scope="row"[^>]*>In all<\/th>.*₹3,000.*<\/tfoot>/);
   });
 
-  it('is a list of cards on a phone, with the totals last', () => {
+  it('is a list of rows on a phone, with the totals last', () => {
     expect(phone).toMatch(/<ul class="[^"]*@md:hidden[^"]*" aria-label="Orders by village">/);
     expect(phone).not.toContain('5 HP');
-    expect(heard(phone)).toBe(
+    // The name under the figure is for the eye; a screen reader has it before the figure.
+    expect(heard(phone.replaceAll(/<span aria-hidden="true"[^>]*>[^<]*<\/span>/g, ''))).toBe(
       'Chomu Amount ₹1,000 Open Bassi Amount ₹2,000 Open In all Amount ₹3,000',
     );
   });
@@ -261,11 +262,11 @@ describe('PlainTable, by its own width', () => {
 
   it('takes its form from its place, not from the screen', () => {
     expect(wide).toMatch(/^<div class="@container"><div class="[^"]*hidden[^"]*@md:block"/);
-    // Nothing of the screen's width hides the cards.
+    // Nothing of the screen's width hides the rows.
     expect(/<ul class="([^"]*)"/.exec(phone)?.[1]?.split(' ')).not.toContain('md:hidden');
   });
 
-  it('slides inside itself when it does not fit, and lets a button take two lines on a card', () => {
+  it('slides inside itself when it does not fit, and lets a button take two lines on a phone', () => {
     expect(wide).toContain('overflow-x-auto');
     expect(phone).toMatch(/<div class="[^"]*max-md:\[&amp;&gt;\*\]:whitespace-normal/);
   });

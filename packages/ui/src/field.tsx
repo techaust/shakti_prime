@@ -41,7 +41,7 @@ export function Field({
   return (
     <FieldContext.Provider value={{ id, labelId: ids.label, describedBy, invalid: hasError }}>
       <div className={cn('flex flex-col gap-1.5', className)}>
-        <label id={ids.label} htmlFor={id} className="text-text-muted text-body font-medium">
+        <label htmlFor={id} id={ids.label} className="text-text-muted text-body font-medium">
           {label}
         </label>
         {actions === undefined ? (

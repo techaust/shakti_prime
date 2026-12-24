@@ -212,6 +212,47 @@ describe('FilterToggle', () => {
   });
 });
 
+describe('RadioField as a switch and as cards', () => {
+  const draw = (look: 'switch' | 'cards') =>
+    html(
+      <RadioField
+        legend="Where does it go?"
+        name="goes"
+        look={look}
+        value="shelf"
+        onValueChange={nothing}
+        options={[
+          { value: 'shelf', label: 'Back on the shelf', detail: 'It can be sold again' },
+          { value: 'off', label: 'Written off', detail: 'An Executive decides', disabled: true },
+        ]}
+      />,
+    );
+
+  it.each(['switch', 'cards'] as const)('stays a group of radio buttons as a %s', (look) => {
+    const drawn = draw(look);
+    expect(drawn).toMatch(/^<fieldset[^>]*><legend[^>]*>Where does it go\?<\/legend>/);
+    expect(drawn.match(/<input type="radio"/g)).toHaveLength(2);
+    expect(drawn.match(/checked=""/g)).toHaveLength(1);
+    expect(drawn.match(/disabled=""/g)).toHaveLength(1);
+    // The ring of the keyboard is round the whole part, and a finger has 44 px.
+    expect(drawn).toContain('has-focus-visible:outline-2');
+  });
+
+  it('draws the chosen part of the switch with a line round it, which every theme shows', () => {
+    const [chosen = '', other = ''] = draw('switch').match(/<label class="[^"]*"/g) ?? [];
+    expect(chosen).toMatch(/border-border-strong bg-surface/);
+    expect(other).not.toMatch(/ border /);
+    expect(chosen).toContain('max-md:min-h-control-phone');
+  });
+
+  it('says on a card why it cannot be chosen', () => {
+    const cards = draw('cards');
+    const id = /disabled="" aria-labelledby="[^"]*" aria-describedby="([^"]*)"/.exec(cards)?.[1];
+    expect(cards).toContain(`<span id="${id ?? '-'}"`);
+    expect(cards).toMatch(/border-dashed[^>]*>.*Written off/);
+  });
+});
+
 describe('NumberStepper', () => {
   it('steps inside its range, without the stray digits of fractions', () => {
     const range = { min: 0, max: 10, step: 0.1 };
@@ -384,7 +425,7 @@ describe('PhoneSort and the ticks of a phone card', () => {
     expect(sort).toContain(`<select id="${id}"`);
   });
 
-  it('gives the box of a card the margin around it to be pressed', () => {
+  it('gives the box of a row the space around it to be pressed', () => {
     const grid = html(
       <DataGrid
         caption="Leads"
@@ -402,6 +443,9 @@ describe('PhoneSort and the ticks of a phone card', () => {
       />,
     );
     const card = grid.slice(grid.indexOf('<ul'));
-    expect(card).toMatch(/<label class="[^"]*-my-3.5[^"]*py-3.5[^"]*"><input type="checkbox"/);
+    // 12 px over and under a line of 22 px, and 14 px each side of a box of 16 px.
+    expect(card).toMatch(
+      /<label class="[^"]*-my-3 [^"]*px-3.5 py-3[^"]*"><span class="flex h-lh items-center"><input type="checkbox"/,
+    );
   });
 });

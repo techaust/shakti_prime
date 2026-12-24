@@ -7,6 +7,12 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Shelf } from './shelf';
 
+const DETAIL = {
+  shelf: 'shelfDetail',
+  vendor: 'vendorDetail',
+  writeOff: 'writeOffDetail',
+} as const;
+
 /** A list on its way, a choice as a switch and as cards, and boxes with their units. */
 export function ChoiceGallery({ panel, theme }: { panel: string; theme: string }) {
   const t = useTranslations('design.rows');
@@ -69,7 +75,7 @@ export function ChoiceGallery({ panel, theme }: { panel: string; theme: string }
           options={(['shelf', 'vendor', 'writeOff'] as const).map((value) => ({
             value,
             label: t(value),
-            detail: t(`${value}Detail`),
+            detail: t(DETAIL[value]),
             disabled: value === 'writeOff',
           }))}
         />
