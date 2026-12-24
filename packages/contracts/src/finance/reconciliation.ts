@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
+import { SalesOrderStateSchema } from '../dto/sales-order';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 
 /**
@@ -194,3 +196,60 @@ export const SearchReconTargetsInput = z
   .object({ entityId: EntityIdSchema, number: z.string().trim().min(1).max(60) })
   .strict();
 export type SearchReconTargetsInput = z.input<typeof SearchReconTargetsInput>;
+
+// Find the order for one record (`/finance/reconciliation/[voucherId]`, `finance.recon.write`).
+
+/** One waiting record of a company, and the orders that owe nearest to its sum. */
+export const ReadReconVoucherInput = z
+  .object({ entityId: EntityIdSchema, voucherId: IdSchema })
+  .strict();
+export type ReadReconVoucherInput = z.input<typeof ReadReconVoucherInput>;
+
+/** The company's orders of a customer, or with an order's or a proforma's number, holding `q`. */
+export const SearchReconOrdersInput = z
+  .object({ entityId: EntityIdSchema, q: SearchTextSchema })
+  .strict();
+export type SearchReconOrdersInput = z.input<typeof SearchReconOrdersInput>;
+
+/** The most orders one search, or one look for a sum, answers. */
+export const RECON_ORDERS_MAX = 20;
+export const RECON_NEAR_ORDERS_MAX = 5;
+
+/** An order a record can be matched to: confirmed, and neither closed nor cancelled. */
+export const ReconOrderDto = z
+  .object({
+    orderId: IdSchema,
+    soNo: z.string(),
+    orderState: SalesOrderStateSchema,
+    /** The customer, as the caller reads customers; null when they may not. */
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+    /** All that is still to pay on the order, due or not. */
+    owed: MoneySchema,
+    /** What is due of it now. */
+    dueNow: MoneySchema,
+    /** The payment a receipt pays first; null when none is planned or nothing is left to pay. */
+    payment: z.object({ label: z.string(), owed: MoneySchema }).strict().nullable(),
+  })
+  .strict();
+export type ReconOrderDto = z.infer<typeof ReconOrderDto>;
+
+/** The orders found, and whether more were left out than the search answers. */
+export const ReconOrderSearchDto = z
+  .object({ items: z.array(ReconOrderDto).max(RECON_ORDERS_MAX), more: z.boolean() })
+  .strict();
+export type ReconOrderSearchDto = z.infer<typeof ReconOrderSearchDto>;
+
+export const ReconVoucherDto = z
+  .object({
+    voucher: ReconQueueItemDto,
+    /**
+     * The orders whose sum due now, or one payment due on them, is nearest to the record's sum,
+     * the nearest first; `difference` is how far, 0 for an order that owes exactly it.
+     */
+    near: z
+      .array(ReconOrderDto.extend({ difference: MoneySchema }).strict())
+      .max(RECON_NEAR_ORDERS_MAX),
+  })
+  .strict();
+export type ReconVoucherDto = z.infer<typeof ReconVoucherDto>;

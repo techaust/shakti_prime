@@ -66,6 +66,8 @@ export * from './hr/attendance-review';
 export * from './hr/salary-sheets';
 // HR's settings pages (docs/03-roadmap-appendix/phase5.md §5).
 export * from './hr/settings-screens';
+// My work and people (docs/runs/phase7/vs-people.md).
+export * from './hr/people-reads';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';

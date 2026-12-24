@@ -30,7 +30,7 @@ import {
 } from '../../actions/schedule';
 import { formatDate, formatPhone } from '../../screens/format';
 import { projectHref } from '../../screens/projects';
-import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
+import { clashAtSave, istTime, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -73,6 +73,8 @@ export function SlotDialog({
   const [asking, setAsking] = useState<Asking>();
   const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>();
   const [reasonMissing, setReasonMissing] = useState(false);
+  // The save alone names approved leave the schedule does not hold yet: it asks the reason too.
+  const [refused, setRefused] = useState(false);
   const check = useQuery<VisitCheckDto>();
   // Undefined while it is read; null for a person who may not read the customer.
   const [contact, setContact] = useState<VisitContactDto | undefined>();
@@ -109,9 +111,17 @@ export function SlotDialog({
       (answer) => {
         setConflicts(answer.conflicts);
         if (answer.conflicts.length === 0) {
-          confirm.run(ref, () => {
-            onDone(t('confirmed'));
-          });
+          confirm.run(
+            ref,
+            () => {
+              onDone(t('confirmed'));
+            },
+            {
+              onFailed: (failure) => {
+                if (clashAtSave(failure)) setRefused(true);
+              },
+            },
+          );
         }
       },
     );
@@ -143,7 +153,8 @@ export function SlotDialog({
   }
 
   const step = stepName(slot);
-  const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
+  const asksText =
+    asking === 'cancel' || asking === 'done' || refused || (conflicts?.length ?? 0) > 0;
   return (
     <Dialog
       open
@@ -268,6 +279,7 @@ export function SlotDialog({
                   onClick={() => {
                     setAsking(undefined);
                     setConflicts(undefined);
+                    setRefused(false);
                   }}
                 >
                   {t('back')}

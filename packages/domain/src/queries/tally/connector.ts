@@ -292,13 +292,13 @@ const heldVouchers = (snapshotId: string) => sql`
     select entity_id, tally_company, held_guids, as_of from tally_snapshots
      where id = ${snapshotId}::uuid and state = 'held'
   )
-  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
+  select v.id, v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
          v.state in ('tombstoned', 'reversed') or v.received_at > s.as_of as spared
     from s join tally_vouchers v
       on v.guid = any (s.held_guids) and v.entity_id = s.entity_id
      and v.tally_company = s.tally_company
   union all
-  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
+  select v.id, v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
          v.state in ('tombstoned', 'reversed') or v.received_at > s.as_of as spared
     from s join tally_purchase_vouchers v
       on v.guid = any (s.held_guids) and v.entity_id = s.entity_id
@@ -324,7 +324,8 @@ const heldPaymentsQuery = (snapshotId: string) => sql`
 
 /**
  * Tally checks: one page of the records a held snapshot of the request's companies would mark
- * removed, newest first, with their number, date, party and type and never an amount, under the
+ * removed, newest first, with their number, date, party and type, the order marking each changes
+ * (looked up for the page's records alone) and never an amount, under the
  * viewer's own policies: `finance.read` for sales, receipts and credit notes, and
  * `procurement.rate.read` as well for purchases and debit notes, so `total` counts what this
  * viewer can see; with what a confirmation does now, how many records it marks (every record it was
@@ -360,17 +361,29 @@ export async function listHeldTallyVouchers(
     payments: number;
   }[];
   const rows = (await ctx.tx.execute(sql`
-    select guid, type, voucher_no, voucher_date::text as voucher_date, party_name
-      from (${heldVouchers(input.snapshotId)}) held
-     where ${after?.date ?? null}::date is null
-        or (voucher_date, guid) < (${after?.date ?? null}::date, ${after?.guid ?? null}::text)
-     order by held.voucher_date desc, held.guid desc
-     limit ${input.limit + 1}`)) as unknown as {
+    with page as (
+      select * from (${heldVouchers(input.snapshotId)}) held
+       where ${after?.date ?? null}::date is null
+          or (voucher_date, guid) < (${after?.date ?? null}::date, ${after?.guid ?? null}::text)
+       order by held.voucher_date desc, held.guid desc
+       limit ${input.limit + 1})
+    select page.guid, page.type, page.voucher_no, page.voucher_date::text as voucher_date,
+           page.party_name, matched.sales_order_id as order_id, so.so_no
+      from page
+      left join lateral (
+        select l.sales_order_id from reconciliation_links l
+         where l.tally_voucher_id = page.id and l.reverses_id is null and not page.spared
+           and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
+         limit 1) matched on true
+      left join sales_orders so on so.id = matched.sales_order_id
+     order by page.voucher_date desc, page.guid desc`)) as unknown as {
     guid: string;
     type: string;
     voucher_no: string;
     voucher_date: string;
     party_name: string | null;
+    order_id: string | null;
+    so_no: string | null;
   }[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
@@ -385,6 +398,7 @@ export async function listHeldTallyVouchers(
         voucherNo: r.voucher_no,
         voucherDate: r.voucher_date,
         partyName: r.party_name,
+        order: r.order_id === null ? null : { id: r.order_id, soNo: r.so_no },
       }),
     ),
     nextCursor:

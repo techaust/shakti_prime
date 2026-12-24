@@ -225,7 +225,7 @@
     "playbook_drafting_unavailable": "Drafting rules from files is not set up yet. Type the rule in yourself for now.",
     "voucher_no_match": "No matching order was found for this Tally entry. It has gone to the review list.",
     "voucher_has_match": "This Tally entry already matches an order.",
-    "voucher_link_target_missing": "Choose the order or proforma to link this Tally entry to.",
+    "voucher_link_target_missing": "Choose the order or proforma to match this Tally record to.",
     "voucher_in_snapshot": "This Tally entry still exists in Tally, so it stays as it is.",
     "opportunity_transition_not_allowed": "This lead can't do that in its current status. Refresh the page to see where it stands.",
     "quote_transition_not_allowed": "This quote can't do that in its current status. Refresh the page to see where it stands.",
@@ -631,9 +631,15 @@
     "leave_request_missing": "This leave is no longer on the list. Refresh the page to see the current leave.",
     "leave_outside_scope": "You can decide leave only for the people you manage.",
     "leave_request_decided": "This leave was already decided. Refresh the page to see it.",
+    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
+    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
+    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
     "leave_own_decision": "You cannot decide your own leave. Someone else must approve it.",
-    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back.",
-    "leave_request_transition_not_allowed": "This leave was already decided or taken back. Refresh the page to see it.",
+    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back. HR can take back leave that HR asked for.",
+    "leave_request_transition_not_allowed": "This leave has changed since you opened it. Refresh the page to see how it stands.",
     "employee_own_sign_in": "You cannot change the sign-in on your own staff record. Ask another HR person to change it.",
     "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
     "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
@@ -767,7 +773,6 @@
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
     "document_requirement_taken": "This step already lists that document, so nothing was changed. Refresh the page, then use Edit beside it.",
-    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
@@ -860,12 +865,12 @@
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
-    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
-    "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
-    "reconciliation_voucher_unusable": "This Tally entry is cancelled or marked optional in Tally, so it can't be linked.",
-    "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally entry can't be linked to it.",
+    "reconciliation_link_changed": "Someone else has changed this match, so nothing was undone. Close this and look at the record in the list again.",
+    "reconciliation_voucher_missing": "We couldn't find this Tally record. It may belong to another company.",
+    "reconciliation_voucher_unusable": "This Tally record is cancelled or marked optional in Tally, so it can't be matched.",
+    "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally record can't be matched to it.",
     "reconciliation_over_balance": "This amount is more than the order still owes. Check the amount in Tally, or choose another order.",
-    "reconciliation_not_planned": "This order has no payments planned yet. Plan its payments first, then link the entry.",
+    "reconciliation_not_planned": "This order has no payments planned yet. Plan its payments first, then match the record.",
     "order_voucher_linked": "This order still has its Tally invoice linked.",
     "order_still_settled": "This order is fully paid and invoiced, so it stays closed.",
     "milestone_fell_due": "This payment was already due, so it goes back to due.",
@@ -1025,20 +1030,21 @@
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
     "knowledge_file_archived": "This file is archived, and it was added from a company you are not looking at now. Choose All companies at the top, or ask someone in that company to open it.",
-    "team_outside_scope": "You can only add a team to the company you are viewing. Choose the company, or All companies, at the top of the screen and try again.",
-    "team_gone": "We couldn't find this team. It may have been archived. Refresh the page to see the current teams.",
-    "team_name_taken": "This company already has a team with this name. Choose another name.",
-    "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
     "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
-    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
-    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
     "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
     "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
-    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
     "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
+    "team_outside_scope": "You can only add a team to the company you are viewing. Choose the company, or All companies, at the top of the screen and try again.",
+    "team_gone": "We couldn't find this team. It may have been archived. Refresh the page to see the current teams.",
+    "team_name_taken": "This company already has a team with this name. Choose another name.",
+    "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
+    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
+    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
+    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
@@ -1191,29 +1197,29 @@
     "projects": "Projects",
     "settingsProjectSteps": "Project steps",
     "hrPeople": "People",
-    "hrLeave": "Leave",
+    "hrLeave": "Leave to decide",
     "hrShifts": "Shifts",
     "hrHolidays": "Holidays",
     "hrLeaveTypes": "Leave types",
     "settingsPaymentTerms": "Payment terms",
     "projectsSchedule": "Visit schedule",
     "adminTally": "Tally connector",
-    "tallyChecks": "Tally checks",
+    "tallyChecks": "Daily check",
     "inventoryCounts": "Stock counts",
-    "financeAgeing": "Payments due by age",
+    "financeAgeing": "Payments due",
     "settingsDocumentRequirements": "Document requirements",
-    "stockValuationChecks": "Month-end stock check",
+    "stockValuationChecks": "Month-end stock",
     "projectsSubsidy": "Subsidy approvals",
     "reports": "Reports",
     "inventoryDispatch": "Dispatch",
-    "myExpenses": "My expenses",
+    "myExpenses": "My claims",
     "settingsChecklists": "Quality checklists",
     "financeExpenses": "Expense claims",
-    "reconciliation": "Reconciliation",
+    "reconciliation": "Tally work",
     "projectsDocuments": "Documents to check",
     "adminPrivacy": "Privacy",
     "hrAttendance": "My attendance",
-    "hrAttendanceTeam": "Team attendance",
+    "hrAttendanceTeam": "Attendance",
     "hrOffices": "Offices",
     "hrIncentives": "Incentives",
     "hrIncentiveRules": "Incentive rules",
@@ -1223,7 +1229,10 @@
     "inventoryReturns": "Returns",
     "inventorySurplus": "Leftover stock",
     "inventoryHome": "Inventory overview",
-    "adminTeams": "Teams"
+    "adminTeams": "Teams",
+    "myWork": "My work",
+    "myLeave": "My leave",
+    "myIncentives": "My incentives"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1423,7 +1432,7 @@
       "projects": "Installation projects and where each one stands",
       "settingsProjectSteps": "The steps new projects follow",
       "hrPeople": "Your staff, their shifts, managers and leave.",
-      "hrLeave": "Ask for leave and decide the leave waiting for you.",
+      "hrLeave": "Decide the leave your people asked for, and see who else is away.",
       "hrShifts": "Working hours, lunch breaks and weekly days off.",
       "hrHolidays": "The holidays of each company.",
       "hrLeaveTypes": "The kinds of leave people can ask for.",
@@ -1445,9 +1454,9 @@
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "adminPrivacy": "Privacy cases, incidents and the grievance officer",
       "hrAttendance": "Your days this month, and asking to correct one.",
-      "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
+      "hrAttendanceTeam": "What waits for you, who came in, and each person's month.",
       "hrOffices": "The offices and hubs people check in at.",
-      "hrIncentives": "What you earned each month, and for HR everyone's.",
+      "hrIncentives": "What each person and partner earned in a month, and confirming it.",
       "hrIncentiveRules": "What each role earns against its monthly target.",
       "financeJobCosts": "What each job cost against its budget, and what it earned.",
       "projectsCmc": "The maintenance contracts of PM Surya Ghar installations, and the ones to renew",
@@ -1455,7 +1464,10 @@
       "inventoryReturns": "Take back goods from customers and send faulty goods back to suppliers.",
       "inventorySurplus": "See leftover stock at each hub and use it on the next dispatch.",
       "inventoryHome": "What waits on the stores today, figure by figure",
-      "adminTeams": "Make the teams, and see who is in each and who still needs one."
+      "adminTeams": "Make the teams, and see who is in each and who still needs one.",
+      "myWork": "Your days, your leave and your claims, and what waits for you.",
+      "myLeave": "What leave you have left, what you asked for, and asking for more.",
+      "myIncentives": "What you earned each month, and how it was worked out."
     },
     "progress": {
       "period": {
@@ -1992,17 +2004,6 @@
         "papers": "Papers",
         "papersUrgent": "2 need you"
       },
-      "filters": "Search and filters of a list",
-      "filter": {
-        "label": "Find orders",
-        "search": "Find an order",
-        "company": "Company",
-        "allCompanies": "All companies",
-        "supreme": "Shakti Supreme",
-        "agro": "Agro Solar Hub",
-        "waiting": "Waiting for payment",
-        "mine": "My orders"
-      },
       "bands": "What a record waits for, and notices",
       "band": {
         "you": "Release this order",
@@ -2251,6 +2252,17 @@
         "ramdev": "Shri Ramdev Ji Ki Dhani",
         "ramdevAsks": "Wants to change the visit",
         "ramdevReply": "We can come on Friday morning in place of Thursday."
+      },
+      "filters": "Search and filters of a list",
+      "filter": {
+        "label": "Find orders",
+        "search": "Find an order",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "supreme": "Shakti Supreme",
+        "agro": "Agro Solar Hub",
+        "waiting": "Waiting for payment",
+        "mine": "My orders"
       }
     },
     "controls": {
@@ -2363,6 +2375,7 @@
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
     },
+    "viewMore": "More shared parts",
     "viewForm": "A form",
     "form": {
       "title": "Opening hours of a hub",
@@ -2388,8 +2401,7 @@
       "cancel": "Undo changes",
       "save": "Save changes",
       "saved": "Your changes are saved until you leave this page."
-    },
-    "viewMore": "More shared parts"
+    }
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -2407,13 +2419,16 @@
   "recordPlace": {
     "title": {
       "agentRun": "This agent run belongs to {company}",
+      "checkIn": "This check-in belongs to {company}",
       "customer": "This customer belongs to {company}",
+      "dayCorrection": "This correction belongs to {company}",
       "dispatch": "This dispatch belongs to {company}",
       "employee": "This person works for {company}",
       "expenseClaim": "This expense claim belongs to {company}",
       "import": "This import belongs to {company}",
       "knowledgeFile": "This file belongs to {company}",
       "lead": "This lead belongs to {company}",
+      "leaveRequest": "This leave belongs to {company}",
       "order": "This order belongs to {company}",
       "privacyCase": "This privacy case belongs to {company}",
       "privacyIncident": "This incident belongs to {company}",
@@ -2423,6 +2438,8 @@
       "serial": "This item belongs to {company}",
       "stockCount": "This stock count belongs to {company}",
       "stockReturn": "This return belongs to {company}",
+      "tallyCheck": "This daily check belongs to {company}",
+      "tallyRecord": "This record from Tally belongs to {company}",
       "warrantyClaim": "This warranty claim belongs to {company}"
     },
     "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
@@ -2470,6 +2487,9 @@
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "tryAgain": "Try again",
+    "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
+    "firstShown": "The first {count, number} are shown. Search or filter to find the others.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -2522,19 +2542,8 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     },
-    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
-    "notNow": "Not now"
-  },
-  "unsaved": {
-    "title": "Leave without saving?",
-    "body": "What you changed here is not saved yet. If you leave now, it is lost.",
-    "keep": "Keep editing",
-    "leave": "Leave"
-  },
-  "listWait": {
-    "loading": "Loading the list",
-    "notLoaded": "The list is not shown because it did not load.",
-    "tryAgain": "Try again"
+    "notNow": "Not now",
+    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one."
   },
   "companies": {
     "title": "Companies",
@@ -3498,6 +3507,7 @@
       "leaveApprove": "Leave approved",
       "leaveReject": "Leave turned down",
       "leaveCancel": "Leave taken back",
+      "leaveWithdraw": "Approved leave cancelled",
       "leaveAdjust": "Leave balance changed",
       "reservationExtend": "Stock hold extended",
       "reservationRelease": "Stock hold released",
@@ -3532,7 +3542,7 @@
       "slotDone": "Visit done",
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
-      "unavailabilityRecordLeave": "Time away recorded for approved leave",
+      "unavailabilityRecordLeave": "Time away updated for leave",
       "unavailabilityRemove": "Time away removed",
       "tallyBatchIngest": "Records received from Tally",
       "tallySnapshotRecord": "Daily Tally check received",
@@ -3690,11 +3700,11 @@
       "surplusScrap": "Leftover stock written off",
       "inventoryReportExport": "Stock report downloaded",
       "chiefBriefingRecord": "Morning briefing written",
+      "packageLabelsExpired": "Package label file removed from storage",
+      "knowledgeFileView": "Knowledge Vault file opened",
       "teamCreate": "Team added",
       "teamRename": "Team renamed",
-      "teamArchive": "Team archived",
-      "packageLabelsExpired": "Package label file removed from storage",
-      "knowledgeFileView": "Knowledge Vault file opened"
+      "teamArchive": "Team archived"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3780,6 +3790,9 @@
       "projectCancelled": "Project cancelled",
       "projectOrderCancelled": "A project's order was cancelled",
       "leaveApproved": "Leave approved",
+      "leaveChanged": "Approved leave cancelled or shortened",
+      "staffSignInChanged": "Sign-in changed on a staff record",
+      "visitPeopleChanged": "People who go on visits changed",
       "reservationFilled": "Stock set aside for waiting orders",
       "reservationExtended": "Stock hold extended",
       "reservationReleased": "Stock hold released",
@@ -4241,6 +4254,8 @@
       "toDate": "Last day",
       "leaveDays": "Days",
       "decisionNote": "Note on the decision",
+      "onlyApprover": "Approved by the only person who could",
+      "cancelReasonGiven": "A reason was given",
       "movementKind": "Change to the balance",
       "adjustReason": "Why the balance changed",
       "hubPinCodes": "PIN codes this hub serves first",
@@ -4451,8 +4466,6 @@
       "briefingDate": "Briefing for",
       "checks": "Checks read",
       "narrativeLength": "Length of the summary",
-      "movedCustomers": "Customers moved",
-      "movedInboxItems": "Agent Inbox items moved",
       "movedOrders": "Orders moved",
       "movedPayments": "Payments moved",
       "movedLoans": "Loans moved",
@@ -4460,7 +4473,9 @@
       "movedDocuments": "Papers moved",
       "movedIdentityDocuments": "Identity papers moved",
       "movedProducts": "Products moved",
-      "movedClaims": "Warranty claims moved"
+      "movedClaims": "Warranty claims moved",
+      "movedCustomers": "Customers moved",
+      "movedInboxItems": "Agent Inbox items moved"
     },
     "values": {
       "percent": "{value}%",
@@ -4707,11 +4722,12 @@
         "requested": "Waiting for approval",
         "approved": "Approved",
         "rejected": "Turned down",
-        "cancelled": "Taken back"
+        "cancelled": "Taken back or cancelled"
       },
       "leaveMovementKind": {
         "grant": "Days given",
         "use": "Days taken",
+        "return": "Days given back",
         "adjust": "Correction"
       },
       "weekday": {
@@ -6720,7 +6736,6 @@
     "title": "Tax rates",
     "intro": "GST rates by HSN code or item, and the goods and services split of composite supplies. Quotes keep the rate they were made with.",
     "groupNote": "These rates apply to every company in the group. To change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-    "groupAsk": "These rates apply to every company in the group. Someone in Accounts or an Executive can change them, if they work in every company. Ask one of them when a rate needs to change.",
     "ratesHeading": "GST rates",
     "ratesCaption": "GST rates with the dates they apply",
     "ratesEmpty": "No GST rates yet. Accounts adds each rate with the notification it comes from.",
@@ -6791,7 +6806,8 @@
       "dateWrong": "Enter the date as DD-MM-YYYY.",
       "submit": "Save split",
       "done": "The composite supply split is saved."
-    }
+    },
+    "groupAsk": "These rates apply to every company in the group. Someone in Accounts or an Executive can change them, if they work in every company. Ask one of them when a rate needs to change."
   },
   "adminRoles": {
     "title": "Roles",
@@ -7061,7 +7077,6 @@
     "slaHelper": "Leave empty for no limit. A new lead should be called within this time.",
     "savePipeline": "Save pipeline",
     "pipelineSaved": "{name} is saved.",
-    "nothingToSave": "Nothing has changed, so there is nothing to save.",
     "stages": "Stages of {name}",
     "closing": "Closes the lead",
     "requiredNone": "No details needed to move on",
@@ -7178,7 +7193,8 @@
     "dateHelper": "As DD-MM-YYYY.",
     "dateInvalid": "Enter a real date as DD-MM-YYYY.",
     "addCommissionRule": "Add commission rule",
-    "commissionSaved": "The commission rule is saved."
+    "commissionSaved": "The commission rule is saved.",
+    "nothingToSave": "Nothing has changed, so there is nothing to save."
   },
   "sizing": {
     "title": "Sizing",
@@ -7466,12 +7482,12 @@
       "turnedOff": "Calling from the screen is turned off for this company.",
       "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
     },
-    "viewingIn": "{name}'s queue in {company}",
     "unsaved": {
       "refused": "The call with {name} was not saved. Open the lead to see why.",
       "unsure": "The call with {name} may not be saved. Open the lead and check its recent activity. If the call is missing, save it again.",
       "open": "Open lead"
-    }
+    },
+    "viewingIn": "{name}'s queue in {company}"
   },
   "duplicates": {
     "title": "Possible duplicates",
@@ -7855,9 +7871,6 @@
       "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
       "answers": "Customer wrote",
       "answersFile": "A picture or file",
-      "wroteAgain": "The customer has written again since, <time>{when}</time>. Read the chat before you send this.",
-      "openChat": "Open the chat",
-      "newTab": " (opens in a new tab)",
       "ask": {
         "approveTitle": "Approve this suggestion?",
         "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
@@ -7868,7 +7881,10 @@
         "doneTitle": "Mark this as done?",
         "doneIntro": "{work}. It leaves your inbox."
       },
-      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer."
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer.",
+      "wroteAgain": "The customer has written again since, <time>{when}</time>. Read the chat before you send this.",
+      "openChat": "Open the chat",
+      "newTab": " (opens in a new tab)"
     },
     "voice": {
       "heading": "Talk to Shakti",
@@ -8257,7 +8273,6 @@
       "introCompany": "Each time an agent worked for {company} in the last 30 days, newest first. Open a run to read what the agent was given and what it answered.",
       "back": "Back to agents",
       "agentFilter": "Agent",
-      "companyFilter": "Company",
       "outcomeFilter": "How it ended",
       "allAgents": "All agents",
       "allOutcomes": "Any ending",
@@ -8274,7 +8289,8 @@
       "empty": "No runs match in the last 30 days.",
       "older": "Older runs",
       "newest": "Newest runs",
-      "readOnly": "Read only"
+      "readOnly": "Read only",
+      "companyFilter": "Company"
     },
     "trace": {
       "title": "What the agent read and wrote",
@@ -9364,9 +9380,6 @@
     "disconnect": "Disconnect",
     "disconnectLabel": "Disconnect {name}",
     "disconnected": "{name} is disconnected.",
-    "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
-    "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "connectTitle": "Connect a form",
     "changeTitle": "Change a form",
     "dialogIntro": "Choose where its leads go and match each question of the form to a lead detail.",
@@ -9441,15 +9454,18 @@
     "turnedOff": "Turned off on <time>{when}</time>.",
     "turnOff": "Turn off",
     "turnOffLabel": "Turn off {label}",
-    "turnOffTitle": "Turn off {label}?",
-    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one.",
     "keyTurnedOff": "{label} is turned off.",
     "off": "Off",
     "keySite": "Website the key is for",
     "keySiteHelper": "Its leads go to that website's line of business, and its consent box is recorded as set there.",
     "noSite": "No website: the form must name the line of business",
     "forSite": "For {name}",
-    "siteGone": "a website no longer connected"
+    "siteGone": "a website no longer connected",
+    "disconnectTitle": "Disconnect {name}?",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
+    "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
+    "turnOffTitle": "Turn off {label}?",
+    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one."
   },
   "qualification": {
     "heading": "Lead details",
@@ -9545,7 +9561,6 @@
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
-    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
     "save": "Save",
@@ -9610,7 +9625,8 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save."
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -11376,6 +11392,7 @@
     "wholeGroup": "All companies",
     "archived": "Archived",
     "inUse": "In use",
+    "cutShort": "Ended early, it was to {date}. {reason}",
     "noDaysOff": "None",
     "listSeparator": ", ",
     "weekday": {
@@ -11394,13 +11411,15 @@
     "movement": {
       "grant": "Days given",
       "use": "Days taken",
+      "return": "Days given back",
       "adjust": "Correction"
     },
     "leaveState": {
       "requested": "Waiting",
       "approved": "Approved",
       "rejected": "Turned down",
-      "cancelled": "Taken back"
+      "cancelled": "Taken back",
+      "withdrawn": "Cancelled"
     },
     "people": {
       "title": "People",
@@ -11483,7 +11502,8 @@
         "note": "Note",
         "when": "When",
         "change": "Change",
-        "reason": "Why"
+        "reason": "Why",
+        "actions": "Actions"
       },
       "leftForm": {
         "title": "Mark {name} as left",
@@ -11513,35 +11533,74 @@
         "reasonMissing": "Say why the balance changes.",
         "submit": "Save",
         "saved": "Leave balance changed."
+      },
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back the leave from {from}",
+      "cancelLeave": "Cancel leave",
+      "cancelLeaveLabel": "Cancel leave from {from}",
+      "takeBackForm": {
+        "title": "Take back this leave",
+        "intro": "{type} for {name}, {span}, is still waiting for a decision. Taken back, it is no longer asked for. This can't be undone, but the same days can be asked for again.",
+        "submit": "Take back",
+        "saved": "Leave taken back."
+      },
+      "cancelForm": {
+        "title": "Cancel {name}'s leave",
+        "intro": "{type}, {span}: {days}, already approved.",
+        "part": "How much of it",
+        "all": "All of it",
+        "after": "The days after a date",
+        "lastDayKept": "Last day of leave to keep",
+        "lastDayKeptHelper": "As DD-MM-YYYY, from {from} to {to}.",
+        "lastDayMissing": "Type the last day that stays leave, as DD-MM-YYYY.",
+        "reason": "Why",
+        "reasonHelper": "Kept with the leave. {readers, select, both {The person, their manager, the General Manager, HR and the Executive can read it.} person {The person, the General Manager, HR and the Executive can read it.} manager {Their manager, the General Manager, HR and the Executive can read it.} other {The General Manager, HR and the Executive can read it.}}",
+        "reasonMissing": "Say why the leave is cancelled.",
+        "effect": "What happens",
+        "working": "Counting the days.",
+        "chooseDay": "Type the last day to keep to see what is given back.",
+        "tryAgain": "Try again",
+        "cancelledDays": "Cancelled: {from} to {to}.",
+        "cancelledDay": "Cancelled: {day}.",
+        "returned": "Days given back: {days}. The balance of {type} is then {balance}.",
+        "noneReturned": "Only days off are cancelled, so no day is given back. The balance of {type} stays {balance}.",
+        "kept": "Days that stay leave: {days}.",
+        "attendance": "Attendance then goes by the person's own check-ins on the cancelled days.",
+        "absent": {
+          "gone": "A cancelled day that is over, with no check-in, then shows as Absent, on the salary sheet too.",
+          "today": "Today is cancelled: with no check-in by the end of the day, it shows as Absent, on the salary sheet too.",
+          "gone_and_today": "Today and days that are over are cancelled: each one with no check-in then shows as Absent, on the salary sheet too."
+        },
+        "sheets": "The salary sheet is already made for {months} and does not change by itself. Check it afterwards, and make its next version if the figures changed.",
+        "sheetsUnknown": "A salary sheet already made for these days does not change by itself.",
+        "visits": "The days are free for visits again. A visit already moved stays where it is.",
+        "submit": "Cancel leave",
+        "keep": "Keep the leave",
+        "saved": "Leave cancelled. Days given back: {days}.",
+        "savedNone": "Leave cancelled. No day was given back.",
+        "doneTitle": "Leave cancelled",
+        "doneIntro": "Days given back: {days}. The balance of {type} is now {balance}.",
+        "doneSheets": "The salary sheet of these months is already made. Check each month, and make its next version if the figures changed."
       }
     },
     "leave": {
       "title": "Leave",
       "intro": "Ask for leave and see your balance. If you approve leave, the requests waiting for you are below.",
-      "takenBack": "Your leave was taken back.",
       "takeBack": "Take back",
       "approve": "Approve",
       "reject": "Turn down",
-      "askTitle": "Ask for leave",
-      "noRecord": "You are not on the staff list yet, so you cannot ask for leave here. Ask HR to add you.",
       "noLeaveTypes": "No leave types are set up yet. Ask HR to add them.",
       "mineTitle": "Your leave",
       "balances": "Your balance",
-      "balanceLine": "{type}: {days}",
-      "myRecordIn": "Your details in {company}",
-      "myRecord": "Your details",
-      "mineCaption": "Your leave, newest first",
       "noRequests": "You have not asked for leave yet.",
       "decideTitle": "Waiting for your decision",
-      "decideCaption": "Leave waiting for a decision, oldest first",
-      "nothingToDecide": "No leave is waiting for your decision.",
       "columns": {
         "dates": "Dates",
         "company": "Company",
         "leaveType": "Leave type",
         "days": "Days",
         "state": "Status",
-        "decisionNote": "Note from the approver",
+        "ownNote": "Note",
         "actions": "Actions",
         "person": "Person",
         "balance": "Their balance",
@@ -11570,9 +11629,7 @@
         "approveSubmit": "Approve",
         "rejectSubmit": "Turn down"
       },
-      "takeBackLabel": "Take back the leave from {from}",
-      "approveLabel": "Approve {name}'s leave",
-      "rejectLabel": "Turn down {name}'s leave"
+      "takeBackLabel": "Take back the leave from {from}"
     },
     "shifts": {
       "title": "Shifts",
@@ -11760,7 +11817,6 @@
         "absent": "{count, plural, one {Absent: # day} other {Absent: # days}}",
         "onLeave": "{count, plural, one {On leave: # day} other {On leave: # days}}",
         "holidays": "Holidays: {count}",
-        "weeklyOff": "Weekly days off: {count}",
         "waitingReview": "{count, plural, one {Waiting for review: # day} other {Waiting for review: # days}}",
         "columns": {
           "daysPresent": "Days present",
@@ -11778,25 +11834,19 @@
         "intro": "Your days, how each one counted, and asking to correct one. A day changes only once your correction is approved.",
         "photoNote": "The photo you take when you check in is seen only by you, HR and the Executive.",
         "chooseLabel": "Choose the month",
-        "noRecord": "You are not on the staff list yet, so you have no attendance here. Ask HR to add you.",
-        "daysCaption": "Your days this month",
         "noDays": "There are no days to show for this month.",
         "waiting": "Correction waiting",
-        "askToCorrect": "Ask to correct",
         "askLabel": "Ask to correct {day}",
-        "requestsTitle": "Your corrections",
         "requestsCaption": "Your corrections, newest day first",
         "noRequests": "You have not asked to correct a day yet.",
         "takeBack": "Take back",
         "takeBackLabel": "Take back the correction of {day}",
-        "takenBack": "Your correction was taken back.",
         "nextPage": "Older corrections"
       },
       "ask": {
         "title": "Correct {day}",
         "intro": "Give the time you came in, the time you left, or both, and say why. Your manager or HR decides.",
         "checkIn": "Check-in time",
-        "timeHelper": "As HH:MM, India time.",
         "checkOut": "Check-out time",
         "checkOutHelper": "As HH:MM. A time before the check-in is the next morning.",
         "timesMissing": "Give a check-in or a check-out time, as HH:MM.",
@@ -11811,52 +11861,27 @@
         "intro": "The days of the people you look after, check-ins away from the office to review, and corrections waiting for a decision.",
         "chooseLabel": "Choose the company, day and month",
         "you": "{name} (you)",
-        "reviewTitle": "Check-ins to review",
-        "reviewIntro": "These check-ins were away from the office, or the phone could not place them well. A check-in counts once it is accepted. Only HR and the Executive see the photos.",
-        "reviewCaption": "Check-ins waiting for review, oldest first",
-        "nothingToReview": "No check-ins are waiting for review.",
         "atSite": "A site visit",
-        "noOffice": "No office set",
         "metres": "{count, plural, one {# metre} other {# metres}}",
         "openPhoto": "See photo",
-        "photoLabel": "See {name}'s check-in photo",
-        "acceptOne": "Accept",
-        "acceptLabel": "Accept {name}'s check-in",
         "reject": "Reject",
-        "rejectLabel": "Reject {name}'s check-in",
-        "acceptAll": "Accept all shown",
         "accepted": "{count, plural, one {Check-in accepted.} other {# check-ins accepted.}}",
-        "requestsTitle": "Corrections to decide",
         "requestsCaption": "Corrections waiting for a decision, oldest day first",
         "noRequests": "No corrections are waiting.",
         "approve": "Approve",
-        "approveLabel": "Approve {name}'s correction",
         "approved": "Correction approved. The day now counts with its times.",
         "turnDown": "Turn down",
-        "turnDownLabel": "Turn down {name}'s correction",
         "takeBack": "Take back",
         "takeBackLabel": "Take back the correction you asked for {name}",
-        "takenBack": "Correction taken back.",
-        "dayTitle": "Who came in on {day}",
-        "dayCaption": "Each person's day, by name",
         "monthTitle": "{month} in numbers",
-        "monthCaption": "Each person's month, by name",
         "nobody": "There is nobody to show here.",
-        "nextPage": "Next page",
-        "noPlaceSent": "No place was sent"
+        "nextPage": "Next page"
       },
       "reject": {
-        "checkInsTitle": "Reject {name}'s check-in",
-        "checkInsIntro": "A rejected check-in never counts. The person can still ask to correct the day.",
-        "requestTitle": "Turn down {name}'s correction of {day}",
-        "requestIntro": "The day stays as it was. The person sees your note.",
         "note": "Note",
         "noteHelper": "Between 3 and 300 characters. The person sees it.",
         "noteMissing": "Write a note of at least 3 characters.",
-        "rejectSubmit": "Reject",
-        "turnDownSubmit": "Turn down",
-        "checkInsRejected": "Check-in rejected.",
-        "requestRejected": "Correction turned down."
+        "rejectSubmit": "Reject"
       },
       "offices": {
         "title": "Offices",
@@ -12258,40 +12283,12 @@
       }
     },
     "expenses": {
-      "title": "Expense claims",
-      "intro": "Claims sent for approval in this company. Approve or turn down the ones waiting for you, and see where each claim stands.",
-      "company": "Company",
-      "openPayments": "Monthly payments",
       "payments": {
-        "title": "Monthly expense payments",
-        "intro": "Pay each month's approved expense claims once the month is over, and download the list for the bank and the accountant.",
-        "choose": "Choose a month",
-        "company": "Company",
-        "month": "Month",
-        "show": "Show month",
-        "backToClaims": "Back to claims",
-        "monthHeading": "{month}",
-        "alreadyPaid": "This month's claims have already been paid. Its file is in the list below.",
-        "nothingToPay": "There are no approved claims to pay for this month.",
-        "toPay": "{count} approved {claims, plural, one {claim} other {claims}} to pay, {total} in all.",
-        "claimLine": "{person}, approved on {date}",
-        "moreClaims": "And {count} more.",
-        "pay": "Pay this month",
-        "runsHeading": "Months paid",
-        "caption": "Months paid",
-        "noRuns": "No month has been paid yet.",
-        "columns": {
-          "month": "Month",
-          "claims": "Claims",
-          "total": "Total",
-          "paid": "Paid on",
-          "file": "File"
-        },
-        "download": "Download file",
-        "downloadLabel": "Download file for {month}",
-        "downloaded": "File downloaded",
+        "download": "Download",
+        "downloadList": "Download the list",
+        "downloadLabel": "Download the list for {month}",
+        "downloaded": "The file is in your downloads.",
         "fileName": "expense-payments-{month}.csv",
-        "paid": "{month} paid",
         "file": {
           "person": "Person",
           "company": "Company",
@@ -12301,30 +12298,6 @@
           "categories": "Spends"
         }
       },
-      "views": "Which claims to show",
-      "viewNames": {
-        "waiting": "Waiting for me",
-        "submitted": "Waiting for approval",
-        "manager_approved": "Approved by the manager",
-        "approved": "Approved",
-        "rejected": "Turned down",
-        "reimbursed": "Paid back"
-      },
-      "caption": "Expense claims: {view}",
-      "columns": {
-        "person": "Person",
-        "submitted": "Sent on",
-        "total": "Total",
-        "limit": "Spending limit",
-        "state": "Status"
-      },
-      "withinLimit": "Within the limit",
-      "overLimit": "{count, plural, one {# spend over the limit} other {# spends over the limit}}",
-      "yours": "Your own claim",
-      "empty": "There are no claims here.",
-      "emptyWaiting": "No claim is waiting for you.",
-      "firstPage": "First page",
-      "nextPage": "Next page",
       "states": {
         "draft": "Not sent yet",
         "submitted": "Waiting for approval",
@@ -12332,14 +12305,6 @@
         "approved": "Approved",
         "rejected": "Turned down",
         "reimbursed": "Paid back"
-      },
-      "lineColumns": {
-        "category": "Spend",
-        "day": "Day",
-        "amount": "Amount",
-        "for": "For",
-        "limit": "Spending limit",
-        "receipt": "Receipt"
       },
       "categories": {
         "travel": "Travel",
@@ -12351,129 +12316,56 @@
       "aJob": "A job",
       "job": "Job {number}",
       "overBy": "{over} over the limit of {limit}",
-      "noLimit": "No limit",
+      "noLimit": "No limit set",
       "withinLimitOf": "Within the limit of {limit}",
-      "openReceipt": "Open receipt",
-      "openReceiptLabel": "Open receipt for {category} on {day}",
-      "backToList": "Back to claims",
-      "approveManager": "Approve as manager",
-      "approveAccounts": "Approve for payment",
-      "reject": "Turn down",
-      "managerApproved": "Claim approved. It now waits for Accounts.",
-      "accountsApproved": "Claim approved. It will be paid with its month.",
-      "rejected": "Claim turned down. The person can see your reason.",
-      "notYet": "Not yet",
-      "stepBy": "{name}, {when}",
-      "claimTitle": "Expense claim of {person}",
-      "sentOn": "Sent on {date}, {company}",
-      "yoursNote": "This is your own claim, so someone else decides it.",
-      "fields": {
-        "total": "Total",
-        "sent": "Sent",
-        "manager": "Manager's approval",
-        "accounts": "Accounts' approval",
-        "rejected": "Turned down",
-        "paid": "Paid back"
+      "spends": "Spends",
+      "receipt": "Receipt",
+      "receiptOf": "{category} on {day}, {amount}",
+      "noReceipt": "No receipt was added to this spend.",
+      "total": "Total",
+      "approve": {
+        "open": "Approve",
+        "openSum": "Approve {total}",
+        "ofPerson": "Approve the claim of {person}",
+        "question": "Approve {total} for {person}?",
+        "next": {
+          "manager": "The claim then goes to Accounts, who check it before it is paid.",
+          "accounts": "The claim is then paid with the other claims of its month."
+        },
+        "confirmButton": "Approve the claim",
+        "done": {
+          "manager": "Claim approved. It now waits for Accounts.",
+          "accounts": "Claim approved. It will be paid with its month."
+        }
       },
-      "rejectedBy": "{name}, {when}: {reason}",
-      "linesCaption": "Spends on this claim",
-      "noLines": "This claim has no spends.",
-      "rejectDialog": {
-        "title": "Turn down this claim",
-        "intro": "The whole claim of {person} is turned down. To be paid, they make a new claim.",
+      "turnDown": {
+        "open": "Turn down",
+        "question": "Turn down the claim of {person}?",
+        "detail": "The whole claim is turned down. To be paid, the person makes a new claim.",
+        "confirmButton": "Turn down the claim",
+        "keep": "Keep the claim",
         "reason": "Reason",
         "reasonHelper": "The person reads this on their expenses page.",
-        "reasonInvalid": "Write a reason of 3 to 300 characters.",
-        "submit": "Turn down claim"
+        "reasonMissing": "Write a reason of at least 3 characters.",
+        "done": "Claim turned down. The person can see your reason."
       },
-      "payDialog": {
-        "title": "Pay {month}",
-        "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
-        "submit": "Mark as paid"
-      },
-      "yourTurn": {
-        "submitted": "Your turn, as the manager",
-        "manager_approved": "Your turn, for Accounts"
+      "pay": {
+        "open": "Pay {total}",
+        "question": "Mark {total} for {month} as paid?",
+        "detail": "{count, plural, one {{shown} approved claim is marked as paid. This cannot be undone.} other {{shown} approved claims are marked as paid. This cannot be undone.}}",
+        "confirmButton": "Mark as paid",
+        "done": "{month} paid"
       }
     },
     "jobCosts": {
-      "title": "Job costs",
-      "intro": "What each sales order and its projects cost, set against the budget taken when the order was confirmed, and what the job earned without GST.",
-      "filters": "Choose what to show",
-      "company": "Company",
-      "view": "Show",
-      "views": {
-        "jobs": "Each job",
-        "segment": "Totals by business line",
-        "company": "Totals by company",
-        "engineer": "Totals by engineer"
-      },
-      "from": "Confirmed from",
-      "to": "Confirmed up to",
-      "periodHint": "Leave both dates empty to see this month.",
-      "segment": "Business line",
-      "allSegments": "Every business line",
-      "noSegment": "No business line",
-      "state": "Order status",
-      "allStates": "Every status",
-      "states": {
-        "draft": "Not confirmed yet",
-        "confirmed": "Confirmed",
-        "partially_dispatched": "Partly delivered",
-        "dispatched": "Delivered",
-        "invoiced": "Invoiced",
-        "closed": "Closed",
-        "cancelled": "Cancelled"
-      },
-      "apply": "Show",
-      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>",
-      "oneEngineer": "Only the jobs one engineer visited are shown.",
-      "noEngineerJobs": "Only the jobs no engineer visited are shown.",
-      "everyJob": "Show every job",
-      "caption": "Jobs confirmed in the period, newest first",
-      "empty": "No order was confirmed in this period.",
-      "nextPage": "Next page",
-      "firstPage": "First page",
-      "columns": {
-        "order": "Order",
-        "project": "Project",
-        "customer": "Customer",
-        "segment": "Business line",
-        "budget": "Budget",
-        "material": "Material",
-        "labour": "Labour",
-        "expense": "Expenses",
-        "warranty": "Warranty",
-        "other": "Other costs",
-        "cost": "Total cost",
-        "revenue": "Revenue",
-        "margin": "Margin",
-        "share": "Margin share",
-        "notes": "Notes",
-        "group": "Group",
-        "jobs": "Jobs",
-        "noRevenueJobs": "No revenue yet",
-        "budgetIncompleteJobs": "Budget incomplete"
-      },
-      "hidden": "Not shown to you",
       "none": "None",
-      "noEngineer": "No engineer",
-      "flags": {
-        "noRevenue": "No revenue yet",
-        "budgetIncomplete": "Budget incomplete"
-      },
-      "groupsCaption": "{view} for the orders confirmed in the period",
-      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
-      "totals": "All jobs in the period",
-      "showJobs": "Show the jobs",
       "tiles": {
         "cost": "Total cost",
         "budget": "Budget",
         "variance": "Material against budget",
         "revenue": "Revenue",
         "margin": "Margin",
-        "share": "Margin share",
-        "jobs": "Jobs"
+        "share": "Margin share"
       },
       "types": {
         "material": "Material",
@@ -12481,66 +12373,6 @@
         "expense": "Expenses",
         "warranty": "Warranty",
         "other": "Other costs"
-      },
-      "sheet": {
-        "back": "Back to job costs",
-        "intro": "Order {order} of {customer}, confirmed on <time>{day}</time>.",
-        "introNoCustomer": "Order {order}, confirmed on <time>{day}</time>.",
-        "introNotConfirmed": "Order {order}, not confirmed yet.",
-        "figures": "Figures",
-        "byType": "Cost by kind",
-        "projects": "Projects",
-        "noProjects": "This order has no project.",
-        "engineers": "Engineers who visited",
-        "noEngineers": "No engineer has visited this job yet.",
-        "budget": {
-          "title": "Budget",
-          "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
-          "incomplete": "Some items had no cost when the budget was taken, so it is incomplete.",
-          "none": "This order has no budget."
-        },
-        "entries": {
-          "title": "Costs",
-          "caption": "Every cost of this job, oldest first",
-          "empty": "No cost has been recorded for this job yet.",
-          "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
-          "columns": {
-            "day": "Day",
-            "type": "Kind of cost",
-            "source": "Where it came from",
-            "note": "Note",
-            "amount": "Amount"
-          }
-        },
-        "revenue": {
-          "title": "Revenue from Tally",
-          "caption": "Sales invoices and credit notes linked to this order",
-          "empty": "No sales invoice is linked to this order yet.",
-          "columns": {
-            "number": "Number",
-            "day": "Date",
-            "kind": "Kind",
-            "taxable": "Value without GST"
-          },
-          "kinds": {
-            "sales": "Sales invoice",
-            "credit_note": "Credit note"
-          },
-          "intro": "Revenue is each sales invoice's value without GST, less its credit notes."
-        }
-      },
-      "sources": {
-        "dispatch": "Goods sent on dispatch {number}",
-        "dispatchUnknown": "Goods sent on a dispatch",
-        "labour": "Labour charge",
-        "contractor": "Contractor's charge",
-        "otherDirect": "Other direct charge",
-        "reversal": "Charge taken back",
-        "expense": "Approved expense",
-        "warrantyReplacement": "Warranty replacement on claim {claim}",
-        "warrantyReplacementUnknown": "Warranty replacement",
-        "warrantyCredit": "Supplier's credit on claim {claim}",
-        "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
       },
       "costsTab": {
         "title": "This job's figures",
@@ -12823,14 +12655,6 @@
     "revoke": "Turn off",
     "revokeLabel": "Turn off {name}",
     "revoked": "{name} is turned off. Its keys no longer work.",
-    "groupNote": "The connector serves every company in the group. To set one up, change its keys, turn it off or publish a version, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-    "groupAsk": "The connector serves every company in the group. Ask an Executive who works in every company to set one up, change its keys, turn it off or publish a version.",
-    "retireTitle": "Turn the old key off?",
-    "retireBody": "After this only the new key, which ends with {nextKeyHint}, works. If {name} still uses the old one, which ends with {keyHint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
-    "revokeTitle": "Turn off {name}?",
-    "revokeBody": "Its keys stop working and no more Tally records come in through it. It cannot be turned on again: you would set up a new connector and type its key in on the office computer. Records already here stay.",
-    "unlinkTitle": "Unlink {tally}?",
-    "unlinkBody": "Its records stop coming in to {company}. Records already here stay, and you can link it again later.",
     "off": "Turned off",
     "companiesHeading": "Tally companies",
     "noCompanies": "No Tally company is linked yet. Its records are not read until one is.",
@@ -12853,48 +12677,21 @@
       "reasonHelper": "Say which backup was restored and its date. It is kept in the activity log.",
       "submit": "Read from the start",
       "done": "{tally} is being read again from the start. Its records arrive over the next few minutes."
-    }
+    },
+    "groupNote": "The connector serves every company in the group. To set one up, change its keys, turn it off or publish a version, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "groupAsk": "The connector serves every company in the group. Ask an Executive who works in every company to set one up, change its keys, turn it off or publish a version.",
+    "retireTitle": "Turn the old key off?",
+    "retireBody": "After this only the new key, which ends with {nextKeyHint}, works. If {name} still uses the old one, which ends with {keyHint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
+    "revokeTitle": "Turn off {name}?",
+    "revokeBody": "Its keys stop working and no more Tally records come in through it. It cannot be turned on again: you would set up a new connector and type its key in on the office computer. Records already here stay.",
+    "unlinkTitle": "Unlink {tally}?",
+    "unlinkBody": "Its records stop coming in to {company}. Records already here stay, and you can link it again later."
   },
   "tallyChecks": {
-    "title": "Tally checks",
-    "intro": "Each day the connector lists every record in Tally. A check that would mark many records as removed waits here, because it is more likely a wrong company or an empty list than a real removal. See its records, find them in Tally, and only then confirm it.",
-    "caption": "Daily Tally checks waiting for you",
-    "empty": "No check is waiting.",
-    "otherCompany": "A company you are not working in",
-    "columns": {
-      "company": "Company",
-      "taken": "Taken",
-      "wouldRemove": "Would mark removed",
-      "live": "Records now",
-      "actions": "Actions"
-    },
-    "confirmCheck": "Confirm",
-    "confirmLabel": "Confirm the check of {company}",
-    "seeRecords": "See records",
-    "seeRecordsLabel": "See records the check of {company} would mark removed",
-    "voucherType": {
-      "sales": "Sale",
-      "receipt": "Receipt",
-      "credit_note": "Credit note",
-      "purchase": "Purchase",
-      "debit_note": "Debit note"
-    },
-    "records": {
-      "heading": "Records the check would mark removed: {tally}, {company}",
-      "intro": "Find each of these in Tally. Confirm the check only if they are deleted or cancelled there.",
-      "caption": "{count, plural, one {# record the check would mark removed} other {# records the check would mark removed}}",
-      "none": "None of these records is still here.",
-      "number": "Number",
-      "noNumber": "No number",
-      "date": "Date",
-      "party": "Party",
-      "noParty": "No party",
-      "type": "Type",
-      "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
-    },
-    "confirmed": "{count, plural, =0 {Confirmed. No record needed marking.} one {Confirmed. # record is marked removed.} other {Confirmed. # records are marked removed.}}",
+    "markRemoved": "{count, plural, =0 {Finish this check} one {Mark {count, number} as removed} other {Mark {count, number} as removed}}",
+    "confirmed": "{count, plural, =0 {The check is finished. No record needed marking.} one {# record is marked removed.} other {# records are marked removed.}}",
     "confirmDialog": {
-      "title": "Confirm the check of {company}",
+      "title": "Mark the records of {company} as removed?",
       "records": "{count, plural, one {# record will be marked removed.} other {# records will be marked removed.}}",
       "payments": "{count, plural, =0 {None of them pays an order, so no payment changes.} one {# payment made by them will be taken off its order.} other {# payments made by them will be taken off their orders.}}",
       "submit": "Mark as removed"
@@ -12902,21 +12699,9 @@
   },
   "collections": {
     "ageing": {
-      "title": "Payments due by age",
-      "intro": "What each customer and dealer still owes the company today, grouped by how long ago each payment fell due.",
-      "filters": "Choose what to show",
-      "company": "Company",
-      "kind": "Whose payments",
-      "kinds": {
-        "all": "Customers and dealers",
-        "customer": "Customers",
-        "dealer": "Dealers"
-      },
-      "apply": "Show",
-      "download": "Download file",
+      "download": "Download the list",
       "downloaded": "The file is in your downloads.",
       "fileName": "payments-due-{date}.csv",
-      "caption": "Payments due by customer and age",
       "columns": {
         "customer": "Customer",
         "kind": "Kind",
@@ -12933,9 +12718,7 @@
       },
       "hidden": "Customer you cannot see",
       "totals": "All customers",
-      "asOf": "Amounts still due on {date}, counted from the day each payment fell due.",
-      "truncated": "Only the {count} customers who owe the most are listed. The totals include everyone.",
-      "empty": "Nothing is due for this choice."
+      "downloadedPart": "The file is in your downloads. It lists the {count} customers who owe the most, and its last line counts everyone."
     },
     "reminders": {
       "heading": "Payment reminders",
@@ -13168,9 +12951,6 @@
     }
   },
   "stockValuation": {
-    "title": "Month-end stock check",
-    "intro": "At the end of each month, set Tally's closing stock value beside the value of the stock Shakti Prime holds on that day. Shakti Prime keeps the record; any adjustment is made in Tally.",
-    "company": "Company",
     "monthLabel": "{month} {year}",
     "months": {
       "january": "January",
@@ -13186,64 +12966,34 @@
       "november": "November",
       "december": "December"
     },
-    "list": {
-      "title": "Checked months"
-    },
-    "caption": "Months checked against Tally, newest first",
-    "empty": "No month has been checked yet.",
-    "loadMore": "Show older months",
-    "columns": {
+    "form": {
+      "title": "Record {month}",
+      "correctTitle": "Correct {month}",
+      "asOn": "{company}, as on {day}.",
       "month": "Month",
-      "bosValue": "Stock value in Shakti Prime",
-      "tallyValue": "Tally closing stock",
-      "difference": "Difference",
-      "recorded": "Last recorded"
-    },
-    "corrected": "Corrected, version {version}",
-    "source": {
-      "entered": "Typed in from Tally",
-      "connector": "Read from Tally's stock summary"
-    },
-    "record": {
-      "title": "Record a month",
-      "intro": "Choose a month that has ended and type Tally's closing stock value for its last day. The stock value in Shakti Prime is read when you record it and stays as it was then.",
-      "month": "Month",
-      "year": "Year",
-      "monthOpen": "This month isn't over yet. Choose a month that has ended.",
-      "monthChecked": "This month is already recorded. Open it from the list below to correct it.",
-      "tallyValue": "Tally closing stock value",
-      "tallyValueHelper": "In rupees, as Tally's stock summary shows it for the month's last day.",
+      "monthHelper": "Only months that have ended are here.",
+      "tallyValue": "Closing stock value in Tally",
+      "tallyValueHelper": "In rupees, as Tally's stock summary shows it for the last day of the month.",
       "valueInvalid": "Type an amount in rupees, such as 12,45,000.50.",
-      "note": "Note",
-      "noteHelper": "Optional. Say what explains the difference, if you know.",
-      "record": "Record check",
-      "done": "The stock check for {month} is recorded."
-    },
-    "month": {
-      "title": "{month}",
-      "none": "This month has no stock check yet.",
-      "bosValue": "Stock value in Shakti Prime",
-      "tallyValue": "Tally closing stock",
-      "difference": "Difference (Shakti Prime less Tally)",
-      "source": "Tally's figure",
-      "noteTerm": "Note",
-      "noNote": "No note",
-      "edit": "Correct figures",
-      "history": "History",
-      "version": "Version {version}",
-      "recordedBy": "Recorded <when></when> by {name}",
-      "someone": "a former member of staff",
-      "versionFigures": "Tally closing stock <tally></tally>, difference <difference></difference>",
-      "reason": "Why it was corrected: {reason}",
-      "note": "Note: {note}"
-    },
-    "correct": {
-      "title": "Correct {month}",
-      "intro": "Type Tally's figure and the note as they should be. The stock value in Shakti Prime stays as first recorded, and the earlier figures stay in the history.",
+      "here": "In Shakti Prime",
+      "inTally": "In Tally",
+      "difference": "Difference",
+      "notTyped": "Not typed yet",
+      "stands": {
+        "more": "{by} more in Shakti Prime",
+        "less": "{by} less in Shakti Prime",
+        "same": "None, they agree"
+      },
+      "note": "What explains the difference?",
+      "noteHelper": "Optional. You can add it later.",
       "reason": "Why it is being corrected",
+      "reasonHelper": "The earlier figures stay in the month's history, with this reason.",
       "reasonMissing": "Say why the figures are being corrected.",
-      "submit": "Save correction",
-      "done": "The stock check for {month} is corrected."
+      "cancel": "Cancel",
+      "record": "Record the month",
+      "save": "Save correction",
+      "recorded": "The stock of {month} is recorded.",
+      "corrected": "The stock of {month} is corrected."
     }
   },
   "reports": {
@@ -13833,35 +13583,15 @@
     }
   },
   "expenses": {
-    "title": "My expenses",
-    "intro": "Claim what you spent for work. Add a receipt for each spend, then send the claim for approval.",
-    "mineTitle": "Your claims",
-    "mineCaption": "Your expense claims, newest first",
-    "newClaim": "New claim",
-    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
-    "noClaims": "You have not made a claim yet.",
-    "columns": {
-      "started": "Started",
-      "company": "Company",
-      "spends": "Spends",
-      "total": "Total",
-      "state": "Status",
-      "actions": "Actions"
-    },
-    "open": "Open",
-    "openLabel": "Open the claim started on {day}",
-    "states": {
-      "draft": "Not sent yet",
-      "submitted": "Waiting for approval",
-      "manager_approved": "Approved by the manager",
-      "approved": "Approved",
-      "rejected": "Turned down",
-      "reimbursed": "Paid back"
-    },
-    "newTitle": "New expense claim",
-    "draftTitle": "Expense claim not sent yet",
-    "company": "Company",
-    "noSpends": "Add a spend to this claim.",
+    "newTitle": "New claim",
+    "draftTitle": "Claim not sent yet",
+    "copyTitle": "Copy of a claim",
+    "newIntro": "One claim can hold several spends. Each needs a photo or PDF of its bill.",
+    "copyIntro": "The spends and receipts of the claim turned down on {day} are here. Put right what was wrong, then send it.",
+    "savedAt": "Saved at {time}. You can leave and finish it later.",
+    "savedOn": "Saved on {day}. You can leave and finish it later.",
+    "company": "Which company?",
+    "noSpends": "This claim has no spend yet.",
     "spendHeading": "Spend {number}",
     "category": "What was it for?",
     "categories": {
@@ -13870,53 +13600,37 @@
       "food": "Food",
       "site_purchase": "Bought for a site"
     },
-    "spentOn": "Day spent",
+    "spentOn": "Day",
+    "spentOnHelper": "As DD-MM-YYYY.",
     "amount": "Amount in rupees",
     "amountHelper": "Like 640 or 640.50.",
-    "for": "Which job was it for?",
+    "for": "For which job?",
     "overhead": "Office spending, not for a job",
     "job": "Job {number}",
-    "description": "What you bought or paid for",
+    "aJob": "A job",
+    "description": "What did you buy or pay for?",
     "receipt": "Receipt",
     "receiptHelper": "A photo or PDF of the bill.",
-    "receiptOnFile": "A receipt is already saved for this spend. Upload another to replace it.",
+    "receiptOnFile": "The receipt is saved.",
+    "replaceReceipt": "Replace",
+    "replaceReceiptLabel": "Replace the receipt of spend {number}",
     "receiptChecking": "We are still checking the receipt. You can send the claim once it is done.",
     "receiptReady": "Receipt added.",
     "removeSpend": "Remove",
     "removeSpendLabel": "Remove spend {number}",
     "addSpend": "Add a spend",
+    "total": "{count, plural, one {# spend} other {# spends}}",
     "send": "Send for approval",
     "saveDraft": "Save for later",
-    "backToList": "Back to your claims",
     "savedDraft": "Claim saved. You can finish it later.",
     "sent": "Claim sent for approval.",
     "problems": {
       "amount": "Type the amount in rupees, like 640 or 640.50.",
       "description": "Say what you bought or paid for.",
-      "spentOn": "Choose the day you spent it."
-    },
-    "progress": {
-      "managerApproved": "Manager approved on {date}",
-      "approved": "Accounts approved on {date}",
-      "rejected": "Turned down on {date}: {reason}",
-      "reimbursed": "Paid back on {date}",
-      "column": "Progress"
-    },
-    "aJob": "A job",
-    "openReceipt": "Open receipt",
-    "openReceiptLabel": "Open receipt for {spend} on {day}",
-    "copyClaim": "Copy to a new claim",
-    "sentClaim": {
-      "title": "Claim started on {day}",
-      "sentOn": "Sent on",
-      "spends": "Spends on this claim",
-      "noSpends": "This claim has no spends.",
-      "spend": "Spend",
-      "amount": "Amount",
-      "for": "For",
-      "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again.",
-      "copiedHelp": "These spends are already on your claim of {total}, started on {day}, so they can't be copied again. The same bill can't be claimed twice.",
-      "open": "Open that claim"
+      "spentOn": "Write the day you spent it as DD-MM-YYYY.",
+      "receipt": "Add a photo or PDF of the bill, so that the claim can be sent.",
+      "spends": "Add a spend before you send the claim.",
+      "count": "{count, plural, one {# thing is missing. It is marked in red.} other {# things are missing. They are marked in red.}}"
     }
   },
   "checklists": {
@@ -13949,77 +13663,6 @@
     "boundsWrong": "Enter whole or decimal numbers, the lowest not above the highest.",
     "tooMany": "A checklist holds up to 40 items.",
     "noneNote": "Publishing with no items takes the checklist off this step."
-  },
-  "reconciliation": {
-    "title": "Reconciliation",
-    "intro": "Records from Tally that could not be matched to an order on their own wait here. Link each to its order: a receipt then pays the order's payments, a credit note lowers what is owed, and a sale marks a dispatched order invoiced.",
-    "company": "Company",
-    "waitingHeading": "Waiting for you",
-    "waitingIntro": "Each record shows the orders it could belong to. Link it to the right one, or find the order by its number.",
-    "waitingCaption": "Tally records waiting to be linked",
-    "waitingEmpty": "Nothing is waiting. Every record from Tally is matched.",
-    "linkedHeading": "Linked records",
-    "linkedIntro": "Newest first. Unlink a record linked to the wrong order: what it paid is taken back and it waits above again.",
-    "linkedCaption": "Tally records linked to orders",
-    "linkedEmpty": "No record is linked yet.",
-    "columns": {
-      "date": "Date",
-      "record": "Record",
-      "amount": "Amount",
-      "orderNo": "Order number in Tally",
-      "suggested": "Could belong to",
-      "order": "Order",
-      "how": "How it was linked",
-      "actions": "Actions"
-    },
-    "voucherType": {
-      "sales": "Sale",
-      "receipt": "Receipt",
-      "credit_note": "Credit note",
-      "purchase": "Purchase",
-      "debit_note": "Debit note"
-    },
-    "method": {
-      "buyer_order_no": "By the order number",
-      "gstin": "By the customer's GSTIN",
-      "phone": "By the customer's phone",
-      "manual": "By hand"
-    },
-    "noNumber": "No number",
-    "noParty": "No party",
-    "noOrderNo": "None given",
-    "noSuggestion": "No order matches. Find it by its number.",
-    "removedInTally": "Removed in Tally",
-    "purchase": "A purchase is not linked to an order.",
-    "candidate": "{order}, {customer}, still owes {owed}",
-    "customerHidden": "a customer you can't see",
-    "orderHidden": "An order you can't see",
-    "link": "Link",
-    "linkLabel": "Link {record} to order {order}",
-    "linked": "Linked to order {order}.",
-    "unlink": "Unlink",
-    "unlinkLabel": "Unlink {record}",
-    "unlinked": "Unlinked. The record is waiting again.",
-    "findOrder": "Find the order",
-    "findOrderLabel": "Find the order for {record}",
-    "findTitle": "Find the order",
-    "findIntro": "Record {record} for {amount}. Type the order's or the proforma's number.",
-    "findNumber": "Order or proforma number",
-    "findHint": "As printed on the order or proforma, such as its company code, year and number.",
-    "find": "Find",
-    "findNone": "No order or proforma of this company has that number.",
-    "linkDialog": {
-      "title": "Link to order {order}",
-      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} will be linked to order {order} of {customer}.",
-      "effect": "{type, select, receipt {The receipt then pays what is owed on that order.} credit_note {The credit note then lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
-      "submit": "Link"
-    },
-    "unlinkDialog": {
-      "title": "Unlink this record",
-      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is linked to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
-      "effect": "{type, select, receipt {Unlinking takes the {applied} it paid back off the order, so that is owed again.} credit_note {Unlinking takes back the {applied} it lowered, so that is owed again.} sales {Unlinking takes this invoice off the order.} other {}} The record then waits to be linked again.",
-      "submit": "Unlink"
-    }
   },
   "tallyReleases": {
     "heading": "Connector versions",
@@ -14904,6 +14547,33 @@
       "stopIntro": "From the month you choose, this rule pays nothing. Months already worked out keep what they earned.",
       "stopSubmit": "Stop rule",
       "stopDone": "Rule stopped."
+    },
+    "lines": {
+      "for": "For",
+      "done": "Done",
+      "each": "Each",
+      "earned": "Earned",
+      "paidOut": "Paid out",
+      "total": "Total",
+      "notYet": "Not yet",
+      "commission": "Referral commission",
+      "ofTarget": "{actual} of {target} for the month",
+      "order": "Order {number}",
+      "orderKw": "Order {number}, {kw} kW",
+      "slab": "from {pct} % of the target",
+      "creditNote": "Settled with a credit note, so no payment releases it.",
+      "outcome": {
+        "no_target": "No target was set for the month, so nothing was earned.",
+        "below_slab": "Too little was done for the target to pay."
+      },
+      "waits": {
+        "order_paid": "Paid out once the order is paid in full.",
+        "month_confirmed": "Paid out once HR confirms the month."
+      },
+      "state": {
+        "withdrawn": "Taken back, as the order is no longer paid in full.",
+        "cancelled": "Cancelled by HR."
+      }
     }
   },
   "fieldPhotos": {
@@ -15308,6 +14978,30 @@
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
   },
+  "pictureViewer": {
+    "opening": "The picture is opening.",
+    "noAnswer": "This picture did not open. Check your connection, then try again.",
+    "notDrawn": "This picture did not open. It may be damaged or removed. Try again, or tell your manager.",
+    "mayBeDocument": "This file could not be shown as a picture. It may be a document, which opens in a new tab.",
+    "isDocument": "This file is a document, not a picture. It opens in a new tab.",
+    "tryAgain": "Try again",
+    "open": "Open the file",
+    "previousPicture": "Previous",
+    "nextPicture": "Next",
+    "seeLarger": "See it larger",
+    "position": "Picture {number} of {total}"
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "body": "What you changed here is not saved yet. If you leave now, it is lost.",
+    "keep": "Keep editing",
+    "leave": "Leave"
+  },
+  "listWait": {
+    "loading": "Loading the list",
+    "notLoaded": "The list is not shown because it did not load.",
+    "tryAgain": "Try again"
+  },
   "settingsList": {
     "title": "Settings",
     "groups": {
@@ -15412,6 +15106,652 @@
   "formPage": {
     "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   },
+  "money": {
+    "company": "Company",
+    "loadingList": "Loading the list",
+    "loadingRecord": "Loading the page",
+    "loadingForm": "Loading the form"
+  },
+  "paymentsDue": {
+    "title": "Payments due",
+    "late": "{count, plural, one {{owed} is past its day, from {shown} customer of {company}.} other {{owed} is past its day, from {shown} customers of {company}.}}",
+    "noneLate": "Nothing owed to {company} is past its day.",
+    "toMatch": "{count, plural, one {{shown} record from Tally waits to be matched} other {{shown} records from Tally wait to be matched}}",
+    "toMatchNote": "A payment among them may already be in the bank. Until it is matched to its order, the customer still shows here.",
+    "openTallyWork": "Open Tally work",
+    "ages": {
+      "title": "What is owed, by age",
+      "summary": "{total} in all, by the days since each payment fell due.",
+      "age": "Days since the payment fell due",
+      "owed": "Owed",
+      "upTo": "0 to {to} days",
+      "between": "{from} to {to} days",
+      "over": "Over {from} days",
+      "none": "Nothing is owed."
+    },
+    "tabsLabel": "Payments due by how late they are",
+    "tabs": {
+      "long_late": "Past {days} days",
+      "newly_late": "1 to {days} days",
+      "all": "All"
+    },
+    "longLateUrgent": "late, call them first",
+    "filters": {
+      "label": "Find a customer who owes",
+      "searchBy": "Customer, village or order number",
+      "sort": "Order of the list",
+      "oldest": "Oldest first",
+      "largest": "Largest sum first",
+      "kind": "Whose payments",
+      "everyone": "Customers and dealers",
+      "customers": "Customers",
+      "dealers": "Dealers",
+      "company": "Company"
+    },
+    "caption": {
+      "long_late": "Customers with a payment long past its day",
+      "newly_late": "Customers with a payment newly past its day",
+      "all": "Everyone who owes"
+    },
+    "columns": {
+      "customer": "Customer",
+      "late": "Late by",
+      "reminders": "Reminders",
+      "owes": "Owes",
+      "call": "Call the customer"
+    },
+    "hidden": "Customer you cannot see",
+    "days": "{count, plural, one {{count, number} day} other {{count, number} days}}",
+    "notLate": "Not late yet",
+    "orders": "{count, plural, one {{count, number} order} other {{count, number} orders}}",
+    "lastReminder": "Last on <time>{day}</time>",
+    "neverReminded": "None sent yet",
+    "call": "Call",
+    "callName": "Call {name}",
+    "total": "{count, plural, one {Total, {shown} customer} other {Total, {shown} customers}}",
+    "failed": "The payments due did not load",
+    "empty": {
+      "nobody": "Nobody owes anything today",
+      "nobodyNote": "Every payment due to {company} is in. A customer comes here on the day a payment falls due.",
+      "noneLongLate": "No payment is more than {days} days late",
+      "noneNewlyLate": "No payment is 1 to {days} days late",
+      "others": "{count, plural, one {{shown} customer owes something. Look under All.} other {{shown} customers owe something. Look under All.}}",
+      "noMatch": "Nobody here matches",
+      "notFound": "Nobody who owes matches “{text}”",
+      "noMatchNote": "Look at everyone who owes, or search for another name, village or order number.",
+      "showAll": "Show all who owe"
+    },
+    "customer": {
+      "tabTitle": "What a customer owes",
+      "failed": "What this customer owes did not load",
+      "daysLate": "{count, plural, one {{shown} day late} other {{shown} days late}}",
+      "nothingOwed": "Nothing owed",
+      "owes": "Owes {owed} to {company}.",
+      "owesNothing": "Owes nothing to {company} today.",
+      "message": "Message",
+      "more": "More about {name}",
+      "openCustomer": "Open the customer",
+      "openOrder": "Open order {order}",
+      "facts": {
+        "label": "In short",
+        "owes": "Owes in all",
+        "oldest": "Oldest payment",
+        "none": "None",
+        "days": "{count, plural, one {{shown} day late} other {{shown} days late}}",
+        "fellDue": "Falls due on <time>{day}</time>",
+        "soldBy": "Sold by",
+        "notKnown": "Not known",
+        "company": "Company"
+      },
+      "payments": {
+        "title": "Payments due",
+        "caption": "Payments this customer still owes, oldest first",
+        "order": "Order",
+        "payment": "Payment",
+        "due": "Fell due",
+        "owed": "Owed",
+        "partPaid": "Part paid, of {amount}",
+        "total": "Total",
+        "none": "Every payment is in",
+        "noneNote": "A payment comes here on the day it falls due."
+      },
+      "band": {
+        "stopped": "The reminders have stopped",
+        "mayGo": "A reminder may still go on WhatsApp",
+        "lastWent": "{count, plural, =0 {The last one went on <time>{day}</time>, the day the payment fell due.} one {The last one went on <time>{day}</time>, {count, number} day after the payment fell due.} other {The last one went on <time>{day}</time>, {count, number} days after the payment fell due.}}",
+        "noneWent": "None has gone for these payments.",
+        "callNext": "A call is the next step.",
+        "rule": "{count, plural, one {None goes later than {count, number} day after a payment falls due.} other {None goes later than {count, number} days after a payment falls due.}}"
+      },
+      "reminders": {
+        "title": "Reminders on WhatsApp",
+        "note": "For the payments still owed",
+        "caption": "Reminders sent for the payments still owed, newest first",
+        "none": "None has gone for these payments.",
+        "day": "Sent on",
+        "about": "Reminder",
+        "amount": "Owed that day",
+        "when": "{count, plural, =0 {On the due day, {order}} one {{count, number} day after the due day, {order}} other {{count, number} days after the due day, {order}}}",
+        "withLink": "{payment}, with a payment link"
+      }
+    }
+  },
+  "expenseClaims": {
+    "title": "Expense claims",
+    "payMonth": "Pay a month",
+    "tabsLabel": "Expense claims by what they wait for",
+    "tabs": {
+      "waiting": "Waits for you",
+      "others": "With others",
+      "approved": "To be paid"
+    },
+    "waitingUrgent": "waiting for you",
+    "filters": {
+      "label": "Which claims to show",
+      "state": "State of the claims",
+      "byTab": "Claims still open",
+      "company": "Company"
+    },
+    "caption": {
+      "waiting": "Claims that wait for you, oldest first",
+      "others": "Claims that wait for others, oldest first",
+      "approved": "Approved claims to be paid, newest first"
+    },
+    "captionState": "Claims by state: {state}",
+    "columns": {
+      "person": "Person",
+      "sent": "Sent",
+      "spends": "Spends",
+      "turn": "Your step",
+      "where": "Where it is",
+      "total": "Total",
+      "action": "Open or approve"
+    },
+    "yours": "Your own claim",
+    "waited": "{count, plural, =0 {Sent today} one {Waiting {count, number} day} other {Waiting {count, number} days}}",
+    "overLimit": "{count, plural, one {{count, number} spend over the limit} other {{count, number} spends over the limit}}",
+    "withinLimits": "Within the limits",
+    "noLimit": "No limit set",
+    "yourTurn": {
+      "manager": "Your turn, as the manager",
+      "accounts": "Your turn, for Accounts"
+    },
+    "open": "Open",
+    "openOf": "Open the claim of {person}",
+    "total": "{count, plural, one {Total, {shown} claim} other {Total, {shown} claims}}",
+    "failed": "The claims did not load",
+    "empty": {
+      "waiting": {
+        "title": "No claim waits for you",
+        "note": "A claim comes here when its next step is yours. Look under With others for the rest."
+      },
+      "others": {
+        "title": "No claim waits for others",
+        "note": "Every claim sent for approval is decided, or waits for you."
+      },
+      "approved": {
+        "title": "No claim is to be paid",
+        "note": "A claim comes here once Accounts have approved it, until its month is paid."
+      },
+      "state": {
+        "title": "No claim here: {state}",
+        "note": "Choose another state, or go back to one of the tabs."
+      }
+    },
+    "claim": {
+      "title": "Expense claim",
+      "failed": "This claim did not load",
+      "about": "{count, plural, one {{total} for {count, number} spend, sent to {company} on <time>{day}</time>.} other {{total} for {count, number} spends, sent to {company} on <time>{day}</time>.}}",
+      "steps": "Steps taken",
+      "sent": "Sent",
+      "manager": "Manager's approval",
+      "accounts": "Accounts' approval",
+      "paid": "Paid back",
+      "notYet": "Not yet",
+      "taken": "{by}, <time>{when}</time>"
+    },
+    "band": {
+      "you": "This claim waits for you",
+      "youManager": "Once you approve it, it goes to Accounts for payment.",
+      "youAccounts": "Its manager has approved it. Once you approve it, it is paid with its month.",
+      "mine": "This is your own claim, so someone else decides it.",
+      "waitsManager": "This claim waits for its manager",
+      "waitsManagerNote": "After the manager, Accounts check it before it is paid.",
+      "waitsAccounts": "This claim waits for Accounts",
+      "waitsAccountsNote": "Its manager has approved it.",
+      "approved": "Approved, to be paid",
+      "approvedNote": "It is paid with the other claims of its month.",
+      "paid": "Paid back",
+      "paidNote": "It was paid with the other claims of its month.",
+      "turnedDown": "Turned down",
+      "turnedDownBy": "Turned down by {person} on <time>{day}</time>"
+    },
+    "pay": {
+      "tabTitle": "Pay a month's claims",
+      "title": "Claims of {month}",
+      "back": "Expense claims",
+      "isPaid": "Paid",
+      "about": "{count, plural, one {{company}. {shown} approved claim, {total} in all.} other {{company}. {shown} approved claims, {total} in all.}}",
+      "filters": {
+        "label": "Choose a month",
+        "month": "Month",
+        "company": "Company"
+      },
+      "failed": "This month did not load",
+      "list": {
+        "caption": "Who is paid for the month",
+        "person": "Person",
+        "approved": "Approved on",
+        "amount": "Amount",
+        "total": "Total",
+        "more": "{count, plural, one {And {shown} more claim, counted in the total.} other {And {shown} more claims, counted in the total.}}"
+      },
+      "empty": {
+        "paid": "This month is paid",
+        "paidNote": "Its file is in the list below. A claim approved since then is paid with the next month.",
+        "nothing": "Nothing to pay for this month",
+        "nothingNote": "No approved claim is left to pay up to the end of this month."
+      },
+      "soFar": {
+        "title": "{month} so far",
+        "see": "See them",
+        "approved": "{count, plural, one {{shown} approved claim, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.} other {{shown} approved claims, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.}}",
+        "from": "The month can be paid from {day}."
+      },
+      "paid": {
+        "title": "Months paid",
+        "none": "No month has been paid yet.",
+        "month": "Month",
+        "claims": "Claims",
+        "total": "Total",
+        "on": "Paid on",
+        "file": "File"
+      }
+    }
+  },
+  "tallyWork": {
+    "title": "Tally work",
+    "readToday": "Read from Tally today at <time>{when}</time>.",
+    "readOn": "Read from Tally on <time>{when}</time>.",
+    "neverRead": "Nothing has been read from Tally for {company} yet.",
+    "nothingChanges": "Nothing here changes Tally.",
+    "tabsLabel": "Parts of Tally work",
+    "tabs": {
+      "toMatch": "To match",
+      "dailyCheck": "Daily check",
+      "monthEndStock": "Month-end stock",
+      "matched": "Matched"
+    },
+    "waiting": "waiting for you",
+    "chooseCompany": "Choose the company",
+    "failed": "The records from Tally did not load",
+    "columns": {
+      "record": "Record in Tally",
+      "amount": "Amount"
+    },
+    "recordName": "{type, select, sales {Sale} receipt {Receipt} credit_note {Credit note} purchase {Purchase} debit_note {Debit note} other {Record}}{numbered, select, yes { {number}} other { without a number}}",
+    "recordOfDay": "{record}, <time>{day}</time>",
+    "recordLine": "{record} of {day}: {amount}, {party}.",
+    "noParty": "No name given",
+    "customerHidden": "a customer you can't see",
+    "orderHidden": "An order you can't see",
+    "method": {
+      "buyer_order_no": "By the order number",
+      "gstin": "By the customer's GSTIN",
+      "phone": "By the customer's phone",
+      "manual": "By hand"
+    },
+    "toMatch": {
+      "caption": "Records from Tally to match to an order",
+      "belongsTo": "Seems to belong to",
+      "action": "What to do with the record",
+      "find": "Find the order",
+      "findFor": "Find the order for {record}",
+      "choose": "Choose the order",
+      "another": "Find another order",
+      "none": "No order found",
+      "noneNote": "It names no order, GSTIN or phone we know.",
+      "noneNumber": "It names order {number}, which we don't have open.",
+      "owes": "Still owes {owed}.",
+      "leaves": "It owes {owed}, so {rest} stays to be paid.",
+      "paysAll": "This settles all that is still owed on it.",
+      "tooMuch": "It owes only {owed}, less than this record.",
+      "sale": "It is marked invoiced once it is dispatched.",
+      "removed": "Removed in Tally",
+      "removedNote": "What it changed here is being taken back. There is nothing to do.",
+      "purchase": "A purchase is not matched to an order",
+      "empty": "Every record is matched",
+      "emptyNote": "A record from Tally waits here when it names no order we know."
+    },
+    "matched": {
+      "caption": "Records from Tally matched to an order",
+      "order": "Order",
+      "how": "How it was matched",
+      "on": "On <time>{day}</time>",
+      "more": "More about the record",
+      "empty": "No record is matched yet",
+      "emptyNote": "Records from Tally come here once they are matched to their order."
+    },
+    "match": {
+      "open": "Match",
+      "label": "Match {record} to order {order}",
+      "question": "Match this to order {order}?",
+      "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is then matched to order {order} of {customer}.",
+      "effect": "{type, select, receipt {It pays what is owed on that order.} credit_note {It lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
+      "confirmButton": "Match",
+      "done": "Matched to order {order}."
+    },
+    "undo": {
+      "open": "Undo the match",
+      "more": "More about {record}",
+      "question": "Undo this match?",
+      "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is matched to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
+      "effect": "{type, select, receipt {Undoing it takes the {applied} it paid back off the order, so that is owed again.} credit_note {Undoing it takes back the {applied} it lowered, so that is owed again.} sales {Undoing it takes this invoice off the order.} other {}} The record then waits to be matched again.",
+      "confirmButton": "Undo the match",
+      "done": "The match is undone. The record waits to be matched again."
+    },
+    "find": {
+      "title": "Find the order",
+      "searchLabel": "Find an order",
+      "searchBy": "Customer or number",
+      "searchFailed": "The orders did not load",
+      "failed": "This record did not load",
+      "gone": "This record no longer waits",
+      "goneNote": "It may have been matched meanwhile, or it belongs to another company.",
+      "seeMatched": "See matched records",
+      "purchaseNote": "It stays here for your records only. There is nothing to do.",
+      "lists": "Orders to choose from",
+      "suggested": "Orders it seems to belong to",
+      "near": "Orders that owe about this much",
+      "noneNear": "No order owes anything now",
+      "noneNearNote": "Search for the customer, or for the number of an order or a proforma.",
+      "found": "Orders found",
+      "more": "More orders match. Type more of the name or number to find yours.",
+      "nothing": "No open order matches “{text}”",
+      "nothingNote": "Only orders of {company} that are not closed or cancelled are looked through.",
+      "clearSearch": "Clear the search",
+      "customer": "Customer",
+      "hidden": "Customer you cannot see",
+      "why": "Why it is suggested",
+      "payment": "Next payment",
+      "noPayment": "None planned",
+      "owes": "Still owes",
+      "exact": "Exactly this sum is due"
+    }
+  },
+  "dailyCheck": {
+    "caption": "Daily checks waiting for you",
+    "failed": "The daily checks did not load",
+    "empty": "No daily check waits",
+    "emptyNote": "A check waits here when many records are gone from Tally at once.",
+    "inTally": "{company} in Tally",
+    "columns": {
+      "company": "Company",
+      "found": "What the check found",
+      "taken": "Taken on",
+      "action": "Open the check"
+    },
+    "found": "{count, plural, one {{gone} of {all} records is gone from Tally} other {{gone} of {all} records are gone from Tally}}",
+    "foundNote": "So many at once is more often a wrong company or an unfinished list than real deletions.",
+    "seeRecords": "See the records",
+    "seeRecordsOf": "See the records of {company}",
+    "title": "{count, plural, one {{gone} record is gone from Tally} other {{gone} records are gone from Tally}}",
+    "waits": "Waits for you",
+    "about": "{company}, from {tally} in Tally. Checked on <time>{when}</time>.",
+    "others": "{count, plural, one {The other {shown} record is still there.} other {The other {shown} records are still there.}}",
+    "gone": "This check no longer waits",
+    "goneNote": "It was confirmed, or a newer check of the same company took its place.",
+    "seeChecks": "See the checks",
+    "lookFirst": "Look for these records in Tally first",
+    "lookFirstNote": "If they are still there, do nothing. The next daily check takes the place of this one.",
+    "recordsFailed": "The records of this check did not load",
+    "records": {
+      "title": "Records that are gone",
+      "record": "Record",
+      "changes": "What changes here",
+      "nothing": "No order was matched",
+      "owesAgain": "<order></order> owes this again",
+      "invoiceOff": "This invoice comes off <order></order>",
+      "none": "None of these records is still here",
+      "noneNote": "They were marked removed already, or Tally sent them again.",
+      "hidden": "{count, plural, one {# more record is a purchase or debit note, which only people who see supplier rates can see.} other {# more records are purchases or debit notes, which only people who see supplier rates can see.}}"
+    }
+  },
+  "monthStock": {
+    "recordAMonth": "Record a month's stock",
+    "caption": "Months recorded, newest first",
+    "failed": "The months did not load",
+    "formFailed": "The month did not load",
+    "toRecord": "{month} is not recorded yet",
+    "toRecordNote": "Take the closing stock value of its last day from Tally's stock summary.",
+    "toRecordMore": "{count, plural, one {{shown} later month waits too. Take each closing stock value from Tally's stock summary.} other {{shown} later months wait too. Take each closing stock value from Tally's stock summary.}}",
+    "recordMonth": "Record the month",
+    "whoRecords": "A person who sees the stock records it",
+    "correct": "Correct figures",
+    "empty": "No month is recorded yet",
+    "emptyNote": "Each month's closing stock in Tally is set beside the stock here. Any adjustment is made in Tally.",
+    "columns": {
+      "month": "Month",
+      "here": "In Shakti Prime",
+      "tally": "In Tally",
+      "difference": "Difference",
+      "reason": "Reason"
+    },
+    "recordedOn": "Recorded <time>{when}</time>",
+    "correctedOn": "Corrected <time>{when}</time>",
+    "stands": {
+      "more": "more here",
+      "less": "less here",
+      "same": "Agrees"
+    },
+    "noneNeeded": "None needed",
+    "noReason": "No reason noted",
+    "source": {
+      "entered": "Typed in from Tally",
+      "connector": "Read from Tally's stock summary"
+    },
+    "month": {
+      "about": "The stock of {company} at the end of the month, here and in Tally.",
+      "failed": "This month did not load",
+      "none": "This month is not recorded yet",
+      "noneNote": "Take its closing stock value from Tally's stock summary and record it here.",
+      "notOver": "It can be recorded once the month has ended.",
+      "facts": "The month in short",
+      "stands": {
+        "more": "{by} more here",
+        "less": "{by} less here",
+        "same": "None, they agree"
+      },
+      "source": "Tally's figure",
+      "explains": "What explains the difference",
+      "history": "History",
+      "historyNote": "Nothing recorded is ever lost",
+      "when": "When",
+      "recordedBy": "Recorded by {name}",
+      "correctedBy": "Corrected by {name}",
+      "someone": "a former member of staff",
+      "why": "Why",
+      "firstRecord": "First record",
+      "note": "Reason noted: {note}"
+    }
+  },
+  "jobCosts": {
+    "title": "Job costs",
+    "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
+    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).}}",
+    "noneBilled": "{count, plural, one {{jobs} job, not billed yet.} other {{jobs} jobs, none billed yet.}}",
+    "tabsLabel": "Job costs by view",
+    "views": {
+      "over": "Over budget",
+      "jobs": "All jobs",
+      "segment": "By business line",
+      "engineer": "By engineer",
+      "company": "By company"
+    },
+    "overUrgent": "over their budget",
+    "failed": "The job costs did not load",
+    "caption": {
+      "over": "Jobs that used more material than their budget, the furthest over first",
+      "jobs": "Jobs confirmed in the period, newest first",
+      "segment": "The period's jobs by business line",
+      "engineer": "The period's jobs by engineer",
+      "company": "The period's jobs by company"
+    },
+    "groups": {
+      "segment": "Business line",
+      "engineer": "Engineer",
+      "company": "Company"
+    },
+    "columns": {
+      "job": "Job",
+      "material": "Material against budget",
+      "cost": "Total cost",
+      "billed": "Billed without GST",
+      "margin": "Margin",
+      "jobs": "Jobs",
+      "budget": "Material budget"
+    },
+    "material": {
+      "noBudget": "No budget",
+      "incomplete": "The budget is incomplete",
+      "ofBudget": "of {budget}",
+      "over": "{by} over"
+    },
+    "notBilled": "Not billed yet",
+    "notBilledJobs": "{count, plural, one {{shown} not billed yet} other {{shown} not billed yet}}",
+    "onceBilled": "Once it is billed",
+    "hidden": "Not shown to you",
+    "noSegment": "No business line",
+    "noEngineer": "No engineer visited",
+    "allJobs": "All jobs",
+    "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to all jobs.",
+    "states": {
+      "confirmed": "Confirmed",
+      "partially_dispatched": "Partly delivered",
+      "dispatched": "Delivered",
+      "invoiced": "Invoiced",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "filters": {
+      "label": "Choose the jobs",
+      "period": "Period",
+      "thisMonth": "This month",
+      "last3": "Last 3 months",
+      "last12": "Last 12 months",
+      "days": "{from} to {to}",
+      "segment": "Business line",
+      "allSegments": "Any business line",
+      "state": "Order status",
+      "allStates": "Any order status",
+      "engineer": "Engineer",
+      "allEngineers": "Any engineer",
+      "oneEngineer": "One engineer"
+    },
+    "empty": {
+      "over": "No job is over its budget",
+      "overNote": "{count, plural, one {{shown} job was confirmed in this period, and it used no more material than planned.} other {{shown} jobs were confirmed in this period, and none with a full budget used more material than planned.}}",
+      "jobs": "No order was confirmed in this period",
+      "jobsNote": "Choose a longer period to see earlier jobs.",
+      "filtered": "No job matches",
+      "filteredNote": "Choose another business line, status or period.",
+      "showAll": "Show all jobs",
+      "lastYear": "Show the last year"
+    },
+    "types": {
+      "material": "Material",
+      "labour": "Labour",
+      "expense": "Expenses",
+      "warranty": "Warranty",
+      "other": "Other costs"
+    },
+    "sources": {
+      "dispatch": "Goods sent on dispatch {number}",
+      "dispatchUnknown": "Goods sent on a dispatch",
+      "labour": "Labour charge",
+      "contractor": "Contractor's charge",
+      "otherDirect": "Other direct charge",
+      "reversal": "Charge taken back",
+      "expense": "Approved expense",
+      "warrantyReplacement": "Warranty replacement on claim {claim}",
+      "warrantyReplacementUnknown": "Warranty replacement",
+      "warrantyCredit": "Supplier's credit on claim {claim}",
+      "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
+    },
+    "job": {
+      "tabTitle": "One job's costs",
+      "failed": "This job did not load",
+      "over": "Over budget",
+      "order": "Order {order}",
+      "notConfirmed": "Not confirmed yet.",
+      "confirmed": "Confirmed on <time>{day}</time>.",
+      "openOrder": "Open the order",
+      "openProject": "Open the project",
+      "beside": "Budget, billing and people",
+      "figures": {
+        "margin": "Margin",
+        "notBilled": "Not billed yet",
+        "onceBilled": "It shows once Tally has the invoice",
+        "share": "{share} of what was billed",
+        "cost": "Total cost",
+        "soFar": "So far",
+        "billed": "{revenue} billed without GST",
+        "material": "Material",
+        "noBudget": "This order has no budget",
+        "incomplete": "The budget is incomplete",
+        "onBudget": "As the budget of {budget}",
+        "over": "{by} over the budget of {budget}",
+        "under": "{by} under the budget of {budget}"
+      },
+      "kinds": {
+        "title": "Where the money went",
+        "summary": "{total} in all.",
+        "kind": "Kind of cost",
+        "cost": "Cost"
+      },
+      "costs": {
+        "title": "Every cost",
+        "note": "Newest first",
+        "caption": "Every cost of this job, newest first",
+        "none": "No cost is recorded for this job yet.",
+        "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
+        "source": "What for",
+        "kind": "Kind of cost",
+        "day": "Day",
+        "amount": "Amount",
+        "total": "Total",
+        "showAll": "{count, plural, one {Show {shown} cost} other {Show all {shown} costs}}"
+      },
+      "budget": {
+        "title": "Budget",
+        "none": "This order has no budget.",
+        "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
+        "incomplete": "Some items had no cost when the budget was taken, so it is incomplete."
+      },
+      "billed": {
+        "title": "Billed in Tally",
+        "none": "No sales invoice is matched to this order yet.",
+        "sales": "Invoice",
+        "credit_note": "Credit note",
+        "voucher": "{kind} {number}, <time>{day}</time>",
+        "note": "Without GST. A credit note is taken off."
+      },
+      "engineers": {
+        "title": "Engineers who visited",
+        "none": "No engineer has visited this job yet."
+      },
+      "projects": {
+        "title": "Projects"
+      }
+    },
+    "budget": {
+      "over": "{by} over",
+      "under": "{by} under",
+      "on": "As planned",
+      "none": "None",
+      "incompleteJobs": "{count, plural, one {{shown} job without a full budget} other {{shown} jobs without a full budget}}"
+    }
+  },
   "teams": {
     "title": "Teams",
     "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in Team members.",
@@ -15496,17 +15836,540 @@
     "footNote": "The business system of the Shakti group, Jaipur.",
     "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
   },
-  "pictureViewer": {
-    "opening": "The picture is opening.",
-    "noAnswer": "This picture did not open. Check your connection, then try again.",
-    "notDrawn": "This picture did not open. It may be damaged or removed. Try again, or tell your manager.",
-    "mayBeDocument": "This file could not be shown as a picture. It may be a document, which opens in a new tab.",
-    "isDocument": "This file is a document, not a picture. It opens in a new tab.",
-    "tryAgain": "Try again",
-    "open": "Open the file",
-    "previousPicture": "Previous",
-    "nextPicture": "Next",
-    "seeLarger": "See it larger",
-    "position": "Picture {number} of {total}"
+  "myWork": {
+    "title": "My work",
+    "tabsLabel": "Pages of your own work",
+    "tabs": {
+      "overview": "Overview",
+      "attendance": "Attendance",
+      "leave": "Leave",
+      "claims": "Claims",
+      "incentives": "Incentives"
+    },
+    "askLeave": "Ask for leave",
+    "newClaim": "New claim",
+    "yourLeave": "Your leave",
+    "yourDays": "Your days",
+    "yourClaims": "Your claims",
+    "company": "Company",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "loadingList": "The list is loading.",
+    "loadingForm": "The form is loading.",
+    "notOnStaff": {
+      "title": "You are not on the staff list yet",
+      "note": "Ask HR to add you. Your days and your leave then show here."
+    },
+    "today": {
+      "cameIn": "{day}. You came in at {time}.",
+      "cameInAt": "{day}. You came in at {time}, at {place}.",
+      "cameInAtSite": "{day}. You came in at {time}, at a site.",
+      "waiting": "{day}. Your check-in waits to be accepted.",
+      "notIn": "{day}. You have not checked in yet.",
+      "holiday": "{day}. Today is a holiday.",
+      "dayOff": "{day}. Today is your day off.",
+      "onLeave": "{day}. You are on leave today.",
+      "plain": "{day}."
+    },
+    "overview": {
+      "toDo": "For you to do",
+      "toDoLabel": "What waits for you",
+      "nothing": "Nothing waits for you.",
+      "toDoFailed": "What waits for you did not load",
+      "noCheckOut": "{day} has no check-out",
+      "noCheckOutNote": "It counts as a half day until you correct it.",
+      "noCheckOutPlain": "Say when you left, so that the day counts right.",
+      "turnedDown": "Your claim of {day} was turned down",
+      "turnedDownNote": "{reason} {total}.",
+      "notSent": "A claim is not sent yet",
+      "notSentNote": "{count, plural, one {# spend} other {# spends}}, {total}, saved on {day}.",
+      "open": "Open",
+      "openLabel": "Open the claim of {day}",
+      "finish": "Finish",
+      "finishLabel": "Finish the claim of {total}",
+      "leaveLeft": "Leave left",
+      "leaveLeftIn": "Leave left, {company}",
+      "noLeaveKinds": "HR has not set up any leave yet.",
+      "leaveFailed": "Your leave did not load",
+      "month": "{month} so far",
+      "monthFailed": "Your days did not load",
+      "present": "Present",
+      "presentOf": "{days} of {count, plural, one {# day} other {# days}}",
+      "late": "Late",
+      "onLeave": "On leave",
+      "absent": "Absent",
+      "halfDays": "Half days",
+      "waiting": "Waits to be accepted",
+      "money": "Money to you",
+      "moneyFailed": "Your claims did not load",
+      "toPay": "{count, plural, one {A claim approved, to be paid} other {# claims approved, to be paid}}",
+      "noMoney": "No claim of yours waits to be paid."
+    },
+    "attendance": {
+      "calendar": "Your days in {month}",
+      "steps": {
+        "before": "The month before",
+        "after": "The month after"
+      },
+      "summary": "{days} of {count, plural, one {# working day} other {# working days}} present, {onLeave} on leave, {absent} absent.",
+      "summaryNone": "No working day in this month yet.",
+      "failed": "Your days did not load",
+      "words": {
+        "late": "Late",
+        "halfDay": "Half day",
+        "absent": "Absent",
+        "leave": "Leave",
+        "holiday": "Holiday",
+        "dayOff": "Day off",
+        "waiting": "Waits"
+      },
+      "status": {
+        "not_due": "Nothing to count yet",
+        "on_leave": "On leave",
+        "holiday": "Holiday",
+        "weekly_off": "Day off",
+        "waiting_review": "Waits to be accepted",
+        "absent": "Absent",
+        "half_day": "Half day",
+        "late": "Late",
+        "present": "Present"
+      },
+      "marks": {
+        "late": "late",
+        "no_check_out": "no check-out",
+        "regularised": "corrected",
+        "outside_geofence": "away from the office",
+        "worked_on_day_off": "worked on a day off",
+        "no_place": "the phone sent no place"
+      },
+      "spoken": {
+        "in": "came in at {time}",
+        "out": "left at {time}",
+        "waits": "your correction waits for an answer"
+      },
+      "day": {
+        "cameIn": "Came in",
+        "left": "Left",
+        "worked": "Time worked",
+        "counts": "Counts as",
+        "notes": "To know",
+        "at": "{time}, {place}",
+        "atSite": "{time}, at a site",
+        "notYet": "Not recorded",
+        "hours": "{hours} h {minutes} min",
+        "waits": "Your correction of this day waits for an answer.",
+        "chooseDay": "Choose a day to see its times."
+      },
+      "lookAt": "Days to look at",
+      "lookAtNone": "No day of this month needs you.",
+      "noCheckOut": "{day}, no check-out",
+      "noCheckOutNote": "You came in at {time}. It counts as a half day.",
+      "noCheckOutPlain": "You came in at {time}.",
+      "absent": "{day}, absent",
+      "absentNote": "No check-in and no leave.",
+      "photoNote": "The photo you take when you check in is seen only by you, HR and the Executive.",
+      "corrections": {
+        "title": "Your corrections",
+        "caption": "The corrections you asked for, newest first",
+        "day": "Day",
+        "asked": "Asked for",
+        "answer": "Answer",
+        "actions": "Actions",
+        "in": "In {time}",
+        "out": "Out {time}",
+        "both": "{in} to {out}",
+        "state": {
+          "requested": "Waits for an answer",
+          "approved": "Approved",
+          "rejected": "Turned down",
+          "cancelled": "Taken back"
+        },
+        "failed": "Your corrections did not load",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back the correction of {day}",
+        "question": "Take back the correction of {day}?",
+        "detail": "The day stays as it counts now. You can ask again.",
+        "keep": "Keep it",
+        "done": "Your correction was taken back."
+      }
+    },
+    "correct": {
+      "open": "Correct the day",
+      "openLabel": "Correct the day, {day}",
+      "title": "Correct {day}",
+      "intro": "Give the time you came in, the time you left, or both, and say why. Your manager or HR decides.",
+      "now": "You came in at {time}.",
+      "nowBoth": "You came in at {in} and left at {out}.",
+      "checkIn": "Came in at",
+      "checkInHelper": "In 24 hours, like 09:30.",
+      "checkOut": "Left at",
+      "checkOutHelper": "Like 18:15. A time before you came in is the next morning.",
+      "timesMissing": "Give at least one of the two times.",
+      "timeWrong": "Write the time in 24 hours, like 09:30.",
+      "reason": "Reason",
+      "reasonHelper": "Your manager reads it.",
+      "reasonMissing": "Say why, in at least 3 characters.",
+      "submit": "Ask to correct",
+      "saved": "Your correction was sent for an answer."
+    },
+    "leave": {
+      "failed": "Your leave did not load",
+      "left": "left",
+      "leftNone": "none left",
+      "leftBelow": "taken more than given",
+      "noKinds": "HR has not set up any leave yet.",
+      "record": "Your staff record",
+      "asked": {
+        "title": "Your leave",
+        "titleIn": "Your leave, {company}",
+        "caption": "The leave you asked for, newest first",
+        "dates": "Dates",
+        "kind": "Leave",
+        "days": "Days",
+        "answer": "Answer",
+        "actions": "Actions",
+        "on": "On {day}.",
+        "emptyTitle": "You have not asked for leave yet",
+        "emptyNote": "Ask here, and your manager gets it at once.",
+        "spanDays": "<a></a> to <b></b>"
+      },
+      "state": {
+        "requested": "Waits for an answer",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "cancelled": "Taken back",
+        "withdrawn": "Cancelled"
+      },
+      "endedEarly": "Ended early on {day}, it was to {was}.",
+      "takeBack": {
+        "open": "Take back",
+        "openLabel": "Take back the leave from {from}",
+        "question": "Take back your {type}?",
+        "detail": "Your leave from {from} to {to} is no longer asked for. You can ask again.",
+        "detailDay": "Your leave on {from} is no longer asked for. You can ask again.",
+        "keep": "Keep it",
+        "done": "Your leave was taken back."
+      },
+      "ask": {
+        "title": "Ask for leave",
+        "whichCompany": "In which company?",
+        "which": "Which leave?",
+        "chip": "{type}, {count, plural, =0 {none left} other {# left}}",
+        "days": "Which days?",
+        "daysHelp": "Choose the first day, then the last. Days off and holidays are not counted.",
+        "calendar": "The days of {month}",
+        "steps": {
+          "before": "The month before",
+          "after": "The month after"
+        },
+        "dayOff": "day off",
+        "holiday": "holiday",
+        "from": "First day",
+        "to": "Last day",
+        "dateHelper": "As DD-MM-YYYY.",
+        "noDays": "Choose the days of your leave.",
+        "dateWrong": "Write a day as DD-MM-YYYY.",
+        "backwards": "The last day is before the first.",
+        "count": "<b>{count, plural, one {# working day} other {# working days}}</b>, {span}.",
+        "then": "{after, plural, one {# day} other {# days}} of your {balance, plural, one {# day} other {# days}} of {type} then remain.",
+        "below": "That is {over, plural, one {# day} other {# days}} more than you have left. You can still ask.",
+        "waits": "{count, plural, one {# day} other {# days}} you asked for earlier still wait for an answer.",
+        "noWork": "There is no working day among these days, so there is nothing to ask for.",
+        "counting": "Counting the working days.",
+        "notCounted": "The working days could not be counted just now. You can still ask.",
+        "note": "Note for your manager",
+        "noteHelper": "You can leave it empty.",
+        "submit": "Ask for leave",
+        "submitDays": "{count, plural, one {Ask for # day} other {Ask for # days}}",
+        "saved": "{days, plural, one {You asked for # day of leave.} other {You asked for # days of leave.}}",
+        "noKindsTitle": "There is no leave to ask for yet",
+        "noKindsNote": "HR has not set up any leave for this company.",
+        "span": "{from} to {to}"
+      }
+    },
+    "claims": {
+      "caption": "Your claims, newest first",
+      "claim": "Claim",
+      "what": "What for",
+      "where": "Where it is",
+      "total": "Total",
+      "company": "Company",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "openLabel": "Open the claim of {day}, {total}",
+      "more": "{first}, and {count, plural, one {# more} other {# more}}",
+      "noSpends": "No spend yet",
+      "failed": "Your claims did not load",
+      "emptyTitle": "You have not made a claim yet",
+      "emptyNote": "Claim what you spent for work here, with a photo of each bill.",
+      "notOnStaffNote": "Ask HR to add you. You can then claim what you spend for work.",
+      "at": {
+        "draft": "Finish it and send it.",
+        "submitted": "Your manager has it since {day}.",
+        "managerApproved": "Accounts have it since {day}.",
+        "approved": "Paid with the claims of its month.",
+        "reimbursed": "On {day}."
+      },
+      "one": {
+        "title": "Claim of {day}",
+        "about": "{count, plural, one {# spend} other {# spends}}, {total}.",
+        "aboutIn": "{count, plural, one {# spend} other {# spends}}, {total}, {company}.",
+        "failed": "This claim did not load",
+        "copy": "Copy into a new claim",
+        "openCopy": "Open that claim",
+        "copyNote": "To be paid for these spends, copy them into a new claim. The receipts come with them.",
+        "copiedNote": "These spends are already on your claim of {day}, {total}. A bill can be claimed only once."
+      }
+    },
+    "incentives": {
+      "failed": "Your incentives did not load",
+      "earned": "Earned",
+      "in": "in {month}",
+      "paidOut": "Paid out",
+      "confirmed": "HR has confirmed the month",
+      "notConfirmed": "HR has not confirmed the month yet",
+      "waiting": "Waits",
+      "waitingNote": "each line says what for",
+      "withdrawn": "Taken back",
+      "withdrawnNote": "no longer paid",
+      "how": "How it was worked out",
+      "caption": "What each result earned in {month}",
+      "nothing": "You earned no incentive in this month.",
+      "emptyTitle": "No month has been worked out yet",
+      "emptyNote": "A month's incentives show here the day after it ends."
+    },
+    "loadingRecord": "The page is loading."
+  },
+  "teamAttendance": {
+    "title": "Attendance",
+    "tabsLabel": "Attendance of the people you see",
+    "tabs": {
+      "decide": "To decide",
+      "day": "Today",
+      "month": "This month"
+    },
+    "urgent": "some wait for you",
+    "company": "Company",
+    "filters": "Choose the company",
+    "failed": {
+      "decide": "What waits for you did not load",
+      "day": "The day did not load",
+      "month": "The month did not load"
+    },
+    "decide": {
+      "caption": "What waits for you, oldest first",
+      "person": "Person",
+      "day": "Day",
+      "what": "What happened",
+      "actions": "Decide",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "emptyTitle": "Nothing waits for you",
+      "emptyNote": "Check-ins to look at and days to correct show here."
+    },
+    "happened": {
+      "in": "Came in at {time}",
+      "out": "Left at {time}",
+      "away": "{when}, {metres, number} metres from {place}",
+      "awayUnnamed": "{when}, {metres, number} metres from the nearest office",
+      "awaySite": "{when}, {metres, number} metres from the site",
+      "near": "{when}, {place}",
+      "nearSite": "{when}, at the site",
+      "askIn": "Asks to count {time} as the time they came in",
+      "askOut": "Asks to count {time} as the time they left",
+      "askBoth": "Asks to count {in} to {out}",
+      "quote": "“{reason}”"
+    },
+    "cause": {
+      "no_place": "The phone sent no place.",
+      "nothing_to_measure": "There is no office or site to measure from.",
+      "outside": "That is farther than counts by itself.",
+      "imprecise": "The phone was not sure where it was.",
+      "clock_ahead": "The phone's clock ran ahead."
+    },
+    "accept": {
+      "open": "Accept",
+      "openLabel": "Accept {day} of {person}",
+      "questionIn": "Accept the check-in of {person}?",
+      "questionOut": "Accept the check-out of {person}?",
+      "questionDay": "Correct {day} for {person}?",
+      "detailEvent": "{said}. It then counts for the day.",
+      "detailDay": "{said}. The day then counts with that time.",
+      "confirm": "Accept",
+      "done": "Accepted. The day now counts with it."
+    },
+    "turnDown": {
+      "open": "Turn down",
+      "question": "Turn this down for {person}?",
+      "detail": "The day stays as it counts without it. The person reads your reason.",
+      "confirm": "Turn it down",
+      "keep": "Go back",
+      "reason": "Reason",
+      "reasonHelper": "At least 3 characters.",
+      "reasonMissing": "Write a reason of at least 3 characters.",
+      "done": "Turned down."
+    },
+    "one": {
+      "back": "Attendance",
+      "waitsIn": "This check-in waits for you",
+      "waitsOut": "This check-out waits for you",
+      "waitsDay": "This correction waits for you",
+      "decidedTitle": "This has been decided already",
+      "decidedNote": "Somebody else took the decision, or the person took it back.",
+      "failed": "This did not load",
+      "where": "Where the phone was",
+      "noPlace": "The phone sent no place, so there is no distance to show. The photo and the person can tell you more.",
+      "nothingToMeasure": "There is no office or site to measure from.",
+      "place": "{place}, counts within {allowed, number} metres",
+      "placeUnnamed": "The place, counts within {allowed, number} metres",
+      "phone": "The phone",
+      "could": "Where it could really be",
+      "checkIn": "The check-in",
+      "checkOut": "The check-out",
+      "time": "Time",
+      "from": "Measured from",
+      "site": "The site of a visit",
+      "distance": "Distance",
+      "accuracy": "Accurate to",
+      "allowed": "Counts within",
+      "notKnown": "Not known",
+      "metres": "{count, plural, one {# metre} other {# metres}}",
+      "photo": "Photo",
+      "photoNote": "Seen by HR and the Executive",
+      "photoAlt": "Photo of {person} at {time}",
+      "now": "The day now",
+      "then": "If you accept",
+      "cameIn": "Came in",
+      "left": "Left",
+      "worked": "Time worked",
+      "counts": "Counts as",
+      "none": "Not recorded",
+      "reason": "Reason",
+      "asked": "Asked on {day}."
+    },
+    "day": {
+      "label": "Day",
+      "before": "The day before",
+      "after": "The day after",
+      "summary": "<b>{came, number} of {people, number}</b> came in{late, plural, =0 {} other {, # late}}.",
+      "notIn": "{count, plural, =0 {} one {# person has not checked in yet.} other {# people have not checked in yet.}}",
+      "notInPast": "{count, plural, =0 {} one {# person did not check in.} other {# people did not check in.}}",
+      "away": "{count, plural, =0 {} one {# is on leave.} other {# are on leave.}}",
+      "off": "{count, plural, =0 {} one {# has the day off.} other {# have the day off.}}",
+      "waits": "{count, plural, =0 {} one {# check-in waits to be accepted.} other {# check-ins wait to be accepted.}}",
+      "caption": "The people on {day}",
+      "person": "Person",
+      "you": "{name} (you)",
+      "cameIn": "Came in",
+      "where": "Where",
+      "left": "Left",
+      "how": "The day",
+      "site": "At a site",
+      "notYet": "Not yet",
+      "none": "–",
+      "presence": {
+        "in": "On time",
+        "late": "Late",
+        "waiting": "Waits for a decision",
+        "away": "On leave",
+        "day_off": "Day off",
+        "not_in": "No check-in yet"
+      },
+      "absent": "No check-in",
+      "notJoined": "Joins later",
+      "emptyTitle": "Nobody to show on this day",
+      "emptyNote": "You see the people you manage, or the whole company if you are HR or lead it."
+    },
+    "month": {
+      "caption": "Each person in {month}",
+      "present": "Present",
+      "late": "Late",
+      "onLeave": "On leave",
+      "absent": "Absent",
+      "waits": "Waits",
+      "half": "{count, plural, one {# half day} other {# half days}}",
+      "emptyTitle": "Nobody to show in this month"
+    }
+  },
+  "leaveToDecide": {
+    "title": "Leave to decide",
+    "waiting": "{count, plural, =0 {Nobody waits for an answer.} one {# person waits for an answer.} other {# people wait for an answer.}}",
+    "failed": "The leave to decide did not load",
+    "caption": "Leave that waits for an answer, by its first day",
+    "person": "Person",
+    "dates": "Dates",
+    "days": "Days",
+    "after": "Balance after",
+    "away": "Who else is away",
+    "actions": "Decide",
+    "afterOf": "{after} of {balance}",
+    "below": "{over, plural, one {# day} other {# days}} more than left",
+    "nobody": "Nobody",
+    "someone": "{names} too",
+    "someoneMore": "{names} and {count, plural, one {# more} other {# more}}",
+    "someoneElse": "You asked for them, so somebody else approves it.",
+    "emptyTitle": "No leave waits for an answer",
+    "emptyNote": "When somebody asks for leave, it shows here at once.",
+    "approve": {
+      "open": "Approve",
+      "openLabel": "Approve the leave of {person}",
+      "openDays": "{count, plural, one {Approve # day} other {Approve # days}}",
+      "question": "{count, plural, one {Approve # day of leave for {person}?} other {Approve # days of leave for {person}?}}",
+      "detail": "{type}, {span}. {after, plural, one {# day} other {# days}} of {balance} then remain.",
+      "detailBelow": "{type}, {span}. That is {over, plural, one {# day} other {# days}} more than they have left.",
+      "note": "Note",
+      "noteHelper": "The person reads it. You can leave it empty.",
+      "noteMissing": "Write a note.",
+      "confirm": "Approve the leave",
+      "done": "Leave approved."
+    },
+    "turnDown": {
+      "open": "Turn down",
+      "question": "Turn down the leave of {person}?",
+      "detail": "The person reads your reason and can ask for other days.",
+      "reason": "Reason",
+      "reasonHelper": "The person reads it under My work.",
+      "reasonMissing": "Write a reason.",
+      "confirm": "Turn down the leave",
+      "keep": "Go back",
+      "done": "Leave turned down."
+    },
+    "strip": {
+      "title": "Away in these two weeks",
+      "titleOne": "Who is away",
+      "span": "{from} to {to}",
+      "ofYours": "Only the people you manage show here.",
+      "failed": "Who is away did not load",
+      "nobody": "Nobody is away in these two weeks.",
+      "approved": "Approved",
+      "waits": "Waits for an answer",
+      "saidApproved": "{person}, approved leave, {span}",
+      "saidWaits": "{person}, waits for an answer, {span}",
+      "company": "Company",
+      "filters": "Choose the company"
+    },
+    "one": {
+      "failed": "This leave did not load",
+      "mineTitle": "This is your own leave",
+      "mineNote": "Somebody else decides it.",
+      "cannotTitle": "This leave waits for somebody else",
+      "alone": "Nobody else is away on these days.",
+      "together": "{names} {count, plural, one {is} other {are}} away on some of these days.",
+      "togetherMore": "{names} and {count, plural, one {# more} other {# more}} are away on some of these days.",
+      "balance": "Balance",
+      "now": "{type} now",
+      "this": "This leave",
+      "then": "Then remains",
+      "workingDays": "{count, plural, one {# working day} other {# working days}}",
+      "reason": "Reason",
+      "noReason": "No reason was given.",
+      "state": {
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "cancelled": "Taken back",
+        "withdrawn": "Cancelled"
+      },
+      "answered": "On {day}."
+    },
+    "dayCount": "{count, plural, one {# day} other {# days}}"
   }
 }

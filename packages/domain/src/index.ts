@@ -1385,6 +1385,7 @@ export {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -1405,8 +1406,11 @@ export {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from './queries/hr/incentives';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export {
@@ -1444,10 +1448,15 @@ export {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from './queries/hr/attendance';
+// My work and people (docs/runs/phase7/vs-people.md).
+export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
+export { readDaysOff, readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,
   attendanceTotals,
@@ -1477,6 +1486,7 @@ export {
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
 export {
+  countExpenseClaims,
   listExpenseClaims,
   listExpenseReimbursements,
   previewExpenseReimbursement,
@@ -1487,6 +1497,8 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -1520,12 +1532,15 @@ export {
 } from './commands/finance/index';
 // TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
 export {
+  searchReconOrders,
   searchReconTargets,
   linkedVouchersQuery,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
   reconQueueQuery,
 } from './queries/finance/reconciliation';
+export { readTallyLastRead, readTallyWorkCounts } from './queries/finance/tally-work';
 export {
   milestoneDueOn,
   milestoneLoanAnswer,
@@ -1544,6 +1559,11 @@ export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/p
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
+export {
+  listPaymentsDue,
+  readCustomerDues,
+  readCustomerReach,
+} from './queries/finance/payments-due';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
@@ -1592,13 +1612,20 @@ export { recordStockValuation, reviseStockValuation } from './commands/finance/s
 export {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
 // FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
-export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  getJobCost,
+  listJobCosts,
+  listJobsOverBudget,
+  readJobCostSummary,
+} from './queries/finance/job-costs';
 export {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,
@@ -1621,7 +1648,11 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
-export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
+export {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
@@ -1629,6 +1660,7 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,

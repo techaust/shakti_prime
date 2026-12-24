@@ -716,9 +716,10 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
     const first = await pageOf(accounts);
     expect(first.total).toBe(32);
     expect(first.items).toHaveLength(20);
-    // Its number, date, party and type, and nothing else: no amount.
+    // Its number, date, party, type and the order it changes, and nothing else: no amount.
     expect(Object.keys(first.items[0] ?? {}).sort()).toEqual([
       'guid',
+      'order',
       'partyName',
       'type',
       'voucherDate',

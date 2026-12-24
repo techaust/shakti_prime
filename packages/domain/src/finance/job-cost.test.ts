@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isGstLedger,
   marginShareBp,
+  overBudget,
   rollupJobCost,
   rollupJobCosts,
   voucherTaxableValue,
@@ -139,6 +140,37 @@ describe('rollupJobCost', () => {
     expect(marginShareBp(-1n, 20_000n)).toBe(-1);
     expect(marginShareBp(-30_000n, 10_000n)).toBe(-30_000);
     expect(marginShareBp(5n, 0n)).toBeNull();
+  });
+});
+
+describe('overBudget', () => {
+  const used = (material: bigint, budget: JobCostInput['budget']) =>
+    overBudget(
+      rollupJobCost({ entries: [{ type: 'material', amount: material }], budget, revenue: [] }),
+    );
+  const full = { amount: 1000n, uncostedItems: 0 };
+
+  it('is past the budget by a paisa, not on it', () => {
+    expect(used(1001n, full)).toBe(true);
+    expect(used(1000n, full)).toBe(false);
+    expect(used(0n, full)).toBe(false);
+  });
+
+  it('counts material alone', () => {
+    const rollup = rollupJobCost({
+      entries: [
+        { type: 'labour', amount: 5000n },
+        { type: 'material', amount: 900n },
+      ],
+      budget: full,
+      revenue: [],
+    });
+    expect(overBudget(rollup)).toBe(false);
+  });
+
+  it('is never said of a job without a full budget', () => {
+    expect(used(9999n, null)).toBe(false);
+    expect(used(9999n, { amount: 1000n, uncostedItems: 1 })).toBe(false);
   });
 });
 

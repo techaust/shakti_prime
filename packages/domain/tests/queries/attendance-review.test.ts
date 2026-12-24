@@ -195,6 +195,9 @@ describe('readMyAttendanceMonth', () => {
     expect(day('2026-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
     expect(month.totals?.present).toBeGreaterThanOrEqual(2);
+    expect(month.workingDays).toBe(
+      month.days.filter((d) => !['holiday', 'weekly_off', 'not_due'].includes(d.status)).length,
+    );
   });
 
   it('answers no record for someone not on the staff, and refuses another’s record', async () => {
@@ -202,7 +205,7 @@ describe('readMyAttendanceMonth', () => {
     const none = await read(outsider, (ctx) =>
       readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
     );
-    expect(none).toMatchObject({ employeeId: null, days: [], totals: null });
+    expect(none).toMatchObject({ employeeId: null, days: [], totals: null, workingDays: null });
     await expect(
       read(lead.principal, (ctx) =>
         readMyAttendanceMonth(ctx, { month: '2026-10', employeeId: asker.employeeId }, NOW),
@@ -231,6 +234,43 @@ describe('Team attendance', () => {
       late: 1,
       waitingReview: 1,
     });
+  });
+
+  it('says where the first check-in of the day was: the office, a visit’s site or nowhere', async () => {
+    const office = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into attendance_sites (id, entity_id, name, kind, lat, lng, radius_m,
+                                               created_by)
+                 values (${office}, ${E}, ${`hr2q office ${tag}`}, 'office', 28.0229, 73.3119, 100,
+                         ${hr.principal.id})`;
+        // The project, its site and the photos are not what is read here, so none exists.
+        await tx`set local session_replication_role = replica`;
+        const event = (
+          who: Person,
+          type: string,
+          at: string,
+          site: string | null,
+          visit: boolean,
+        ) =>
+          tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng,
+                 accuracy_m, attendance_site_id, project_id, customer_site_id, distance_m,
+                 within_geofence, needs_review, selfie_file_id, created_by)
+             values (${newId()}, ${E}, ${who.employeeId}, ${type}, ${`2026-10-09 ${at}+05:30`},
+                     28.0229, 73.3119, 10, ${site}, ${visit ? newId() : null},
+                     ${visit ? newId() : null}, 5, true, false, ${newId()}, ${who.principal.id})`;
+        await event(asker, 'office_in', '09:30:00', office, false);
+        await event(asker, 'site_in', '12:00:00', null, true);
+        await event(report, 'site_in', '09:30:00', null, true);
+      }),
+    );
+    const rows = await pages(gm.principal, (ctx, cursor) =>
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-09', cursor }, NOW),
+    );
+    const where = (who: Person) => rows.find((r) => r.employeeId === who.employeeId);
+    expect(where(asker)).toMatchObject({ placeName: `hr2q office ${tag}`, atSite: false });
+    expect(where(report)).toMatchObject({ placeName: null, atSite: true });
+    expect(where(stranger)).toMatchObject({ placeName: null, atSite: false });
   });
 
   it('the GM and the Project Manager read the whole company, a page of 50 at a time', async () => {

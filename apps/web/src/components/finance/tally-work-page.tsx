@@ -1,0 +1,108 @@
+import type { TallyWorkCountsDto } from '@shakti/contracts';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
+import type { Route } from 'next';
+import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { readTallyLastRead, readTallyWorkCounts } from '../../actions/reconciliation';
+import type { ActionResult } from '../../actions/result';
+import { formatCount, formatDateTime, formatTime } from '../../screens/format';
+import { istDay } from '../../screens/ist';
+import type { MoneyCompany } from '../../screens/money-company';
+import { dailyChecksHref, monthStockHref, recordsHref } from '../../screens/tally-work';
+import { ListFilters } from '../shell/list-filters';
+import { Page } from '../shell/page';
+
+export type TallyWorkTab = 'toMatch' | 'dailyCheck' | 'monthEndStock' | 'matched';
+
+/**
+ * Tally work (docs/runs/phase7/vs-money.md point 8): the four screens on Tally's records under one
+ * title, as tabs with what waits on each, and when Tally was last read. A tab a person may not open
+ * is not there (`readTallyWorkCounts` holds the stock's months back). Counts that cannot be read
+ * leave the tabs without them.
+ */
+export async function TallyWorkPage({
+  company,
+  tab,
+  months,
+  counts: given,
+  children,
+}: {
+  company: MoneyCompany;
+  tab: TallyWorkTab;
+  /** The reader may see the month-end stock (`finance.cost.read`). */
+  months: boolean;
+  /** The counts, for a page that has read them for itself. */
+  counts?: ActionResult<TallyWorkCountsDto>;
+  children: ReactNode;
+}) {
+  const { entityId, param } = company;
+  const [t, money, counts, read] = await Promise.all([
+    getTranslations('tallyWork'),
+    getTranslations('money'),
+    given ?? readTallyWorkCounts({ entityId }),
+    readTallyLastRead({ entityId }),
+  ]);
+  const data = counts.ok ? counts.data : undefined;
+  const tabs: { id: TallyWorkTab; href: Route; count: number | undefined; urgent: boolean }[] = [
+    { id: 'toMatch', href: recordsHref(param), count: data?.toMatch, urgent: true },
+    { id: 'dailyCheck', href: dailyChecksHref(param), count: data?.heldChecks, urgent: true },
+    ...(months
+      ? [
+          {
+            id: 'monthEndStock' as const,
+            href: monthStockHref(param),
+            count: data?.monthsToRecord?.months,
+            urgent: true,
+          },
+        ]
+      : []),
+    { id: 'matched', href: recordsHref(param, 'matched'), count: data?.matched, urgent: false },
+  ];
+  return (
+    <Page
+      title={t('title')}
+      description={
+        <>
+          {read.ok ? <LastRead at={read.data.lastReadAt} company={company.name} /> : null}{' '}
+          {t('nothingChanges')}
+        </>
+      }
+      tabs={
+        <PageTabs label={t('tabsLabel')}>
+          {tabs.map(({ id, href, count, urgent }) => (
+            <PageTab
+              key={id}
+              asChild
+              current={id === tab}
+              {...(count === undefined ? {} : { count: formatCount(count) })}
+              {...(urgent && (count ?? 0) > 0 ? { urgentText: t('waiting') } : {})}
+            >
+              <Link href={href}>{t(`tabs.${id}`)}</Link>
+            </PageTab>
+          ))}
+        </PageTabs>
+      }
+    >
+      {company.choice === undefined ? null : (
+        <ListFilters
+          label={t('chooseCompany')}
+          startsOver={['show', 'month']}
+          filters={[{ param: 'company', label: money('company'), ...company.choice }]}
+        />
+      )}
+      {children}
+    </Page>
+  );
+}
+
+/** When Tally was last read: the hour for today, the day with it for before. */
+async function LastRead({ at, company }: { at: string | null; company: string }) {
+  const t = await getTranslations('tallyWork');
+  if (at === null) return t('neverRead', { company });
+  const today = istDay(new Date(at)) === istDay(new Date());
+  return t.rich(today ? 'readToday' : 'readOn', {
+    when: today ? formatTime(at) : formatDateTime(at),
+    time: (chunks) => <time dateTime={new Date(at).toISOString()}>{chunks}</time>,
+  });
+}

@@ -108,7 +108,7 @@ The owner decided all twelve on 27-11-2026, each the recommended option (a), and
 
       Any other package asks first.
 
-**Unavailability before leave exists** (J5) is decided by the lead, as engineering: Phase 5 builds leave. Phase 4 adds `unavailability` (person, from, to, kind `leave`, `training` or `other`, recorded by holders of `projects.schedule.write`), which the board's conflict check reads. Phase 5's approved leave writes into it.
+**Unavailability before leave exists** (J5) is decided by the lead, as engineering: Phase 5 builds leave. Phase 4 adds `unavailability` (person, from, to, kind `leave`, `training` or `other`, recorded by holders of `projects.schedule.write`), which the board's conflict check reads. Phase 5's approved leave writes into it, for the people who go on visits.
 
 ## 3. Slices
 Each slice is vertical, as in Phases 1 to 3: contract → schema, row security and grants → command → worker, route or server action → screen or app screen → end-to-end test, with its documents. A wave is a dependency tier.
@@ -425,7 +425,7 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
 - **Expenses:** `expense_claims` and `expense_lines` (category travel, fuel, food or site_purchase; amount; receipt photo; project or overhead), through the `expense-claim` machine's `create` and `submit`.
   - `over_limit` is set from the policy limits once HR-3 gives them. No limit is set until then, which is a named default.
   - Approval is Phase 5.
-- **Screens:** the app's Check in and My expenses screens, and the web's My expenses for office staff.
+- **Screens:** the app's Check in and My expenses screens, and My work › Claims on the web for office staff.
 - **Acceptance:** FLD-01's attendance and expense tasks offline; HR-01's geofence criterion's capture side.
 - **Built (F4):**
   - Tables `attendance_sites`, `attendance_events` (append-only), `expense_claims` and `expense_lines` (DATABASE §6.7, §6.8), each a person's own through their HR1 `employees` row: the person reads and writes them; HR (`hr.attendance.manage`) reads the check-ins and the Executive (`finance.expense.verify` for every company) the claims until HR2 and FN5 add their readers. The permission `hr.attendance.record` (own, every staff role); offices kept with `hr.employee.write`. The file purposes `attendance_selfie` (the person and HR; kept 90 days) and `expense_receipt` (the person); the older `selfie` and `receipt` stay unused for a follow-up to retire.
@@ -433,7 +433,7 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
   - Routes `POST /api/v1/attendance/check-in` and `POST /api/v1/expenses` (create, then submit, each step with a key derived from the call's), and `/files/presign` and `/complete`, for the field app's bearer and the web session through one front (`apps/web/src/auth/bearer-or-session.ts`).
   - Sync collections `attendance_sites` (with `hr.attendance.check_in`) and `expense_claims` (the person's own claims with their lines, every draft and the rest of the last `syncCursorDays`; rule `state`, with the three claim commands).
   - `apps/field`: the store's version 2 (the two collections and the photos), photos kept on the phone with their place and time and uploaded in the foreground before the command naming them is sent; the Check in and My expenses screens; the jest tests and FLD-01's offline run (`src/capture/capture.test.ts`).
-  - The web's My expenses (`/expenses`, the menu's My expenses) with a receipt uploaded per spend; the hourly files sweep removes selfies past `WORKSHOP_DEFAULTS.attendance.selfieDays`.
+  - The web's claims (My work › Claims, `/my-work/claims`, where `/expenses` leads, a new or saved claim on a page of its own) with a receipt uploaded per spend; the hourly files sweep removes selfies past `WORKSHOP_DEFAULTS.attendance.selfieDays`.
 
 ## 9. Wave 4
 

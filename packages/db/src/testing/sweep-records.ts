@@ -102,6 +102,8 @@ export const SWEEP_RECORDS = {
   video: at(0x66),
   /** A sheet of package labels past its days, its bytes still to delete. */
   labelSheet: at(0x67),
+  /** Leave on the visit schedule of a person who goes on no visits, for the daily run to take off. */
+  settledAway: at(0x68),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -155,6 +157,11 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.thread}, 1, ${matrixId(1, 0x49)}, '919720010001', ${R.account}, ${owner})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
         values (${R.outboundMessage}, 1, ${R.thread}, 'outbound', 'text', 'matrix message', 'queued', ${owner})`;
+
+      await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
+          leave_request_id, created_by)
+        values (${R.settledAway}, 1, ${owner}, '2098-02-01T18:30:00Z', '2098-02-02T18:30:00Z', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner})`;
 
       // ---- the orders: each confirmed as it is written, so no trigger plans or budgets it
       const orders = [

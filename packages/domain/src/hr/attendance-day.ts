@@ -3,6 +3,7 @@ import {
   type AttendanceDayMark,
   type AttendanceDayStatus,
   type AttendanceEventType,
+  type AttendancePresence,
   type CheckInReviewDecision,
 } from '@shakti/contracts';
 import { IST_OFFSET_MS } from '../numbering/financial-year';
@@ -236,6 +237,20 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
   return day(late ? 'late' : 'present');
 }
 
+/**
+ * Where the person is on a classified day of theirs on the staff: whoever came in is in, on a day
+ * off too; else what the day is; else nothing is recorded.
+ */
+export function attendancePresence(
+  day: Pick<AttendanceDay, 'status' | 'marks' | 'firstInAt'>,
+): AttendancePresence {
+  if (day.firstInAt !== null) return day.marks.includes('late') ? 'late' : 'in';
+  if (day.status === 'waiting_review') return 'waiting';
+  if (day.status === 'on_leave') return 'away';
+  if (day.status === 'holiday' || day.status === 'weekly_off') return 'day_off';
+  return 'not_in';
+}
+
 /** A person's month in numbers, which HR4's sheet for the CA reads. */
 export interface AttendanceTotals {
   /** Present and late days, with a half day as 0.5. */
@@ -249,6 +264,11 @@ export interface AttendanceTotals {
   holidays: number;
   weeklyOff: number;
   waitingReview: number;
+}
+
+/** The working days in a set of days, present or not: all but holidays, days off and days to come. */
+export function workingDaysIn(totals: AttendanceTotals): number {
+  return totals.present + totals.halfDays + totals.absent + totals.onLeave + totals.waitingReview;
 }
 
 /** The totals of a set of classified days, a person's month for HR4. */

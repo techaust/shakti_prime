@@ -35,6 +35,7 @@ import {
 import { createExpenseClaim, submitExpenseClaim } from '../../src/commands/finance/expenses';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
+  countExpenseClaims,
   listExpenseClaims,
   previewExpenseReimbursement,
   readExpenseClaim,
@@ -553,6 +554,28 @@ describe('My expenses', () => {
     expect(own.claims.map((c) => c.id)).toContain(claim.id);
   });
 
+  it('adds up what is approved and not paid yet, and tells the person who took each step', async () => {
+    const someone = await person('store_manager', 'fn5 to be paid');
+    const own = () => asPrincipal(someone.principal, (context) => getMyExpenses(context));
+    expect((await own()).toPay).toEqual({ claims: 0, total: '0.00' });
+    const first = await submitted(someone);
+    const second = await submitted(someone);
+    await run(gm.principal, managerApproveExpenseClaim, decide(first));
+    await run(accounts.principal, accountsApproveExpenseClaim, decide(first));
+    await run(gm.principal, rejectExpenseClaim, {
+      ...decide(second),
+      reason: 'The bill cannot be read',
+    });
+    expect((await own()).toPay).toEqual({ claims: 1, total: first.total });
+    const mine = (claim: ExpenseClaimDto) =>
+      asPrincipal(someone.principal, (context) => readExpenseClaim(context, decide(claim)));
+    const approved = await mine(first);
+    expect(approved).toMatchObject({ mine: true, state: 'approved' });
+    expect(approved.managerApproval?.by).toMatch(/\S/);
+    expect(approved.can).toEqual({ managerApprove: false, accountsApprove: false, reject: false });
+    expect((await mine(second)).rejection?.by).toMatch(/\S/);
+  });
+
   it('names the job of an old claim once the job is over', async () => {
     const over = await newProject(gm.principal.id, engineer.principal.id);
     await submitted(engineer, [{ projectId: over }]);
@@ -874,6 +897,125 @@ describe('the approvers’ screens', () => {
     expect(await ids(gm.principal, 'manager_approved')).toEqual(
       expect.arrayContaining([byGm.id, byAccounts.id]),
     );
+  });
+
+  it('lists with others what waits for somebody else, a team lead’s people alone', async () => {
+    const managed = await submitted(claimant);
+    const managedNext = await managerApproved(claimant, lead);
+    const unmanaged = await submitted(otherLead);
+    const unmanagedNext = await managerApproved(otherLead, gm);
+    const own = await submitted(lead);
+    const others = await ids(lead.principal, 'others');
+    // Accounts' step on a claim of theirs, and their own claim; what waits for them is not here.
+    expect(others).toEqual(expect.arrayContaining([managedNext.id, own.id]));
+    expect(others).not.toContain(managed.id);
+    // Never a claim of someone they do not manage, in either state.
+    expect(others).not.toContain(unmanaged.id);
+    expect(others).not.toContain(unmanagedNext.id);
+    const people = new Set([lead.employeeId, claimant.employeeId, engineer.employeeId]);
+    const whose = await asMigrator(
+      (m) => m<{ employee_id: string }[]>`
+        select distinct employee_id from expense_claims where id = any (${others})`,
+    );
+    expect(whose.filter((w) => !people.has(w.employee_id))).toEqual([]);
+    // A lead who manages nobody sees nobody's.
+    expect(await ids(otherLead.principal, 'others')).toEqual(
+      expect.arrayContaining([unmanaged.id, unmanagedNext.id]),
+    );
+    expect(await ids(otherLead.principal, 'others')).not.toContain(managed.id);
+    // The GM decides the manager step, so Accounts' step is with others.
+    const gmOthers = await ids(gm.principal, 'others');
+    expect(gmOthers).toEqual(expect.arrayContaining([managedNext.id, unmanagedNext.id]));
+    expect(gmOthers).not.toContain(unmanaged.id);
+    // Oldest first.
+    const sent = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from expense_claims where id = any (${gmOthers})
+                                  order by submitted_at, id`,
+    );
+    expect(gmOthers).toEqual(sent.map((r) => r.id));
+  });
+
+  it('counts each tab as the claims it lists, and what they come to', async () => {
+    await approved(claimant);
+    for (const who of [lead, otherLead, gm, accounts, accounts2]) {
+      const counts = await asPrincipal(who.principal, (context) =>
+        countExpenseClaims(context, { entityId: E }),
+      );
+      const lists = {
+        waiting: await ids(who.principal, 'waiting'),
+        others: await ids(who.principal, 'others'),
+        toPay: await ids(who.principal, 'approved'),
+      };
+      for (const [tab, listed] of Object.entries(lists)) {
+        const [sum] = await asMigrator(
+          (m) => m<{ total: string }[]>`
+            select coalesce(sum(total), 0)::numeric(14, 2)::text as total from expense_claims
+             where id = any (${listed})`,
+        );
+        expect({ tab, ...counts[tab as keyof typeof lists] }).toEqual({
+          tab,
+          claims: listed.length,
+          total: sum?.total,
+        });
+      }
+      // Nothing undecided is in both tabs, and none is missing for a company-wide reader.
+      expect(lists.waiting.filter((id) => lists.others.includes(id))).toEqual([]);
+      if (who === accounts) {
+        const [open] = await asMigrator(
+          (m) => m<{ n: number }[]>`select count(*)::int as n from expense_claims
+            where entity_id = ${E} and state in ('submitted', 'manager_approved')`,
+        );
+        expect(lists.waiting.length + lists.others.length).toBe(open?.n);
+      }
+    }
+  });
+
+  it('refuses the counts in another company, and answers nothing to a person who reads no claim', async () => {
+    await expect(
+      asPrincipal(otherCompany, (context) => countExpenseClaims(context, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    const store = await createTestPrincipal('store_manager', [E]);
+    const none = { claims: 0, total: '0.00' };
+    expect(
+      await asPrincipal(store, (context) => countExpenseClaims(context, { entityId: E })),
+    ).toEqual({ entityId: E, waiting: none, others: none, toPay: none });
+  });
+
+  it('says what a claim is for, and whether every spend has a limit and is within it', async () => {
+    const claim = await submitted(claimant, [
+      { category: 'travel' },
+      { category: 'fuel' },
+      { category: 'fuel', amount: '900.00' },
+    ]);
+    const row = async () => {
+      let cursor: string | null = null;
+      for (;;) {
+        const page = await asPrincipal(gm.principal, (context) =>
+          listExpenseClaims(context, { entityId: E, view: 'submitted', cursor }),
+        );
+        const found = page.items.find((r) => r.id === claim.id);
+        if (found !== undefined || page.nextCursor === null) return found;
+        cursor = page.nextCursor;
+      }
+    };
+    const limit = (each: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update expense_lines set policy_limit = ${each}, over_limit = amount > ${each}
+                    where claim_id = ${claim.id}`;
+        }),
+      );
+    // No limit is set today: nothing is over, and nothing is within one.
+    expect(await row()).toMatchObject({
+      categories: ['travel', 'fuel'],
+      overLimitLines: 0,
+      withinLimits: false,
+    });
+    await limit('1000.00');
+    expect(await row()).toMatchObject({ overLimitLines: 0, withinLimits: true });
+    await limit('500.00');
+    expect(await row()).toMatchObject({ overLimitLines: 1, withinLimits: false });
   });
 
   it('pages the waiting list by its cursor, each claim once', async () => {

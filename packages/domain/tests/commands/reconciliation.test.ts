@@ -40,17 +40,20 @@ import {
 import { recordDealerOutstanding } from '../../src/commands/sales/dealer-credit';
 import { mapTallyCompany, registerTallyConnector } from '../../src/commands/tally/connectors';
 import {
+  searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
   listReconQueue,
+  readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
+import { readTallyLastRead, readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import {
   confirmTallySnapshot,
   ingestTallyBatch,
   recordTallySnapshot,
 } from '../../src/commands/tally/ingest';
-import { listHeldTallyVouchers } from '../../src/queries/tally/connector';
+import { listHeldTallySnapshots, listHeldTallyVouchers } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey } from '../../src/tally/connector-key';
 
@@ -848,6 +851,250 @@ describe('the review queue (finance.recon.write)', () => {
     });
   });
 
+  const search = (who: Principal, q: string, entityId = E) =>
+    asPrincipal(who, (ctx) => searchReconOrders(ctx, { entityId, q }));
+  const find = (who: Principal, voucherId: string, entityId = E) =>
+    asPrincipal(who, (ctx) => readReconVoucher(ctx, { entityId, voucherId }));
+
+  it('finds the orders of a customer, or with part of an order’s or a proforma’s number', async () => {
+    const name = `Orders ${RUN} dealer`;
+    const first = await order({ name });
+    const second = await order({ accountId: first.accountId, state: 'dispatched' });
+    const closed = await order({ accountId: first.accountId, state: 'closed' });
+    const cancelled = await order({ accountId: first.accountId });
+    const proformaNo = `TC3/PI/${RUN}/ORDERS`;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update sales_orders set state = 'cancelled', cancel_reason = 'tc3 test'
+                  where id = ${cancelled.id}`;
+        await tx`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id,
+                   place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total,
+                   round_off, grand_total, created_by)
+          values (${newId()}, ${E}, ${proformaNo}, '2026-27', ${first.id}, '08', 'intra', 10000, 0, 0,
+                  0, 0, 0, 10000, ${accounts.id})`;
+      }),
+    );
+    const byName = await search(accounts, `orders ${RUN}`);
+    expect(byName.more).toBe(false);
+    // Neither a closed nor a cancelled order can take a record.
+    expect(byName.items.map((o) => o.orderId).sort()).toEqual([first.id, second.id].sort());
+    expect(byName.items.map((o) => o.orderId)).not.toContain(closed.id);
+    expect(byName.items.find((o) => o.orderId === first.id)).toEqual({
+      orderId: first.id,
+      soNo: first.soNo,
+      orderState: 'confirmed',
+      customerName: name,
+      village: null,
+      // The balance waits for the dispatch: owed, and not due.
+      owed: '10000.00',
+      dueNow: '6000.00',
+      payment: { label: 'Advance', owed: '6000.00' },
+    });
+    const only = async (q: string) => (await search(accounts, q)).items.map((o) => o.orderId);
+    expect(await only(second.soNo.slice(-6).toLowerCase())).toContain(second.id);
+    expect(await only(`pi/${RUN}/ord`)).toEqual([first.id]);
+    expect(await only('%%')).toEqual([]);
+    expect(await only(closed.soNo)).toEqual([]);
+  });
+
+  it('answers what an order owes as the candidates do, with a plan and without one', async () => {
+    const planned = await order({ gstin: gstin(6), name: `Owes ${RUN} dealer` });
+    const none = await order({ accountId: planned.accountId });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from payment_milestones where sales_order_id = ${none.id}`;
+        await tx`update payment_milestones set paid_amount = 1000, state = 'part_paid'
+                  where id = ${planned.advance}`;
+      }),
+    );
+    await send(voucher(61, 'receipt', '5000.00', { partyGstin: gstin(6) }));
+    await reconcile();
+    const { voucher: record } = await find(accounts, (await voucherState(61))?.id ?? '');
+    const { items } = await search(accounts, `Owes ${RUN}`);
+    expect(record.candidates).toHaveLength(2);
+    for (const c of record.candidates) {
+      expect(items.find((o) => o.orderId === c.orderId)?.owed).toBe(c.owed);
+    }
+    expect(items.find((o) => o.orderId === none.id)).toMatchObject({
+      owed: '10000.00',
+      dueNow: '0.00',
+      payment: null,
+    });
+    expect(items.find((o) => o.orderId === planned.id)).toMatchObject({
+      owed: '9000.00',
+      dueNow: '5000.00',
+      payment: { label: 'Advance', owed: '5000.00' },
+    });
+  });
+
+  it('names the orders that owe nearest to a record’s sum, never another company’s', async () => {
+    // Sums far from any other test's, so the nearest are this test's own.
+    const base = 700_000_000 + Math.floor(Math.random() * 100_000) * 100;
+    const rupees = (n: number) => (base + n).toFixed(2);
+    const owing = (n: number) =>
+      order({ amounts: { advance: rupees(n), balance: '1.00' }, name: `Near ${RUN}` });
+    const exact = await owing(0);
+    const above = await owing(3);
+    const below = await owing(-5);
+    const farther = await owing(9);
+    // Two payments due that come to the sum together, neither near it alone.
+    const together = await order({
+      amounts: { advance: rupees(-1000), balance: '1002.00' },
+      name: `Near ${RUN}`,
+    });
+    const elsewhere = await order({ amounts: { advance: rupees(0), balance: '1.00' } });
+    const closed = await order({
+      amounts: { advance: rupees(0), balance: '1.00' },
+      state: 'closed',
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update payment_milestones set state = 'due', due_on = '2026-11-01'
+                  where id = ${together.balance}`;
+        await tx`update sales_orders set entity_id = 1 where id = ${elsewhere.id}`;
+        await tx`update payment_milestones set entity_id = 1 where sales_order_id = ${elsewhere.id}`;
+      }),
+    );
+    try {
+      await send(voucher(62, 'receipt', rupees(0)));
+      await reconcile();
+      const voucherId = (await voucherState(62))?.id ?? '';
+      const { voucher: record, near } = await find(accounts, voucherId);
+      expect(record).toMatchObject({ voucherId, amount: rupees(0), candidates: [] });
+      expect(near.map((o) => [o.orderId, o.difference])).toEqual([
+        [exact.id, '0.00'],
+        [together.id, '2.00'],
+        [above.id, '3.00'],
+        [below.id, '5.00'],
+        [farther.id, '9.00'],
+      ]);
+      for (const o of near) {
+        expect([elsewhere.id, closed.id]).not.toContain(o.orderId);
+        expect(o.customerName).toBe(`Near ${RUN}`);
+      }
+      // The Executive reads both companies; the record's company alone is looked in.
+      const byExec = (await find(exec, voucherId)).near.map((o) => o.orderId);
+      expect(byExec).toEqual(near.map((o) => o.orderId));
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update sales_orders set entity_id = ${E} where id = ${elsewhere.id}`;
+          await tx`update payment_milestones set entity_id = ${E} where sales_order_id = ${elsewhere.id}`;
+        }),
+      );
+    }
+  });
+
+  it('opens a record only while it waits, and only for its company', async () => {
+    const o = await order();
+    await send(voucher(63, 'receipt', '100.00', { buyerOrderNo: o.soNo }));
+    await send(voucher(64, 'receipt', '100.00'));
+    await reconcile();
+    const [linked, waits] = [
+      (await voucherState(63))?.id ?? '',
+      (await voucherState(64))?.id ?? '',
+    ];
+    const missing = {
+      code: 'not_found',
+      details: { reason: 'reconciliation_voucher_missing' },
+    };
+    await expect(find(accounts, linked)).rejects.toMatchObject(missing);
+    await expect(find(exec, waits, 1)).rejects.toMatchObject(missing);
+    await expect(find(accountsOther, waits, 1)).rejects.toMatchObject(missing);
+    await expect(find(accountsOther, waits)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(search(accountsOther, 'TC3')).rejects.toMatchObject({ code: 'forbidden' });
+    for (const role of ['general_manager', 'sales_team_lead', 'tele_caller_lc'] as const) {
+      const who = await createTestPrincipal(role, [E]);
+      await expect(find(who, waits)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(search(who, 'TC3')).rejects.toMatchObject({ code: 'forbidden' });
+    }
+  });
+
+  it('counts Tally work’s tabs as their lists hold them', async () => {
+    const o = await order();
+    await send(voucher(65, 'receipt', '100.00', { buyerOrderNo: o.soNo }));
+    await send(voucher(66, 'receipt', '100.00'));
+    await reconcile();
+    const every = async (
+      list: (
+        cursor: string | undefined,
+      ) => Promise<{ items: readonly unknown[]; nextCursor: string | null }>,
+    ) => {
+      let n = 0;
+      let cursor: string | undefined;
+      for (;;) {
+        const page = await list(cursor);
+        n += page.items.length;
+        if (page.nextCursor === null) return n;
+        cursor = page.nextCursor;
+      }
+    };
+    const as = <T>(fn: (ctx: Parameters<typeof listReconQueue>[0]) => Promise<T>) =>
+      asPrincipal(accounts, fn);
+    const counts = await as((ctx) => readTallyWorkCounts(ctx, { entityId: E }));
+    expect(counts.toMatch).toBeGreaterThan(0);
+    expect(counts.toMatch).toBe(
+      await every((cursor) =>
+        as((ctx) => listReconQueue(ctx, { entityId: E, limit: 100, cursor })),
+      ),
+    );
+    expect(counts.matched).toBeGreaterThan(0);
+    expect(counts.matched).toBe(
+      await every((cursor) =>
+        as((ctx) => listLinkedVouchers(ctx, { entityId: E, limit: 100, cursor })),
+      ),
+    );
+    expect(counts.heldChecks).toBe((await as((ctx) => listHeldTallySnapshots(ctx))).length);
+  });
+
+  it('says when Tally was last read, to whoever matches its records and nobody else', async () => {
+    const read = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) => readTallyLastRead(ctx, { entityId }));
+    const report = (at: string | null, reachable: boolean | null, problem: string | null) =>
+      asMigrator(
+        (m) => m`update tally_connector_companies
+                    set reported_at = ${at}, reachable = ${reachable}, problem = ${problem}
+                  where tally_company = ${COMPANY}`,
+      );
+    const [before] = await asMigrator(
+      (m) => m<{ at: string | null; reachable: boolean | null; problem: string | null }[]>`
+        select reported_at::text as at, reachable, problem from tally_connector_companies
+         where tally_company = ${COMPANY}`,
+    );
+    if (before === undefined) throw new Error('the book is missing');
+    try {
+      // Later than any batch of this run.
+      await report('2098-11-20T06:00:00Z', true, null);
+      expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: '2098-11-20T06:00:00.000Z' });
+      expect(await read(exec)).toEqual(await read(accounts));
+      // A look that could not read Tally is no reading: the last records sent are.
+      for (const [reachable, problem] of [
+        [false, null],
+        [true, 'tally_behind_bos'],
+      ] as const) {
+        await report('2098-11-21T06:00:00Z', reachable, problem);
+        const { lastReadAt } = await read(accounts);
+        expect(lastReadAt).not.toBeNull();
+        expect(Date.parse(lastReadAt ?? '')).toBeLessThan(Date.parse('2098-01-01'));
+      }
+    } finally {
+      // Left as it was: the hourly check would raise a book that went back, in the web suite too.
+      await report(before.at, before.reachable, before.problem);
+    }
+    await expect(read(salesLead)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(read(accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(accountsOther, (ctx) => readTallyWorkCounts(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(salesLead, (ctx) => readTallyWorkCounts(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
   it('is refused without finance.recon.write and in another company', async () => {
     await expect(
       asPrincipal(salesLead, (ctx) => listReconQueue(ctx, { entityId: E })),
@@ -1091,10 +1338,26 @@ describe('a held Tally check says what confirming it does now', () => {
       paymentsUndone: 3,
     });
 
+    // Each record says which order it changes: the receipts', and none for one matched to nothing.
+    const changes = async () => {
+      const { items } = await read(snapshotId);
+      return Object.fromEntries(
+        [230, 231, 232, 233, 200].map((n) => [n, items.find((v) => v.guid === guid(n))?.order]),
+      );
+    };
+    expect(await changes()).toEqual({
+      230: { id: o.id, soNo: o.soNo },
+      231: { id: twice.id, soNo: twice.soNo },
+      232: { id: twice.id, soNo: twice.soNo },
+      233: null,
+      200: null,
+    });
+
     // Accounts take one off its order meanwhile: it is no longer a payment to undo.
     const voucherId = (await voucherState(232))?.id ?? '';
     await unlinkNow(voucherId);
     expect(await read(snapshotId)).toMatchObject({ total: 25, paymentsUndone: 2 });
+    expect((await changes())[232]).toBeNull();
 
     // A receipt linked meanwhile is one more, and a sale read from Tally again after the check was
     // taken (a minute ahead here) is no longer marked.
@@ -1113,6 +1376,16 @@ describe('a held Tally check says what confirming it does now', () => {
       recordsMarked: 24,
       paymentsUndone: 3,
     });
+    expect((await changes())[233]).toEqual({ id: twice.id, soNo: twice.soNo });
+    // One the confirmation would leave changes no order, matched or not.
+    const received = (at: string) =>
+      asMigrator(
+        (m) => m`update tally_vouchers set received_at = now() + ${at}::interval
+                  where guid = ${guid(231)}`,
+      );
+    await received('5 minutes');
+    expect((await changes())[231]).toBeNull();
+    await received('0 minutes');
 
     // Somebody of another company reads neither the check nor its count.
     await expect(
