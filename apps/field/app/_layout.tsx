@@ -6,7 +6,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createApi } from '../src/auth/api';
 import { endsSession, type SessionState } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
-import { t } from '../src/i18n';
+import { useSignedOutWork } from '../src/auth/signed-out-work';
+import { CoveredContext } from '../src/components/overlay';
+import { t, type MessageKey } from '../src/i18n';
 import { CodeAgainScreen } from '../src/screens/code-again-screen';
 import { SignInScreen } from '../src/screens/sign-in-screen';
 import { UnlockScreen } from '../src/screens/unlock-screen';
@@ -15,18 +17,14 @@ import { startSentry } from '../src/observability/sentry';
 import { devicePhotoFiles } from '../src/jobs/photo-files';
 import { createSyncEngine } from '../src/sync/engine';
 import { phoneDatabase } from '../src/sync/native-database';
-import {
-  sessionPhotoTransport,
-  sessionTransport,
-  SyncProvider,
-  useSyncStatus,
-} from '../src/sync/sync-context';
+import { sessionPhotoTransport, sessionTransport, SyncProvider } from '../src/sync/sync-context';
 import { listenForAlertTaps } from '../src/push/alert-taps';
 import { AlertsProvider, sessionAlertsDeps } from '../src/push/alerts-context';
 import { appUploader } from '../src/uploads/app-uploader';
 import { UploadProvider } from '../src/uploads/upload-context';
 import { createUploader } from '../src/uploads/uploader';
-import { ThemeRoot } from '../src/theme';
+import { BarProvider, BarSlot, FieldTabBar } from '../src/navigation/tab-bar';
+import { ThemeRoot, useColors } from '../src/theme';
 
 startSentry();
 
@@ -54,12 +52,12 @@ function Gate() {
   switch (state.status) {
     case 'loading':
       return (
-        <View className="flex-1 items-center justify-center bg-bg">
-          <ActivityIndicator accessibilityLabel={t('app.name')} />
+        <View className="flex-1 items-center justify-center bg-surface">
+          <Opening />
         </View>
       );
     case 'signedOut':
-      return <SignInScreen notice={state.notice} />;
+      return <SignedOut notice={state.notice} />;
     case 'locked':
       return <UnlockScreen key={String(state.hasPin)} hasPin={state.hasPin} />;
     case 'updateRequired':
@@ -71,6 +69,17 @@ function Gate() {
   }
 }
 
+function Opening() {
+  const colors = useColors();
+  return <ActivityIndicator color={colors.accent} accessibilityLabel={t('app.name')} />;
+}
+
+/** The sign-in screen, while the phone does what a sign-out still asks of it. */
+function SignedOut({ notice }: { notice: MessageKey | undefined }) {
+  useSignedOutWork(phoneDatabase(), devicePhotoFiles);
+  return <SignInScreen notice={notice} />;
+}
+
 /**
  * The app once open, and (SR1-M1) the authenticator code asked again over it: the tabs stay where
  * they were beneath the code screen, hidden from the screen reader, and the sync loop goes on, so
@@ -78,22 +87,24 @@ function Gate() {
  * app first opened, shows the code screen alone.
  */
 function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | 'codeDue' }> }) {
-  const [opened, setOpened] = useState<{ owner: string | undefined } | null>(null);
-  if (state.status === 'ready' && opened === null) setOpened({ owner: state.person?.email });
+  const [opened, setOpened] = useState<{ owner: string } | null>(null);
+  if (state.status === 'ready' && opened === null) setOpened({ owner: state.userId });
   const codeDue = state.status === 'codeDue';
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1 bg-surface">
       {opened === null ? null : (
         <View
           className="flex-1"
           accessibilityElementsHidden={codeDue}
           importantForAccessibility={codeDue ? 'no-hide-descendants' : 'auto'}
         >
-          <ReadyApp owner={opened.owner} />
+          <CoveredContext value={codeDue}>
+            <ReadyApp owner={opened.owner} />
+          </CoveredContext>
         </View>
       )}
       {codeDue ? (
-        <View className="absolute inset-0 bg-bg">
+        <View className="absolute inset-0 bg-surface">
           <CodeAgainScreen />
         </View>
       ) : null}
@@ -107,7 +118,7 @@ function OpenApp({ state }: { state: Extract<SessionState, { status: 'ready' | '
  * is emptied before the first sync. The uploader is the app's one for the person (`appUploader`),
  * kept across a lock, and sends nothing while the app is not open.
  */
-function ReadyApp({ owner }: { owner: string | undefined }) {
+function ReadyApp({ owner }: { owner: string }) {
   const session = useSession();
   const [parts] = useState(() => {
     const api = createApi();
@@ -115,7 +126,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
     // F5: a photo kept starts the uploader at once (its loop hands back `kick` when it starts).
     let kick: (force?: boolean) => void = () => undefined;
     const engine = createSyncEngine(phoneDatabase(), sessionTransport(api, session), {
-      ...(owner === undefined || owner === '' ? {} : { owner }),
+      owner,
       // F3: photos kept in the app's documents folder until the office has them.
       files: devicePhotoFiles,
       blocked,
@@ -132,7 +143,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
     // F5: the photos go beside the engine; one landing nudges this opening's sync so its command
     // goes. A lock or a sign-out stops a run going at its next step.
     const uploader = appUploader(
-      owner ?? '',
+      owner,
       () => {
         void engine.syncOnce().then((outcome) => {
           if (outcome.kind === 'refused') void session.refused(outcome.reason);
@@ -140,7 +151,7 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
       },
       (onLanded) =>
         createUploader(phoneDatabase(), sessionPhotoTransport(api, session), {
-          owner: owner ?? '',
+          owner,
           files: devicePhotoFiles,
           blocked: () => session.getState().status !== 'ready',
           endsSession,
@@ -167,27 +178,28 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
   );
 }
 
+/** The tabs under the app's own bar (vs-field), each on the theme's ground. */
 function AppTabs() {
-  const status = useSyncStatus();
+  const colors = useColors();
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
-      <Tabs.Screen name="check-in" options={{ title: t('tabs.checkIn') }} />
-      <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
-      <Tabs.Screen
-        name="conflicts"
-        options={{
-          title: t('tabs.conflicts'),
-          ...(status.toCheck === 0 ? {} : { tabBarBadge: status.toCheck }),
-        }}
-      />
-      <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
-      {/* F3: a job and its work, opened from Today, never tabs of their own. */}
-      <Tabs.Screen name="job/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/survey/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/checklist/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/material/[id]" options={{ href: null }} />
-      <Tabs.Screen name="job/signature/[id]" options={{ href: null }} />
-    </Tabs>
+    <BarProvider>
+      <Tabs
+        tabBar={(props) => <FieldTabBar {...props} />}
+        screenLayout={({ route, children }) => <BarSlot routeKey={route.key}>{children}</BarSlot>}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.surface } }}
+      >
+        <Tabs.Screen name="index" options={{ title: t('tabs.today') }} />
+        <Tabs.Screen name="check-in" options={{ title: t('tabs.checkIn') }} />
+        <Tabs.Screen name="expenses" options={{ title: t('tabs.expenses') }} />
+        <Tabs.Screen name="conflicts" options={{ title: t('tabs.conflicts') }} />
+        <Tabs.Screen name="settings" options={{ title: t('tabs.settings') }} />
+        {/* F3: a job and its work, opened from Today, which stays marked in the bar. */}
+        <Tabs.Screen name="job/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/survey/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/checklist/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/material/[id]" options={{ href: null }} />
+        <Tabs.Screen name="job/signature/[id]" options={{ href: null }} />
+      </Tabs>
+    </BarProvider>
   );
 }
