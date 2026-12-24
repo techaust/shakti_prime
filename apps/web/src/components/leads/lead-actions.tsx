@@ -90,8 +90,8 @@ export function leadHeader({
   call: LeadCall;
   /** The letter keys are on, and shown. */
   keys: boolean;
-  /** The page makes quotes in place: whether one is being made, and how to begin. */
-  quote?: { making: boolean; onMake: () => void };
+  /** The page makes quotes in place: whether one is being made, how to begin, and its button. */
+  quote?: { making: boolean; onMake: () => void; ref: RefObject<HTMLButtonElement | null> };
   /** Calling's own entries; what an outcome does already is then left out of More. */
   calling?: { first: MoreItem[]; last: MoreItem[] };
   /** Has the assistant write its short summary of the customer; left out while it cannot. */
@@ -142,10 +142,12 @@ export function leadHeader({
     ...item('callBack', calling === undefined && can.write && live),
     ...item('move', calling === undefined && can.write && open),
     ...item('give', can.assign && live),
-    ...item('later', can.write && open),
+    // Whoever asked for no more calls gets no follow-up calls either.
+    ...item('later', can.write && open && !lead.consentWithdrawn),
     ...item('reopen', can.write && lead.state === 'nurture'),
     ...item('win', calling === undefined && can.write && open && lead.sold),
-    ...item('lose', calling === undefined && can.write && live, true),
+    // On Calling an outcome closes a lead, but none can be given once the customer asked for no calls.
+    ...item('lose', (calling === undefined || lead.consentWithdrawn) && can.write && live, true),
     ...(calling?.last ?? []),
   ];
   const more = (
@@ -175,7 +177,11 @@ export function leadHeader({
         ? {}
         : {
             primary: (
-              <Button aria-keyshortcuts={keys ? 'Q' : undefined} onClick={quote.onMake}>
+              <Button
+                ref={quote.ref}
+                aria-keyshortcuts={keys ? 'Q' : undefined}
+                onClick={quote.onMake}
+              >
                 <QuotesIcon aria-hidden />
                 {t('quote')}
               </Button>

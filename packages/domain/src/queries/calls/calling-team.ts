@@ -46,7 +46,10 @@ export async function loadCallingTeamAcross(
   };
 }
 
-/** The most calls behind first, then the longest wait, then by name and company. */
+/**
+ * The most calls behind first, then the longest wait; where both are equal, those at work before
+ * those away, then by name and company.
+ */
 function mostBehindFirst(a: TeamQueueDto, b: TeamQueueDto): number {
   const since = (row: TeamQueueDto) =>
     row.behindSince === null ? Number.POSITIVE_INFINITY : Date.parse(row.behindSince);
@@ -54,6 +57,7 @@ function mostBehindFirst(a: TeamQueueDto, b: TeamQueueDto): number {
   return (
     b.due + b.late - (a.due + a.late) ||
     (x === y ? 0 : x - y) ||
+    Number(a.presence === 'away') - Number(b.presence === 'away') ||
     a.callerName.localeCompare(b.callerName, 'en') ||
     a.entityId - b.entityId
   );

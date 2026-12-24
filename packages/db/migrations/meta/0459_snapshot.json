@@ -1,5 +1,5 @@
 {
-  "id": "3cd6b68a-f993-419a-85fb-213e8e4cdfef",
+  "id": "c36f53f4-673a-4dc0-8b85-9f0b2a98879d",
   "prevId": "d4fcb399-f271-4c09-b0a7-1a853d2f7897",
   "version": "7",
   "dialect": "postgresql",
@@ -47786,7 +47786,7 @@
               "nulls": "last"
             },
             {
-              "expression": "coalesce(\"last_inbound_at\", \"created_at\")",
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

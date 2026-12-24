@@ -2899,7 +2899,10 @@
     "inStage": "{count, plural, =0 {In this stage since today} one {In this stage for {shown} day} other {In this stage for {shown} days}}",
     "callBackDialog": {
       "title": "Call {name} back",
-      "intro": "The lead comes up in your calls at this time. Choose a time between 9 AM and 9 PM.",
+      "intro": "It comes up in the calls of {person} at this time. Choose a time between 9 AM and 9 PM.",
+      "introTask": "Nobody looks after this lead yet, so it becomes a task of yours. Choose a time between 9 AM and 9 PM.",
+      "theirPerson": "the person who looks after the lead",
+      "outside": "Choose a time between 9 AM and 9 PM.",
       "at": "Call back at",
       "needTime": "Choose the day and the time.",
       "submit": "Set the call back",

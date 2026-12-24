@@ -2,7 +2,7 @@
 import type { ThreadViewDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import { acted, again as shownAgain, button, click, mount, settled, unmount } from '../../testing/mount';
 
 const sent = vi.hoisted(() => {
   const done = () => Promise.resolve({ ok: true, data: {} });
@@ -47,16 +47,18 @@ const type = (words: string) =>
     value?.set?.call(box(), words);
     box().dispatchEvent(new Event('input', { bubbles: true }));
   });
-const show = (with_: typeof draft | undefined) =>
-  mount(
-    <ReplyBox
-      entityId={1}
-      view={view}
-      draft={with_}
-      onDraftGone={() => undefined}
-      onSent={() => undefined}
-    />,
-  );
+const theBox = (with_: typeof draft | undefined) => (
+  <ReplyBox
+    entityId={1}
+    view={view}
+    draft={with_}
+    onDraftGone={() => undefined}
+    onSent={() => undefined}
+  />
+);
+const show = (with_: typeof draft | undefined) => mount(theBox(with_));
+/** The chat was read again meanwhile, with this draft. */
+const again = (with_: typeof draft | undefined) => shownAgain(theBox(with_));
 const send = async () => {
   await click(button(thread.send));
   await settled();
@@ -116,6 +118,59 @@ describe('the one reply box', () => {
     expect(sent.reject.mock.invocationCallOrder[0]).toBeLessThan(
       sent.own.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  const own = 'Our engineer comes on Friday.';
+
+  it('sets aside a draft that came while the person wrote, and sends their words alone', async () => {
+    await show(undefined);
+    await type(own);
+    await again(draft);
+    // Whatever was typed stays.
+    expect(box().value).toBe(own);
+    await send();
+    expect(sent.reject.mock.calls[0]?.[0]).toEqual({ entityId: 1, itemId: draft.itemId });
+    expect(sent.own.mock.calls[0]?.[0]).toMatchObject({ body: own });
+    expect(sent.reject.mock.invocationCallOrder[0]).toBeLessThan(
+      sent.own.mock.invocationCallOrder[0] ?? 0,
+    );
+    // The box is empty, so one more press answers nobody twice.
+    expect(box().value).toBe('');
+    expect(button(thread.send).disabled).toBe(true);
+    expect(sent.approve).not.toHaveBeenCalled();
+  });
+
+  it('sets aside a draft that comes while the reply is on its way', async () => {
+    await show(undefined);
+    await type(own);
+    let arrive: (answer: { ok: boolean; data: object }) => void = () => undefined;
+    sent.own.mockImplementationOnce(() => new Promise((resolve) => void (arrive = resolve)));
+    await send();
+    await again(draft);
+    await acted(() => {
+      arrive({ ok: true, data: {} });
+    });
+    await settled();
+    expect(box().value).toBe('');
+    expect(sent.reject.mock.calls[0]?.[0]).toEqual({ entityId: 1, itemId: draft.itemId });
+  });
+
+  it('keeps a reply whose draft was decided elsewhere, and sends it at the next press', async () => {
+    await show(draft);
+    await type('word '.repeat(150).trim());
+    sent.reject.mockResolvedValueOnce({ ok: false, error: 'conflict', reference: 'r1' } as never);
+    await send();
+    expect(sent.own).not.toHaveBeenCalled();
+    expect(box().value).toContain('word word');
+    await send();
+    expect(sent.own).toHaveBeenCalledOnce();
+  });
+
+  it('leaves spaces a person typed as they are when a draft comes', async () => {
+    await show(undefined);
+    await type('  ');
+    await again(draft);
+    expect(box().value).toBe('  ');
   });
 
   it('sets the draft aside with Clear, and sends nothing', async () => {

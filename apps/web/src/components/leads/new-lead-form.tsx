@@ -133,8 +133,11 @@ export function NewLeadForm({
 
   return (
     <>
+      {/* Sent before the page's code is here, what was typed goes in the body and never into an
+          address, where the browser's history and every log on the way would keep it. */}
       <form
         ref={formRef}
+        method="post"
         onSubmit={submit}
         {...guard.boxes}
         className="flex flex-col gap-6"

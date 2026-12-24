@@ -644,6 +644,7 @@ function teamQueues(
   return members.map((m) => {
     const c = counts.find((x) => x.owner_id === m.id && x.entity_id === m.entityId);
     const n = today.find((x) => x.callerId === m.id && x.entityId === m.entityId);
+    const callsToday = n?.n ?? 0;
     return TeamQueueDto.parse({
       callerId: m.id,
       callerName: m.name,
@@ -653,9 +654,10 @@ function teamQueues(
       late: c?.late ?? 0,
       behindSince:
         c === undefined || c.behind_since === null ? null : toDate(c.behind_since).toISOString(),
-      callsToday: n?.n ?? 0,
+      callsToday,
       dailyTarget: targets.get(personIn(m.id, m.entityId)) ?? null,
-      presence: presences.get(personIn(m.id, m.entityId)) ?? 'away',
+      // Nobody recorded it: whoever called today is not away.
+      presence: presences.get(personIn(m.id, m.entityId)) ?? (callsToday > 0 ? 'present' : 'away'),
     });
   });
 }
@@ -665,7 +667,7 @@ const personIn = (userId: string, entityId: number): string => `${userId}:${Stri
 /**
  * Who of these people takes new leads now (`caller_profiles.presence`), as the profile policy
  * shows it to whoever gives leads out, as every reader of a team does (`app.user_is_active()` asks
- * for `crm.lead.assign` too). A person with no row is away, as the handover reads them.
+ * for `crm.lead.assign` too). A person with no row has none here, and gets no lead by handover.
  */
 async function presencesOf(
   ctx: Ctx,

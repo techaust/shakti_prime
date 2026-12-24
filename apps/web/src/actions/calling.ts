@@ -13,6 +13,7 @@ import {
   type DialNumberDto,
   type LeadSearchHitDto,
   type LogCallResultDto,
+  type Principal,
   type TeamQueueDto,
 } from '@shakti/contracts';
 import {
@@ -40,6 +41,7 @@ import {
   requestMeta,
   signedIn,
   signedInIn,
+  signedInQuietly,
   testNow,
 } from './support';
 
@@ -54,17 +56,23 @@ const SEARCH_HITS = 8;
 
 /** A caller's queue, or a team member's for a team lead, a page at a time. */
 export async function listCallQueue(rawInput: unknown): Promise<ActionResult<CallQueuePageDto>> {
-  return toResult('listCallQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListCallQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listCallQueueQuery(context, input),
-      { name: 'listCallQueue' },
-    );
-  });
+  return toResult('listCallQueue', async () => queuePage(await signedIn(), rawInput));
+}
+
+/** The same queue read again while the page is in sight, which never extends the session (WEB-8). */
+export async function recheckCallQueue(rawInput: unknown): Promise<ActionResult<CallQueuePageDto>> {
+  return toResult('recheckCallQueue', async () => queuePage(await signedInQuietly(), rawInput));
+}
+
+async function queuePage(principal: Principal, rawInput: unknown): Promise<CallQueuePageDto> {
+  const input = parseInput(ListCallQueueInput, rawInput);
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+    (context) => listCallQueueQuery(context, input),
+    { name: 'listCallQueue' },
+  );
 }
 
 /** The number to dial (`D`), only inside calling hours. */

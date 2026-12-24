@@ -2,7 +2,7 @@
 
 import type { LeadPageDto } from '@shakti/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadLeadPage } from '../../actions/leads-page';
+import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { isTypingTarget } from '../../screens/keyboard';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
@@ -68,24 +68,34 @@ export function useOpenLead(initial: LeadPageDto | null) {
     [load],
   );
 
-  /** Reads the open lead again after a change; `onRead` runs unless another was asked for since. */
-  const reread = useCallback(
-    (onRead?: () => void) => {
-      if (lead === null) return;
-      const ask = last.current;
+  const { entityId, opportunityId } = lead ?? {};
+  // The last read of the open lead that was asked for: the answer of one before it is out of date.
+  const latest = useRef(0);
+  const readOpen = useCallback(
+    (by: typeof loadLeadPage) => {
+      if (entityId === undefined || opportunityId === undefined) return;
+      const turn = (latest.current += 1);
       load(
-        () => loadLeadPage({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
+        () => by({ entityId, opportunityId }),
         (loaded) => {
+          if (turn !== latest.current) return;
           // Another lead opened meanwhile stays open: the next outcome must not land on this one.
           setLead((current) =>
             current?.opportunityId === loaded.opportunityId ? loaded : current,
           );
-          if (last.current === ask) onRead?.();
         },
       );
     },
-    [load, lead],
+    [load, entityId, opportunityId],
   );
+  /** Reads the open lead again after a change. */
+  const reread = useCallback(() => {
+    readOpen(loadLeadPage);
+  }, [readOpen]);
+  /** Reads it again by itself, unless another is on its way. */
+  const recheck = useCallback(() => {
+    if (last.current?.waiting !== true) readOpen(recheckLeadPage);
+  }, [readOpen]);
 
   /** Closes the open lead with none in its place: the last call of the queue is made. */
   const close = useCallback(() => {
@@ -106,6 +116,7 @@ export function useOpenLead(initial: LeadPageDto | null) {
     open,
     close,
     reread,
+    recheck,
     headingRef,
     pending,
     failure,

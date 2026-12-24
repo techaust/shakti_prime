@@ -207,7 +207,7 @@ Built on `feat/vs-leads`: `feat/vs-shared` with its fixes and the line, and `mai
 | R4 | The converters' team, each counted as their own board counts them | `queries/crm/converting-team.ts` | `converting-team.test.ts` (9, one compares the counts with each board) |
 | R5, R6 | The chats in three views, each with the customer's last words; how many wait | `queries/messaging/chats.ts` | `chats.test.ts` (14) |
 | R7 | The people a lead may be given to, with presence, open leads and limit | `queries/crm/lead-people.ts` | `lead-people.test.ts` (10) |
-| Index | `whatsapp_threads_entity_latest_idx`, in the migration `vs_leads_chats_index`, now 0447. It redefines no function, check or key | `packages/db` | the plans below |
+| Index | `whatsapp_threads_entity_latest_idx`, in the migration `vs_leads_chats_index`, now 0459. It redefines no function, check or key | `packages/db` | the plans below |
 | Names for the screens | `leadPageHref()` and the tabs; the props of `lead-body.tsx` and `lead-questions.tsx`, types only | `apps/web/src/screens/lead-page.ts`, `components/leads` | `lead-page.test.ts` |
 
 Every read is tested for each role that holds its right, for one that does not, in the wrong company, and for a team lead of two companies.

@@ -2,8 +2,9 @@
 
 import type { LeadPageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { loadLeadPage } from '../../actions/leads-page';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
 import { keepPage } from '../../calls/auto-open';
@@ -14,7 +15,9 @@ import { LastCallLine } from '../calling/parts-beside';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
+import { useReadAgain } from '../calling/use-read-again';
 import { useQuery } from '../screens/use-command';
+import { leavePage } from '../shell/leave-page';
 import { Page } from '../shell/page';
 import { askFirst } from './ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
@@ -38,9 +41,11 @@ export function LeadPageScreen({
 }) {
   const actions = useLeadWords();
   const nav = useTranslations('nav');
+  const router = useRouter();
   const [lead, setLead] = useState(initial);
   const [tab, setTab] = useState(initialTab);
   const [quoting, setQuoting] = useState(false);
+  const quoteButton = useRef<HTMLButtonElement>(null);
   const keys = useNumberKeys();
   const { load, failure } = useQuery<LeadPageDto>();
   const { entityId, opportunityId } = lead;
@@ -68,6 +73,11 @@ export function LeadPageScreen({
 
   const callable = useMemo(() => callableOf(lead), [lead]);
   const call = useLeadCall(callable, false, { onSaved: reread });
+  useReadAgain(call.logging, {
+    lead: () => {
+      load(() => recheckLeadPage({ entityId, opportunityId }), setLead);
+    },
+  });
   const copilot = useCopilot(lead.can.log ? callable : null);
   const questions = useLeadQuestions(lead, reread);
 
@@ -117,6 +127,7 @@ export function LeadPageScreen({
         keys: keys.on,
         quote: {
           making: quoting,
+          ref: quoteButton,
           onMake: () => {
             onQuoting(true);
           },
@@ -141,8 +152,14 @@ export function LeadPageScreen({
           onUndone={() => {
             onTab('calls');
           }}
-          onOpen={() => {
-            onTab('calls');
+          onOpen={(to) => {
+            if (to.opportunityId === opportunityId) onTab('calls');
+            // A call left on another lead, before this page was opened.
+            else {
+              leavePage(() => {
+                router.push(leadPageHref(to.entityId, to.opportunityId, 'calls'));
+              });
+            }
           }}
         />
         <LeadBody
@@ -151,6 +168,7 @@ export function LeadPageScreen({
           onTab={onTab}
           quoting={quoting}
           onQuoting={onQuoting}
+          quoteButton={quoteButton}
           call={call}
           copilot={copilot}
           keys={keys}

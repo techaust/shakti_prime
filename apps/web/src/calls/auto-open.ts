@@ -35,18 +35,17 @@ export function keepPage(): () => void {
   };
 }
 
-/** Whether the person is in the middle of something here: held, changed and not saved, or asked. */
-function inTheMiddle(): boolean {
+/** Whether nothing on the page is typed and not saved, and no question or dialog is open. */
+export function nothingInHand(): boolean {
   return (
-    held.size > 0 ||
-    unsavedParts.size > 0 ||
-    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+    unsavedParts.size === 0 &&
+    document.querySelector('[role="dialog"], [role="alertdialog"]') === null
   );
 }
 
 /** Whether the call may open its page on arrival, from this page in this state. */
 export function opensOnArrival(pathname: string, typedHere: boolean): boolean {
-  if (typedHere || inTheMiddle()) return false;
+  if (typedHere || held.size > 0 || !nothingInHand()) return false;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return QUIET_PAGES.some((page) => page.test(path));
 }

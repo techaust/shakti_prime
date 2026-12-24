@@ -12,7 +12,7 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listCallQueue } from '../../actions/calling';
+import { listCallQueue, recheckCallQueue } from '../../actions/calling';
 import {
   inShownOrder,
   nextLead,
@@ -48,6 +48,7 @@ import { PartFailure, SignalPlace } from './signal';
 import { useLeadCall } from './use-lead-call';
 import { useNumberKeys } from './use-number-keys';
 import { useOpenLead } from './use-open-lead';
+import { useReadAgain } from './use-read-again';
 import { whenHere } from './when-here';
 
 const loadStopCalls = whenHere(() => import('../leads/stop-calls').then((m) => m.StopCallsDialog));
@@ -59,9 +60,6 @@ const CallingDetails = dynamic(
 );
 const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
 const OPENS_LATER = [loadStopCalls, loadLastCall];
-
-/** How often the queue is read again while the page is in sight: new leads come in all day. */
-const QUEUE_READ_MS = 60_000;
 
 /** One lead in the queue: when its call is due, or when it came in, and what it wants. */
 function CallRow({
@@ -130,7 +128,7 @@ export function CallingScreen({
   const actions = useLeadWords();
   const [queue, setQueue] = useState(initialQueue);
   const [view, setView] = useState<CallQueueView>('now');
-  const { lead, leaving, open, close, reread, headingRef, pending, failure } =
+  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
     useOpenLead(initialLead);
   const [stopping, setStopping] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -141,9 +139,9 @@ export function CallingScreen({
   const { load: loadQueue } = queueQuery;
 
   const readQueue = useCallback(
-    (which: CallQueueView) => {
+    (which: CallQueueView, by = listCallQueue) => {
       loadQueue(
-        () => listCallQueue({ ...queueInput(member), view: which }),
+        () => by({ ...queueInput(member), view: which }),
         (page) => {
           setQueue((before) => withFirstPage(before, page));
         },
@@ -151,18 +149,6 @@ export function CallingScreen({
     },
     [loadQueue, member],
   );
-
-  useEffect(() => {
-    const read = () => {
-      if (document.visibilityState === 'visible') readQueue(view);
-    };
-    const timer = window.setInterval(read, QUEUE_READ_MS);
-    document.addEventListener('visibilitychange', read);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', read);
-    };
-  }, [readQueue, view]);
 
   // The queue as the page lists it, held for the callbacks that open the next lead.
   const latest = useRef<{ items: readonly CallQueueItemDto[]; openId: string | undefined }>({
@@ -199,6 +185,12 @@ export function CallingScreen({
   });
   const { logging, press } = call;
   const { pick, picked, held, sending } = logging;
+  useReadAgain(logging, {
+    list: () => {
+      readQueue(view, recheckCallQueue);
+    },
+    lead: recheck,
+  });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
   const questions = useLeadQuestions(lead, (question) => {
     if (question === 'reopen') reread();
@@ -477,6 +469,8 @@ export function CallingScreen({
               setStopping(false);
               reread();
               readQueue(view);
+              // Nobody may call them, so the lead would only stand in the list as due.
+              if (lead.state === 'open' || lead.state === 'nurture') questions.ask('lose');
             }}
             onLose={() => {
               setStopping(false);

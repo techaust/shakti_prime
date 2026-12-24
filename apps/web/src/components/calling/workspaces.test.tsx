@@ -74,15 +74,20 @@ const { sent, atOnce, action } = vi.hoisted(() => {
 vi.mock('../../actions/calling', () => ({
   dialNumber: action('dialNumber'),
   listCallQueue: action('listCallQueue'),
+  recheckCallQueue: action('recheckCallQueue'),
   logCall: action('logCall'),
   planCall: action('planCall'),
   searchCallLeads: action('searchCallLeads'),
 }));
 vi.mock('../../actions/leads-page', () => ({
   loadLeadPage: action('loadLeadPage'),
+  recheckLeadPage: action('recheckLeadPage'),
   listLeadPeople: action('listLeadPeople'),
 }));
-vi.mock('../../actions/converting', () => ({ loadConvertingBoard: action('loadBoard') }));
+vi.mock('../../actions/converting', () => ({
+  loadConvertingBoard: action('loadBoard'),
+  recheckConvertingBoard: action('recheckBoard'),
+}));
 vi.mock('../../actions/dialling', () => ({
   dialCall: action('dialCall'),
   dialReadiness: action('dialReadiness'),
@@ -104,6 +109,7 @@ vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => null }));
 const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
 const { READY_RETRY_MS } = await import('./use-dialling');
+const { READ_AGAIN_MS } = await import('./use-read-again');
 
 const NOW = '2030-03-05T10:00:00.000Z';
 const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
@@ -243,6 +249,13 @@ const PLAN = {
   allowed: true,
   refusals: [],
 };
+const HOUR = 3_600_000;
+/** The plan of a call as the server answers it now, by a clock `ahead` of the browser's. */
+const planNow = (ahead = 0, hoursLeft = 8 * HOUR) => ({
+  ...PLAN,
+  asOf: new Date(Date.now() + ahead).toISOString(),
+  hoursTurnAt: new Date(Date.now() + ahead + hoursLeft).toISOString(),
+});
 /** A call placed on the company's line. */
 const placed = (who: Who) => ({
   id: id(`b00${who}`),
@@ -261,12 +274,14 @@ let host: HTMLElement;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  readFor = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clockNow() + readFor);
   sent.clear();
   atOnce.clear();
   window.localStorage.clear();
   // jsdom lays nothing out, so it does not scroll either.
   Element.prototype.scrollIntoView = () => undefined;
-  atOnce.set('planCall', () => PLAN);
+  atOnce.set('planCall', () => planNow());
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>
     lead(WHO.find((who) => leadId(who) === opportunityId) ?? 'a'),
@@ -288,6 +303,7 @@ afterEach(async () => {
     root.unmount();
   });
   host.remove();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -337,10 +353,14 @@ async function press(key: string, { repeat = false } = {}): Promise<void> {
 }
 
 const NOT_CALLED = en.calling.notCalled;
+/** How long questions were read in this test, in milliseconds, which no test waits for. */
+let readFor = 0;
+const clockNow = performance.now.bind(performance);
 /** The question about a result for a customer nobody called, which stands outside the page. */
 const asked = () => document.querySelector('[role="alertdialog"]');
-/** Answers it, by the words of its button. */
-async function answer(words: string): Promise<void> {
+/** Answers it, by the words of its button, once a person has read it (or `after` so long). */
+async function answer(words: string, after = 1_000): Promise<void> {
+  readFor += after;
   const found = [...(asked()?.querySelectorAll('button') ?? [])].find(
     (b) => b.textContent === words,
   );
@@ -536,6 +556,105 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(asked()).toBeNull();
     await sendNow();
     expect(calls('logCall')).toHaveLength(1);
+  });
+
+  it('counts a call from the press by the server’s clock, however wrong the computer’s is', async () => {
+    atOnce.set('planCall', () => planNow(2 * HOUR));
+    await start();
+    await save();
+    const started = Date.parse(String(last('logCall').input.startedAt));
+    expect(Math.abs(started - (Date.now() + 2 * HOUR))).toBeLessThan(5_000);
+  });
+
+  it('names a call left without its result until that is saved, on the next page too', async () => {
+    const note = en.calling.lastCall.left.replace('{name}', NAMES.a);
+    await start();
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    expect(text()).not.toContain(note);
+    await open('b');
+    expect(text()).toContain(note);
+    // The page is left and another that calls is opened: the server says that nobody saved it.
+    await act(async () => {
+      root.unmount();
+      await settled();
+    });
+    root = createRoot(host);
+    await start();
+    await last('providerCallStatus').ok({ ...placed('a'), callId: null });
+    await open('b');
+    expect(text()).toContain(note);
+    await click(button(en.calling.unsaved.open));
+    expect(heading()).toContain(NAMES.a);
+    expect(text()).not.toContain(note);
+    await toOutcomes();
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input).toMatchObject({ providerCallId: placed('a').id });
+    await last('logCall').ok(SAVED);
+    await open('b');
+    expect(text()).not.toContain(note);
+  });
+
+  it('names no call that was saved elsewhere meanwhile', async () => {
+    await start();
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await act(async () => {
+      root.unmount();
+      await settled();
+    });
+    root = createRoot(host);
+    await start();
+    await last('providerCallStatus').ok({ ...placed('a'), callId: id('b0ff') });
+    await open('b');
+    expect(text()).not.toContain(en.calling.lastCall.left.replace('{name}', NAMES.a));
+  });
+
+  describe('as time passes', () => {
+    const pass = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    it('reads the open lead again each minute, and not while an outcome waits', async () => {
+      vi.useFakeTimers();
+      atOnce.set('recheckLeadPage', () => ({ ...lead('a'), consentWithdrawn: true }));
+      atOnce.set('recheckCallQueue', () => queue);
+      atOnce.set('recheckBoard', () => board);
+      await start();
+      await pass(READ_AGAIN_MS);
+      expect(calls('recheckLeadPage')).toHaveLength(1);
+      expect(last('recheckLeadPage').input).toEqual({ entityId: 1, opportunityId: leadId('a') });
+      // What a colleague changed meanwhile stands on the page before anything is pressed.
+      expect(text()).toContain(en.calling.plan.doNotCall);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.append(dialog);
+      await pass(READ_AGAIN_MS);
+      dialog.remove();
+      expect(calls('recheckLeadPage')).toHaveLength(1);
+    });
+
+    it('takes “You may call” from the page as the calling hours end', async () => {
+      vi.useFakeTimers();
+      atOnce.set('planCall', () => planNow(0, 5 * 60_000));
+      await start();
+      expect(text()).toContain(en.calling.plan.mayCall);
+      const already = calls('planCall').length;
+      await pass(4 * 60_000);
+      expect(calls('planCall')).toHaveLength(already);
+      atOnce.set('planCall', () => ({
+        ...planNow(0, 12 * HOUR),
+        allowed: false,
+        refusals: ['outside_calling_hours'],
+      }));
+      await pass(60_000);
+      expect(calls('planCall')).toHaveLength(already + 1);
+      expect(text()).not.toContain(en.calling.plan.mayCall);
+      expect(text()).toContain(en.calling.plan.refusal.outside_calling_hours);
+    });
   });
 
   it('leaves the keys to an open menu', async () => {
@@ -777,8 +896,8 @@ describe('Calling, one call after another', () => {
     expect(heading()).toContain(NAMES.b);
     await choose();
     expect(asked()?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.b));
-    // A third press of the same finger, on the question that has just come, says nothing yet.
-    await answer(NOT_CALLED.save);
+    // A third press of the same finger, on the question that has just come, leaves it standing.
+    await answer(NOT_CALLED.save, 0);
     expect(asked()).not.toBeNull();
     await answer(NOT_CALLED.keep);
     await sendNow();

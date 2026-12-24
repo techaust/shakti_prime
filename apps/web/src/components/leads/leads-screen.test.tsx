@@ -11,7 +11,8 @@ import { LeadsScreen } from './leads-screen';
 // The leads list as the server sends it and as the browser takes it over: why a lead has its score
 // is written when a person asks, so a full page of leads stays inside its weight (WEB-1).
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('../../actions/crm', () => ({ listLeads: vi.fn() }));
 vi.mock('../../actions/profile', () => ({
   deleteView: vi.fn(),
@@ -86,6 +87,20 @@ afterEach(() => {
   });
   host.remove();
   vi.unstubAllGlobals();
+});
+
+describe('a customer’s number in the leads list', () => {
+  it('opens the lead, where Call asks every rule, and dials nobody', () => {
+    takeOver();
+    const first = [...host.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('98765 40001'),
+    );
+    act(() => {
+      first?.click();
+    });
+    expect(push).toHaveBeenCalledWith(`/leads/1/${row.id}?tab=calls`);
+    expect(host.querySelector('a[href^="tel:"]')).toBeNull();
+  });
 });
 
 describe('why a lead has its score', () => {

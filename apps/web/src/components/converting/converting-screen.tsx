@@ -11,7 +11,7 @@ import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadConvertingBoard } from '../../actions/converting';
+import { loadConvertingBoard, recheckConvertingBoard } from '../../actions/converting';
 import { outcomeForKey } from '../../screens/calling';
 import {
   boardInput,
@@ -33,6 +33,7 @@ import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
+import { useReadAgain } from '../calling/use-read-again';
 import { whenHere } from '../calling/when-here';
 import { askFirst } from '../leads/ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
@@ -49,9 +50,6 @@ const KeysHelp = dynamic(
     loading: () => <Skeleton className="h-9 w-40" />,
   },
 );
-
-/** How often the list is read again while the page is in sight. */
-const BOARD_READ_MS = 60_000;
 
 type View = 'todo' | 'all';
 
@@ -129,6 +127,7 @@ export function ConvertingScreen({
   const [view, setView] = useState<View>(initialBoard.actions.length === 0 ? 'all' : 'todo');
   const [tab, setTab] = useState<LeadPageTab>(() => tabOfAction(initialBoard.actions[0]));
   const [quoting, setQuoting] = useState(false);
+  const quoteButton = useRef<HTMLButtonElement>(null);
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -137,23 +136,18 @@ export function ConvertingScreen({
   const lineOf = useLeadLine();
 
   const { load: loadBoard, failure: boardFailure } = useQuery<ConvertingBoardDto>();
-  const { lead, leaving, open, close, reread, headingRef, pending, failure } =
+  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
     useOpenLead(initialLead);
 
+  const readBoard = useCallback(
+    (by: typeof loadConvertingBoard) => {
+      loadBoard(() => by(boardInput({ ownerId, entityId })), setBoard);
+    },
+    [loadBoard, ownerId, entityId],
+  );
   const refreshBoard = useCallback(() => {
-    loadBoard(() => loadConvertingBoard(boardInput({ ownerId, entityId })), setBoard);
-  }, [loadBoard, ownerId, entityId]);
-  useEffect(() => {
-    const read = () => {
-      if (document.visibilityState === 'visible') refreshBoard();
-    };
-    const timer = window.setInterval(read, BOARD_READ_MS);
-    document.addEventListener('visibilitychange', read);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', read);
-    };
-  }, [refreshBoard]);
+    readBoard(loadConvertingBoard);
+  }, [readBoard]);
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
@@ -180,6 +174,12 @@ export function ConvertingScreen({
   const call = useLeadCall(callable, leaving, { onSaved: changed });
   const { logging, press } = call;
   const { pick, picked } = logging;
+  useReadAgain(logging, {
+    list: () => {
+      readBoard(recheckConvertingBoard);
+    },
+    lead: recheck,
+  });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
   const questions = useLeadQuestions(lead, (question) => {
     if (question === 'give' || question === 'lose' || question === 'later') {
@@ -490,6 +490,7 @@ export function ConvertingScreen({
                   keys: keysOn,
                   quote: {
                     making: quoting,
+                    ref: quoteButton,
                     onMake: () => {
                       onQuoting(true);
                     },
@@ -514,6 +515,7 @@ export function ConvertingScreen({
                     onTab={onTab}
                     quoting={quoting}
                     onQuoting={onQuoting}
+                    quoteButton={quoteButton}
                     call={call}
                     copilot={copilot}
                     keys={keys}

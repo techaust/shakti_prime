@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { callerQueueHref } from '../../screens/calling';
 import { formatCount } from '../../screens/format';
+import { BADGE_WRAPS } from './badge-wraps';
 import { NearTime } from './near-time';
 
 /** Late first calls and calls that are due, in one badge, and since when the oldest waits. */
@@ -22,7 +23,7 @@ function Behind({ row }: { row: TeamQueueDto }) {
             <StatusBadge tone="success">{t('onTime')}</StatusBadge>
           )
         ) : (
-          <StatusBadge tone={row.late > 0 ? 'danger' : 'warning'}>
+          <StatusBadge tone={row.late > 0 ? 'danger' : 'warning'} className={BADGE_WRAPS}>
             {[
               row.late > 0 ? t('firstLate', { count: row.late }) : undefined,
               row.due > 0 ? t('callsDue', { count: row.due }) : undefined,

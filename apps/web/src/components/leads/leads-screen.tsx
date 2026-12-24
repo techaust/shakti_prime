@@ -11,6 +11,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { listLeads } from '../../actions/crm';
 import { oneOf } from '../../screens/words';
@@ -18,6 +19,7 @@ import { LEAD_SORT_COLUMNS, SCORE_FACTORS } from '../../screens/contract-values'
 import { customerHref } from '../../screens/customers';
 import { DateTime } from '../date-time';
 import { formatDateTime, formatPhone } from '../../screens/format';
+import { leadPageHref } from '../../screens/lead-page';
 import type { LeadRow, LeadRowPage } from '../../screens/lead-rows';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
@@ -57,6 +59,7 @@ export function LeadsScreen({
   const [rows, setRows] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const { load, pending, failure } = useQuery<LeadRowPage>();
+  const router = useRouter();
   // The order the rows on screen were read in; an answer read in an older order is dropped.
   const sorted = useRef<LeadSort | undefined>(undefined);
   const view = useGridView({
@@ -114,15 +117,23 @@ export function LeadsScreen({
       id: 'phone',
       header: t('columns.phone'),
       numeric: true,
-      // A number on the do-not-disturb list, or of a customer who withdrew call consent, stays
-      // readable but is not offered for a call, as on Account 360.
+      // The number opens the lead, where Call asks the hours, consent and the do-not-disturb list; no
+      // number is dialled from the list itself. One on that list, or of a customer who withdrew call
+      // consent, stays readable but is not offered for a call, as on Account 360.
       cell: (l) =>
         l.phone === null ? (
           notRecorded
         ) : l.callable ? (
-          <a href={`tel:${l.phone}`} className="text-accent-text hover:underline">
+          // A button and not a link: fifty more addresses would take the page over its weight.
+          <button
+            type="button"
+            className="text-accent-text hover:underline"
+            onClick={() => {
+              router.push(leadPageHref(l.entityId, l.id, 'calls'));
+            }}
+          >
             {formatPhone(l.phone)}
-          </a>
+          </button>
         ) : (
           formatPhone(l.phone)
         ),

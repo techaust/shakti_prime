@@ -42,8 +42,11 @@ const ANSWERABLE = sql`((select app.has_perm('messaging.send:entity'))
 /** One of those that waits for an answer from us: what the list holds and the count counts. */
 const WAITS = sql`t.needs_reply and ${ANSWERABLE}`;
 
-/** When the customer last wrote, or when the chat began for one they have not written in. */
-const LATEST = sql`coalesce(t.last_inbound_at, t.created_at)`;
+/**
+ * When the customer last wrote, or when the chat began for one they have not written in: the
+ * expression of `whatsapp_threads_entity_latest_idx`, as `case` for the reason given there.
+ */
+const LATEST = sql`(case when t.last_inbound_at is null then t.created_at else t.last_inbound_at end)`;
 
 /** The order a view is read in: the longest wait first, else the latest chat first. */
 function orderOf(view: ChatView): KeysetOrder {

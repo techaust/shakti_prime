@@ -23,6 +23,8 @@ import { formatDate, formatPhone, formatTime } from '../format';
 import { istDay } from '../ist';
 import { ChatSkeleton } from './chat-skeleton';
 import { ReplyBox, ReplyFrame } from './reply-box';
+import { lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
+import { WAITING_POLL_MS } from './waiting';
 
 const loadReady = whenHere(() => import('./ready-message').then((m) => m.ReadyMessage));
 const loadFile = whenHere(() => import('./customer-file').then((m) => m.CustomerFile));
@@ -85,7 +87,10 @@ export const WhatsAppThread = forwardRef<
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
-    /** When the list beside it last heard from the customer: a newer message is then read. */
+    /**
+     * When the list beside it last heard from the customer: a newer message is then read. Without
+     * it, as no list holds the chat, the chat is read again every 15 seconds.
+     */
     heardAt?: string | null | undefined;
     /** Something was sent or decided, so a list of chats beside it is out of date. */
     onAnswered?: () => void;
@@ -96,9 +101,12 @@ export const WhatsAppThread = forwardRef<
 ) {
   const t = useTranslations('messaging.thread');
   useLoadedAhead(OPENS_LATER);
-  const [view, setView] = useState<ThreadViewDto | undefined>(initial);
-  const [earlier, setEarlier] = useState<WhatsAppMessageDto[]>([]);
-  const [cursor, setCursor] = useState<string | null>(initial?.nextCursor ?? null);
+  const [chat, setChat] = useState<ShownChat | undefined>(
+    initial === undefined
+      ? undefined
+      : { view: initial, earlier: [], cursor: initial.nextCursor },
+  );
+  const { view, earlier = [], cursor = null } = chat ?? {};
   // How often the chat was read again: the assistant's draft is read with it.
   const [reads, setReads] = useState(0);
   const [ready, setReady] = useState(false);
@@ -107,15 +115,22 @@ export const WhatsAppThread = forwardRef<
   const box = useRef<HTMLOListElement>(null);
   const Heading = level === 2 ? 'h2' : 'h3';
 
+  /** Which read was asked for last, and which is shown: an older answer that comes late is dropped. */
+  const asked = useRef(0);
+  const answered = useRef(0);
+  const newestRead = useRef(initial === undefined ? undefined : lastOf(initial));
   const read = useCallback(
     (by: typeof loadThread) => {
+      const turn = (asked.current += 1);
       load(
         () => by({ entityId, threadId }),
         (data) => {
-          setView(data);
-          setEarlier([]);
-          setCursor(data.nextCursor);
-          setReads((n) => n + 1);
+          if (turn < answered.current) return;
+          answered.current = turn;
+          setChat((shown) => readAgain(shown, data));
+          // A chat looked at again by itself, with nothing new in it, has no other draft either.
+          if (by === loadThread || lastOf(data) !== newestRead.current) setReads((n) => n + 1);
+          newestRead.current = lastOf(data);
         },
       );
     },
@@ -137,6 +152,22 @@ export const WhatsAppThread = forwardRef<
     heard.current = heardAt;
     if (knownAt === null || Date.parse(heardAt) > Date.parse(knownAt)) read(recheckThread);
   }, [heardAt, knownAt, read]);
+
+  // With no list beside it that tells of a new message, or once the chat has left that list, it
+  // is read again by itself while the page is in sight.
+  const alone = heardAt === undefined;
+  useEffect(() => {
+    if (!alone) return undefined;
+    const again = () => {
+      if (document.visibilityState === 'visible') read(recheckThread);
+    };
+    const timer = window.setInterval(again, WAITING_POLL_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [alone, read]);
 
   const mayAnswer = view?.canSend === true && !view.thread.optedOut;
   const draft = useDraft({ entityId, threadId, reads, off: !mayAnswer });
@@ -237,8 +268,7 @@ export const WhatsAppThread = forwardRef<
             more.load(
               () => loadThread({ entityId, threadId, cursor }),
               (data) => {
-                setEarlier((shown) => [...shown, ...data.messages]);
-                setCursor(data.nextCursor);
+                setChat((shown) => withEarlier(shown, data));
               },
             );
           }}

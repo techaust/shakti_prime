@@ -161,7 +161,8 @@ export function Outcomes({
       {outcomes.length === 0 ? (
         <p className="text-text-muted">{t('none')}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        // Two beside each other, or one where large letters would break a word.
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))] gap-2 @2xl:grid-cols-4">
           {outcomes.map((outcome) => {
             const suggested = outcome.id === marked;
             return (
