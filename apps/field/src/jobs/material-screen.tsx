@@ -73,6 +73,8 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
       .sort((a, b) => b.dispatchNo - a.dispatchNo),
   ];
 
+  // The job left the phone with the camera open: given back, it does not open by itself.
+  if (camera !== undefined && project === undefined) setCamera(undefined);
   if (camera !== undefined && project !== undefined) {
     const dispatchId = camera;
     return (

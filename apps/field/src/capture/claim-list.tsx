@@ -40,7 +40,8 @@ export function StandingLabel({ standing }: { standing: ClaimStanding }) {
 }
 
 /** A claim the person can still change. */
-const isOpen = (standing: ClaimStanding) => standing === 'onPhone' || standing === 'draft';
+/** Whether the person can still change it: the others are only read. */
+export const isOpen = (standing: ClaimStanding) => standing === 'onPhone' || standing === 'draft';
 
 /** What is still to come back to the person, then each of their claims with where it stands. */
 export function ClaimList({

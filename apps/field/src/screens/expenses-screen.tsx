@@ -10,7 +10,7 @@ import {
   type DraftLine,
   type OpenClaim,
 } from '../capture/capture';
-import { ClaimList } from '../capture/claim-list';
+import { ClaimList, isOpen } from '../capture/claim-list';
 import { ClaimPage, spendName } from '../capture/claim-page';
 import {
   changeClaim,
@@ -159,6 +159,18 @@ export function ExpensesScreen({
     );
   }
 
+  // What is open left the phone, or was sent from elsewhere: nothing of it opens again by itself.
+  const standing = claimRows(sources).find((row) => row.id === claimId)?.standing;
+  if (
+    claimId !== undefined &&
+    !sending &&
+    (claim === undefined || (standing !== undefined && !isOpen(standing)))
+  ) {
+    setClaimId(undefined);
+  }
+  if (spendId !== undefined && spend === undefined) setSpendId(undefined);
+  if (camera && spend === undefined) setCamera(false);
+
   const notKept = failed ? t('drafts.notDone') : unkept ? t('drafts.notKept') : undefined;
 
   if (claim === undefined) {
@@ -291,7 +303,7 @@ export function ExpensesScreen({
       key={claim.id}
       claim={claim}
       at={began}
-      standing={claimRows(sources).find((row) => row.id === claim.id)?.standing ?? 'onPhone'}
+      standing={standing ?? 'onPhone'}
       companies={records.companies}
       placeName={(projectId) => {
         const project = jobs.projects.find((p) => p.id === projectId);

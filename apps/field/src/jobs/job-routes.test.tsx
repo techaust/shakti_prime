@@ -682,6 +682,70 @@ describe('what is open when an alert opens another job', () => {
   );
 });
 
+/** The three screens that take a photo of the job, by its purpose, up to the open camera. */
+const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
+  survey_photo: async (job) => {
+    await fromToday(job, WORK.survey);
+    await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
+  },
+  qc_photo: async (job) => {
+    await fromToday(job, WORK.checklist);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
+  },
+  arrival_photo: async (job) => {
+    await fromToday(job, WORK.material);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
+  },
+};
+
+describe('what is open when the office takes the job away, and gives it back', () => {
+  /** The office takes the job from the person, and the phone hears of it; then it comes back. */
+  async function takenAndBack({ office, phone }: Opened, job: Job): Promise<void> {
+    const record = office.records.get(job.id)?.record ?? {};
+    office.setOnline(true);
+    office.remove(job.id);
+    await phone.wake();
+    expect(await screen.findByText(t('jobs.missing'))).toBeTruthy();
+    office.put('projects', job.id, record);
+    await phone.wake();
+    await waitFor(() => {
+      expect(screen.queryByText(t('jobs.missing'))).toBeNull();
+    });
+  }
+
+  for (const [what, { handover, open, says, place }] of Object.entries(ASKED)) {
+    if (place !== undefined) continue;
+    it(
+      `does not ask again by itself: ${what}`,
+      async () => {
+        const opened = await twoJobs(handover);
+        opened.office.setOnline(false);
+        await open(opened.a);
+        expect(await screen.findByText(says)).toBeTruthy();
+        await takenAndBack(opened, opened.a);
+        expect(screen.queryAllByText(says, { includeHiddenElements: true })).toHaveLength(0);
+      },
+      TEST_MS,
+    );
+  }
+
+  for (const purpose of Object.keys(CAMERAS)) {
+    it(
+      `does not open the camera again by itself: ${purpose}`,
+      async () => {
+        const opened = await twoJobs();
+        opened.office.setOnline(false);
+        await CAMERAS[purpose]?.(opened.a);
+        expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
+        await takenAndBack(opened, opened.a);
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      },
+      TEST_MS,
+    );
+  }
+});
+
 describe("a job's work", () => {
   it(
     'shows the signature that is kept when a new one was begun and left',
@@ -786,22 +850,6 @@ describe("a job's work", () => {
   );
 });
 
-/** The three screens that take a photo of the job, by its purpose, up to the open camera. */
-const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
-  survey_photo: async (job) => {
-    await fromToday(job, WORK.survey);
-    await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
-  },
-  qc_photo: async (job) => {
-    await fromToday(job, WORK.checklist);
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
-  },
-  arrival_photo: async (job) => {
-    await fromToday(job, WORK.material);
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
-  },
-};
 /** What each screen's list of photos says with one taken, and the button that asks to remove it. */
 const PHOTO = t('photos.number', { number: 1 });
 const TAKEN: Record<string, { says: string; remove: string }> = {

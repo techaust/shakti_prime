@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { memoryDatabase } from '../test/memory-database';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
@@ -162,6 +162,27 @@ describe('Changes to check', () => {
       drawdownM: 5,
       remarks: 'Gate at the back',
     });
+  });
+
+  it('asks afresh when an answer sent again was changed again meanwhile', async () => {
+    const { engine, office, siteId } = await phoneWithConflicts();
+    await show(engine);
+    await screen.findByText(t('conflicts.sub', { count: 3 }));
+    await choose(/^Silora/);
+    for (const side of [/^45,/, /^5,/]) await choose(side);
+    await press(t('conflicts.send'));
+    await screen.findByText(t('conflicts.sub', { count: 1 }));
+    office.advance(HOUR);
+    office.editSite(siteId, { village: 'Harmara' });
+    await act(async () => {
+      await engine.syncOnce();
+    });
+    // The choice was between Silora and Rupangarh: it says nothing of the new one.
+    expect(await screen.findByRole('radio', { name: /^Harmara/ })).toBeOnTheScreen();
+    expect(screen.getAllByRole('radio', { selected: false })).toHaveLength(2);
+    await press(t('conflicts.send'));
+    expect(screen.getByText(t('conflicts.chooseFirst'))).toBeOnTheScreen();
+    expect(engine.getStatus()).toMatchObject({ waiting: 0 });
   });
 
   it('leads to the checklist that was sent back, where that stopped a step', async () => {

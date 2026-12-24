@@ -187,6 +187,8 @@ function JobSurvey({
     };
   }, [shown]);
 
+  // The job left the phone with the camera open: given back, it does not open by itself.
+  if (camera && project === undefined) setCamera(false);
   if (camera && project !== undefined) {
     return (
       <capture.Camera

@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
@@ -101,6 +101,12 @@ function visitAt(office: FakeOffice, village: string, startsAt: string, projectN
   office.put('schedule_slots', officeId(), slotRecord(projectId, stepId, startsAt));
   return projectId;
 }
+/** The phone hears from the office while the screen shows. */
+const hears = (engine: SyncEngine, office: FakeOffice) =>
+  act(async () => {
+    office.advance(1000);
+    await engine.syncOnce();
+  });
 const event = (type: string, occurredAt: string, projectId: string | null = null) => ({
   entityId: ENTITY,
   type,
@@ -691,4 +697,92 @@ describe('the Claims screen', () => {
       expect(screen.getByRole('radio', { name: new RegExp(no) })).toBeTruthy();
     }
   });
+});
+
+describe('what the office takes away while it is open', () => {
+  it(
+    'closes the camera of a job that is gone, and never records it as the office',
+    async () => {
+      const office = fakeOffice();
+      const [, projectNo = ''] = twoJobs(office);
+      const engine = await synced(office);
+      const job = [...office.records.values()].find((r) => r.record.projectNo === projectNo);
+      if (job === undefined) throw new Error('no job');
+      await render(checkIn(engine, fakeCapture({ position: NEAR, now: new Date(office.now()) })));
+      const radio = () => screen.findByRole('radio', { name: new RegExp(projectNo) });
+      await fireEvent.press(await radio());
+      await press(t('checkIn.takePhoto'));
+      expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
+      office.remove(job.id);
+      await hears(engine, office);
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      });
+      expect(await outbox(engine)).toEqual([]);
+      // Given back, neither the camera nor the choice comes back by itself.
+      office.put('projects', job.id, job.record);
+      await hears(engine, office);
+      expect((await radio()).props.accessibilityState).toEqual({ selected: false });
+      expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+    },
+    COLD_START_MS,
+  );
+
+  it(
+    'goes back to the list from a claim that is gone, with its spend and its camera',
+    async () => {
+      const office = fakeOffice();
+      const [draft, line] = [officeId(), officeId()];
+      const record = {
+        entityId: ENTITY,
+        state: 'draft',
+        total: '640.00',
+        createdAt: new Date(office.now()).toISOString(),
+        submittedAt: null,
+        rejectionReason: null,
+        lines: [
+          {
+            id: line,
+            category: 'fuel',
+            spentOn: '2026-11-28',
+            amount: '640.00',
+            description: 'Diesel',
+            receiptFileId: null,
+            projectId: null,
+            overLimit: false,
+          },
+        ],
+      };
+      office.put('expense_claims', draft, record);
+      const engine = await synced(office);
+      await render(claims(engine));
+      const row = () => screen.findByRole('button', { name: /640\.00/ });
+      await fireEvent.press(await row());
+      await fireEvent.press(await screen.findByRole('button', { name: /^Fuel/ }));
+      await press(t('expenses.photograph'));
+      expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
+      const atList = async () => {
+        await waitFor(() => {
+          expect(screen.getByRole('header', { name: t('expenses.title') })).toBeTruthy();
+        });
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      };
+      // Sent from the website meanwhile: there is nothing left to change here.
+      office.put('expense_claims', draft, {
+        ...record,
+        state: 'submitted',
+        submittedAt: record.createdAt,
+      });
+      await hears(engine, office);
+      await atList();
+      office.remove(draft);
+      await hears(engine, office);
+      expect(await screen.findByText(t('expenses.emptyTitle'))).toBeTruthy();
+      office.put('expense_claims', draft, record);
+      await hears(engine, office);
+      expect(await row()).toBeTruthy();
+      await atList();
+    },
+    COLD_START_MS,
+  );
 });

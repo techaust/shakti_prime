@@ -1,9 +1,10 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentType } from 'react';
+import { use, useCallback, useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CoveredContext } from '../components/overlay';
 import { Actions, Body, Button, Notice } from '../components/ui';
 import { useTextSize } from '../components/text-size';
 import { t } from '../i18n';
@@ -106,7 +107,8 @@ const NOTE_GROWS = 1.3;
  * The camera over the whole screen, dark in every look: whose work it is for, what it sees, whether
  * the phone knows the place, never its numbers, and one large button. The photo is on the phone
  * from the press on; the person then looks at it, and keeps it or takes it again. The phone's Back
- * closes the camera before the page beneath it, and waits, as Cancel does, while a photo is kept.
+ * closes the camera before the page beneath it, and waits, as Cancel does, while a photo is kept;
+ * while the authenticator code page covers the camera, Back is that page's.
  */
 function FullCamera({
   facing,
@@ -118,8 +120,10 @@ function FullCamera({
   const { camera, pending, failed, kept, shoot, again } = useShutter({ onTaken });
   const { footInPage } = useTextSize();
   const close = kept === undefined ? onCancel : onUse;
+  const covered = use(CoveredContext);
   useFocusEffect(
     useCallback(() => {
+      if (covered) return;
       const pressed = BackHandler.addEventListener('hardwareBackPress', () => {
         if (!pending) close();
         return true;
@@ -127,7 +131,7 @@ function FullCamera({
       return () => {
         pressed.remove();
       };
-    }, [close, pending]),
+    }, [close, covered, pending]),
   );
   const allowed = permission?.granted === true;
   return (

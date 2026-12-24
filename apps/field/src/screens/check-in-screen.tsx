@@ -171,6 +171,14 @@ export function CheckInScreen({
       });
   };
 
+  // A job the office took away is no place to check in at. Given back, it is chosen again by the
+  // person, and the camera does not open by itself; whoever is in there can still check out.
+  const isGone = (at: Where | undefined) =>
+    at?.projectId !== undefined &&
+    !jobs.projects.some((p) => p.id === at.projectId && p.state === 'active');
+  if (isGone(chosen)) setChosen(undefined);
+  if (camera !== undefined && !camera.out && isGone(camera.where)) setCamera(undefined);
+
   if (camera !== undefined) {
     const { out, where: at } = camera;
     const place = placeWords({ projectId: at.projectId ?? null, placeId: null }, jobs, records);

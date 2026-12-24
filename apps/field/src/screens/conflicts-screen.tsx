@@ -116,6 +116,8 @@ export function ConflictsScreen({
           .map(({ field }) => field)
           .filter((field) => chosen[item.id]?.[field] === 'mine');
         await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        // Sent again it may come back, over another value: that is a choice of its own.
+        setChosen((all) => ({ ...all, [item.id]: undefined }));
       }
     });
   };
