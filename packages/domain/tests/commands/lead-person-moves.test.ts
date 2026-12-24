@@ -216,28 +216,35 @@ describe('at the same moment', () => {
     });
   });
 
-  it('a call that arrives during a join makes no lead on the customer joined away, and one tried again finds the kept', async () => {
-    const phone = number();
-    const kept = await one('Ramesh');
-    const merged = await known([{ name: nameOf('Suresh'), phone }]);
-    const input = arrival(phone);
-    const met = await meets(
-      await heldCommand(exec, mergeCustomers, merge(kept.account, merged.account)),
-      () => run(workers(), ingestLead, input),
-    );
-    expect(met.waited).toBe(true);
-    expect(met.other).toBeUndefined();
-    const again = await run<{ leadId: string }>(workers(), ingestLead, input);
-    expect(await leadRow(again.leadId)).toEqual({
-      person: merged.people[0],
-      account: kept.account,
-    });
-    const [left] = await asMigrator(
-      (m) => m<{ n: number }[]>`
-        select count(*)::int as n from opportunities where account_id = ${merged.account}`,
-    );
-    expect(left?.n).toBe(0);
-  });
+  // One person has the number, and a family has it, whose lead names nobody and so is not held back
+  // by its person having gone.
+  it.each([1, 2])(
+    'a call that arrives during a join makes no lead on the customer joined away, and one tried again finds the kept (%i with the number)',
+    async (holders) => {
+      const phone = number();
+      const kept = await one('Ramesh');
+      const merged = await known(
+        ['Suresh', 'Sita'].slice(0, holders).map((name) => ({ name: nameOf(name), phone })),
+      );
+      const input = arrival(phone);
+      const met = await meets(
+        await heldCommand(exec, mergeCustomers, merge(kept.account, merged.account)),
+        () => run(workers(), ingestLead, input),
+      );
+      expect(met.waited).toBe(true);
+      expect(met.other).toBeUndefined();
+      const again = await run<{ leadId: string }>(workers(), ingestLead, input);
+      expect(await leadRow(again.leadId)).toEqual({
+        person: holders === 1 ? merged.people[0] : null,
+        account: kept.account,
+      });
+      const [left] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from opportunities where account_id = ${merged.account}`,
+      );
+      expect(left?.n).toBe(0);
+    },
+  );
 
   it('a lead by a person who goes back, made while the join is undone, names nobody or is refused', async () => {
     const [kept, merged] = [await withLead('Ramesh'), await withLead('Suresh')];
