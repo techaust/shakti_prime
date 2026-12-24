@@ -251,6 +251,9 @@ export const TeamAttendanceDayRowDto = z
     status: AttendanceDayStatusSchema,
     marks: z.array(AttendanceDayMarkSchema),
     firstInAt: z.iso.datetime().nullable(),
+    /** Where they came in: the office or hub's name, or a visit's site; neither when not known. */
+    placeName: z.string().nullable(),
+    atSite: z.boolean(),
     lastOutAt: z.iso.datetime().nullable(),
     minutesWorked: z.number().int().min(0).nullable(),
   })

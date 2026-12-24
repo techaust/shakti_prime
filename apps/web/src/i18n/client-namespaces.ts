@@ -91,7 +91,15 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives'],
+  '/hr': [
+    'common',
+    'files',
+    'hr',
+    'incentives',
+    'leaveToDecide',
+    'pictureViewer',
+    'teamAttendance',
+  ],
   // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
   // (`finance.expenses`, the one part of the group its layout keeps).
   '/my-work': [
@@ -105,7 +113,6 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',

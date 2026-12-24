@@ -1,39 +1,86 @@
+import { EmptyState, Skeleton } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { notFound, redirect } from 'next/navigation';
+import { Suspense } from 'react';
 import { getLeaveScreen } from '../../../../actions/hr';
-import { LeaveScreen } from '../../../../components/hr/leave-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { ListPlace } from '../../../../components/finance/list-place';
+import { AwayStrip } from '../../../../components/hr/away-strip';
+import { LeaveToDecide } from '../../../../components/hr/leave-to-decide';
+import { ReadFailed } from '../../../../components/screens/read-failed';
+import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { screenAccess, screenTitle } from '../../../../screens/access';
+import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { istToday } from '../../../../screens/ist';
+import { moneyCompany } from '../../../../screens/money-company';
+import { MY_LEAVE_HREF } from '../../../../screens/my-work';
 import { firstFailure } from '../../../../screens/result';
-import { requestCompanies } from '../companies';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('hr-leave'), (await getTranslations('hr.leave'))('title'));
+  return screenTitle(navRequires('hr-leave'), (await getTranslations('leaveToDecide'))('title'));
 }
 
 /**
- * HR › Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): the caller's own leave, and for
- * a holder of `hr.leave.approve` the requests waiting for their decision.
+ * Leave to decide (docs/runs/phase7/vs-people.md point 17, PRD HR-02): what waits for the reader,
+ * and who is away in these two weeks. A person's own leave stood here once, so whoever decides
+ * none is led to it under My work.
  */
-export default async function LeavePage() {
-  const { principal, access, can } = await screenAccess(navRequires('hr-leave'));
-  const t = await getTranslations('hr.leave');
-  const screen = await getLeaveScreen();
+export default async function LeaveToDecidePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const screen = await screenAccess();
+  const required = navRequires('hr-leave');
+  if (![required].flat().every((g) => g === undefined || screen.can(g.key, g.scope))) {
+    if (screen.can('hr.leave.request', 'own')) redirect(MY_LEAVE_HREF);
+    notFound();
+  }
+  const query = await searchParams;
+  const { entityId, choice } = moneyCompany(screen, query.company);
+  const [t, read] = await Promise.all([getTranslations('leaveToDecide'), getLeaveScreen()]);
+  const failure = firstFailure(read);
+  const rows = read.ok ? read.data.toDecide : [];
+  const today = istToday(new Date());
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {screen.ok ? (
-        <LeaveScreen
-          initial={screen.data}
-          companies={requestCompanies(principal, access)}
-          canDecide={can('hr.leave.approve', 'team')}
+    <Page
+      title={t('title')}
+      description={
+        read.ok ? t('waiting', { count: new Set(rows.map((r) => r.employeeId)).size }) : undefined
+      }
+    >
+      {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
+      {read.ok ? (
+        <ListPlace label={t('title')}>
+          {rows.length === 0 ? (
+            <EmptyState title={t('emptyTitle')} message={t('emptyNote')} />
+          ) : (
+            <LeaveToDecide
+              rows={rows}
+              companies={choice === undefined ? undefined : companyNames(screen.access)}
+            />
+          )}
+        </ListPlace>
+      ) : null}
+      {choice === undefined ? null : (
+        <ListFilters
+          label={t('strip.filters')}
+          startsOver={[]}
+          filters={[{ param: 'company', label: t('strip.company'), ...choice }]}
         />
-      ) : (
-        <FailureMessage failure={firstFailure(screen)} />
       )}
+      <Suspense key={entityId} fallback={<Skeleton className="h-40 w-full" />}>
+        <AwayStrip
+          entityId={entityId}
+          around={today}
+          today={today}
+          waiting={rows}
+          title={t('strip.title')}
+        />
+      </Suspense>
     </Page>
   );
 }

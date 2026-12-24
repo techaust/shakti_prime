@@ -3,9 +3,14 @@
 // screens and their tests share them. A day's status is never worked out here: every day comes
 // decided from the server (`classifyAttendanceDay()`).
 
-import type { AttendanceDayStatus, RegularisationState } from '@shakti/contracts';
+import type {
+  AttendanceDayStatus,
+  AttendanceDecisionKind,
+  RegularisationState,
+} from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { withQuery } from './grown-list';
 import { IST_OFFSET_MS, istDay } from './ist';
 import { previousMonth } from './stock-valuation';
 
@@ -112,29 +117,54 @@ export function typedTime(text: string): string {
   return four.length > 2 ? `${four.slice(0, 2)}:${four.slice(2)}` : four;
 }
 
-export interface TeamAttendanceView {
-  company: number;
-  date: string;
-  month: string;
-  dayCursor?: string | null;
-  monthCursor?: string | null;
-  reviewCursor?: string | null;
-  requestCursor?: string | null;
+/** The three views of Attendance for whoever leads or runs HR. */
+export const TEAM_VIEWS = ['decide', 'day', 'month'] as const;
+export type TeamView = (typeof TEAM_VIEWS)[number];
+
+/**
+ * The view an address names. One from before the views, with a day or a month alone, still opens
+ * on that day or month.
+ */
+export function teamViewOf(query: {
+  view?: string | string[] | undefined;
+  date?: string | string[] | undefined;
+  month?: string | string[] | undefined;
+}): TeamView | undefined {
+  const named = TEAM_VIEWS.find((view) => view === query.view);
+  if (named !== undefined) return named;
+  if (query.date !== undefined) return 'day';
+  return query.month === undefined ? undefined : 'month';
 }
 
-/** Team attendance for a company, a day and a month, each list at its own page. */
-export function teamAttendanceHref(view: TeamAttendanceView): Route {
-  const params = new URLSearchParams({
-    company: String(view.company),
-    date: view.date,
-    month: view.month,
-  });
-  for (const key of ['dayCursor', 'monthCursor', 'reviewCursor', 'requestCursor'] as const) {
-    const value = view[key];
-    if (value !== undefined && value !== null) params.set(key, value);
-  }
-  return `/hr/attendance/team?${params.toString()}` as Route;
-}
+/** Attendance of the people a person leads, or of the company: a view, with its day or month. */
+export const teamAttendanceHref = (place: {
+  view?: TeamView | undefined;
+  company?: string | undefined;
+  date?: string | undefined;
+  month?: string | undefined;
+  show?: string | undefined;
+}): Route => withQuery('/hr/attendance/team', { ...place });
+
+/** The words of the address for what a decision is about. */
+const DECISION_WORD = {
+  check_in: 'check-in',
+  correction: 'correction',
+} as const satisfies Record<AttendanceDecisionKind, string>;
+
+/** The page one check-in or correction is decided on. */
+export const decisionHref = (
+  row: { kind: AttendanceDecisionKind; id: string },
+  company?: string,
+): Route =>
+  withQuery(`/hr/attendance/team/${DECISION_WORD[row.kind]}/${row.id}` as Route, { company });
+
+/** What an address names a decision about, if it names one. */
+export const decisionKind = (word: string): AttendanceDecisionKind | undefined =>
+  word === DECISION_WORD.check_in
+    ? 'check_in'
+    : word === DECISION_WORD.correction
+      ? 'correction'
+      : undefined;
 
 /** HR › Offices for a company. */
 export function officesHref(company: number): Route {

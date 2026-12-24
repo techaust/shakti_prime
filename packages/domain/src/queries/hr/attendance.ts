@@ -213,7 +213,7 @@ export async function readTeamAttendanceDay(
   );
   const people = page.slice(0, ATTENDANCE_PAGE_SIZE);
   const own = new Set((await ownRecords(ctx)).map((o) => o.id));
-  const { days } = await loadAttendanceDays(
+  const { days, checkIns } = await loadAttendanceDays(
     ctx.tx,
     people.map((p) => ({ ...p, entityId: input.entityId })),
     input.date,
@@ -221,10 +221,21 @@ export async function readTeamAttendanceDay(
     now,
   );
   const last = people.at(-1);
+  const cameIn = (d: AttendanceDay): AttendanceCheckIn | undefined =>
+    d.checkInIds
+      .map((id) => checkIns.get(id))
+      .find((c) => c !== undefined && c.occurredAt.getTime() === d.firstInAt?.getTime());
+  const names = await siteNames(
+    ctx.tx,
+    [...days.values()].flatMap(([d]) =>
+      d === undefined ? [] : [cameIn(d)?.attendanceSiteId ?? null],
+    ),
+  );
   return {
     date: input.date,
     rows: people.flatMap((p) => {
       const d = days.get(p.id)?.[0];
+      const first = d === undefined ? undefined : cameIn(d);
       return d === undefined
         ? []
         : [
@@ -236,6 +247,11 @@ export async function readTeamAttendanceDay(
               status: d.status,
               marks: d.marks,
               firstInAt: d.firstInAt?.toISOString() ?? null,
+              placeName:
+                first?.attendanceSiteId == null
+                  ? null
+                  : (names.get(first.attendanceSiteId) ?? null),
+              atSite: first !== undefined && first.projectId !== null,
               lastOutAt: d.lastOutAt?.toISOString() ?? null,
               minutesWorked: d.minutesWorked,
             },

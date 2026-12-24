@@ -56,7 +56,7 @@ export default async function MyIncentivesPage({
           payeeKind: 'person',
           payeeId: screen.principal.id,
         });
-  const failure = firstFailure(closed, read);
+  const failure = firstFailure(closed, ...(read === undefined ? [] : [read]));
   return (
     <MyWorkPage screen={screen} tab="incentives">
       {choice === undefined ? null : (
@@ -82,7 +82,10 @@ export default async function MyIncentivesPage({
           month={month}
           first={months[0] ?? month}
           last={months.at(-1) ?? month}
-          words={{ before: words('attendance.steps.before'), after: words('attendance.steps.after') }}
+          words={{
+            before: words('attendance.steps.before'),
+            after: words('attendance.steps.after'),
+          }}
           href={monthLinks(months, month, param)}
         />
       )}
