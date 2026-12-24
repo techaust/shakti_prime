@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type postgres from 'postgres';
 import { APP_SCHEMAS } from '../app-schemas';
 import { journalProblems, migrationHash, readJournal } from '../journal';
 import { LOGIN_ROLES } from '../login-roles';
+import { migrationsFolder } from '../migrations-folder';
 
 /** The schemas Supabase keeps in each of its databases. They are neither dropped nor counted. */
 const SUPABASE_SCHEMAS = [
@@ -67,19 +67,19 @@ export function madeByMigrations(migrations: readonly string[]): ReadonlySet<str
   return made;
 }
 
-const FOLDER = join(dirname(fileURLToPath(import.meta.url)), '../../migrations');
-const migrationFiles = () => readdirSync(FOLDER).filter((file) => file.endsWith('.sql'));
+const migrationFiles = () =>
+  readdirSync(migrationsFolder()).filter((file) => file.endsWith('.sql'));
 
 export function migrationTexts(): string[] {
-  return migrationFiles().map((file) => readFileSync(join(FOLDER, file), 'utf8'));
+  return migrationFiles().map((file) => readFileSync(join(migrationsFolder(), file), 'utf8'));
 }
 
 /** The hash of each migration of this folder, as the migrator records it once it is applied. */
 export function migrationHashes(): string[] {
-  const entries = readJournal(FOLDER);
+  const entries = readJournal(migrationsFolder());
   const problems = journalProblems(entries, new Set(migrationFiles()));
   if (problems.length > 0) throw new Error(`the migrations are not whole: ${problems.join('; ')}`);
-  return entries.map((entry) => migrationHash(FOLDER, entry.tag));
+  return entries.map((entry) => migrationHash(migrationsFolder(), entry.tag));
 }
 
 /** One thing the app made, with the statement that drops it. */

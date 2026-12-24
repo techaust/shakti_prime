@@ -18,6 +18,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import postgres from 'postgres';
+import { APP_SCHEMAS } from '../../../src/app-schemas';
 import { keptKey } from '../../../src/clean-start/copy';
 import { folderCopies } from '../../../src/clean-start/copy-store';
 import { folderFiles } from '../../../src/clean-start/files-store';
@@ -208,6 +209,128 @@ export function emptyFolder(folder: string): void {
 
 const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
+/** What stands around a database in a test: the site, the copies, the files and the tools. */
+export interface StandIns {
+  site: { reply: () => { status: number; body: string; location?: string }; asked: number };
+  address: string;
+  copies: string;
+  files: string;
+  pgTools: string;
+  makeCopy(options?: CopyOptions): Promise<{ line: string; file: string }>;
+  close(): Promise<void>;
+}
+
+export async function openStandIns(admin: postgres.Sql): Promise<StandIns> {
+  const folder = mkdtempSync(join(tmpdir(), 'clean-start-'));
+  const copies = join(folder, 'copies');
+  const pgTools = join(folder, 'bin');
+  const files = join(folder, 'files');
+  mkdirSync(pgTools);
+  mkdirSync(join(files, 'documents'), { recursive: true });
+  writeFileSync(join(files, 'documents', 'a-paper.pdf'), 'made up');
+  writeFileSync(
+    join(pgTools, 'pg_restore'),
+    `#!/usr/bin/env bash
+here=$(dirname "$0")
+case " $* " in
+  *" --version "*) cat "$here/version" ;;
+  *" --list "*) cat "$here/list" ;;
+  *" --data-only "*) cat "$here/data"; exit "$(cat "$here/whole")" ;;
+  *) exit 1 ;;
+esac
+`,
+  );
+  chmodSync(join(pgTools, 'pg_restore'), 0o755);
+  writeFileSync(join(pgTools, 'version'), 'pg_restore (PostgreSQL) 17.6\n');
+  writeFileSync(join(pgTools, 'whole'), '0');
+
+  const site: StandIns['site'] = { reply: () => closedAnswer(), asked: 0 };
+  const server = createServer((request, response) => {
+    site.asked += 1;
+    // Where a redirect leads, there is always a page that says it is shut.
+    const { status, body, location } =
+      request.url === '/elsewhere' ? { ...closedAnswer(), location: undefined } : site.reply();
+    response
+      .writeHead(status, { 'content-type': 'application/json', ...(location && { location }) })
+      .end(body);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const makeCopy = async ({
+    startedAgo = 120,
+    keptAgo = 60,
+    otherProject = false,
+    leaveOut,
+  }: CopyOptions = {}): Promise<{ line: string; file: string }> => {
+    const kept = new Date(Date.now() - keptAgo * 1000);
+    const started = new Date(Date.now() - startedAgo * 1000);
+    const compact = stamp(kept).replace(/[-:]/g, '');
+    const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
+    const key = `backups/local/${day}/${compact}-7.dump`;
+    const bytes = randomBytes(64);
+    const file = join(copies, keptKey(key));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const tables = await admin<{ schema: string; name: string }[]>`
+        select n.nspname as schema, c.relname as name
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = any (${[...APP_SCHEMAS]}) and c.relkind = 'r' order by 1, 2`;
+    writeFileSync(
+      join(pgTools, 'list'),
+      [
+        ';',
+        `; Archive created at ${stamp(started).replace('T', ' ').replace('Z', '')} UTC`,
+        ';     dbname: postgres',
+        ';     Format: CUSTOM',
+        ';     Dumped from database version: 17.6',
+        ';',
+        '; Selected TOC Entries:',
+        ';',
+        '215; 1259 16390 TABLE public accounts postgres',
+        ...tables
+          .filter((t) => `${t.schema}.${t.name}` !== leaveOut)
+          .map((t, i) => `${4000 + i}; 0 ${16390 + i} TABLE DATA ${t.schema} ${t.name} postgres`),
+        '',
+      ].join('\n'),
+    );
+    const data = ["SET client_encoding = 'UTF8';", ''];
+    await admin.begin(async (tx) => {
+      await tx`set local timezone = 'UTC'`;
+      for (const t of tables.filter((each) => `${each.schema}.${each.name}` !== leaveOut)) {
+        const [row] = await tx<{ columns: string }[]>`
+            select string_agg(quote_ident(attname), ', ' order by attnum) as columns
+              from pg_attribute where attrelid = ${`${t.schema}.${t.name}`}::regclass and attnum > 0
+               and not attisdropped and attgenerated = ''`;
+        const columns = row?.columns ?? '';
+        data.push(`COPY ${t.schema}.${t.name} (${columns}) FROM stdin;`);
+        const rows = await tx
+          .unsafe(`copy ${t.schema}.${t.name} (${columns}) to stdout`)
+          .readable();
+        let text = '';
+        for await (const chunk of rows) text += String(chunk);
+        if (otherProject && t.name === 'entities')
+          text = text.replaceAll(/\d{2}:\d{2}:/g, '09:01:');
+        data.push(`${text}\\.`, '');
+      }
+    });
+    writeFileSync(join(pgTools, 'data'), data.join('\n'));
+    const line = `Kept ${key}, version none (SHA-256 ${sha}), the data of ${tables.length} tables, 4.0K.`;
+    return { line, file };
+  };
+  return {
+    site,
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    copies,
+    files,
+    pgTools,
+    makeCopy,
+    async close() {
+      await new Promise((done) => server.close(done));
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+}
+
 /** A bench where every condition holds: the clean start would go through. */
 export async function openBench(): Promise<Bench> {
   const base = requireEnv('DATABASE_URL_MIGRATOR');
@@ -241,43 +364,11 @@ export async function openBench(): Promise<Bench> {
                 values (now() - interval '2 days')`;
   await admin.unsafe(`comment on database ${name} is '${PRE_LAUNCH_MARK}'`);
 
-  const folder = mkdtempSync(join(tmpdir(), 'clean-start-'));
-  const copies = join(folder, 'copies');
-  const pgTools = join(folder, 'bin');
-  const files = join(folder, 'files');
-  mkdirSync(pgTools);
-  mkdirSync(join(files, 'documents'), { recursive: true });
-  writeFileSync(join(files, 'documents', 'a-paper.pdf'), 'made up');
-  writeFileSync(
-    join(pgTools, 'pg_restore'),
-    `#!/usr/bin/env bash
-here=$(dirname "$0")
-case " $* " in
-  *" --version "*) cat "$here/version" ;;
-  *" --list "*) cat "$here/list" ;;
-  *" --data-only "*) cat "$here/data"; exit "$(cat "$here/whole")" ;;
-  *) exit 1 ;;
-esac
-`,
-  );
-  chmodSync(join(pgTools, 'pg_restore'), 0o755);
-  writeFileSync(join(pgTools, 'version'), 'pg_restore (PostgreSQL) 17.6\n');
-  writeFileSync(join(pgTools, 'whole'), '0');
-
-  const site: Bench['site'] = { reply: () => closedAnswer(), asked: 0 };
-  const server = createServer((request, response) => {
-    site.asked += 1;
-    // Where a redirect leads, there is always a page that says it is shut.
-    const { status, body, location } =
-      request.url === '/elsewhere' ? { ...closedAnswer(), location: undefined } : site.reply();
-    response
-      .writeHead(status, { 'content-type': 'application/json', ...(location && { location }) })
-      .end(body);
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const standIns = await openStandIns(admin);
+  const { site, copies, files, pgTools } = standIns;
   const spec: BenchSpec = {
     url: url.href,
-    site: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    site: standIns.address,
     copies,
     files,
     pgTools,
@@ -312,58 +403,10 @@ esac
     copyLine: '',
     copyFile: '',
     pgTools,
-    async makeCopy({ startedAgo = 120, keptAgo = 60, otherProject = false, leaveOut } = {}) {
-      const kept = new Date(Date.now() - keptAgo * 1000);
-      const started = new Date(Date.now() - startedAgo * 1000);
-      const compact = stamp(kept).replace(/[-:]/g, '');
-      const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
-      const key = `backups/local/${day}/${compact}-7.dump`;
-      const bytes = randomBytes(64);
-      bench.copyFile = join(copies, keptKey(key));
-      mkdirSync(dirname(bench.copyFile), { recursive: true });
-      writeFileSync(bench.copyFile, bytes);
-      const sha = createHash('sha256').update(bytes).digest('hex');
-      const tables = await admin<{ schema: string; name: string }[]>`
-        select schemaname as schema, tablename as name from pg_tables
-         where schemaname in ('public', 'audit_partitions', 'drizzle') and tablename <> 'audit_logs'
-         order by 1, 2`;
-      writeFileSync(
-        join(pgTools, 'list'),
-        [
-          ';',
-          `; Archive created at ${stamp(started).replace('T', ' ').replace('Z', '')} UTC`,
-          ';     dbname: postgres',
-          ';     Format: CUSTOM',
-          ';     Dumped from database version: 17.6',
-          ';',
-          '; Selected TOC Entries:',
-          ';',
-          '215; 1259 16390 TABLE public accounts postgres',
-          ...tables
-            .filter((t) => `${t.schema}.${t.name}` !== leaveOut)
-            .map((t, i) => `${4000 + i}; 0 ${16390 + i} TABLE DATA ${t.schema} ${t.name} postgres`),
-          '',
-        ].join('\n'),
-      );
-      const data = ["SET client_encoding = 'UTF8';", ''];
-      await admin.begin(async (tx) => {
-        await tx`set local timezone = 'UTC'`;
-        for (const t of tables.filter((each) => `${each.schema}.${each.name}` !== leaveOut)) {
-          const [row] = await tx<{ columns: string }[]>`
-            select string_agg(quote_ident(attname), ', ' order by attnum) as columns
-              from pg_attribute where attrelid = ${`${t.schema}.${t.name}`}::regclass and attnum > 0`;
-          const columns = row?.columns ?? '';
-          data.push(`COPY ${t.schema}.${t.name} (${columns}) FROM stdin;`);
-          const rows = await tx.unsafe(`copy ${t.schema}.${t.name} to stdout`).readable();
-          let text = '';
-          for await (const chunk of rows) text += String(chunk);
-          if (otherProject && t.name === 'entities')
-            text = text.replaceAll(/\d{2}:\d{2}:/g, '09:01:');
-          data.push(`${text}\\.`, '');
-        }
-      });
-      writeFileSync(join(pgTools, 'data'), data.join('\n'));
-      bench.copyLine = `Kept ${key}, version none (SHA-256 ${sha}), the data of ${tables.length} tables, 4.0K.`;
+    async makeCopy(options) {
+      const { line, file } = await standIns.makeCopy(options);
+      bench.copyLine = line;
+      bench.copyFile = file;
     },
     canSignIn,
     async state() {
@@ -381,10 +424,9 @@ esac
     },
     async close() {
       await admin.end();
-      await new Promise((done) => server.close(done));
       await clearLeftovers(cluster);
       await cluster.end();
-      rmSync(folder, { recursive: true, force: true });
+      await standIns.close();
     },
   };
   await bench.makeCopy();

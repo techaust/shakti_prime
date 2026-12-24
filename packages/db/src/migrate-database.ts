@@ -4,14 +4,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { connectionOptions } from './connection';
 import { journalProblems, migrationHash, readJournal } from './journal';
 import { LOGIN_ROLES } from './login-roles';
-
-const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
+import { migrationsFolder } from './migrations-folder';
 
 /**
  * The security-definer functions (numbering, customer attach, principal grants) write and read
@@ -187,10 +184,10 @@ async function assertBackupRole(sql: postgres.Sql): Promise<void> {
  * before the last applied, has no matching row.
  */
 async function unapplied(sql: postgres.ISql): Promise<string[]> {
-  const entries = readJournal(migrationsFolder);
+  const entries = readJournal(migrationsFolder());
   const problems = journalProblems(
     entries,
-    new Set(readdirSync(migrationsFolder).filter((f) => f.endsWith('.sql'))),
+    new Set(readdirSync(migrationsFolder()).filter((f) => f.endsWith('.sql'))),
   );
   const applied = new Set(
     (await sql<{ hash: string }[]>`select hash from drizzle.__drizzle_migrations`).map(
@@ -198,7 +195,7 @@ async function unapplied(sql: postgres.ISql): Promise<string[]> {
     ),
   );
   for (const entry of entries) {
-    if (!applied.has(migrationHash(migrationsFolder, entry.tag))) {
+    if (!applied.has(migrationHash(migrationsFolder(), entry.tag))) {
       problems.push(`${entry.tag}: not applied as it is on disk (edited after it ran, or skipped)`);
     }
   }
@@ -259,7 +256,7 @@ export async function migrateDatabase(options: MigrateOptions): Promise<void> {
       await sql`set lock_timeout = '10s'`;
       await ensureRoles(sql, passwords, options.rotatePasswords ?? false);
       await assertBackupRole(sql);
-      await migrate(drizzle(sql), { migrationsFolder });
+      await migrate(drizzle(sql), { migrationsFolder: migrationsFolder() });
       await assertAllApplied(sql);
     } finally {
       await sql`select pg_advisory_unlock(hashtext('shakti.migrate'))`;
