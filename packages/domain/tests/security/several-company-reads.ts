@@ -146,7 +146,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'own rows',
     reason:
-      'The person’s own notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
+      'The person’s own notices, conversations, sign-ins, expenses and settings, the file they are uploading, or what became of their own press.',
     calls: {
       'apps/web/src/actions/ask.ts': ['listAskConversations listAskConversations'],
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
@@ -161,6 +161,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'notificationSettings loadNotificationSettings',
         'pushBrowser loadPushBrowser',
       ],
+      'apps/web/src/actions/press.ts': ['pressOutcome readPressOutcome'],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],
       'apps/web/src/actions/sign-ins.ts': ['listOwnSignIns listOwnSignIns'],
       'apps/web/src/actions/voice.ts': ['readVoiceToday voiceToday, readVoiceStopped'],
