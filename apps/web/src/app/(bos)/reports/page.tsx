@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { ReportList } from '../../../components/reports/find-report';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
+import { navAnyOf, navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { reportPath } from '../../../screens/report-library';
 
@@ -22,10 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
  * told whose the reports are and where their own figures stand; no menu brings them here.
  */
 export default async function ReportsPage() {
-  const { principal } = await screenAccess(navRequires('reports'));
+  const { principal, can } = await screenAccess(navRequires('reports'));
+  const reads = navAnyOf('reports').some((grant) => can(grant.key, grant.scope));
   const t = await getTranslations('reports');
   const words = await getTranslations('reportPages.library');
-  const groups = reportLibrary(principal.permissions).map(({ group, reports }) => ({
+  const groups = (reads ? reportLibrary(principal.permissions) : []).map(({ group, reports }) => ({
     id: group,
     name: words(`groups.${group}`),
     reports: reports.map(({ report, dates }) => ({
