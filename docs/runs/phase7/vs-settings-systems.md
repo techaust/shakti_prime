@@ -7,7 +7,7 @@
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026 |
 | State | done, 24-12-2026: the screens, the journeys in the three projects and the last checks; `feat/vs-shell` is in as of `c89dabd27`. The full `test:security` after that merge is GitHub's run |
-| Next step | the two reviews; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
+| Next step | the fix round on seat 19 (lane 997), then seat 16 looks again; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -420,6 +420,26 @@ A page that says Yes over five broken systems is worse than no page, so the rule
 - The heading after a list on Integration health (finding 7 of the shared rows' review) is mended here too.
 
 Then `feat/vs-kit-rows` or `main` with it is taken in, the suites run once, and the list of pictures given. `report: vs-settings-systems fixes`; seat 16 looks again.
+
+### 24-12-2026, seat 19, lane 997: the fix round's table, before the code
+
+One table in the code (`apps/web/src/observability/connections.ts`) says per system what proves each answer. The answers are asked in the order of the columns; a system that proves none of them **cannot be told**, so Yes is only ever earned. What stands under "Not set up" is left out of the count. Every limit below, and every "rightly quiet", is **an assumption, lead to confirm**.
+
+| System | Not set up | Needs a person | Cannot be told | Works, shown by | Rightly quiet, since |
+|---|---|---|---|---|---|
+| WhatsApp | no number, or the server has no key | 3 or more messages turned away since the last one let in; messages that failed, whatever their age; messages waiting 30 minutes; a number rated Low; the day's chats nearly used up; messages that did not reach a customer | the store did not answer; messages wait and none was handled today; nothing for longer than the next column allows, or nothing ever | a message handled in the last 24 hours, with its time | the last message, up to 3 days ago |
+| Facebook and Instagram forms, Google forms | the server has no key, or no form is connected and nothing ever came in | the same for messages; leads waiting because their form is not connected, its questions are not matched, or Facebook turned the page's access down, each with its own sentence | the same | the same | the last lead, up to 14 days ago |
+| Calls | the server has no key for either address | the same for messages | the same | the same | the last call, up to 3 days ago |
+| Talk to Shakti | the server has no key | the same for messages | the same; also: talks were started today and nothing was heard of them | the same | stopped by a person, or the last talk up to 14 days ago |
+| Tally | no computer | silent; never answered, linked to a company or not; answers but reads no company; a company with a trouble; Tally closed there for 24 hours; records set aside; 100 records waiting; a new version that failed | the computer is late with its sign; it has not said yet whether Tally is open | the computer's last sign, with Tally open for every company | Tally closed there for less than 24 hours (a shop closes it at night), since it closed |
+| Updates between screens | never | held back; any that has waited an hour | the store did not answer; no sending round in the last 15 minutes | the last sending round, at most 15 minutes ago, with nothing late | never: a round runs every minute, so silence is news |
+| Nightly upkeep | never | a task missing, switched off, failed, stuck or late | no task has a result and none is due | the last task that finished | every task waits for its first turn |
+
+- **The sentence.** Yes: "Yes. Every connection that is set up works", or, with some quiet, how many work and how many are quiet, which can be right. Otherwise it names the systems that need a person and those nobody can tell of. With nothing set up it says that, never Yes.
+- **Mail and files** (assumption, lead to confirm): no read of them exists and the lead left it for a follow-up, so the page says beside its answer that email and uploaded files are not part of it.
+- **Many messages turned away** (assumption): three since the last one let in, the owner's own "three in a row"; one stray message from a stranger is a figure, not an alarm. One let in afterwards shows otherwise.
+- **The waiting leads** (finding 1; assumption on the form of it): `crm.source.set` puts the messages of that form back to be read in the transaction that connects it, through a definer that takes only the form's own messages and only for a company of the request. The leads themselves are made by the platform right after, by its own command and rules (one customer per number, consent from the form's question, the caller's turn), since a person's request may not make them and Facebook must be asked for each lead. The page waits for that and says how many came in, how many still wait, and why. A second press, or the same press repeated, reads nothing twice.
+- **The assistants** (findings 5 and 8): the server says for each company one of: works, stopped (which switch, by whom, when), spent for today, its service does not answer, no limit set. "Does not answer" is the last five runs there all without the service, the owner's alert's own number (assumption).
 
 ## Review
 
