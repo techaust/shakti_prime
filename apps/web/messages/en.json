@@ -13555,7 +13555,9 @@
     "description": "What did you buy or pay for?",
     "receipt": "Receipt",
     "receiptHelper": "A photo or PDF of the bill.",
-    "receiptOnFile": "The receipt is saved. Another photo takes its place.",
+    "receiptOnFile": "The receipt is saved.",
+    "replaceReceipt": "Replace",
+    "replaceReceiptLabel": "Replace the receipt of spend {number}",
     "receiptChecking": "We are still checking the receipt. You can send the claim once it is done.",
     "receiptReady": "Receipt added.",
     "removeSpend": "Remove",
@@ -15899,7 +15901,7 @@
         "notYet": "Not recorded",
         "hours": "{hours} h {minutes} min",
         "waits": "Your correction of this day waits for an answer.",
-        "choose": "Choose a day to see its times."
+        "chooseDay": "Choose a day to see its times."
       },
       "lookAt": "Days to look at",
       "lookAtNone": "No day of this month needs you.",

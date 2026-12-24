@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { dayWithName } from '../../screens/calendar-days';
 import { leaveRequestHref } from '../../screens/leave';
+import { LeaveDays } from '../my-work/my-leave';
 import { ApproveLeave } from './leave-questions';
 
 /** The days of leave as one phrase: "Mon 21-12-2026 to Tue 22-12-2026". */
@@ -46,7 +47,6 @@ export async function LeaveToDecide({
   companies: Readonly<Record<number, string>> | undefined;
 }) {
   const t = await getTranslations('leaveToDecide');
-  const span = await leaveSpan();
   const words = new Map(
     await Promise.all(
       rows.map(
@@ -84,7 +84,9 @@ export async function LeaveToDecide({
           header: t('dates'),
           cell: (r) => (
             <>
-              <span className="block">{span(r.fromDate, r.toDate)}</span>
+              <span className="block">
+                <LeaveDays from={r.fromDate} to={r.toDate} />
+              </span>
               <span className="text-text-muted text-body-dense block">{r.leaveTypeName}</span>
             </>
           ),

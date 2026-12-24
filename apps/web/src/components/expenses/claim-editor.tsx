@@ -16,7 +16,7 @@ import {
 } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -55,6 +55,10 @@ const BOX = {
   description: 'description',
   receipt: 'receipt',
 } as const satisfies Record<SpendProblem, string>;
+
+/** The button that chooses a spend's receipt: its box is a file input nobody sees. */
+const receiptButton = (lineId: string) =>
+  document.querySelector<HTMLElement>(`button[aria-controls="${lineId}-${BOX.receipt}"]`);
 
 /** A claim as its commands take it. */
 type SentClaim = Omit<Editing, 'known'>;
@@ -147,6 +151,14 @@ export function ClaimEditor({
   const changes = claimChanges(lastSaved, draft) + (uploading > 0 ? 1 : 0);
   const guard = useLeaveGuard(changes > 0);
   const addButton = useRef<HTMLButtonElement>(null);
+  /** The spends whose receipt the person chose to replace, which show the uploader again. */
+  const [replacing, setReplacing] = useState<ReadonlySet<string>>(new Set());
+  const replaceLast = useRef<string>(undefined);
+  useEffect(() => {
+    // The button pressed has gone, so the keyboard goes to the one that chooses the photo.
+    if (replaceLast.current !== undefined) receiptButton(replaceLast.current)?.focus();
+    replaceLast.current = undefined;
+  }, [replacing]);
   const removeButtons = useFocusTargets<string>();
 
   /** Takes a spend off; the keyboard goes to the next one's Remove, or to Add a spend. */
@@ -207,12 +219,12 @@ export function ClaimEditor({
     const [first] = found;
     if (none) addButton.current?.focus();
     if (first !== undefined) {
-      const box = document.getElementById(`${first[0]}-${BOX[first[1][0] ?? 'amount']}`);
-      // The receipt's box is a file input nobody sees; its button is the control.
-      const button = document.querySelector<HTMLElement>(
-        `button[aria-controls="${box?.id ?? ''}"]`,
-      );
-      (button ?? box)?.focus();
+      const box = BOX[first[1][0] ?? 'amount'];
+      const control =
+        box === BOX.receipt
+          ? receiptButton(first[0])
+          : document.getElementById(`${first[0]}-${box}`);
+      control?.focus();
     }
     if (none || first !== undefined) return undefined;
     return {
@@ -258,6 +270,8 @@ export function ClaimEditor({
   function uploadFor(lineId: string) {
     return async (file: File, controls: UploadControls): Promise<UploadResult> => {
       change(lineId, { receiptFileId: null });
+      // The uploader says itself how this one stands, so it stays once the claim is saved.
+      setReplacing((all) => new Set(all).add(lineId));
       setUploading((n) => n + 1);
       let recorded: string | undefined;
       let result: UploadResult | undefined;
@@ -434,46 +448,63 @@ export function ClaimEditor({
                 )}
               </Select>
             </Field>
-            {receiptOnFile(line) ? (
-              <p className="text-text-muted text-sm">{t('receiptOnFile')}</p>
-            ) : null}
-            <Uploader
-              // Afresh once its file is refused, so it no longer says that the receipt was added.
-              key={refused.get(line.id)?.times ?? 0}
-              id={`${line.id}-receipt`}
-              label={t('receipt')}
-              hint={
-                <>
-                  {receiptError === undefined ? null : (
-                    <span
-                      id={`${line.id}-receipt-error`}
-                      className="text-danger flex items-start gap-1.5"
-                    >
-                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                      {receiptError}
-                    </span>
-                  )}
-                  {`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
-                </>
-              }
-              accept={receiptLimit.contentTypes}
-              maxBytes={receiptLimit.maxBytes}
-              text={{
-                choose: files('uploader.choose'),
-                drop: files('uploader.drop'),
-                cancel: files('uploader.cancel'),
-                retry: files('uploader.retry'),
-                started: files('uploader.started'),
-                halfway: files('uploader.halfway'),
-                cancelled: files('uploader.cancelled'),
-                failed: files('uploader.failed'),
-                wrongType: files('uploader.wrongType', { types }),
-                tooLarge: files('uploader.tooLarge', { size: sizeText }),
-                empty: files('uploader.empty'),
-              }}
-              upload={uploadFor(line.id)}
-            />
-            <div>
+            {receiptOnFile(line) && !replacing.has(line.id) ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p className="text-success flex min-w-0 items-center gap-1.5 font-medium">
+                  <CircleCheck aria-hidden className="size-4 shrink-0" />
+                  {t('receiptOnFile')}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={t('replaceReceiptLabel', { number: index + 1 })}
+                  onClick={() => {
+                    replaceLast.current = line.id;
+                    setReplacing((all) => new Set(all).add(line.id));
+                  }}
+                >
+                  {t('replaceReceipt')}
+                </Button>
+              </div>
+            ) : (
+              <Uploader
+                // Afresh once its file is refused, so it no longer says that the receipt was added.
+                key={refused.get(line.id)?.times ?? 0}
+                id={`${line.id}-receipt`}
+                label={t('receipt')}
+                hint={
+                  <>
+                    {receiptError === undefined ? null : (
+                      <span
+                        id={`${line.id}-receipt-error`}
+                        className="text-danger flex items-start gap-1.5"
+                      >
+                        <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        {receiptError}
+                      </span>
+                    )}
+                    {`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
+                  </>
+                }
+                accept={receiptLimit.contentTypes}
+                maxBytes={receiptLimit.maxBytes}
+                text={{
+                  choose: files('uploader.choose'),
+                  drop: files('uploader.drop'),
+                  cancel: files('uploader.cancel'),
+                  retry: files('uploader.retry'),
+                  started: files('uploader.started'),
+                  halfway: files('uploader.halfway'),
+                  cancelled: files('uploader.cancelled'),
+                  failed: files('uploader.failed'),
+                  wrongType: files('uploader.wrongType', { types }),
+                  tooLarge: files('uploader.tooLarge', { size: sizeText }),
+                  empty: files('uploader.empty'),
+                }}
+                upload={uploadFor(line.id)}
+              />
+            )}
+            <div className={draft.lines.length > 1 ? undefined : 'hidden'}>
               <Button
                 ref={removeButtons.ref(line.id)}
                 variant="ghost"

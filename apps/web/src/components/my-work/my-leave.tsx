@@ -88,7 +88,11 @@ async function AskedFor({ rows }: { rows: readonly LeaveRequestRowDto[] }) {
         </span>
       ),
     },
-    { id: 'kind', header: t('asked.kind'), cell: (r) => r.leaveTypeName },
+    {
+      id: 'kind',
+      header: t('asked.kind'),
+      cell: (r) => <span className="whitespace-nowrap">{r.leaveTypeName}</span>,
+    },
     {
       id: 'days',
       header: t('asked.days'),

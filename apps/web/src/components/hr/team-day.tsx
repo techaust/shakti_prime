@@ -67,6 +67,7 @@ export async function TeamDay({
     const tone = TONE[r.presence];
     return tone === undefined ? words : <StatusBadge tone={tone}>{words}</StatusBadge>;
   };
+  const nothing = <span className="text-text-muted">{t('none')}</span>;
   return (
     <PlainTable
       caption={t('caption', { day: dayWithName(day, 'long') })}
@@ -96,14 +97,14 @@ export async function TeamDay({
         {
           id: 'where',
           header: t('where'),
-          cell: (r) => r.placeName ?? (r.atSite ? t('site') : ''),
+          cell: (r) => r.placeName ?? (r.atSite ? t('site') : nothing),
         },
         {
           id: 'left',
           header: t('left'),
           align: 'end',
           numeric: true,
-          cell: (r) => (r.lastOutAt === null ? '' : istTime(r.lastOutAt)),
+          cell: (r) => (r.lastOutAt === null ? nothing : istTime(r.lastOutAt)),
         },
         { id: 'how', header: t('how'), cell: how },
       ]}

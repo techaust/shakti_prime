@@ -14,8 +14,9 @@ import type { Editing } from './claim-lines';
 vi.stubGlobal(
   'ResizeObserver',
   class {
-    observe() {}
-    disconnect() {}
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
   },
 );
 
@@ -103,6 +104,8 @@ const underTheForm = () =>
     .filter((alert) => alert.closest('fieldset') === null)
     .map((alert) => alert.textContent);
 async function choosePhoto(n: number): Promise<void> {
+  // A spend with a receipt shows that it has one; its uploader opens with Replace.
+  if (chooseButton(n) === null) await click(button(en.expenses.replaceReceipt, at(n)));
   const input = document.getElementById(`${spend(n)}-receipt`) as HTMLInputElement;
   Object.defineProperty(input, 'files', {
     value: [new File(['x'], 'bill.png', { type: 'image/png' })],
@@ -116,6 +119,18 @@ const MISSING = en.errors.expense_receipt_missing;
 const ON_FILE = en.expenses.receiptOnFile;
 
 describe('a claim that cannot be saved', () => {
+  it('asks for another photo only once Replace is pressed, and goes to choosing it', async () => {
+    expect([1, 2, 3].map(chooseButton)).toEqual([null, null, null]);
+    await click(button(en.expenses.replaceReceipt, at(2)));
+    expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, false, true]);
+    expect(document.activeElement).toBe(chooseButton(2));
+    // Nothing is lost by opening it: the claim still holds the receipt it had.
+    await save();
+    const sent = create.action.mock.calls[0]?.[0] as { lines: { receiptFileId: string }[] };
+    expect(sent.lines.map((l) => l.receiptFileId)).toEqual([receipt(1), receipt(2), receipt(3)]);
+    await create.answer(0, { ok: false, error: 'network' });
+  });
+
   it('says so at the spend whose receipt it is about, and puts the person there', async () => {
     expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, true, true]);
     await save();
@@ -284,8 +299,8 @@ describe('a claim that still lacks something', () => {
   const type = async (id: string, value: string) => {
     const box = document.getElementById(id) as HTMLInputElement;
     await acted(() => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      set?.call(box, value);
+      // Past React's own setter, so that it sees the box change as it does for a person typing.
+      Reflect.set(HTMLInputElement.prototype, 'value', value, box);
       box.dispatchEvent(new Event('input', { bubbles: true }));
     });
   };

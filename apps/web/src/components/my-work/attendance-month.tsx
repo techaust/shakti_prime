@@ -84,7 +84,7 @@ export function AttendanceMonth({
             />
           </div>
           {day === undefined ? (
-            <p className="text-text-muted">{t('day.choose')}</p>
+            <p className="text-text-muted">{t('day.chooseDay')}</p>
           ) : (
             <DayTimes day={day} today={today} employeeId={employeeId} />
           )}

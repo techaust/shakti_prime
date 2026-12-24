@@ -315,7 +315,7 @@ function Counted({ answer, span, kind }: { answer: LeavePreviewDto; span: string
   );
 }
 
-type Asked = { employeeId: string; leaveTypeId: string; fromDate: string; toDate: string };
+interface Asked { employeeId: string; leaveTypeId: string; fromDate: string; toDate: string }
 
 /** The server's count for the leave as it stands in the form; the last answer asked for wins. */
 function usePreview(asked: Asked | undefined): {

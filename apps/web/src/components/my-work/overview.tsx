@@ -26,11 +26,11 @@ import { CorrectDay } from './correct-day';
 // The parts of My work's Overview. Each waits for its own read, so one that fails, or is slow,
 // leaves the others as they are.
 
-type Reads = {
+interface Reads {
   months: Promise<ActionResult<MyAttendanceMonthDto>[]>;
   leave: Promise<ActionResult<LeaveScreenDto>>;
   claims: Promise<ActionResult<MyExpensesDto>>;
-};
+}
 
 /** Under the title: the day, and whether the person has come in. */
 export async function TodayLine({ months, today }: Pick<Reads, 'months'> & { today: string }) {

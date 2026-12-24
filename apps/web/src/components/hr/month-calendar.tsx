@@ -92,7 +92,7 @@ export function MonthCalendar({
   }
 
   return (
-    <table ref={table} className="w-full table-fixed border-separate border-spacing-[4px]">
+    <table ref={table} className="w-full table-fixed border-separate border-spacing-[3px]">
       <caption className="sr-only">{label}</caption>
       <thead>
         <tr>
@@ -121,7 +121,7 @@ export function MonthCalendar({
               const look = cn(
                 'flex w-full rounded-md border tabular-nums',
                 wide
-                  ? 'text-caption h-14 min-w-0 flex-col items-start gap-0.5 px-1.5 py-1 text-left leading-tight'
+                  ? 'text-caption max-md:px-0.75 h-16 min-w-0 flex-col items-start gap-0.5 px-1.5 py-1 text-left leading-tight'
                   : 'h-control max-md:h-control-phone items-center justify-center font-medium',
                 wide && mark?.tone === 'off'
                   ? 'border-border bg-surface text-text-muted'
@@ -140,8 +140,13 @@ export function MonthCalendar({
                     {Number(day.slice(8))}
                   </span>
                   {wide
-                    ? mark?.lines?.map((line) => (
-                        <span key={line} aria-hidden className="max-w-full break-words">
+                    ? mark?.lines?.map((line, at) => (
+                        <span
+                          key={line}
+                          aria-hidden
+                          // A phone's day is a finger wide, so it keeps the first word only.
+                          className={cn('max-w-full', at > 0 && 'max-md:hidden')}
+                        >
                           {line}
                         </span>
                       ))
