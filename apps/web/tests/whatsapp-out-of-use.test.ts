@@ -35,7 +35,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
-import { refuseOutOfUse } from '../src/workers/messaging/sweep-out-of-use';
+import { sweepWaitingMessages } from '../src/workers/messaging/sweep-waiting';
 
 // A company's WhatsApp number put out of use while messages to its customers wait
 // (docs/runs/phase7/fu-told-whatsapp.md), on real Postgres: each command that queues a message to
@@ -386,7 +386,7 @@ describe('a number put out of use while a message waits', () => {
         worker.send(id),
         onFormerNumber(c.threadId),
         worker.send(id),
-        refuseOutOfUse({ requestId: newId() }),
+        sweepWaitingMessages({ requestId: newId() }),
         worker.send(id),
       ]);
       // Whatever came first, the next look leaves nothing waiting.
@@ -430,7 +430,7 @@ describe('a number put out of use while a message waits', () => {
 });
 
 describe('the sweep of messages that wait on a number out of use', () => {
-  const sweep = () => refuseOutOfUse({ requestId: newId() });
+  const sweep = () => sweepWaitingMessages({ requestId: newId() });
 
   it('refuses each once, sends nothing, and changes nothing when run again', async () => {
     const waiting: string[] = [];
@@ -468,8 +468,8 @@ describe('the sweep of messages that wait on a number out of use', () => {
     const c = await customer();
     for (let i = 0; i < 5; i += 1) waiting.push(await textOf(c));
     await onFormerNumber(c.threadId);
-    expect((await refuseOutOfUse({ requestId: newId(), budgetMs: 0 })).refused).toBe(0);
-    const swept = await refuseOutOfUse({ requestId: newId(), page: 2 });
+    expect((await sweepWaitingMessages({ requestId: newId(), budgetMs: 0 })).refused).toBe(0);
+    const swept = await sweepWaitingMessages({ requestId: newId(), page: 2 });
     expect(swept.refused).toBeGreaterThanOrEqual(5);
     for (const id of waiting) expect(await message(id)).toEqual(REFUSED);
   });

@@ -14,7 +14,7 @@ import { tellNotReached } from './not-reached';
 /** Messages a call reads at a time. */
 const PAGE = 100;
 
-export interface OutOfUseSweepDeps {
+export interface WaitingSweepDeps {
   requestId: string;
   logger?: Logger;
   /** Refuse no further message after this long; the next hour's run carries on. */
@@ -23,7 +23,7 @@ export interface OutOfUseSweepDeps {
   page?: number;
 }
 
-export interface OutOfUseSweepResult {
+export interface WaitingSweepResult {
   companies: number;
   /** Messages refused, each once. */
   refused: number;
@@ -41,13 +41,13 @@ export interface OutOfUseSweepResult {
  * (`tellNotReached()`). Nothing is ever sent from here, and a message refused is found no more, so
  * a second run changes nothing. A number back in use meanwhile keeps its messages.
  */
-export async function refuseOutOfUse(deps: OutOfUseSweepDeps): Promise<OutOfUseSweepResult> {
+export async function sweepWaitingMessages(deps: WaitingSweepDeps): Promise<WaitingSweepResult> {
   const log = deps.logger ?? appLogger;
   const now = deps.now ?? (() => new Date());
   const page = deps.page ?? PAGE;
   const started = now().getTime();
   const spent = () => deps.budgetMs !== undefined && now().getTime() - started >= deps.budgetMs;
-  const result: OutOfUseSweepResult = { companies: 0, refused: 0, failures: 0 };
+  const result: WaitingSweepResult = { companies: 0, refused: 0, failures: 0 };
 
   for (let entityId = 1; !spent(); entityId += 1) {
     const principal = systemWorkersPrincipal(entityId);
