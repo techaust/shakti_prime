@@ -188,7 +188,7 @@ describe('a refused claim opened again', () => {
       expect(again?.refused).toMatchObject({ name: 'finance.expense.claim.create', reason });
       expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
       expect(claimRows(await p.sources())).toMatchObject([
-        { id, standing: 'onPhone', total: '720.50' },
+        { id, standing: 'refused', total: '720.50' },
       ]);
 
       // Left as it was refused, it is not sent to be refused again: it stays to be put right.

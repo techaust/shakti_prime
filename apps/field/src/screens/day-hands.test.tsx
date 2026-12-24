@@ -647,7 +647,7 @@ describe('a claim the office has', () => {
       await press(t('expenses.giveUpClaim'));
       expect(await screen.findByText(t('expenses.askGiveUpClaim'))).toBeTruthy();
       await press(t('expenses.removeNo'));
-      expect(screen.getByText('₹640.00', { exact: false })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Fuel.*₹640\.00/ })).toBeTruthy();
       await press(t('expenses.moreForClaim'));
       await press(t('expenses.giveUpClaim'));
       await press(t('expenses.giveUpClaimYes'));
