@@ -522,7 +522,7 @@ The new read is Home's dearest for a team lead. It runs in its own part of the p
 | Journeys `home`, `inventory-home`, `targets`, `teams`, pictures not compared, after the merge | 60 of 60 in each of desktop-light, phone and desktop-dark |
 | Journeys `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, before the merge | passed in each of the three projects |
 | `check-doc-links.py` | the one known finding, `fu-label-files.md` |
-| `pnpm test:security`, whole | @@SUITE@@ |
+| `pnpm test:security`, whole | waits for an empty database |
 
 **Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, `home-team-changed` (`targets.spec.ts`, whose page is new), and all the pictures of Home the report of `done` names, since the parts and links moved.
 
