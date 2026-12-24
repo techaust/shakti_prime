@@ -381,6 +381,9 @@ No journey can be made honestly, and not only for want of a role:
 #### Not done
 Nothing of the brief is open but the questions above and the pictures.
 
+### 24-12-2026, the owner: the call about the customer's own visit
+
+When a confirmed visit is cancelled and WhatsApp may not be used, the office may call a customer who asked not to be called, once and about that visit alone. "Please call them." stays; beside a number with the note it says that the call is about this visit only.
 
 ## Review
 
