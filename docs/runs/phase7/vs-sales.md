@@ -360,4 +360,41 @@ Whoever may make a dealer's order (`sales.order.create`) sees that dealer's cred
 - The journeys of `quotes`, `orders` and `sales-start` in the three projects, a rehearsal on the database the suites had used: 70 passed, 6 failed, all six over the suites' own rows in the lists of the snapshot company. The run that counts follows on a fresh database.
 - Mended since the first look: an order's Payments view opened as an error; a link inside a sentence had no underline; on a phone the lists and the items are short rows with the amount at the right.
 
+### 24-12-2026, seat 18, lane 856: the screens and the journeys of part 1 (in the cloud, worktree `vs-sales`)
+Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
+
+**What was built**
+| Point | Where |
+|---|---|
+| 1 Quotes | `(bos)/quotes/page.tsx`, `components/quotes/quotes-list.tsx`, `screens/quote-list.ts` |
+| 2 Who a quote is for | `(bos)/quotes/new`, `components/quotes/quote-leads.tsx` |
+| 3 The builder | `components/sales-builder/**`; its callers `components/quotes/{quote-form,quote-builder}.tsx` and `components/orders/{order-form,order-dealers}.tsx` |
+| 4 A quote | `components/quotes/quote-screen.tsx`, `screens/quote-record.ts` |
+| 5 Orders | `(bos)/orders/page.tsx`, `components/orders/orders-list.tsx`, `screens/order-list.ts` |
+| 6 An order | `(bos)/orders/[entityId]/[orderId]`, `components/orders/order-*.tsx`, `loan-link.tsx`, `items-to-pack.tsx`; the payments, proformas, reminders and held stock in the kit's table; `screens/order-record.ts` |
+| 7 Shared | `components/sales-lists/**`, `help/{quotes,orders}.md`, the words in `messages/en.json` |
+
+**The lead's two answers and the owner's** are built: whoever reads an order is told a payment is awaited, yes or no; the Inventory Manager's views, counts and history run on the dispatcher's definers with no total (migration `order_views_without_prices_rls`); mark 15 is held by role in `packages/db/tests/security/dealer-order-credit.test.ts` and said in SECURITY §3.2.
+
+**Decisions the brief did not settle**
+- A draft's Payments view is hidden unless a loan exists, as the brief says. A loan could then not be recorded before the order is confirmed, so "Record a loan" stands under More on a draft, for whoever may record one.
+- On a phone a list is short rows (name, amount at the right, two lines under them), as the drawing has it, and not the kit's labelled cards. The kit has no such part: ours is `components/sales-lists/short-rows.tsx`.
+- An order's payments name their share under the payment and the day under the rule, a proforma its maker under the day, a held item its hub and bin under the name: with the order's own column beside them the tables did not fit at 1,280 px, and a button lay over the total. A row has one button; Cancel proforma is under More.
+- The band's button to a view goes while that view is open.
+- `rows-table.tsx` keeps its props; Settings, Payment terms draws it too, so its table changes look with it (`vs-settings`).
+
+**What differs from the drawing**, beside the table "What the drawing shows and the product cannot do"
+- "Ran out" stands where the drawing has "Expired"; central and state GST are lines of their own; amounts keep their paise; the button is "Open the quotation" (border 19).
+- A refusal stands in the total's box and the band, not at its line: no domain error names a line.
+- A held order's band is purple for whoever can release it, by the kit's rule for a decision; the drawing has it yellow.
+- An order has no empty Payments view to draw: everyone who opens an order in full may read its payments or its loan.
+
+**For the shell and the kit** (nothing changed there)
+1. On a phone the bar of a form's page has no line of its own for the total, so Cancel is hidden there and Back is the way out.
+2. On a phone the space above the Back link is larger than drawn.
+3. The kit has no short-row list for phones (above).
+4. The colour of a held order's band (above).
+
+**Two shared test lists became shorter,** with the coordinator's agreement: `components/shell/page-actions.test.ts` (`orders/order-screen.tsx`, `quotes/quote-screen.tsx`) and `style-rules.test.ts` (`components/quotes`). Both list screens still to convert, and these are converted.
+
 ## Review
