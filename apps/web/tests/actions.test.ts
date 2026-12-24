@@ -407,7 +407,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,

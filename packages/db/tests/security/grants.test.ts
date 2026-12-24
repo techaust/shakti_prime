@@ -723,6 +723,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
       'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
+      // Whether a person on the staff list can still sign in, for HR's question (point 1).
+      'app.employee_can_sign_in(uuid)',
       'app.entity_bank_envelope(smallint)',
       // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
       'app.erased_file_entities()',
@@ -776,6 +778,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.leave_sole_approver(uuid)',
       // The leave a company's schedulers list as time away, from today on.
       'app.leave_under_way(smallint)',
+      // Who left and can still sign in, for whoever manages people.
+      'app.left_sign_ins(date)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',

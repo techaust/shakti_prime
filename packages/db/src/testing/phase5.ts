@@ -1102,6 +1102,14 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: grant('projects.unavailability.process', 'all'),
   },
+  // Whether a person on the staff list can still sign in, for the question before they are marked as left.
+  'app.employee_can_sign_in(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.employee.write', 'all'),
+    with: { p_employee: 'managedEmployee' },
+  },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
   'app.attendance_leave_days(uuid[],date,date)': {
@@ -1409,6 +1417,7 @@ export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?
   'hr.leave.approved': { slice: 'HR1' },
   'hr.leave.changed': { slice: 'HR1' },
   'hr.employee.sign_in_changed': { slice: 'HR1' },
+  'hr.employee.left': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },

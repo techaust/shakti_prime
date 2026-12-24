@@ -772,7 +772,7 @@ describe('what is written of who was in which team', () => {
       null,
     ];
     const who = await invite([{ entityId: E, teamId: teams[0] ?? null }]);
-    const second = await createTestPrincipal('executive');
+    const second = await createTestExecutive();
     const save = async (by: Principal, from: number) => {
       for (let i = 0; i < 10; i += 1) {
         await give(who, [{ entityId: E, teamId: teams[(from + i) % 3] ?? null }], by);

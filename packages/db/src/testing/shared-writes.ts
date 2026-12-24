@@ -181,6 +181,11 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // Suppliers.
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
+  close_left_sign_ins: {
+    rule: 'platform',
+    reason:
+      'One sign-in serves every company, so it is closed only where each company of the person says they left.',
+  },
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },

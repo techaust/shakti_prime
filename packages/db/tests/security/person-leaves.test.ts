@@ -1,0 +1,170 @@
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
+import { sql, type SQL } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  ALL_ENTITY_IDS,
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestExecutive,
+  createTestUser,
+  principalFor,
+  withoutContext,
+} from '../../src/testing/index';
+
+// The definers of a person who leaves (docs/05-database.md §4.1): who may ask each, for which
+// companies, and what the database itself refuses whatever a command does. What the notices, the
+// list and the closing answer is proved in packages/domain (person-leaves.test.ts).
+
+afterAll(closeDb);
+
+const E = 2;
+const OTHER = 3;
+let gone: { id: string; employeeId: string };
+const workers = (entityIds = [E]) =>
+  principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+
+beforeAll(async () => {
+  const user = await createTestUser([{ entityId: E, roleKey: 'store_manager' }]);
+  gone = { id: user.id, employeeId: newId() };
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on, created_by)
+             values (${gone.employeeId}, ${E}, ${user.id}, 'Gone', '2024-04-01', false, '2025-03-31',
+                     ${user.id})`,
+  );
+});
+
+async function ask(who: Principal, statement: SQL): Promise<Record<string, unknown>[]> {
+  return asPrincipal(who, async ({ tx }) =>
+    ((await tx.execute(statement)) as unknown as Record<string, unknown>[]).map((r) => ({ ...r })),
+  );
+}
+const refused = { cause: { code: '42501' } };
+
+const ASKED = {
+  executive_reach: {
+    sql: () => sql`select app.executive_reach()`,
+    holder: () => principalFor('executive', [E]),
+  },
+  still_manages_people: {
+    sql: () => sql`select app.still_manages_people()`,
+    holder: () => principalFor('executive', [E]),
+  },
+  user_has_password: {
+    sql: () => sql`select app.user_has_password(${gone.id}::uuid)`,
+    holder: () => principalFor('executive', [E]),
+  },
+  person_left_on: {
+    sql: () => sql`select app.person_left_on(${gone.id}::uuid, '2026-01-01'::date)`,
+    holder: () => principalFor('executive', [E]),
+  },
+  left_sign_ins: {
+    sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date)`,
+    holder: () => principalFor('executive', [E]),
+  },
+  employee_can_sign_in: {
+    sql: () => sql`select app.employee_can_sign_in(${gone.employeeId}::uuid)`,
+    holder: () => principalFor('hr_admin', [E]),
+  },
+  notice_left_sign_ins: {
+    sql: () =>
+      sql`select * from app.notice_left_sign_ins(${E}::smallint, '2026-01-01'::date, null, 1)`,
+    holder: () => workers(),
+  },
+  close_left_sign_ins: {
+    sql: () => sql`select * from app.close_left_sign_ins(${E}::smallint, 0)`,
+    holder: () => workers(),
+  },
+} satisfies Record<string, { sql: () => SQL; holder: () => Principal }>;
+
+describe('who may ask', () => {
+  it.each(Object.entries(ASKED))(
+    '%s answers its holder and refuses everybody else',
+    async (name, asked) => {
+      const holder = asked.holder();
+      await expect(ask(holder, asked.sql())).resolves.toBeDefined();
+      const others = [
+        principalFor('executive', [E]),
+        principalFor('general_manager', [E]),
+        principalFor('hr_admin', [E]),
+        principalFor('tele_caller_cc', [E]),
+        principalFor('agent:chief', [E], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
+        workers(),
+      ].filter(
+        (p) =>
+          p.roleKey !== holder.roleKey &&
+          // HR's question is the Executive's too, who may mark a person as left.
+          !(name === 'employee_can_sign_in' && p.roleKey === 'executive'),
+      );
+      for (const who of others) {
+        await expect(ask(who, asked.sql()), who.roleKey).rejects.toMatchObject(refused);
+      }
+      await expect(withoutContext(asked.sql())).rejects.toMatchObject(refused);
+    },
+  );
+
+  it('is open to the request roles as each needs, and the two inner functions to nobody', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ name: string; roles: string[] }[]>`
+        select p.proname as name,
+               array(select r from unnest(array['app_user', 'app_reader', 'readonly_reporter']) r
+                      where has_function_privilege(r, p.oid, 'execute')) as roles
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
+         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'widest_executive']})
+         order by p.proname`,
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
+      close_left_sign_ins: ['app_user'],
+      employee_can_sign_in: ['app_user', 'app_reader'],
+      executive_reach: ['app_user'],
+      left_sign_ins: ['app_user', 'app_reader'],
+      left_staff: [],
+      notice_left_sign_ins: ['app_user'],
+      person_left_on: ['app_user'],
+      still_manages_people: ['app_user'],
+      user_has_password: ['app_user'],
+      widest_executive: [],
+    });
+  });
+});
+
+describe('for which companies', () => {
+  it('answers for the companies of the request alone', async () => {
+    const list = sql`select user_id from app.left_sign_ins('2026-01-01'::date) where user_id = ${gone.id}`;
+    expect(await ask(principalFor('executive', [E]), list)).toHaveLength(1);
+    expect(await ask(principalFor('executive', [OTHER]), list)).toEqual([]);
+    const question = sql`select app.employee_can_sign_in(${gone.employeeId}::uuid) as yes`;
+    expect(await ask(principalFor('hr_admin', [E]), question)).toEqual([{ yes: true }]);
+    expect(await ask(principalFor('hr_admin', [OTHER]), question)).toEqual([{ yes: false }]);
+    const elsewhere = principalFor('executive', [OTHER]);
+    await expect(ask(elsewhere, ASKED.user_has_password.sql())).rejects.toMatchObject(refused);
+    await expect(ask(elsewhere, ASKED.person_left_on.sql())).rejects.toMatchObject(refused);
+    for (const { sql: statement } of [ASKED.close_left_sign_ins, ASKED.notice_left_sign_ins]) {
+      await expect(ask(workers([OTHER]), statement())).rejects.toMatchObject(refused);
+    }
+  });
+
+  it('still manages people only while the sign-in is open and the role stands in each company asked for', async () => {
+    const still = async (who: Principal) =>
+      (await ask(who, sql`select app.still_manages_people() as yes`))[0]?.yes;
+    const exec = await createTestExecutive([E, OTHER]);
+    expect(await still(exec)).toBe(true);
+    expect(await still({ ...exec, entityIds: [OTHER] })).toBe(true);
+    expect(await still({ ...exec, entityIds: [...ALL_ENTITY_IDS] })).toBe(false);
+    await asMigrator(
+      (m) => m`update user_entity_roles set role_id = (select id from roles where key = 'accounts')
+                where user_id = ${exec.id} and entity_id = ${E}`,
+    );
+    expect(await still(exec)).toBe(false);
+    expect(await still({ ...exec, entityIds: [OTHER] })).toBe(true);
+    await asMigrator((m) => m`update users set status = 'invited' where id = ${exec.id}`);
+    expect(await still({ ...exec, entityIds: [OTHER] })).toBe(false);
+  });
+});
