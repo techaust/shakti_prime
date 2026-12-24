@@ -231,7 +231,10 @@ test.describe('returns and leftover stock', () => {
       await page.goto('/inventory/returns?company=1');
       await seen(page.locator(`a[href="${mine}?act=receive"]`)).click();
       await asked(page).getByRole('button', { name: 'Take them in' }).click();
-      await expect(page.getByText('1 item to decide', { exact: true })).toBeVisible();
+      // The fixture's delivery left no stock at a cost, so it comes back as leftovers at once and
+      // nothing is left to decide.
+      await expect(page.getByText('Finished', { exact: true })).toBeVisible();
+      await expect(seen(page.getByText('1 to leftovers', { exact: true }))).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${mine}$`));
     });
   });
