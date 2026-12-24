@@ -257,7 +257,7 @@ The first run's failure is `dealer-orders-without-prices.test.ts` ("the form wit
 
 The second run's failure is `fail-closed.test.ts`, which counts the agent principals: it found 52 for 6. The other 46 are named `test agent:...` and were made in the hour of the first run by suites of `main`; this slice's tests make none. So the suite passes once on a database, and a run in full needs a fresh one.
 
-**Still to do:** one run in full from start to end, green, on a fresh database. No code changed since the first run, only this file.
+**Still to do:** one run in full, green, on the fresh database made at about 04:00 UTC: running since 04:00:36 (at 04:17 UTC, 24-12-2026). No code changed since the first run, only this file.
 
 **Not run:** the journeys and the pictures. This lane has no screen, but the new names change the words in journeys and pictures of others, whose baselines need making again at integration.
 
