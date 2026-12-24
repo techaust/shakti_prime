@@ -239,7 +239,15 @@ test.describe('as the Executive, Settings › Project steps', () => {
     await page.getByRole('button', { name: 'Use these steps' }).click();
     const question = page.getByRole('alertdialog', { name: 'Use these steps for new projects?' });
     await expect(question).toContainText('Projects already running keep the steps they have.');
+    await expect(question).not.toContainText('sign for the handover');
     await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    // Without the step Handover the customer has nowhere to sign, whatever the new one is called.
+    await page.getByRole('button', { name: 'Remove Handover', exact: true }).click();
+    await page.getByRole('button', { name: 'Use these steps' }).click();
+    await expect(question).toContainText(
+      'Handover is not among them, so the customer cannot sign for the handover in these projects.',
+    );
     await question.getByRole('button', { name: 'Keep editing' }).click();
     await page.getByRole('link', { name: 'Cancel' }).click();
     await page

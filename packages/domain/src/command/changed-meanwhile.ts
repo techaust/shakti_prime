@@ -65,43 +65,46 @@ export function changedRows<T>(
 const TRAIL_DAYS = 31;
 const TRAIL_ROWS = 200;
 
+/** Fields of records that belong together: whoever changed any of them last is meant. */
+export interface TrailOf {
+  ids: readonly string[];
+  fields: readonly string[];
+}
+
 /**
- * Who changed these fields of these records last, from the audit trail as the caller may read it.
- * The record's own `updated_by` names whoever wrote it last, who may only have moved it.
+ * Who changed each of these last, from the audit trail as the caller may read it: one person for
+ * each entry, none where the trail does not tell. The record's own `updated_by` names whoever wrote
+ * it last, who may only have moved it. Making a record is no change of it: that is `created_by`.
  */
 export async function lastChangers(
   ctx: CommandContext,
   aggregateType: string,
-  changes: readonly { id: string; fields: readonly string[] }[],
+  changes: readonly TrailOf[],
 ): Promise<string[]> {
-  if (changes.length === 0) return [];
+  const ids = [...new Set(changes.flatMap((c) => c.ids))];
+  if (ids.length === 0) return [];
   const a = schema.auditLogs;
   const since = new Date(ctx.now.getTime() - TRAIL_DAYS * 24 * 60 * 60 * 1000);
   const trail = await ctx.tx
     .select({ id: a.aggregateId, by: a.actorPrincipalId, before: a.beforeJson, after: a.afterJson })
     .from(a)
     .where(
-      and(
-        eq(a.aggregateType, aggregateType),
-        inArray(
-          a.aggregateId,
-          changes.map((c) => c.id),
-        ),
-        gte(a.createdAt, since),
-      ),
+      and(eq(a.aggregateType, aggregateType), inArray(a.aggregateId, ids), gte(a.createdAt, since)),
     )
     .orderBy(desc(a.createdAt), desc(a.id))
     .limit(TRAIL_ROWS);
-  return changes.flatMap(({ id, fields }) =>
-    fields.flatMap((field) => {
-      const row = trail.find(
-        (r) =>
-          r.id === id &&
-          canonicalJson(valueOf(r.before, field)) !== canonicalJson(valueOf(r.after, field)),
-      );
-      return row?.by == null ? [] : [row.by];
-    }),
-  );
+  return changes.flatMap(({ ids: of, fields }) => {
+    const row = trail.find(
+      (r) =>
+        r.id !== null &&
+        of.includes(r.id) &&
+        r.before !== null &&
+        fields.some(
+          (f) => canonicalJson(valueOf(r.before, f)) !== canonicalJson(valueOf(r.after, f)),
+        ),
+    );
+    return row?.by == null ? [] : [row.by];
+  });
 }
 
 const valueOf = (record: unknown, field: string): unknown =>

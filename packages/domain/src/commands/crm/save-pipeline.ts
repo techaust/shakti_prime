@@ -71,25 +71,31 @@ async function assertAsOpened(
   ];
   if (things.length === 0) return;
   const shown = new Map(opened.stages.map((s) => [s.id, s]));
-  const moved = things.some((thing) => thing.how === 'order');
-  const ofStages = [...new Set([...shown.keys(), ...stages.map((s) => s.id)])].map((id) => {
+  const changed = stages.flatMap(({ id, name, requiredFields }) => {
     const then = shown.get(id);
-    const stage = stages.find((s) => s.id === id);
-    return {
-      id,
-      fields: [
-        ...(then === undefined || (stage && stage.name !== then.name) ? ['name'] : []),
-        ...(then && stage && then.requiredFields.join() !== stage.requiredFields.join()
-          ? ['requiredFields']
-          : []),
-        ...(stage === undefined ? ['archivedAt'] : []),
-        ...(moved ? ['position'] : []),
-      ],
-    };
+    if (then === undefined) return [];
+    return [
+      ...(then.name === name ? [] : [{ ids: [id], fields: ['name'] }]),
+      ...(then.requiredFields.join() === requiredFields.join()
+        ? []
+        : [{ ids: [id], fields: ['requiredFields'] }]),
+    ];
   });
+  const gone = [...shown.keys()].filter((id) => !live.some((s) => s.id === id));
   const by = [
-    ...(await lastChangers(ctx, 'pipeline', [{ id: pipeline.id, fields }])),
-    ...(await lastChangers(ctx, 'pipeline_stage', ofStages)),
+    ...live.map((s) => (shown.has(s.id) ? null : s.createdBy)),
+    ...(await lastChangers(
+      ctx,
+      'pipeline',
+      fields.map((field) => ({ ids: [pipeline.id], fields: [field] })),
+    )),
+    ...(await lastChangers(ctx, 'pipeline_stage', [
+      ...changed,
+      ...gone.map((id) => ({ ids: [id], fields: ['archivedAt'] })),
+      ...(things.some((thing) => thing.how === 'order')
+        ? [{ ids: live.map((s) => s.id), fields: ['position'] }]
+        : []),
+    ])),
   ];
   throw await changedMeanwhile(ctx, 'pipeline_changed_meanwhile', by, things);
 }

@@ -106,8 +106,7 @@ async function rulesAsOpened(
     .select()
     .from(r)
     .where(and(ruleScope(entityId, segment), isNull(r.archivedAt)))
-    .orderBy(asc(r.position))
-    .for('update');
+    .orderBy(asc(r.position));
   if (opened.length === live.length && live.every((row, i) => row.id === opened[i])) return live;
 
   const rows = await ctx.tx.select().from(r).where(ruleScope(entityId, segment));

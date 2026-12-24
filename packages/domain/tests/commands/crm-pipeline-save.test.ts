@@ -1,5 +1,7 @@
 import {
   newId,
+  type ChangedThing,
+  type DomainError,
   type PipelineSettingsViewDto,
   type Principal,
   type SavedStageInput,
@@ -40,6 +42,7 @@ import { heldCommand, meets } from '../held-command';
 
 const pipelines = pipelineMaker();
 const testPipeline = pipelines.make;
+const SECOND = 'The second Executive';
 
 let exec: Principal;
 let second: Principal;
@@ -51,6 +54,9 @@ let caller: Principal;
 beforeAll(async () => {
   exec = await createTestPrincipal('executive');
   second = await createTestPrincipal('executive');
+  await asMigrator(
+    (m) => m`update principals set display_name = ${SECOND} where id = ${second.id}`,
+  );
   execOne = await createTestPrincipal('executive', [1]);
   execTwo = await createTestPrincipal('executive', [2]);
   gm = await createTestPrincipal('general_manager', [1]);
@@ -616,34 +622,45 @@ describe('two people at once', () => {
     details: { reason: 'pipeline_changed_meanwhile' },
   };
 
-  it.each<{ name: string; command: AnyCommand; input: (p: TestPipeline) => unknown }>([
+  it.each<{
+    name: string;
+    things: ChangedThing[];
+    command: AnyCommand;
+    input: (p: TestPipeline) => unknown;
+  }>([
     {
       name: 'its name',
+      things: [{ how: 'changed', field: 'name' }],
       command: updatePipeline,
       input: (p) => ({ pipelineId: p.id, name: 'Renamed' }),
     },
     {
       name: 'its lock hours',
+      things: [{ how: 'changed', field: 'lockHours' }],
       command: updatePipeline,
       input: (p) => ({ pipelineId: p.id, lockHours: 12 }),
     },
     {
       name: 'its time limit',
+      things: [{ how: 'changed', field: 'firstContactSlaMinutes' }],
       command: updatePipeline,
       input: (p) => ({ pipelineId: p.id, firstContactSlaMinutes: 20 }),
     },
     {
       name: "a stage's name",
+      things: [{ how: 'changed', name: 'Quoted' }],
       command: updateStage,
       input: (p) => ({ stageId: p.stages.quoted, name: 'Price given' }),
     },
     {
       name: "a stage's needs",
+      things: [{ how: 'changed', name: 'Quoted' }],
       command: updateStage,
       input: (p) => ({ stageId: p.stages.quoted, requiredFields: ['pin'] }),
     },
     {
       name: 'the order',
+      things: [{ how: 'order' }],
       command: reorderStages,
       input: (p) => ({
         pipelineId: p.id,
@@ -652,11 +669,13 @@ describe('two people at once', () => {
     },
     {
       name: 'a stage more',
+      things: [{ how: 'added', name: 'Site survey' }],
       command: createStage,
       input: (p) => ({ pipelineId: p.id, name: 'Site survey' }),
     },
     {
       name: 'a stage less',
+      things: [{ how: 'removed', name: 'Contacted' }],
       command: archiveStage,
       input: (p) => ({ stageId: p.stages.contacted }),
     },
@@ -665,7 +684,10 @@ describe('two people at once', () => {
     const form = withRow(await opened(p.id), p.stages.new, (r) => ({ ...r, name: 'Fresh' }));
     await run(second, other.command, other.input(p));
     const before = await stored(p.id);
-    expect(await refusal(save(exec, form))).toMatchObject(changedMeanwhile);
+    const refused = (await refusal(save(exec, form))) as DomainError;
+    expect(refused).toMatchObject(changedMeanwhile);
+    // Who changed it and what, for the page to say.
+    expect(refused.details?.changed).toEqual({ by: [SECOND], self: false, things: other.things });
     expect(await stored(p.id)).toEqual(before);
     // Opened again, the same change goes in.
     const again = withRow(await opened(p.id), p.stages.new, (r) => ({ ...r, name: 'Fresh' }));

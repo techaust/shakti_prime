@@ -119,8 +119,8 @@ describe('crm.disposition.set', () => {
   });
 
   it('refuses a list that another person only put in another order', async () => {
-    const opened = ids((await save(me, [], [interested, later])).dispositions);
-    await save(other, opened, [later, interested]);
+    const opened = ids((await save(me, [], [interested, later, wrong])).dispositions);
+    await save(other, opened, [later, interested, wrong]);
     expect((await refused(save(me, opened, [interested]))).changed).toEqual({
       by: [OTHER],
       self: false,

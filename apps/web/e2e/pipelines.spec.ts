@@ -68,6 +68,8 @@ test.describe('Settings › Pipelines and stages as an Executive', () => {
     const note = page.getByRole('note');
     await expect(note).toContainText('choose All companies at the top');
     await expect(page.getByRole('link', { name: 'Change this pipeline' })).toHaveCount(0);
+    // The leads counted under a pipeline all share are this company's alone, and it says so.
+    await expect(page.getByText('The open leads shown are those of RCREF.')).toBeVisible();
     await expectNoAxeViolations(page);
     // Its address says the same in place of a form whose save would be refused.
     await page.goto('/settings/pipelines/farmer_pumps/edit');
@@ -86,6 +88,9 @@ test.describe('Settings › Pipelines and stages as an Executive', () => {
     await showCompany(page, 'All companies');
     await expect(note).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add a rule' })).toBeVisible();
+    await page.goto('/settings/pipelines');
+    await expect(tableOrCards(page, /^Stages of /)).toBeVisible();
+    await expect(page.getByText('The open leads shown are those of')).toHaveCount(0);
   });
 
   test('a pipeline that does not exist is not found', async ({ page }) => {

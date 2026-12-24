@@ -107,8 +107,11 @@ async function changeRequirement(
 ): Promise<RequirementRow> {
   const things = changedRule(input.opened, before);
   if (things.length > 0) {
-    const fields = things.flatMap((thing) => thing.field ?? []);
-    const by = await lastChangers(ctx, 'document_requirement', [{ id: before.id, fields }]);
+    const by = await lastChangers(
+      ctx,
+      'document_requirement',
+      things.map((thing) => ({ ids: [before.id], fields: [thing.field ?? ''] })),
+    );
     throw await changedMeanwhile(ctx, 'document_requirement_changed', by, things);
   }
   const rule = {
@@ -142,8 +145,15 @@ async function moveRequirement(
     { id: (key) => key, same: () => true, called: (field) => ({ field }) },
   );
   if (things.length > 0) {
-    const places = ofStep.map((row) => ({ id: row.id, fields: ['position'] }));
-    const by = await lastChangers(ctx, 'document_requirement', places);
+    const shown: readonly string[] = input.opened;
+    const by = [
+      ...ofStep.map((row) => (shown.includes(row.requirementKey) ? null : row.createdBy)),
+      ...(things.some((thing) => thing.how === 'order')
+        ? await lastChangers(ctx, 'document_requirement', [
+            { ids: ofStep.map((row) => row.id), fields: ['position'] },
+          ])
+        : []),
+    ];
     throw await changedMeanwhile(ctx, 'document_requirements_changed', by, things);
   }
   const order = ofStep.filter((row) => row !== moved);

@@ -219,9 +219,7 @@ test.describe('click-to-dial as a tele-caller', () => {
 
     // The bar starts afresh, and a call dialled by hand next on the same lead saves as its own.
     await expect(bar.getByRole('status')).toHaveCount(0);
-    await expect(bar.getByText('The call has ended. Choose its result to save it.')).toHaveCount(
-      0,
-    );
+    await expect(bar.getByText('The call has ended. Choose its result to save it.')).toHaveCount(0);
     await expect(bar.getByRole('button', { name: /^Call/ })).toBeEnabled();
     const heading = page.getByRole('heading', { name: lead, level: 2 });
     await heading.focus();

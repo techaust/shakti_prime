@@ -55,7 +55,8 @@ function toDto(row: DispositionRow): DispositionDto {
 }
 
 /**
- * The scope's live rows, held for this save. The form's `opened` must be the list as it is, so a
+ * The scope's live rows, held for this save by the lock on the scope: a call being logged on one
+ * of them never waits for it. The form's `opened` must be the list as it is, so a
  * result another person changed, added or took away meanwhile is never undone.
  */
 async function liveAsOpened(
@@ -67,8 +68,7 @@ async function liveAsOpened(
     .select()
     .from(cd)
     .where(dispositionScope(entityId, segment))
-    .orderBy(asc(cd.position))
-    .for('update');
+    .orderBy(asc(cd.position));
   const live = rows.filter((r) => r.archivedAt === null);
   const shown = opened.flatMap((id) => rows.filter((r) => r.id === id));
   const things = changedRows(shown, live, {
@@ -81,13 +81,9 @@ async function liveAsOpened(
     const by = [
       ...shown.filter((r) => r.archivedAt !== null).map((r) => r.updatedBy),
       ...live.map((r) => (opened.includes(r.id) ? null : r.createdBy)),
-      ...(await lastChangers(
-        ctx,
-        'call_disposition',
-        things.some((t) => t.how === 'order')
-          ? live.map((r) => ({ id: r.id, fields: ['position'] }))
-          : [],
-      )),
+      ...(things.some((t) => t.how === 'order')
+        ? await lastChangers(ctx, 'call_disposition', [{ ids: opened, fields: ['position'] }])
+        : []),
     ];
     throw await changedMeanwhile(ctx, 'dispositions_changed_meanwhile', by, things);
   }
