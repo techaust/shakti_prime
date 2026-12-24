@@ -796,12 +796,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),
   // R2
-  listReturns: async (ctx) =>
-    Promise.all(
-      (['open', 'done', 'cancelled'] as const).map((view) =>
-        returns.listReturns(ctx, { entityId: E, view, limit: 100 }),
-      ),
-    ),
   readReturnSheet: async (ctx) =>
     Promise.all(
       [ids.customerReturn, ids.supplierReturn].map((returnId) =>
@@ -817,16 +811,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
         goodsReceiptId: ids.receipt,
       }),
     ]),
-  listSurplus: (ctx) => returns.listSurplus(ctx, { entityId: E, limit: 100 }),
   listSurplusSuggestions: (ctx) =>
     returns.listSurplusSuggestions(ctx, { entityId: E, itemIds: [ids.pump] }),
-  findDeliveredDispatch: (ctx) =>
-    returns.findDeliveredDispatch(ctx, { entityId: E, dispatchNo: 1 }),
   // R3
-  listWarrantyClaims: (ctx) => warranty.listWarrantyClaims(ctx, { entityId: E, limit: 100 }),
   getWarrantyClaim: (ctx) => warranty.getWarrantyClaim(ctx, { entityId: E, claimId: ids.claim }),
-  listClaimSerials: (ctx) =>
-    warranty.listClaimSerials(ctx, { entityId: E, accountId: w.f.account }),
   readWarrantyClaimCosts: (ctx) =>
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
   // The returns, leftovers and warranty claims screens' reads (vs-returns).

@@ -8,7 +8,7 @@ import { SalesOrderStateSchema } from './sales-order';
  * and where, and what it waits for. A dispatcher may read no lead, and so not the order itself
  * (`SalesOrderDto`): these shapes hold no field for a rate, an amount, a tax or a total, nor for
  * the lead, the quote or the customer's record. The holds, dispatches and returns of the order are
- * read with the stock grants (`ReservationListDto`, `OrderDispatchesDto`, `ReturnListDto`).
+ * read with the stock grants (`ReservationListDto`, `OrderDispatchesDto`, `ReturnSheetDto`).
  */
 
 /**

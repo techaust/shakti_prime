@@ -1,5 +1,7 @@
 import {
   CLAIM_FIGURE_STATES,
+  CLAIM_VIEW_STATES,
+  CLAIM_WORK_VIEWS,
   COUNT_FIGURE_STATES,
   INVENTORY_HOME_FIGURES,
   type InventoryHomeDto,
@@ -13,6 +15,7 @@ import type { RequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeQuery } from '../../src/command/execute';
 import { memoryLogger } from '../../src/ports/logger';
+import { listClaimWork } from '../../src/queries/inventory/claim-work';
 import { listStockCounts } from '../../src/queries/inventory/counts';
 import { listDispatches, listLapsingDispatches } from '../../src/queries/inventory/dispatch';
 import { readInventoryHome } from '../../src/queries/inventory/home';
@@ -24,7 +27,6 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
-import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
 import { listPurchaseOrders } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
@@ -33,6 +35,7 @@ import {
   serialNoOf,
   type InventoryHomeData,
 } from '../fixtures/inventory-home-data';
+import { everyPage } from '../stock/work-fixture';
 
 // H4 (docs/runs/phase3/h4-inventory-home.md, the early check): each figure of the Inventory home
 // equals the count of the list it opens, worked out by the list's own predicate under the
@@ -57,6 +60,12 @@ function keysOf(value: unknown): string[] {
   if (value === null || typeof value !== 'object') return [];
   return Object.entries(value).flatMap(([k, v]) => [k, ...keysOf(v)]);
 }
+
+/** The tab of the claims list that holds a state, as `?state=` opens it. */
+const claimViewOf = (state: WarrantyClaimState) =>
+  CLAIM_WORK_VIEWS.find((view) =>
+    (CLAIM_VIEW_STATES[view] as readonly WarrantyClaimState[]).includes(state),
+  );
 
 const VALUE_KEYS = ['value', 'valueIn', 'valueOut', 'ordered', 'received', 'unitCost', 'amount'];
 
@@ -118,8 +127,9 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
   const claims = (state: WarrantyClaimState) =>
     countPages(
       (c) =>
-        listWarrantyClaims(ctx, {
+        listClaimWork(ctx, {
           entityId: E,
+          view: claimViewOf(state),
           state,
           limit: 100,
           ...(c === undefined ? {} : { cursor: c }),
@@ -262,10 +272,18 @@ describe('the Inventory home', () => {
     // Each claim and count in the one state list its figure opens.
     const claimIds = async (state: WarrantyClaimState) =>
       (
-        await asPrincipal(manager, (ctx) =>
-          listWarrantyClaims(ctx, { entityId: E, state, limit: 100 }),
+        await everyPage((cursor) =>
+          asPrincipal(manager, (ctx) =>
+            listClaimWork(ctx, {
+              entityId: E,
+              view: claimViewOf(state),
+              state,
+              limit: 100,
+              cursor,
+            }),
+          ),
         )
-      ).items.map((c) => c.id);
+      ).map((c) => c.id);
     expect(await claimIds(CLAIM_FIGURE_STATES.claimsRaised)).toContain(d.claims[0]);
     expect(await claimIds(CLAIM_FIGURE_STATES.supplierClaims)).toContain(d.claims[1]);
     const countIds = await asPrincipal(manager, (ctx) =>

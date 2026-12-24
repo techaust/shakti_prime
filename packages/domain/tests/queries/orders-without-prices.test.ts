@@ -28,7 +28,8 @@ import { createReturn } from '../../src/commands/inventory/returns';
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
 import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
-import { listReturns, readReturnSheet } from '../../src/queries/inventory/returns';
+import { listReturnWork } from '../../src/queries/inventory/return-work';
+import { readReturnSheet } from '../../src/queries/inventory/returns';
 import { getSalesOrder, listSalesOrders } from '../../src/queries/sales/list-orders';
 import {
   getOrderWithoutPrices,
@@ -515,7 +516,7 @@ describe('what the answers hold', () => {
       availability: await readLineAvailability(ctx, { entityId: E, kind: 'order', id: ids.main }),
       holds: await listReservations(ctx, { entityId: E, orderId: ids.main }),
       dispatches: await listOrderDispatches(ctx, { entityId: E, salesOrderId: ids.main }),
-      returns: await listReturns(ctx, { entityId: E, view: 'open', limit: 100 }),
+      returns: await listReturnWork(ctx, { entityId: E, view: 'to_do', limit: 100 }),
     }));
     // The holds, the dispatch and the return of an order the role could not open are all here.
     expect(answers.holds.items.map((h) => h.qty)).toEqual(['1.000']);

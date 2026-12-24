@@ -247,12 +247,7 @@ export {
   replaceWarranty,
   settleWarrantyClaim,
 } from './commands/inventory/warranty';
-export {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from './queries/inventory/warranty';
+export { getWarrantyClaim, readWarrantyClaimCosts } from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
@@ -354,9 +349,6 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,

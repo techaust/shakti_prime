@@ -1,7 +1,6 @@
 'use server';
 
 import {
-  EntityIdSchema,
   type ClaimLogDto,
   type ClaimTabsDto,
   type ClaimWorkPageDto,
@@ -24,40 +23,13 @@ import {
   readReturnTabs as readReturnTabsQuery,
   readReturnWaiters as readReturnWaitersQuery,
 } from '@shakti/domain';
-import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn } from './support';
+import type { ActionResult } from './result';
+import { narrowedRead as read } from './support';
 
 // Thin wrappers (docs/06-api.md §4) for the reads of the returns, leftovers and warranty claims
 // screens (vs-returns): request context → query → DTO. A read that names a company runs in a request
 // narrowed to it; a list without one reads every company of the caller's request. Each query checks
 // its input and the caller's rights, and no answer carries a rate, a value or a cost.
-
-type Request = Parameters<typeof executeQuery>;
-
-/** The company an input names, which narrows the request; a list may leave it out. */
-function companyOf(rawInput: unknown): number | undefined {
-  if (typeof rawInput !== 'object' || rawInput === null || !('entityId' in rawInput)) {
-    return undefined;
-  }
-  return parseInput(EntityIdSchema.optional(), rawInput.entityId);
-}
-
-/** Runs one read for the signed-in person, in a request narrowed to the company its input names. */
-async function read<T>(
-  name: string,
-  rawInput: unknown,
-  run: (who: Request[0], within: Request[1]) => Promise<T>,
-): Promise<ActionResult<T>> {
-  return toResult(name, async () => {
-    const principal = await signedIn();
-    const entityId = companyOf(rawInput);
-    const { requestId } = await requestMeta();
-    return run(principal, {
-      requestId,
-      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
-    });
-  });
-}
 
 /** The returns of the To do or the Finished tab, with what each waits for. */
 export async function listReturnWork(rawInput: unknown): Promise<ActionResult<ReturnWorkPageDto>> {

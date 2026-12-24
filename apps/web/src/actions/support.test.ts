@@ -13,7 +13,7 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { signedInIn } = await import('./support');
+const { narrowedRead, signedInIn } = await import('./support');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -31,5 +31,33 @@ describe('signedInIn', () => {
     state.principal = { id: 'u1' };
     state.held = true;
     await expect(signedInIn(1)).resolves.toMatchObject({ id: 'u1' });
+  });
+});
+
+describe('narrowedRead', () => {
+  const companiesOf = async (rawInput: unknown) => {
+    const run = vi.fn((_who: unknown, within: { entityIds?: readonly number[] }) =>
+      Promise.resolve(within.entityIds),
+    );
+    return { answer: await narrowedRead('listWork', rawInput, run), run };
+  };
+
+  it('narrows the request to the company its input names, and to none when it names none', async () => {
+    state.principal = { id: 'u1' };
+    expect((await companiesOf({ entityId: 2 })).answer).toEqual({ ok: true, data: [2] });
+    for (const input of [{}, { entityId: undefined }, undefined, null, 'text']) {
+      expect((await companiesOf(input)).answer).toEqual({ ok: true, data: undefined });
+    }
+  });
+
+  it('reads nothing for a company that is none, or when nobody is signed in', async () => {
+    state.principal = { id: 'u1' };
+    const wrong = await companiesOf({ entityId: 'two' });
+    expect(wrong.answer).toMatchObject({ ok: false });
+    expect(wrong.run).not.toHaveBeenCalled();
+    state.principal = undefined;
+    const nobody = await companiesOf({ entityId: 2 });
+    expect(nobody.answer).toMatchObject({ ok: false });
+    expect(nobody.run).not.toHaveBeenCalled();
   });
 });

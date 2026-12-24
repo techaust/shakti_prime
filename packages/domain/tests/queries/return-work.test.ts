@@ -35,7 +35,7 @@ import {
   readReturnTabs,
   readReturnWaiters,
 } from '../../src/queries/inventory/return-work';
-import { listReturns, readReturnSource } from '../../src/queries/inventory/returns';
+import { readReturnSource } from '../../src/queries/inventory/returns';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   confirmedOrder,
@@ -299,16 +299,21 @@ describe('To do', () => {
     expect(names(rows)).toEqual(['toReceive', 'toDecide', 'toSend', 'two']);
   });
 
-  it('holds the same returns as the list it replaces', async () => {
-    const manager = worldOf(ONE).manager;
-    const before = await asPrincipal(manager, (ctx) =>
-      listReturns(ctx, { entityId: ONE, view: 'open', limit: 100 }),
+  it('holds every open return of the company, as the table has them', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ id: string; no: string }[]>`
+        select r.id, coalesce(d.dispatch_no::text, g.grn_no) as no from stock_returns r
+          left join dispatches d on d.id = r.dispatch_id
+          left join goods_receipts g on g.id = r.goods_receipt_id
+         where r.entity_id = ${ONE} and r.state in ('draft', 'received')
+         order by r.created_at, r.id`,
     );
-    const now = await asPrincipal(manager, (ctx) =>
-      listReturnWork(ctx, { view: 'to_do', limit: 100 }),
+    const listed = await everyPage((cursor) =>
+      asPrincipal(worldOf(ONE).manager, (ctx) =>
+        listReturnWork(ctx, { view: 'to_do', limit: 100, cursor }),
+      ),
     );
-    expect(now.items.map((r) => r.id)).toEqual(before.items.map((r) => r.id));
-    expect(now.items.map((r) => r.sourceNo)).toEqual(before.items.map((r) => r.sourceNo));
+    expect(listed.map((r) => [r.id, r.sourceNo])).toEqual(rows.map((r) => [r.id, r.no]));
   });
 });
 

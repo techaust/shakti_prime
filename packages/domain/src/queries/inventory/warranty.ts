@@ -1,33 +1,24 @@
 import {
-  ClaimSerialListDto,
   DomainError,
   GetWarrantyClaimInput,
   hasGrant,
-  ListClaimSerialsInput,
-  ListWarrantyClaimsInput,
-  WARRANTY_CLAIM_STATES,
   WarrantyClaimCostsDto,
   WarrantyClaimDto,
-  WarrantyClaimPageDto,
   type WarrantyClaimState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { z } from 'zod';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { checkPermission } from '../../command/run-command';
-import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { parseQueryInput } from '../parse-input';
 
 /**
- * Warranty claims' reads (R3, docs/03-roadmap-appendix/phase3.md §7.5): the claims of a company
- * by state, one claim's sheet, the customer's delivered serials for identification, each with
- * `inventory.stock.read` or `inventory.warranty.write` for the company and none carrying a cost;
- * and a claim's costs, with `finance.cost.read` only.
+ * Warranty claims' reads (R3, docs/03-roadmap-appendix/phase3.md §7.5): one claim's page, with
+ * `inventory.stock.read` or `inventory.warranty.write` for the company and no cost, and a claim's
+ * costs, with `finance.cost.read` only. The lists are in `claim-work.ts`.
  */
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-const ListCursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 
 function readGuard(ctx: Ctx, entityId: number): void {
   assertEntityInScope(ctx.entityIds, entityId);
@@ -47,8 +38,6 @@ interface ClaimRow {
   state: string;
   stateChangedAt: string | Date;
   createdAt: string | Date;
-  /** `created_at` to the microsecond, as text, for the list's cursor (a `Date` keeps only ms). */
-  createdAtCursor: string;
   accountId: string;
   accountName: string | null;
   siteId: string | null;
@@ -85,7 +74,6 @@ const serialJson = (column: SQL) => sql`
 const CLAIM_SELECT = sql`
   c.id, c.entity_id as "entityId", c.claim_no as "claimNo", c.state,
   c.state_changed_at as "stateChangedAt", c.created_at as "createdAt",
-  pg_catalog.to_char(c.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAtCursor",
   c.account_id as "accountId", a.name as "accountName",
   c.site_id as "siteId", cs.village as "siteVillage", cs.type as "siteType",
   c.item_id as "itemId", i.sku, i.name as "itemName", c.reported_fault as "reportedFault",
@@ -126,61 +114,10 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
   });
 }
 
-// H4: the list's claims in one state (`?state=`), over the alias `c`, shared with the Inventory
-// home's figure for that state, so each figure counts exactly the rows the list shows.
+// H4: a company's claims in one state, over the alias `c`, for the Inventory home's figure, which
+// opens the claims list narrowed to that state (`?state=`).
 export function claimInState(state: WarrantyClaimState): SQL {
   return sql`c.state = ${state}`;
-}
-
-/**
- * `/inventory/warranty`: one company's claims, in one state or all, newest first (keyset on the
- * time raised and id, by `warranty_claims_list_idx`), with how many stand in each state.
- */
-export async function listWarrantyClaims(
-  ctx: Ctx,
-  rawInput: unknown,
-): Promise<WarrantyClaimPageDto> {
-  const input = parseQueryInput(ListWarrantyClaimsInput, rawInput, 'inventory.warranty.list');
-  readGuard(ctx, input.entityId);
-  const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(claimInState(input.state));
-  if (input.cursor !== undefined) {
-    const [at, id] = decodeCursor(ListCursor, input.cursor);
-    where.push(sql`(c.created_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);
-  }
-  // The page is found on the claims alone (by `warranty_claims_entity_created_idx`, or
-  // `warranty_claims_list_idx` for one state), and only its rows join their customer and the rest.
-  const rows = (await ctx.tx.execute(sql`
-    with page as materialized (
-      select c.* from warranty_claims c
-       where ${sql.join(where, sql` and `)}
-       order by c.created_at desc, c.id desc
-       limit ${input.limit + 1}
-    )
-    select ${CLAIM_SELECT}
-      from page c ${CLAIM_JOINS}
-     order by c.created_at desc, c.id desc`)) as unknown as ClaimRow[];
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  const tallies = (await ctx.tx.execute(sql`
-    select state, count(*)::int as n from warranty_claims
-     where entity_id = ${input.entityId} group by state`)) as unknown as {
-    state: WarrantyClaimState;
-    n: number;
-  }[];
-  const counts = Object.fromEntries(WARRANTY_CLAIM_STATES.map((s) => [s, 0])) as Record<
-    WarrantyClaimState,
-    number
-  >;
-  for (const t of tallies) counts[t.state] = t.n;
-  return WarrantyClaimPageDto.parse({
-    items: page.map(toClaimDto),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor([last.createdAtCursor, last.id])
-        : null,
-    counts,
-  });
 }
 
 /** One claim's sheet. */
@@ -197,28 +134,6 @@ export async function getWarrantyClaim(ctx: Ctx, rawInput: unknown): Promise<War
     });
   }
   return toClaimDto(row);
-}
-
-/**
- * The customer's serials the company delivered (`with_customer`), newest warranty first, each
- * with its open claim if it has one: what the claim sheet offers to identify (at most 200).
- */
-export async function listClaimSerials(ctx: Ctx, rawInput: unknown): Promise<ClaimSerialListDto> {
-  const input = parseQueryInput(ListClaimSerialsInput, rawInput, 'inventory.warranty.serials');
-  assertEntityInScope(ctx.entityIds, input.entityId);
-  checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-  const rows = (await ctx.tx.execute(sql`
-    select s.id, s.serial_no as "serialNo", s.warranty_until::text as "warrantyUntil",
-           json_build_object('id', i.id, 'sku', i.sku, 'name', i.name) as item,
-           (select c.id from warranty_claims c
-             where c.serial_id = s.id and c.state not in ('closed', 'rejected')) as "openClaimId"
-      from serials s
-      join items i on i.id = s.item_id
-     where s.account_id = ${input.accountId} and s.entity_id = ${input.entityId}
-       and s.state = 'with_customer'
-     order by s.warranty_until desc nulls last, s.serial_no
-     limit 200`)) as unknown as ClaimSerialListDto['serials'];
-  return ClaimSerialListDto.parse({ serials: rows });
 }
 
 /** A claim's costs (`finance.cost.read`): the replacement's cost and the supplier's credit. */

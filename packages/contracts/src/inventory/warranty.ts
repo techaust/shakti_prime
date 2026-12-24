@@ -154,7 +154,7 @@ const SerialRef = z
   })
   .strict();
 
-/** One claim as the list and the claim sheet show it; no cost. */
+/** One claim as its page shows it; no cost. */
 export const WarrantyClaimDto = z
   .object({
     id: IdSchema,
@@ -182,27 +182,6 @@ export const WarrantyClaimDto = z
   .strict();
 export type WarrantyClaimDto = z.infer<typeof WarrantyClaimDto>;
 
-/** `/inventory/warranty`: one company's claims in one state, newest first. */
-export const ListWarrantyClaimsInput = z
-  .object({
-    entityId: EntityIdSchema,
-    state: WarrantyClaimStateSchema.optional(),
-    cursor: z.string().max(512).optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-  })
-  .strict();
-export type ListWarrantyClaimsInput = z.input<typeof ListWarrantyClaimsInput>;
-
-export const WarrantyClaimPageDto = z
-  .object({
-    items: z.array(WarrantyClaimDto),
-    nextCursor: z.string().nullable(),
-    /** How many claims stand in each state, for the tabs. */
-    counts: z.record(WarrantyClaimStateSchema, z.number().int().min(0)),
-  })
-  .strict();
-export type WarrantyClaimPageDto = z.infer<typeof WarrantyClaimPageDto>;
-
 export const GetWarrantyClaimInput = z
   .object({ entityId: EntityIdSchema, claimId: IdSchema })
   .strict();
@@ -217,24 +196,3 @@ export const WarrantyClaimCostsDto = z
   })
   .strict();
 export type WarrantyClaimCostsDto = z.infer<typeof WarrantyClaimCostsDto>;
-
-/** The customer's serials delivered by the company, for a claim to identify one. */
-export const ListClaimSerialsInput = z
-  .object({ entityId: EntityIdSchema, accountId: IdSchema })
-  .strict();
-export type ListClaimSerialsInput = z.input<typeof ListClaimSerialsInput>;
-
-export const ClaimSerialDto = z
-  .object({
-    id: IdSchema,
-    serialNo: z.string(),
-    item: z.object({ id: IdSchema, sku: z.string(), name: z.string() }).strict(),
-    warrantyUntil: z.string().nullable(),
-    /** The serial's open claim, if it has one. */
-    openClaimId: IdSchema.nullable(),
-  })
-  .strict();
-export type ClaimSerialDto = z.infer<typeof ClaimSerialDto>;
-
-export const ClaimSerialListDto = z.object({ serials: z.array(ClaimSerialDto) }).strict();
-export type ClaimSerialListDto = z.infer<typeof ClaimSerialListDto>;

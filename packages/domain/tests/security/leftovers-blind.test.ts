@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cancelStockCount, startStockCount } from '../../src/commands/inventory/counts';
 import { logSurplus, reuseSurplus, scrapSurplus } from '../../src/commands/inventory/surplus';
 import { listLeftovers } from '../../src/queries/inventory/leftovers';
-import { listSurplus, listSurplusSuggestions } from '../../src/queries/inventory/returns';
+import { listSurplusSuggestions } from '../../src/queries/inventory/returns';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   completeDispatch,
@@ -55,15 +55,14 @@ const straight = (who: Principal, pool: (typeof SWEEP_POOLS)[number]) =>
 
 const listed = async (who: Principal, itemId: string) => {
   const input = { entityId: E, itemId, limit: 20 };
-  const [old, suggested, now] = await asPrincipal(who, async (ctx) => [
-    (await listSurplus(ctx, { ...input, state: 'available' })).items.length,
+  const [suggested, now] = await asPrincipal(who, async (ctx) => [
     (await listSurplusSuggestions(ctx, { entityId: E, itemIds: [itemId] })).items.length,
     (await listLeftovers(ctx, input)).items.length,
   ]);
-  return { old, suggested, now };
+  return { suggested, now };
 };
-const SEEN = { old: 1, suggested: 1, now: 1 };
-const HIDDEN = { old: 0, suggested: 0, now: 0 };
+const SEEN = { suggested: 1, now: 1 };
+const HIDDEN = { suggested: 0, now: 0 };
 
 async function leftOver(itemId: string, qty: string): Promise<void> {
   const { dispatchId } = await deliveredOrder(w, [{ itemId, qty, unitCost: '50.00' }]);

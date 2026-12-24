@@ -1,5 +1,11 @@
-import { DomainError, IdempotencyKeySchema, newId, type Principal } from '@shakti/contracts';
-import type { ClientMeta, ExecuteOptions } from '@shakti/domain';
+import {
+  DomainError,
+  EntityIdSchema,
+  IdempotencyKeySchema,
+  newId,
+  type Principal,
+} from '@shakti/contracts';
+import type { ClientMeta, ExecuteOptions, executeQuery } from '@shakti/domain';
 import { cookies, headers } from 'next/headers';
 import { clientMeta, platformRequestId } from '../auth/client-address';
 import {
@@ -11,6 +17,7 @@ import {
 import { sectionEntities, type HomeSection } from '../screens/home';
 import { TEST_CLOCK_COOKIE, testClockFrom } from '../test-clock';
 import { nudgeOutbox } from '../workers/outbox';
+import { toResult, type ActionResult } from './result';
 
 /** The caller of an action; `unauthorized` when nobody is signed in. */
 export async function signedIn(): Promise<Principal> {
@@ -114,4 +121,34 @@ export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
     });
   }
   return parsed.data;
+}
+
+/** The company an input names, which narrows the request; a list may leave it out. */
+function companyOf(rawInput: unknown): number | undefined {
+  if (typeof rawInput !== 'object' || rawInput === null || !('entityId' in rawInput)) {
+    return undefined;
+  }
+  return parseInput(EntityIdSchema.optional(), rawInput.entityId);
+}
+
+type QueryCall = Parameters<typeof executeQuery>;
+
+/**
+ * Runs one read for the signed-in person, in a request narrowed to the company its input names,
+ * for the lists that read one company or every company of the caller's request.
+ */
+export function narrowedRead<T>(
+  name: string,
+  rawInput: unknown,
+  run: (who: QueryCall[0], within: QueryCall[1]) => Promise<T>,
+): Promise<ActionResult<T>> {
+  return toResult(name, async () => {
+    const principal = await signedIn();
+    const entityId = companyOf(rawInput);
+    const { requestId } = await requestMeta();
+    return run(principal, {
+      requestId,
+      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
+    });
+  });
 }

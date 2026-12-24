@@ -33,7 +33,7 @@ import {
   readClaimLog,
   readClaimTabs,
 } from '../../src/queries/inventory/claim-work';
-import { getWarrantyClaim, listWarrantyClaims } from '../../src/queries/inventory/warranty';
+import { getWarrantyClaim } from '../../src/queries/inventory/warranty';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   deliveredOrder,
@@ -373,19 +373,18 @@ describe('who reads the claims', () => {
     }
   });
 
-  it('the same claims as the list by state, on both pools', async () => {
+  it('every claim with the vendor, as the table has them, on both pools', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from warranty_claims where entity_id = ${ONE} and state = 'rma_raised'`,
+    );
     for (const pool of ['app_user', 'app_reader'] as const) {
       const now = await everyPage((cursor) =>
         asPrincipalOn(both, pool, (ctx) =>
           listClaimWork(ctx, { view: 'with_vendor', entityId: ONE, limit: 100, cursor }),
         ),
       );
-      const before = await everyPage((cursor) =>
-        asPrincipalOn(both, pool, (ctx) =>
-          listWarrantyClaims(ctx, { state: 'rma_raised', entityId: ONE, limit: 100, cursor }),
-        ),
-      );
-      expect(now.map((r) => r.id).sort()).toEqual(before.map((r) => r.id).sort());
+      expect(now.map((r) => r.id).sort(), pool).toEqual(rows.map((r) => r.id).sort());
     }
   });
 });

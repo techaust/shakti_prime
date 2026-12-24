@@ -42,10 +42,9 @@ import { closePurchaseOrder } from '../../src/commands/procurement/orders';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { getStockCountReview } from '../../src/queries/inventory/counts';
 import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
+import { listLeftovers } from '../../src/queries/inventory/leftovers';
+import { listReturnSources, listReturnWork } from '../../src/queries/inventory/return-work';
 import {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,
@@ -1381,8 +1380,10 @@ describe('the returns and leftover stock reads (point 9)', () => {
       { itemId: pump, qty: '2', unitCost: '500', serialNos: serials },
       { itemId: panel, qty: '4', unitCost: '40' },
     ]);
-    const read = <T>(who: Principal, fn: (ctx: Parameters<typeof listReturns>[0]) => Promise<T>) =>
-      asPrincipal(who, (ctx) => fn(ctx));
+    const read = <T>(
+      who: Principal,
+      fn: (ctx: Parameters<typeof readReturnSheet>[0]) => Promise<T>,
+    ) => asPrincipal(who, (ctx) => fn(ctx));
 
     // What may come back: each line, its serials still with the customer.
     const source = await read(w.manager, (c) =>
@@ -1411,26 +1412,33 @@ describe('the returns and leftover stock reads (point 9)', () => {
     expect(after.lines.find((l) => l.itemId === pump)?.serials).toEqual([serials[1]]);
     expect(after.lines.find((l) => l.itemId === panel)?.available).toBe('3.000');
 
-    // The open returns read oldest first, so the newest is on the last page.
+    // What waits reads oldest first, so the newest is on the last page.
     const newestOpen = (kind?: 'supplier') =>
       read(w.manager, async (c) => {
-        const input = { entityId: E, view: 'open', limit: 100, ...(kind ? { kind } : {}) };
-        let page = await listReturns(c, input);
-        while (page.next !== null) page = await listReturns(c, { ...input, after: page.next });
+        const input = { entityId: E, view: 'to_do', limit: 100, ...(kind ? { kind } : {}) };
+        let page = await listReturnWork(c, input);
+        while (page.nextCursor !== null) {
+          page = await listReturnWork(c, { ...input, cursor: page.nextCursor });
+        }
         return page.items;
       });
     expect((await newestOpen()).find((r) => r.id === made.returnId)).toMatchObject({
       kind: 'customer',
       state: 'draft',
-      qty: '2.000',
-      lineCount: 2,
+      waitsFor: 'receive',
+      lines: 2,
     });
     expect((await newestOpen('supplier')).some((r) => r.id === made.returnId)).toBe(false);
 
     const sheet = await read(w.manager, (c) =>
       readReturnSheet(c, { entityId: E, returnId: made.returnId }),
     );
-    expect(sheet).toMatchObject({ value: null, customerName: expect.any(String) as unknown });
+    expect(sheet).toMatchObject({
+      qty: '2.000',
+      lineCount: 2,
+      value: null,
+      customerName: expect.any(String) as unknown,
+    });
     expect(sheet.lines.map((l) => [l.itemId, l.qty])).toEqual([
       [pump, '1.000'],
       [panel, '1.000'],
@@ -1455,9 +1463,9 @@ describe('the returns and leftover stock reads (point 9)', () => {
       lines: [{ itemId: panel, qty: '2' }],
     });
     const lots = await read(w.manager, (c) =>
-      listSurplus(c, { entityId: E, itemId: panel, state: 'available' }),
+      listLeftovers(c, { entityId: E, itemId: panel, state: 'available' }),
     );
-    expect(lots.items.map((l) => [l.qty, l.sourceKind, l.binCode])).toEqual([
+    expect(lots.items.map((l) => [l.qty, l.source.kind, l.binCode])).toEqual([
       ['2.000', 'dispatch', 'S1'],
     ]);
     const suggested = await read(w.manager, (c) =>
@@ -1467,11 +1475,10 @@ describe('the returns and leftover stock reads (point 9)', () => {
     const [dispatch] = await asMigrator(
       (m) => m<{ no: number }[]>`select dispatch_no as no from dispatches where id = ${dispatchId}`,
     );
-    expect(
-      await read(w.manager, (c) =>
-        findDeliveredDispatch(c, { entityId: E, dispatchNo: dispatch?.no ?? 0 }),
-      ),
-    ).toEqual({ dispatchId });
+    const found = await read(w.manager, (c) =>
+      listReturnSources(c, { entityId: E, kind: 'customer', q: String(dispatch?.no) }),
+    );
+    expect(found.items.map((s) => s.sourceId)).toContain(dispatchId);
   });
 
   it('shows a supplier return’s value only with procurement.rate.read', async () => {

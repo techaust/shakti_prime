@@ -150,8 +150,6 @@ The five lines with a difference include the found serial's two lines (−1 in i
 | Leftovers, first page with the dispatches that could use them, four companies | an Inventory Manager | 52.0, 55.6 | 57.5, 62.8 | met |
 | The same | the Executive | 49.8, 58.2 | 54.7, 66.9 | met |
 | The same, while hubs are counted | a Store Manager | 79.0, 80.4 | 94.9, 89.6 | met |
-| Leftovers of one company for a dispatch or an order (`listSurplus`) | an Inventory Manager | 4.9, 5.3 | 6.6, 7.1 | met |
-| The same, while hubs are counted | a Store Manager | 10.7, 10.8 | 14.2, 13.2 | met |
 | Leftovers for 40 items of a dispatch (`listSurplusSuggestions`) | an Inventory Manager | 5.1, 5.0 | 8.9, 6.7 | met |
 | The same, while hubs are counted | a Store Manager | 9.9, 10.2 | 12.7, 13.2 | met |
 | Leftovers, one hub | an Inventory Manager | 51.1, 54.2 | 58.4, 59.4 | met |
@@ -166,7 +164,7 @@ The five lines with a difference include the found serial's two lines (−1 in i
 | The same, a dealer with 3,000 of them (200 shown) | an Inventory Manager | 14.8, 14.9 | 18.8, 17.7 | met |
 | A claim's log | an Inventory Manager | 15.6, 16.7 | 18.5, 22.5 | met |
 
-- **The policy that keeps a count blind on leftovers** (`surplus_pool_count_blind`) was measured the same day with the same data: the four rows of `listSurplus` and `listSurplusSuggestions` above are with it, and the first page of leftovers and the tab numbers stay as they were (p95 94.3 ms and 8.1 ms for a Store Manager while hubs are counted). Whoever may correct stock pays nothing for it.
+- **The policy that keeps a count blind on leftovers** (`surplus_pool_count_blind`) was measured the same day with the same data: the two rows of `listSurplusSuggestions` above are with it, and the first page of leftovers and the tab numbers stay as they were (p95 94.3 ms and 8.1 ms for a Store Manager while hubs are counted). Whoever may correct stock pays nothing for it.
 - **No index was added: no plan asked for one.**
   - What is to do is found by `stock_returns_entity_kind_state_idx`, or by reading the 8,400 returns through, which the planner finds as cheap (1 ms). Claims with us and with a vendor go by `warranty_claims_list_idx`, free leftovers by `surplus_pool_entity_state_idx`.
   - The last deliveries go backwards through `dispatches_delivered_idx` and stop; the last receipts the same way through `goods_receipts_entity_received_idx`.
