@@ -1237,6 +1237,7 @@ const FIELD_KINDS = [
   ['failedBatch', 'number'],
   ['failedRow', 'number'],
   ['refusedRows', 'number'],
+  ['heldBackRows', 'number'],
   ['errorCode', 'errorCode'],
   // Messages the system sends on
   ['eventType', 'eventType'],

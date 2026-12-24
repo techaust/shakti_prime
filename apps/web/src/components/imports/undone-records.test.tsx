@@ -2,16 +2,22 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import en from '../../../messages/en.json';
 
 // An item or a vendor an undone import took off its list comes back with the next file that names
 // it. Its sheet says so, and lets a person keep it out, through the same command that takes one out.
 
 const ID = '01990000-0000-7000-8000-00000000d001';
-const server = vi.hoisted(() => ({
-  item: {} as Record<string, unknown>,
-  vendor: {} as Record<string, unknown>,
+interface Server {
+  item: Record<string, unknown>;
+  vendor: Record<string, unknown>;
+  archiveItem: Mock;
+  archiveVendor: Mock;
+}
+const server = vi.hoisted((): Server => ({
+  item: {},
+  vendor: {},
   archiveItem: vi.fn(),
   archiveVendor: vi.fn(),
 }));
