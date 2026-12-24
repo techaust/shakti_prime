@@ -420,13 +420,15 @@ describe('a question whose facts changed since it was opened', () => {
         attempt: 1,
         title: 'This changed',
         detail: 'Last changed by Meera.',
-        wasLabel: 'When you opened it',
+        wasLabel: 'What you read',
         nowLabel: 'Now',
         facts: [
           { id: 'pumps', label: 'Pumps', values: { was: '10', now: '60' } },
           { id: 'prices', label: 'Prices' },
         ],
+        openAgain: { label: 'Open this page again', onPress: nothing },
       }}
+      error="No answer came."
       reason={{ label: 'Why', required: false, maxLength: 50, missingText: 'Say why' }}
       onConfirm={nothing}
       failed="It did not open."
@@ -440,15 +442,21 @@ describe('a question whose facts changed since it was opened', () => {
       ) ?? [];
     expect(asked).toMatch(new RegExp(`id="${name}"[^>]*>This changed<`));
     expect(asked).toMatch(new RegExp(`id="${words}"[^>]*><p[^>]*>Last changed by Meera.<`));
-    // The focus reads it out, so it is no alert as well.
-    expect(asked).not.toContain('role="alert"');
+    // The focus reads it out, so it is no alert as well; a press after it that failed is one.
+    expect(asked.match(/role="alert"/g)).toHaveLength(1);
+    expect(asked).toMatch(/<p role="alert"[^>]*>.*No answer came\./);
   });
 
   it('shows each fact as it was and as it is, or names it alone, above the box of the reason', () => {
-    expect(asked).toMatch(/>Pumps<.*When you opened it<.*>10<.*>Now<.*>60</);
+    expect(asked).toMatch(/>Pumps<.*What you read<.*>10<.*>Now<.*>60</);
     expect(asked.match(/<dl/g)).toHaveLength(1);
     expect(asked.indexOf('Prices')).toBeGreaterThan(asked.indexOf('60'));
     expect(asked.indexOf('Prices')).toBeLessThan(asked.indexOf('<textarea'));
+  });
+
+  it('has a button of its own to read what is only named, which sends nothing', () => {
+    expect(asked).toMatch(/<button type="button"[^>]*>(<[^>]*>)*Open this page again</);
+    expect(asked.indexOf('Open this page again')).toBeLessThan(asked.indexOf('<textarea'));
   });
 });
 

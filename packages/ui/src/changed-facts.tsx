@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Button } from './button';
 import { Facts } from './facts';
 import { ICON_SIZE, NeedsYouIcon } from './icons';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /** One fact that is not as it was read. */
 export interface ChangedFact {
@@ -20,10 +21,12 @@ export interface ChangedFactsProps {
   title: ReactNode;
   /** Who changed it and when, and what to do now. */
   detail: ReactNode;
-  /** The heads of the two values: "When you opened it", "Now". */
+  /** The heads of the two values: "What you read", "Now". */
   wasLabel: ReactNode;
   nowLabel: ReactNode;
   facts: readonly ChangedFact[];
+  /** The way to read what is only named here: its button opens the page again. */
+  openAgain?: { label: ReactNode; onPress: () => void } | undefined;
 }
 
 /**
@@ -36,7 +39,14 @@ export function ChangedFacts({ attempt, ...props }: ChangedFactsProps) {
   return <Notice key={attempt} {...props} />;
 }
 
-function Notice({ title, detail, wasLabel, nowLabel, facts }: Omit<ChangedFactsProps, 'attempt'>) {
+function Notice({
+  title,
+  detail,
+  wasLabel,
+  nowLabel,
+  facts,
+  openAgain,
+}: Omit<ChangedFactsProps, 'attempt'>) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,6 +86,13 @@ function Notice({ title, detail, wasLabel, nowLabel, facts }: Omit<ChangedFactsP
             </div>
           ))}
         </div>
+        {openAgain === undefined ? null : (
+          <div className={join('flex', roomForButtons)}>
+            <Button variant="secondary" onClick={openAgain.onPress}>
+              {openAgain.label}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
