@@ -137,7 +137,9 @@ html:has([data-shell]) {
   }
 
   [data-notice-kinds] thead th + th {
-    @apply w-[min(5rem,25vw)] text-center;
+    @apply text-center;
+
+    width: min(calc(var(--spacing) * 20), 25vw);
   }
 
   [data-notice-kinds] tbody th[scope='row'] {
