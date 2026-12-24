@@ -1,4 +1,5 @@
 import { DomainError, type Principal } from '@shakti/contracts';
+import type * as Domain from '@shakti/domain';
 import { readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +26,7 @@ vi.mock('../../auth/current-principal', () => ({
 /** Every way these routes have to the database and to the stored files. */
 const reads = vi.hoisted(() => ({ query: vi.fn(), command: vi.fn(), store: vi.fn() }));
 vi.mock('@shakti/domain', async (original) => ({
-  ...(await original<typeof import('@shakti/domain')>()),
+  ...(await original<typeof Domain>()),
   executeQuery: reads.query,
   executeCommand: reads.command,
 }));

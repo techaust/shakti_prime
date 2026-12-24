@@ -200,7 +200,7 @@ Light and dark, at 1280, 400 and 320 px, each also with text at twice its size: 
 None is expected, and none is new: no page looks different as it opens. The seed now leaves the contrast unchosen, which looks the same on a device that asks for nothing. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
 
 #### Checks
-Run in the cloud worktree, through the lock, on a480d7b11 unless a line says otherwise. The three suites as a whole and the pictures are still to run.
+Run in the cloud worktree, through the lock, on a480d7b11 unless a line says otherwise. The coordinator ran the three suites whole and 14 specs with their pictures on 66b1db980; what they found is mended below, and the web suite, `shadow-pack` and `public` are to run again on that.
 
 | Check | Result |
 |---|---|
@@ -215,7 +215,10 @@ Run in the cloud worktree, through the lock, on a480d7b11 unless a line says oth
 | Build and `js-budget` | passed, every page in its budget |
 | `copy-lint`, `format:check` | passed |
 | Document links | one bad link, in `fu-label-files.md`, on `main` before this slice |
-| `pnpm test:security` as a whole, on this head | not run |
+| The db suite whole, by the coordinator, on 66b1db980 | 3,963 passed (122 files) |
+| The domain suite whole, the same | 4,045 passed (215 files) |
+| The web suite whole, the same | 931 passed, 3 skipped, 2 failed (81 files): the order's PDF asked for signed out, below |
+| Postgres, web: `phase3-isolation`, `purchase-order-render`, on the mend | 15 passed |
 | `two-tabs` (11 journeys), computer and phone, no second try | all passed; the reading place six times over as well |
 | `profile`, `teams`, `leave-guard`, computer and phone | passed on ddfc3b804, before the last change to the reading place |
 | `session`, `salary-sheet`, `roles`, `calling`, `ask`, `voice`, `voice-command`, computer | passed on ddfc3b804 |
@@ -223,9 +226,17 @@ Run in the cloud worktree, through the lock, on a480d7b11 unless a line says oth
 | Every journey, computer, without comparing pictures | on 9badd0d3a: 695 passed, 12 skipped, 6 failed. The six were this slice's own new journeys, mended since |
 | `two-tabs` with the listener off | 8 journeys fail as they should: no question, no move. A ninth failed on the daily cap for feedback, which the runs had used up |
 | "Waits until the person has stopped typing", with the wait and the first moment off | fails as it should: a letter and a space of the name are lost |
-| Pictures | not compared |
+| 14 specs in the Linux image with their pictures, by the coordinator, on 66b1db980 | light 134 passed, 10 skipped; dark 133 passed, 1 failed, 10 skipped; phone 136 passed, 1 failed, 7 skipped. Both failures are `shadow-pack.spec.ts:34`, below |
+| `shadow-pack` and `public`, dark, on the mend, without comparing pictures | passed |
 
 What the browser found, mended since: the question took a key meant for the form; an item looked for in a form did not count as work; the reading place was lost while a list was still coming; the seed gave everybody a chosen contrast; the feedback journeys shared one person's daily cap with `help.spec.ts` and are now the Executive's.
+
+#### What the whole runs found
+- **The order's PDF, signed out:** two tests on Postgres still expected the empty 401. They now ask for the exact address of the sign-in page with the way back, the same for a printed order, a draft and an order that never was, and that no stored file is read. In `phase3-isolation` the sweep over every role stood behind that line, so it had not run; it runs again and passes. `downloads-signed-out.test.ts` now also checks, for both downloads, that no query, command or file store is reached. No document or comment still says 401 for either.
+- **Paper from a dark screen, a fault of `main` as well:** the theme script (`next-themes`) writes `color-scheme: dark` into the style of `<html>` itself, and no selector wins against that. So the line in `LightOnPaper` (on `main`: the privacy notice, the backup codes) and the one this slice had put into the review sheet did nothing in a dark theme. The scheme is now `!important`, in `LightOnPaper` alone, and the review sheet uses that part in place of tokens of its own.
+  - What was seen, in PDFs Chromium made of both pages from a dark screen: with background graphics on, a black band round the paper, the text on white and readable; with them off, all white. The privacy notice has the band only where the printer's margins are set, the review sheet always, as it sets its own. With the mend all are white. The backup codes use the same part and were not printed; no printer and no other browser was tried.
+  - What catches it: `public.spec.ts` now reads the root's scheme on paper in every project, and `shadow-pack.spec.ts` reads it in the dark project. The unit tests read only the rule's words. The check in `shadow-pack` was new in this slice and had been run in light and on the phone alone.
+- **Phone pictures `concierge-review` and `concierge-review-print`:** not of this slice. The run's pictures equal `main`'s newer ones, which this branch does not hold; the difference goes when `main` is taken in. No picture was changed.
 
 #### Skills
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
