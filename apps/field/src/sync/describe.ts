@@ -84,6 +84,8 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   qc_not_signed_off: 'conflicts.refused.qc_not_signed_off',
   // F4: the phone no longer has the photo the change names.
   photo_missing: 'conflicts.refused.photo_missing',
+  // The office dropped a photo that waited too long for this change.
+  file_unused: 'conflicts.refused.file_unused',
   // F3: a survey, its photos, the signature, an arrival, a checklist and a visit refused.
   survey_incomplete: 'conflicts.refused.survey_incomplete',
   survey_edit_no_fields: 'conflicts.refused.survey_edit_no_fields',
@@ -113,12 +115,18 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_project_missing',
+  expense_receipt_used: 'conflicts.refused.expense_receipt_used',
   expense_receipts_missing: 'conflicts.refused.expense_receipts_missing',
   expense_claim_missing: 'conflicts.refused.expense_claim_missing',
   expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
 };
 
-/** A change refused to a claim the office has: the claim is still under Claims, to open again. */
+/** What a claim's refusal says of a photo: the claim opens again, with everything but that. */
+const CLAIM_REFUSALS: Readonly<Record<string, MessageKey>> = {
+  photo_missing: 'conflicts.refused.expense_photo_missing',
+  file_unused: 'conflicts.refused.expense_photo_missing',
+};
+/** A change refused to a claim the office has. */
 const CLAIM_CHANGE_REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_receipt_missing: 'conflicts.refused.expense_change_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_change_project_missing',
@@ -265,6 +273,9 @@ export function describeConflict(item: {
       ? (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
       : ((item.name === 'finance.expense.claim.update'
           ? CLAIM_CHANGE_REFUSALS[item.reason ?? '']
+          : undefined) ??
+        (item.name.startsWith('finance.expense.claim.')
+          ? CLAIM_REFUSALS[item.reason ?? '']
           : undefined) ??
         REFUSALS[item.reason ?? ''] ??
         'conflicts.refused.other');

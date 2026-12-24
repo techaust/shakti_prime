@@ -57,6 +57,8 @@ export interface Capture {
   /** The phone's position, or undefined when the person has not allowed it or it failed. */
   position: () => Promise<Fix | undefined>;
   now: () => Date;
+  /** Milliseconds the phone has counted, whatever its clock is set to; `performance.now()`. */
+  counted?: () => number;
 }
 
 /** One picture at a time: taken, made smaller and kept, with what went wrong. */

@@ -734,6 +734,68 @@ describe('the site survey', () => {
     expect(JSON.stringify(rows)).not.toMatch(/submersible|40|35/);
   });
 
+  it('takes an answer the person emptied, and merges it by its time as any other', async () => {
+    const projectId = await projectOnly();
+    const surveyId = newId();
+    const stored = async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ answers: Record<string, unknown>; stamped: string[] }[]>`
+          select answers_json as answers,
+                 array(select jsonb_object_keys(field_changed_at) order by 1) as stamped
+            from surveys where id = ${surveyId}`,
+      );
+      return row;
+    };
+    // A field emptied before it was ever sent starts the survey without it.
+    const first = await save(
+      eng,
+      projectId,
+      { remarks: null, drive: 'solar' },
+      { remarks: at(90), drive: at(90) },
+      surveyId,
+    );
+    expect(first.answers).toEqual({ drive: 'solar' });
+    await save(eng, projectId, { remarks: 'Gate' }, { remarks: at(80) });
+
+    // Emptied on one phone: gone from the answers, its time kept.
+    const emptied = await save(eng2, projectId, { remarks: null }, { remarks: at(0) });
+    expect(emptied).toMatchObject({ answers: { drive: 'solar' }, newerOnServer: [] });
+    expect(await stored()).toEqual({ answers: { drive: 'solar' }, stamped: ['drive', 'remarks'] });
+    // Emptied again, it changes nothing more.
+    const again = await save(eng, projectId, { remarks: null }, { remarks: at(0) });
+    expect(again).toMatchObject({ answers: { drive: 'solar' }, newerOnServer: [] });
+
+    // Words another phone wrote before that come late: they do not bring the remarks back unseen.
+    const late = await save(eng, projectId, { remarks: 'Old' }, { remarks: at(30) });
+    expect(late).toMatchObject({ answers: { drive: 'solar' }, newerOnServer: ['remarks'] });
+    // The other order: the office wrote after the phone emptied, and its words stay.
+    await save(pm, projectId, { remarks: 'Ask at the shop' }, { remarks: at(0) });
+    const older = await save(eng, projectId, { remarks: null }, { remarks: at(20) });
+    expect(older.newerOnServer).toEqual(['remarks']);
+    expect(older.answers).toEqual({ drive: 'solar', remarks: 'Ask at the shop' });
+
+    // An older app sends no null, and what it leaves out stays as it is.
+    const oldApp = await save(eng, projectId, { drawdownM: 4 }, { drawdownM: at(0) });
+    expect(oldApp.answers).toEqual({ drive: 'solar', remarks: 'Ask at the shop', drawdownM: 4 });
+    // A number is emptied as the remarks are, and its survey cannot be submitted without it.
+    const number = await save(eng, projectId, { drawdownM: null }, { drawdownM: at(0) });
+    expect(number.answers).toEqual({ drive: 'solar', remarks: 'Ask at the shop' });
+    await expect(
+      run(eng, submitSurvey, { entityId: E, projectId, surveyId }),
+    ).rejects.toMatchObject({ details: { reason: 'survey_incomplete' } });
+    // Another kind's field is refused emptied as well.
+    await expect(
+      save(eng, projectId, { roofAreaSqm: null }, { roofAreaSqm: at(0) }),
+    ).rejects.toMatchObject({ details: { reason: 'survey_kind_mismatch' } });
+    // The trail names the field, never what it said.
+    const trail = await asMigrator(
+      (m) => m<{ after: string }[]>`select after_json::text as after from audit_logs
+        where aggregate_id = ${surveyId} and command = 'projects.survey.save'`,
+    );
+    expect(trail.some((r) => r.after.includes('remarks'))).toBe(true);
+    expect(trail.some((r) => r.after.includes('Gate'))).toBe(false);
+  });
+
   it('names the missing fields, then submits once; a save after it is a change of state', async () => {
     const projectId = await projectOnly();
     const surveyId = newId();

@@ -136,7 +136,7 @@ function JobSurvey({
     const now = Object.fromEntries(
       Object.entries(typed).filter(([, answer]) => !handed.current.has(answer)),
     );
-    const answers = surveyReady(now);
+    const answers = surveyReady(survey, now);
     const going = Object.entries(now).filter(([field]) => field in answers);
     if (going.length === 0) return last.current;
     for (const [, answer] of going) handed.current.add(answer);
@@ -166,7 +166,7 @@ function JobSurvey({
         return false;
       });
     return last.current;
-  }, [change, closed, engine, entityId, projectId, refresh, surveyId, typed]);
+  }, [change, closed, engine, entityId, projectId, refresh, survey, surveyId, typed]);
 
   const latest = useRef(flush);
   useEffect(() => {
@@ -243,10 +243,6 @@ function JobSurvey({
   const total = SURVEY_FIELDS[survey.kind].length;
   const left = surveyLeft(survey, typed);
   const remarks = surveyShown(survey, typed, 'remarks');
-  const remarksEmptied =
-    remarks.trim() === '' && typeof survey.answers.remarks === 'string'
-      ? t('survey.remarksKept')
-      : undefined;
   const photos = survey.photos.map((photo, i) => ({
     photoId: photo.photoId ?? photo.id,
     name: t('photos.number', { number: i + 1 }),
@@ -317,7 +313,6 @@ function JobSurvey({
   const partOf = (field: string) => (part: Part | null) => {
     parts.current[field] = part;
   };
-  const wrongRemarks = typing === 'remarks' ? undefined : remarksEmptied;
 
   const box = (field: string, mark?: number) => {
     const choices = SURVEY_CHOICES[field];
@@ -362,16 +357,13 @@ function JobSurvey({
 
   const submit = () => {
     setTyping(undefined);
-    const first = [...page.depths, ...page.rest].find((f) => left.some((l) => l === f));
-    const missing = first ?? (remarksEmptied === undefined ? undefined : 'remarks');
+    const missing = [...page.depths, ...page.rest].find((f) => left.some((l) => l === f));
     if (missing === undefined) {
       setAsking(true);
       return;
     }
     setTried(true);
-    if (left.length > 0) {
-      AccessibilityInfo.announceForAccessibility(t('survey.leftOut', { count: left.length }));
-    }
+    AccessibilityInfo.announceForAccessibility(t('survey.leftOut', { count: left.length }));
     scroll.goTo(parts.current[missing]);
   };
   /** What is typed goes with the survey: once submitted, it could no longer be sent. */
@@ -484,7 +476,6 @@ function JobSurvey({
         <Field
           label={surveyLabel('remarks')}
           hint={t('survey.remarksHint')}
-          error={wrongRemarks}
           value={remarks}
           multiline
           maxLength={REMARKS_MAX}

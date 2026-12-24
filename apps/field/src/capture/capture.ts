@@ -133,6 +133,15 @@ export interface ClaimWork {
   saved: OpenClaim | null;
   /** The receipts that are photos on this phone, by local id. */
   localPhotos: string[];
+  /** What the office refused, when the person opened the claim again from it. */
+  refused?: RefusedClaim;
+}
+
+/** A refused change of a claim: what it was and why, and the spends as they were refused. */
+export interface RefusedClaim {
+  name: string;
+  reason: string | null;
+  lines: readonly DraftLine[];
 }
 export const NO_CLAIM: ClaimWork = { claim: null, saved: null, localPhotos: [] };
 

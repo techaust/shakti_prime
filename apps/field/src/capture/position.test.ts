@@ -11,12 +11,13 @@ const MINUTE = 60_000;
 
 /** The phone, with a clock and fixes the test sets; each reading waits for `answer`. */
 async function phone(officeOffset = 0) {
-  const state = { now: 1_796_000_000_000 };
+  const state = { now: 1_796_000_000_000, counted: 5_000 };
   const asked: ((fix: Fix | undefined) => void)[] = [];
   const capture = {
     Camera: () => null,
     position: () => new Promise<Fix | undefined>((resolve) => asked.push(resolve)),
     now: () => new Date(state.now),
+    counted: () => state.counted,
   };
   const engine = { officeTime: (at: number) => Promise.resolve(at + officeOffset) };
   const hook = await renderHook(() => usePosition(engine, capture));
@@ -85,5 +86,63 @@ describe('the place of a check-in or a photo', () => {
     await answer({ position: A, at: state.now - 12 * MINUTE });
     expect(hook.result.current.position).toEqual(A);
     expect(await ask()).toEqual({ place: A });
+  });
+
+  describe('on a phone whose clock was changed since its last sync', () => {
+    // Its own clock and the office's, as it last measured it, are both forty minutes off.
+    const TRUE = (now: number) => now - 40 * MINUTE;
+    /** The phone awake: its clock and what it has counted move together. */
+    const pass = (state: { now: number; counted: number }, ms: number) => {
+      state.now += ms;
+      state.counted += ms;
+    };
+
+    it('is the second of two fixes made as far apart as the phone counted', async () => {
+      const { state, answer, ask } = await phone();
+      await answer(undefined);
+      const given = await ask();
+      pass(state, 4_000);
+      await answer({ position: A, at: TRUE(state.now) });
+      expect(given).toEqual({});
+      pass(state, 6_000);
+      await answer({ position: B, at: TRUE(state.now) });
+      expect(given).toEqual({ place: B });
+    });
+
+    it('is none when the second fix is the first again, or an older one', async () => {
+      for (const later of [0, -3 * MINUTE]) {
+        const { state, answer, ask } = await phone();
+        await answer(undefined);
+        const given = await ask();
+        const at = TRUE(state.now);
+        await answer({ position: A, at });
+        pass(state, 6_000);
+        await answer({ position: A, at: at + later });
+        expect(given).toEqual({ place: 'none' });
+      }
+    });
+
+    it('is none when the phone slept after it was asked, or its clock is changed meanwhile', async () => {
+      const { state, answer, ask } = await phone();
+      await answer(undefined);
+      const given = await ask();
+      // Asleep the phone counts nothing, and its clock goes on.
+      state.now += 20 * MINUTE;
+      await answer({ position: A, at: TRUE(state.now) });
+      pass(state, 6_000);
+      await answer({ position: B, at: TRUE(state.now) });
+      expect(given).toEqual({ place: 'none' });
+    });
+
+    it('is none when the two fixes together took longer than a moment', async () => {
+      const { state, answer, ask } = await phone();
+      await answer(undefined);
+      const given = await ask();
+      pass(state, 15_000);
+      await answer({ position: A, at: TRUE(state.now) });
+      pass(state, 15_000);
+      await answer({ position: B, at: TRUE(state.now) });
+      expect(given).toEqual({ place: 'none' });
+    });
   });
 });

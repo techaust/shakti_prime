@@ -78,6 +78,15 @@ describe('a checklist’s answers', () => {
       t('checklist.wrong.between', { min: 200, max: 500 }),
     ],
     ['volts', { answers: {}, typed: { volts: '200' } }, undefined],
+    // A decimal comma, as the keypad of many phones gives it.
+    ['volts', { answers: {}, typed: { volts: '402,5' } }, undefined],
+    ['volts', { answers: {}, typed: { volts: '402,5,0' } }, t('survey.notNumber')],
+    ['volts', { answers: {}, typed: { volts: '  ' } }, t('checklist.wrong.number')],
+    [
+      'volts',
+      { answers: {}, typed: { volts: '500,5' } },
+      t('checklist.wrong.between', { min: 200, max: 500 }),
+    ],
   ])('says on %s what is wrong with it', (key, draft, words) => {
     expect(problemOf(item(key), draft)).toBe(words);
   });
@@ -157,13 +166,23 @@ describe('a survey’s answers', () => {
     expect(surveyProblem('staticLevelM', '-4')).toBe(t('survey.tooLittle', { min: '0' }));
     expect(surveyProblem('flowLph', '0')).toBe(t('survey.aboveZero'));
     expect(
-      surveyReady({
+      surveyReady(survey, {
         staticLevelM: typed('99999'),
         drawdownM: typed('6,5'),
         flowLph: typed(''),
         pumpType: typed('surface'),
       }),
     ).toEqual({ drawdownM: 6.5, pumpType: 'surface' });
+  });
+
+  it('send an answer the person emptied as emptied, and nothing where there was none', () => {
+    const answered = { ...survey, answers: { remarks: 'Gate at the back', drawdownM: 6 } };
+    expect(
+      surveyReady(answered, { remarks: typed(' '), drawdownM: typed(''), flowLph: typed('') }),
+    ).toEqual({ remarks: null, drawdownM: null });
+    // Emptied already, the box has nothing more to empty.
+    const emptied = { ...survey, answers: { remarks: null } };
+    expect(surveyReady(emptied, { remarks: typed('') })).toEqual({});
   });
 });
 

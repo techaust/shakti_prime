@@ -1,7 +1,12 @@
+import { Q } from '@nozbe/watermelondb';
 import type { SyncExpenseClaimRecord } from '@shakti/contracts';
+import { PHOTO_MISSING } from '../auth/api';
 import type { SyncEngine } from '../sync/engine';
+import type { OutboxModel, PhotoModel } from '../sync/models';
+import { SYNC_TABLES } from '../sync/schema';
 import { madeAt } from '../sync/uuid';
 import {
+  claimLines,
   claimUnsaved,
   draftProblem,
   moneyText,
@@ -14,7 +19,7 @@ import {
   type OpenClaim,
 } from './capture';
 import { claimKind } from './draft-kinds';
-import { changeDraft, keptDrafts } from './drafts';
+import { changeDraft, draftsWritten, idsStillNamed, keptDrafts } from './drafts';
 
 /**
  * The person's claims as their phone knows them: what the office last sent, under what waits in the
@@ -175,11 +180,12 @@ async function save(engine: SyncEngine, work: ClaimWork): Promise<boolean> {
     { ...claim, entityId },
     { submit: false, localPhotos: new Set(localPhotos) },
   );
-  changeDraft<ClaimWork>(engine, formOf(claim.id), (now) =>
-    now === undefined || now.claim === null
-      ? now
-      : { ...now, claim: { ...now.claim, known: true }, saved: { ...claim, known: true } },
-  );
+  changeDraft<ClaimWork>(engine, formOf(claim.id), (now) => {
+    if (now === undefined || now.claim === null) return now;
+    // Put right and handed over: what was refused is past.
+    const { refused: _, ...rest } = now;
+    return { ...rest, claim: { ...now.claim, known: true }, saved: { ...claim, known: true } };
+  });
   return true;
 }
 
@@ -207,12 +213,127 @@ export function handOverClaim(
     const work = await readWork(engine, id);
     if (work === undefined || work.claim === null) return;
     const empty = !work.claim.known && work.claim.lines.length === 0;
-    if (claimUnsaved(work) && !empty) await save(engine, work);
+    // Sent again as it was refused it would come back: it stays on the phone until it is put right.
+    if (claimUnsaved(work) && !empty && !asRefused(work)) await save(engine, work);
     if (!left) return;
     changeDraft<ClaimWork>(engine, formOf(id), (now) =>
       empty || (now !== undefined && !claimUnsaved(now)) ? undefined : now,
     );
   });
+}
+
+const sameSpends = (a: readonly DraftLine[], b: readonly DraftLine[]) =>
+  JSON.stringify(claimLines(a)) === JSON.stringify(claimLines(b));
+
+/** Whether a claim opened again still says what the office refused. */
+const asRefused = ({ claim, refused }: ClaimWork): boolean =>
+  claim !== null && refused !== undefined && sameSpends(claim.lines, refused.lines);
+
+const isClaimChange = (name: string) => SAVES.has(name) || name === SUBMIT;
+
+/** Reasons that no office claim has the spends of a change to it. */
+const NOT_AT_OFFICE: ReadonlySet<string> = new Set(['expense_claim_missing', 'record_removed']);
+
+/**
+ * The claim of a refused change as the person last had it: the spends of the last change kept on
+ * the phone, else those the office has (its draft, refused as it was sent). None for a claim that
+ * is already sent, which nothing changes any more, nor where no spend of it is left.
+ */
+export function refusedClaim(
+  item: Pick<OutboxModel, 'name' | 'status' | 'reason' | 'input' | 'photos'>,
+  { office, waiting }: Pick<ClaimSources, 'office' | 'waiting'>,
+): ClaimWork | undefined {
+  if (!isClaimChange(item.name)) return undefined;
+  const id = String(item.input.id);
+  const record = office.find((c) => c.id === id);
+  if (record !== undefined && record.state !== 'draft') return undefined;
+  if (item.reason === 'expense_claim_not_draft') return undefined;
+  if (item.status === 'conflict' && item.reason !== 'record_removed') return undefined;
+  const last = [item, ...waiting.filter((w) => w.input.id === id)]
+    .filter((change) => SAVES.has(change.name))
+    .at(-1);
+  const saved: OpenClaim | null =
+    record === undefined
+      ? null
+      : { id, entityId: record.entityId, known: true, lines: typedLines(record.lines) };
+  if (last === undefined && saved === null) return undefined;
+  const lines =
+    last === undefined ? (saved?.lines ?? []) : typedLines(last.input.lines as DraftLine[]);
+  const known =
+    record !== undefined ||
+    (item.name !== 'finance.expense.claim.create' && !NOT_AT_OFFICE.has(item.reason ?? ''));
+  return {
+    claim: { id, entityId: Number(item.input.entityId), known, lines },
+    saved,
+    localPhotos: [...(last?.photos ?? [])],
+    refused: { name: item.name, reason: item.reason, lines },
+  };
+}
+
+/** The receipts the phone no longer has: their spends ask for a photo again. */
+async function goneFrom(engine: SyncEngine, photoIds: readonly string[]): Promise<Set<string>> {
+  const rows = await engine.database
+    .get<PhotoModel>(SYNC_TABLES.photos)
+    .query(Q.where('id', Q.oneOf([...photoIds])))
+    .fetch();
+  const here = new Set(rows.filter((p) => p.lastReason !== PHOTO_MISSING).map((p) => p.id));
+  return new Set(photoIds.filter((id) => !here.has(id)));
+}
+
+/**
+ * *Open the claim again*: a refused claim becomes the claim being filled, with its spends, amounts
+ * and receipts and what was refused, and its changes leave the outbox. They leave only once the
+ * phone has written the claim down, so an app closed between the two loses neither. A claim typed
+ * further since keeps what was typed, with the refused spends it does not have. Answers its id.
+ */
+export function openRefusedClaim(
+  engine: SyncEngine,
+  item: OutboxModel,
+  sources: Pick<ClaimSources, 'office' | 'waiting'>,
+): Promise<string | undefined> {
+  return inTurn(engine, async () => {
+    const work = refusedClaim(item, sources);
+    if (work === undefined || work.claim === null) return undefined;
+    const { claim } = work;
+    const gone = await goneFrom(engine, work.localPhotos);
+    const present = (lines: readonly DraftLine[]) =>
+      lines.map((l) =>
+        l.receiptFileId !== null && gone.has(l.receiptFileId) ? { ...l, receiptFileId: null } : l,
+      );
+    const lines = present(claim.lines);
+    const localPhotos = work.localPhotos.filter((id) => !gone.has(id));
+    changeDraft<ClaimWork>(engine, formOf(claim.id), (now) => {
+      if (now === undefined || now.claim === null) {
+        return { ...work, claim: { ...claim, lines }, localPhotos };
+      }
+      const typed = new Set(now.claim.lines.map((l) => l.id));
+      return {
+        ...work,
+        claim: {
+          ...now.claim,
+          known: claim.known,
+          lines: [...now.claim.lines, ...lines.filter((l) => !typed.has(l.id))],
+        },
+        localPhotos: [...new Set([...now.localPhotos, ...localPhotos])],
+      };
+    });
+    if (!(await draftsWritten(engine))) throw new Error('the claim was not kept');
+    await engine.takeBack(claim.id);
+    return claim.id;
+  });
+}
+
+/**
+ * Takes a refused change of a claim off the list for good: with one that never reached the office go
+ * the changes made after it, and the receipts nothing names any more, unless the office has them.
+ */
+export async function giveUpClaimChange(engine: SyncEngine, item: OutboxModel): Promise<void> {
+  if (item.name === 'finance.expense.claim.create') await engine.takeBack(item.recordId);
+  else await engine.resolve(item.id, 'theirs');
+  const named = await idsStillNamed(engine.database);
+  for (const photoId of item.photos) {
+    if (!named.has(photoId)) await engine.removePhoto(photoId);
+  }
 }
 
 /** Sends a complete claim for approval, and takes away what was typed of it. */

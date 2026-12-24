@@ -43,8 +43,13 @@ import { madeAt } from '../sync/uuid';
 export function ExpensesScreen({
   capture = deviceCapture,
   shown = true,
+  toOpen,
+  onOpened,
 }: {
   capture?: Capture;
+  /** The claim to open, given by another screen, until it is told that it did. */
+  toOpen?: string | undefined;
+  onOpened?: () => void;
   /** The router keeps the screen while another shows: what was typed is handed over then. */
   shown?: boolean;
 }) {
@@ -106,6 +111,17 @@ export function ExpensesScreen({
     },
     [engine],
   );
+
+  // A refused claim opened again takes the place of what this screen showed: a claim left open here
+  // was handed over, or stays typed, as the person went.
+  useEffect(() => {
+    if (!shown || toOpen === undefined) return;
+    setClaimId(toOpen);
+    setSpendId(undefined);
+    setCamera(false);
+    setSent(false);
+    onOpened?.();
+  }, [shown, toOpen, onOpened]);
 
   const edit = (update: (claim: OpenClaim) => OpenClaim) => {
     if (work === undefined) return;
@@ -304,6 +320,7 @@ export function ExpensesScreen({
       claim={claim}
       at={began}
       standing={standing ?? 'onPhone'}
+      refused={work?.refused}
       companies={records.companies}
       placeName={(projectId) => {
         const project = jobs.projects.find((p) => p.id === projectId);

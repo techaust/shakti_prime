@@ -49,6 +49,8 @@ interface Drafts {
   change: (of: Form, update: (now: unknown) => unknown) => void;
   /** Whether what is typed is in memory only: the phone refused the last write. */
   unkept: () => boolean;
+  /** Ends once what was changed until now is written; whether the phone kept it. */
+  written: () => Promise<boolean>;
   /** Looks for drafts of jobs that left the person's work, or came back to it. */
   sweep: () => Promise<void>;
   /** Stops trying again, as closing the app does. */
@@ -85,6 +87,7 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   const listeners = new Set<() => void>();
   let ready = false;
   let writing = false;
+  let last = Promise.resolve();
   let changed = false;
   let forgotten = false;
   /** Whether the person is on the list of who has drafts here (`draft-people.ts`). */
@@ -110,9 +113,12 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   };
 
   /** One write at a time, and a last one for what changed meanwhile (a signature being drawn). */
-  const keep = async () => {
+  const keep = (): Promise<void> => {
     changed = true;
-    if (writing) return;
+    if (!writing) last = write();
+    return last;
+  };
+  const write = async () => {
     writing = true;
     stopRetry();
     try {
@@ -198,6 +204,11 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       void keep();
     },
     unkept: () => unkept,
+    async written() {
+      await loaded;
+      await last;
+      return !unkept;
+    },
     async sweep() {
       await loaded;
       await sweep();
@@ -264,6 +275,11 @@ export function changeDraft<T>(
   update: (now: T | undefined) => T | undefined,
 ): void {
   draftsOf(engine).change(of, (now) => update(now as T | undefined));
+}
+
+/** Whether the phone has written every change made to the person's drafts until now. */
+export function draftsWritten(engine: Store): Promise<boolean> {
+  return draftsOf(engine).written();
 }
 
 /**

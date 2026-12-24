@@ -82,8 +82,8 @@ export const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
   pipeMaterial: ['hdpe', 'gi'],
 };
 
-/** A typed number as the survey keeps it, or undefined. */
-function numberOf(typed: string): number | undefined {
+/** A number as typed, its decimal comma read as a point (`1,5`); undefined for anything else. */
+export function numberOf(typed: string): number | undefined {
   const value = Number(typed.trim().replace(',', '.'));
   return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
 }
@@ -132,7 +132,8 @@ export function leftUnsaved(
         ...own.filter((w) => w.name === 'projects.survey.save').map((w) => w.input.answers),
       ) as Record<string, unknown>;
       const left = Object.entries(draft.value as SurveyDraft).filter(([field, typed]) => {
-        const answer = surveyAnswer(field, typed.text);
+        // An answer the person emptied is null in the command.
+        const answer = typed.text.trim() === '' ? null : surveyAnswer(field, typed.text);
         // A box that is no number, or more than the survey takes, stays typed: no command holds it.
         return answer === undefined || answer !== answers[field];
       });

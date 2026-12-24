@@ -17,6 +17,7 @@ import {
 import { useTextSize } from '../components/text-size';
 import { dayOf } from '../dates';
 import { t, type MessageKey } from '../i18n';
+import { describeConflict } from '../sync/describe';
 import { Picture, usePhoto } from '../uploads/photo-state';
 import {
   dayTyped,
@@ -28,6 +29,7 @@ import {
   type DraftProblem,
   type LineGap,
   type OpenClaim,
+  type RefusedClaim,
 } from './capture';
 import { StandingLabel } from './claim-list';
 import { totalOf, type ClaimStanding } from './claims';
@@ -75,6 +77,7 @@ export function ClaimPage({
   claim,
   at,
   standing,
+  refused,
   companies,
   placeName,
   notKept,
@@ -88,6 +91,8 @@ export function ClaimPage({
   claim: OpenClaim;
   at: number;
   standing: ClaimStanding;
+  /** What the office refused, on a claim opened again from Changes to check. */
+  refused: RefusedClaim | undefined;
   companies: readonly { entityId: number; name: string }[];
   /** A job's place in a word, for a spend made for it. */
   placeName: (projectId: string) => string;
@@ -147,6 +152,15 @@ export function ClaimPage({
       }
     >
       {notKept === undefined ? null : <Notice>{notKept}</Notice>}
+      {refused === undefined ? null : (
+        <Band
+          tone="others"
+          title={t('expenses.refusedTitle')}
+          detail={t(
+            describeConflict({ ...refused, status: 'rejected', input: {}, server: null }).why,
+          )}
+        />
+      )}
       {missing === undefined ? null : <Band tone="others" {...missing} />}
       {choosing ? (
         <ChoiceGroup label={t('expenses.whichCompany')}>

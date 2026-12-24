@@ -3,7 +3,7 @@ import {
   SaveSurveyInput,
   SubmitSurveyInput,
   SURVEY_EDIT_FIELDS,
-  surveyAnswersOf,
+  surveyEditsOf,
   SurveyDto,
   type SurveyField,
 } from '@shakti/contracts';
@@ -33,11 +33,17 @@ import {
  * (`app.surveys_guard()`). An audit row names the fields that changed, never an answer.
  */
 
+/** The answers as they are stored: a field the person emptied has none. */
+function answered(answers: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer !== null));
+}
+
 /**
  * `projects.survey.save`: starts the project's survey on the phone's id, or edits it while it is
  * open, under the survey's lock. Only the fields the person changed (`editedAt`) are written; one
  * someone else changed later on the server stays as it is and is named in `newerOnServer`, as
- * `crm.site.upsert` merges a site. A time after the server's own counts as the server's.
+ * `crm.site.upsert` merges a site. A field sent as null is emptied: it leaves the answers, and its
+ * time is stamped as any change's (`app.surveys_stamp_fields()`). A time after the server's own counts as the server's.
  */
 export const saveSurvey = defineCommand({
   name: 'projects.survey.save',
@@ -50,7 +56,7 @@ export const saveSurvey = defineCommand({
   async handler(ctx, input) {
     const project = await activeProject(ctx, input.entityId, input.projectId);
     const kind = kindOf(project);
-    const parsed = surveyAnswersOf(kind).safeParse(input.answers);
+    const parsed = surveyEditsOf(kind).safeParse(input.answers);
     if (!parsed.success) {
       throw new DomainError('validation_failed', `answers of another kind than ${kind}`, {
         reason: 'survey_kind_mismatch',
@@ -70,7 +76,7 @@ export const saveSurvey = defineCommand({
     const s = schema.surveys;
 
     if (!existing) {
-      const answers = Object.fromEntries(named.map((field) => [field, sent[field]]));
+      const answers = answered(Object.fromEntries(named.map((field) => [field, sent[field]])));
       const [row] = await ctx.tx
         .insert(s)
         .values({
@@ -116,10 +122,10 @@ export const saveSurvey = defineCommand({
       (field) => !newer.includes(field) && !sameValue(sent[field], current[field]),
     );
     if (changed.length === 0) return surveyDto(existing, newer);
-    const answers = {
+    const answers = answered({
       ...current,
       ...Object.fromEntries(changed.map((field) => [field, sent[field]])),
-    };
+    });
     const [row] = await ctx.tx
       .update(s)
       .set({ answersJson: answers, updatedBy: ctx.principal.id })

@@ -465,8 +465,11 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
             kept.push(field);
             continue;
           }
-          if (sent[field] !== answers[field]) fieldStamps.set(field, { at: clock, by });
-          answers[field] = sent[field];
+          // Null is an answer the person emptied: it leaves the answers, and its time is kept.
+          const value = sent[field] ?? undefined;
+          if (value !== answers[field]) fieldStamps.set(field, { at: clock, by });
+          if (value === undefined) delete answers[field];
+          else answers[field] = value;
         }
         stamps.set(id, fieldStamps);
         const record = {

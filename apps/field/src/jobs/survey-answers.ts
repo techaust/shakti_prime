@@ -28,6 +28,8 @@ export const SURVEY_PAGE = {
   rooftop: { depths: [], rest: SURVEY_FIELDS.rooftop },
 } as const satisfies Record<LocalSurvey['kind'], Record<'depths' | 'rest', readonly string[]>>;
 
+const NOTHING: SurveyDraft = {};
+
 /** The longest remarks a survey takes (`SURVEY_REMARKS_MAX`). */
 export const REMARKS_MAX = 1000;
 
@@ -103,12 +105,19 @@ export function surveyLeft(survey: LocalSurvey, typed: SurveyDraft): string[] {
   });
 }
 
-/** What is typed that the survey takes as it is, by field; the rest stays typed on the phone. */
-export function surveyReady(typed: SurveyDraft): Record<string, unknown> {
+/**
+ * What is typed that the survey takes as it is, by field; the rest stays typed on the phone. A box
+ * the person emptied is null, which empties the answer at the office; one that had no answer to
+ * empty has nothing to send.
+ */
+export function surveyReady(survey: LocalSurvey, typed: SurveyDraft): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(typed).flatMap(([field, { text }]) => {
+    Object.entries(typed).flatMap(([field, { text }]): [string, unknown][] => {
+      if (text.trim() === '') {
+        return surveyShown(survey, NOTHING, field) === '' ? [] : [[field, null]];
+      }
       const answer = surveyAnswer(field, text);
-      return answer === undefined || answer === '' || surveyProblem(field, text) !== undefined
+      return answer === undefined || surveyProblem(field, text) !== undefined
         ? []
         : [[field, answer]];
     }),

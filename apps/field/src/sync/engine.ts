@@ -752,10 +752,28 @@ export function createSyncEngine(
     );
   }
 
-  async function push(): Promise<{ sent: number } | SyncOutcome> {
+  /**
+   * Whether a photo landed since `tried` was read: a command not among those tried waits, held by
+   * nothing but photos, and the office now has every one of them.
+   */
+  async function photosLanded(tried: ReadonlySet<string>): Promise<boolean> {
+    const held = await heldRecords();
+    const pending = await outbox.query(mine, Q.where('status', 'pending')).fetch();
+    for (const row of pending) {
+      if (row.photos.length === 0 || tried.has(row.id) || held.has(row.recordId)) continue;
+      const input = await withPhotos(row);
+      if (input !== 'waiting' && input !== 'missing') return true;
+    }
+    return false;
+  }
+
+  /**
+   * Sends the outbox in its order. `tried` gathers every command given to the office in this sync,
+   * none of them twice; `later` says that it refused one for now.
+   */
+  async function push(tried: Set<string>): Promise<{ sent: number; later: boolean } | SyncOutcome> {
     await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
     let sent = 0;
-    const tried = new Set<string>();
     for (let round = 0; round < 1_000; round += 1) {
       const held = await heldRecords();
       const pending = await outbox
@@ -801,7 +819,7 @@ export function createSyncEngine(
         sentRecords.add(row.recordId);
         if (row.parentId !== null) sentParents.add(row.parentId);
       }
-      if (batch.length === 0) return { sent };
+      if (batch.length === 0) return { sent, later: false };
       for (const { row } of batch) tried.add(row.id);
       const answer = await transport.push(
         randomUUID(),
@@ -823,9 +841,9 @@ export function createSyncEngine(
         (r) => r.status === 'applied' || r.status === 'replayed',
       ).length;
       // A command refused for now goes again first next time, ahead of everything made after it.
-      if (retryLater) return { sent };
+      if (retryLater) return { sent, later: true };
     }
-    return { sent };
+    return { sent, later: false };
   }
 
   return {
@@ -989,19 +1007,29 @@ export function createSyncEngine(
           await refreshStatus({ offline: pulled.kind === 'offline' });
           return pulled;
         }
-        const pushed = await push();
-        if ('kind' in pushed) {
-          await refreshStatus({ offline: pushed.kind === 'offline' });
-          return pushed;
-        }
-        // What the office made of the commands sent, on the phone before the person looks.
-        if (pushed.sent > 0) {
-          const after = await pull();
-          if ('kind' in after) {
-            await refreshStatus({ offline: after.kind === 'offline' });
-            return after;
+        let sent = 0;
+        const tried = new Set<string>();
+        for (let again = false; ; again = true) {
+          const before = tried.size;
+          const pushed = await push(tried);
+          if ('kind' in pushed) {
+            await refreshStatus({ offline: pushed.kind === 'offline' });
+            return pushed;
           }
-          pulled.changes += after.changes;
+          sent += pushed.sent;
+          // What the office made of the commands sent, on the phone before the person looks.
+          if (pushed.sent > 0) {
+            const after = await pull();
+            if ('kind' in after) {
+              await refreshStatus({ offline: after.kind === 'offline' });
+              return after;
+            }
+            pulled.changes += after.changes;
+          }
+          // A photo that landed while this sync ran was told that it was busy: its command goes now,
+          // not with the loop's next round. Each time round sends one not sent before, or it ends.
+          if (pushed.later || (again && tried.size === before)) break;
+          if (!(await photosLanded(tried))) break;
         }
         await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
         await sweepDrafts({ database, owner, now });
@@ -1010,7 +1038,7 @@ export function createSyncEngine(
         return {
           kind: 'done',
           changes: pulled.changes,
-          sent: pushed.sent,
+          sent,
           toCheck: status.toCheck,
         };
       } catch (error) {
@@ -1064,6 +1092,16 @@ export function createSyncEngine(
           r._setRaw('client_time', clientTime);
         });
       });
+      await refreshStatus();
+    },
+
+    /**
+     * Takes the person's commands of a record out of the outbox, refused or waiting behind one that
+     * was: what they hold is on the phone elsewhere, or is given up.
+     */
+    async takeBack(recordId: string): Promise<void> {
+      const rows = await outbox.query(mine, Q.where('record_id', recordId)).fetch();
+      await database.write(() => database.batch(...rows.map((r) => r.prepareDestroyPermanently())));
       await refreshStatus();
     },
 

@@ -104,6 +104,7 @@ export {
 export { judge, type Known, type Verdict } from './policy-logic';
 export { sqlTokens, sqlUse, type SqlUse } from './sql-writes';
 export * from './sweep-records';
+export * from './file-names';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
