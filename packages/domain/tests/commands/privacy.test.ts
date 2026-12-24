@@ -37,6 +37,7 @@ import {
 } from '../../src/commands/privacy/incidents';
 import {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -45,6 +46,8 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -701,12 +704,33 @@ describe('privacy.request.erase', () => {
       }),
     );
     const requestId = await inHand({ kind: 'contact', id: ids.person });
+    // What nothing shows to be theirs is asked about first (fu-erase-own); here it all stays.
+    const { items } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId }),
+    );
+    expect(items.map((i) => i.kind)).toEqual(['note']);
+    for (const item of items) {
+      await run(exec, choosePrivacyItem, {
+        entityId: 1,
+        requestId,
+        kind: item.kind,
+        recordId: item.recordId,
+        choice: 'keep',
+      });
+    }
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
       { entityId: 1, requestId, confirm: true },
     );
-    expect(done.erasure.erased).toMatchObject({ people: 1, phones: 1, customers: 0, leads: 0 });
+    // The enquiry was saved in one step with the person: it is theirs, and goes with them.
+    expect(done.erasure.erased).toMatchObject({
+      people: 1,
+      phones: 1,
+      customers: 0,
+      leads: 1,
+      notes: 0,
+    });
     const [row] = await asMigrator(
       (m) => m<{ name: string; person: string; other: string; linked: string[] }[]>`
         select a.name, (select name from contacts where id = ${ids.person}) as person,
@@ -864,10 +888,12 @@ describe('privacy.request.erase', () => {
           values (${newId()}, ${ids.account}, 2, ${exec.id})`;
         await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
           values (${elsewhere}, 2, ${ids.account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`;
-        // A second person, who is also the person of another customer.
+        // The same person typed in again, who is also the person of another customer.
         await tx`insert into accounts (id, type, name, created_by)
           values (${second}, 'farm', ${`Second farm ${tag}`}, ${exec.id})`;
-        await tx`insert into contacts (id, name, created_by) values (${shared}, ${`Shared person ${tag}`}, ${exec.id})`;
+        await tx`insert into contacts (id, name, created_by) values (${shared}, ${`ERASE PERSON ${tag}`}, ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          select ${newId()}, ${shared}, e164, true, ${exec.id} from contact_phones where contact_id = ${ids.person}`;
         await tx`insert into account_contacts (account_id, contact_id, role, created_by)
           values (${ids.account}, ${shared}, 'family', ${exec.id}), (${second}, ${shared}, 'owner', ${exec.id})`;
       }),
@@ -889,7 +915,7 @@ describe('privacy.request.erase', () => {
     expect(row).toEqual({
       lead: true,
       person: '',
-      shared: `Shared person ${tag}`,
+      shared: `ERASE PERSON ${tag}`,
       links: [second],
     });
   });
@@ -934,9 +960,10 @@ describe('privacy.request.erase', () => {
         }
       }),
     );
+    // One person typed in three times: the case may name any of the customer's leads.
+    await onePerson(asks.person, second.person, third.person);
     await join(second.account, third.account);
     await join(asks.account, second.account);
-    // The three people are now of one customer, so the case names one of its leads, not a person.
     const requestId = await inHand({ kind: 'lead', id: asks.lead });
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
@@ -970,6 +997,7 @@ describe('privacy.request.erase', () => {
 
   it('leaves a customer whose join was undone, and no join of an erased customer is undone', async () => {
     const [asks, back, stays] = [await customer(), await customer(), await customer()];
+    await onePerson(asks.person, stays.person);
     const undone = await join(asks.account, back.account);
     await run(exec, unmergeCustomers, { entityId: 1, mergeId: undone.id });
     const live = await join(asks.account, stays.account);
@@ -987,6 +1015,7 @@ describe('privacy.request.erase', () => {
 
   it('keeps the name of a joined customer only for a tax record that was its own', async () => {
     const [asks, claimed, plain] = [await customer(), await customer(), await customer()];
+    await onePerson(asks.person, claimed.person, plain.person);
     const claim = newId();
     await asMigrator(
       (
@@ -1037,8 +1066,12 @@ describe('privacy.request.erase', () => {
     expect(await accountsOf([stays.account, theirs.account])).toEqual([KEPT, GONE]);
   });
 
-  it('waits for a join of the customer it erases, and erases what it brought', async () => {
+  it.each([
+    ['erases what it brought', true],
+    ['takes no one when it brought another person', false],
+  ])('waits for a join of the customer it erases, and %s', async (_what, onePersonTwice) => {
     const [asks, late] = [await customer(), await customer()];
+    if (onePersonTwice) await onePerson(asks.person, late.person);
     const requestId = await inHand({ kind: 'lead', id: asks.lead });
     let joined!: () => void;
     let release!: () => void;
@@ -1068,8 +1101,11 @@ describe('privacy.request.erase', () => {
     });
     release();
     await joining;
-    await erasing;
-    expect(await accountsOf([asks.account, late.account])).toEqual([GONE, GONE]);
+    if (onePersonTwice) await erasing;
+    else expect((await failure(erasing)).reason).toBe('privacy_lead_several_people');
+    expect(await accountsOf([asks.account, late.account])).toEqual(
+      onePersonTwice ? [GONE, GONE] : [KEPT, KEPT],
+    );
   });
 
   it('erases only an erasure request in hand', async () => {

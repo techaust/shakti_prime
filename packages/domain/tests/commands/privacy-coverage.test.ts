@@ -28,6 +28,7 @@ import { runCommand } from '../../src/command/run-command';
 import { mergeCustomers } from '../../src/commands/crm/merges';
 import { privacyExportRecords, recordPrivacyExport } from '../../src/commands/privacy/export';
 import {
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -35,6 +36,8 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
+import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -620,6 +623,20 @@ describe('one person of a customer with others', () => {
     );
     const before = await snapshot(tables);
     const requestId = await inHand('erasure', { kind: 'contact', id: shared.customer.contactId });
+    // What nothing shows to be either's is asked about, and kept here (fu-erase-own).
+    const { items } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId }),
+    );
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      await run(exec, choosePrivacyItem, {
+        entityId: 1,
+        requestId,
+        kind: item.kind,
+        recordId: item.recordId,
+        choice: 'keep',
+      });
+    }
     await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
     expect(await snapshot(tables)).toEqual(before);
   });
@@ -718,6 +735,8 @@ describe('a customer two others were joined into, one through the other', () => 
     const two = await seedCustomerPair();
     const join = (kept: string, merged: string) =>
       run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
+    // One person, typed in three times.
+    await onePerson(two.kept.contactId, one.kept.contactId, one.merged.contactId);
     // The first into the second, then the second into the customer who asks.
     await join(one.kept.accountId, one.merged.accountId);
     await join(two.kept.accountId, one.kept.accountId);
