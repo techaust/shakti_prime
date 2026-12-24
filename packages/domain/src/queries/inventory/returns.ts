@@ -216,11 +216,17 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
   });
 }
 
-/** What may still come back on the dispatch line over the alias `l`; `readReturnSource()` says why. */
-export const DISPATCH_LINE_LEFT = sql`greatest(0, least(
-               l.qty_picked - coalesce((select sum(rl.qty) from stock_return_lines rl
-                                          join stock_returns r on r.id = rl.return_id
-                                         where rl.dispatch_line_id = l.id and r.state <> 'cancelled'), 0),
+/** What was sent on the dispatch line over the alias `l`, less its returns. */
+const DISPATCH_LINE_KEPT = sql`greatest(0, l.qty_picked - coalesce((
+               select sum(rl.qty) from stock_return_lines rl
+                 join stock_returns r on r.id = rl.return_id
+                where rl.dispatch_line_id = l.id and r.state <> 'cancelled'), 0))`;
+
+/**
+ * What may still come back on the dispatch line over the alias `l`, by itself; `readReturnSource()`
+ * says why, and shares an item's bound among its lines.
+ */
+export const DISPATCH_LINE_LEFT = sql`greatest(0, least(${DISPATCH_LINE_KEPT},
                app.customer_item_left(null, l.dispatch_id, l.item_id)))`;
 
 /** What may still go back to the vendor on the receipt line over the alias `l`. */
@@ -232,9 +238,9 @@ export const RECEIPT_LINE_LEFT = sql`greatest(0, l.stock_qty - coalesce((
 /**
  * `inventory.return.source`: what a new return may take back. A customer return: a delivered
  * delivery or collection's lines, each with what is still with the customer (its picked quantity
- * less other returns, never above what stays with the customer of the dispatch and its order,
- * returns and leftovers logged counted: `app.customer_item_left()`, the definers' one bound) and
- * its serials still with a customer, off any draft return (the definer checks the order's state
+ * less other returns; an item's lines together never above what stays with the customer of the
+ * dispatch and its order, returns and leftovers logged counted: `app.customer_item_left()`, the
+ * definers' one bound, handed down the item's lines in their order) and its serials still with a customer, off any draft return (the definer checks the order's state
  * and customer, which a dispatcher who reads no order cannot read here). A supplier return: a
  * posted receipt's lines, each with its stock quantity less other returns, its serials still in
  * stock in a bin of the hub (a quarantine bin's too: Send takes them from where they are), and the
@@ -261,20 +267,33 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
       });
     }
     const lines = (await ctx.tx.execute(sql`
-      select l.id as "sourceLineId", l.item_id as "itemId", i.sku, i.name as "itemName",
-             i.is_serial_tracked as tracked,
-             ${DISPATCH_LINE_LEFT}::numeric(12, 3)::text as available,
-             coalesce((select array_agg(s.serial_no order by s.serial_no)
-                         from dispatch_serials ds join serials s on s.id = ds.serial_id
-                        where ds.dispatch_line_id = l.id and s.state = 'with_customer'
-                          and not exists (select 1 from stock_return_serials rs
-                                            join stock_returns r on r.id = rs.return_id
-                                           where rs.serial_id = s.id and r.state = 'draft')),
-                      '{}') as serials,
-             null::uuid as "binId"
-        from dispatch_lines l join items i on i.id = l.item_id
-       where l.dispatch_id = ${d.id}
-       order by l.position`)) as unknown as ReturnSourceDto['lines'];
+      with line as (
+        select l.id, l.position, l.item_id, i.sku, i.name, i.is_serial_tracked as tracked,
+               ${DISPATCH_LINE_KEPT} as kept, x.serials
+          from dispatch_lines l
+          join items i on i.id = l.item_id
+          cross join lateral (
+            select coalesce(array_agg(s.serial_no order by s.serial_no), '{}') as serials
+              from dispatch_serials ds join serials s on s.id = ds.serial_id
+             where ds.dispatch_line_id = l.id and s.state = 'with_customer'
+               and not exists (select 1 from stock_return_serials rs
+                                 join stock_returns r on r.id = rs.return_id
+                                where rs.serial_id = s.id and r.state = 'draft')) x
+         where l.dispatch_id = ${d.id}),
+      room as (
+        select line.*,
+               case when tracked then least(kept, cardinality(serials)) else kept end as most
+          from line),
+      item as materialized (
+        select x.item_id, app.customer_item_left(null, ${d.id}::uuid, x.item_id) as left_over
+          from (select distinct item_id from line) x)
+      select r.id as "sourceLineId", r.item_id as "itemId", r.sku, r.name as "itemName", r.tracked,
+             greatest(0, least(r.most, item.left_over - coalesce(sum(r.most) over (
+               partition by r.item_id order by r.position, r.id
+               rows between unbounded preceding and 1 preceding), 0)))::numeric(12, 3)::text as available,
+             r.serials, null::uuid as "binId"
+        from room r join item on item.item_id = r.item_id
+       order by r.position`)) as unknown as ReturnSourceDto['lines'];
     return ReturnSourceDto.parse({
       entityId: input.entityId,
       kind: 'customer',
