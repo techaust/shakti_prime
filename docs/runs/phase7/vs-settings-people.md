@@ -503,7 +503,7 @@ Each guard was taken out once and its test seen to fail, the Postgres ones on th
 - `en.json` by key, from the three bases the two branches have: no key was changed on both sides, none is new on either side and gone here, none has a value that neither side has. `merge-json.py` cannot read the joined base git makes here, so this was done with a script of its own.
 - `client-namespaces.ts`: `/hr` has both sides' groups. `copy-lint.config.json`: the 508 button keys of vs-people and this slice's six. `result.test.ts`, the page test of the month's stock and the 22 pictures: vs-people's.
 - **One clash with no marker:** both sides had an `ExpectedUpdatedAtSchema`. This slice's own is gone; the three settings, the holiday and the office use the shared one of `contracts/src/as-read.ts`, which is the same.
-- **One test of vs-people failed on its commit too:** `sizing.test.tsx` looked for a time as it was drawn before the shared rows. vs-people has mended it since (e9aa6914b); the same two lines are here, word for word.
+- **Two tests of vs-people fail on its commit too:** `sizing.test.tsx` looked for a time as it was drawn before the shared rows, and `expense-approval.test.ts` turned a claim down without the step it was read at. vs-people has mended both since (e9aa6914b, 0ab2e60c0); the same lines are here, word for word, and nothing else of its newer commits.
 - `packages/db/migrations` and `docs/data` are `main`'s and vs-people's, file for file.
 
 **Checks,** each on the merged tree
@@ -516,8 +516,8 @@ Each guard was taken out once and its test seen to fail, the Postgres ones on th
 | Document links | one bad link, in `fu-label-files.md`, not this slice's |
 | All unit tests | all passed: web 3,978, domain 4,605, field 702, contracts 392, ui 275, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20; 2 skipped, not this slice's |
 | Build and page limits | 154 pages within their limits; no limit rises, and five fall against vs-people's |
-| `pnpm test:security --continue`, once, new database | @SEC@ |
-| Journeys, another new database, pictures not compared | @JOURNEYS@ |
+| `pnpm test:security --continue`, once, new database | `db` 122 files, 3,970 passed. `domain` 224 files, 3,844 passed, 1 failed: vs-people's own, below; its file run again after the mend, 46 passed. `web` 84 files, 1,011 passed, 3 skipped |
+| Journeys, another new database, pictures not compared | to come, once the database is made new: `settings-hr`, `hr`, `attendance`, `incentives`, `my-work`, `leave-guard` in the three projects |
 
 No new list or search was added, so there is no new `EXPLAIN`: the page's read of the rules is the one there was, now shared with the commands.
 

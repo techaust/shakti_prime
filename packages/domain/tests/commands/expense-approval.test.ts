@@ -594,10 +594,7 @@ describe('My expenses', () => {
     const second = await submitted(someone);
     await run(gm.principal, managerApproveExpenseClaim, decide(first));
     await run(accounts.principal, accountsApproveExpenseClaim, decide(first));
-    await run(gm.principal, rejectExpenseClaim, {
-      ...decide(second),
-      reason: 'The bill cannot be read',
-    });
+    await run(gm.principal, rejectExpenseClaim, turnedDownAt(second, 'The bill cannot be read'));
     expect((await own()).toPay).toEqual({ claims: 1, total: first.total });
     const mine = (claim: ExpenseClaimDto) =>
       asPrincipal(someone.principal, (context) => readExpenseClaim(context, decide(claim)));
