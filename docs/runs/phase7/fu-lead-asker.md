@@ -737,6 +737,10 @@ No limit was raised. Built here from three commits, one after the other on this 
 ```
 </details>
 
+### 25-12-2026, the lead: what a merge with the leads will ask
+
+`feat/vs-leads` is ready (`33582219d`) and goes to `main` first; this branch then takes `main` in. Seat 9 tried it: 19 files clash, among them `call-queue.ts`, `dial-plan.ts`, `customers.ts`, `next-best-action.ts`, `calling-screen.tsx`, `calling-parts.tsx`, `lead-workspace.tsx` and `leads-screen.tsx`, and both have a migration 0477 (this one moves). One thing no conflict shows: `leadCustomer()` in `queries/crm/lead-parts.ts` has to take `PERSON_TO_ASK_FOR`; write a test that fails without it. Finish the fixes first and report them; the merge is a step of its own.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
