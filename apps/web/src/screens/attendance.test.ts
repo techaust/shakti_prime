@@ -8,7 +8,7 @@ import {
   hoursAndMinutes,
   instantOf,
   istTime,
-  myAttendanceHref,
+  typedTime,
   offeredMonths,
   officesHref,
   teamAttendanceHref,
@@ -73,18 +73,26 @@ describe('instantOf', () => {
   });
 });
 
-describe('the addresses and the values they carry', () => {
-  it('names My attendance with its record and its corrections’ page', () => {
-    expect(myAttendanceHref('2026-11')).toBe('/hr/attendance?month=2026-11');
-    expect(myAttendanceHref('2026-11', RECORD)).toBe(
-      `/hr/attendance?month=2026-11&record=${RECORD}`,
-    );
-    expect(myAttendanceHref('2026-11', undefined, 'abc_1-2')).toBe(
-      '/hr/attendance?month=2026-11&requestCursor=abc_1-2',
-    );
-    expect(myAttendanceHref('2026-11', undefined, null)).toBe('/hr/attendance?month=2026-11');
+describe('a time as it is typed', () => {
+  it.each([
+    ['0', '0'],
+    ['09', '09'],
+    ['093', '09:3'],
+    ['0930', '09:30'],
+    ['930', '09:30'],
+    ['9:30', '09:30'],
+    ['1:05', '01:05'],
+    ['9.30', '09:30'],
+    ['18:15', '18:15'],
+    ['18:', '18'],
+    ['18153', '18:15'],
+    ['half past', ''],
+  ])('%s becomes %s', (typed, shown) => {
+    expect(typedTime(typed)).toBe(shown);
   });
+});
 
+describe('the addresses and the values they carry', () => {
   it('names Team attendance with each list at its own page, and HR › Offices', () => {
     expect(teamAttendanceHref({ company: 1, date: TODAY, month: '2026-12' })).toBe(
       '/hr/attendance/team?company=1&date=2026-12-02&month=2026-12',

@@ -101,20 +101,15 @@ export function hoursAndMinutes(minutes: number): { hours: number; minutes: numb
 }
 
 /**
- * My attendance for a month, one of the caller's records in another company, and the page of
- * the caller's corrections after `requestCursor`.
+ * A time of the day as it is typed, in 24 hours, with the colon put in on the way: "0930", "930"
+ * and "9:30" all become "09:30".
  */
-export function myAttendanceHref(
-  month: string,
-  record?: string,
-  requestCursor?: string | null,
-): Route {
-  const params = new URLSearchParams({ month });
-  if (record !== undefined) params.set('record', record);
-  if (requestCursor !== undefined && requestCursor !== null) {
-    params.set('requestCursor', requestCursor);
-  }
-  return `/hr/attendance?${params.toString()}` as Route;
+export function typedTime(text: string): string {
+  const [hours = '', rest] = text.replaceAll('.', ':').split(':');
+  const digits = `${hours}${rest ?? ''}`.replaceAll(/\D/g, '');
+  const oneDigitHour = digits > '3' || (rest !== undefined && hours.length === 1);
+  const four = `${oneDigitHour ? '0' : ''}${digits}`.slice(0, 4);
+  return four.length > 2 ? `${four.slice(0, 2)}:${four.slice(2)}` : four;
 }
 
 export interface TeamAttendanceView {

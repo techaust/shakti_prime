@@ -97,7 +97,7 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'tally-checks',
     list: { screen: 'tally-checks' },
   },
-  { path: '/hr/people', kind: 'employee', screen: 'hr-leave', list: { screen: 'hr-people' } },
+  { path: '/hr/people', kind: 'employee', screen: 'my-leave', list: { screen: 'hr-people' } },
   { path: '/imports/:company', kind: 'import', screen: 'imports', list: { screen: 'imports' } },
   {
     path: '/knowledge/files',

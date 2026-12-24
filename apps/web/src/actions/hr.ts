@@ -8,24 +8,32 @@ import {
   DecideLeaveInput,
   GetEmployeeInput,
   HrChoicesInput,
+  LeavePreviewInput,
   LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
   ListLeaveTypesInput,
   ListShiftsInput,
+  ReadDaysOffInput,
+  ReadLeaveAwayInput,
+  ReadLeaveRequestInput,
   RequestLeaveInput,
   SetHolidayInput,
   SetLeaveTypeInput,
   SetShiftInput,
   UpdateEmployeeInput,
   WithdrawLeaveInput,
+  type DaysOffDto,
   type EmployeeDto,
   type EmployeePageDto,
   type EmployeeSheetDto,
   type HolidayDto,
   type HolidayListDto,
   type HrChoicesDto,
+  type LeaveAwayDto,
+  type LeaveDecisionDto,
   type LeaveMovementDto,
+  type LeavePreviewDto,
   type LeaveRequestDto,
   type LeaveScreenDto,
   type LeaveTypeDto,
@@ -51,6 +59,10 @@ import {
   listHolidays as listHolidaysQuery,
   listLeaveTypes as listLeaveTypesQuery,
   listShifts as listShiftsQuery,
+  readDaysOff as readDaysOffQuery,
+  readLeaveAway as readLeaveAwayQuery,
+  readLeavePreview as readLeavePreviewQuery,
+  readLeaveRequest as readLeaveRequestQuery,
   rejectLeave as rejectLeaveCommand,
   requestLeave as requestLeaveCommand,
   setHoliday as setHolidayCommand,
@@ -300,6 +312,54 @@ export async function listHolidays(rawInput: unknown): Promise<ActionResult<Holi
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => listHolidaysQuery(ctx, input), {
       name: 'listHolidays',
+    });
+  });
+}
+
+/** The working days leave would take and what is then left, before it is asked for. */
+export async function readLeavePreview(rawInput: unknown): Promise<ActionResult<LeavePreviewDto>> {
+  return toResult('readLeavePreview', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LeavePreviewInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeavePreviewQuery(ctx, input), {
+      name: 'readLeavePreview',
+    });
+  });
+}
+
+/** The days that are no working day for a person, for the calendar they pick leave on. */
+export async function readDaysOff(rawInput: unknown): Promise<ActionResult<DaysOffDto>> {
+  return toResult('readDaysOff', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadDaysOffInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readDaysOffQuery(ctx, input), {
+      name: 'readDaysOff',
+    });
+  });
+}
+
+/** Who is on approved leave between two days, for whoever decides leave. */
+export async function readLeaveAway(rawInput: unknown): Promise<ActionResult<LeaveAwayDto>> {
+  return toResult('readLeaveAway', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadLeaveAwayInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveAwayQuery(ctx, input), {
+      name: 'readLeaveAway',
+    });
+  });
+}
+
+/** One leave request, for the page it is decided on. */
+export async function readLeaveRequest(rawInput: unknown): Promise<ActionResult<LeaveDecisionDto>> {
+  return toResult('readLeaveRequest', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadLeaveRequestInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveRequestQuery(ctx, input), {
+      name: 'readLeaveRequest',
     });
   });
 }
