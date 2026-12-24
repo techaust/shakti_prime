@@ -427,10 +427,48 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 | | `projects`, `reservations`, `returns`, `sizing-agent`, `uat`, `whatsapp-quotes` | 47 passed |
 | | `shell`, `leave-guard` | 76 passed, 10 skipped, 2 failed: the frame's journey looked for an order's number as the page's title, which is now the customer (points 4 and 6). Mended; "changing company" again, 24 passed |
 | | `reconciliation`, `job-costs`, `margins`, `incentives`, `error-words`, outside the list but near an order's page | 45 passed. `reconciliation` was mended before its run: the same title, and the payments now stand in the Payments view |
+| Computer, dark | `quotes`, `orders`, `sales-start` | 38 passed |
+| | the first eight of the fourteen, as above | 64 passed |
+| | the other six and `reconciliation` | 50 passed |
 
 The sign-ins of the set-up are in every count. The five failures of the used database passed at the first try, `returns` among them, and none needed a second one.
 
 `order-views.test.ts` on the same database, before the seed: 12 of 12. Its searched customers now have a name no other data holds, and the two cases that read every view to its end have time for a used database.
+
+**The screens beside the drawing,** each looked at on a computer and a phone, in light and dark
+| Screen | States looked at |
+|---|---|
+| Quotes | follow up, every quote, little, nothing found, nothing to follow up, a list that did not load (its unit test alone) |
+| Who a quote is for | both groups, a search that finds |
+| The builder, a quote | empty, filled, the search open, a quantity missing, a refusal, no signal |
+| A quote | not sent, ready, sent, accepted, ran out, replaced, withdrawn; More; the questions before sending and accepting |
+| Orders | needs attention, on the way, delivered, all, held, nothing found; the Store Manager's and the Inventory Manager's |
+| Who an order is for, and its form | the dealers, empty, over the limit |
+| An order | not confirmed, held, confirmed, sent, cancelled; its five views; the questions before a release and a cancel; without money and without prices |
+
+**Scores, by the ten points of `visual-build.md`, given by the builder; the review gives its own**
+| Point | Score | What keeps it from 10 |
+|---|---|---|
+| 1 Tokens and shared parts only | 9 | the phone's short rows are ours, since the kit has none |
+| 2 The one layout of its kind | 10 | |
+| 3 One place for actions, one main action, nothing serious on one press | 9 | a draft whose credit is in order again shows both Confirm the order and Release the hold |
+| 4 Reached from the menu, with the way back | 10 | |
+| 5 Plain words; empty, loading and failed states drawn and seen | 9 | a list that did not load has a unit test and no picture |
+| 6 axe clean, WCAG 2.2 AA | 9 | axe finds nothing in the journeys; no screen reader was listened to |
+| 7 Weight and Lighthouse | 8 | an order's page has 0.8 kB left of 212; Lighthouse was not run here |
+| 8 Journeys with pictures looked at | 9 | the pictures were made outside the Linux image, and `order-page-payments` shows a button cut by the picture's own layout |
+| 9 Beside the drawing, every difference named | 9 | a phone's form has no Cancel beside its total |
+| 10 The design critique | see below | |
+
+| Screen | Critique | What keeps it from 10 |
+|---|---|---|
+| Quotes | 9 | on a phone the third filter must be found by sliding the row |
+| Who a quote is for | 9 | a long list of what is missing pushes nothing up by worth, only by date |
+| The builder, both forms | 9 | a refusal is not at its line, since no error names one; the notice on missing company details stands before the items |
+| A quote | 9 | on a phone the two buttons are set a little tighter to keep to one line |
+| Orders | 9 | the reason and the person who moves it on take two lines a row |
+| Who an order is for | 9 | a dealer whose price list is not in use says so, and the button to make the order stays |
+| An order | 9 | on a phone the fifth view is partly out of sight; the payments, proformas, reminders and loan make one long view |
 
 ### 24-12-2026, the lead: what a person read is what happens
 
