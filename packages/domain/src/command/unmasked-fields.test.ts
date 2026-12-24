@@ -135,6 +135,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'help.guide.request': { edition: HEX },
   // HR4: the stored workbook's SHA-256, recorded with a version of the sheet for the CA.
   'hr.salary_sheet.file.record': { sha256: HEX },
+  // The rows of the month as the check showed them, one word of 43 characters.
+  'hr.salary_sheet.issue': { 'seen.figures': TALLY_KEY },
   // DP1: a person's export, its stored archive's SHA-256.
   'privacy.export.record': { sha256: HEX },
   // The provider's id of a call and a copied recording's SHA-256.

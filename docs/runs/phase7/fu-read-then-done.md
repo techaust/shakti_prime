@@ -658,6 +658,7 @@ Opus 5.6 at high. Each row is done with its test on two connections (`tests/held
 | `crm.commission_rule.set` | done | the rule with no end, that the new one ends |
 | `agents.config.set` | mended by the area: `feat/vs-settings-systems` (`agents.settings.save`) | |
 | `tally.connector.rotate`, `privacy.contact.set` | done | the two keys by their last four characters; the contact or none |
-| `hr.incentive.confirm_month`, `hr.salary_sheet.issue` | to do | |
+| `hr.incentive.confirm_month` | done | to how many, and how much |
+| `hr.salary_sheet.issue` | done | one mark of every row, which the check now answers (`figures`) |
 | `knowledge.playbook.approve`, `.edit`, `.retire`, `knowledge.transcript.correct` | to do | |
 | `notifications.notice.read_all` | to do | |

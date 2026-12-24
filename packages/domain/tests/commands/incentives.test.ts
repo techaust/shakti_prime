@@ -48,6 +48,8 @@ import {
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 // HR3 the incentive engine on real Postgres (docs/03-roadmap-appendix/phase5.md §8.3, §13): a
 // month's close from R1's own figures, flat and stepped, once; an accrual released only by its
@@ -924,6 +926,75 @@ describe('a month HR confirms', () => {
       code: 'conflict',
       reason: 'incentive_month_confirmed',
     });
+  });
+});
+
+describe('a month whose incentives changed since they were read (AGENTS.md §5)', () => {
+  const MONTH = '1997-04';
+
+  it('pays out what the page said, or nothing', async () => {
+    await rule(MONTH, { mode: 'flat', releaseOn: 'month_confirmed', slabs: [['0', '25.00']] });
+    const orders: OrderMade[] = [];
+    for (const [who, count] of [
+      [person.id, 2],
+      [colleague.id, 1],
+    ] as const) {
+      await target(who, MONTH, 'orders', '1');
+      for (let i = 0; i < count; i += 1) orders.push(await order(who, `${MONTH}-02`));
+    }
+    await close(MONTH);
+    /** What waits for the confirmation, as HR reads the ledger. */
+    const page = async (ctx: Pick<RequestContext, 'tx'>) => {
+      const [row] = (await ctx.tx.execute(sql`
+        select count(distinct a.user_id)::int as people, sum(a.amount)::numeric(14, 2)::text as amount
+          from incentive_accruals a
+         where a.entity_id = ${E} and a.month = ${`${MONTH}-01`}::date and a.kind = 'accrue'
+           and a.outcome = 'earned'
+           and not exists (select 1 from incentive_accruals x where x.accrual_id = a.id)`)) as unknown as {
+        people: number;
+        amount: string;
+      }[];
+      if (!row) throw new Error('nothing waits');
+      return row;
+    };
+    const press = (seen: Awaited<ReturnType<typeof page>>) =>
+      executeCommand(hr, { entityIds: [E] }, confirmIncentiveMonth, {
+        entityId: E,
+        month: MONTH,
+        seen,
+      });
+    const withdraw = async (o: OrderMade | undefined) => {
+      if (!o) throw new Error('no order');
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update sales_orders set state = 'cancelled', cancel_reason = 'Customer withdrew'
+                    where id = ${o.id}`;
+        }),
+      );
+      return {
+        by: workers(),
+        command: cancelOrderIncentives,
+        input: { entityId: E, orderId: o.id, eventId: newId() },
+      };
+    };
+    const seen = await readBefore(hr, page, await withdraw(orders[2]));
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['people', 'amount'],
+      by: null,
+      now: { people: seen.people - 1, amount: (Number(seen.amount) - 25).toFixed(2) },
+    });
+    expect(await stateOf((await accrualsOf(person.id, MONTH))[0]?.id ?? '')).toBe('accrued');
+    // One more taken out as it is pressed: nothing is released.
+    const change = await withdraw(orders[1]);
+    const held = await heldCommand(change.by, change.command, change.input);
+    const met = await meets(held, () => press(told.now as typeof seen));
+    expect(met).toMatchObject({ waited: true, refused: 'concurrent_change' });
+    const now = await asPrincipal(hr, page);
+    expect(now).toEqual({ people: seen.people - 1, amount: (Number(seen.amount) - 50).toFixed(2) });
+    await press(now);
+    expect(await asPrincipal(hr, page).catch(() => null)).toEqual({ people: 0, amount: null });
   });
 });
 

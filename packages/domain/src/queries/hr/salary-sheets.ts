@@ -25,6 +25,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { markOf } from '../../command/as-read';
 import { checkPermission } from '../../command/run-command';
 import {
   classifyAttendanceDay,
@@ -470,6 +471,7 @@ export async function checkSalarySheetMonth(
     monthOver: salarySheetMonthClosed(month.monthEnd, now),
     peopleCount: month.lines.length,
     changedCount: changed.size,
+    figures: markOf(month.lines),
     warnings: month.warnings,
     lines: page.map((x) => ({ ...x, changed: current !== undefined && changed.has(x.employeeId) })),
     nextCursor:

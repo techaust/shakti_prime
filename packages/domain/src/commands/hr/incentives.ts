@@ -4,11 +4,13 @@ import {
   DomainError,
   IncentiveAccrualMovedDto,
   IncentiveAccrualStateSchema,
+  IncentiveMonthAsRead,
   IncentiveMonthConfirmedDto,
   newId,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { monthEndOf } from '../../queries/finance/stock-valuation';
 import { transition, type Actor } from '../../state-machines/define-machine';
@@ -32,7 +34,8 @@ const MonthFacts = z.object({
  * `hr.incentive.confirm_month`: HR confirms a closed month's statement for the company, once, and
  * every waiting accrual of the month under a rule released when the month is confirmed (calls and
  * qualified leads, which no Tally receipt confirms) is released with it. Audited with the month
- * and the count released, never an amount. People only.
+ * and the count released, never an amount. When other people or another sum wait than the page said
+ * (`seen`), nothing is released. People only.
  */
 export const confirmIncentiveMonth = defineCommand({
   name: 'hr.incentive.confirm_month',
@@ -63,6 +66,24 @@ export const confirmIncentiveMonth = defineCommand({
     if (facts.confirmed) {
       throw new DomainError('conflict', `month ${input.month} is confirmed already`, {
         reason: 'incentive_month_confirmed',
+      });
+    }
+    if (input.seen !== undefined) {
+      const ids = `{${facts.accruals.map((a) => a.id).join(',')}}`;
+      const [waiting] = (await ctx.tx.execute(sql`
+        select count(distinct coalesce(user_id, partner_id))::int as people,
+               coalesce(sum(amount), 0)::numeric(14, 2)::text as amount
+          from incentive_accruals where id = any (${ids}::uuid[])`)) as unknown as {
+        people: number;
+        amount: string;
+      }[];
+      // Should one of them move after this, the confirmation itself is refused (`concurrent_change`).
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...waiting },
+        dto: IncentiveMonthAsRead,
+        // The platform takes an accrual out when its order is cancelled: nobody to name.
+        by: {},
       });
     }
     const actor: Actor = { kind: 'principal', principal: ctx.principal };

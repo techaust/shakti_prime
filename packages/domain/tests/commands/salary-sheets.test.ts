@@ -18,7 +18,9 @@ import {
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
+import { createEmployee } from '../../src/commands/hr/employees';
 import {
   downloadSalarySheet,
   issueSalarySheet,
@@ -37,6 +39,7 @@ import {
   readSalarySheet,
   readSalarySheetContent,
 } from '../../src/queries/hr/salary-sheets';
+import { readBefore, toldOf } from '../as-read-press';
 
 beforeEach(({ onTestFailed }) => {
   onTestFailed(() => {
@@ -1048,6 +1051,43 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
         version: 1,
       });
     }
+  });
+});
+
+describe('a month changed since its check was read (AGENTS.md §5)', () => {
+  const M = 12;
+
+  it('is not made into a sheet: the check is read again first', async () => {
+    await staff('hr4 read before', dayOf(1, 1));
+    const of = { entityId: E, month: month(M) };
+    const check = async (ctx: Parameters<typeof checkSalarySheetMonth>[0]) => ({
+      figures: (await checkSalarySheetMonth(ctx, of)).figures,
+    });
+    const press = (seen: { figures: string }) =>
+      executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+        ...of,
+        seenVersion: 0,
+        seen,
+      });
+    // Read while a colleague puts somebody on the staff who joined in the month.
+    const seen = await readBefore(accounts, check, {
+      by: hr,
+      command: createEmployee,
+      input: { entityId: E, name: 'hr4 added since', joinedOn: dayOf(M, 16) },
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({ changed: ['figures'], by: null, at: null });
+    const made = () =>
+      asMigrator(
+        (m) => m`select id from salary_sheets
+                  where entity_id = ${E} and month_end = ${dayOf(M, daysIn(M))}`,
+      );
+    expect(await made()).toEqual([]);
+    const now = await asPrincipal(accounts, check);
+    expect(now).toEqual(told.now);
+    const sheet = await press(now);
+    expect(sheet.lines.map((l) => l.name)).toContain('hr4 added since');
+    expect(await made()).toHaveLength(1);
   });
 });
 
