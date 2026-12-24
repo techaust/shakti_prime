@@ -129,8 +129,26 @@ The alert's count, `app.finance_alert_counts()` (`finance.recon.queue_old`, read
 | The same | the Executive | 138.3, 137.5 | 148.9, 148.5 | met |
 
 - **Two reads were changed after a first measure.** Tally work's count of matched records walked every record and its link (p95 243 ms for the four counts) and now counts the records whose state is matched. A search by digits looked at names and villages too (p95 280 and 295 ms) and now looks at phones and order numbers alone.
-- **A month's stock value grows with the stock ledger** and will miss 300 ms on a large one: the same valuation took 2,169 ms at two million movements ([stock](stock.md)). It is asked for once, by a person about to record a month, and is not part of a list.
+- **A month's stock value grows with the stock ledger** and will miss 300 ms on a large one: the same valuation took 2,169 ms at two million movements ([stock](stock.md)). It is asked for once, by a person about to record a month, and is not part of a list. The page does not wait for it: the form is there at once, says that the value is being added up, and takes the figure when it comes.
 - No plan asked for an index, so the slice adds none.
+
+**The searches of the three lists, measured on 24-12-2026** in a cloud VM of the same size, over 100 runs of each read with the lock held, on data made again to the same measure in one company: 10,000 customers, 30,000 orders over a year with 27,600 budgets and 90,000 cost entries, 60,000 matched Tally records and 5,000 waiting, and 40,000 claims of 2,000 people. Each figure is the worst p95 of `app_user` and `app_reader`, for Accounts and the Executive, over a common name (one customer in twenty), a part of a number, and a text that nothing holds.
+
+| Read | Worst p95 ms | 300 ms at p95 |
+|---|---|---|
+| Every job by customer or order number, a month of 2,500 jobs | 61.4 | met |
+| The same, a year of 30,000 jobs | 99.3 | met |
+| Jobs over budget by the same, a month | 78.8 | met |
+| The same, a year | 150.2 | met |
+| Claims by the person's name, any tab or state | 70.2 | met |
+| The same for a Sales Lead of ten people | 32.0 | met |
+| The tabs' counts of the claims found | 59.3 | met |
+| The same for a Sales Lead of ten people | 27.9 | met |
+| Records to match by number or party, 5,000 waiting | 75.3 | met |
+| Records matched by number or party, 60,000 | 154.2 | met |
+| When each book of Tally was last read, the one furthest behind | 6.6 | met |
+
+- No plan asked for an index: the jobs are narrowed to the period by `sales_orders`' own index first, the names of people come once per person, and the matched records are read by their state.
 
 ## Still to measure
 - The same reads on preview, with the hosted pooler and Mumbai's latency, on the owner's go-ahead.

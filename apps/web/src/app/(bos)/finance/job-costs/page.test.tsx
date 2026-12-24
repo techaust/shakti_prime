@@ -191,7 +191,9 @@ describe('job costs', () => {
 
   it('finds jobs by customer or order number under both lists, and says when none is found', async () => {
     const found = await list({ q: ' lal ' });
-    expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'lal' }));
+    expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'lal' }),
+    );
     expect(found).toContain('Customer or order number');
     expect(found).toContain('href="/finance/job-costs?view=jobs&q=lal"');
     costs.listJobCosts.mockReturnValue(page([]));
