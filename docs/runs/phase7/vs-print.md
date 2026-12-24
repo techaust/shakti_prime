@@ -360,15 +360,47 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 
 ## Review
 
-### Part A, the papers: in progress (24-12-2026)
+### Part A, the papers (24-12-2026)
 
-Printed by the built app on this VM, each through its own button as the role that has it, and every page looked at as a picture. Not finished: the checks that the tests fail without the change, two database test files, and the print journeys.
+**Verdict: no critical and no high finding, so nothing here blocks the merge.** Two medium findings should go with the ruled "Cancelled on" fix, because they touch the same box. The figures, the tax, the codes and who may open what are sound.
 
 | # | Severity | Where | What is wrong, and when | Fix | Certainty |
 |---|---|---|---|---|---|
-| 1 | medium | `apps/web/src/print/paper.ts:102` (`footWords`) and `:403` (`cancelledBox`); the purchase order, challan and proforma templates | A cancelled paper of more than one page says so on its first page only. A 60-line order cancelled in the app printed 4 pages: page 4, with the total and the place to sign, has no word of it. The same on a 40-line proforma (page 3) and a 7-line challan (page 2). Before this slice the order's "Cancelled" was fixed, so it stood on every page. A vendor who holds the last sheet has a valid-looking order. | "Cancelled" in the foot of every page, which already names the paper so that a loose sheet is known; a test that reads each page of a long cancelled paper | confirmed |
-| 2 | low | `packages/domain/src/finance/proforma-ask.ts`, `apps/web/src/print/proforma-template.ts:120` | A payment that waits for the customer's loan prints "Nothing to pay now", "Next, payment 1 of 2: ₹175", "On confirmation", though the order is confirmed: the paper contradicts itself and does not name the loan. | Read `loan_gate` in `app.proforma_for_print()` and say that the payment waits for the loan | confirmed |
-| 3 | low | `apps/web/src/print/proforma-template.ts` (the payments' table) | When a payment was waived, the payments listed come to ₹26,307 under a total of ₹52,615, with no word about the rest. | One line that says the rest is not asked for, or the lead's word that it stays | confirmed |
-| 4 | low | `apps/web/src/print/purchase-order-template.ts:151` | On a cancelled order the row of three answers squeezes its sides: "Place of / supply", "Rajasthan / (08)", and "GSTIN:" parted from its number, while the middle has room to spare. | Give the outer two a least width | confirmed |
+| 1 | medium | `apps/web/src/print/paper.ts:102` (`footWords`) and `:403` (`cancelledBox`), as the order's, challan's and proforma's templates use them | A cancelled paper of more than one page says so on its first page only. A 60-line order cancelled in the app printed 4 pages: page 4, with the total and the place to sign, has no word of it. The same on a 40-line proforma (page 3) and a 7-line challan (page 2). Before this slice the order's "Cancelled" was fixed, so it stood on every page. A vendor who holds the last sheet has an order that looks valid. | "Cancelled" in the foot of every page, which names the paper so that a loose sheet is known; a test that reads each page of a long cancelled paper | confirmed |
+| 2 | medium | `packages/db/migrations/0310_d2_dispatch_watch.sql:254` (`app.attach_challan_pdf()`, older than the slice), `packages/domain/src/commands/inventory/dispatch.ts:462` | A dispatch cancelled after its challan was printed, which is the usual order of things, keeps the unmarked challan: "Open challan" on the cancelled dispatch gave the old paper with no word of it. The box, and the ruled day in it, print only when the cancel comes before the worker has printed. | The lead decides: print a second, marked version on cancel, as the order and the proforma have, or stop offering the paper on a cancelled dispatch. Otherwise the ruled day is almost never seen on a challan | confirmed |
+| 3 | low | `packages/domain/src/finance/proforma-ask.ts`, `apps/web/src/print/proforma-template.ts:120` | A payment that waits for the customer's loan prints "Nothing to pay now", "Next, payment 1 of 2: ₹175", "On confirmation", though the order is confirmed: the paper contradicts itself and does not name the loan. | Read `loan_gate` in `app.proforma_for_print()` and say that the payment waits for the loan | confirmed (the gate set by SQL) |
+| 4 | low | `apps/web/src/print/proforma-template.ts`, `paymentsTable` | When a payment was waived, the payments listed come to ₹26,307 under a total of ₹52,615, with no word about the rest. | One line that says the rest is not asked for, or the lead's word that it stays | confirmed (the waiver set by SQL) |
+| 5 | low | `apps/web/src/print/purchase-order-template.ts:151` | On a cancelled order the row of three answers squeezes its sides: "Place of / supply", "Rajasthan / (08)", and "GSTIN:" parted from its number, while the middle has room to spare. | Give the outer two a least width | confirmed |
+| 6 | low | `apps/web/src/print/fixtures/papers.ts:355`, `:401` | The delivery challan of the tests has four lines of ₹1,30,200.00 under a total of ₹3,05,172.68, so no test or picture of it can show that lines and total agree. | Give the lines values that add up, and assert it | confirmed |
 
-Nothing critical or high so far.
+**For the fixer of "Cancelled on <day>"**
+- The record holds the day. Neither `purchase_orders` nor `dispatches` has a `cancelled_at`; both have `state_changed_at`, set by the cancel, and no state follows it. Answer it only when the state is `cancelled`, as a day in IST: a cancel at 01:00 IST is the day before in UTC.
+- `app.purchase_order_for_print()` (last written in 0427) already answers `cancelReason`. It is not printed, and must stay so; `app.challan_for_print()` (last written in 0426) must not gain it. Start both from `main`'s version in a new migration, and add the field to their strict schemas.
+- Version 1 of an order, as approved, stays unmarked.
+
+**For the prep**
+- `app.proforma_for_print()` and `app.handover_kit_for_print()` differ from `main`'s last versions (0266, 0428) by the four new fields alone: guard, company filter, empty `search_path`, revokes and grants stand. `main` has not changed them since the base. Compare again after the merge.
+- The migration moves after 0454 with a later journal time, and so do the two rows of `docs/05-database.md` that name 0446. The snapshot, the journal, `data-dictionary.md` and `erd.md` are the only conflicts; make them again, never by hand.
+- `documents.ts`, `en.json`, `domain/src/index.ts`, `handover-cmc.test.ts` and five documents merge by themselves; read them once. `main`'s `package_label_sheet` in `documents.ts` must survive.
+- #474 and #475: the slice changes no file permission and gives no price back. The Inventory Manager is refused the quotation and the proforma. That role still opens the purchase order (`procurement.rate.read`, the same on `main`) and the challan with its values, which `main`'s SECURITY allows.
+
+**What was printed and looked at.** The built app on this VM, each paper through its own button as the role that has it, every kind rasterised and opened: quotations of 1, 7 and 40 lines, two with a works contract, two to another state, one of a company with nothing recorded; proformas due, part paid, nothing due, held by a loan, one payment waived, all paid, no plan, cancelled, and on a letterhead with a logo; purchase orders of 1 and 60 lines and cancelled; challans for delivery, collection, a 61-line transfer with 60 serials, 40 lines, and cancelled; packs for feasibility and net meter, empty and full; kits small and with 62 serials and 60 other items; proof pages full and empty; a count sheet of 120 lines, with and without values. A quotation holds at most 40 lines (`QUOTE_MAX_LINES`), so sixty was tried where it is possible.
+
+**Sound**
+- **Figures:** the subtotal, tax, rounding and total of six quotations, their proformas and three orders, worked out again from quantity and rate in the database, agree to the paisa: CGST and SGST inside the state, IGST outside, the 70:30 split at 5 % and 18 %. Totals in words agree on the papers read. A challan's total is before rounding (₹41,054.26 beside an order of ₹41,054), as before the slice.
+- **Codes:** read back with `jsqr` from grey pages at 100, 150, 200 and 300 dpi: the UPI ID, the name, the sum due (what was received taken off) and the proforma's number; the proof page's code asks for no sum. No code on a paper that asks for nothing or is cancelled.
+- **Who may open what:** 15 signed-in people and one signed out, each against ten papers and a guessed id, by replaying the app's own call. Another company's paper, a guessed id and signed out were refused every time, and a tele-caller was refused a colleague's quotation. The count sheet opens for the Executive and the Inventory Manager only, and shows values to the Executive alone.
+- **What a paper carries:** titles and file names hold the paper's kind and number. The reasons I wrote for cancelling and waiving are in none of the PDFs, and no cost is on the transfer.
+- **Black and white:** nothing is told by colour alone; the payment due is bold, and "Cancelled" is a word in a box.
+- **Beside the drawing:** quotation, proforma and challan follow it; the differences are those the brief lists.
+- **The tests fail without the change:** five breaks (a payment with no due day counted, money received forgotten, a waived payment listed, the order's and the challan's cancelled box taken out) failed 1, 3, 1, 1 and 1 tests. Each was undone.
+
+**Run:** web print, files and PDF worker units 266 passed; domain finance and tax units 115; `finance` and `handover-cmc` security files 35; domain `finance` commands 27; the four render suites 32; the sign-in setup 19; the `print`, `print-pdf` and `help` journeys 65 passed and 50 skipped, pictures not compared. The two security files first failed on my own test records (a number series I had used); they passed once those were cleared.
+
+**Not run or not shown**
+- The full security suite, the whole-repository lint and typecheck, `js-budget`, and the `labels` and `stock-counts` journeys.
+- The pictures against their baselines: the fonts here differ.
+- A kit's challan was seen from the tests' records only, not printed through the app. The role guides were checked by the journey, not opened one by one.
+- Payment states, the delivered material of the full pack and kit, and the net meter stage were set by SQL, since nothing in the app records a receipt by hand.
+- `zxing` would not load here, so one decoder read the codes. No paper was printed on a printer, and no phone scanned a code.
+- Not in this review: the screen of point 9 (it waits for `vs-shell`), and the labels and the emails, which are part B on another branch.
