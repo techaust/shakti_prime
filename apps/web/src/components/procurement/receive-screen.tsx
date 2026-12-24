@@ -81,11 +81,12 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   );
 
   const read = readReceipt(open, entries);
-  const missing = open.filter((l) => {
+  const leftToScan = (l: (typeof open)[number]) => {
     const entry = entries[l.id];
-    return entry !== undefined && serialsMissing(l, entry) > 0;
-  });
-  const toScan = missing.reduce((sum, l) => sum + serialsMissing(l, entries[l.id]!), 0);
+    return entry === undefined ? 0 : serialsMissing(l, entry);
+  };
+  const missing = open.filter((l) => leftToScan(l) > 0);
+  const toScan = missing.reduce((sum, l) => sum + leftToScan(l), 0);
   const dateWrong = invoiceDate.text !== '' && invoiceDate.iso === undefined;
   const started = open.filter((l) => {
     const entry = entries[l.id];

@@ -1,7 +1,7 @@
 import { executeQuery, requestCoversAllCompanies, UPLOAD_LIMITS } from '@shakti/domain';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listPurchaseWork, readPurchaseOrderWorth } from '../../../../../actions/buying';
@@ -209,12 +209,10 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
                 worth={worth}
                 companies={several ? companies : undefined}
                 more={work.data.nextCursor !== null}
-                all={
-                  buyingAddress('/procurement/orders', {
-                    view: work.data.nextCursor === null ? 'received' : 'due',
-                    vendor: vendor.id,
-                  }) as Route
-                }
+                all={buyingAddress('/procurement/orders', {
+                  view: work.data.nextCursor === null ? 'received' : 'due',
+                  vendor: vendor.id,
+                })}
               />
             ) : (
               <ReadAgain

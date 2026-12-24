@@ -13,7 +13,6 @@ import { CloseIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import { RadioField } from '@shakti/ui/radio-field';
 import { SuggestBox } from '@shakti/ui/suggest-box';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -286,7 +285,7 @@ export function OrderForm({
       }
       cancel={
         <Button asChild variant="secondary">
-          <Link href={back.href as Route}>{common('cancel')}</Link>
+          <Link href={back.href}>{common('cancel')}</Link>
         </Button>
       }
     >

@@ -100,7 +100,10 @@ describe('what the address of Purchase orders asks for', () => {
 });
 
 describe('a list of several steps', () => {
-  type Page = { items: number[]; nextCursor: string | null };
+  interface Page {
+    items: number[];
+    nextCursor: string | null;
+  }
   const paged =
     (total: number) =>
     ({ limit, cursor }: { limit: number; cursor?: string }): Promise<ActionResult<Page>> => {

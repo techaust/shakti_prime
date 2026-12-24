@@ -105,10 +105,11 @@ describe('lineProblems', () => {
 
 describe('changedLines', () => {
   it('counts what was added, taken off and changed', () => {
-    const before = [line({ savedRate: '70' }), line({ itemId: 'pipe' })];
+    const pipe = line({ itemId: 'pipe' });
+    const before = [line({ savedRate: '70' }), pipe];
     expect(changedLines(before, before)).toBe(0);
-    expect(changedLines(before, [line({ savedRate: '70', typedRate: '70' }), before[1]!])).toBe(0);
-    expect(changedLines(before, [line({ savedRate: '70', typedRate: '71' }), before[1]!])).toBe(1);
+    expect(changedLines(before, [line({ savedRate: '70', typedRate: '70' }), pipe])).toBe(0);
+    expect(changedLines(before, [line({ savedRate: '70', typedRate: '71' }), pipe])).toBe(1);
     expect(changedLines(before, [line({ savedRate: '70', qty: '5' })])).toBe(2);
     expect(changedLines([], [line()])).toBe(1);
   });

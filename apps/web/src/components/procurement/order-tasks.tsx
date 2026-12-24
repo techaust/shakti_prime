@@ -150,7 +150,10 @@ export function OrderTasks({
     if (start === 'sent') ask('sent');
   });
   useEffect(() => {
-    askAtStart();
+    const asked = setTimeout(askAtStart, 0);
+    return () => {
+      clearTimeout(asked);
+    };
   }, []);
 
   const about = {

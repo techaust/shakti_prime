@@ -244,7 +244,7 @@ describe('the page of a purchase order', () => {
   const sheet = async (
     order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
     came: PurchaseArrivalsDto | undefined = arrivals(),
-  ) => html(await OrderSheet({ order, arrivals: came }));
+  ) => html(OrderSheet({ order, arrivals: came }));
 
   it('has the rates, the parts of GST and the total for a reader of rates', async () => {
     const text = words(await sheet(rated(plain())));

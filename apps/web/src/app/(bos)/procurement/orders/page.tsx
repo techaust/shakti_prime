@@ -141,7 +141,7 @@ export default async function PurchaseOrdersPage({
         ? {
             primary: (
               <Button asChild>
-                <Link href={buyingAddress(`${PATH}/new`, { company }) as Route}>
+                <Link href={buyingAddress(`${PATH}/new`, { company })}>
                   <AddIcon aria-hidden />
                   {t('newOrder')}
                 </Link>
@@ -209,7 +209,7 @@ export default async function PurchaseOrdersPage({
           tab={tab}
           q={q}
           narrowed={ask.only !== undefined || hubId !== undefined || vendorId !== undefined}
-          all={buyingAddress(PATH, { company, view: tab }) as Route}
+          all={buyingAddress(PATH, { company, view: tab })}
           elsewhere={
             q === undefined
               ? []

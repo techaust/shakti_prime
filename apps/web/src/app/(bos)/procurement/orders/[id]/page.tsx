@@ -1,7 +1,7 @@
 import { hasGrant } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { ChangeIcon } from '@shakti/ui/icons';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -168,7 +168,7 @@ export default async function PurchaseOrderPage({
             ? t('order.number', { number: order.poNo })
             : t('order.numberIn', { number: order.poNo, company })
         }
-        back={{ href: buyingAddress(LIST, tab) as Route, label: t('work.title') }}
+        back={{ href: buyingAddress(LIST, tab), label: t('work.title') }}
         {...(changes
           ? {
               secondary: (

@@ -111,8 +111,7 @@ export function changedLines(before: readonly DraftLine[], now: readonly DraftLi
   const changed = now.filter((line) => {
     const old = was.get(line.itemId);
     return (
-      old === undefined ||
-      line.qty !== old.qty ||
+      line.qty !== old?.qty ||
       (line.typedRate !== undefined && line.typedRate !== (old.savedRate ?? ''))
     );
   }).length;

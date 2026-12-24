@@ -195,7 +195,7 @@ async function Nothing({
       }
       action={
         <Button asChild variant="secondary">
-          <Link href={other?.href ?? (all as Route)}>
+          <Link href={other?.href ?? all}>
             {other === undefined ? t('empty.showAll') : t('empty.openTab')}
           </Link>
         </Button>

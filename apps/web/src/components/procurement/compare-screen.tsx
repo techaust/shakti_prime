@@ -142,7 +142,7 @@ export function CompareScreen({
                 <>
                   {row.itemName}
                   <span className="text-text-muted block text-xs font-normal">
-                    {row.sku}, {t('perUnit', { unit: p(`perUnit.${row.unit}`) })}
+                    {`${row.sku}, ${t('perUnit', { unit: p(`perUnit.${row.unit}`) })}`}
                   </span>
                 </>
               ),
@@ -199,7 +199,7 @@ export function CompareScreen({
                     <th scope="row" className="px-3 py-2 font-medium">
                       {row.itemName}
                       <span className="text-text-muted block font-normal">
-                        {row.sku}, {t('perUnit', { unit: p(`perUnit.${row.unit}`) })}
+                        {`${row.sku}, ${t('perUnit', { unit: p(`perUnit.${row.unit}`) })}`}
                       </span>
                     </th>
                     {result.vendors.map((v) => {

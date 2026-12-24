@@ -347,7 +347,7 @@ async function WhoToCall({
  * only when the order arrived with them, which `getPurchaseOrder` does only for a holder of
  * `procurement.rate.read`; for anyone else nothing says that there is more.
  */
-export async function OrderSheet({
+export function OrderSheet({
   order,
   arrivals,
   children,

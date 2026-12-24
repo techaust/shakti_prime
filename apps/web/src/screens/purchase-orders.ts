@@ -18,7 +18,7 @@ export const PURCHASES_PATH = '/procurement/orders' as Route;
 /** An order's page; `edit` and `receive` are pages under it, `send` its question already open. */
 export function purchaseHref(id: string, to?: 'edit' | 'receive' | 'send'): Route {
   const page = `/procurement/orders/${id}`;
-  return (to === undefined ? page : to === 'send' ? `${page}?ask=send` : `${page}/${to}`) as Route;
+  return to === undefined ? page : to === 'send' ? `${page}?ask=send` : `${page}/${to}`;
 }
 
 /** Whether the order arrived with its rates (a holder of `procurement.rate.read`). */

@@ -55,7 +55,7 @@ export async function standingOf(
     case 'reorder':
     case 'approval': {
       const drafted = row.waitsFor === 'reorder';
-      if (worth !== undefined && worth.totals === null) {
+      if (worth?.totals === null) {
         return {
           tone: 'warning',
           badge: t('ratesMissing'),
