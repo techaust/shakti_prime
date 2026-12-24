@@ -545,6 +545,15 @@ describe('the views of /projects', () => {
         expect(opened.lanes).toEqual(all.lanes);
         expect(opened.counts.going).toBe(opened.rows.length + opened.held.length);
       }
+      // By step names the first of each lane, as its list has them, and counts the rest.
+      const steps = await board(who(), { view: 'steps' });
+      expect(steps.lanes).toEqual(all.lanes);
+      for (const lane of all.lanes) {
+        const inLane = (r: ProjectBoardRowDto) => r.flow === lane.flow && r.step.key === lane.key;
+        expect(idsOf(steps.rows.filter(inLane)), lane.key ?? 'no step').toEqual(
+          idsOf(all.rows.filter(inLane).slice(0, 3)),
+        );
+      }
       expect(all.lanes.find((l) => l.key === null)).toMatchObject({ flow: 'surya_ghar', count: 1 });
       expect(all.lanes.every((l) => l.flow === 'standard' || l.late === 0)).toBe(true);
       const contracts = await asPrincipal(who(), (ctx) => listContracts(ctx, { limit: 100 }));

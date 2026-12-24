@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { moreOf } from './support/projects';
 import { scheduleOf, visitAt } from './support/schedule';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
@@ -40,6 +41,13 @@ async function earlyInTheMinute(page: Page): Promise<void> {
   const into = Date.now() % MINUTE_MS;
   if (into > MINUTE_MS / 2) await page.waitForTimeout(MINUTE_MS - into);
 }
+
+/** The next visit, beside the project's tabs. */
+const nextVisit = (page: Page) => page.getByRole('region', { name: 'Next visit' });
+
+/** Book a visit: in the band while the step waits for one, else in the header. */
+const bookLink = (page: Page) =>
+  page.getByRole('main').getByRole('link', { name: 'Book a visit' }).filter({ visible: true });
 
 /** Fills the booking's page for a time of one's own, and books it in the one press. */
 async function bookAt(
@@ -73,7 +81,7 @@ test.describe('as the Project Manager', () => {
     const crew = PROJECT_VISIT_JOURNEY.crews[project];
     const { customer } = PROJECT_VISIT_JOURNEY;
     const projectPage = `/projects/${String(company)}/${projectId}`;
-    const beside = page.getByRole('complementary', { name: 'Visit, customer and people' });
+    const visitCard = nextVisit(page);
 
     // It waits for its survey, a stage of its subsidy. The three journeys' customers have one name.
     await page.goto(scheduleOf(company, indiaNow().iso));
@@ -98,7 +106,7 @@ test.describe('as the Project Manager', () => {
     await expect(page.getByText(crew, { exact: false }).first()).toBeVisible();
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByRole('button', { name: 'Record it as done' }))).click();
-    const finish = page.getByRole('dialog', { name: /^Is the visit to .* done\?$/ });
+    const finish = page.getByRole('alertdialog', { name: /^Is the visit to .* done\?$/ });
     await finish.getByLabel('What was done').fill('Roof measured, two shadows noted');
     await finish.getByRole('button', { name: 'Record as done' }).click();
     await expect(page.getByText('The visit is recorded as done.')).toBeVisible();
@@ -112,25 +120,24 @@ test.describe('as the Project Manager', () => {
     );
     await expect(waits).toHaveCount(0);
     await page.goto(projectPage);
-    await expect(beside.getByText('No visit is booked.')).toBeVisible();
+    await expect(visitCard.getByText('No visit is booked.')).toBeVisible();
     await expect(
-      beside.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
+      visitCard.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
     await expectNoAxeViolations(page);
     // Tomorrow, with the same crew.
     const tomorrow = indiaNow(1);
-    await (await hydrated(page.getByRole('link', { name: 'Book a visit' }))).click();
+    await (await hydrated(bookLink(page))).click();
     await bookAt(page, crew, tomorrow.day, '20:00');
     await page.goto(scheduleOf(company, tomorrow.iso));
     const booked = visitAt(page, customer, '20:00', '21:00');
     await expect(booked).toHaveCount(1);
     await page.goto(projectPage);
-    await expect(beside.getByText(`${tomorrow.day}, 20:00`)).toBeVisible();
+    await expect(visitCard.getByText(`${tomorrow.day}, 20:00`)).toBeVisible();
 
     // The project is cancelled. Its question names the visit still to come and who is told.
-    await (await hydrated(page.getByRole('button', { name: /^More for / }))).click();
-    await page.getByRole('menuitem', { name: 'Cancel the project' }).click();
-    const cancel = page.getByRole('dialog', { name: /^Cancel the project of / });
+    await (await moreOf(page)).getByRole('menuitem', { name: 'Cancel the project' }).click();
+    const cancel = page.getByRole('alertdialog', { name: /^Cancel the project of / });
     await expect(cancel).toContainText(
       'The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.',
     );
@@ -138,7 +145,7 @@ test.describe('as the Project Manager', () => {
     // One more is booked meanwhile, so the answer is refused and the question says what is so.
     const other = await page.context().newPage();
     await other.goto(projectPage);
-    await (await hydrated(other.getByRole('link', { name: 'Book a visit' }))).click();
+    await (await hydrated(bookLink(other))).click();
     await bookAt(other, crew, PROJECT_VISIT_JOURNEY.againDay[project], '11:00');
     await other.close();
     await cancel.getByLabel('Why is it cancelled?').fill('The customer moved away');
@@ -156,8 +163,9 @@ test.describe('as the Project Manager', () => {
     await expect(page.getByText('Project cancelled.')).toBeVisible();
 
     // Nothing is left on its page, nor on the day.
-    await expect(page.getByRole('link', { name: 'Book a visit' })).toHaveCount(0);
-    await expect(page.getByText('This project has ended, but')).toHaveCount(0);
+    await expect(page.getByText('This project was cancelled')).toBeVisible();
+    await expect(nextVisit(page)).toHaveCount(0);
+    await expect(bookLink(page)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.goto(scheduleOf(company, tomorrow.iso));
     await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
@@ -192,11 +200,11 @@ test.describe('as the Project Manager', () => {
     const projectNo = SCHEDULE_JOURNEY.booked[project];
     const name = `${SCHEDULE_JOURNEY.customer}, ${SCHEDULE_JOURNEY.village}`;
     await page.goto(`/projects/${String(company)}/${SCHEDULE_JOURNEY.bookedIds[project]}`);
-    const beside = page.getByRole('complementary', { name: 'Visit, customer and people' });
-    await expect(beside.getByText(`${SCHEDULE_JOURNEY.typedDay[project]}, 10:00`)).toBeVisible();
-    await expect(beside.getByText('Ravi Meena', { exact: false }).first()).toBeVisible();
+    const visitCard = nextVisit(page);
+    await expect(visitCard.getByText(`${SCHEDULE_JOURNEY.typedDay[project]}, 10:00`)).toBeVisible();
+    await expect(visitCard.getByText('Ravi Meena', { exact: false }).first()).toBeVisible();
     await expectNoAxeViolations(page);
-    await (await hydrated(beside.getByRole('link', { name: 'See the schedule' }))).click();
+    await (await hydrated(visitCard.getByRole('link', { name: 'See the schedule' }))).click();
     await expect(
       page.getByRole('heading', { name: SCHEDULE_JOURNEY.dayInWords[project] }),
     ).toBeVisible();

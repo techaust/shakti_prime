@@ -7,6 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject } from './support/projects';
 import { scheduleOf, visitAt } from './support/schedule';
 import { FIELD_NOTICES_JOURNEY, storageStatePath } from './support/users';
 
@@ -32,7 +33,7 @@ test.describe('a visit confirmed for a Field Engineer', () => {
     await (await hydrated(visitAt(page, customer, '09:00', '10:00'))).click();
     await (await hydrated(page.getByRole('button', { name: 'Confirm the visit' }))).click();
     await page
-      .getByRole('dialog', { name: /^Confirm the visit to / })
+      .getByRole('alertdialog', { name: /^Confirm the visit to / })
       .getByRole('button', { name: 'Confirm it' })
       .click();
     await expect(page.getByText('The visit is confirmed.')).toBeVisible();
@@ -64,7 +65,7 @@ test.describe('a visit confirmed for a Field Engineer', () => {
 
     await notice.getByRole('link', { name: 'A visit was booked for you' }).click();
     await expect(engineer).toHaveURL(new RegExp(`/projects/1/${projectId}`));
-    await expect(engineer.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+    await onProject(engineer, FIELD_NOTICES_JOURNEY.customer, projectNo);
     await context.close();
   });
 });

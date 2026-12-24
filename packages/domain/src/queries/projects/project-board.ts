@@ -7,6 +7,7 @@ import {
   hasGrant,
   ListContractsInput,
   PROJECT_HELD_FIRST,
+  PROJECT_LANE_FIRST,
   ProjectBoardDto,
   ProjectBoardInput,
   ProjectBoardPeopleDto,
@@ -226,6 +227,17 @@ function lanesOf(rows: readonly Waited[]): ProjectLaneDto[] {
   return [...rooftop, ...standard];
 }
 
+/** The projects each lane names, the latest first, as its list would have them. */
+function firstOfLanes(rows: readonly Waited[]): Waited[] {
+  const named = new Map<string, number>();
+  return pageOf(rows, undefined, rows.length).page.filter(({ row }) => {
+    const lane = `${row.flow}.${row.place.key ?? ''}`;
+    const before = named.get(lane) ?? 0;
+    named.set(lane, before + 1);
+    return before < PROJECT_LANE_FIRST;
+  });
+}
+
 const ENDED = sql`p.state in ('completed', 'cancelled')`;
 
 /** How many projects of the scope ended, for the tab. Unexecuted, so its plan can be read. */
@@ -263,7 +275,7 @@ export async function readProjectBoard(
   const none = { page: [] as Waited[], next: null };
   const main =
     input.view === 'steps'
-      ? none
+      ? { page: readsCompany(ctx) ? firstOfLanes(active) : [], next: null }
       : pageOf(
           input.view === 'attention' ? attention : input.view === 'held' ? held : going,
           input.cursor,

@@ -11350,7 +11350,10 @@
       "others": "Pumps and other projects",
       "count": "{count, plural, =0 {No projects} one {# project} other {# projects}}",
       "late": "{count, plural, one {# late} other {# late}}",
-      "none": "No projects here now."
+      "none": "No projects here now.",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "daysLate": "{count, plural, one {# day, late} other {# days, late}}",
+      "more": "{count, plural, one {# more at {step}} other {# more at {step}}}"
     },
     "finishedView": {
       "completed": "Completed",
@@ -11755,8 +11758,8 @@
       }
     },
     "send": {
-      "title": "Send the papers to the electricity company",
-      "titlePortal": "Send the papers to the subsidy portal",
+      "title": "Send to the electricity company",
+      "titlePortal": "Enter on the subsidy portal",
       "tab": "Send for approval, {name}",
       "subtitle": "{gate} for {name}",
       "cameBack": "They came back last time: {reason}",
@@ -11799,7 +11802,7 @@
       "manager": "Project manager",
       "nobody": "Nobody yet",
       "find": "Find a person",
-      "findHelper": "By name. Engineers stand first.",
+      "findHelper": "By name, for anyone who is not in the list below.",
       "on": "Who works on it",
       "someone": "Someone",
       "about": "{role}, on {count, plural, =0 {no other project} one {# project} other {# projects}}.",
@@ -13103,7 +13106,8 @@
         "loss": "Loss so far",
         "noShare": "Measured once there is revenue",
         "profitShare": "{share} of the revenue",
-        "lossShare": "{share} of the revenue lost"
+        "lossShare": "{share} of the revenue lost",
+        "largest": "The largest is {kind}, {amount}."
       }
     }
   },

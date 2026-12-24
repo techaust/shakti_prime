@@ -160,7 +160,9 @@ export function PapersTab({
           <p className="text-text-muted">{t(papers.stepKey === null ? 'nowEnded' : 'nowNone')}</p>
         ) : (
           <div className="flex min-w-0 flex-col items-start gap-3">
-            <TodoList label={t('now')}>{needed(papers.neededNow, false, true)}</TodoList>
+            <div className="w-full min-w-0">
+              <TodoList label={t('now')}>{needed(papers.neededNow, false, true)}</TodoList>
+            </div>
             {papers.askedAt === null ? null : (
               <p className="text-text-muted" data-dynamic>
                 {[
@@ -208,9 +210,11 @@ export function PapersTab({
               const list = papers.neededLater.filter((need) => need.stepKey === stepKey);
               return (
                 <div key={stepKey} className="flex w-full min-w-0 flex-col items-start gap-2">
-                  <TodoList label={place(stepKey) ?? t('later')}>
-                    {needed(list, true, false)}
-                  </TodoList>
+                  <div className="w-full min-w-0">
+                    <TodoList label={place(stepKey) ?? t('later')}>
+                      {needed(list, true, false)}
+                    </TodoList>
+                  </div>
                   {canAsk
                     ? ask(
                         stepKey,

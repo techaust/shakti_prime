@@ -14,11 +14,11 @@ export function ReadFailed({ failure }: { failure: CommandFailure | undefined })
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const key = failure?.error ?? 'internal';
-  const sentence = useErrorWords(key);
+  const sentence = useErrorWords(key)(key, { reference: failure?.reference });
   return (
     <FailedState
       title={t('title')}
-      detail={sentence(key, { reference: failure?.reference, fact: true }) ?? null}
+      detail={failure?.sentence ?? sentence ?? ''}
       {...(failure?.reference === undefined
         ? {}
         : { reference: app('reference', { reference: failure.reference }) })}

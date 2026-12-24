@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject, tabsOf } from './support/projects';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
 import {
@@ -105,23 +106,34 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
   test.use(signedInAs('projectManager'));
 
   test('asks the customer on WhatsApp for a step’s papers, once a day', async ({ page }) => {
-    const { customer, projectId } = journey();
-    await page.goto(`/projects/1/${projectId}?tab=papers`);
-    await expect(page.getByRole('heading', { name: customer, level: 1 })).toBeVisible();
+    const { projectNo, customer } = journey();
+    await page.goto(`/projects?view=going&q=${encodeURIComponent(projectNo)}`);
+    await page
+      .getByRole('link', { name: new RegExp(`^${customer}`) })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await onProject(page, customer, projectNo);
+    await (await hydrated(tabsOf(page).getByRole('link', { name: /^Papers/ }))).click();
     const now = page.getByRole('region', { name: 'Needed now' });
-    await expect(now.getByRole('listitem').first()).toBeVisible();
+    await expect(now.getByText('The customer gives it.').first()).toBeVisible();
+    // Papers that came in wait to be checked, and the way to them stands here.
+    await expect(page.getByText('3 papers of this project wait to be checked')).toBeVisible();
+    await expect(page.getByText('No paper is filed yet.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-documents', { element: page.getByRole('main') });
+    await snap(page, 'project-papers');
 
-    const ask = now.getByRole('button', { name: /^Ask on WhatsApp for / });
+    const ask = now.getByRole('button', { name: /^Ask on WhatsApp/ });
     await (await hydrated(ask)).click();
-    const question = page.getByRole('dialog', { name: `Ask ${customer} for papers?` });
-    await expect(question).toContainText('gets one WhatsApp message now');
+    const question = page.getByRole('alertdialog', { name: `Ask ${customer} for papers?` });
+    await expect(question).toContainText('You can ask again tomorrow.');
+    await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Ask on WhatsApp' }).click();
     await expect(page.getByText('The message is on its way.')).toBeVisible();
-    // Once a day for the step: the button is gone until tomorrow, and the page says so.
-    await expect(now.getByText(/^Asked on .*You can ask again tomorrow\.$/)).toBeVisible();
+    // Once a day: the button is gone, and the page says since when and what comes next.
+    await expect(now.getByText(/^Asked on /)).toContainText('You can ask again tomorrow.');
     await expect(ask).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('checks three papers one after another: files two and rejects one', async ({ page }) => {
@@ -168,7 +180,7 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
       page.getByText('2 papers to check, with this one.', { exact: false }),
     ).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Reject' }))).click();
-    const reject = page.getByRole('dialog', { name: 'Reject this paper?' });
+    const reject = page.getByRole('alertdialog', { name: 'Reject this paper?' });
     await expect(reject).toContainText('the customer is not told');
     await reject.getByRole('button', { name: 'Reject the paper' }).click();
     await expect(reject.getByText('Write why it is rejected.')).toBeVisible();

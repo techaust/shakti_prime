@@ -15,8 +15,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
-import { submitQc } from '../../actions/project-qc';
 import { useSayError } from '../../i18n/use-error-words';
+import { submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { numberAnswer, withoutProblem } from '../../screens/project-qc';
 import type { UploadLimitView } from '../companies/branding-dialog';

@@ -101,7 +101,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-visit-clash', { element: page.getByRole('main') });
     await (await hydrated(page.getByRole('button', { name: /^Move it to / }))).click();
-    const question = page.getByRole('dialog', { name: /^Move to / });
+    const question = page.getByRole('alertdialog', { name: /^Move to / });
     await expect(question).toContainText(ENGINEER);
     await expect(question).toContainText('is not confirmed yet, so nobody is told');
     await expectNoAxeViolations(page);
@@ -111,7 +111,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
 
     // Confirming says who is told.
     await page.getByRole('button', { name: 'Confirm the visit' }).click();
-    const confirm = page.getByRole('dialog', { name: `Confirm the visit to ${VISIT}?` });
+    const confirm = page.getByRole('alertdialog', { name: `Confirm the visit to ${VISIT}?` });
     await expect(confirm).toContainText(
       'The customer is told on WhatsApp, if they may be messaged',
     );
@@ -155,7 +155,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
 
     // By the mouse: a drop asks first, and moves nothing until it is answered.
     await dragTo(page, visit, ENGINEER, '13:00');
-    const drop = page.getByRole('dialog', {
+    const drop = page.getByRole('alertdialog', {
       name: `Move to ${inWords}, 13:00 with ${ENGINEER}?`,
     });
     await expect(drop).toContainText('is booked, so the change is told');
@@ -207,7 +207,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await (await hydrated(mine)).click();
     await (await hydrated(page.getByRole('button', { name: `More for ${crew}` }))).click();
     await page.getByRole('menuitem', { name: 'Archive the crew' }).click();
-    const question = page.getByRole('dialog', { name: `Archive ${crew}?` });
+    const question = page.getByRole('alertdialog', { name: `Archive ${crew}?` });
     await expect(question).toContainText('No new visit can be booked for it.');
     await question.getByRole('button', { name: 'Archive the crew' }).click();
     await expect(page.getByText('The crew is archived.')).toBeVisible();
@@ -254,7 +254,9 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(recorded).toContainText('Training');
     const remove = recorded.getByRole('button', { name: `Remove the time away of ${ENGINEER}` });
     await (await hydrated(remove)).click();
-    const question = page.getByRole('dialog', { name: `Remove the time away of ${ENGINEER}?` });
+    const question = page.getByRole('alertdialog', {
+      name: `Remove the time away of ${ENGINEER}?`,
+    });
     await expect(question).toContainText(`Training, ${awayDay}.`);
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Go back' }).click();

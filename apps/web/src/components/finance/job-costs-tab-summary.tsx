@@ -34,6 +34,11 @@ export async function JobCostsTabSummary({
   if (!sheet.ok) return <ReadFailed failure={firstFailure(sheet)} />;
   const { rollup, projects } = sheet.data;
   const kinds = JOB_COST_TYPES.filter((type) => !isNothing(rollup.costs[type]));
+  const [first, ...others] = kinds;
+  const largest = others.reduce(
+    (most, type) => (Number(rollup.costs[type]) > Number(rollup.costs[most ?? type]) ? type : most),
+    first,
+  );
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {projects.length > 1 ? (
@@ -47,8 +52,15 @@ export async function JobCostsTabSummary({
         link={<Link href={jobCostHref(entityId, orderId)}>{t('costsTab.open')}</Link>}
       >
         <BarChart
-          caption={t('costsTab.byKind')}
-          summary={t('costsTab.byKindSummary', { amount: formatRupees(rollup.totalCost) })}
+          caption={t('costsTab.byKindSummary', { amount: formatRupees(rollup.totalCost) })}
+          summary={
+            largest === undefined
+              ? null
+              : t('costsTab.largest', {
+                  kind: t(`types.${largest}`),
+                  amount: formatRupees(rollup.costs[largest]),
+                })
+          }
           nameLabel={t('costsTab.kind')}
           valueLabel={t('costsTab.amount')}
           emptyText={t('costsTab.noCost')}

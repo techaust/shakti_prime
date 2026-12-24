@@ -351,7 +351,9 @@ function PortalFacts({
           text(
             'load',
             t('sanctionedLoadKw'),
-            flow.sanctionedLoadKw === null ? null : words('kw', { load: flow.sanctionedLoadKw }),
+            flow.sanctionedLoadKw === null
+              ? null
+              : words('kw', { load: String(Number(flow.sanctionedLoadKw)) }),
           ),
           text('increase', words('loadIncrease'), t(flow.loadEnhancementRequired ? 'yes' : 'no')),
           ...day('registeredOn'),

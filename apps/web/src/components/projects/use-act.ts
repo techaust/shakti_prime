@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { useErrorWords } from '../../i18n/use-error-words';
+import { answerLost } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
 /**
@@ -34,7 +35,7 @@ export function useAct<T, I = unknown>(
 
   function words(): string | undefined {
     if (failure === undefined) return undefined;
-    if (failure.error === 'internal' && failure.reference === undefined) {
+    if (answerLost(failure)) {
       return lost(offline ? 'noSignal' : 'noAnswer');
     }
     const said = sentence(failure.error, { reference: failure.reference });

@@ -50,7 +50,7 @@ export function DetailsForm({
       portalApplicationNo: flow.portalApplicationNo ?? '',
       consumerNo: flow.consumerNo ?? '',
       discom: flow.discom ?? '',
-      sanctionedLoadKw: flow.sanctionedLoadKw ?? '',
+      sanctionedLoadKw: flow.sanctionedLoadKw === null ? '' : String(Number(flow.sanctionedLoadKw)),
       loadEnhancementRequired: flow.loadEnhancementRequired,
       registeredOn: flow.registeredOn ?? '',
       feasibilityApprovedOn: flow.feasibilityApprovedOn ?? '',

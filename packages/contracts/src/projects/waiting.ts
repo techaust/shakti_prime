@@ -190,6 +190,9 @@ export type ProjectBoardInput = z.input<typeof ProjectBoardInput>;
 /** The most lines the section on hold shows beside Going on. */
 export const PROJECT_HELD_FIRST = 20;
 
+/** The projects each lane of By step names, the latest first; its count tells of the rest. */
+export const PROJECT_LANE_FIRST = 3;
+
 /**
  * A lane of By step: how many projects stand at a step, and how many of them are late. A rooftop's
  * ten stages are all there; the steps of the others come from the projects going on. `key` null is
@@ -222,6 +225,7 @@ export type ProjectBoardCountsDto = z.infer<typeof ProjectBoardCountsDto>;
 
 export const ProjectBoardDto = z
   .object({
+    /** The page of the view; for By step the first of each lane (`PROJECT_LANE_FIRST`). */
     rows: z.array(ProjectBoardRowDto),
     nextCursor: z.string().nullable(),
     /** The first of those on hold, on the first page of Going on. */

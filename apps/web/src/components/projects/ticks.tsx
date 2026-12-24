@@ -6,9 +6,9 @@ import type { ReactNode } from 'react';
 export type TickState = 'done' | 'waits' | 'needs';
 
 const LOOK = {
-  done: { icon: DoneIcon, tone: 'text-success' },
-  waits: { icon: WaitsIcon, tone: 'text-text-muted' },
-  needs: { icon: NeedsYouIcon, tone: 'text-warning' },
+  done: { icon: DoneIcon, tone: 'bg-success-soft text-success' },
+  waits: { icon: WaitsIcon, tone: 'bg-surface-2 text-text-muted' },
+  needs: { icon: NeedsYouIcon, tone: 'bg-warning-soft text-warning' },
 } as const satisfies Record<TickState, { icon: unknown; tone: string }>;
 
 export interface Tick {
@@ -26,17 +26,19 @@ export interface Tick {
 export function Ticks({ label, ticks }: { label: string; ticks: readonly Tick[] }) {
   const t = useTranslations('projects.ticks');
   return (
-    <ul aria-label={label} className="flex min-w-0 flex-col gap-4">
+    <ul aria-label={label} className="flex min-w-0 flex-col self-stretch">
       {ticks.map(({ id, state, title, detail, action }) => {
         const { icon: Icon, tone } = LOOK[state];
         return (
-          <li key={id} className="flex min-w-0 gap-2.5">
-            <span className={`flex h-lh shrink-0 items-center ${tone}`}>
+          <li key={id} className="border-border flex min-w-0 gap-3 border-b py-3">
+            <span
+              className={`flex size-6 shrink-0 items-center justify-center rounded-full ${tone}`}
+            >
               <Icon aria-hidden className={ICON_SIZE.inline} />
               <span className="sr-only">{t(state)}: </span>
             </span>
-            <span className="flex min-w-0 flex-1 flex-wrap items-start gap-x-4 gap-y-2">
-              <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5 break-words">
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="flex min-w-0 flex-1 basis-44 flex-col gap-0.5 break-words">
                 <span className="font-medium">{title}</span>
                 {detail === undefined || detail === null ? null : (
                   <span className="text-text-muted">{detail}</span>

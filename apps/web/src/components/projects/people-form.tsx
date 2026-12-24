@@ -16,12 +16,15 @@ import { useProjectForm } from './use-project-form';
 
 type Person = ProjectStaffDto['people'][number];
 
+/** Who works at the site: the list is of them until the search names somebody else. */
+const ENGINEER = 'field_engineer';
+
 /** How long the search waits after the last letter. */
 const SEARCH_MS = 300;
 
 /**
  * People on the project (docs/runs/phase7/vs-projects.md, point 15): its manager, and who works
- * on it, engineers first, each with their role, how many projects they are on now, and whether
+ * on it: the engineers and whoever is on it already, each with their role, how many projects they are on now, and whether
  * they are away on the day of the next visit. The search finds anyone of the company.
  */
 export function PeopleForm({
@@ -115,7 +118,18 @@ export function PeopleForm({
     ]
       .filter((words) => words !== undefined)
       .join(' ');
-  const listed = new Set(list.people.map((person) => person.id));
+  const searching = search.trim() !== '';
+  const engineers = list.people.some((person) => person.roleKey === ENGINEER);
+  const shown =
+    searching || !engineers
+      ? list.people
+      : list.people.filter(
+          (person) =>
+            person.roleKey === ENGINEER ||
+            on.has(person.id) ||
+            project.assigneeIds.includes(person.id),
+        );
+  const listed = new Set(shown.map((person) => person.id));
   const elsewhere = [...on].filter((id) => !listed.has(id));
   return (
     <FormPage
@@ -185,20 +199,21 @@ export function PeopleForm({
               }}
             />
           ))}
-          {list.people.map((person) => (
-            <CheckField
-              key={person.id}
-              label={person.name}
-              detail={about(person)}
-              checked={on.has(person.id)}
-              onChange={(event) => {
-                toggle(person.id, event.target.checked);
-              }}
-            />
+          {shown.map((person) => (
+            <div key={person.id} className="border-border border-b py-1.5">
+              <CheckField
+                label={person.name}
+                detail={about(person)}
+                checked={on.has(person.id)}
+                onChange={(event) => {
+                  toggle(person.id, event.target.checked);
+                }}
+              />
+            </div>
           ))}
         </fieldset>
         <p role="status" className="text-text-muted">
-          {list.people.length === 0 ? t('none') : list.more ? t('more') : null}
+          {shown.length === 0 ? t('none') : searching && list.more ? t('more') : null}
         </p>
         <ActFailure failure={save.failure} />
       </form>

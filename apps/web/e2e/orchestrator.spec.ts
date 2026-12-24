@@ -68,7 +68,7 @@ test.describe('as the Project Manager', () => {
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByRole('button', { name: 'Confirm the visit' }))).click();
     await page
-      .getByRole('dialog', { name: /^Confirm the visit to / })
+      .getByRole('alertdialog', { name: /^Confirm the visit to / })
       .getByRole('button', { name: 'Confirm it' })
       .click();
     await expect(page.getByText('The visit is confirmed.')).toBeVisible();
