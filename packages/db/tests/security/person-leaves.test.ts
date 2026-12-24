@@ -67,20 +67,24 @@ const ASKED = {
     holder: () => principalFor('executive', [E]),
   },
   left_sign_ins: {
-    sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date)`,
+    sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date, null)`,
     holder: () => principalFor('executive', [E]),
   },
-  employee_can_sign_in: {
-    sql: () => sql`select app.employee_can_sign_in(${gone.employeeId}::uuid)`,
+  employee_sign_in: {
+    sql: () => sql`select * from app.employee_sign_in(${gone.employeeId}::uuid)`,
     holder: () => principalFor('hr_admin', [E]),
   },
   notice_left_sign_ins: {
     sql: () =>
-      sql`select * from app.notice_left_sign_ins(${E}::smallint, '2026-01-01'::date, null, 1)`,
+      sql`select * from app.notice_left_sign_ins(${E}::smallint, '2026-01-01'::date, null, null, 1)`,
     holder: () => workers(),
   },
-  notice_unlinked_sign_in: {
-    sql: () => sql`select * from app.notice_unlinked_sign_in(${E}::smallint, ${gone.id}::uuid)`,
+  closed_sign_ins: {
+    sql: () => sql`select * from app.closed_sign_ins(now() - interval '1 day')`,
+    holder: () => principalFor('hr_admin', [E]),
+  },
+  notice_closed_sign_ins: {
+    sql: () => sql`select * from app.notice_closed_sign_ins(${E}::smallint, now(), 1)`,
     holder: () => workers(),
   },
   close_left_sign_ins: {
@@ -105,8 +109,8 @@ describe('who may ask', () => {
       ].filter(
         (p) =>
           p.roleKey !== holder.roleKey &&
-          // HR's question is the Executive's too, who may mark a person as left.
-          !(name === 'employee_can_sign_in' && p.roleKey === 'executive'),
+          // Both are the Executive's too, who may mark a person as left and take them back.
+          !(['employee_sign_in', 'closed_sign_ins'].includes(name) && p.roleKey === 'executive'),
       );
       for (const who of others) {
         await expect(ask(who, asked.sql()), who.roleKey).rejects.toMatchObject(refused);
@@ -122,22 +126,23 @@ describe('who may ask', () => {
                array(select r from unnest(array['app_user', 'app_reader', 'readonly_reporter']) r
                       where has_function_privilege(r, p.oid, 'execute')) as roles
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
-         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'left_people', 'executive_in_use', 'notice_unlinked_sign_in', 'on_staff', 'widest_executive', 'entities_archive_guard', 'notice_person', 'attendance_away_days']})
+         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'left_people', 'executive_in_use', 'on_staff', 'widest_executive', 'entities_archive_guard', 'notice_person', 'attendance_away_days']})
          order by p.proname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
       attendance_away_days: ['app_user', 'app_reader'],
       close_left_sign_ins: ['app_user'],
-      employee_can_sign_in: ['app_user', 'app_reader'],
+      closed_sign_ins: ['app_user', 'app_reader'],
+      employee_sign_in: ['app_user', 'app_reader'],
       entities_archive_guard: [],
       executive_in_use: [],
       executive_reach: ['app_user'],
       left_people: [],
       left_sign_ins: ['app_user', 'app_reader'],
       left_staff: [],
+      notice_closed_sign_ins: ['app_user'],
       notice_left_sign_ins: ['app_user'],
       notice_person: ['app_user', 'app_reader'],
-      notice_unlinked_sign_in: ['app_user'],
       on_staff: [],
       person_left_on: ['app_user'],
       still_manages_people: ['app_user'],
@@ -149,12 +154,16 @@ describe('who may ask', () => {
 
 describe('for which companies', () => {
   it('answers for the companies of the request alone', async () => {
-    const list = sql`select user_id from app.left_sign_ins('2026-01-01'::date) where user_id = ${gone.id}`;
+    const list = sql`select user_id from app.left_sign_ins('2026-01-01'::date, null) where user_id = ${gone.id}`;
     expect(await ask(principalFor('executive', [E]), list)).toHaveLength(1);
     expect(await ask(principalFor('executive', [OTHER]), list)).toEqual([]);
-    const question = sql`select app.employee_can_sign_in(${gone.employeeId}::uuid) as yes`;
-    expect(await ask(principalFor('hr_admin', [E]), question)).toEqual([{ yes: true }]);
-    expect(await ask(principalFor('hr_admin', [OTHER]), question)).toEqual([{ yes: false }]);
+    const question = sql`select linked, can_sign_in from app.employee_sign_in(${gone.employeeId}::uuid)`;
+    expect(await ask(principalFor('hr_admin', [E]), question)).toEqual([
+      { linked: true, can_sign_in: true },
+    ]);
+    expect(await ask(principalFor('hr_admin', [OTHER]), question)).toEqual([
+      { linked: false, can_sign_in: false },
+    ]);
     const elsewhere = principalFor('executive', [OTHER]);
     await expect(ask(elsewhere, ASKED.user_has_password.sql())).rejects.toMatchObject(refused);
     await expect(ask(elsewhere, ASKED.person_left_on.sql())).rejects.toMatchObject(refused);
@@ -163,24 +172,23 @@ describe('for which companies', () => {
     }
   });
 
-  it('says of the person a notice is about whether they can still sign in, to whoever manages people there alone', async () => {
-    const about = (kind: string, id: string) =>
-      sql`select user_id, left_on::text, can_sign_in from app.notice_person(${kind}, ${id}::uuid)`;
+  it('says of the person a notice is about whether they can still sign in, to whoever manages people or the staff list there alone', async () => {
+    const about = (employeeId: string, userId: string) =>
+      sql`select user_id, left_on::text, can_sign_in
+            from app.notice_person(${employeeId}::uuid, ${userId}::uuid)`;
     const answer = [{ user_id: gone.id, left_on: '2025-03-31', can_sign_in: true }];
-    expect(await ask(principalFor('executive', [E]), about('employee', gone.employeeId))).toEqual(
-      answer,
-    );
-    expect(await ask(principalFor('executive', [E]), about('user', gone.id))).toEqual([
-      { ...answer[0], left_on: null },
-    ]);
+    for (const who of [principalFor('executive', [E]), principalFor('hr_admin', [E])]) {
+      expect(await ask(who, about(gone.employeeId, gone.id)), who.roleKey).toEqual(answer);
+      // A sign-in the record never named is not answered for.
+      expect(await ask(who, about(gone.employeeId, who.id)), who.roleKey).toEqual([]);
+    }
     for (const who of [
       principalFor('executive', [OTHER]),
-      principalFor('hr_admin', [E]),
+      principalFor('hr_admin', [OTHER]),
       principalFor('general_manager', [E]),
       workers(),
     ]) {
-      expect(await ask(who, about('employee', gone.employeeId)), who.roleKey).toEqual([]);
-      expect(await ask(who, about('user', gone.id)), who.roleKey).toEqual([]);
+      expect(await ask(who, about(gone.employeeId, gone.id)), who.roleKey).toEqual([]);
     }
   });
 

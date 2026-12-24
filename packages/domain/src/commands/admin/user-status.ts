@@ -57,7 +57,7 @@ export const suspendUser = defineCommand({
   peopleOnly: true,
   input: SuspendUserInput,
   output: UserDto,
-  auditFields: ['status', 'revokedSessions', 'leftOn'],
+  auditFields: ['status', 'revokedSessions', 'left'],
   async handler(ctx, input) {
     if (input.userId === ctx.principal.id) {
       throw new DomainError('validation_failed', 'a user cannot suspend themselves', {
@@ -86,7 +86,8 @@ export const suspendUser = defineCommand({
       after: {
         status: closed,
         revokedSessions: revoked.length,
-        ...(lastDay === null ? {} : { leftOn: lastDay }),
+        // Every company reads this row, so the last day stays on HR's own (`hr.employee.deactivate`).
+        ...(lastDay === null ? {} : { left: true }),
       },
     });
     const dto = await loadUserDto(ctx.tx, input.userId);
@@ -127,7 +128,8 @@ async function leaveArchivedTeams(ctx: CommandContext, userId: string): Promise<
  * `admin.user.reactivate`: opens a closed sign-in, and gives back what it was: active for a person
  * who has set a password, invited for one who never did, who then uses their invitation or is sent
  * a fresh one (`admin.user.invite`). Read from the password itself (`app.user_has_password()`), so
- * an invitation used while the sign-in was closed counts. Anyone whose sign-in is open is answered
+ * an invitation used while the sign-in was closed counts. Whatever is still signed in ends first: a
+ * sign-in under way while the sign-in was being closed may have left a session behind. Anyone whose sign-in is open is answered
  * as is. A person still marked as left is among what waits for the Executives again.
  */
 export const reactivateUser = defineCommand({
@@ -137,7 +139,7 @@ export const reactivateUser = defineCommand({
   peopleOnly: true,
   input: ReactivateUserInput,
   output: UserDto,
-  auditFields: ['status', 'leftTeams'],
+  auditFields: ['status', 'leftTeams', 'revokedSessions'],
   async handler(ctx, input) {
     await lockExecutiveChanges(ctx);
     const before = await targetStatus(ctx, input.userId);
@@ -150,6 +152,7 @@ export const reactivateUser = defineCommand({
     )) as unknown as { set: boolean }[];
     const opened: UserStatus = password?.set === true ? 'active' : 'invited';
     const leftTeams = await leaveArchivedTeams(ctx, input.userId);
+    const revoked = await revokeUserSessions(ctx, input.userId, 'suspended');
     await ctx.tx
       .update(schema.users)
       .set({ status: opened, updatedBy: ctx.principal.id })
@@ -159,7 +162,11 @@ export const reactivateUser = defineCommand({
       aggregateId: input.userId,
       entityId: null,
       before: { status: before },
-      after: { status: opened, ...(leftTeams === 0 ? {} : { leftTeams }) },
+      after: {
+        status: opened,
+        ...(leftTeams === 0 ? {} : { leftTeams }),
+        ...(revoked.length === 0 ? {} : { revokedSessions: revoked.length }),
+      },
     });
     const dto = await loadUserDto(ctx.tx, input.userId);
     for (const r of dto.entityRoles) {

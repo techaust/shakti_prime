@@ -15,11 +15,16 @@ export type EmployeeSignInInput = z.input<typeof EmployeeSignInInput>;
 export const EmployeeSignInDto = z
   .object({
     /**
-     * Whether a sign-in is linked to the record. Without one the record says nothing of whether the
+     * Whether a sign-in is linked to the record. Without one the record does not say whether the
      * person has a sign-in, and nobody is told of it when they leave.
      */
     linked: z.boolean(),
     canSignIn: z.boolean(),
+    /**
+     * Whether an active Executive but the person themselves holds every company they work in, and so
+     * may close their sign-in. Without one nobody can, and nobody is told.
+     */
+    executiveToClose: z.boolean(),
   })
   .strict();
 export type EmployeeSignInDto = z.infer<typeof EmployeeSignInDto>;
@@ -64,6 +69,26 @@ export const LeftSignInsDto = z
   .object({ people: z.array(LeftSignInDto), more: z.boolean() })
   .strict();
 export type LeftSignInsDto = z.infer<typeof LeftSignInsDto>;
+
+/** For so many days after a night the people whose sign-ins the platform closed are named. */
+export const CLOSED_SIGN_INS_DAYS = 7;
+/**
+ * A person whose sign-in the platform closed in the night after they left, for the Executives and HR
+ * of the company, who may put them back on the staff list if they did not leave.
+ */
+export const ClosedSignInDto = z
+  .object({
+    entityId: EntityIdSchema,
+    employeeId: IdSchema,
+    userId: IdSchema,
+    name: z.string(),
+    leftOn: CalendarDateSchema,
+    closedAt: z.iso.datetime(),
+  })
+  .strict();
+export type ClosedSignInDto = z.infer<typeof ClosedSignInDto>;
+export const ClosedSignInsDto = z.object({ people: z.array(ClosedSignInDto) }).strict();
+export type ClosedSignInsDto = z.infer<typeof ClosedSignInsDto>;
 
 /** `hr.sign_in.close_left` (the platform, once a day): the people who left one company. */
 export const CloseLeftSignInsInput = z.object({ entityId: EntityIdSchema }).strict();

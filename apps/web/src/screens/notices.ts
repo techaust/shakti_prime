@@ -90,8 +90,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return notice.feedback?.href ?? '/home';
     // The person on Team members, where their sign-in is closed.
     case 'left_can_sign_in':
-    case 'unlinked_can_sign_in':
       return notice.person == null ? '/admin/users' : personHref(notice.person.userId);
+    // The staff record, where whoever keeps the staff list puts the person back.
+    case 'left_sign_in_closed':
+      return `/hr/people/${notice.subjectId}` as Route;
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

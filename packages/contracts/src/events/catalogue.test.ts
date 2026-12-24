@@ -156,7 +156,6 @@ describe('the event catalogue', () => {
         'hr.leave.changed',
         'hr.employee.sign_in_changed',
         // A person marked as left who can still sign in, told to the company's Executives.
-        'hr.employee.sign_in_unlinked',
         'hr.employee.left',
         'projects.visit_people.changed',
       ].sort(),

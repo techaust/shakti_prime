@@ -66,6 +66,10 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
       `/admin/users?person=${account}`,
     );
     expect(noticeHref({ ...left, person: null })).toBe('/admin/users');
+    // One whose sign-in was closed in the night: the staff record, where they are put back.
+    expect(noticeHref({ ...left, type: 'left_sign_in_closed', person: null })).toBe(
+      `/hr/people/${subject}`,
+    );
     // J1: a project kept for its cancelled order opens the project.
     expect(
       noticeHref({

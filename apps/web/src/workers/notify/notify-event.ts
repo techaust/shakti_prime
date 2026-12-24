@@ -167,9 +167,6 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
     // A person marked as left, told while they can still sign in.
     case 'hr.employee.left':
       return { ...base, event: 'hr.employee.left', employeeId: event.aggregateId };
-    // An open sign-in taken off a staff record.
-    case 'hr.employee.sign_in_unlinked':
-      return { ...base, event: 'hr.employee.sign_in_unlinked', userId: String(p.userId) };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,

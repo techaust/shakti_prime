@@ -62,6 +62,16 @@ try {
     const leftStaff = (body?.src ?? '')
       .replaceAll('p_entity', '1::smallint')
       .replaceAll('p_day', `'${DAY}'::date`);
+    const [people] = await m<{ src: string }[]>`
+      select prosrc as src from pg_proc where proname = 'left_people'`;
+    print(
+      "app.left_people(): one company's, asked by left_staff()",
+      await m.unsafe(
+        `explain (analyze, buffers) ${(people?.src ?? '')
+          .replaceAll('p_entity', '1::smallint')
+          .replaceAll('p_day', `'${DAY}'::date`)}`,
+      ),
+    );
     print(
       "app.left_staff(): one company's",
       await m.unsafe(`explain (analyze, buffers) ${leftStaff}`),
@@ -70,7 +80,10 @@ try {
   const rows = await withRequestContext(
     principalFor('executive'),
     {},
-    ({ tx }) => tx.execute(sql`explain (analyze, buffers) ${leftSignInsSql(DAY, 101)}`),
+    ({ tx }) =>
+      tx.execute(
+        sql`explain (analyze, buffers) ${leftSignInsSql({ day: DAY, markedBefore: null }, 101)}`,
+      ),
     { readOnly: true },
   );
   print(

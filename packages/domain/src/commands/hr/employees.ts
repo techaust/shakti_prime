@@ -206,8 +206,8 @@ export const createEmployee = defineCommand({
 /**
  * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
  * corrected or taken away moves the person's approved leave on the visit schedule
- * (`hr.employee.sign_in_changed`); one taken off the record has the Executives told while it is open
- * and no staff list has it (`hr.employee.sign_in_unlinked`).
+ * (`hr.employee.sign_in_changed`). The record keeps a sign-in taken off it and the day: whoever
+ * leaves within 30 days of it is told of as if it were still linked.
  */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
@@ -249,10 +249,17 @@ export const updateEmployee = defineCommand({
       await lockManagerChain(ctx, before.entityId);
       await checkManager(ctx, input.managerId, before.entityId, before.id);
     }
+    const e = schema.employees;
     const [row] = await ctx.tx
-      .update(schema.employees)
+      .update(e)
       .set({
         userId: input.userId,
+        ...(input.userId === before.userId
+          ? {}
+          : {
+              unlinkedUserIds: sql`array_remove(array_append(array_remove(${e.unlinkedUserIds}, ${before.userId}::uuid), ${before.userId}::uuid), ${input.userId}::uuid)`,
+              ...(before.userId === null ? {} : { unlinkedOn: istCalendarDate(ctx.now) }),
+            }),
         name: input.name,
         phone: input.phone,
         managerId: input.managerId,
@@ -261,7 +268,7 @@ export const updateEmployee = defineCommand({
         joinedOn: input.joinedOn,
         updatedBy: ctx.principal.id,
       })
-      .where(eq(schema.employees.id, before.id))
+      .where(eq(e.id, before.id))
       .returning();
     if (!row) throw new DomainError('internal', 'employee update returned no row');
     ctx.audit({
@@ -278,15 +285,6 @@ export const updateEmployee = defineCommand({
         aggregateType: 'employee',
         aggregateId: row.id,
         payload: { employeeId: row.id },
-      });
-    }
-    if (before.userId !== null && row.userId !== before.userId) {
-      ctx.emit({
-        type: 'hr.employee.sign_in_unlinked',
-        entityId: row.entityId,
-        aggregateType: 'employee',
-        aggregateId: row.id,
-        payload: { employeeId: row.id, userId: before.userId },
       });
     }
     return toEmployeeDto(row);
@@ -428,7 +426,7 @@ export const reinstateEmployee = defineCommand({
 
 async function canSignIn(ctx: CommandContext, employeeId: string): Promise<boolean> {
   const [row] = (await ctx.tx.execute(
-    sql`select app.employee_can_sign_in(${employeeId}::uuid) as yes`,
+    sql`select can_sign_in as yes from app.employee_sign_in(${employeeId}::uuid)`,
   )) as unknown as { yes: boolean }[];
   return row?.yes === true;
 }

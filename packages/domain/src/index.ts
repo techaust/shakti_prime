@@ -1501,7 +1501,7 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
-export { readEmployeeSignIn, listLeftSignIns } from './queries/hr/leaving';
+export { listClosedSignIns, listLeftSignIns, readEmployeeSignIn } from './queries/hr/leaving';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,

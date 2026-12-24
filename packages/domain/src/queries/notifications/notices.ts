@@ -98,14 +98,12 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
-      -- A person who left, or whose sign-in was taken off their staff record: by a definer, since the
-      -- staff record may be of a company outside the request, and their name as whoever manages
-      -- people reads it (users_read).
+      -- A person who left: by a definer, since the staff record may be of a company outside the
+      -- request, and HR reads no sign-in (users_read).
       left join lateral (
-        select u.id as user_id, u.name, n.left_on::text as left_on, n.can_sign_in
-          from app.notice_person(p.subject_type, p.subject_id) n
-          join users u on u.id = n.user_id
-         where p.subject_type in ('employee', 'user')
+        select n.user_id, n.name, n.left_on::text as left_on, n.can_sign_in
+          from app.notice_person(p.subject_id, (p.payload_json ->> 'personId')::uuid) n
+         where p.subject_type = 'employee'
       ) who on true
      order by p.created_at desc, p.id desc`;
 }

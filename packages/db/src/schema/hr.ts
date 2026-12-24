@@ -118,7 +118,8 @@ export const leaveTypes = pgTable(
  * A person on the staff of one company: with their sign-in (`user_id`) or without one, at most
  * one record per person and company. `active` is false from the day they left. Whoever is taken back
  * on the staff list keeps the record: `away_days` holds the days between, on which they were not on
- * the staff.
+ * the staff. `unlinked_user_ids` keeps the sign-ins HR took off the record and `unlinked_on` when it
+ * last did, so a person whose sign-in was taken off shortly before they left is still told of.
  */
 export const employees = pgTable(
   'employees',
@@ -139,6 +140,11 @@ export const employees = pgTable(
     awayDays: dateSpans('away_days')
       .notNull()
       .default(sql`'{}'`),
+    unlinkedUserIds: uuid('unlinked_user_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    unlinkedOn: date('unlinked_on', { mode: 'string' }),
     ...timestamps,
     ...actorsRequired,
   },

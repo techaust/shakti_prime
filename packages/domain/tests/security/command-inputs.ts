@@ -519,6 +519,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
   'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
   'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  // SECURITY §2: with the other three changes of a person's sign-in.
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins

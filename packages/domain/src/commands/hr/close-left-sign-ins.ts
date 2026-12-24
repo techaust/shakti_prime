@@ -25,7 +25,7 @@ interface LeftRow {
  * staff list, and whoever is an Executive, whose sign-in HR's staff list does not close; they stay
  * among what waits for the Executives. At either setting it puts right what a closed sign-in's
  * status says: Left once the person has left, Suspended once they are back on a staff list. One
- * audit row a person says what became of it and the last day it was for.
+ * audit row a person says what became of it and that they left.
  */
 export const closeLeftSignIns = defineCommand({
   name: 'hr.sign_in.close_left',
@@ -33,7 +33,7 @@ export const closeLeftSignIns = defineCommand({
   minScope: 'entity',
   input: CloseLeftSignInsInput,
   output: CloseLeftSignInsDto,
-  auditFields: ['status', 'revokedSessions', 'leftOn'],
+  auditFields: ['status', 'revokedSessions', 'left'],
   // Run on a timer: a call that closed nothing leaves no audit row (DATA-6).
   auditWhen: 'changed',
   async handler(ctx, input) {
@@ -55,7 +55,8 @@ export const closeLeftSignIns = defineCommand({
         after: {
           status: row.status_after,
           ...(open(row) ? { revokedSessions: row.revoked_sessions } : {}),
-          ...(row.left_on === null ? {} : { leftOn: row.left_on }),
+          // The last day stands on HR's own row: this one is of no company, and every company reads it.
+          ...(row.left_on === null ? {} : { left: true }),
         },
       });
     }
