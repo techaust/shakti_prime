@@ -6,6 +6,7 @@ import {
   signedInAs,
   snap,
   test,
+  rowOf,
   showCompany,
 } from './support/fixtures';
 import { moreButton, openCompany } from './support/settings';
@@ -86,7 +87,8 @@ test.describe('as an Executive', () => {
     await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
     await expect(dataGrid(page, 'Companies')).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'companies');
+    // RCREF is made whole by a journey of its own (settings-company.spec.ts).
+    await snap(page, 'companies', { mask: [rowOf(dataGrid(page, 'Companies'), 'RCREF')] });
   });
 
   test('a company’s phone, email and website, recorded and taken off again', async ({ page }) => {

@@ -1,15 +1,15 @@
 'use client';
 
 import type { RoleGrantsDto, RolePermissionDto } from '@shakti/contracts';
-import { Button, Input, Select, StatusBadge, toast } from '@shakti/ui';
+import { Button, Input, Select, toast } from '@shakti/ui';
 import { SearchIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModuleNameKey, PermissionNameKey } from '../../i18n/types';
-import { formatDate } from '../../screens/format';
 import {
   byModule,
   changedChoices,
@@ -46,17 +46,20 @@ const viewOfHash = (hash: string): RoleView => VIEWS.find((view) => hash === `#$
 export function RoleEditor({
   initial,
   holdsRole,
+  badge,
   notice,
 }: {
   initial: RoleGrantsDto;
   holdsRole: boolean;
-  /** Why nothing can be changed from here, drawn by the server's page. */
+  /** Since when the role differs from how it was set up; drawn by the server's page, as `notice`. */
+  badge?: ReactNode;
+  /** Why nothing can be changed from here. */
   notice?: ReactNode;
 }) {
   const t = useTranslations('adminRoles');
   const names = useTranslations('roles');
   const permissionName = usePermissionName();
-  const [customisedAt, setCustomisedAt] = useState(initial.role.customisedAt);
+  const router = useRouter();
   const [saved, setSaved] = useState<Choices>(() => initialChoices(initial.permissions));
   const [chosen, setChosen] = useState<Choices>(saved);
   const [version, setVersion] = useState(initial.version);
@@ -106,10 +109,7 @@ export function RoleEditor({
     title: roleName,
     description: t('people', { count: initial.role.holderCount }),
     back: { href: '/admin/roles', label: t('back') } as const,
-    badge:
-      customisedAt === null ? undefined : (
-        <StatusBadge>{t('customised', { date: formatDate(customisedAt) })}</StatusBadge>
-      ),
+    badge,
     tabs,
   };
   const body = (
@@ -210,9 +210,10 @@ export function RoleEditor({
           onSaved={(result) => {
             setSaved(chosen);
             setVersion(result.version);
-            setCustomisedAt(result.customisedAt);
             setConfirming(false);
             toast.success(t('done', { role: roleName }));
+            // The day it was changed, in the server's badge.
+            router.refresh();
           }}
           onClose={() => {
             setConfirming(false);

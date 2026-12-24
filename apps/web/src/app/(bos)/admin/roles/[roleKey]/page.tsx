@@ -1,4 +1,5 @@
 import { STAFF_ROLE_KEYS, type StaffRoleKey } from '@shakti/contracts';
+import { StatusBadge } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -9,6 +10,7 @@ import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { navRequires } from '../../../../../nav';
+import { formatDate } from '../../../../../screens/format';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -49,17 +51,21 @@ export default async function RolePage({ params }: { params: Promise<{ roleKey: 
       </Page>
     );
   }
+  const t = await getTranslations('adminRoles');
+  const { customisedAt } = page.data.role;
   return (
     <RoleEditor
       initial={page.data}
       holdsRole={access.entities.some((e) => e.roleKey === roleKey)}
+      badge={
+        customisedAt === null ? undefined : (
+          <StatusBadge>{t('customised', { date: formatDate(customisedAt) })}</StatusBadge>
+        )
+      }
       notice={
         page.data.groupScope ? undefined : (
           <div role="note">
-            <NoticeBand
-              tone="plain"
-              title={(await getTranslations('adminRoles'))('groupScopeNotice')}
-            />
+            <NoticeBand tone="plain" title={t('groupScopeNotice')} />
           </div>
         )
       }
