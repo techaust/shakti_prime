@@ -13,7 +13,7 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { companyName, type CompanyOption } from './hr-text';
 import { MonthCalendar, MonthSteps, type CalendarMark } from './month-calendar';
 import { useSettingValues } from './setting-lists';
-import { companyOf, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
+import { companyOf, FormNote, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
 
 /**
  * A holiday's form (`hr.holiday.set`): who has the day off, the day, picked on a calendar that
@@ -214,14 +214,14 @@ export function HolidayForm({
           }}
         />
       </Field>
-      <div role="status">
+      <FormNote>
         {already === undefined ? null : (
           <NoticeBand
             tone="plain"
             title={t('already', { name: already.name ?? '', who: whoText(already) })}
           />
         )}
-      </div>
+      </FormNote>
       {holiday === undefined ? (
         <div>
           <Button

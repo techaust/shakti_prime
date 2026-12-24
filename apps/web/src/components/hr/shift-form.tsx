@@ -13,7 +13,7 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { companyName, useDayName, type CompanyOption } from './hr-text';
 import { useSettingValues } from './setting-lists';
-import { companyOf, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
+import { companyOf, FormNote, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
 import type { ShiftStart } from './shifts-screen';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -243,7 +243,7 @@ export function ShiftForm({
           <ChoiceError id="shift-off-error">{said('shift-off-1')}</ChoiceError>
         )}
       </fieldset>
-      <div role="status">
+      <FormNote>
         {daysCountAnew ? (
           <NoticeBand
             tone="plain"
@@ -251,7 +251,7 @@ export function ShiftForm({
             detail={t('pastDays')}
           />
         ) : null}
-      </div>
+      </FormNote>
     </SettingForm>
   );
 }

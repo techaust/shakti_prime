@@ -16,7 +16,7 @@ import type { SettingCompany } from '../../screens/setting-company';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useSettingValues } from './setting-lists';
-import { goToProblem, MapLink, SettingForm } from './setting-parts';
+import { FormNote, goToProblem, MapLink, SettingForm } from './setting-parts';
 
 /** The least and the most a check-in may be away (`ATTENDANCE_RADIUS_MIN_M`, `…_MAX_M`). */
 const WITHIN = { min: 10, max: 5000 } as const;
@@ -152,7 +152,7 @@ export function OfficeForm({
             }}
           />
         </Field>
-        <div role="status" className="flex min-w-0 flex-col gap-2.5">
+        <div role="status" className="flex min-w-0 flex-col gap-2.5 empty:-mt-2.5">
           {read.kind === 'place' ? (
             <p>
               <span className="tabular-nums">
@@ -223,11 +223,11 @@ export function OfficeForm({
           moreLabel={t('more', { count: step })}
         />
       </Field>
-      <div role="status">
+      <FormNote>
         {site !== undefined && moved ? (
           <NoticeBand tone="plain" title={t('moved')} detail={t('movedDetail')} />
         ) : null}
-      </div>
+      </FormNote>
     </SettingForm>
   );
 }

@@ -13,7 +13,7 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { companyName, type CompanyOption } from './hr-text';
 import { useSettingValues } from './setting-lists';
-import { companyOf, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
+import { companyOf, FormNote, goToProblem, SettingForm, whoAtFirst, WhoFor } from './setting-parts';
 
 /** Whole or half days, and the most of one kind a year (`LEAVE_DAYS_PER_YEAR_MAX`). */
 const DAYS = /^\d{1,3}(\.[05])?$/;
@@ -135,11 +135,11 @@ export function LeaveTypeForm({
         ]}
         error={said('leave-type-paid')}
       />
-      <div role="status">
+      <FormNote>
         {type !== undefined && values.paid !== first.paid ? (
           <NoticeBand tone="plain" title={t('paidChanged')} detail={t('paidChangedDetail')} />
         ) : null}
-      </div>
+      </FormNote>
       <Field
         id="leave-type-days"
         label={t('days')}

@@ -111,6 +111,8 @@ export function useRowQuestion(places: FocusTargets<string>, main: RefObject<HTM
       setId(row);
     },
     close: () => {
+      // What was refused in the question goes with it, and does not stay on the page.
+      setOpening((n) => n + 1);
       setId(undefined);
     },
     done: (beside: string | undefined) => {

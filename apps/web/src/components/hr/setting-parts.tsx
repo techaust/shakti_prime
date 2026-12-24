@@ -147,6 +147,18 @@ export function NotInUseFilter({
   );
 }
 
+/**
+ * What a form says by itself once it is so. Its place is always there, so that a screen reader says
+ * it as it comes, and takes no room while it is empty.
+ */
+export function FormNote({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="empty:-mt-5">
+      {children}
+    </div>
+  );
+}
+
 /** Why a row that every company shares has no button here, and who can change it. */
 export function SharedRowsNote({ canChooseAll }: { canChooseAll: boolean }) {
   const t = useTranslations('hr.settings');
@@ -323,7 +335,7 @@ export function SettingForm({
         aria-label={title}
         tabIndex={-1}
         noValidate
-        className="flex flex-col gap-5 outline-none"
+        className="flex flex-col gap-5 focus:outline-none"
         onSubmit={(event) => {
           event.preventDefault();
           if (!pending) onSubmit();

@@ -11992,7 +11992,7 @@
           "outsideSure": "The office really is there",
           "outsideMissing": "Tick that the office really is there, or paste its two numbers again.",
           "within": "Counts within",
-          "withinHelper": "From {min} to {max} metres. A check-in farther away, or placed less precisely than this, waits for review.",
+          "withinHelper": "From {min, number} to {max, number} metres. A check-in farther away, or placed less precisely than this, waits for review.",
           "withinMissing": "Give the distance in metres.",
           "metres": "metres",
           "less": "{count, plural, one {# metre less} other {# metres less}}",

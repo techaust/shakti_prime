@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import { ATTENDANCE_JOURNEY } from './support/attendance';
 import {
   dataGrid,
@@ -62,7 +62,9 @@ async function open(page: Page, button: string, title: string) {
 /** Chooses from the More menu of a row, and gives back the menu's button. */
 async function chooseMore(page: Page, name: string, item: string): Promise<Locator> {
   const more = await hydrated(
-    page.getByRole('button', { name: `Actions for ${name}` }).filter({ visible: true }),
+    page
+      .getByRole('button', { name: `Actions for ${name}`, exact: true })
+      .filter({ visible: true }),
   );
   await more.click();
   await page.getByRole('menuitem', { name: item }).click();
@@ -82,7 +84,7 @@ const noNotice = (page: Page) =>
   expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 
 const saysNothingIsSaved = (page: Page) =>
-  page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  page.getByRole('dialog', { name: 'Leave without saving?' });
 
 test('the tabs of the line lead from Shifts to Kinds of leave and Holidays by keyboard', async ({
   page,
@@ -175,6 +177,51 @@ test('adds a shift, changes it, takes it out of use and uses it again', async ({
   await expect(row).toHaveCount(0);
 });
 
+test('with no signal a shift keeps what was typed, and a refusal goes with its question', async ({
+  page,
+  context,
+}) => {
+  const name = `Journey shift ${String(Date.now()).slice(-8)}`;
+  await page.goto('/hr/shifts');
+  await open(page, 'Add a shift', 'Add a shift');
+  await page.getByLabel('For', { exact: true }).selectOption({ label: SNAPSHOT_COMPANY.name });
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  const save = page.getByRole('button', { name: 'Save' });
+  const lost = page.getByText('The answer did not arrive. Check your connection and try again.');
+  await context.setOffline(true);
+  await save.click();
+  await expect(main(page).getByRole('alert').filter({ has: lost })).toBeVisible();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(name);
+  await expectNoAxeViolations(page);
+  await context.setOffline(false);
+  await save.click();
+  await expect(page.getByText('Shift saved.')).toBeVisible();
+  const row = rowOf(dataGrid(page, 'Shifts in use'), name);
+  await expect(row).toBeVisible();
+
+  // The question reads the list and the count of people again; the signal goes after both are in.
+  let answers = 0;
+  const count = (response: Response) => {
+    if (response.request().method() === 'POST') answers += 1;
+  };
+  await expect(row).toContainText('Nobody');
+  page.on('response', count);
+  await chooseMore(page, name, 'Take out of use');
+  const question = page.getByRole('alertdialog', { name: `Take ${name} out of use?` });
+  await expect.poll(() => answers).toBe(2);
+  page.off('response', count);
+  await expect(question).toContainText('Nobody works it now.');
+  await context.setOffline(true);
+  await question.getByRole('button', { name: 'Take out of use' }).click();
+  await expect(question).toContainText('The answer did not arrive.');
+  await question.getByRole('button', { name: 'Keep in use' }).click();
+  await expect(question).toHaveCount(0);
+  await expect(lost).toHaveCount(0);
+  await context.setOffline(false);
+  await takeOut(page, name);
+  await expect(row).toHaveCount(0);
+});
+
 test('a shift of all companies has no button while one company is viewed, and says why', async ({
   page,
 }) => {
@@ -262,7 +309,7 @@ test('sets a holiday for one company, sees it in its year and takes it off again
   await expect(heading(page, 'Holidays')).toBeVisible();
   await expectNoAxeViolations(page);
   // Another year stays in the address, and Back leads to this one.
-  await (await hydrated(page.getByLabel('Year'))).selectOption(String(year));
+  await (await hydrated(page.getByLabel('Year', { exact: true }))).selectOption(String(year));
   await expect(page).toHaveURL(new RegExp(`year=${String(year)}`));
 
   await open(page, 'Add a holiday', 'Add a holiday');
@@ -277,7 +324,7 @@ test('sets a holiday for one company, sees it in its year and takes it off again
   const date = page.getByLabel('Date', { exact: true });
   await date.fill(dmy(secondIso));
   await date.press('Tab');
-  await expect(page.getByText(named(secondIso, 'long'), { exact: true })).toBeVisible();
+  await expect(date).toHaveAccessibleDescription(named(secondIso, 'long'));
   const day = page.getByRole('button', { name: new RegExp(`^${named(iso, 'long')}`) });
   await day.click();
   await expect(day).toHaveAttribute('aria-pressed', 'true');
