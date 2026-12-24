@@ -36,6 +36,7 @@ import {
   inArray,
   isNull,
   lt,
+  lte,
   ne,
   or,
   sql,
@@ -46,6 +47,7 @@ import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
   busyFacts,
+  leaveUnderWay,
   nameConflictProjects,
   sitePoints,
   subsidyVisitOpen,
@@ -88,6 +90,8 @@ const LONGEST_VISIT_MS = 12 * HOUR_MS;
 const BOARD_SLOTS_MAX = 2_000;
 /** The most people whose busy times the board's conflict marks read (`app.schedule_busy()`). */
 const BOARD_PEOPLE_MAX = 200;
+/** The most lines of the list of time away. */
+const TIME_AWAY_MAX = 200;
 /** The role the board's engineer rows are made of, besides anyone with a visit that week. */
 const ENGINEER_ROLE = 'field_engineer';
 
@@ -625,10 +629,38 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
   });
 }
 
+/** The approved leave these people are on today, by person: what the reader may read of it. */
+async function leaveTodayOf(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  personIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (personIds.length === 0) return new Map();
+  const e = schema.employees;
+  const l = schema.leaveRequests;
+  const today = istDay(new Date());
+  const rows = await ctx.tx
+    .select({ personId: e.userId, id: l.id })
+    .from(l)
+    .innerJoin(e, and(eq(e.id, l.employeeId), eq(e.entityId, l.entityId)))
+    .where(
+      and(
+        eq(l.entityId, entityId),
+        eq(l.state, 'approved'),
+        lte(l.fromDate, today),
+        gte(l.toDate, today),
+        inArray(e.userId, [...new Set(personIds)]),
+      ),
+    );
+  return new Map(rows.flatMap((r) => (r.personId === null ? [] : [[r.personId, r.id] as const])));
+}
+
 /**
- * The company's time away not yet over, soonest first. The leave a line came from is named to
- * whoever may read that leave, by its own policy (HR, the person's own team lead); for anybody else
- * the line only says that it came from approved leave.
+ * The company's time away not yet over, soonest first. Whoever books visits is told approved leave
+ * from today on, never the days of it gone by: row security shows them no row of leave that began
+ * before today, and `leaveUnderWay()` answers it as if it began today. The leave a line came from is
+ * named to whoever may read that leave, by its own policy (HR, the person's own team lead); for
+ * anybody else the line only says that it came from approved leave.
  */
 export async function listUnavailability(
   ctx: ScheduleReadContext,
@@ -636,33 +668,49 @@ export async function listUnavailability(
 ): Promise<UnavailabilityListDto> {
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.unavailability.list');
   requireScheduler(ctx, input.entityId);
-  // Whoever books visits is told approved leave from today on, never the days of it gone by.
-  const today = istMidnight(istDay(new Date()));
-  const from = (r: { startsAt: Date; leaveRequestId: string | null }) =>
-    r.leaveRequestId !== null && r.startsAt < today ? today : r.startsAt;
+  const underWay = await leaveUnderWay(ctx.tx, input.entityId);
+  const readable = await leaveTodayOf(
+    ctx,
+    input.entityId,
+    underWay.map((line) => line.personId),
+  );
+  const away = underWay.map((line) => ({
+    ...line,
+    leaveRequestId: readable.get(line.personId) ?? null,
+  }));
   const u = schema.unavailability;
   const l = schema.leaveRequests;
   const rows = await ctx.tx
     .select({ ...getTableColumns(u), readableLeaveId: l.id })
     .from(u)
     .leftJoin(l, and(eq(l.id, u.leaveRequestId), eq(l.entityId, u.entityId)))
-    .where(and(eq(u.entityId, input.entityId), gt(u.endsAt, sql`now()`)))
+    .where(
+      and(
+        eq(u.entityId, input.entityId),
+        gt(u.endsAt, sql`now()`),
+        // A scheduler reads the row of their own leave as it stands: it too is listed from today.
+        or(isNull(u.leaveRequestId), gte(u.startsAt, sql`app.start_of_today()`)),
+      ),
+    )
     .orderBy(asc(u.startsAt), asc(u.id))
-    .limit(200);
+    .limit(TIME_AWAY_MAX);
+  const recorded = rows.map((r) => ({
+    id: r.id,
+    entityId: r.entityId,
+    personId: r.personId,
+    startsAt: r.startsAt.toISOString(),
+    endsAt: r.endsAt.toISOString(),
+    kind: r.kind,
+    note: r.note,
+    approvedLeave: r.leaveRequestId !== null,
+    leaveRequestId: r.readableLeaveId,
+    createdBy: r.createdBy,
+    createdAt: r.createdAt.toISOString(),
+  }));
   return UnavailabilityListDto.parse({
-    items: rows.map((r) => ({
-      id: r.id,
-      entityId: r.entityId,
-      personId: r.personId,
-      startsAt: from(r).toISOString(),
-      endsAt: r.endsAt.toISOString(),
-      kind: r.kind,
-      note: r.note,
-      approvedLeave: r.leaveRequestId !== null,
-      leaveRequestId: r.readableLeaveId,
-      createdBy: r.createdBy,
-      createdAt: r.createdAt.toISOString(),
-    })),
+    items: [...away, ...recorded]
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
+      .slice(0, TIME_AWAY_MAX),
   });
 }
 

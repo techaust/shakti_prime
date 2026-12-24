@@ -77,6 +77,7 @@ export default async function VisitPage({ params }: Props) {
     who,
     visit: {
       id: visit.id,
+      projectId: visit.projectId,
       state: visit.state,
       customerName: visit.customerName,
       village: visit.village,

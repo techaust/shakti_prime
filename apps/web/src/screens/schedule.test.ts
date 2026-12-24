@@ -23,10 +23,10 @@ import {
   planAt,
   planProblem,
   recordAwayHref,
-  clashAtSave,
   sameMove,
   scheduleAddress,
   scheduleHref,
+  seenAwayIn,
   slotInRow,
   visitActs,
   visitHref,
@@ -304,10 +304,26 @@ describe('the plan of the visit forms', () => {
     });
   });
 
-  it('asks a reason when the save alone names a clash, such as leave not on the board yet', () => {
-    expect(clashAtSave({ error: 'schedule_conflict' })).toBe(true);
-    expect(clashAtSave({ error: 'internal' })).toBe(false);
-    expect(clashAtSave(undefined)).toBe(false);
+  it('sends with the reason the time away that was shown, each person and kind once', () => {
+    const away = {
+      kind: 'unavailable' as const,
+      personId: 'e1',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave' as const,
+      neededMin: null,
+      gapMin: null,
+    };
+    const visit = { ...away, kind: 'double_booking' as const, slotId: 'slot-2' };
+    expect(seenAwayIn([away, { ...away, unavailabilityId: 'u1' }, visit])).toEqual([
+      { personId: 'e1', kind: 'leave' },
+    ]);
+    // Another company's comes without its kind.
+    expect(seenAwayIn([{ ...away, unavailabilityKind: null }])).toEqual([
+      { personId: 'e1', kind: null },
+    ]);
+    expect(seenAwayIn([visit])).toEqual([]);
   });
 
   it('says what it still lacks, one thing at a time', () => {

@@ -1063,6 +1063,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: grant('projects.schedule.write', 'entity'),
   },
+  // The leave of a company under way since before today, as its schedulers are told it: from today.
+  'app.leave_under_way(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('projects.schedule.write', 'entity'),
+  },
   // Which companies hold a person's leave, for the platform alone: a visit of one moves them all.
   'app.person_leave_companies(uuid)': {
     slice: 'HR1',

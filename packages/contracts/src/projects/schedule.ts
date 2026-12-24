@@ -77,8 +77,27 @@ const purpose = {
 /** When a visit is: a start before its end, at most `SCHEDULE_SLOT_MAX_HOURS` long. */
 const when = { startsAt: z.iso.datetime(), endsAt: z.iso.datetime() };
 
-/** Why a visit is saved over its conflicts, in the person's words; null when there are none. */
-const override = { overrideReason: ReasonSchema.nullable().default(null) };
+/**
+ * One person's time away as the form named it before the reason was given: who, and its kind, null
+ * for another company's, whose kind is not shown.
+ */
+export const SeenAwaySchema = z
+  .object({ personId: IdSchema, kind: UnavailabilityKindSchema.nullable() })
+  .strict();
+export type SeenAway = z.infer<typeof SeenAwaySchema>;
+
+const override = {
+  /** Why a visit is saved over its conflicts, in the person's words; null when there are none. */
+  overrideReason: ReasonSchema.nullable().default(null),
+  /**
+   * The time away the reason was given for, as the form showed it. A save that finds any other is
+   * refused and names it, reason or not: nobody is booked over leave the scheduler was not told of.
+   */
+  seenAway: z
+    .array(SeenAwaySchema)
+    .max(CREW_MEMBERS_MAX * (UnavailabilityKindSchema.options.length + 1))
+    .default([]),
+};
 
 function checkVisit(
   v: { engineerId: string | null; crewId: string | null; startsAt: string; endsAt: string },

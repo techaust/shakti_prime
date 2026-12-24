@@ -486,7 +486,9 @@ export const withdrawLeave = defineCommand({
       aggregateId: row.id,
       payload: { leaveRequestId: row.id, employeeId: row.employeeId },
     });
-    return { ...outcome, request: toLeaveRequestDto(row) };
+    // Without the reason: the answer is kept for a repeated press (`idempotency_keys`).
+    const request = LeaveWithdrawnDto.shape.request.strip().parse(toLeaveRequestDto(row));
+    return { ...outcome, request };
   },
 });
 

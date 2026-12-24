@@ -427,8 +427,14 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
 }
 
 /**
- * Whether a save was refused for a clash the check before it did not name: the save alone reads
- * approved leave the schedule does not hold yet, so nobody looks a person's leave up day by day.
+ * The time away among the clashes a form shows, sent with the reason: the save alone reads approved
+ * leave the schedule does not hold yet, and asks again for any the person was not shown.
  */
-export const clashAtSave = (failure: { error: string } | undefined): boolean =>
-  failure?.error === 'schedule_conflict';
+export function seenAwayIn(shown: readonly ScheduleConflictDto[]): SeenAway[] {
+  const seen = new Map<string, SeenAway>();
+  for (const { kind, personId, unavailabilityKind } of shown) {
+    if (kind !== 'unavailable') continue;
+    seen.set(`${personId}:${unavailabilityKind ?? ''}`, { personId, kind: unavailabilityKind });
+  }
+  return [...seen.values()];
+}

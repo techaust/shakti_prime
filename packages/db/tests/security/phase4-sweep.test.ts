@@ -1029,6 +1029,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
     }),
   },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
   'app.person_leave_companies(uuid)': {
     of: "J5, HR1's approved leave",
     group: 'company ids alone: a visit of one company moves the person’s leave in each',

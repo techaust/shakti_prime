@@ -507,6 +507,61 @@ The eight failures and the file that did not load, each looked at:
 
 **Skills loaded:** none in this lane.
 
+### Last fixes, 24-12-2026, seat 4 (lane 867)
+
+N1, N2, N6 and N7 of seat 6's check are mended. N3 and N5 stay as `main` has them, and N4 changes nothing here. Built from `652de37e1`; the code is complete at `bc68560eb`. **The journeys were still running when this was written:** see "Still running, or not run".
+
+| # | What was done | Where | Test, and whether it failed first |
+|---|---|---|---|
+| N1 (a) | A save refused for its clashes gives them back to the form, which names each: "… is away at this time (Leave)." The same for a visit's details, a drop on the board and a crew, whose list has sentences of its own | `actions/result.ts`, `use-command.ts`, `screens/schedule.ts`, `visit-form.tsx`, `slot-dialog.tsx`, `schedule-screen.tsx`, `crews-panel.tsx`, `conflict-list.tsx`, `en.json` | `clash-at-save.test.tsx`, 4 cases on the mounted forms (a move twice, the details, a crew): all failed first. `result.test.ts` and `screens/schedule.test.ts`, one case each for new functions, which could not run on the old code. The drop on the board has no test of its own |
+| N1 (b) | The form sends with the reason the time away it had shown (`seenAway`: person and kind). A save that finds any other is refused again, says so, and keeps the reason typed | `overrideFor()` in `schedule-shared.ts`, the visit and crew commands, `contracts/projects/schedule.ts` | `schedule.test.ts`, "a reason given for another clash", 3 cases: all failed first |
+| N2 | The row of leave begun before today is read by the person alone; the schedulers' list has it from the new `app.leave_under_way()`, as if it began today. `app.schedule_busy()` and `app.leave_meeting_visit()` answer no leave for a time gone by | `0458_fu_leave_cancel_today`, `schedule-board.ts` | `schedule.test.ts`, "leave under way": the direct read, the busy times and the save each failed first. The person still reads the true first day |
+| N6 | The command's answer has no `withdrawReason`, so the answer kept has none | `contracts/hr/leave.ts`, `commands/hr/leave.ts` | `leave-days-agree.test.ts`, "is left out of the answer kept for a repeated press…", with the store on; failed first |
+| N7 | One test for each of the three bounds | `schedule.test.ts` | They pass on the old code, as the bounds were there. Each bound taken out alone in the database or the query: the first day in Time away, 1 test fails; the first day in busy times, 2 fail; leave that is over at the save, 1 fails |
+
+N2's bounds were taken out alone too: the row, busy times gone by, the save gone by, and leave that is over in busy times each fail 1 test.
+
+#### Checks
+
+| Check | Result |
+|---|---|
+| Whole typecheck, forced | passed, 12 of 12 tasks |
+| `format:check`; copy lint | passed |
+| Unit suites, forced | passed, 12 of 12 tasks; domain 4,438, web 2,813 with 1 skipped |
+| `pnpm test:security`, one workspace at a time, on this used database | db 3,911 passed; domain 3,376 passed; web 863 passed, 3 skipped |
+| Lint of `apps/web/src`, `apps/web/e2e`, `packages/domain`, `contracts` and `db` | clean on `f861961e4`. `phase4-sweep.test.ts` gained one line after it and is not linted yet |
+| `db:generate`; `db:docs` | no schema change; made again and committed |
+| Production build; `js-budget` | passed, no limit changed |
+| Document links | one broken, `main`'s own (the run file of fu-label-files) |
+
+An earlier run of `visits.test.ts` failed, 44 cases with those of its file, because earlier runs had left over 200 Field Engineers here. It passes, 65 of 65, with those roles cleared; the cause is `main`'s limit of 200 people.
+
+**`EXPLAIN (ANALYZE)`** with 6,000 rows of time away in one company, 60 of them leave under way: `app.leave_under_way()` 3.9 ms, its query 1.7 ms on `unavailability_entity_starts_idx`; the direct read of the list as a scheduler 2.9 ms on the same index.
+
+#### Still running, or not run
+- **Still running:** the journeys `hr`, `schedule`, `salary-sheet`, `visits`, `project-visits` and `field-notices`, in the three projects, pictures not compared. No result yet. Their result follows in a commit of its own.
+- **Not run:** N1 in a real browser with leave the schedule does not hold. No committed journey makes such leave.
+- **Not run:** the whole-repository `pnpm lint`, every other journey, Lighthouse, any picture.
+
+#### The merge, for the prep
+- **A dry merge with `origin/main` (`c02a70fa5`, #481) is not clean.** `main` was not taken in. Clashes: `en.json`, `actions/result.ts` and its test, `use-command.ts`, `copy-lint.config.json`, the snapshots and journal of 0455 to 0458, and `docs/data`.
+- In `result.ts` both sides add to the failure: `main` a `count` and a field the error names, this slice `conflicts`. Keep all three; a refusal with clashes needs no early return.
+- `main`'s 0455 to 0458 (fu-teams) redefine nothing this slice redefines. This slice's four migrations move after them, in their order.
+- **`0458_fu_leave_cancel_today` must stay after `fu_leave_cancel_fixes`,** or the old `app.schedule_busy()`, `app.leave_meeting_visit()` and policy `unavailability_read` come back. `feat/vs-home-work`, `feat/vs-people`, `feat/vs-settings-people` and `feat/vs-visits` hold the first three migrations under other numbers and not this one.
+- `fix/fu-erase-own` and `app.privacy_export_records()`: as seat 6 wrote; not looked at again.
+
+**Pictures:** none compared, remade or opened. No sentence in `schedule-visit-clash` was changed, and its layout should be the same. No committed picture shows a crew's clashes. `schedule-time-away` and `schedule-board-day` should not change.
+
+#### Decisions, for the lead to confirm
+1. A new migration, not an edit of 0457, because four other branches hold copies of 0457.
+2. `seenAway` covers all time away, not only leave: another company's comes without its kind, so the save cannot tell which it is. A new double booking found at the save still goes through with the reason, as on `main`.
+3. The schedulers' own direct read shows no row of leave begun before today; only the function tells it.
+4. Two new sentences say that somebody is also away (`schedule_conflict_unseen`, `crew_schedule_conflict_unseen`).
+
+**On this slot's database** I deleted three rows of time away my own tests had left, took the Field Engineer role from the suites' test staff several times, and added and removed the 6,000 rows measured above. It is used up.
+
+**Skills loaded:** none; the brief names none.
+
 ## Review
 
 ### First review (seat 7), 23-12-2026, lane 795

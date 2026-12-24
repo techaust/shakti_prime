@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '../../screens/format';
 import { istTime, visitHref } from '../../screens/schedule';
-import { useConflictWords, type Names } from './use-conflict-words';
+import { useClashText, type Names } from './use-conflict-words';
 import { useVisitName } from './use-visit-words';
 
 /** The visits that clash, one at a time in words, above the board (V5 of the audit). */
@@ -27,7 +27,7 @@ export function ClashBand({
 }) {
   const t = useTranslations('schedule.clash');
   const nameOf = useVisitName();
-  const words = useConflictWords(names);
+  const clashes = useClashText(names);
   const [at, setAt] = useState(0);
   const visit = visits[at % Math.max(visits.length, 1)];
   if (visit === undefined) return null;
@@ -42,7 +42,7 @@ export function ClashBand({
       title={t('title', { count: visits.length })}
       detail={
         <span aria-live="polite">
-          {`${t(week ? 'on' : 'at', said)} ${visit.conflicts.map(words).join(' ')}`}
+          {`${t(week ? 'on' : 'at', said)} ${clashes(visit.conflicts)}`}
         </span>
       }
       action={

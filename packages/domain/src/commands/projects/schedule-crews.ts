@@ -161,12 +161,7 @@ export const saveCrew = defineCommand({
     // A person joining a crew joins its visits still to come: their clashes are named and saved
     // over only with a person's reason, as for a visit (question 6 (a)).
     const conflicts = await joiningConflicts(ctx, crew, input.memberIds, joining);
-    const overrideReason = overrideFor(
-      ctx,
-      conflicts,
-      input.overrideReason,
-      'crew_schedule_conflict',
-    );
+    const overrideReason = overrideFor(ctx, conflicts, input, 'crew_schedule_conflict');
     if (leaving.length > 0) {
       await ctx.tx.delete(m).where(and(eq(m.crewId, crew.id), inArray(m.personId, leaving)));
     }

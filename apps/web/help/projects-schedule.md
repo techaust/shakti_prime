@@ -13,7 +13,8 @@ The visits to project sites by day and by week, who is away, and the crews.
 
 ## Good to know
 
-- A clash with another visit, time away or the road is named before you save, and asks for a reason. Approved leave of someone new to visits is named only when you save. On the visit's page you may be offered the first time that is free.
+- A clash with another visit, time away or the road is named before you save, and asks for a reason. Approved leave of someone new to visits is named only when you save, also when you have already given a reason for another clash. Check it, then save again with your reason.
+- On the visit's page you may be offered the first time that is free.
 - The road between two sites is counted when free times are offered.
 - Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
 - Cancel a booked visit still to come and its customer is told on WhatsApp. The question says so before you cancel, or asks you to call them when they can't be told.

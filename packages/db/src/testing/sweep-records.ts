@@ -104,6 +104,8 @@ export const SWEEP_RECORDS = {
   labelSheet: at(0x67),
   /** Leave on the visit schedule of a person who goes on no visits, for the daily run to take off. */
   settledAway: at(0x68),
+  /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
+  awayUnderWay: at(0x69),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -161,6 +163,8 @@ export async function addSweepRecords(): Promise<void> {
       await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
           leave_request_id, created_by)
         values (${R.settledAway}, 1, ${owner}, '2098-02-01T18:30:00Z', '2098-02-02T18:30:00Z', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner}),
+          (${R.awayUnderWay}, 1, ${owner}, now() - interval '30 hours', now() + interval '30 hours', 'leave',
           ${PHASE5_RECORDS.approvedLeave}, ${owner})`;
 
       // ---- the orders: each confirmed as it is written, so no trigger plans or budgets it

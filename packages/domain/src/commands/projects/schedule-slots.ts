@@ -119,7 +119,7 @@ export const proposeSlot = defineCommand({
       startsAt,
       endsAt,
     });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const [row] = await ctx.tx
       .insert(schema.scheduleSlots)
       .values({
@@ -179,7 +179,7 @@ export const confirmSlot = defineCommand({
     );
     await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
     const { conflicts } = await checkVisit(ctx, { ...row, slotId: row.id });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const written = await writeSlot(ctx, row, {
       state: moved.to,
       stateChangedAt: ctx.now,
@@ -242,7 +242,7 @@ export const moveSlot = defineCommand({
       startsAt,
       endsAt,
     });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const changed =
       startsAt.getTime() !== row.startsAt.getTime() ||
       endsAt.getTime() !== row.endsAt.getTime() ||

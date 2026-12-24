@@ -1,21 +1,24 @@
 // @vitest-environment jsdom
-import type { BoardSlotDto, ScheduleSlotDto } from '@shakti/contracts';
+import type { BoardSlotDto, ScheduleConflictDto, ScheduleSlotDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import { CrewForm } from './crew-form';
 import { MoveQuestion } from './move-question';
 import { ConfirmVisit, MoveTo } from './visit-acts';
 import { VisitForm, type VisitTarget } from './visit-form';
 
 // A save may be refused for approved leave that the check before it did not name, because the
-// schedule does not hold it yet (`clashAtSave()`). Wherever a visit is saved the person is then
-// told, asked why, and goes on with the reason; what they had chosen stays.
+// schedule does not hold it yet. Wherever a visit or a crew is saved the person is then told who is
+// on leave, asked why, and goes on with the reason; what they had chosen stays. A reason typed for
+// another clash goes no further than what was shown.
 
 const actions = vi.hoisted(() => ({
   checkScheduleVisit: vi.fn(),
   confirmSlot: vi.fn(),
   moveSlot: vi.fn(),
   proposeSlot: vi.fn(),
+  saveCrew: vi.fn(),
   scheduleBoard: vi.fn(),
   suggestScheduleSlots: vi.fn(),
 }));
@@ -39,10 +42,34 @@ vi.stubGlobal(
 );
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
-const [RAVI, CREW, VISIT, PROJECT] = [id(1), id(2), id(3), id(4)];
+const [RAVI, CREW, VISIT, PROJECT, MEERA] = [id(1), id(2), id(3), id(4), id(5)];
 const at = (time: string) => new Date(`2099-03-03T${time}:00+05:30`).toISOString();
-const REFUSED = { ok: false, error: 'schedule_conflict' } as const;
 const WHY = 'She comes back for the day';
+
+const clash = (over: Partial<ScheduleConflictDto>): ScheduleConflictDto => ({
+  kind: 'unavailable',
+  personId: RAVI,
+  slotId: null,
+  projectNo: null,
+  unavailabilityId: null,
+  unavailabilityKind: null,
+  neededMin: null,
+  gapMin: null,
+  ...over,
+});
+const LEAVE = clash({ unavailabilityKind: 'leave' });
+const OTHER_VISIT = clash({ kind: 'double_booking', slotId: id(9), projectNo: 'PRJ/0002' });
+const refused = (error: string, ...conflicts: ScheduleConflictDto[]) => ({
+  ok: false as const,
+  error,
+  conflicts,
+});
+const REFUSED = refused('schedule_conflict', LEAVE);
+const ON_LEAVE = 'Ravi is on leave at this time.';
+const BUSY = 'Ravi already has a visit for PRJ/0002 at this time.';
+/** The time away the person was shown before the reason was sent. */
+const SEEN = [{ personId: RAVI, kind: 'leave' }];
+const names = { [RAVI]: 'Ravi', [MEERA]: 'Meera' };
 
 const visit: BoardSlotDto = {
   id: VISIT,
@@ -83,7 +110,7 @@ async function type(box: HTMLInputElement | HTMLTextAreaElement | null, words: s
 }
 /** What a command was sent, call by call. */
 const sent = (action: { mock: { calls: unknown[][] } }) =>
-  action.mock.calls.map(([input]) => input as { overrideReason: string | null });
+  action.mock.calls.map(([input]) => input as { overrideReason: string | null; seenAway: unknown });
 
 beforeEach(() => {
   actions.scheduleBoard.mockResolvedValue({ ok: false, error: 'internal' });
@@ -102,7 +129,7 @@ describe('a question whose save is refused for leave the check did not name', ()
   const cases = [
     {
       name: 'to confirm a visit',
-      screen: <ConfirmVisit entityId={1} visit={visit} who="Ravi" clashes={undefined} />,
+      screen: <ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />,
       open: en.schedule.visit.confirmVisit,
       action: actions.confirmSlot,
       go: confirm.submit,
@@ -110,7 +137,7 @@ describe('a question whose save is refused for leave the check did not name', ()
     },
     {
       name: 'to move it to the time offered',
-      screen: <MoveTo entityId={1} visit={visit} who="Ravi" to={to} />,
+      screen: <MoveTo entityId={1} visit={visit} who="Ravi" names={names} to={to} />,
       open: 'Move it to 14:00',
       action: actions.moveSlot,
       go: drop.submitMove,
@@ -121,7 +148,7 @@ describe('a question whose save is refused for leave the check did not name', ()
       screen: (
         <MoveQuestion
           {...moveProps}
-          names={{ [RAVI]: 'Ravi' }}
+          names={names}
           crews={{ [CREW]: 'Pumps' }}
           onClose={vi.fn()}
           onMoved={vi.fn()}
@@ -152,6 +179,7 @@ describe('a question whose save is refused for leave the check did not name', ()
     await settled();
 
     expect(question().textContent).toContain(en.errors.schedule_conflict);
+    expect(question().textContent).toContain(ON_LEAVE);
     expect(question().textContent).toContain(c.words.reason);
     // Nothing is sent again without the reason.
     await click(button(c.go, question()));
@@ -162,12 +190,48 @@ describe('a question whose save is refused for leave the check did not name', ()
     await type(reasonBox(question()), WHY);
     await click(button(c.go, question()));
     await answers.answer(1, saved);
-    expect(sent(c.action).map((input) => input.overrideReason)).toEqual([null, WHY]);
+    expect(sent(c.action)).toEqual([
+      expect.objectContaining({ overrideReason: null, seenAway: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
+    ]);
+  });
+
+  it('a reason given for another clash does not carry the visit over leave found when it is saved', async () => {
+    actions.confirmSlot
+      .mockResolvedValueOnce(refused('schedule_conflict_unseen', OTHER_VISIT, LEAVE))
+      .mockResolvedValueOnce(saved);
+    await mount(
+      <ConfirmVisit
+        entityId={1}
+        visit={visit}
+        who="Ravi"
+        names={names}
+        conflicts={[OTHER_VISIT]}
+      />,
+    );
+    await click(button(en.schedule.visit.confirmVisit));
+    await settled();
+    expect(page()).toContain(BUSY);
+    await type(reasonBox(), WHY);
+    await click(button(confirm.submit));
+    await settled();
+    expect(page()).toContain(BUSY);
+    expect(page()).toContain(ON_LEAVE);
+    expect(page()).toContain(en.errors.schedule_conflict_unseen);
+    expect(reasonBox()?.value).toBe(WHY);
+    await click(button(confirm.submit));
+    await settled();
+    expect(sent(actions.confirmSlot)).toEqual([
+      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
+    ]);
   });
 
   it('any other refusal says its own words and asks no reason', async () => {
     actions.confirmSlot.mockResolvedValue({ ok: false, error: 'forbidden' });
-    await mount(<ConfirmVisit entityId={1} visit={visit} who="Ravi" clashes={undefined} />);
+    await mount(
+      <ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />,
+    );
     await click(button(en.schedule.visit.confirmVisit));
     await settled();
     await click(button(confirm.submit));
@@ -191,7 +255,7 @@ describe('the form that books or moves a visit, refused in the same way', () => 
         free={[]}
         today="2099-03-01"
         assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
-        names={{ [RAVI]: 'Ravi' }}
+        names={names}
         customer="Kamla Devi"
         beside={null}
       />,
@@ -223,6 +287,7 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await answers.answer(0, REFUSED);
     await settled();
     expect(page()).toContain(en.errors.schedule_conflict);
+    expect(page()).toContain(ON_LEAVE);
     expect(document.querySelector<HTMLInputElement>('input[type="time"]')?.value).toBe('14:00');
 
     await click(button(c.press));
@@ -233,8 +298,31 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await click(button(c.press));
     await answers.answer(1, saved);
     expect(sent(c.action)).toEqual([
-      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: null }),
-      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: WHY }),
+      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: null, seenAway: [] }),
+      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: WHY, seenAway: SEEN }),
+    ]);
+  });
+
+  it('with a reason typed for another clash: the leave is named and asked about before it is saved', async () => {
+    actions.checkScheduleVisit.mockResolvedValue({ ok: true, data: { conflicts: [OTHER_VISIT] } });
+    actions.moveSlot
+      .mockResolvedValueOnce(refused('schedule_conflict_unseen', OTHER_VISIT, LEAVE))
+      .mockResolvedValueOnce(saved);
+    await show(move);
+    await click(button(words.submitMove));
+    await settled();
+    expect(page()).toContain(BUSY);
+    expect(page()).not.toContain(ON_LEAVE);
+    await type(reasonBox(), WHY);
+    await click(button(words.submitMove));
+    await settled();
+    expect(page()).toContain(ON_LEAVE);
+    expect(page()).toContain(en.errors.schedule_conflict_unseen);
+    await click(button(words.submitMove));
+    await settled();
+    expect(sent(actions.moveSlot)).toEqual([
+      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
     ]);
   });
 
@@ -251,5 +339,46 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await settled();
     expect(actions.checkScheduleVisit).toHaveBeenCalledTimes(2);
     expect(sent(bookVisit).map((input) => input.overrideReason)).toEqual([null, null]);
+  });
+});
+
+describe('somebody added to a crew who is on leave when it has a visit', () => {
+  it('is named, once for all the visits the leave meets, and asked about again', async () => {
+    const words = en.schedule.crews;
+    const leave = { ...LEAVE, personId: MEERA };
+    actions.saveCrew
+      .mockResolvedValueOnce(refused('crew_schedule_conflict', OTHER_VISIT))
+      .mockResolvedValueOnce(refused('crew_schedule_conflict_unseen', OTHER_VISIT, leave, leave))
+      .mockResolvedValueOnce({ ok: true, data: {} });
+    await mount(
+      <CrewForm
+        entityId={1}
+        crew={{ id: CREW, name: 'Pumps', leadId: RAVI, memberIds: [RAVI, MEERA] }}
+        people={[
+          { id: RAVI, name: 'Ravi' },
+          { id: MEERA, name: 'Meera' },
+        ]}
+        back={{ href: '/projects/schedule', label: 'Visit schedule' }}
+      />,
+    );
+    await click(button(words.save));
+    await settled();
+    expect(page()).toContain('Ravi already has a visit for PRJ/0002 when the crew has one.');
+    await type(reasonBox(), WHY);
+    await click(button(words.save));
+    await settled();
+    expect(page().split('Meera is on leave when the crew has a visit.')).toHaveLength(2);
+    expect(page()).toContain('2 clashes with visits of the crew');
+    expect(page()).toContain(en.errors.crew_schedule_conflict_unseen);
+    await click(button(words.save));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({ overrideReason: null, seenAway: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
+      expect.objectContaining({
+        overrideReason: WHY,
+        seenAway: [{ personId: MEERA, kind: 'leave' }],
+      }),
+    ]);
   });
 });
