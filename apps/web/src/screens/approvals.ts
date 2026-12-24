@@ -62,8 +62,8 @@ function withFilters(path: string, { entityId, group, q }: ApprovalsFilters, sid
   if (group !== undefined) params.set('kind', group);
   if (entityId !== undefined) params.set('company', String(entityId));
   if (q !== undefined) params.set('q', q);
-  const query = params.toString();
-  return (query === '' ? path : `${path}?${query}`) as Route;
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
+  return `${path}${query}` as Route;
 }
 
 /** One of the two lists, with what it is narrowed by; *For you to do* needs no name. */

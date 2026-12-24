@@ -41,9 +41,18 @@ export function AwayForm({
     'endsAt',
     'note',
   ]);
-  const form = usePageForm({
+  const form = usePageForm<{
+    person: string;
+    kind: UnavailabilityKind;
+    first: string;
+    last: string;
+    hours: boolean;
+    from: string;
+    to: string;
+    note: string;
+  }>({
     person: '',
-    kind: 'training' as UnavailabilityKind,
+    kind: 'training',
     first: today,
     last: today,
     hours: false,

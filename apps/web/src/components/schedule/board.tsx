@@ -34,6 +34,7 @@ import {
   moveToDay,
   moveToMinute,
   moveVisitHref,
+  visitHref,
   placeOfMove,
   sameMove,
   weekdayOf,
@@ -95,8 +96,19 @@ export function Board({ entityId, board, days, today, now: drawnAt, names, waiti
   // Only a mouse drags: a finger scrolls the page, and has Move on the visit's own page.
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
   const day = days.length === 1 ? days[0] : undefined;
+  const landed = useRef<string | undefined>(undefined);
   const stopHolding = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => stopHolding.current?.(), []);
+  const cardOf = (visitId: string) =>
+    scroller.current?.querySelector<HTMLElement>(`a[href="${visitHref(entityId, visitId)}"]`);
+  // Where the visit stands now, once the board is read again: the keyboard goes on from there.
+  useEffect(() => {
+    if (landed.current === undefined) return;
+    scroller.current
+      ?.querySelector<HTMLElement>(`a[href="${visitHref(entityId, landed.current)}"]`)
+      ?.focus();
+    landed.current = undefined;
+  }, [board, entityId]);
 
   // A column that has slid out of sight under the list beside it takes no drop.
   const over = useCallback<CollisionDetection>((args) => {
@@ -285,6 +297,10 @@ export function Board({ entityId, board, days, today, now: drawnAt, names, waiti
           onClose={() => {
             setMoving(undefined);
           }}
+          onMoved={() => {
+            landed.current = moving.visit.id;
+          }}
+          returnFocusTo={() => [cardOf(moving.visit.id)]}
         />
       )}
     </DndContext>
@@ -329,6 +345,8 @@ function MoveQuestion({
   names,
   crews,
   onClose,
+  onMoved,
+  returnFocusTo,
 }: {
   entityId: number;
   visit: BoardSlotDto;
@@ -336,6 +354,8 @@ function MoveQuestion({
   names: Names;
   crews: Names;
   onClose: () => void;
+  onMoved: () => void;
+  returnFocusTo: () => readonly (HTMLElement | null | undefined)[];
 }) {
   const t = useTranslations('schedule.drop');
   const someone = useTranslations('schedule')('someone');
@@ -358,6 +378,8 @@ function MoveQuestion({
       detail={t(visit.state === 'confirmed' ? 'booked' : 'kept', { name, who })}
       confirmLabel={t('submitMove')}
       done={t('done')}
+      onDone={onMoved}
+      returnFocusTo={returnFocusTo}
     />
   );
 }

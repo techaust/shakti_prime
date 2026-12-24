@@ -123,7 +123,8 @@ export function placeOfMove(
 function addressOf(path: string, params: Readonly<Record<string, string | undefined>>): Route {
   const q = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) if (value !== undefined) q.set(name, value);
-  return (q.size === 0 ? path : `${path}?${q.toString()}`) as Route;
+  const query = q.size === 0 ? '' : `?${q.toString()}`;
+  return `${path}${query}` as Route;
 }
 
 /** Book a visit: for a project when one is named, at a place when one was dropped on. */

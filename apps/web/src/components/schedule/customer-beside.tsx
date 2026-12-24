@@ -22,7 +22,8 @@ export function CustomerBeside({
 }) {
   const t = useTranslations('schedule.visit');
   const page = useTranslations('projects.page');
-  const name = view.customerName ?? useTranslations('schedule')('noCustomer');
+  const noCustomer = useTranslations('schedule')('noCustomer');
+  const name = view.customerName ?? noCustomer;
   const phone = contact?.phone;
   return (
     <Section

@@ -435,22 +435,24 @@ describe('the crews', () => {
 });
 
 describe('one visit', () => {
-  const visit = (over: Partial<ScheduleVisitDto> = {}, of: Partial<BoardSlotDto> = {}) =>
-    ({
-      visit: { ...slot, ...of },
-      who: 'Ravi',
-      people: [{ id: RAVI, name: 'Ravi' }],
-      projectState: 'active',
-      passed: false,
-      confirmedAt: null,
-      doneAt: null,
-      doneNote: null,
-      cancelReason: null,
-      day: [],
-      away: [],
-      moveTo: null,
-      ...over,
-    }) as ScheduleVisitDto;
+  const visit = (
+    over: Partial<ScheduleVisitDto> = {},
+    of: Partial<BoardSlotDto> = {},
+  ): ScheduleVisitDto => ({
+    visit: { ...slot, ...of },
+    who: 'Ravi',
+    people: [{ id: RAVI, name: 'Ravi' }],
+    projectState: 'active',
+    passed: false,
+    confirmedAt: null,
+    doneAt: null,
+    doneNote: null,
+    cancelReason: null,
+    day: [],
+    away: [],
+    moveTo: null,
+    ...over,
+  });
   const band = (seen: ScheduleVisitDto, clashing = false) => (
     <VisitBand
       read={seen}

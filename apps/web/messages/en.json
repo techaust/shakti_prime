@@ -16092,7 +16092,7 @@
     },
     "find": {
       "label": "Narrow the list",
-      "search": "Customer, village or project number",
+      "typed": "Customer, village or project number",
       "kind": "Kind",
       "anyKind": "Papers, approvals and checks",
       "kinds": {
