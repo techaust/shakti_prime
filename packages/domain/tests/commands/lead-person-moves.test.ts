@@ -267,7 +267,7 @@ describe('at the same moment', () => {
     expect(await strays(kept.account, merged.account)).toEqual([]);
   });
 
-  it('a lead of a person who is erased meanwhile is refused, and one made first is erased or asked about', async () => {
+  it('a lead of a person who is erased meanwhile is refused, and one made first is erased once the question counts it', async () => {
     const family = async () =>
       known([
         { name: nameOf('Ramesh'), phone: number() },
@@ -304,8 +304,12 @@ describe('at the same moment', () => {
       await heldCommand<{ id: string }>(exec, createLead, lead(other.account, asker)),
       () => run(exec, erasePrivacyRequest, request),
     );
-    expect(first.waited).toBe(true);
-    expect(first.refused).toBeUndefined();
+    // The lead is new since the last question, so nothing is erased until it is asked again.
+    expect(first).toMatchObject({ waited: true, refused: 'privacy_erasure_changed' });
+    await run(exec, erasePrivacyRequest, {
+      ...request,
+      seen: await seenNow(request.requestId, exec),
+    });
     const [row] = await asMigrator(
       (m) => m<{ gone: boolean; person: string | null }[]>`
         select anonymised_at is not null as gone, contact_id as person
