@@ -274,6 +274,21 @@ describe('an order’s history for whoever sends its goods', () => {
       code: 'not_found',
     });
   });
+
+  it('is empty of another company’s order in the database itself, whoever asks it', async () => {
+    const asked = (who: Principal) =>
+      asPrincipal(
+        who,
+        ({ tx }) =>
+          tx.execute(
+            sql`select what from app.order_history_without_prices(${full}::uuid)`,
+          ) as Promise<unknown[]>,
+      );
+    expect(await asked(await createTestPrincipal('inventory_manager', [2]))).toEqual([]);
+    expect(
+      (await asked(await createTestPrincipal('inventory_manager', [E]))).length,
+    ).toBeGreaterThan(1);
+  });
 });
 
 describe('what is paid of an order', () => {

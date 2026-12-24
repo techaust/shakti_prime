@@ -451,9 +451,16 @@ describe('the views of whoever sends the goods and reads no order in full', () =
 
   it('keep to the person’s companies, and refuse everyone who does not send goods', async () => {
     const one = await createTestPrincipal('inventory_manager', [1]);
-    const { rows } = await without(one, 'all');
+    const { rows, counts } = await without(one, 'all');
     expect(rows.every((r) => r.entityId === 1)).toBe(true);
     expect(rows.some((r) => r.id === ids.colleague)).toBe(true);
+    // The counts are of the person's companies too, and there are orders of another to leave out.
+    expect(counts?.all).toBe(rows.length);
+    const [other] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from sales_orders where entity_id = 2 and fy = ${FY}`,
+    );
+    expect(other?.n).toBeGreaterThan(0);
     await expect(without(one, 'all', { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
     for (const role of ['store_manager', 'tele_caller_lc', 'accounts', 'hr_admin'] as const) {
       const who = await createTestPrincipal(role, [1]);
