@@ -152,7 +152,7 @@ describe('the age of the newest database copy in the same check (docs/05-databas
     ]);
   });
 
-  it('checks no copies where no bucket is named (dev, staging and the suites)', async () => {
+  it('checks no copies where no bucket is named (this machine and the suites)', async () => {
     const alerts = memoryAlertSink();
     const answer = await runJobsCheck({
       requestId: 'backup-age-7',

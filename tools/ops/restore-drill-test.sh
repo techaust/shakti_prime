@@ -83,8 +83,8 @@ COPY="$WORK/copy.dump"
 printf 'a copy' > "$COPY"
 SHA=$(sha256sum "$COPY" | cut -d' ' -f1)
 REMOTE='postgresql://postgres.abcdefghijklmnopqrst:a-remote-secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
-# Production's and preview's projects, as the person running a drill names them (made up here).
-export PRODUCTION_PROJECT_REF=prodprojectrefmadeup PREVIEW_PROJECT_REF=previewprojectrefmad
+# Production's project, as the person running a drill names it (made up here).
+export PRODUCTION_PROJECT_REF=prodprojectrefmadeup
 
 # run <name> <args...>: runs the drill with a fresh record and call list; output in $WORK/<name>.out.
 run() {
@@ -419,19 +419,17 @@ RESTORE_TARGET_URL=$TEST_DB RESTORE_SOURCE_URL='postgresql://app_backup:madeup/s
   run raw-source-before-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})" --source
 check 'a malformed source is refused before step 1' bash -c "test ! -e '$WORK/raw-source-before-hash.md' && grep -q 'RESTORE_SOURCE_URL has an @ or a /' '$WORK/raw-source-before-hash.out'"
 
-# R2: --set-passwords never on one of the BOS's hosted projects, as PRODUCTION_PROJECT_REF and
-# PREVIEW_PROJECT_REF name them.
-for ref in "$PRODUCTION_PROJECT_REF" "$PREVIEW_PROJECT_REF"; do
+# R2: --set-passwords never on production's project, as PRODUCTION_PROJECT_REF names it, written
+# as it is or percent-encoded, and never while no one named it.
+encoded="$(printf '%%%02x' "'${PRODUCTION_PROJECT_REF:0:1}")${PRODUCTION_PROJECT_REF:1}"
+for ref in "$PRODUCTION_PROJECT_REF" "$encoded"; do
   RESTORE_TARGET_URL="postgresql://postgres.$ref:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
     run set-hosted --pitr --restore-point now --scratch --set-passwords
-  check "--set-passwords is refused on the BOS's project $ref" bash -c "grep -qF \"one of the BOS's own projects\" '$WORK/set-hosted.out' || grep -qF 'names the production project' '$WORK/set-hosted.out'"
+  check "--set-passwords is refused on production's project ($ref)" contains "$WORK/set-hosted.out" 'names the production project'
   check "--set-passwords on $ref: nothing connected" untouched
 done
-RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${PREVIEW_PROJECT_REF:0:1}")${PREVIEW_PROJECT_REF:1}:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
-  run set-hosted-encoded --pitr --restore-point now --scratch --set-passwords
-check '--set-passwords is refused on a percent-encoded preview ref' contains "$WORK/set-hosted-encoded.out" "one of the BOS's own projects"
-PREVIEW_PROJECT_REF='not a ref' RESTORE_TARGET_URL=$REMOTE run set-bad-preview --pitr --restore-point now --scratch --set-passwords
-check 'a malformed PREVIEW_PROJECT_REF is refused' contains "$WORK/set-bad-preview.out" 'PREVIEW_PROJECT_REF is not a Supabase project ref'
+PRODUCTION_PROJECT_REF='' RESTORE_TARGET_URL=$REMOTE run set-unnamed --pitr --restore-point now --scratch --set-passwords
+check '--set-passwords is refused while production is not named' contains "$WORK/set-unnamed.out" 'PRODUCTION_PROJECT_REF is not set'
 
 # R4: in Git Bash on Windows (MSYSTEM set), psql's \password runs under winpty.
 WINPTY="$WORK/winpty-bin"

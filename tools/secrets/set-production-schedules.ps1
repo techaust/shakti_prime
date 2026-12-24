@@ -1,5 +1,5 @@
-# Production schedules (after the first release): the eight QStash schedules of production,
-# each named <id>-production and calling https://shaktiprime.com/api/v1/workers/... (deploy.md
+# Production schedules (after the first release): each schedule of qstashSchedules()
+# (apps/web/src/workers/qstash-schedules.ts), named <route>-production and calling https://shaktiprime.com/api/v1/workers/... (deploy.md
 # section 2 step 6). Uses the QStash token and signing keys set-production-secrets.ps1 kept in your vault.
 # Run:  powershell -ExecutionPolicy Bypass -File "<repository>\tools\secrets\set-production-schedules.ps1"
 . (Join-Path $PSScriptRoot 'production-lib.ps1')

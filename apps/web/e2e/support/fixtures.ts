@@ -8,7 +8,7 @@ export { savedMessagesGone, snap } from './snap';
 
 /**
  * Playwright's `test`, whose every browser context serves the Turnstile stand-in (turnstile.ts).
- * A run against an environment with real Turnstile keys (staging, through E2E_BASE_URL) sets
+ * A run against an environment with real Turnstile keys (a hosted site, through E2E_BASE_URL) sets
  * E2E_REAL_TURNSTILE=1 and keeps Cloudflare's own widget.
  */
 export const test = base.extend({

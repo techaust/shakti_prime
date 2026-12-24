@@ -561,7 +561,7 @@ export interface DocumentResult {
  * `document`: a customer document's masking through the real OCR step, a photo and a three-page
  * image-only PDF (each page drawn as the file checks draw it, then masked), timed per page; and
  * J7's classification of the masked pictures on the stand-in model, which only times the path:
- * the model's own time needs the AI key, which only dev and staging hold. In this process; no
+ * the model's own time needs the AI key, which only the hosted site holds. In this process; no
  * server.
  */
 export async function measureDocument(options: { rounds: number }): Promise<DocumentResult> {

@@ -1,7 +1,7 @@
 # Shared helpers for the secret scripts in this folder (docs/runbooks/deploy.md). Nothing here holds a secret.
-# The scripts work on one Amplify environment, production unless a script names preview
+# The scripts work on the one Amplify environment there is, production
 # (docs/03-roadmap-appendix/new-deployment.md section 2). Its secret values go into the Secrets
-# Manager secret shakti-prime/<environment>/app, as one JSON object; the values the browser, the
+# Manager secret shakti-prime/production/app, as one JSON object; the values the browser, the
 # proxy or the build read, and the switches, are the environment's plain Amplify variables
 # (section 3.6), together under 3 KB. No secret value is ever given to a program on its command
 # line.
@@ -20,7 +20,7 @@ $Global:GhRepo = 'techaust/shakti_prime'
 $Global:Region = 'ap-south-1'
 # The profile set-aws-login.ps1 signs in (aws login), unless another is chosen for this window.
 if (-not $env:AWS_PROFILE) { $env:AWS_PROFILE = 'shakti' }
-if (-not $Global:BosEnvironment) { $Global:BosEnvironment = 'production' }
+$Global:BosEnvironment = 'production'
 $Global:VaultPath = Join-Path $env:USERPROFILE "Documents\shakti-$($Global:BosEnvironment).vault.xml"
 $Global:SecretId = "shakti-prime/$($Global:BosEnvironment)/app"
 # The environment's plain variables as Amplify holds them, read on first use (Get-AmplifyPlain).

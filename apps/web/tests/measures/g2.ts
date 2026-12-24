@@ -13,8 +13,8 @@
 //   outbox      the queue's batch call at 200 messages against a local stand-in (--rounds); no server
 // The voice turn timing runs in the worker's own workspace:
 //   pnpm --filter @shakti/voice-agent exec tsx src/measure-turns.ts
-// A base address other than this machine's is refused without --hosted-run-approved: a run on dev
-// or staging is the owner's go-ahead, never part of a slice. Nothing here runs in CI.
+// A base address other than this machine's is refused without --hosted-run-approved: a run on
+// the hosted site is the owner's go-ahead, never part of a slice. Nothing here runs in CI.
 // Usage: pnpm --filter web exec tsx tests/measures/g2.ts <measure|all> [--base-url <url>]
 //        [--port <n>] [--rounds <n>] [--rates 20,50,100] [--seconds <n>] [--graph-ms <n>]
 //        [--out <file.json>] [--queue stand-in] [--providers meta_whatsapp,exotel_incoming,…]

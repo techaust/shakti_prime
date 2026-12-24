@@ -15,8 +15,8 @@
 //             page, and J7's classification on the stand-in model (--rounds, 5); no server
 //   alerts    app.field_alert_counts() at the company-sized set, with its visit read's plan
 //             (--rounds, 10); no server
-// A base address other than this machine's is refused without --hosted-run-approved: a run on dev
-// or staging is the owner's go-ahead, never part of a slice. There, pull reads the working set of
+// A base address other than this machine's is refused without --hosted-run-approved: a run on
+// the hosted site is the owner's go-ahead, never part of a slice. There, pull reads the working set of
 // the phone whose bearer G4_FIELD_BEARER holds, board signs in as G4_BOARD_EMAIL and
 // G4_BOARD_PASSWORD, and push (which writes 500 commands) is refused. Nothing here runs in CI.
 // Usage: pnpm --filter web exec tsx tests/measures/g4.ts <measure|all> [--base-url <url>]

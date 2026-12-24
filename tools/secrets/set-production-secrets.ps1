@@ -1,8 +1,8 @@
-# The secrets and variables of one hosted environment, production unless -Environment preview is
-# given (docs/runbooks/deploy.md section 1; docs/03-roadmap-appendix/new-deployment.md section 3):
-#   - the GitHub environment of the same name: the database secrets the migrations use, and the
-#     variables SUPABASE_PROJECT_REF and, for production, AWS_DEPLOY_ROLE_ARN;
-#   - the Secrets Manager secret shakti-prime/<environment>/app: every secret value of the app;
+# The secrets and variables of production, the one hosted environment (docs/runbooks/deploy.md
+# section 1; docs/03-roadmap-appendix/new-deployment.md section 3):
+#   - the GitHub environment production: the database secrets the migrations use, and the
+#     variables SUPABASE_PROJECT_REF and AWS_DEPLOY_ROLE_ARN;
+#   - the Secrets Manager secret shakti-prime/production/app: every secret value of the app;
 #   - the Amplify environment's plain variables (section 3.6), kept under 3 KB together.
 # Every secret is typed into a hidden prompt, made here, or read from a file you name; it is
 # checked where it can be and never shown, and never given to a program on its command line. Each
@@ -13,12 +13,11 @@
 # administrator; the environment's stacks infra/aws/files.yaml and infra/aws/app.yaml; the
 # project's CA certificate (Supabase, Project Settings, Database, SSL Configuration), its reference
 # and its database password.
-# Run:  powershell -ExecutionPolicy Bypass -File "<repository>\tools\secrets\set-production-secrets.ps1" [-Environment preview]
-param([ValidateSet('production', 'preview')][string]$Environment = 'production')
-$Global:BosEnvironment = $Environment
+# Run:  powershell -ExecutionPolicy Bypass -File "<repository>\tools\secrets\set-production-secrets.ps1"
+$Environment = 'production'
 . (Join-Path $PSScriptRoot 'production-lib.ps1')
 $vault = Get-Vault
-$site = if ($Environment -eq 'production') { 'https://shaktiprime.com' } else { 'https://preview.shaktiprime.com' }
+$site = 'https://shaktiprime.com'
 Write-Host "Secrets of $Environment ($site). Copy only RESULT or error lines into the chat." -ForegroundColor Cyan
 
 # --- Sign-ins for this run only ---------------------------------------------------------------
@@ -89,14 +88,20 @@ if (Ask-Section '1. Database: the project, the GitHub secrets and the app''s fou
   $dbPassword = $null; $migrator = $null; $changes = $null
 }
 
-# --- 2. The deploy role (production only) --------------------------------------------------------
-if ($Environment -eq 'production' -and (Ask-Section '2. The release''s deploy role (the output DeployRoleArn of production''s app stack)')) {
+# --- 2. The deploy role --------------------------------------------------------
+if (Ask-Section '2. The release''s deploy role (the output DeployRoleArn of production''s app stack)') {
   $role = (Read-Host 'Paste the DeployRoleArn').Trim()
   if ($role -notmatch '^arn:aws:iam::[0-9]{12}:role/shakti-prime-github-deploy$') { Fail 'that is not the role shakti-prime-github-deploy - nothing was changed.' }
   Set-GhEnvVariable 'AWS_DEPLOY_ROLE_ARN' $role
   $sentry = Read-Hidden 'Paste the Sentry token that uploads source maps (Enter to leave it as it is)'
   if ($sentry -ne '') { Set-GhEnvSecret 'SENTRY_AUTH_TOKEN' $sentry }
   $sentry = $null
+  $org = (Read-Host 'Sentry''s organisation, as its address names it (SENTRY_ORG; Enter to leave it as it is)').Trim()
+  if ($org -ne '' -and $org -cnotmatch '^[a-z0-9][a-z0-9-]*$') { Fail 'that is not the name in Sentry''s address - nothing more was changed.' }
+  if ($org -ne '') { Set-GhEnvVariable 'SENTRY_ORG' $org }
+  $project = (Read-Host 'Sentry''s project, as its address names it (SENTRY_PROJECT; Enter to leave it as it is)').Trim()
+  if ($project -ne '' -and $project -cnotmatch '^[a-z0-9][a-z0-9-]*$') { Fail 'that is not the name in Sentry''s address - nothing more was changed.' }
+  if ($project -ne '') { Set-GhEnvVariable 'SENTRY_PROJECT' $project }
 }
 
 # --- 3. The environment's switches -------------------------------------------------------------
@@ -110,8 +115,7 @@ if (Ask-Section '3. The environment: where it runs, its secret, its site, its ma
   if ($key -notmatch '^arn:aws:kms:ap-south-1:[0-9]{12}:key/[0-9a-f-]{36}$') { Fail 'that is not a key of the files stack - nothing was changed.' }
   $dsn = (Read-Host 'Sentry''s DSN for this site (Sentry, the project, Client Keys; Enter to leave it as it is)').Trim()
   if ($dsn -ne '' -and $dsn -notmatch '^https://[0-9a-f]+@[a-z0-9.-]+\.sentry\.io/[0-9]+$') { Fail 'that is not a Sentry DSN - nothing was changed.' }
-  $runs = if ($Environment -eq 'production') { 'production' } else { 'staging' }
-  Set-PlainVariable $vault 'BOS_ENVIRONMENT' $runs
+  Set-PlainVariable $vault 'BOS_ENVIRONMENT' $Environment
   Set-PlainVariable $vault 'BOS_HOSTING' 'amplify'
   Set-PlainVariable $vault 'BOS_SECRETS_ARN' $arn
   Set-PlainVariable $vault 'BETTER_AUTH_URL' $site
@@ -213,22 +217,21 @@ if (Ask-Section '9. Other secret values (key pairs, vendor keys) from a JSON fil
 # --- Read back ------------------------------------------------------------------------------------
 Write-Host ''
 Write-Host '== Read back ==' -ForegroundColor Cyan
-$secretNeeded = @('DATABASE_URL', 'DATABASE_URL_AUTH', 'DATABASE_URL_OUTBOX', 'DATABASE_URL_READER', 'DATABASE_CA_CERT', 'BETTER_AUTH_SECRET', 'TURNSTILE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'VAPID_PRIVATE_KEY')
-if ($Environment -eq 'production') { $secretNeeded += 'BACKUP_BUCKET' }
+$secretNeeded = @('DATABASE_URL', 'DATABASE_URL_AUTH', 'DATABASE_URL_OUTBOX', 'DATABASE_URL_READER', 'DATABASE_CA_CERT', 'BETTER_AUTH_SECRET', 'TURNSTILE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'VAPID_PRIVATE_KEY', 'BACKUP_BUCKET', 'MOBILE_JWT_PRIVATE_KEY', 'MOBILE_JWT_PUBLIC_KEY')
 $secretHave = @((Get-AppSecret).Keys)
 $missingSecret = @($secretNeeded | Where-Object { $secretHave -notcontains $_ })
 $plainNeeded = @('BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BETTER_AUTH_URL', 'MAILER', 'SES_FROM', 'TURNSTILE_SITE_KEY', 'SENTRY_DSN', 'NEXT_PUBLIC_SENTRY_DSN', 'FILES_BUCKET', 'FILES_KMS_KEY_ID', 'VAPID_PUBLIC_KEY', 'VAPID_SUBJECT')
 $plainHave = @((Get-AmplifyPlain).Keys)
 $missingPlain = @($plainNeeded | Where-Object { $plainHave -notcontains $_ })
 $ghHave = @(& $Gh secret list --env $Environment --repo $GhRepo --json name --jq '.[].name')
-$ghNeeded = @('DATABASE_URL_MIGRATOR', 'APP_USER_PASSWORD', 'AUTH_SERVICE_PASSWORD', 'OUTBOX_PUBLISHER_PASSWORD', 'DATABASE_CA_CERT', 'APP_READER_PASSWORD')
-if ($Environment -eq 'production') { $ghNeeded += 'SENTRY_AUTH_TOKEN' }
+$ghNeeded = @('DATABASE_URL_MIGRATOR', 'APP_USER_PASSWORD', 'AUTH_SERVICE_PASSWORD', 'OUTBOX_PUBLISHER_PASSWORD', 'DATABASE_CA_CERT', 'APP_READER_PASSWORD', 'SENTRY_AUTH_TOKEN')
 $missingGh = @($ghNeeded | Where-Object { $ghHave -notcontains $_ })
 $varHave = @(& $Gh variable list --env $Environment --repo $GhRepo --json name --jq '.[].name')
-$varNeeded = @('SUPABASE_PROJECT_REF')
-if ($Environment -eq 'production') { $varNeeded += 'AWS_DEPLOY_ROLE_ARN' }
+$varNeeded = @('SUPABASE_PROJECT_REF', 'AWS_DEPLOY_ROLE_ARN', 'SENTRY_ORG', 'SENTRY_PROJECT')
 $missingVar = @($varNeeded | Where-Object { $varHave -notcontains $_ })
 Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+# Not needed to start: without it the webhook routes answer that they are not available.
+if ($ghHave -notcontains 'WEBHOOK_RECEIVER_PASSWORD') { Write-Host '  Optional and not set: WEBHOOK_RECEIVER_PASSWORD (GitHub), for the webhook routes.' }
 
 if ($missingSecret.Count + $missingPlain.Count + $missingGh.Count + $missingVar.Count -eq 0) {
   Write-Host "RESULT: $Environment has every secret and variable these scripts set: $($secretNeeded.Count) in the secret, $($plainNeeded.Count) plain, $($ghNeeded.Count + $varNeeded.Count) in GitHub." -ForegroundColor Green

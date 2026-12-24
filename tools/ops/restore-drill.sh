@@ -22,10 +22,9 @@
 #
 # The target is a database on this machine, or, with --scratch, a scratch project the owner made.
 # PRODUCTION_PROJECT_REF names production's Supabase project, which is refused by name whatever
-# else is given, and a target not on this machine needs it set (--set-passwords also refuses
-# PREVIEW_PROJECT_REF's project). No file of the repository names either project.
-# BOS_ENVIRONMENT=production is refused too. A copy goes only into a target
-# that holds none of the BOS's tables; --pitr needs a target that holds them.
+# else is given, and a target not on this machine needs it set. No file of the repository names it.
+# BOS_ENVIRONMENT=production is refused too. A copy goes only into a target that holds none of the
+# BOS's tables; --pitr needs a target that holds them.
 #
 # --source compares the restored row counts with RESTORE_SOURCE_URL's, read in read-only
 # transactions only, for the rows made before the copy's time. A source not on this machine must be
@@ -220,18 +219,6 @@ production_ref() {
   [[ -z $ref || $ref =~ ^[a-z]{20}$ ]] ||
     refuse 'PRODUCTION_PROJECT_REF is not a Supabase project ref (twenty lower-case letters).'
   printf '%s\n' "$ref"
-}
-
-# The refs of the BOS's hosted projects: production's (needed) and, when PREVIEW_PROJECT_REF names
-# it, preview's.
-hosted_refs() {
-  local production preview=${PREVIEW_PROJECT_REF:-}
-  production=$(production_ref) || exit 2
-  [[ -n $production ]] ||
-    refuse 'PRODUCTION_PROJECT_REF is not set: name production'"'"'s Supabase project, so the drill can refuse it.'
-  [[ -z $preview || $preview =~ ^[a-z]{20}$ ]] ||
-    refuse 'PREVIEW_PROJECT_REF is not a Supabase project ref (twenty lower-case letters).'
-  printf '%s\n' "$production" $preview
 }
 
 # Refuses an address the drill must not use; $1 names it for the message, $2 is the address.
@@ -614,13 +601,13 @@ main() {
   if [[ $SET_PASSWORDS == yes ]]; then
     [[ $TARGET_KIND == scratch && $SCRATCH == yes ]] ||
       refuse "--set-passwords is for a scratch project, with --scratch: the login roles of a database on this machine are the worktree's own."
-    local ref refs decoded
-    refs=$(hosted_refs) || exit 2
+    local ref decoded
+    ref=$(production_ref) || exit 2
+    [[ -n $ref ]] ||
+      refuse 'PRODUCTION_PROJECT_REF is not set: name production'"'"'s Supabase project, so the drill can refuse it.'
     decoded=$(percent_decode "$TARGET_URL")
-    for ref in $refs; do
-      [[ ${TARGET_URL,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
-        refuse "--set-passwords sets passwords only on a scratch project made for the drill, and the target is one of the BOS's own projects (production or preview)."
-    done
+    [[ ${TARGET_URL,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
+      refuse "--set-passwords sets passwords only on a scratch project made for the drill, and the target is production's."
     [[ -t 0 && -t 2 ]] || refuse '--set-passwords asks for each password at the terminal: run the drill at a terminal.'
   fi
   umask 077

@@ -22,7 +22,7 @@ import {
 // The role journeys of the UAT packs (docs/13-client-packs/uat, docs/03-roadmap-appendix/phase1.md
 // §10): each crosses the screens one role works on, and hands over to the next role where the
 // business does. Every journey makes its own customers and leads through the screens; the dealer
-// credit journey's dealer is the seed's (`e2e/setup/uat.ts`). Run against staging they need the
+// credit journey's dealer is the seed's (`e2e/setup/uat.ts`). Run against a hosted site they need the
 // same signed-in people (users.ts) and the seed's dealers and journey prices.
 
 /** A mobile number no earlier run used, typed the way a caller types it. */
