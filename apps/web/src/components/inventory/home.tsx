@@ -27,14 +27,11 @@ export async function InventoryHome({
   companies,
   noMovementDays,
   headingLevel = 2,
-  linked = true,
 }: {
   companies: readonly HomeCompany[];
   noMovementDays: number;
   /** The level of the company's heading: 2 on `/inventory`, 3 inside a section of `/home`. */
   headingLevel?: 2 | 3;
-  /** Whether the stock screens open for the reader; `/home` may show figures where they do not. */
-  linked?: boolean;
 }) {
   const t = await getTranslations('inventoryHome');
   const label = (f: InventoryHomeFigure) =>
@@ -81,13 +78,9 @@ export async function InventoryHome({
                       entityId={company.entityId}
                       figures={figures}
                       labels={Object.fromEntries(figures.map((f) => [f, label(f)]))}
-                      hrefs={
-                        linked
-                          ? Object.fromEntries(
-                              figures.map((f) => [f, figureHref(f, company.entityId)]),
-                            )
-                          : {}
-                      }
+                      hrefs={Object.fromEntries(
+                        figures.map((f) => [f, figureHref(f, company.entityId)]),
+                      )}
                       loading={t('loading')}
                       hiddenByCount={t('hiddenByCount')}
                     />
@@ -100,7 +93,7 @@ export async function InventoryHome({
                             key={f}
                             label={label(f)}
                             count={count}
-                            href={linked ? figureHref(f, company.entityId) : undefined}
+                            href={figureHref(f, company.entityId)}
                           />
                         );
                       })}
@@ -109,16 +102,14 @@ export async function InventoryHome({
                 </section>
               );
             })}
-            {linked ? (
-              <p>
-                <Link
-                  href={`/inventory/reports?company=${String(company.entityId)}` as Route}
-                  className="text-accent-text underline-offset-4 hover:underline"
-                >
-                  {t('reportsLink')}
-                </Link>
-              </p>
-            ) : null}
+            <p>
+              <Link
+                href={`/inventory/reports?company=${String(company.entityId)}` as Route}
+                className="text-accent-text underline-offset-4 hover:underline"
+              >
+                {t('reportsLink')}
+              </Link>
+            </p>
           </section>
         );
       })}

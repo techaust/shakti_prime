@@ -66,13 +66,15 @@ type Query = Record<string, string | string[] | undefined>;
 /** What both forms of the page know of the person: the companies viewed and their roles there. */
 function viewerOf({ principal, access }: Access) {
   const viewed = access.entities.filter((e) => principal.entityIds.includes(e.entityId));
+  const reach = homeReach(viewed, principal.entityIds, principal.id, principal.permissions);
   return {
     viewed,
     companies: companyNames(access),
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
-    stock: homeCompanies(principal.entityIds, access.entities),
-    reach: homeReach(viewed, principal.entityIds, principal.id, principal.permissions),
+    // The stock figures answer only where the stock screens open.
+    stock: reach.page('inventory-home') ? homeCompanies(principal.entityIds, access.entities) : [],
+    reach,
   };
 }
 type Viewer = ReturnType<typeof viewerOf>;
@@ -348,7 +350,6 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           companies={stock}
           noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
           headingLevel={3}
-          linked={reach.page('inventory-home')}
         />
       ) : view === 'figures' ? (
         <>
@@ -415,7 +416,7 @@ async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
   return (
     <>
       {held.includes('accounts') ? <AccountsPart companies={companies} reach={reach} /> : null}
-      {held.includes('inventory') ? (
+      {held.includes('inventory') && stock.length > 0 ? (
         <section aria-labelledby="home-inventory" className="flex flex-col gap-3">
           <h2 id="home-inventory" className="text-h3">
             {nav('inventoryHome')}
@@ -424,7 +425,6 @@ async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
             companies={stock.filter((c) => entitiesOf('inventory').includes(c.entityId))}
             noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
             headingLevel={level === 2 ? 3 : 2}
-            linked={reach.page('inventory-home')}
           />
         </section>
       ) : null}
