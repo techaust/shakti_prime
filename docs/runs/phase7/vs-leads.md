@@ -444,6 +444,10 @@ With findings 1 to 5, 8 and 9 mended each stands at 9. The differences from the 
 
 **Not checked:** Lighthouse, the Linux baselines (not made yet), the voice and Realtime paths, a session that ends while an outcome is held, and a real phone or provider. Read only: the plans in `calling.md`, the Co-pilot's panel, and the leads board.
 
+### 24-12-2026, the lead: the second review, into the same round
+
+Seven findings, most already mended on `6e31b4c81`: quick work. Still in this round: *Set a call back* is not offered on a lead's page or in Converting for a customer who asked for no calls (D2); `crm.task.create` refuses a call back outside the calling hours, as the outcome's own does (D6); one test for each of the five faults nothing caught. D3, the index's number, is the lead's at the join. D7 goes to `fix/fu-read-then-done`.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
