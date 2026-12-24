@@ -407,4 +407,61 @@ Faults put into the slice's functions in the database, unrelated ones together t
 Dark; the two new pictures against their Linux baselines; an erasure with real file bytes; the letter of a customer with a finished subsidy project; a screen reader; the ZIP of a copy itself (its records were read as the worker gets them). The whole suites were not run again: no code changed after the builder's last run of them but the name on a case. A second person on a case was the same Executive in another tab.
 
 ### The check after the fixes (seat 20, lane 949)
-24-12-2026, Opus 5.6 at high, on `090a9e74d`. Under way. **Two High so far, both seen in the data:** (1) `0475` line 1400 reads which customers the law keeps before the orders are locked (1451), so an order dispatched at the same moment loses its customer's name and GSTIN for good, while the order is told as kept; (2) line 1598 finds a note's audit row by equal words, but the audit trail writes long numbers masked, so an erased note with a telephone number in it keeps its words there, and at the second look with the person's name. The first review's findings hold as mended.
+24-12-2026, Opus 5.6 at high, on `090a9e74d`, on this branch's own database (54331), by scripts through the real commands. SQL lines are of `0475_fu_erase_own_rls.sql`.
+
+**May it go to the prep? No. Two High block it, each mended by about one line; both mends were tried on the database and put back.** All else of both reviews that can be seen without a browser is mended. After the two mends, with a test for each, it may go; no third full review is needed, only those two looked at.
+
+#### New, High
+| # | Where | What happens, to whom, how seen | Smallest fix |
+|---|---|---|---|
+| N1 | 1400, before the lock at 1451; used at 1458 | **An order dispatched at the same moment loses its buyer's name and GSTIN for good.** The function reads which customers the law keeps, then waits for the orders' lock, then reads the orders anew. An order whose dispatch commits during that wait is no longer open, so its customer waits for nothing, and is not in the older list of kept ones either. Two connections: one sets the order dispatched and commits after 1.5 s, the other erases from 0.5 s on. After it the customer's name is empty and its GSTIN null, while the case tells "orders, quotes and sites kept for tax" and no customer. The same at the second look, with two orders, one closed and the other being dispatched. Rare, but nothing brings the name back, and the invoice has none. A proforma or a first payment committing in that wait goes the same way (read, not run). *Came with this fix round*: before it, the list was read after the lock. On `main` (`0451`, read) the function locks no order and waits for none, so there any order not yet dispatched loses the name without a race; this slice is what promises better | Take the open orders' lock (1451, for `app.privacy_open_orders()` of the same customers) just before line 1400 as well. Tried: both runs keep the name and GSTIN, and the first tells "customer: tax_records" |
+| N2 | 1650 | **An erased note stays readable in the audit trail when it holds a telephone number.** The note's audit row is found by equal words, but the audit trail writes long numbers masked, so the words never match. Row before and after, at the second look: the note is deleted, and its row still reads `{"body":"Ammcea Quillfdndefgc on +********5725 is ill"}`; the note beside it with no number became `{"body":"removed"}`. At the first look the asker's full name saves the row; a note with a number and no full name ("Call 98… after the rain, his wife is ill") stays there too, as does one with anybody's number. At the second look the name helps no more, since it is gone by then. It touches the notes on a customer others share that hang on no enquiry and were chosen to be erased: the most ordinary note there is. The case and the letter say "The record of who did what, without personal details", and a second case for the same person is refused, so nothing mends it later. *This slice's*: on `main` no note of a shared customer is erased, and on a customer erased whole every row goes by the customer's id, there and here | Find the row by its own moment too: add `or (x.command = 'crm.note.add' and x.created_at = n.created_at)`; both are written in one transaction. Tried: of ten notes in both looks no word is left |
+
+#### New, Medium
+| # | Where | What happens | Smallest fix |
+|---|---|---|---|
+| N3 | no code; `admin-privacy.md` says "Then open the case again" | **Nobody learns that the order has closed.** The second look is started by a person alone: whoever holds `privacy.write` (the Executive) and presses *Erase what is left*. No notice, no job and no mark on the list says that a case can now be finished; only the due day's *overdue* shows, and that says the same for an order still open. Until somebody remembers, the name, GSTIN, site, papers and what was written since stay, and the customer's page goes on saying "once their open order is closed". Order that never closes: the case stays open and overdue, for ever | A notice to the one who handles the case when the last or any waited order closes; or, smaller, a line in the list of cases: "Its order is closed: erase what is left". A slice of its own is enough |
+
+#### New, Low
+- **What was written over, not written new, is not looked at again** (648, by the day a record was made). On a shared customer, while the order is waited for: the customer renamed to the asker's name, or the other person's site address given the asker's name. Both stay, unasked and untold, with their audit rows (tried). A renamed customer is the likelier; ask about `customer` again when its name or GSTIN holds a part of it, or compare `updated_at`.
+- **A person typed in again on the customer while it waits** is "somebody else" to the second look: the customer is called by that name and stays "for its other people" (tried by SQL; I found no command that puts a second person on a customer: a new enquiry makes a customer of its own). The names of the others are on the page only when something is asked. Show them always at the second look.
+- **A WhatsApp chat counts by the day its message was sent, not received** (377): one sent before the erasure and taken in after it is neither asked about nor told, if its number is nobody's (tried by SQL; hardly reachable, since such a chat gets no customer by itself). Use the later of the two days.
+- **"Their open order"** on the customer's page is untrue when the name waits for the other person's order, and when it has closed. "an open order" is true in both.
+
+#### The first review, each by the way it was found
+| | Now |
+|---|---|
+| H1 | **Mended**, but for N2's audit rows. Written while an order was waited for: notes, a file, a paper, a site, an enquiry, a passed-on note, a call, a chat. Alone on the customer all of it went, unasked and counted; shared, each was asked about once, *erase* took it and *keep* told it. A note, task or answer on the erased enquiry, a new enquiry on a customer erased whole and a new name for the erased person are refused |
+| H2 | **Mended**: nine forms of a shared number, on own, others' and no enquiry: asked each time; kept, nothing was lost |
+| H3 | **Mended**: joined as alone, "documents: tax records" is told |
+| M1 | **Mended**: a changed site and chat lost their choice; the erasure was refused |
+| M2, M3 | **Mended**: a GSTIN alone, a part of the name, and a first name each way raise the question |
+| L1 | **Mended**: "Ali" blanked no row of "Vaishali" or "quality" |
+| L2, L3, L4, L6 | **Mended**: the sentence, `leftOut`, the counts and the claim, two tests (all read; the counts and `leftOut` run too) |
+| L5 | **Mended**: a second case counts nothing, and while the first waits it waits with it and cannot be answered |
+| L7 | **Mended**: `seen` |
+
+**Review 2 (seat 15), by data:** H1 mended (as H2 above). H2 mended: a changed choice, a new person, a new order, a new note and no `seen` at all were each refused with nothing erased. H3 mended: the name waited for the other person's order, went when it was cancelled (the customer then bears the one who stays, no GSTIN), and stayed, told for tax, when it was dispatched. M1, M3, M4 and M7 mended in what the page is given; M8's cases are in the suite; an erased case can be neither refused nor answered early. M2, M5, M6 and the Lows on focus and layout: read only.
+
+#### Waiting for an order, the rest
+- Two orders, one closed after the other: the look settles what the first held, and what is still needed moves to the second; nothing is asked twice. Both open: refused, "still under way". A new order made meanwhile is waited for as well, the other person's at the asker's site too (the site alone waits).
+- Cancelled: all goes. Dispatched: name, site, quote, order and papers stay, told for tax. Dispatched and taken back before the look: it waits again.
+- Two connections: the order's cancelling uncommitted when the look begins, or when the first erasure does (it is waited for, right end); two looks at once (the second is told it is done); a note not yet committed (the look is refused as changed, nothing lost); a join, an undoing, a choice and a refusal beside an erasure (as in the first review, right each time). No deadlock. N1 is the one that ends wrong.
+- Stopped before its commit: not one row of any table had changed, and the next look finished.
+- Another company's note is asked about there; one who works in one company alone sees its kind only and cannot finish.
+
+#### The whole database, before and after
+226 tables of every schema, each row as text, the partitioned ones whole; two and three people on joined customers, with two orders and with none, *erase* and *keep*. With no telephone number in a loose note (N2), of the erased person there stay: what the case tells; the raw WhatsApp delivery in `webhook_inbox`, until its purge; and our own message to them, "Namaste <name>", in `whatsapp_messages`. The last two stand on `main` too; the message is told nowhere and deserves a line under what is kept. The search columns, notices, events, traces and stored names were clean. The other way: every changed row was compared; of the other two people nothing changed but `erasure_reached_at`, the person off their customer, and the records chosen to go.
+
+#### The words against the data
+The case, its waits, what was erased and kept, and the letter were drawn from the real components in five states (before; waiting for two; one closed; waiting for one; done) beside counts of the rows. They agree, but for "without personal details" (N2), a name lost untold (N1) and the Low above. The help page is true; the letter cannot be sent while anything waits.
+
+#### Against `main`
+- The eight functions that exist there were compared with its last text: only this slice's lines differ, and the three keys of leave taken back are in the copy. The new ones all have `search_path = ''`; every helper is closed to `app_user`; the definers check their right in the body and refuse nulls, no context, another company and every role but the Executive's (19 roles; `customer_erasure_waits()` answers yes or no to those who read customers). The new table is forced and written by no role.
+- **`main` has moved since:** #489 brought its own 0474 to 0476, so this slice's two must be renumbered to come after them, and its snapshots and journal made again. It redefines none of these functions. Conflicts: the journal, two snapshots, `05-database.md`, the dictionary and the ERD.
+
+#### Rules broken on purpose
+Four so far, each noticed, each put back; four more wait for the lock.
+
+#### Not checked
+What only a browser shows: focus, layout, the page read again after a refusal, the dialogs' order, the help page as drawn. Visits offered, surveys, loans, payments and import rows in the comparison of every row (the suite has them; I made none). `main`'s function was read, not run. The speed was not measured again. Whole suites, lint and typecheck: the builder's, not run again; only the slice's own five files were.
