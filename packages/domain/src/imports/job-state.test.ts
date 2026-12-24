@@ -39,6 +39,9 @@ describe('import job states', () => {
     ['previewed', 'committing'],
     ['committing', 'committed'],
     ['committing', 'failed'],
+    // Rows held back while the rest went in, and the undo of those that did.
+    ['committing', 'previewed'],
+    ['previewed', 'rolled_back'],
     ['committed', 'rolled_back'],
     ['failed', 'rolled_back'],
     ['uploaded', 'discarded'],

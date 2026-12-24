@@ -7,6 +7,7 @@ export type ImportJobEvent =
   | 'preview'
   | 'commit'
   | 'add_batch'
+  | 'hold_back'
   | 'finish'
   | 'stop'
   | 'roll_back'
@@ -49,7 +50,8 @@ export const importJobMachine = defineMachine<
   stateNotes: {
     uploaded: 'The file is read and its rows are stored; its columns wait to be matched.',
     mapped: 'The columns are matched; the rows wait to be checked.',
-    previewed: 'Every row is checked; nothing is added yet.',
+    previewed:
+      'Every row is checked. Nothing is added yet, or the rows that went in are, and the others wait to be looked at.',
     committing: 'The worker adds the rows, a batch at a time.',
     committed: 'Every row that could be added is added.',
     failed: 'Adding stopped at a batch; the rows of the earlier batches stay.',
@@ -98,6 +100,14 @@ export const importJobMachine = defineMachine<
     },
     {
       from: ['committing'],
+      event: 'hold_back',
+      to: 'previewed',
+      permission: 'imports.write',
+      scope: 'entity',
+      note: 'No ready row is left but those held back, because a customer or vendor they may be came onto the list after the check. The rows that went in stay.',
+    },
+    {
+      from: ['committing'],
       event: 'finish',
       to: 'committed',
       permission: 'imports.write',
@@ -123,6 +133,15 @@ export const importJobMachine = defineMachine<
       emits: 'imports.job.rolled_back',
     },
     {
+      from: ['previewed'],
+      event: 'roll_back',
+      to: 'rolled_back',
+      permission: 'imports.write',
+      scope: 'entity',
+      emits: 'imports.job.rolled_back',
+      note: 'Only once some rows went in and others were held back.',
+    },
+    {
       from: ['uploaded', 'mapped', 'previewed'],
       event: 'discard',
       to: 'discarded',
@@ -141,7 +160,7 @@ export const importJobMachine = defineMachine<
             'the uploaded file’s bytes are deleted by the next hourly import purge, which lists the files of ended jobs',
         },
       ],
-      note: 'Refused once adding has begun: what an import added is taken back by undoing it.',
+      note: 'Refused once a row was added: what an import added is taken back by undoing it.',
     },
   ],
 });

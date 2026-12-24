@@ -12,7 +12,10 @@ Bring in a file that fills a list in one go: leads, customers, vendors, items or
 ## Good to know
 
 - **To finish** keeps the files you left half done, and **Added** says what came of the others.
+- The check says when a row may already be on your list. Look at those rows before you add them.
+- If somebody comes onto your list while you look, nothing is added and the rows come back to you. If it happens while the rows go in, only that row comes back; the others are added.
 - Get the rows to correct as a file, correct them, and bring that file in.
 - Opening stock is added once for a company. Correct every row of its file before you add any.
 - A wrong file can be thrown away before anything is added: open it, then **More**.
-- An import can be undone after. The question before it says what goes and what stays.
+- An import can be undone after. The question before it says what goes and what stays. A record that is in use stays: its row says so, and the counts say how many were kept.
+- An items file can be added again after it was undone, and its items go back on sale. An item somebody took out of sale stays out. To keep one out after an import was undone, open the item and choose **Keep out of sale**; a vendor has **Keep archived**.

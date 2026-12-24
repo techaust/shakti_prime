@@ -1,6 +1,6 @@
 {
-  "id": "6c6c55ec-c297-498c-a960-912b2cfa3967",
-  "prevId": "24fcd5df-0c31-4e25-93cd-33e158a1d8d2",
+  "id": "1f9ca102-48ba-4b77-9d5d-32b375e226e2",
+  "prevId": "20e4e493-9680-4a99-b0ff-348e5710c563",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -15533,11 +15533,7 @@
         },
         "import_jobs_state_check": {
           "name": "import_jobs_state_check",
-          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed', 'discarded')"
-        },
-        "import_jobs_discarded_purged_check": {
-          "name": "import_jobs_discarded_purged_check",
-          "value": "\"import_jobs\".\"state\" <> 'discarded' or \"import_jobs\".\"purged_at\" is not null"
+          "value": "\"import_jobs\".\"state\" in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed')"
         },
         "import_jobs_format_check": {
           "name": "import_jobs_format_check",

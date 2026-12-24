@@ -1161,12 +1161,14 @@ describe('POST /api/v1/workers/imports/commit', () => {
 
   it('hands the next run to the queue with an id that names the job and its progress', async () => {
     const body = { jobId: newId(), entityId: 1, userId: gm.id };
-    await scheduleImportCommit(body, 500);
-    await scheduleImportCommit(body, 500);
+    const [at, later] = ['2026-12-23T06:00:00.000Z', '2026-12-23T06:00:01.250Z'];
+    await scheduleImportCommit(body, at);
+    await scheduleImportCommit(body, at);
     expect(request.published).toEqual([
-      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, 500) }),
-      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, 500) }),
+      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, at) }),
+      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, at) }),
     ]);
-    expect(importRunId(body.jobId, 500)).not.toBe(importRunId(body.jobId, 1000));
+    // Add pressed again for the rows a run left out starts a run, also when it had added none.
+    expect(importRunId(body.jobId, at)).not.toBe(importRunId(body.jobId, later));
   });
 });

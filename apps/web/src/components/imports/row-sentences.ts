@@ -51,7 +51,7 @@ export function useRowSentences(kind: ImplementedImportKind): {
       case 'vendor':
         return f.vendor === undefined
           ? t('check.finding.vendorHidden')
-          : t('check.finding.vendor', {
+          : t(f.vendor.archived ? 'check.finding.vendorArchived' : 'check.finding.vendor', {
               vendor: namesakeWords(f.vendor, (gstin) => t('check.finding.vendorGstin', { gstin })),
             });
       case 'sameNameRow':

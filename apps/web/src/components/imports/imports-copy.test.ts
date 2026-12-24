@@ -75,6 +75,28 @@ describe('the words of each kind of import', () => {
     }
   });
 
+  it('says that leads in use stay, in the question, the answer and the page', () => {
+    for (const key of [
+      'imports.rollbackDialog.intro',
+      'imports.rollbackDialog.done',
+      'imports.done.rolledBackIntro',
+    ]) {
+      expect(words(key, 'leads', 5), key).toContain('except any in use since');
+    }
+    expect(words('imports.rollbackDialog.intro', 'leads', 1)).toContain(
+      'unless it is in use since',
+    );
+  });
+
+  it('says that the same file puts undone items back on sale, never that nothing does', () => {
+    for (const key of ['imports.rollbackDialog.intro', 'imports.done.rolledBackIntro']) {
+      expect(words(key, 'items', 5), key).toContain(
+        'Adding the same file again puts the items back',
+      );
+    }
+    expect(words('imports.rollbackDialog.intro', 'items', 5)).not.toMatch(/can't reverse/);
+  });
+
   it('names and explains every kind on the way in', () => {
     for (const kind of IMPLEMENTED_IMPORT_KINDS) {
       expect(en.imports.kinds, kind).toHaveProperty(kind);

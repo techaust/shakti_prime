@@ -333,7 +333,7 @@ describe('the rows of the check step', () => {
   });
 
   it('reads a row as added after an undo that leaves its change as it is', () => {
-    const undone = { state: 'rolled_back', createdType: null } as const;
+    const undone = { state: 'rolled_back', createdType: null, kept: false } as const;
     expect(shownRowState(undone, 'items')).toBe('committed');
     expect(shownRowState(undone, 'pin_codes')).toBe('committed');
     expect(shownRowState({ ...undone, createdType: 'account_link' }, 'accounts')).toBe('committed');
@@ -341,7 +341,15 @@ describe('the rows of the check step', () => {
     expect(shownRowState({ ...undone, createdType: 'vendor_update' }, 'vendors')).toBe(
       'rolled_back',
     );
-    expect(shownRowState({ state: 'valid', createdType: null }, 'items')).toBe('valid');
+    expect(shownRowState({ state: 'valid', createdType: null, kept: false }, 'items')).toBe(
+      'valid',
+    );
+  });
+
+  it('reads a row an undo left because it is in use as kept', () => {
+    const kept = { state: 'rolled_back', kept: true } as const;
+    expect(shownRowState({ ...kept, createdType: 'item' }, 'items')).toBe('kept');
+    expect(shownRowState({ ...kept, createdType: 'vendor_update' }, 'vendors')).toBe('kept');
   });
 
   it('names every kind of row by two fields its file can hold', () => {
@@ -371,7 +379,13 @@ describe('the rows of the check step', () => {
   });
 
   it('names the vendors and the other row a vendor may already be (P45)', () => {
-    const seen = { id: newId(), name: 'Balaji Pipes', gstin: null, city: 'Ajmer' };
+    const seen = {
+      id: newId(),
+      name: 'Balaji Pipes',
+      gstin: null,
+      city: 'Ajmer',
+      archived: false,
+    };
     const hidden = newId();
     expect(
       rowFindings(

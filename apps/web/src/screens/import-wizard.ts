@@ -26,14 +26,16 @@ import type { StatusTone } from '@shakti/ui';
 // contracts, so no schema reaches the browser; `import-wizard.test.ts` keeps the lists equal.
 
 /**
- * What a row's status says. After an undo, a row whose change the undo leaves as it is (a customer
+ * What a row's status says. After an undo, a row it left because the record is in use reads as kept,
+ * and a row whose change the undo leaves as it is (a customer
  * given another company, or an item or post office it changed, which names no record) still reads
  * as added, as the counts have it.
  */
 export function shownRowState(
-  row: Pick<ImportRowDto, 'state' | 'createdType'>,
+  row: Pick<ImportRowDto, 'state' | 'createdType' | 'kept'>,
   kind: ImplementedImportKind,
-): ImportRowState {
+): ShownRowState {
+  if (row.kept) return 'kept';
   const stays =
     row.createdType === 'account_link' ||
     (row.createdType === null && (kind === 'items' || kind === 'pin_codes'));
