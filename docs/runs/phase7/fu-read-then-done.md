@@ -643,7 +643,7 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 24-12-2026, Opus 5.6 at high. **The command side of this half stands:** 28 commands of Buying, Stock, Money, Returns and Settings hold a press to what its page showed, and 3 more had a mend of their own; each has a test on two connections, or, where nothing is compared, a plain one. What an area's branch has mended is left to it and named. No screen sends the facts yet, so `seen` stays optional and nothing changes for a person today; two sentences and the kind of one refusal do. [`as-read-list.test.ts`](../../../packages/domain/src/command/as-read-list.test.ts) names every command of the registry. No migration.
 
 #### The rows
-Commits: `799e91bde` to `509ced7ed` are lane 976's, `76f3a227a` and `d95305389` this lane's. High rows are in bold.
+Commits: `799e91bde` to `509ced7ed` are lane 976's, `76e84c825` to `775be0597` this lane's. High rows are in bold.
 
 | Row | State | What the page sends; who changed it |
 |---|---|---|
@@ -727,4 +727,8 @@ For the first three `seen` stays optional for good, and the list says so. The pl
 - **Seen to fail:** with the check made to pass everything, all of them. With a turn of its own or a second read taken out, the case of that command: the terms, the three of a return, the caller's profile, both of the tax rates, the number, the item's vendors and the milestone.
 
 #### Checks
-CHECKS_HERE
+Each through the lock, on `775be0597`:
+
+- Green: typecheck; the unit tests (domain 4,550, web 3,656 and 1 skipped, contracts 392, `packages/db` 249, the kit 275); `format:check`; `copy-lint`; the whole lint.
+- **Not run yet:** the build and `js-budget` (waiting at the lock), and the whole `pnpm test:security`, which waits for a fresh database. The suites this lane touched passed one by one on a used one.
+- **Not run:** the journeys; no screen changes here.
