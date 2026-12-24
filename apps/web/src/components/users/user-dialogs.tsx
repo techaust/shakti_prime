@@ -190,8 +190,8 @@ export function RolesForm({
     roleChoicesOf(user.entityRoles, companies),
   );
   const [needsRole, setNeedsRole] = useState(false);
-  const { load } = useQuery<OpenLeadsDto[]>();
-  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
+  const { load } = useQuery<OpenLeadsDto[] | null>();
+  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | null | undefined>();
   useEffect(() => {
     load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
   }, [load, user.id]);
@@ -494,8 +494,10 @@ export function MoveLeadsForm({
 export function useMoveLeadsNotice(): (result: ReassignAllDto, name: string) => string {
   const t = useTranslations('users.moveLeadsDialog');
   return (result, name) => {
+    // Whoever sees a part of the leads only is never told that there were none, nor whose the rest are.
+    if (result.teamOnly && result.moved === 0) return t('noneSeen', { name });
     const done = t('done', { count: result.moved, remaining: result.remaining, name });
-    return result.teamOnly ? `${done} ${t('doneTeamOnly', { name })}` : done;
+    return result.teamOnly ? `${done} ${t('doneSeenOnly', { name })}` : done;
   };
 }
 
