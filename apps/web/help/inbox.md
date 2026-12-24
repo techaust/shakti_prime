@@ -6,7 +6,7 @@ What the assistants suggest, and the leads passed to you, wait here for your ans
 
 - Choose a suggestion on the left and read it on the right. On a phone it opens on its own.
 - Press the first button to carry it out. It says what will happen, such as **Send reply** or **Make draft quote**.
-- Change the words, the time or the lines first, in the boxes, when it is nearly right.
+- Change the words or the time first, in the boxes, when it is nearly right. **Change the quote** opens a suggested quote, to change its lines.
 - Press the second button when it should not happen. Nothing is sent or changed then.
 - Take an answer back with **Undo**. Each one waits ten seconds before it is carried out.
 - Add several calls to people's lists in one press, with **Add both** or **Add all**, once you have looked through them.
@@ -14,7 +14,7 @@ What the assistants suggest, and the leads passed to you, wait here for your ans
 
 ## Good to know
 
-- Each item shows whom it is about, what the customer wrote, and why it is suggested.
+- Each item shows whom it is about, what the customer wrote, and which assistant suggests it.
 - A message to a customer always goes on its own, never with others in one press.
 - If something could not be carried out, it comes back to your inbox with the reason and your words.
 - The number beside **Agent Inbox** counts what waits for you.
