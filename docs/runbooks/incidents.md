@@ -316,23 +316,23 @@ A confirmed visit the engineer did not make: the engineer was held up, the custo
 Someone picking, receiving or looking for stock finds a bin holding more or less than **Inventory › Stock** says, or a serial where the records do not put it. The records change only through a movement with its reason, so the difference is counted, reviewed and posted, never typed over ([phase 3 design §7.3](../03-roadmap-appendix/phase3.md#73-h3-stock-counts)).
 - **What it looks like:** a person reports it; a pick or a move is refused for want of stock ("There isn't enough of this item in that bin."); a serial scanned at a bin opens a page that names another bin. No alert names a single difference: the nightly ledger check (§29) compares the records with their own movements, not with the shelf.
 - **Who acts:** the Inventory Manager of the company (counts, reverses and posts); the Store Manager counts.
-1. On the item's stock card (**Inventory › Stock**, then the item), read its movements, newest first. A movement made in error in the last 7 days (`WORKSHOP_DEFAULTS.stock.reversalDays`), such as a move to the wrong bin or an adjustment of the wrong quantity, is undone with **Reverse** on its row (**Reverse movement**, a reason is optional). A receipt, a dispatch or an opening line has no **Reverse**: §26 covers a receipt, and a dispatch is cancelled from its own page (**Cancel dispatch**) while it has not left.
+1. On the item's page (**Stock** › **All items**, then the item), press **Show all movements** and read them, newest first. A movement made in error in the last 7 days (`WORKSHOP_DEFAULTS.stock.reversalDays`), such as a move to the wrong bin or an adjustment of the wrong quantity, is undone with **Reverse** on its row (**Reverse movement**, a reason is optional). A receipt, a dispatch or an opening line has no **Reverse**: §26 covers a receipt, and a dispatch is cancelled from its own page (**Cancel dispatch**) while it has not left.
 2. Otherwise count it: **Inventory › Stock counts** › **Start a count**, the hub, and **Chosen items** (or the bins), then **Start count**. The Store Manager counts on the counting screen without seeing what the records expect, and presses **Send for review**.
 3. On the review, the Inventory Manager reads each difference and the movements made during the count, presses **Count again** on any line in doubt, and posts. Each difference becomes a count movement; a serial missing is written off with its reason, and a serial found is taken in where it was counted.
-4. Damage the person can see (a broken pump, a cut cable) is an adjustment instead: **Adjust stock** on the stock card, **Damaged (take stock out)**, with the reason.
+4. Damage the person can see (a broken pump, a cut cable) is an adjustment instead: **Adjust stock** on the item's page, **Damaged (take stock out)**, with the reason.
 - **Meanwhile:** the stock card shows the records as they stand; an order whose hold sits on the short stock may be picked short, and its dispatch waits for the rest.
-- **When it is settled:** the count reads **Posted**, the stock card shows its count movements, and the bin holds what was counted. Print the count sheet (`/inventory/counts/{id}/sheet`) for the record.
+- **When it is settled:** the count reads **Finished**, the item's page shows its count movements, and the bin holds what was counted. Print the count sheet (`/inventory/counts/{id}/sheet`) for the record.
 
 ## 25. An e-way bill lapsed on the road
 A dispatch above the e-way bill limit (₹50,000, `WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise`) leaves the hub only with a valid e-way bill for its vehicle. The hourly e-way watch tells the dispatch's maker and the Inventory Manager when the bill of a dispatch still on the road lapses within 6 hours, and again once it has lapsed ([phase 3 design §8.1](../03-roadmap-appendix/phase3.md#81-d2-dispatch-challans-and-the-e-way-bill-gate)).
 - **What it looks like:**
   - Sentry: `stock.eway_lapsed`, once a day per company, with the company's code, the number of dispatches on the road whose latest bill has lapsed and the hours since the oldest lapsed (DEPLOY §1 step 8).
   - Notices "E-way bill lapses soon" and "E-way bill lapsed" to the dispatch's maker and the Inventory Manager.
-  - **Inventory › Dispatch**: "E-way bills lapsing on the road" at the top, and the **Inventory overview** figure "E-way bills running out".
+  - **Dispatch** › **On the road**: the dispatch stands first and says "E-way bill runs out" or "E-way bill has run out", and the **Inventory overview** figure "E-way bills running out".
 - **Who acts:** Accounts or the Inventory Manager (each may enter e-way bills); the Inventory Manager calls the driver.
-1. Open the dispatch from the notice or from **Inventory › Dispatch** and note its e-way bill number, vehicle and where the driver is.
+1. Open the dispatch from the notice or from **Dispatch** › **On the road** and note its e-way bill number, vehicle and where the driver is.
 2. Extend the bill on the e-way bill portal, or make a new one where the portal no longer allows it; both are done outside the app, as the bill was.
-3. On the dispatch's page press **Record e-way bill** and enter the new number and validity, with the vehicle: an extension is recorded as a new entry, and the dispatch reads the latest.
+3. On the dispatch's page press **Record a new bill** and enter the new number and validity, with the vehicle: an extension is recorded as a new entry, and the dispatch reads the latest.
 4. Send the driver the new number by phone, for any check on the road.
 - **Meanwhile:** the goods are on the road with a lapsed bill and can be held at a check; the customer sees nothing in the app.
 - **When it is settled:** the dispatch leaves "E-way bills lapsing on the road", its page lists the new bill under **E-way bills**, and the next day's alert does not come for that company. Once the goods arrive (**Record arrival**), the watch stops.
@@ -389,7 +389,7 @@ Stock held for a confirmed order is held for 15 days (`WORKSHOP_DEFAULTS.stock.r
   - **Inventory › Reports › Backorders**: what confirmed orders still wait for, oldest first, with the date stock is expected.
 - **Who acts:** the Inventory Manager, with each order's owner in sales.
 1. Open each order from its notice. Under **Stock held for orders**, for each hold: **Extend** (once, with the reason) when the goods leave soon; **Release** when the order will not take them now; **Move** to hold the same quantity in another hub with free stock.
-2. There is no list of every hold ending soon across orders: the notices and each item's stock card (holds soonest to end first) are the way in.
+2. There is no list of every hold ending soon across orders: the notices and each item's page (**Held for orders**, soonest to end first) are the way in.
 3. For orders waiting long: on **Backorders**, read what each waits for and its expected date. Chase the purchase order (**Inventory › Reports** › **Purchase orders and receipts**, its overdue orders), or raise one; stock received into a storage bin goes to the waiting orders in turn by itself.
 4. The order's owner tells each customer whose delivery moves.
 - **Meanwhile:** an order whose hold ended keeps its place behind earlier orders only for stock that arrives later; stock freed by the hold may go to another order.
