@@ -201,6 +201,82 @@ describe('readMyAttendanceMonth', () => {
     );
   });
 
+  it('counts a day as absent only when none of the person’s companies accounts for it', async () => {
+    // On the staff of two companies: a check-in, leave, a check-in that waits and a day off in the
+    // one are no absence in the other; Tuesday is one in both.
+    const both = await person('tele_caller_cc', 'both');
+    const [there, offSaturday, type] = [newId(), newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id)
+                 select app.uuid_v7(), user_id, ${OTHER}, role_id from user_entity_roles
+                  where user_id = ${both.principal.id} and entity_id = ${E}`;
+        await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min,
+                                     grace_min, weekly_off_days, created_by)
+                 values (${offSaturday}, ${OTHER}, ${`hr2q five ${tag}`}, '09:30', '18:00', 30, 10,
+                         '{6,7}', ${hr.principal.id})`;
+        await tx`insert into employees (id, entity_id, user_id, name, phone, joined_on, shift_id,
+                                        created_by)
+                 values (${there}, ${OTHER}, ${both.principal.id}, ${both.name}, '+919800000002',
+                         '2026-10-05', ${offSaturday}, ${hr.principal.id})`;
+        // By another name, so that this file's counts of its own people stay as they are.
+        await tx`update employees set joined_on = '2026-10-05', name = ${`In two ${tag}`}
+                  where id = ${both.employeeId}`;
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward,
+                   is_paid, created_by)
+                 values (${type}, ${E}, ${`hr2q both ${tag}`}, 12, false, true,
+                         ${hr.principal.id})`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                   to_date, days, state, requested_by, decided_by, decided_at)
+                 values (${newId()}, ${E}, ${both.employeeId}, ${type}, '2026-10-07',
+                         '2026-10-07', 1, 'approved', ${both.principal.id}, ${hr.principal.id},
+                         now())`;
+      }),
+    );
+    await checkIn(both, '2026-10-05 09:30:00');
+    await checkIn(both, '2026-10-05 18:00:00', 'office_out');
+    await checkIn(both, '2026-10-08 09:30:00', 'office_in', true);
+    await checkIn(both, '2026-10-09 09:30:00');
+    await checkIn(both, '2026-10-09 18:00:00', 'office_out');
+    const now = new Date('2026-10-12T00:30:00Z');
+    const mine = async (employeeId: string, entityIds = [OTHER, E]) => {
+      const month = await read({ ...both.principal, entityIds }, (ctx) =>
+        readMyAttendanceMonth(ctx, { month: '2026-10', employeeId }, now),
+      );
+      const which = (elsewhere: boolean) =>
+        month.days
+          .filter((d) => d.status === 'absent' && d.elsewhere === elsewhere)
+          .map((d) => d.date);
+      return { absent: which(false), elsewhere: which(true), month };
+    };
+    const second = await mine(there);
+    expect(second.absent).toEqual(['2026-10-06']);
+    expect(second.elsewhere).toEqual(['2026-10-05', '2026-10-07', '2026-10-08', '2026-10-09']);
+    expect(second.month).toMatchObject({ totals: { absent: 1 }, workingDays: 1, leaveDays: 0 });
+    const first = await mine(both.employeeId);
+    expect(first.absent).toEqual(['2026-10-06']);
+    expect(first.elsewhere).toEqual(['2026-10-10']);
+    expect(first.month).toMatchObject({ totals: { absent: 1, present: 2 }, workingDays: 5 });
+    // The company's own month, which the sheet reads too, knows this company alone.
+    const totals = await read(hr.principal, (ctx) =>
+      attendanceMonthTotals(
+        ctx.tx,
+        [
+          {
+            id: both.employeeId,
+            entityId: E,
+            shiftId: shift,
+            joinedOn: '2026-10-05',
+            leftOn: null,
+          },
+        ],
+        '2026-10',
+        now,
+      ),
+    );
+    expect(totals.get(both.employeeId)).toMatchObject({ absent: 2, present: 2, onLeave: 1 });
+  });
+
   it('answers no record for someone not on the staff, and refuses another’s record', async () => {
     const outsider = await createTestPrincipal('tele_caller_cc', [E]);
     const none = await read(outsider, (ctx) =>

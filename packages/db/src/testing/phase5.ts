@@ -1986,9 +1986,10 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
   MyAttendanceMonthDto: {
     slice: 'HR2',
-    fields: words(`absent atSite checkIns date dayOff days daysPresent distanceM employeeId entityId
-      firstInAt halfDays holidays id lastOutAt late leaveDays marks minutesWorked month needsReview
-      occurredAt onLeave placeName presence present records review status today totals type
+    fields:
+      words(`absent atSite checkIns date dayOff days daysPresent distanceM elsewhere employeeId
+      entityId firstInAt halfDays holidays id lastOutAt late leaveDays marks minutesWorked month
+      needsReview occurredAt onLeave placeName presence present records review status today totals type
       waitingRegularisationId waitingReview weeklyOff withinGeofence workingDays`),
   },
   TeamAttendanceDayDto: {

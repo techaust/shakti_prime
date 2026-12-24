@@ -214,6 +214,11 @@ export const AttendanceDayDto = z
     lastOutAt: z.iso.datetime().nullable(),
     minutesWorked: z.number().int().min(0).nullable(),
     checkIns: z.array(AttendanceCheckInDto),
+    /**
+     * Absent in this company, while in another of theirs the person came in, was on leave or had
+     * the day off: no absence to them.
+     */
+    elsewhere: z.boolean(),
     /** A request to correct the day still waiting, which the person may take back. */
     waitingRegularisationId: IdSchema.nullable(),
   })

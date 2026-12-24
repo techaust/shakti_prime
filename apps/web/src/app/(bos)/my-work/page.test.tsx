@@ -113,6 +113,7 @@ const day = (date: string, change: Partial<AttendanceDayDto> = {}): AttendanceDa
   lastOutAt: `${date}T13:00:00.000Z`,
   minutesWorked: 501,
   checkIns: [],
+  elsewhere: false,
   waitingRegularisationId: null,
   ...change,
 });
@@ -387,6 +388,15 @@ describe('My work, Overview', () => {
     expect(page).toContain('href="/my-work/attendance?company=3">One other day</a> is like this.');
   });
 
+  it('asks nothing of a day the person was in, on leave or off in another company', async () => {
+    const elsewhere = { status: 'absent' as const, elsewhere: true, ...nothingIn };
+    const days = [day('2026-12-21', elsewhere), day('2026-12-22', elsewhere)];
+    actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ days })));
+    const page = await overview();
+    expect(page).toContain('Nothing waits for you.');
+    expect(page).not.toContain('counts as absent');
+  });
+
   it('says plainly that nothing waits, and offers leave and a claim', async () => {
     actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ days: [] })));
     const page = await overview();
@@ -457,6 +467,15 @@ describe('My work, Attendance', () => {
     expect(page).toContain('>Friday 25-12-2026, Holiday<');
     expect(page).toContain('>Monday 28-12-2026, On leave<');
     expect(page).toContain('>Tuesday 29-12-2026, Nothing to count yet<');
+  });
+
+  it('tells a day accounted for in another company as that, not as an absence', async () => {
+    const days = [day('2026-12-22', { status: 'absent', elsewhere: true, ...nothingIn })];
+    actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ days })));
+    const page = await attendance();
+    expect(page).toContain('>Tuesday 22-12-2026, A day in another company<');
+    expect(page).toContain('No day of this month needs you.');
+    expect(page).not.toContain('Tuesday 22-12-2026, Absent');
   });
 
   it('says of today that it is leave or a day off, with nothing to correct', async () => {

@@ -145,8 +145,8 @@ function DayTimes({
               id: 'counts',
               label: t('day.counts'),
               value: (
-                <StatusBadge tone={DAY_STATUS_TONE[standsAs(day)]}>
-                  {t(`status.${standsAs(day)}`)}
+                <StatusBadge tone={day.elsewhere ? 'neutral' : DAY_STATUS_TONE[standsAs(day)]}>
+                  {t(`status.${day.elsewhere ? 'elsewhere' : standsAs(day)}`)}
                 </StatusBadge>
               ),
             },
@@ -212,6 +212,7 @@ function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
         ...(day.lastOutAt === null ? [] : [t('spoken.out', { time: istTime(day.lastOutAt) })]),
         ...(day.waitingRegularisationId === null ? [] : [t('spoken.waits')]),
       ].join(', ');
+    if (day.elsewhere) return { tone: 'none', lines: [], spoken: say(t('status.elsewhere')) };
     const stands = standsAs(day);
     const spoken = say(t(`status.${stands}`));
     switch (stands) {
