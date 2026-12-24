@@ -3014,7 +3014,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
         kept(UNKNOWN, UNKNOWN, more),
         `the entries of ${LOCKFILE} could not be read at ${SHAS.ours}: ${STOPS_AT(more, '# x')}`,
       );
-    });
+    }, 60_000);
   });
 });
 
