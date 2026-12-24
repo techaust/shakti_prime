@@ -317,7 +317,7 @@ In a cloud VM, in its own worktree, Postgres on 54332. The mends (`21813d209`) a
 - **The files both sides changed,** twenty-one, each read on both sides. In the code: `result.ts` and `use-command.ts` carry both kinds of "changed since" (`changed` of a form saved as a whole, `asRead` of a press), and `index.ts` of the contracts exports both. `en.json` was compared key by key with the two sides and their base: every change of each side is there, none twice, and no key was changed by both.
 - **Not shown as a conflict:** no file `main` changed was one this slice removes, and nothing still names a removed panel.
 - **What the migrations redefine,** compared with `main`'s latest text by a script: `app.subsidy_gates_guard()` (0340), `app.project_search_ids()` (0445) and `app.subsidy_applications_guard()` (0359) differ by this slice's own lines alone. They redefine no check constraint and no foreign key. `main`'s 0474 to 0476 touch the printing functions only. The journal's times come after 0476's.
-- **`/projects`:** the two looks of a chip stand in `packages/ui/src/chip-look.ts`, so a page with a filter alone no longer brings the choices.
+- **`/projects`:** the two looks of a chip stand in `packages/ui/src/chip-look.ts`, so a page with a filter alone no longer brings the choices; I looked in the build, and neither the choices nor the tick box is in the first load of `/projects`. It still stands at 191.9 of 192 kB, since `main`'s parts grew by about as much: the next change there has to take something out first.
 
 #### Checks
 
@@ -325,14 +325,14 @@ In a cloud VM, in its own worktree, Postgres on 54332. The mends (`21813d209`) a
 |---|---|---|
 | `db:generate`; `db:docs`; `machines:docs` | `fc1366198` | nothing to change; both leave the tree as it is |
 | Typecheck, one workspace at a time | contracts and domain `af132a8dd`; ui and web `4caf8e8b0`; db `1be961c14` | contracts, db, domain, ui, web: clean |
-| Lint, one folder at a time | `af132a8dd` to `82ce9c8c9`, contracts and ui again on `6fb6a60d3` | contracts, db, domain, ui, web: clean |
+| Lint, one folder at a time | `af132a8dd` to `82ce9c8c9`, contracts and ui again on `3e73a27a7` | contracts, db, domain, ui, web: clean |
 | `format:check`; `copy-lint` | `6fb6a60d3` | clean; clean |
 | Unit tests | `af132a8dd` to `6fb6a60d3` | contracts 394, ui 275, db 249, domain 4,593, tokens 218, copy-lint 20, web 3,711 and 1 skipped: all passed |
 | Real Postgres, db: `grants`, `enum-sync`, `fail-closed`, `write-policies`, `app-reader`, `role-entity-matrix`, `catalogue-scope`, `backup-login`, `right-deciders`, `shared-writes`, `audit-logs`, `phase4-sweep`, `record-search-candidates` and the twelve of the projects area; 0477 to 0479 applied to an empty database | `1be961c14` | 25 files, 1,716 passed |
 | Real Postgres, domain: the whole `tests/security` with `several-company-reads`, nineteen command suites and nine query suites of the area | `593254fd5` | 37 files, 953 passed and 1 failed: the test of C1 named above |
 | The same after its mend: `project-board`, `projects`, `subsidy`, `several-company-reads` | `4caf8e8b0` | 107 passed |
 | Real Postgres, web: fifteen suites of the area | `4caf8e8b0` | 210 passed, 3 skipped for the English OCR model this VM has not |
-| `build`; `js-budget` | @BUILDSHA@ | @BUILD@ |
+| `build`; `js-budget` | `3e73a27a7` | passed; all 143 pages within their limits: `/projects` 191.9 of 192 kB, a project 206.5 of 225, its answer 193.2 of 203, send 191.2 of 199, details 188.2 and people 187.8 of 196, `/projects/cmc` 176.4 of 185 |
 | `check-doc-links.py` | the last commit | the one finding of `main`'s own, `fu-label-files.md` |
 
 **The guard of reads over several companies:** its four new entries (the board, the finished ones, the contracts, the people) stand under "Projects and their papers are read by company or by who works on the project". I read the statements behind each: projects, steps, visits, checks and papers have no team rule, customers' names come from `app.project_customers()` by the project's own rule, and the only read of `account_entities` is of the reader's own customers. The reason is true of all four.
@@ -346,7 +346,7 @@ Not made here. The fifteen of the five screens that are gone are deleted. The li
 
 #### For the pull request
 - `apps/web/js-budget.json` is a protected file, so it needs the owner's `checks-ok`: four new addresses, `/projects/cmc` down from 205 to 185, no limit raised. No configuration, workflow or `package.json` changed.
-- **Open:** a mark in the kit for a step not needed; the Orchestrator may still propose an ask the command then refuses; at 400 px with twice the text every page is 4 px too wide by the shell's bell. All three were known and are other slices'.
+- **Open:** `/projects` has 0.1 kB left; a mark in the kit for a step not needed; the Orchestrator may still propose an ask the command then refuses; at 400 px with twice the text every page is 4 px too wide by the shell's bell. All but the first are other slices'.
 
 ## Review
 
