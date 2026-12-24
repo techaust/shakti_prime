@@ -2,6 +2,7 @@
 
 import type { ApprovalsQueueInput, ApprovalsRowDto, ApprovalsSide } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -87,6 +88,8 @@ export function ApprovalsList({
     {
       id: 'what',
       header: t('list.what'),
+      phoneLabel: null,
+      phonePlace: 'own',
       cell: (row) => {
         const { what, badge, tone, about, dated } = wordsOf(row);
         return (
@@ -99,7 +102,7 @@ export function ApprovalsList({
               className="text-text-muted text-body-dense line-clamp-2"
               data-dynamic={dated ? '' : undefined}
             >
-              {about}
+              {keepDates(about)}
             </span>
           </span>
         );

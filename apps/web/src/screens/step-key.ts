@@ -1,5 +1,5 @@
-// The key of a step in the steps editor. Apart from `projects.ts`, which every page that names a
-// project carries.
+// Apart from the project screens' other rules: only the two editors of Settings name a step, and
+// a list of projects does not download it.
 
 /**
  * A new step's key from its name, as the steps editor makes it: lower case letters, digits and

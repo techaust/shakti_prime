@@ -3,19 +3,21 @@
 import { useIsPhone } from '@shakti/ui';
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { ActionResult } from '../../actions/result';
-import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 
 /** How many more lines a phone shows at each press of Load more. */
 const PHONE_ROWS = 20;
 
-interface Page<T> {
+export interface Page<T> {
   rows: readonly T[];
   cursor: string | null;
 }
 
 /** `rows` with the ones of `more` that are not among them. */
-function joined<T extends { id: string }>(rows: readonly T[], more: readonly T[]): readonly T[] {
+export function joined<T extends { id: string }>(
+  rows: readonly T[],
+  more: readonly T[],
+): readonly T[] {
   const here = new Set(rows.map((row) => row.id));
   return [...rows, ...more.filter((row) => !here.has(row.id))];
 }
@@ -51,23 +53,16 @@ export function useMoreRows<T extends { id: string }>(
   useEffect(() => {
     if (again === undefined) return;
     const reading = { stopped: false };
-    void (async () => {
-      let page: Page<T> = again;
-      while (page.cursor !== null && page.rows.length < again.wanted) {
-        const at = page.cursor;
-        const answer = await settle(() => next(at));
+    void import('./read-again')
+      .then(({ readAgain }) => readAgain(again, next, reading))
+      // Its code did not come: the first page alone is true, and Load more reads on from it.
+      .catch(() => again)
+      .then((page) => {
         if (reading.stopped) return;
-        // Not read: the first page alone is true, and Load more reads on from it.
-        if (!answer.ok) {
-          page = again;
-          break;
-        }
-        page = { rows: joined(page.rows, answer.data.rows), cursor: answer.data.cursor };
-      }
-      setRows(page.rows);
-      setCursor(page.cursor);
-      setAgain(undefined);
-    })();
+        setRows(page.rows);
+        setCursor(page.cursor);
+        setAgain(undefined);
+      });
     return () => {
       reading.stopped = true;
     };

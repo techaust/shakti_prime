@@ -116,17 +116,6 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
 
-    // The question before it is cancelled says whom its project's visits are told to; it is kept.
-    await page.getByRole('button', { name: 'Cancel the order' }).click();
-    const asked = page.getByRole('dialog', { name: 'Cancel this order' });
-    await expect(asked).toContainText('The customer of a confirmed visit is told on WhatsApp.');
-    await expect(asked).toContainText(
-      'the people who look after the project are told to call them',
-    );
-    await expectNoAxeViolations(page);
-    await page.keyboard.press('Escape');
-    await expect(asked).toBeHidden();
-
     await page.getByRole('link', { name: lead.name }).click();
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
       timeout: 30_000,
@@ -155,6 +144,11 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(
       cancel.getByText('Any other project is cancelled too', { exact: false }),
     ).toBeVisible();
+    // And whom that project's visits are told to.
+    await expect(cancel).toContainText('The customer of a confirmed visit is told on WhatsApp.');
+    await expect(cancel).toContainText(
+      'the people who look after the project are told to call them',
+    );
     await expectNoAxeViolations(page);
     await cancel.getByLabel('Why it is cancelled').fill('The customer chose another roof');
     await cancel.getByRole('button', { name: 'Cancel the order' }).click();

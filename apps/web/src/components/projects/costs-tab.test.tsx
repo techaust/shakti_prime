@@ -62,7 +62,7 @@ describe('the Costs tab on a phone (the prep’s phone failure)', () => {
     people: [{ id: PERSON, name: 'Arvind Mehta' }],
   };
 
-  it('shows each charge as a card with every figure and Reverse in view', () => {
+  it('shows each charge as a row with every figure and Reverse in view', () => {
     const list = phoneList(render(costs));
     for (const text of [
       'Labour',

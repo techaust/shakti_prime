@@ -104,6 +104,7 @@ export default async function VisitPage({ params }: Props) {
     />
   ) : undefined;
   const moves = acts.move && !clashing;
+  const phone = contact.ok ? contact.data?.phone : undefined;
   return (
     <Page
       title={name}
@@ -119,7 +120,16 @@ export default async function VisitPage({ params }: Props) {
       back={{ href: visitDayHref(entityId, visit.startsAt), label: t('title') }}
       primary={main ?? (moves ? move(read.data.passed ? 'primary' : 'secondary') : undefined)}
       secondary={main !== undefined && moves ? move('secondary') : undefined}
-      more={acts.cancel ? <VisitMore {...acted} move={clashing} cancel /> : undefined}
+      more={
+        acts.cancel ? (
+          <VisitMore
+            {...acted}
+            move={clashing}
+            cancel
+            notToCall={phone?.mayCall === false ? phone.e164 : undefined}
+          />
+        ) : undefined
+      }
       width="detail"
     >
       <div className="flex min-w-0 flex-col gap-7">

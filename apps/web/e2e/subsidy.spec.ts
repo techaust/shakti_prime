@@ -226,12 +226,21 @@ test.describe('as the General Manager again, the approval', () => {
     const lost = page.getByRole('dialog', { name: 'Leave without saving?' });
     await lost.getByRole('button', { name: 'Keep editing' }).click();
     await expect(page.getByLabel('Approved on')).toHaveValue(dayInIndia(-1));
+    // The papers went today, so an answer of yesterday is a mistyped day: refused at its own box.
+    await save.click();
+    await expect(
+      page.getByText("The answer can't be dated before the day the papers were handed in.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByLabel('Approved on').fill(dayInIndia(0));
     await save.click();
     await expect(page.getByText('The approval is recorded. The project moved on.')).toBeVisible();
     await opened(page);
     await expect(page.getByRole('heading', { name: 'Agreement', level: 2 })).toBeVisible();
     const facts = page.getByRole('region', { name: 'On the portal and the bill' });
-    await expect(facts).toContainText(dayInIndia(-1));
+    await expect(facts).toContainText(dayInIndia(0));
     await expect(page.getByRole('list', { name: 'What has happened' })).toContainText(
       'Answer recorded for the feasibility approval: approved',
     );

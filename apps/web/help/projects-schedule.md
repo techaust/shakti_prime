@@ -18,5 +18,7 @@ The visits to project sites by day and by week, who is away, and the crews.
 - The road between two sites is counted when free times are offered.
 - Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
 - Cancel a booked visit still to come and its customer is told on WhatsApp. The question says so before you cancel, or asks you to call them when they can't be told.
-- If it later turns out that the customer was not told, you get a notification to call them.
+- The message names the time the customer was last told. If you moved the visit and they had not heard of the new time yet, it is not mentioned.
+- If the message does not reach the customer, or the time they were told has passed, you get a notification to call them.
+- A customer who asked not to be called may still be called about their own cancelled visit: once, and about that visit only.
 - A PM Surya Ghar project is visited for its survey, installation, quality check and net meter.

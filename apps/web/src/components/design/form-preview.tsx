@@ -53,6 +53,7 @@ export function FormPreview({ tabs }: { tabs: ReactNode }) {
       badge={<StatusBadge tone="success">{t('state')}</StatusBadge>}
       tabs={tabs}
       changes={changes}
+      note={t('note')}
       cancel={
         <Button
           variant="secondary"

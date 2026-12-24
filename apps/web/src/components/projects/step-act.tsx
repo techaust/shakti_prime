@@ -22,8 +22,7 @@ import type { StageMove } from '../../screens/subsidy';
 import type { CommandFailure } from '../screens/use-command';
 import { ActButton, ActQuestion } from './act-question';
 import { useStepName } from './use-step-name';
-import { CustomerToldLine, CustomerToldSentence } from './customer-told';
-import { useVisitsToCome, VisitsToComeSentence } from './visits-to-come';
+import { useVisitsToCome, VisitsToComeLine } from './visits-to-come';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 
@@ -154,23 +153,16 @@ export function useEnd(project: ActedProject) {
     seen: visits.seen,
     waiting: visits.reading,
     onFailed: setRefused,
-    line: visits.reading ? undefined : <VisitsToComeSentence seen={visits.seen} />,
-    customer: visits.reading ? null : visits.seen === null ? (
-      <CustomerToldSentence told="unknown" />
-    ) : visits.seen.told > 0 ? (
-      <CustomerToldLine {...refOf(project)} />
-    ) : null,
+    line: <VisitsToComeLine visits={visits} project={refOf(project)} />,
   };
 }
 
-/** The question's words with what becomes of the visits, which a reader hears when it is read. */
+/** The question's words with what becomes of the visits and whether their customer is told. */
 export function EndDetail({ words, end }: { words: string; end: ReturnType<typeof useEnd> }) {
-  const t = useTranslations('projects.endVisits');
   return (
     <span className="flex flex-col gap-2">
       <span>{words}</span>
-      <span role="status">{end.line ?? t('reading')}</span>
-      {end.customer === null ? null : <span>{end.customer}</span>}
+      {end.line}
     </span>
   );
 }

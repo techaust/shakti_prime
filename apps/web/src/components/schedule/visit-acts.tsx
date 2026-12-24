@@ -7,11 +7,11 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { cancelSlot, confirmSlot, doneSlot, moveSlot } from '../../actions/schedule';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatPhone } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { ActButton, ActQuestion } from '../projects/act-question';
-import { CustomerToldLine } from '../projects/customer-told';
+import { customerToBeCalled, CustomerToldLine, type CustomerTold } from '../projects/customer-told';
 import { PageMore } from '../shell/page-more';
 import { useClashAtSave, withClashes } from './use-clash-at-save';
 import type { Names } from './use-conflict-words';
@@ -161,6 +161,32 @@ export function MoveTo({
   );
 }
 
+/**
+ * What becomes of the customer of a booked visit that is cancelled. One who asked not to be called
+ * may be called once about their own visit, when WhatsApp does not tell them.
+ */
+function CustomerOfCancelled({
+  entityId,
+  visit,
+  notToCall,
+}: Pick<ActedVisit, 'entityId' | 'visit'> & { notToCall: string | undefined }) {
+  const t = useTranslations('schedule.visit');
+  const [told, setTold] = useState<CustomerTold>('reading');
+  return (
+    <>
+      <CustomerToldLine
+        entityId={entityId}
+        projectId={visit.projectId}
+        slotId={visit.id}
+        onAnswer={setTold}
+      />
+      {notToCall !== undefined && customerToBeCalled(told) ? (
+        <span>{t('noCallsButVisit', { phone: formatPhone(notToCall) })}</span>
+      ) : null}
+    </>
+  );
+}
+
 /** More of a visit: move it, where the header holds no such button, and cancel it. */
 export function VisitMore({
   entityId,
@@ -168,11 +194,17 @@ export function VisitMore({
   who,
   move,
   cancel,
-}: ActedVisit & { move: boolean; cancel: boolean }) {
+  notToCall,
+}: ActedVisit & {
+  move: boolean;
+  cancel: boolean;
+  /** The customer's number, when they asked not to be called on it. */
+  notToCall?: string | undefined;
+}) {
   const t = useTranslations('schedule.visit');
   const nameOf = useVisitName();
   const place = useRef<HTMLSpanElement>(null);
-  const [asking, setAsking] = useState<'toCome' | 'begun' | undefined>();
+  const [asking, setAsking] = useState(false);
   const name = nameOf(visit);
   const items: MoreItem[] = [];
   if (move) {
@@ -190,7 +222,7 @@ export function VisitMore({
       icon: <CloseIcon />,
       serious: true,
       onSelect: () => {
-        setAsking(Date.parse(visit.startsAt) > Date.now() ? 'toCome' : 'begun');
+        setAsking(true);
       },
     });
   }
@@ -198,11 +230,11 @@ export function VisitMore({
   return (
     <span ref={place} className="contents">
       <PageMore label={t('more', { name })} items={items} />
-      {asking !== undefined ? (
+      {asking ? (
         <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
           open
           onOpenChange={(open) => {
-            if (!open) setAsking(undefined);
+            if (!open) setAsking(false);
           }}
           // The menu's item that opened the question has gone by then: back to the menu's button.
           returnFocusTo={() => [place.current?.querySelector('button')]}
@@ -212,12 +244,10 @@ export function VisitMore({
           detail={
             visit.state !== 'confirmed' ? (
               t('cancel.kept')
-            ) : asking === 'begun' ? (
-              t('cancel.begun', { who })
             ) : (
               <span className="flex flex-col gap-2">
                 <span>{t('cancel.booked', { who })}</span>
-                <CustomerToldLine entityId={entityId} projectId={visit.projectId} />
+                <CustomerOfCancelled entityId={entityId} visit={visit} notToCall={notToCall} />
               </span>
             )
           }

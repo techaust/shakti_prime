@@ -46,6 +46,8 @@ function render(node: ReactNode): string {
 /** What a person reads: the words alone, a space between two parts. */
 const read = (node: ReactNode) =>
   render(node)
+    // A day is held together inside its sentence.
+    .replace(/<span class="whitespace-nowrap">(\d{2}-\d{2}-\d{4})<\/span>/g, '$1')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, ' ');

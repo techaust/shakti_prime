@@ -1,32 +1,39 @@
 // @vitest-environment jsdom
 import type { BoardSlotDto, VisitCancelAnswer, VisitsToComeDto } from '@shakti/contracts';
-import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
-import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  heldAction,
+  mount,
+  press as pressKey,
+  settled,
+  unmount,
+} from '../../testing/mount';
 import { VisitMore } from '../schedule/visit-acts';
-import type { PageMore } from '../shell/page-more';
 import { ProjectMore } from './project-more';
 
 // Whether the customer of a cancelled visit is told on WhatsApp, in the questions that cancel one:
-// Cancel the visit on its page and the end of a project (docs/runs/phase7/fu-visit-cancelled.md).
-// The answer is the server's; no question waits for it.
+// Cancel visit on the board and the end of a project (docs/runs/phase7/fu-visit-cancelled.md). The
+// answer is the server's; no question waits for it.
 
 type Check = ActionResult<{ answer: VisitCancelAnswer }>;
 const actions = vi.hoisted(() => ({
   cancelSlot: vi.fn(),
+  moveSlot: vi.fn(),
   confirmSlot: vi.fn(),
   doneSlot: vi.fn(),
   visitCancelCheck: vi.fn(),
-  moveSlot: vi.fn(),
   visitsToCome: vi.fn(),
 }));
 const projects = vi.hoisted(() => ({
   cancelProject: vi.fn(),
+  completeMilestone: vi.fn(),
   completeProject: vi.fn(),
   holdProject: vi.fn(),
-  resumeProject: vi.fn(),
 }));
 vi.mock('../../actions/schedule', () => actions);
 vi.mock('../../actions/projects', () => projects);
@@ -41,15 +48,6 @@ vi.mock('../../actions/subsidy', () => ({
   sanctionSubsidyLoad: vi.fn(),
   signSubsidyAgreement: vi.fn(),
   signoffSubsidyQc: vi.fn(),
-}));
-// The menu itself is the shell's: its lines stand here as buttons.
-vi.mock('../shell/page-more', () => ({
-  PageMore: ({ items }: ComponentProps<typeof PageMore>) =>
-    items.map((item) => (
-      <button key={item.id} type="button" onClick={item.onSelect}>
-        {item.label}
-      </button>
-    )),
 }));
 vi.mock('../files/paper-gaps', () => ({ PaperGaps: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -68,8 +66,8 @@ const slot: BoardSlotDto = {
   village: 'Village',
   engineerId: '01990000-0000-7000-8000-00000000cd04',
   crewId: null,
-  startsAt: '2099-12-02T05:00:00.000Z',
-  endsAt: '2099-12-02T06:00:00.000Z',
+  startsAt: '2026-12-02T05:00:00.000Z',
+  endsAt: '2026-12-02T06:00:00.000Z',
   state: 'confirmed',
   travelMin: null,
   overrideReason: null,
@@ -79,14 +77,16 @@ const slot: BoardSlotDto = {
   byAssistant: false,
   byOrchestrator: false,
 };
-const dialog = (): ParentNode => document.querySelector('[role="alertdialog"]') ?? document;
-const text = () => document.querySelector('[role="alertdialog"]')?.textContent ?? '';
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+const dialog = (): ParentNode => document.querySelector(DIALOG) ?? document;
+const text = () => document.querySelector(DIALOG)?.textContent ?? '';
 const says = () => Object.values(words).filter((sentence) => text().includes(sentence));
 /** Types a reason, as a person does, and presses the question's button. */
 async function answerWith(reason: string, submit: string): Promise<void> {
   const box = document.querySelector('textarea');
   if (box === null) throw new Error('no reason to give');
   await acted(() => {
+    // The browser's own setter, so that a box React holds hears of it as of a key pressed.
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(box, reason);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -106,6 +106,7 @@ afterEach(async () => {
 
 const ANSWERS: readonly [VisitCancelAnswer, string][] = [
   ['queued', words.queued],
+  ['not_due', words.not_due],
   ['not_mapped', words.not_mapped],
   ['held', words.not_mapped],
   ['no_chat', words.no_chat],
@@ -113,13 +114,33 @@ const ANSWERS: readonly [VisitCancelAnswer, string][] = [
   ['no_consent', words.no_consent],
 ];
 
+/** Opens the page's menu by the keyboard, since jsdom has no pointer to press with, and takes a line. */
+async function choose(line: string): Promise<void> {
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+  menu?.focus();
+  await pressKey('Enter');
+  await settled();
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (found) => found.textContent === line,
+  );
+  if (item === undefined) throw new Error(`no ${line}`);
+  await click(item);
+  await settled();
+}
+
 describe('Cancel the visit, on its page', () => {
-  async function ask(over: Partial<BoardSlotDto> = {}): Promise<void> {
+  async function ask(over: Partial<BoardSlotDto> = {}, notToCall?: string): Promise<void> {
     await mount(
-      <VisitMore entityId={1} visit={{ ...slot, ...over }} who="Engineer" move={false} cancel />,
+      <VisitMore
+        entityId={1}
+        visit={{ ...slot, ...over }}
+        who="Engineer"
+        move={false}
+        cancel
+        notToCall={notToCall}
+      />,
     );
-    await click(button('Cancel the visit'));
-    await settled();
+    await choose('Cancel the visit');
   }
 
   it.each(ANSWERS)('says what the queue would do: %s', async (answer, sentence) => {
@@ -130,8 +151,40 @@ describe('Cancel the visit, on its page', () => {
     expect(actions.visitCancelCheck).toHaveBeenCalledExactlyOnceWith({
       entityId: 1,
       projectId: PROJECT,
+      slotId: slot.id,
     });
     expect(document.querySelector('[role="status"]')?.textContent).toBe(sentence);
+  });
+
+  describe('for a customer who asked not to be called', () => {
+    const PHONE = '+919000000077';
+    const once =
+      '+91 90000 00077 asked not to be called. You may call once, about this visit only.';
+
+    it('says that they may be called once, about this visit only, when WhatsApp does not tell them', async () => {
+      await ask({}, PHONE);
+      expect(text()).not.toContain(once);
+      await check.answer(0, { ok: true, data: { answer: 'opted_out' } });
+      expect(text()).toContain(once);
+      expect(document.querySelector('a[href^="tel:"]')).toBeNull();
+    });
+
+    it('says nothing of it when WhatsApp tells them, or could not be asked', async () => {
+      await ask({}, PHONE);
+      await check.answer(0, { ok: true, data: { answer: 'queued' } });
+      expect(text()).not.toContain('asked not to be called');
+      await unmount();
+      await ask({}, PHONE);
+      await check.answer(1, { ok: false, error: 'internal' });
+      expect(text()).not.toContain('asked not to be called');
+    });
+
+    it('says nothing of it for a customer who may be called', async () => {
+      await ask();
+      await check.answer(0, { ok: true, data: { answer: 'no_chat' } });
+      expect(says()).toEqual([words.no_chat]);
+      expect(text()).not.toContain('about this visit only');
+    });
   });
 
   it('is answered while the customer is being read', async () => {
@@ -152,48 +205,44 @@ describe('Cancel the visit, on its page', () => {
     expect(actions.cancelSlot).toHaveBeenCalledOnce();
   });
 
-  it('says nothing of a visit no customer was told of, or whose time has come', async () => {
+  it('says nothing of a visit nobody was told of', async () => {
     await ask({ state: 'proposed' });
     expect(says()).toEqual([]);
-    await unmount();
-    await ask({ startsAt: '2026-12-01T04:00:00.000Z' });
-    expect(says()).toEqual([]);
-    expect(text()).toContain('The customer is not told by itself, so call them.');
+    expect(text()).toContain('Nobody was told of this time, so nobody is told now.');
     expect(actions.visitCancelCheck).not.toHaveBeenCalled();
+  });
+
+  it('asks it of a visit that has begun too, whose customer may wait for a later time', async () => {
+    await ask({ startsAt: '2026-12-01T04:00:00.000Z' });
+    await check.answer(0, { ok: true, data: { answer: 'not_due' } });
+    expect(says()).toEqual([words.not_due]);
   });
 });
 
 describe('the end of a project', () => {
-  const FINISH = en.projects.moves.finish.confirm;
-  const CANCEL = en.projects.dialogs.cancelSubmit;
-  async function ask(press: string, seen: ActionResult<VisitsToComeDto>): Promise<void> {
+  async function ask(
+    press: 'Cancel the project' | 'Complete the project',
+    seen: ActionResult<VisitsToComeDto>,
+  ): Promise<void> {
     actions.visitsToCome.mockResolvedValue(seen);
     await mount(
       <ProjectMore
         project={{ entityId: 1, id: PROJECT, name: 'Customer, Village' }}
-        offers={{
-          people: undefined,
-          order: undefined,
-          hold: false,
-          finish: true,
-          cancel: 'project',
-        }}
+        offers={{ hold: false, finish: true, cancel: 'project' }}
       />,
     );
-    await click(
-      button(press === CANCEL ? en.projects.actions.cancel : en.projects.waiting.button.finish),
-    );
+    await choose(press);
     await settled();
   }
 
-  it.each([CANCEL, FINISH])(
+  it.each(['Cancel the project', 'Complete the project'] as const)(
     '%s says it of the confirmed visits, and is not held up by it',
     async (press) => {
       await ask(press, { ok: true, data: { toCome: 2, told: 1 } });
       expect(says()).toEqual([words.reading]);
-      const command = press === CANCEL ? 'cancelProject' : 'completeProject';
+      const command = press === 'Cancel the project' ? 'cancelProject' : 'completeProject';
       projects[command].mockResolvedValue({ ok: false, error: 'internal' });
-      if (press === CANCEL) {
+      if (press === 'Cancel the project') {
         await answerWith('The customer moved away', press);
       } else {
         await click(button(press, dialog()));
@@ -209,25 +258,25 @@ describe('the end of a project', () => {
   );
 
   it('counts the visits again after a refusal while the customer is still being read', async () => {
-    await ask(CANCEL, { ok: true, data: { toCome: 1, told: 1 } });
+    await ask('Cancel the project', { ok: true, data: { toCome: 1, told: 1 } });
     projects.cancelProject.mockResolvedValue({ ok: false, error: 'project_visits_changed' });
     actions.visitsToCome.mockResolvedValue({ ok: true, data: { toCome: 2, told: 2 } });
-    await answerWith('The customer moved away', CANCEL);
+    await answerWith('The customer moved away', 'Cancel the project');
     await settled();
     expect(text()).toContain('The 2 visits still to come are cancelled.');
-    expect(button(CANCEL, dialog()).getAttribute('aria-busy')).not.toBe('true');
+    expect(button('Cancel the project', dialog()).getAttribute('aria-busy')).not.toBe('true');
     expect(says()).toEqual([words.reading]);
   });
 
   it('says nothing of the customer when no confirmed visit is to come', async () => {
-    await ask(CANCEL, { ok: true, data: { toCome: 1, told: 0 } });
+    await ask('Cancel the project', { ok: true, data: { toCome: 1, told: 0 } });
     expect(text()).toContain('nobody is told');
     expect(says()).toEqual([]);
     expect(actions.visitCancelCheck).not.toHaveBeenCalled();
   });
 
   it('says that it is not known when the visits could not be read', async () => {
-    await ask(CANCEL, { ok: false, error: 'internal' });
+    await ask('Cancel the project', { ok: false, error: 'internal' });
     expect(says()).toEqual([words.unknown]);
     expect(actions.visitCancelCheck).not.toHaveBeenCalled();
   });

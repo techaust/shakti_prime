@@ -340,6 +340,7 @@ export function VisitForm({
           <div aria-busy={looking.pending} className="flex min-w-0 flex-col items-start gap-3">
             <RadioField
               legend={t('freeTimes')}
+              look="cards"
               name="visit-time"
               value={values.pick}
               onValueChange={(pick) => {

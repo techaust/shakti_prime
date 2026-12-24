@@ -332,11 +332,8 @@ export const cancelSlot = defineCommand({
         payload: {
           projectId: written.projectId,
           cancelledBy: ctx.principal.id,
-          // The customer is told of a visit still to come; the time of this one may have come.
-          visits:
-            row.startsAt > ctx.now
-              ? [{ slotId: written.id, startsAt: written.startsAt.toISOString() }]
-              : [],
+          // Listed though its time may have come: the customer can have been told a later one.
+          visits: [{ slotId: written.id, startsAt: written.startsAt.toISOString() }],
         },
       });
     }

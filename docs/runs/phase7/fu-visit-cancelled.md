@@ -5,9 +5,9 @@
 | Branch | `fix/fu-visit-cancelled` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: a message to customers ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), read and checked by seat 12 (lane 820), finished by seat 6 (lane 848), all Opus 5.6 at high |
-| State | built; reported done on 24-12-2026 |
-| Next step | the review |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), read and checked by seat 12 (lane 820), finished by seat 6 (lane 848), reviewed by seat 11 (lane 884), fixed by seat 16 (lane 891), all Opus 5.6 at high |
+| State | built, reviewed and its findings fixed on 24-12-2026 |
+| Next step | the prep: take `main` (#485 on), the pictures |
 
 ## Brief
 **The owner, 23-12-2026:** a customer is told by WhatsApp when a confirmed visit of theirs is cancelled.
@@ -381,6 +381,81 @@ No journey can be made honestly, and not only for want of a role:
 #### Not done
 Nothing of the brief is open but the questions above and the pictures.
 
+### 24-12-2026, the owner: the call about the customer's own visit
+
+When a confirmed visit is cancelled and WhatsApp may not be used, the office may call a customer who asked not to be called, once and about that visit alone. "Please call them." stays; beside a number with the note it says that the call is about this visit only.
+
+### 24-12-2026, seat 16 (lane 891): the fix round
+In the cloud, on 54332. No skill was loaded: the round adds no command and no table. Every fix had its test first, and each was seen to fail on the code before it (26 cases of `apps/web/tests/visit-cancelled.test.ts` failed at once on the reviewed migrations and code; the others are named in their rows).
+
+**One place says what the customer was really told of a visit:** `app.visits_told()`, closed to every login role: the start and the chat of the last `visit_booked` or `visit_reminder` that WhatsApp took. A message that waits, was held, refused or not delivered does not count. It reads a new column, `whatsapp_milestone_sends.visit_times`, the starts a visit's message names. The words, the clock, the chat, the repeats and the question on the screen all ask it.
+
+| | Done | The test seen to fail |
+|---|---|---|
+| M1 | The message names the day the customer was told; a move not told yet, and its new day, are not spoken of. While WhatsApp has the move's message and has not answered, the event waits and comes again | "the day named is the one the customer was told": close together, waiting, refused, failed, held, the reminder, several visits, an answer not in yet, somebody else at the time told |
+| M2 | Nothing is sent once the first time a message names has come: a new refusal, `visit_time_passed`, at the last step, in the queue and in the handler. A cancellation then tells the office to call, also when the time told had passed though the visit had been moved to a later day | "nothing is sent once the time the customer was told has passed" (7 cases); `visits.test.ts` and `send-checks.test.ts` |
+| M3 | A chat on a number out of use is no chat, in the shared function, so for all eight milestones it chooses a chat for. The question on the screen says so. The same rule went into the two places that copy it: the quote's own question (`quoteWhatsAppReadiness()`), which now says "no chat" before the press, and `app.field_alert_counts()`, which would have counted such a customer's reminder as left out every hour | per milestone: `visit_cancelled`, `visit_booked` and `visit_reminder` (visit-cancelled), `installed` and `handover_kit` (handover-milestones), `quote_sent` and `order_confirmed` (whatsapp-quotes), `dispatched` (dispatch); `field-alert-counts.test.ts` |
+| M4 | A message WhatsApp does not take at once tells the office. **A failure WhatsApp reports later told nobody; it tells them now too** (`handleStatus()`), once, so the help is true. Not when somebody comes at that time after all. Quotes stay as they were | "WhatsApp does not take the message" (2 cases) |
+| L1 | Equal starts are named once; a time already called off on that chat, and not told of again since, is `already` | "one time is told once", `visits.test.ts` |
+| L2 | The cancellation goes to the chat the booking went to, and the question asks of the same chat. The reminder keeps today's rule, the latest chat | "the chat the booking went to" |
+| L3 | The project's people, when whoever cancelled may get no notice (`app.notice_visit_cancel_people()`) | "who is told to call" |
+| L4 | No notice when the customer was erased and no number of theirs is left | the same, with the real erasure commands |
+| L5 | Stays, as the lead answered | |
+| L6 | The pack's row says approved **and chosen for each company** | |
+| L7 | DATABASE names the final migrations, 0466 and 0467 | |
+| The owner's answer | Beside a number with the note, **Cancel visit** says "(asked not to be called; you may call once, about this visit only)" when WhatsApp cannot tell them, and only then. The notice shows no number, and neither does the project it opens, so the notice says it in words: "If they asked not to be called, call once, about this visit only." The help says it too. **No dial rule was touched** | `customer-told.test.tsx`: a customer with the note, one without it, and one WhatsApp tells |
+
+#### Decisions the lead should know
+- **A customer never told of the visit on WhatsApp** is still told that it is cancelled, by the visit's own time: the lead answered so before, and the office often gives the time by phone.
+- **A late booking or reminder tells nobody.** Its visit has begun or is over; a call then helps no one, and the chat says "The time of the visit had come before this was sent."
+- **A visit cancelled after its own start** is in the event now: a customer who was told a later day still waits. When both times had passed before the cancel, nothing is sent and nobody is told, as before. The question on the schedule says nothing of such a visit, as today.
+- **The call button for a customer with the note:** the schedule shows the number as text, never as a link; the customer's page the same. The calling screen refuses every call to a customer who withdrew consent to calls (`call_consent_withdrawn`), whatever it is about, so the one call the owner allows is dialled by hand. A number only on the do-not-disturb list may get a service call with consent.
+- The merge joined two edits of one sentence, **Cancel the order**: `main`'s new words on what is kept, then this slice's on the customer.
+
+#### The numbers
+The migrations are `0466` and `0467`, timed after the last of `main` and of `fix/fu-missing-papers`. `main` was taken in once, at #482, where it ended at 0460: 0461 to 0465 were left free for `fix/fu-missing-papers`, and the journal's own count (`idx` 461 and 462, and the two snapshots) stayed without a gap, which `journalProblems()` asks for. Each function, check and foreign key this slice writes again was compared with `main` and with `fix/fu-missing-papers`: neither changes one of them.
+
+**`fix/fu-missing-papers` merged while the last suite ran (#485), and is not taken in, as asked.** Tried in a copy that is thrown away: `renumber-migrations.mjs` gives the same two numbers, now with a journal that has no difference between name and count, so DATABASE needs no change. Conflicts, all small: `docs/data` and the snapshots (generated), and the imports of `packages/db/src/testing/index.ts` and `packages/domain/tests/commands/dispatch.test.ts`, a union, with the two WhatsApp helpers exported once (this slice's line).
+
+#### Checks, on the merged code (`main` at #482)
+| Check | Result |
+|---|---|
+| `pnpm test:security` and `db:verify`, a clean run on 54340 on the final code | rc 0, **all passed**: db 3,907, domain 3,472, web 959 and 3 skipped (skipped before too) |
+| `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint` | passed |
+| unit tests | contracts 382, db 242, domain 4,448, web 3,320 and 1 skipped; none failed. The other packages have no change of this round |
+| `pnpm db:generate`, `pnpm db:docs` | nothing left to write |
+| `pnpm build`, `js-budget` | passed; 138 pages within budget. Run before the last commit, which changes one test file alone |
+| `check-doc-links.py` | one bad path, `main`'s own (`fu-label-files.md`) |
+| Journeys on a fresh 54332, light, dark and phone, pictures not compared: `visits`, `project-visits`, `schedule`, `orders`, `notifications` | 80 passed, 2 skipped by the specs themselves |
+| Seeded again: `whatsapp-quotes`, `messages`, `project-handover`, quotes, help | 102 passed, 4 skipped by the specs themselves |
+
+**Reads:** `app.visits_told()` for a project with 20 visits, among 60,000 other records and 60,000 messages: 3.6 ms (`EXPLAIN (ANALYZE)`), by the unique key and the messages' primary key; `app.visit_times_called_off()`: 0.8 ms.
+
+#### For the prep
+- Pictures: seat 6's list stands. No other picture holds a sentence this round changed: the three schedule sentences that differ are not in one.
+- Follow-ups, not touched: payment reminders and document requests choose a chat of their own and can still pick one on a number out of use; a message already queued when its number is put out of use still waits.
+
+### 24-12-2026, the lead: the fixes are accepted, one last look
+
+M4's second half (a failure WhatsApp reports later told nobody) is a find of its own. The decisions stand, all five. Payment reminders and document requests that can pick a chat on a number out of use go to `fix/fu-chance-tests`' neighbour list as a follow-up of the lead's. Seat 5 looks once more; then the merge line, behind `feat/vs-print`.
+
+### 24-12-2026, seat 16 (lane 958): the two new pictures
+
+Made in the Linux image on `63c436938` (code as at the merge of `main`, `75e306c9a`), on a build of that commit, one project at a time: a fresh database on 54333 to write them (`--update-snapshots=missing`), then another fresh one to compare them, with no update flag. Both spec files ran whole each time. `main` was not taken in and no other picture was written.
+
+| Project | Written | Compared on a second database |
+|---|---|---|
+| desktop-light | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+| desktop-dark | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+| phone | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+
+**The one that failed, the same in all six runs:** `project-cancel-visits-dialog` (`project-visits.spec.ts`), a stored picture this slice changes: the question now holds "The customer is not told: they have no WhatsApp chat with this company. Please call them.", so it is taller (428 to 484 pixels on a desktop, 560 to 636 on the phone). It was that journey's only error on its first try; the second try stops earlier, since the first had already cancelled its project. Not updated here: the lead takes it from GitHub's run. No other picture of the two files differed.
+
+**What they show,** each looked at in light, dark and phone:
+- `visit-cancel-customer-told`: the booked visit's details with **Cancel visit** pressed once: "The customer is told on WhatsApp.", the empty reason, **Back** and **Cancel visit**.
+- `visit-cancel-customer-not-told`: the same for a customer with no chat: "The customer is not told: they have no WhatsApp chat with this company. Please call them."
+
+The text is whole in all six, nothing overlaps, and the dark ones read clearly. On the phone the heading and the sentence wrap and the buttons are stacked. Every name, number and day is the journeys' own, the days fixed in 2098, so nothing changes from day to day. The customer in the second has "No number saved" beside "Please call them": that is the seed's customer, who has no number, not a fault of the picture.
 
 ## Review
 
@@ -393,7 +468,7 @@ Read at `e2fbd6788` against `main` at `c02a70fa5` (#481) and `feat/vs-shell`. Ev
 |---|---|---|---|---|
 | M1 | medium, confirmed three ways | **The wrong day.** `handleVisitCancelled()` (`apps/web/src/workers/messaging/milestones.ts`) names the visit's last start, not the one the customer was told | Told Saturday; the visit is moved to Sunday; it is cancelled before Sunday reached the customer. They get "Our team will not come on Sunday" and wait at home on Saturday. It happens when the move and the cancel come close together, when the move's message is still waiting (point 4 then refuses it as `visit_changed`), and with no hurry at all when the booking template is paused or its message was refused or failed | Read the start of the last `visit_booked` or `visit_reminder` that was really sent for the visit (`whatsapp_milestone_sends`, its message's status). When it is another one and still ahead, name it too |
 | M2 | medium, confirmed | **Sent after the visit's time.** `visitMessageStands()` (`packages/domain/src/projects/visits.ts:120`) does not look at the clock. The handler and the queue do; the last step does not | The message waits (WhatsApp down, the chat over its hourly limit, a dead letter sent again) and reaches the customer hours after the visit's time: "Our team will not come on Thursday, 2:47 pm" at 7:47 pm | Pass the time in and refuse when the visit's start has come. It mends a late booking message as well |
-| M3 | medium, confirmed | **The company's WhatsApp number is out of use.** `app.whatsapp_customer_chat()` does not look at the chat's channel, so the question answers `queued`, "The customer is told on WhatsApp." The messaging worker then throws "WhatsApp is not set up here" at each try, the message stays queued, and nobody is told to call | Not only an archived number: `org.entity_channel.set` archives the old number when a company changes it, and older chats stay with the old one. Every customer who last wrote to it is promised a message that never goes | In the shared function, a chat whose channel is not in use is no chat to send on. That changes every milestone's outcome from a stuck message to `no_chat`; if that is too wide here, do it for `visit_cancelled` alone, as `whatsapp_milestone_repeat()` does |
+| M3 | medium, confirmed | **The company's WhatsApp number is out of use.** `app.whatsapp_customer_chat()` does not look at the chat's channel, so the question answers `queued`, "The customer is told on WhatsApp." The messaging worker then throws "WhatsApp is not set up here" at each try, the message stays queued, and nobody is told to call | Seen on the screen too: with the number archived, **Cancel visit** still says that the customer is told. Not only an archived number: `org.entity_channel.set` archives the old number when a company changes it, and older chats stay with the old one. Every customer who last wrote to it is promised a message that never goes | In the shared function, a chat whose channel is not in use is no chat to send on. That changes every milestone's outcome from a stuck message to `no_chat`; if that is too wide here, do it for `visit_cancelled` alone, as `whatsapp_milestone_repeat()` does |
 | M4 | medium, confirmed | **WhatsApp refuses the send at once.** `send.ts` records `failed` and tells nobody | The brief leaves out a failure *reported after* sending; this one is known in our own worker. The help (`projects-schedule.md`) promises "If it later turns out that the customer was not told, you get a notification to call them", and so does the question's unread sentence | Call `tellNotReached()` there for `visit_cancelled`, quotes left as they are. A failure reported later by WhatsApp still tells nobody: say so in the help, or tell them there too |
 | L1 | low, confirmed | **One time twice.** Two confirmed visits of a project may start together (an engineer and a crew) | The project ends: "Saturday 26-12-2026, 12:47 pm and Saturday 26-12-2026, 12:47 pm". Both cancelled by hand before the worker ran: two messages, word for word the same. The same when a visit is booked again for its time and cancelled again while the first message waits | Take equal starts once in `cancelledVisitWords()` (one line). For the second, answer `already` when a `visit_cancelled` of the project and that start is queued or sent since the last booking |
 | L2 | low, confirmed | **Another person of the same customer.** The message goes to the chat with the latest message, not to the one the booking went to (`threadId: null`) | The farmer got the booking; his son wrote from his own number since. The son is told that nobody comes; the farmer is not. The reminder has the same rule today | Name the thread of the visit's sent booking; the function already prefers a named one |
@@ -441,7 +516,7 @@ Visits at 18:29 and 18:30 UTC on 27-12-2026 read "Sunday 27-12-2026, 11:59 pm an
 
 #### The migrations
 - 0455 and 0456: `main` has files of both numbers (`fu_teams`, to 0458) and `feat/vs-shell` goes to 0460. The prep moves them after the last one, with DATABASE's numbers.
-- `app.whatsapp_queue_milestone()` compared with 0380 and `app.whatsapp_send_extras()` with 0296: the latest text of each on `main`, on `feat/vs-shell` and on every other branch on GitHub. Only this slice's lines differ. The five checks lose no value and gain one each.
+- `app.whatsapp_queue_milestone()` compared with 0380 and `app.whatsapp_send_extras()` with 0296: the latest text of each on `main` and on `feat/vs-shell`; no other branch on GitHub redefines one of them, or a check, from 0440 on. Only this slice's lines differ. The five checks lose no value and gain one each.
 - A trial merge with `main` conflicts only in generated files (`docs/data`, the two snapshots, the journal); with `feat/vs-shell`, in `en.json` too.
 - The new functions: an empty `search_path`; the internal ones closed to every login role; `app.visit_cancel_check()` refuses an agent and anyone without the right, and answers null outside the request's companies.
 
@@ -464,5 +539,97 @@ Visits at 18:29 and 18:30 UTC on 27-12-2026 read "Sunday 27-12-2026, 11:59 pm an
 - STOP, consent, approval and the wrong company: the slice's 22 web tests, the 114 tests of the four domain files it touches, and the sweep and the grants list (491) passed here.
 - The tests assert what they name; none is skipped or weakened. No agent's file is touched. The notice holds no name, number or reason.
 
+#### On the screen
+The production build on 3032, signed in as the Project Manager: a computer in light, a phone in dark. **Cancel visit** (told; no chat) and **Cancel project** (no chat) each say it above the reason and before the press. Nothing is cut off or out of line.
+- A customer with no number reads "No number saved" and "Please call them." together, in **Cancel visit**. True, and rare; no finding.
+
 #### Not checked
-The browser look is still to come (the lock is held by the other builder); until it is written here, nothing below the words of `en.json` was seen on a screen by this seat.
+- **No journey was run.** I read `visits.spec.ts`, `project-visits.spec.ts` and the lines added to `orders.spec.ts`: each checks what it names, and none is skipped. No picture was made or compared; the prep's list above stands.
+- The states being read, not read, STOP, never agreed and no template were not looked at again: seat 6 saw them, and `customer-told.test.tsx` holds them.
+- The whole security suite, lint and typecheck were not run again, nor the plans of the reads measured again: the builders' results stand.
+- The message as Meta shows it, and its approval: there is no account.
+- The database on 54332 is used: the tests, a seed and three visits set to confirmed by hand.
+
+### The check of the fixes (24-12-2026, seat 5, lane 946)
+**Verdict: it can go on the merge line. M1 to M4 and L1 to L4 are mended for every case they were found by, and what is left is low.**
+
+Read at `a3c9cdcd2` against `main` at `7ccf03c51` (#485 and #486 in). Shown by running the real commands, event workers, messaging worker and WhatsApp webhook worker on 54332, with WhatsApp stood in for, in a test that is taken away again. Every event was delivered twice.
+
+#### The review's findings
+| | Now | Proof |
+|---|---|---|
+| M1, the wrong day | mended | `app.visits_told()` in 0467, `milestones.ts:236`; the first table below. Three narrow ways are left: N4 |
+| M2, after the visit's time | mended | `visitMessageRefusal()` in `packages/domain/src/projects/visits.ts`; told day 3, moved to day 7 untold, the message waiting past day 3: refused as `visit_time_passed`, one notice |
+| M3, a number out of use | mended | `app.whatsapp_customer_chat()` in 0467; the question answers `no_chat` and one notice comes. A message already waiting when the number is put out of use still hangs: N3 |
+| M4, WhatsApp does not take it | mended | `not-reached.ts`, `send.ts:293`, `webhooks/whatsapp.ts:557`; at once, by a timeout, and reported later (twice): one notice each |
+| L1, one time twice | mended | one message for two visits of one time, also with both cancelled at once and four deliveries at once (6 runs). The mend is silent in one case: N1 |
+| L2, another person of the customer | partly | one visit and one booking message: right. Not when the customer's messages went to two chats: N2 |
+| L3, whoever cancelled has left | mended | `app.notice_visit_cancel_people()`; one notice to the project's owner, also when they left between the sending and WhatsApp's report. That the owner has left too was read, not run: `app.notice_project_people()` then names those who manage the company's projects |
+| L4, an erased customer | mended | the slice's own test with the real erasure commands, run here |
+| L5, a stop between the refusal and the notice | left on purpose | as the lead answered. A failure WhatsApp reports later has no such gap: the report comes again |
+| L6, the client's pack | mended | `exit-gate-actions.md:130`, "approved and chosen for each company" |
+| L7, DATABASE's number | mended, and due again | it says 0466 and 0467, which `main` has given away since: the prep's renumbering |
+
+#### What the customer was told, what the message names, who is told to call
+"Told" is what WhatsApp took and did not report as failed. The visit was told for Sunday and moved to Monday.
+
+| The move's message | Told last | The cancellation names | Office |
+|---|---|---|---|
+| sent | Monday | Monday | nobody |
+| waiting (then refused, `visit_changed`) | Sunday | Sunday | nobody |
+| refused; failed at once; reported failed before the cancel | Sunday | Sunday | nobody |
+| booking template paused, or not chosen | Sunday | Sunday | nobody |
+| the cancel's event handled before the move's | Sunday | Sunday | nobody |
+| moved away and back, all sent | Sunday | Sunday | nobody |
+| **reported failed after the cancellation went** | Sunday | **Monday** (N4) | **nobody** |
+| **sent while the cancel is being handled** | Monday | **Sunday** (N4) | **nobody** |
+
+| Other cases | The customer gets | Office |
+|---|---|---|
+| Project ends: one moved untold, one equal to it, one other, one never told | 1 message, three days, each once | nobody |
+| Project ends after the day told of its first visit has passed | 1 message, the day still ahead | 1 notice, rightly |
+| The same, and the message then fails | nothing | 1 notice, not 2 |
+| Cancellation template not approved, not chosen, or paused while it waits | nothing | 1 notice each |
+| Two people cancel at once (4 runs) | 1 message; one press refused | nobody |
+| One moves while another cancels, two real transactions, both orders (8 runs) | 1 message, always the day told | nobody |
+
+In all 12 runs of two people the crew was told once.
+
+#### New findings
+No critical, high or medium one. All are *confirmed* by a run.
+
+| | Severity | Finding | Failure | Mend |
+|---|---|---|---|---|
+| N1 | low, from L1's mend | **Booked again for its own time, then cancelled again: silence.** `app.visit_times_called_off()` answers `already` when a sent cancellation named that time and no booking message was sent since | A visit is cancelled by mistake and the customer is told. It is booked again for the same time, and the booking message fails, or its template is not chosen, or its event is not handled yet; the office rings instead. It is cancelled again: the question says "The customer is told on WhatsApp.", no message goes, and nobody is told to call. Before the fix round a second message went | A sent cancellation counts only for a visit that was there when it went: compare the visit's `created_at` with the cancellation's `send_attempted_at`. Two visits cancelled together stay one message |
+| N2 | low, what is left of L2 | **Two chats of one customer.** `handleVisitCancelled()` sends one message, to the chat last written to; `app.visits_told()` keeps only the last message of each visit | The booking goes to the farmer, his son writes, and the reminder (or the move) goes to the son. Cancelled: the son is told, the farmer waits. The same when a project ends with one visit told to each, and for two visits of one time. The question says "told", and nobody is asked to call | A message to each chat that was told of a day still ahead; or booking, move and reminder all stay on the visit's first chat. A slice of its own |
+| N3 | low, what is left of M3 | **The number is put out of use while the cancellation waits.** `send.ts:244` throws "WhatsApp is not set up here", and the message stays `queued` | The customer hears nothing and nobody is told. The builder named it as a follow-up, for every message; for this one it breaks "you get a notification" | A template message whose chat's number is out of use is refused and told as other refusals are |
+| N4 | low, what is left of M1 | **The day is judged once, as the message is made.** The last step does not ask `app.visits_told()` again | (a) The move's message is taken and reported failed only after the cancellation went: Monday is named, and the customer knows of Sunday. The same phone will mostly fail the cancellation too, and then the office calls. (b) The move's message is sent in the moment between its check and its claim, while the cancel is handled: Sunday is named, last word Monday. (c) The move's message ends in a timeout, which "does not prove Meta did not deliver it": it counts as not told | For (b), ask again in `app.whatsapp_send_extras()`, and refuse and tell when the day told is no longer among those named. For (a), when a booking reported failed belongs to a cancelled visit, tell the office. For (c), name both days, or leave it |
+| N5 | low | **The question does not know of another visit at the same time.** `app.visit_cancel_check()` does not ask `app.visit_time_taken()`, which the queue does | An engineer and a crew are booked for one time, and one of the two is cancelled. "The customer is told on WhatsApp.", and rightly nothing is sent, since somebody still comes. Only the sentence is untrue | An answer of its own, or no sentence |
+
+**A call though the customer was told** came in one case only: of two visits of one time, the second's event is handled first after that time has come, days late. Not worth a mend.
+
+#### The question before Cancel, against what then happened
+The same in every case above but N1 to N5: `queued` for each message that went, `held`, `not_mapped` and `no_chat` where nothing did, and `not_due` for a visit whose told day had passed. For a project with one such visit and one still ahead it says `queued`, and a message and a notice both come. What happens after the press (a failure, a pause) it cannot know, and then the notice came, but for N3.
+
+#### The two migrations against `main` now
+- **`main` has redefined nothing of this slice's since the merge base `37cee8df4`.** Its new files are 0461 to 0471. None of them names a function, a check or a column that 0466 or 0467 creates, drops or replaces, and none calls one whose arguments change.
+- Found by a search of all of `main`'s migrations: `app.whatsapp_queue_milestone()` is last in 0380, `app.whatsapp_send_extras()` in 0296, `app.field_alert_counts()` in 0401. Compared line by line, only this slice's lines differ; the guards, the company filters and the empty `search_path` stand. The other nine functions are new.
+- **Grants:** the six internal functions are closed to every login role. `app.visit_cancel_check()`, `app.visit_messages_told()` and `app.whatsapp_send_extras()` go to `app_user` and `app_reader`, the queue and `app.notice_visit_cancel_people()` to `app_user`; each is revoked from `public` and `readonly_reporter`. `app.field_alert_counts()` is replaced in place and keeps its grants. The two that are dropped first have theirs written again.
+- **Checks:** the two notice checks were last written in 0387, the refusals in 0182, the two milestone checks in 0200. No value is lost. They gain `visit_cancel_not_told`; `visit_changed` and `visit_time_passed`; `visit_cancelled`.
+
+**For the prep**
+- `main` has its own 0466 and 0467 (`fu_leave_cancel`) and ends at 0471. This slice's two move after it, with DATABASE's lines.
+- A trial merge conflicts in twelve files: the generated ones and the two imports named above, and now also `slot-dialog.tsx`, `en.json`, `help/projects-schedule.md` and `07-security.md`.
+- `slot-dialog.tsx`: both sides stay, this slice's two constants and `main`'s `book()`.
+- `en.json`: `main` moved `noCalls`, `noPhone` and `phoneLoading` of the visit's dialog, and `teamCreate` with its neighbours. Keeping both sides writes those keys twice; keep `main`'s place and add only `noCallsButVisit` there.
+
+#### The tests
+- Run here, all passed: the slice's own two files and the four beside them (`handover-milestones`, `whatsapp-quotes`, `dispatch`, `schedule`), `project-end-visits`, `field-alert-counts`, `grants`, `phase4-sweep`: 740 tests. They hold the new rules for bookings, reminders, quotes, dispatches and the handover on a number out of use.
+- Each of four mends taken out for a moment was caught by `visit-cancelled.test.ts`: the day told (9 tests fail), the clock (3), the failure at once (1), the failure reported later (1).
+- No test holds N1 to N5.
+
+#### Not checked
+- The merged code: `main` is not taken in here. The whole security suite, typecheck, lint, build, journeys and pictures were not run; the fix round's results stand.
+- The screens were not opened. The question was asked through its own query; that its words are drawn was read, in `customer-told.test.tsx`.
+- An assistant's draft reply beside a cancelled visit, and the plans of the reads.
+- The database on 54332 is used: it holds the tests' customers and visits.

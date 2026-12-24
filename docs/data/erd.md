@@ -714,6 +714,7 @@ erDiagram
     uuid message_id "null"
     text outcome
     text occasion
+    timestamptz visit_times "array, null"
     uuid requested_by FK "null"
     timestamptz created_at
   }

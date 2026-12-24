@@ -1991,6 +1991,98 @@
     "viewTokens": "Colours, sizes and controls",
     "viewParts": "Shared parts",
     "viewMore": "More shared parts",
+    "viewRows": "Lists and boxes",
+    "rows": {
+      "intro": "What a list looks like on a phone, a box with its unit, and a choice drawn as a switch or as cards.",
+      "openForm": "Open a form",
+      "moreName": "More on the shared parts",
+      "phone": "A list on a phone",
+      "chosen": "Each column with its place",
+      "orders": "Orders and what they wait for",
+      "returns": "Returns, oldest first",
+      "all": "Every column in the line",
+      "dealers": "What each village owes",
+      "waiting": "A list on its way, and an empty one",
+      "empty": "No order waits for you. New ones appear here as they come in.",
+      "waitingList": "Orders on their way",
+      "col": {
+        "village": "Village",
+        "number": "Order",
+        "waits": "Waits for",
+        "since": "Since",
+        "sinceShort": "Waits since",
+        "total": "Total",
+        "open": "Open",
+        "why": "Why it comes back",
+        "kind": "Kind",
+        "orders": "Orders",
+        "visits": "Visits this month",
+        "visitsShort": "Visits",
+        "late": "Past 30 days",
+        "last": "Last payment",
+        "state": "State",
+        "due": "Due in all"
+      },
+      "a": {
+        "village": "Chomu",
+        "number": "SO-1184",
+        "waits": "Credit decision",
+        "since": "21-12-2026",
+        "total": "₹2,40,000"
+      },
+      "b": {
+        "village": "Bagru",
+        "number": "SO-1179",
+        "waits": "Second payment",
+        "since": "18-12-2026",
+        "total": "₹3,85,000"
+      },
+      "c": {
+        "village": "Thiruvananthapuram Kazhakkoottam",
+        "number": "SO-1172",
+        "waits": "E-way bill number from the accounts team",
+        "since": "15-12-2026",
+        "total": "₹12,45,67,890"
+      },
+      "glass": "The glass was cracked when the boxes were opened",
+      "bent": "One of the two frames came bent",
+      "size": "They ordered more than they need",
+      "decide": "Decide",
+      "takeIn": "Take in",
+      "send": "Send it back to vendor",
+      "call": "Call",
+      "dealer": "Dealer",
+      "late": "Late",
+      "onTime": "On time",
+      "choice": "Which one to use",
+      "period": "What the figures show",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "leads": "Which leads",
+      "mine": "Mine",
+      "team": "My team",
+      "goes": "Where does this item go?",
+      "shelf": "Back on the shelf",
+      "shelfDetail": "It is whole and can be sold again",
+      "vendor": "Back to the vendor",
+      "vendorDetail": "The vendor takes it back or repairs it",
+      "writeOff": "Written off",
+      "writeOffDetail": "Only an Executive can choose this",
+      "units": "A box with its unit",
+      "price": "Price",
+      "rupee": "₹",
+      "depth": "Depth of the borewell",
+      "metre": "metre",
+      "depthMissing": "Write the depth first",
+      "share": "Part paid first",
+      "percent": "%",
+      "water": "Water needed",
+      "litres": "litre an hour",
+      "fixed": "Working hours",
+      "hours": "hours",
+      "fixedHint": "An Executive changes this in the settings"
+    },
     "parts": {
       "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
       "wide": "With the width of a page",
@@ -2413,7 +2505,8 @@
       "closes": "Closes at",
       "cancel": "Undo changes",
       "save": "Save changes",
-      "saved": "Your changes are saved until you leave this page."
+      "saved": "Your changes are saved until you leave this page.",
+      "note": "Everyone sees the new hours at once"
     }
   },
   "errorPage": {
@@ -8607,7 +8700,8 @@
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
         "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
-        "visit_changed": "The visit had changed before this was sent."
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8794,7 +8888,7 @@
     },
     "visit_cancel_not_told": {
       "title": "Call a customer about a cancelled visit",
-      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them."
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
     },
     "qc_rejected": {
       "title": "Quality check turned down",
@@ -11148,6 +11242,7 @@
     "customerTold": {
       "reading": "Checking whether the customer can be told on WhatsApp.",
       "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
       "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
       "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
       "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
@@ -13431,6 +13526,7 @@
       "openCustomer": "Open customer",
       "noPhone": "No phone number is saved.",
       "noCalls": "{phone} asked not to be called.",
+      "noCallsButVisit": "{phone} asked not to be called. You may call once, about this visit only.",
       "contactFailed": "The phone number could not be read. Open the page again.",
       "call": "Call",
       "callName": "Call {name}",
@@ -13485,7 +13581,6 @@
       "cancel": {
         "title": "Cancel the visit to {name}?",
         "booked": "{who} is told in the app.",
-        "begun": "{who} is told in the app. The customer is not told by itself, so call them.",
         "kept": "Nobody was told of this time, so nobody is told now.",
         "reason": "Why is it cancelled?",
         "reasonHelper": "Kept with the visit and in the activity log.",
@@ -16293,17 +16388,17 @@
     "about": {
       "returned": "No reason was written down",
       "toSend": "All papers are here",
-      "handedIn": "Handed in on <day>{date}</day>",
-      "sentBy": "Sent by {name} on <day>{date}</day>",
-      "sent": "Sent on <day>{date}</day>",
+      "handedIn": "Handed in on {date}",
+      "sentBy": "Sent by {name} on {date}",
+      "sent": "Sent on {date}",
       "ownApproval": "You sent it, so someone else records the answer",
       "whatsapp": "Sent on WhatsApp",
       "otherNumber": "Sent on WhatsApp from another number",
       "protected": "Someone who may see identity and bank papers checks it",
       "filledIn": "Filled in by {name}",
-      "filledInOn": "Filled in on <day>{date}</day>",
+      "filledInOn": "Filled in on {date}",
       "ownCheck": "You filled it in, so someone else signs it off",
-      "asked": "Asked on WhatsApp on <day>{date}</day>"
+      "asked": "Asked on WhatsApp on {date}"
     },
     "button": {
       "put_right": "Put it right",

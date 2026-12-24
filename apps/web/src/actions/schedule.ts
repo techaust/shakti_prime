@@ -8,6 +8,7 @@ import {
   FindVisitProjectsInput,
   MoveSlotInput,
   ProjectVisitsInput,
+  VisitCancelCheckInput,
   ProposeSlotInput,
   RecordUnavailabilityInput,
   RemoveUnavailabilityInput,
@@ -200,7 +201,7 @@ export async function visitCancelCheck(
 ): Promise<ActionResult<VisitCancelCheckDto>> {
   return toResult('visitCancelCheck', async () => {
     const principal = await signedIn();
-    const input = parseInput(ProjectVisitsInput, rawInput);
+    const input = parseInput(VisitCancelCheckInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,

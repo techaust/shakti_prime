@@ -1452,7 +1452,7 @@ const eventCatalogue = {
   // and, with the other visits of the same act, to the customer (the milestone `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit still to come, once for the whole act: `visits` lists them on the act's last event and is empty on the others.",
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others.",
     emittedBy: [
       'projects.slot.cancel',
       'projects.project.complete',

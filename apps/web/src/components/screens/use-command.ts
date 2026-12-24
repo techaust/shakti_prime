@@ -15,10 +15,10 @@ export interface CommandFailure {
   field?: string | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
-  /** The clashes a visit's or a crew's save was refused for. */
-  conflicts?: ScheduleConflictDto[] | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
+  /** The clashes a visit's or a crew's save was refused for. */
+  conflicts?: ScheduleConflictDto[] | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -145,8 +145,8 @@ export function useCommand<T, I = unknown>(
           reference: result.reference,
           field: result.field,
           count: result.count,
-          conflicts: result.conflicts,
           changed: result.changed,
+          conflicts: result.conflicts,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

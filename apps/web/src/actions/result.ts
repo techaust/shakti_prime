@@ -21,8 +21,8 @@ export type ActionResult<T> =
       reference?: string;
       field?: string;
       count?: number;
-      conflicts?: ScheduleConflictDto[];
       changed?: ChangedMeanwhile;
+      conflicts?: ScheduleConflictDto[];
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */

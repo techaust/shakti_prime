@@ -160,9 +160,11 @@ test.describe('as the Project Manager', () => {
     await expect(
       cancel.getByText('The visits of this project changed while the question was open'),
     ).toBeVisible();
-    await expect(cancel).toContainText(
-      'The 2 visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.',
-    );
+    await expect(
+      cancel.getByText(
+        'The 2 visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.',
+      ),
+    ).toBeVisible();
     await expect(cancel.getByLabel('Why is it cancelled?')).toHaveValue('The customer moved away');
     await expect(cancel.getByText(NO_CHAT)).toBeVisible();
     await expectNoAxeViolations(page);

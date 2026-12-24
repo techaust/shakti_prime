@@ -17,6 +17,7 @@ import { bookVisitHref, visitDayHref } from '../../screens/visit-links';
 import { AskPapers } from './ask-papers';
 import { ResumeProject } from './resume-project';
 import { StepAct } from './step-act';
+import { useBandWords } from './use-band-words';
 import { useWaitingWords } from './use-waiting-words';
 
 type Wait = ProjectBoardRowDto['waiting'];
@@ -49,7 +50,7 @@ export function ProjectBand({
   tab: ProjectTab;
   from: ProjectView | undefined;
 }) {
-  const words = useWaitingWords();
+  const words = useBandWords();
   const { waiting } = row;
   return (
     <WaitBand

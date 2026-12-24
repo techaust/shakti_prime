@@ -42,6 +42,8 @@ export const MESSAGING_REFUSALS = [
   // The visit the message is about has changed since: the booking's or the reminder's time or
   // person, or somebody comes after all at the time a cancellation names.
   'visit_changed',
+  // The visit's time had come before the message could go.
+  'visit_time_passed',
 ] as const;
 export const MessagingRefusalSchema = z.enum(MESSAGING_REFUSALS);
 export type MessagingRefusal = z.infer<typeof MessagingRefusalSchema>;
