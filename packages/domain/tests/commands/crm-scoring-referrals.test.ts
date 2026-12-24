@@ -159,7 +159,9 @@ describe('crm.score_rule.set', () => {
       { factor: 'district', match: { codes: ['x'] }, points: 5 },
     ]) {
       expect(
-        await refusal(run(exec, setScoreRules, { entityId: 1, segment: null, opened: [], rules: [rule] })),
+        await refusal(
+          run(exec, setScoreRules, { entityId: 1, segment: null, opened: [], rules: [rule] }),
+        ),
       ).toMatchObject({ code: 'validation_failed' });
     }
   });
@@ -210,18 +212,26 @@ describe('crm.score_rule.set', () => {
     const rows = batches.map((b) => (b.after as { rows: number }).rows);
     expect(rows.reduce((sum, n) => sum + n, 0)).toBe(set.rescored);
 
-    const again = await run(execOne, setScoreRules, await opened({
-      entityId: 1,
-      segment: 'farmer_pumps',
-      rules: [districtRule(20), districtRule(-5)],
-    }));
+    const again = await run(
+      execOne,
+      setScoreRules,
+      await opened({
+        entityId: 1,
+        segment: 'farmer_pumps',
+        rules: [districtRule(20), districtRule(-5)],
+      }),
+    );
     expect(again).toMatchObject({ rescored: 0 });
 
-    const cleared = await run(execOne, setScoreRules, await opened({
-      entityId: 1,
-      segment: 'farmer_pumps',
-      rules: [],
-    }));
+    const cleared = await run(
+      execOne,
+      setScoreRules,
+      await opened({
+        entityId: 1,
+        segment: 'farmer_pumps',
+        rules: [],
+      }),
+    );
     // Only this run's two leads carry its district's points, whatever else the scope holds.
     expect(cleared).toMatchObject({ rules: [] });
     expect((cleared as { rescored: number }).rescored).toBeGreaterThanOrEqual(2);
@@ -233,10 +243,14 @@ describe('crm.score_rule.set', () => {
   it('treats a rule saved again with its keys in another order as unchanged', async () => {
     const scope = { entityId: 1, segment: 'residential_rooftop' as const };
     const sized = (match: Record<string, unknown>) => ({ factor: 'system_size', match, points: 5 });
-    const first = (await run(execOne, setScoreRules, await opened({
-      ...scope,
-      rules: [sized({ unit: 'kw', min: 3, max: 10 })],
-    }))) as { rules: { id: string }[] };
+    const first = (await run(
+      execOne,
+      setScoreRules,
+      await opened({
+        ...scope,
+        rules: [sized({ unit: 'kw', min: 3, max: 10 })],
+      }),
+    )) as { rules: { id: string }[] };
     const recorded = memoryAuditSink();
     const again = await asPrincipal(execOne, (context) =>
       runCommand(
@@ -255,11 +269,15 @@ describe('crm.score_rule.set', () => {
   it('keeps a group rule to a request acting for every company, and applies it in every company', async () => {
     const district = `Group ${DISTRICT}`;
     const l = await lead('farm', district);
-    const set = await run(exec, setScoreRules, await opened({
-      entityId: null,
-      segment: null,
-      rules: [districtRule(-20, district)],
-    }));
+    const set = await run(
+      exec,
+      setScoreRules,
+      await opened({
+        entityId: null,
+        segment: null,
+        rules: [districtRule(-20, district)],
+      }),
+    );
     expect((set as { rescored: number }).rescored).toBeGreaterThanOrEqual(1);
     expect((await scoreOf(l.id))?.score).toBe(30);
     await run(exec, setScoreRules, await opened({ entityId: null, segment: null, rules: [] }));

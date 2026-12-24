@@ -118,7 +118,9 @@ describe('call results', () => {
     const scope = { entityId: 2, segment: 'dealer_wholesale' as const };
     expect((await data(callResults(scope))).applied).toMatchObject({ entityId: null });
     const own = { key: 1, label: 'Dealer calls back', nextAction: 'callback' };
-    expect(await setDispositions({ ...scope, dispositions: [own] })).toMatchObject({ ok: true });
+    expect(await setDispositions({ ...scope, opened: [], dispositions: [own] })).toMatchObject({
+      ok: true,
+    });
     try {
       const { applied } = await data(callResults(scope));
       expect(applied).toMatchObject(scope);
@@ -128,7 +130,9 @@ describe('call results', () => {
       expect((await data(callResults(scope))).applied).toMatchObject({ entityId: null });
     } finally {
       request.principal = executive;
-      await setDispositions({ ...scope, dispositions: [] });
+      const { dispositions } = await data(listDispositions(scope));
+      const opened = dispositions.map((d) => d.id);
+      await setDispositions({ ...scope, opened, dispositions: [] });
     }
   });
 });

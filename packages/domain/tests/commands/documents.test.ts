@@ -576,9 +576,10 @@ describe('documents.requirement.set and the completeness check', () => {
 
   it('refuses to change a requirement the step does not have', async () => {
     await clearRequirement('install', 'property_papers');
-    expect(
-      await refusal(run(executive, setDocumentRequirement, change(added, {}))),
-    ).toEqual({ code: 'not_found', reason: 'document_requirement_missing' });
+    expect(await refusal(run(executive, setDocumentRequirement, change(added, {})))).toEqual({
+      code: 'not_found',
+      reason: 'document_requirement_missing',
+    });
     expect(await storedRequirement('install', 'property_papers')).toBeUndefined();
   });
 

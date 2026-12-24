@@ -113,10 +113,11 @@ describe('call outcomes', () => {
       },
     ]);
     drafts.push({ rowId: 'new', key: 2, label: '  Site visit booked ', nextAction: 'qualified' });
-    const input = dispositionsInput({ entityId: 2, segment: 'farmer_pumps' }, drafts);
+    const input = dispositionsInput({ entityId: 2, segment: 'farmer_pumps' }, [ID], drafts);
     expect(input).toEqual({
       entityId: 2,
       segment: 'farmer_pumps',
+      opened: [ID],
       dispositions: [
         { key: 1, code: 'interested', label: 'Interested', nextAction: 'callback' },
         { key: 2, label: 'Site visit booked', nextAction: 'qualified' },
@@ -211,7 +212,7 @@ describe('score rules', () => {
       points: '-7',
     });
     expect(ruleInput(d)).toEqual({ factor: 'system_size', match: stored.match, points: -7 });
-    const input = scoreRulesInput({ entityId: 1, segment: null }, [d]);
+    const input = scoreRulesInput({ entityId: 1, segment: null }, [ID], [d]);
     expect(SetScoreRulesInput.safeParse(input).success).toBe(true);
   });
 });

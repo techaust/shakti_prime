@@ -85,6 +85,21 @@ test.describe('lead sources as an Executive', () => {
     const secret = (await shown.locator('code').textContent()) ?? '';
     expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
     await expectNoAxeViolations(page);
+    // Until it is said to be copied the key holds the page: a link asks, and so Save stays.
+    await page.getByRole('main').getByRole('link', { name: 'Lead sources' }).click();
+    const leaving = page.getByRole('dialog', { name: 'Leave without copying the key?' });
+    await expectNoAxeViolations(page);
+    await leaving.getByRole('button', { name: 'Keep editing' }).click();
+    await page
+      .getByLabel('Consent question')
+      .selectOption({ label: 'The form asks for no consent' });
+    await page.getByRole('button', { name: 'Save source' }).click();
+    await expect(page.getByText(/ changes? not saved/)).toHaveCount(0);
+    await expect(shown.locator('code')).toHaveText(secret);
+    await page.getByLabel('Consent question').selectOption({ label: 'agree' });
+    await page.getByLabel('Version of the consent wording').fill('2026-11 website');
+    await page.getByRole('button', { name: 'Save source' }).click();
+    await expect(page.getByText(/ changes? not saved/)).toHaveCount(0);
     await shown.getByRole('button', { name: 'I have copied it' }).click();
     await expect(page.getByText(secret)).toHaveCount(0);
     const key = page
@@ -135,6 +150,54 @@ test.describe('lead sources as an Executive', () => {
     await expect(page.getByText(`${name} is disconnected.`)).toBeVisible();
     await expect(page).toHaveURL(/lead-sources\?company=4$/);
     await expect(row).toHaveCount(0);
+  });
+
+  test('a key whose answer is lost is named in the list, to be turned off', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the keys are made in one project');
+    await openLeadSources(page);
+    const label = `Lost key ${String(Date.now()).slice(-6)}`;
+    await (await hydrated(page.getByLabel('Name of the new key'))).fill(label);
+    // The server makes the key; its answer never reaches the page.
+    let dropped = 0;
+    await page.route('**/*', async (route) => {
+      const { method, body } = {
+        method: route.request().method(),
+        body: route.request().postData(),
+      };
+      if (dropped > 0 || method !== 'POST' || body?.includes(label) !== true) {
+        return route.fallback();
+      }
+      dropped += 1;
+      await route.fetch();
+      return route.abort('connectionfailed');
+    });
+    await page.getByRole('button', { name: 'Make a key' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'a key may have been made that nobody has' }),
+    ).toBeVisible();
+    const row = page.getByRole('listitem').filter({ hasText: label });
+    await expect(row).toContainText('never copied.');
+    await expectNoAxeViolations(page);
+    // The next press is one of its own and gives a key somebody has.
+    await page.getByRole('button', { name: 'Make a key' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: `The key for ${label}` }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'I have copied it' }).click();
+    await expect(row).toHaveCount(2);
+    for (let left = 2; left > 0; left -= 1) {
+      await row
+        .first()
+        .getByRole('button', { name: `Turn off ${label}` })
+        .click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+      await expect(page.getByText(`${label} is turned off.`).first()).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: `Turn off ${label}`, exact: true }),
+      ).toHaveCount(left - 1);
+    }
   });
 
   test('shows the screen', async ({ page }) => {

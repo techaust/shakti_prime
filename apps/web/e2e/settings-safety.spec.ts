@@ -59,7 +59,10 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
     await expect(page.getByRole('heading', { name: 'Electricity bill', level: 1 })).toBeVisible();
   });
 
-  test('a paper moves up and down in its step', async ({ page }) => {
+  test('a paper moves up and down in its step, and a move never changes a rule', async ({
+    page,
+    context,
+  }) => {
     // Each project moves the papers of a company of its own, and puts them back.
     const company = { 'desktop-light': 2, 'desktop-dark': 3, phone: 4 }[projectName()];
     await page.goto(`/settings/document-requirements?company=${String(company)}`);
@@ -77,6 +80,39 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
       await page.getByRole('menuitem', { name: way }).click();
       await expect.poll(papers, { timeout: 30_000 }).toEqual(after);
     }
+
+    // On a page read before a rule changed, a move leaves the new rule as it is.
+    const other = await context.newPage();
+    await other.goto(`/settings/document-requirements?company=${String(company)}`);
+    const there = tableOrCards(other, 'Papers of Site survey');
+    await hydrated(there.getByRole('link').first());
+    const setRule = async (mustHave: boolean) => {
+      await survey.getByRole('link', { name: second }).click();
+      await (
+        await hydrated(page.getByLabel('The step cannot finish without it'))
+      ).setChecked(mustHave);
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText(`${second} is saved.`)).toBeVisible();
+    };
+    const must = (await rowOf(survey, second).textContent())?.includes('Must have') === true;
+    await setRule(!must);
+    const rule = must ? 'Good to have' : 'Must have';
+    await expect(rowOf(there, second)).not.toContainText(rule);
+    await there.getByRole('button', { name: `Actions for ${second}` }).click();
+    await other.getByRole('menuitem', { name: 'Move up' }).click();
+    await expect(other.getByText(`${second} has its new place.`)).toBeVisible();
+    await expect(rowOf(there, second)).toContainText(rule);
+
+    // This page still shows the old order, so its own move is refused, and says so.
+    await survey.getByRole('button', { name: `Actions for ${second}` }).click();
+    await page.getByRole('menuitem', { name: 'Move up' }).click();
+    await expect(page.getByText('You changed the order of these papers')).toBeVisible();
+    await expect.poll(papers, { timeout: 30_000 }).toEqual([second, first, ...before.slice(2)]);
+    await survey.getByRole('button', { name: `Actions for ${second}` }).click();
+    await page.getByRole('menuitem', { name: 'Move down' }).click();
+    await expect.poll(papers, { timeout: 30_000 }).toEqual(before);
+    await setRule(must);
+    await other.close();
   });
 
   test('with no signal the page stays, and says so', async ({ page, context }) => {

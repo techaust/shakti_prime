@@ -62,12 +62,13 @@ export function WebsiteKeys({
   const [read, setRead] = useState<{ over: typeof keys; keys: typeof keys }>();
   const [reading, startReading] = useTransition();
   const all = read?.over === keys ? read.keys : keys;
-  const answered = useRef(new Set<string>());
+  // The keys whose answer came, so somebody had them to copy.
+  const [answered, setAnswered] = useState<readonly string[]>([]);
   const on = all.filter((k) => k.revokedAt === null);
   const off = all.filter((k) => k.revokedAt !== null);
   const nobodyHas = (k: IngestKeyDto) =>
     lost.some(({ label, before }) => k.label === label && !before.has(k.id)) &&
-    !answered.current.has(k.id);
+    !answered.includes(k.id);
 
   const copied = (id: string) => {
     setShown((waiting) => waiting.filter((key) => key.id !== id));
@@ -77,7 +78,9 @@ export function WebsiteKeys({
     startReading(async () => {
       const answer = await settle(() => listIngestSources({ entityId }));
       if (!answer.ok) return;
-      const mine = new Set(answer.data.sources.flatMap((s) => (s.archivedAt === null ? [s.id] : [])));
+      const mine = new Set(
+        answer.data.sources.flatMap((s) => (s.archivedAt === null ? [s.id] : [])),
+      );
       setRead({
         over: keys,
         keys: answer.data.keys.filter((k) =>
@@ -95,7 +98,7 @@ export function WebsiteKeys({
     make.run(
       { entityId, label, sourceId: siteId },
       (made) => {
-        answered.current.add(made.key.id);
+        setAnswered((ids) => [...ids, made.key.id]);
         setShown((waiting) => [
           ...waiting,
           { id: made.key.id, label: made.key.label, secret: made.secret },

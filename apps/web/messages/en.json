@@ -5852,9 +5852,9 @@
       "village": "Village",
       "owner": "Looked after by",
       "openLeads": "Open leads",
-    "openLeadsOf": "Open leads of {company}",
-    "leadsOf": "The open leads shown are those of {company}.",
-    "yourCompanies": "the companies you work in",
+      "openLeadsOf": "Open leads of {company}",
+      "leadsOf": "The open leads shown are those of {company}.",
+      "yourCompanies": "the companies you work in",
       "company": "Company"
     },
     "account": {
@@ -7145,8 +7145,8 @@
       "leavesUnknown": "Leads in {stages} leave the callers' queue.",
       "joins": "{count, plural, =0 {Leads in {stages} now come to callers. No open lead is there now.} one {# open lead in {stages} comes into the callers' queue.} other {# open leads in {stages} come into the callers' queue.}}",
       "joinsUnknown": "Leads in {stages} come into the callers' queue.",
-      "lost": "New leads no longer come into the callers' queue.",
-      "back": "New leads come into the callers' queue again."
+      "newLost": "New leads no longer come into the callers' queue.",
+      "newBack": "New leads come into the callers' queue again."
     },
     "goes": "Removed when you save",
     "keep": "Keep it",

@@ -19,6 +19,6 @@ export function useQueueWords() {
   return ({ leaves, joins, newLeads }: QueueChange): string[] => [
     ...(leaves === undefined ? [] : [side('leaves', leaves)]),
     ...(joins === undefined ? [] : [side('joins', joins)]),
-    ...(newLeads === undefined ? [] : [t(newLeads)]),
+    ...(newLeads === undefined ? [] : [t(newLeads === 'lost' ? 'newLost' : 'newBack')]),
   ];
 }

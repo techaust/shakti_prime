@@ -131,15 +131,15 @@ test.describe('a pipeline changed by an Executive', () => {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(tableOrCards(page, /^Stages of /)).toBeVisible({ timeout: 30_000 });
 
-    // The second one's form was opened before that save. The two windows stand for two people: what
-    // is compared is what each form showed, never who saved.
+    // The second one's form was opened before that save. Both windows are one person's, so the
+    // sentence says "You"; another person is named (`settings-opened.test.ts`).
     const name = second.getByLabel('Name of the stage for won leads');
     await name.fill('Order won');
     await second.getByRole('button', { name: 'Save changes' }).click();
     const told = second
       .getByRole('alert')
-      .filter({ hasText: 'Someone else changed this pipeline' });
-    await expect(told).toBeVisible();
+      .filter({ hasText: 'You changed this pipeline after you opened it on this page.' });
+    await expect(told).toContainText(`Added: ${stage}.`);
     await expect(name).toHaveValue('Order won');
     await expect(count(second, '1 change not saved')).toBeVisible();
     await expectNoAxeViolations(second);
@@ -150,6 +150,34 @@ test.describe('a pipeline changed by an Executive', () => {
     await expect(page.getByLabel('Name of the stage for won leads')).toHaveValue('Won');
     expect(await names(page)).toContain(stage);
     await removeStage(page, stage);
+  });
+
+  test('Qualified moved up says what callers lose, at its row and before it is saved', async ({
+    page,
+  }) => {
+    await openForm(page);
+    const up = page.getByRole('button', { name: 'Move Qualified up' });
+    const row = page.getByRole('listitem').filter({ has: up });
+    await expect(row).toContainText('Callers get the leads in the stages above it.');
+    await expect(row).not.toContainText('queue');
+    const steps = (await names(page)).indexOf('Qualified');
+    for (let i = 0; i < steps; i += 1) await up.click();
+    const lost = "New leads no longer come into the callers' queue.";
+    await expect(row).toContainText(/New.*(leave|no longer come)/);
+    await expect(row).toContainText(lost);
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Change which leads callers get?' });
+    await expect(question).toContainText(lost);
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+
+    // Back where it stood, nothing is lost and nothing is asked.
+    const down = page.getByRole('button', { name: 'Move Qualified down' });
+    for (let i = 0; i < steps; i += 1) await down.click();
+    await expect(row).not.toContainText('queue');
+    await expect(count(page, 'not saved')).toHaveCount(0);
   });
 
   test('a removed stage can be kept, wrong names are said in place, and leaving asks', async ({

@@ -697,7 +697,7 @@ describe('crm.disposition.set', () => {
     ).toMatchObject({ details: { reason: 'config_group_scope' } });
     expect(
       await refusal(
-        run(exec, setDispositions, await opened({
+        run(exec, setDispositions, {
           entityId: null,
           segment: null,
           opened: [],
