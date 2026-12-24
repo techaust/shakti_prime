@@ -26,7 +26,7 @@ import { closeDrafts, keptDrafts } from './drafts';
 // claim is sent for approval only with spends they have seen.
 
 logger.silence();
-const RUNS = 40;
+const RUNS = 200;
 const STEPS = 16;
 
 /** Numbers that come again in the same order for the same `seed` (mulberry32). */
