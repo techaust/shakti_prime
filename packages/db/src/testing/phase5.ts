@@ -48,7 +48,10 @@ export const PHASE5_STEM_PATTERN = `(${PHASE5_STEMS.join('|')})`;
 /** Whether a name holds one of the stems. */
 export const hasPhase5Stem = (name: string): boolean => PHASE5_STEMS.some((s) => name.includes(s));
 
-/** The Phase 5 slices, and F4 (Phase 4) for its tables' Phase 5 policies. */
+/**
+ * The Phase 5 slices, F4 (Phase 4) for its tables' Phase 5 policies, and fu-phone-empty for its page
+ * among HR's.
+ */
 export type Phase5Slice =
   | 'TC2'
   | 'TC3'
@@ -63,7 +66,8 @@ export type Phase5Slice =
   | 'HR3'
   | 'HR4'
   | 'F4'
-  | 'G5';
+  | 'G5'
+  | 'fu-phone-empty';
 
 /**
  * Who a row, or a function's answer, is for. The same shape as the role × company matrix's rules
@@ -1505,6 +1509,11 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
   },
   'hr/people': { slice: 'HR1', nav: 'hr-people', requires: [g('hr.leave.approve', 'team')] },
   'hr/people/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/phones': {
+    slice: 'fu-phone-empty',
+    nav: 'hr-phones',
+    requires: [g('field.device.revoke', 'entity')],
+  },
   'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
   'hr/shifts': { slice: 'HR1', nav: 'hr-shifts', requires: [g('hr.employee.write', 'all')] },
   'hr/holidays': { slice: 'HR1', nav: 'hr-holidays', requires: [g('hr.employee.write', 'all')] },

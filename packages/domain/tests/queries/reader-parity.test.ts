@@ -100,6 +100,7 @@ import { listUsers, listUserSessions } from '../../src/queries/admin/list-users'
 // F1 field app foundation.
 import { listMobileDevices } from '../../src/queries/field/devices';
 import { readFeatureFlags } from '../../src/queries/field/feature-flags';
+import { listPhonePeople } from '../../src/queries/field/phone-people';
 // F3: the deliveries of the caller's own jobs.
 import { readJobDispatches } from '../../src/queries/inventory/job-dispatches';
 import {
@@ -299,6 +300,7 @@ import {
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
 import {
+  getIncidentPhone,
   getPrivacyContact,
   getPrivacyIncident,
   getPrivacyRequest,
@@ -575,6 +577,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   countOpenLeads: (ctx) => countOpenLeads(ctx, { userId: ctx.principal.id }),
   // F1: a person's phones and the feature flags.
   listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
+  // fu-phone-empty: the people with a phone.
+  listPhonePeople: (ctx) => listPhonePeople(ctx, { limit: 20 }),
   readFeatureFlags: (ctx) => readFeatureFlags(ctx),
   // F3: the deliveries of the caller's own jobs (a project no one is on reads none).
   readJobDispatches: (ctx) => readJobDispatches(ctx.tx, [newId()]),
@@ -1043,6 +1047,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
+  // fu-phone-empty: a phone that does not exist.
+  getIncidentPhone: (ctx) => getIncidentPhone(ctx, { phoneId: newId() }),
 };
 
 /**

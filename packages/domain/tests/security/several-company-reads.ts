@@ -184,7 +184,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
-      'The group’s own rows, or the company’s settings: people, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
+      'The group’s own rows, or the company’s settings: people and their phones, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
     calls: {
       'apps/web/src/actions/admin.ts': [
         'getRoleGrants getRoleGrants',
@@ -212,6 +212,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'leadFormOptions listPipelines, listLeadSources',
         'loadAccount360.canArchiveGroupTags requestCoversAllCompanies',
       ],
+      // People › Phones and a lost phone's incident: whole companies' grants, over a person's phones.
+      'apps/web/src/actions/field.ts': ['listPhonePeople listPhonePeople'],
       'apps/web/src/actions/files.ts': [
         'filesAwaitingChecks.count countFilesAwaitingChecks',
         'listCompanyBranding listCompanyFiles',
@@ -232,6 +234,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listPrices listPrices',
         'readCoversAllCompanies requestCoversAllCompanies',
       ],
+      'apps/web/src/actions/privacy.ts': ['getIncidentPhone getIncidentPhone'],
       'apps/web/src/actions/quotes.ts': ['listTierOptions listPriceTierOptions'],
       'apps/web/src/actions/tally-releases.ts': ['listTallyReleases listTallyReleases'],
       'apps/web/src/actions/tally.ts': [
