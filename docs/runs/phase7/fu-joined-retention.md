@@ -274,6 +274,10 @@ A review that searched every column of every table, and found the one thing nobo
 
 Then `report: fu-joined-retention fixes`; seat 7 looks again.
 
+### 24-12-2026, the lead: R5 has a slice of its own
+
+`fix/fu-erase-assistants` (briefed) clears what assistants wrote and the words of the messages we sent, for the erasure and for the clean-up alike, by one function. So here, of R5, only the untrue comment is corrected; the drafts and the sent texts are left to it, and the report says so. It opens on this branch as soon as `report: fu-joined-retention fixes` stands.
+
 ## Review
 ### Review by data (seat 7)
 24-12-2026 (UTC), lane 932, by data and not by eye. **One high finding, which blocks the merge. Four medium and three low.** The code tested is `dac653551`; `1777aeab8` above it is this lane's start.
