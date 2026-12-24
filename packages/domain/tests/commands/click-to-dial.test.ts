@@ -45,6 +45,7 @@ import {
   type ClickToDial,
 } from '../../src/ports/click-to-dial';
 import { fixtureDndRegistry, type DndRegistry } from '../../src/ports/dnd';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 // T3 Click-to-dial and recordings (docs/03-roadmap-appendix/phase2.md §6.3; PRD TEL-01 and TEL-04):
 // a person's dial is checked against every calling rule before anything reaches the provider,
@@ -98,7 +99,17 @@ function run(
   now?: Date,
 ): Promise<unknown> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
+    runCommand(
+      command,
+      {
+        context,
+        audit,
+        outbox,
+        fileStore: storeHolding(input),
+        ...(now === undefined ? {} : { now }),
+      },
+      input,
+    ),
   );
 }
 

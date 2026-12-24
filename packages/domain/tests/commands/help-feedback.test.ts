@@ -34,6 +34,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { sha256Hex } from '../../src/ports/file-store';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4): any signed-in person sends
 // feedback about a screen from its help panel; it is audited without its words, and the notify
@@ -52,7 +53,7 @@ const workers = () => principalFor('system:workers', [E], { id: SYSTEM_WORKERS_P
 
 function run<T = unknown>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
   ) as Promise<T>;
 }
 

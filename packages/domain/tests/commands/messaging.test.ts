@@ -43,6 +43,7 @@ import { sendWhatsAppMessage } from '../../src/commands/messaging/send-message';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
 import { handOffWhatsAppThread, returnWhatsAppThread } from '../../src/commands/messaging/threads';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 // W1 WhatsApp threads and messaging (docs/03-roadmap-appendix/phase2.md §6.1; PRD WA-04 and
 // CRM-10): a person queues a message on a thread they may message, inside the window or as an
@@ -67,7 +68,7 @@ const workers = (entityIds: number[]): Principal => ({
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
   ) as Promise<T>;
 }
 

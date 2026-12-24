@@ -16,6 +16,7 @@ import { uploadKey } from '../../src/files/limits';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { packageLabelsDue, retiredFilesDue } from '../../src/queries/files/file-queries';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 // The file of a dispatch's package labels, deleted 30 days after it was printed
 // (docs/05-database.md §6.10): the command, its query and the days, on real Postgres. A file is
@@ -35,7 +36,9 @@ beforeAll(async () => {
 });
 
 const run = (principal: Principal, command: Parameters<typeof runCommand>[0], input: unknown) =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+  asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
+  );
 
 /** A sheet as the render worker records it, printed `minutes` ago. */
 async function printed(

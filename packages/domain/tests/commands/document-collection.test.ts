@@ -53,6 +53,7 @@ import {
   readProjectDocumentAsks,
   waitingDocumentCounts,
 } from '../../src/queries/documents/queue';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 const E = 3;
 const OTHER = 4;
@@ -77,7 +78,11 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
+    runCommand(
+      command,
+      { context, audit, outbox, fileStore: storeHolding(input), hosted: false },
+      input,
+    ),
   ) as Promise<T>;
 }
 

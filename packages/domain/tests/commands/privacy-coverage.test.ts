@@ -35,6 +35,7 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 afterAll(closeDb);
 
@@ -77,7 +78,7 @@ beforeAll(async () => {
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
   ) as Promise<T>;
 }
 

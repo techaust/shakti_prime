@@ -37,6 +37,7 @@ import {
   readSalarySheet,
   readSalarySheetContent,
 } from '../../src/queries/hr/salary-sheets';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 beforeEach(({ onTestFailed }) => {
   onTestFailed(() => {
@@ -87,7 +88,7 @@ interface Staff {
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
   ) as Promise<T>;
 }
 

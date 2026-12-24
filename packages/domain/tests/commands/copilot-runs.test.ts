@@ -63,6 +63,7 @@ import { memoryLogger } from '../../src/ports/logger';
 import { listTimeline } from '../../src/queries/crm/customers';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
 import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 // The Caller Co-pilot's runs end to end on Postgres (A2, docs/03-roadmap-appendix/phase2.md §7.3):
 // a brief on demand or on assignment and the summary of a recorded call, each read as the agent,
@@ -89,7 +90,7 @@ const copilot = (entityId = ENTITY) => agentPrincipal('agent:copilot', entityId)
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
   ) as Promise<T>;
 }
 

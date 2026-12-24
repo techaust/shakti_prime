@@ -21,6 +21,7 @@ import { requestPrintProof } from '../../src/commands/print/request-proof';
 import { uploadKey } from '../../src/files/limits';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { getFile, retiredFilesDue } from '../../src/queries/files/file-queries';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 afterAll(closeDb);
 
@@ -50,7 +51,9 @@ function rendered(fileId = newId(), overrides: Record<string, unknown> = {}) {
 }
 
 const run = (principal: Principal, command: Parameters<typeof runCommand>[0], input: unknown) =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+  asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
+  );
 
 describe('print.proof.request (docs/03-roadmap-appendix/phase1.md §6.4)', () => {
   it('is refused to a General Manager, an agent and the worker principal', async () => {
