@@ -482,11 +482,14 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 
 ### 24-12-2026, seat 16 (lane 944): the fix round
 
-**Not finished: the journeys on a fresh database and the one clean run of the security suite are still to be made.** What is below was tried on a database earlier suites had used.
+**Finished, but for H2.** Every other finding marked to fix is mended here or stands with the branch that has its command.
 
 **Open, first**
-- **H2, the bank account overwritten by an older form, is not mended here.** `report: fu-read-then-done helper` (3d0ad48d4) came during the round, but the lead's later entry there has its review's faults mended first (`helper mends`) and the areas take the helper from `main`. To take it now would be to build on a helper that was sent back, with 541 commits of `main`. For the lead: say so if it is wanted all the same.
+- **H2 is not mended here: a company's bank account can still be overwritten by an older form.** Two people open the bank details; the second to save puts back what the first had changed, with no word said. The helper is mended first on `fix/fu-read-then-done` and merges by itself; the areas then take it from `main`. Its run file's order list has it: "`feat/vs-settings`: the bank account; then tax, channels, templates, callers' profiles".
+- **Migration 0461 stops on a database where two companies have one GSTIN** (`entities_gstin_unique`). Nothing of it is applied then. Whoever runs it: `select id, legal_name, gstin from entities where gstin in (select gstin from entities where gstin is not null group by gstin having count(*) > 1);`, have the Executive hold both against the companies' GST certificates, correct or empty the wrong one in Settings › Companies, with the version already running, and run it again. No hosted database exists.
 - **M1, D4, D6:** the command is `fix/fu-person-leaves`'s. Here are only the sentence and the way in.
+- **The pictures cut a button away that the page has.** `snap.ts` gives a table with a masked time fixed columns, and the column of the row's button, whose heading is not seen, is left with no width: *Sign out* is missing from `profile`, `person` and `team-member-phones` on the desktop. I looked at `profile` itself without the helper: the button is there. The other two use the same table; I did not look at them so. The helper serves every slice, so it is not changed here; best before those pictures are made.
+- **Price lists / Catalogue** stands on Catalogue › Items and not on Kits, the shell's row of tabs. Not this slice's.
 - `main` was not taken in.
 
 **What was done.** "Failed first" is the new test run against the code as it was at 8ef955a71, by putting the old files back; H1 and D3 by taking the conversion out, which is what the old code did.
@@ -514,7 +517,7 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 | D8 | The trail says whether an account was recorded and which parts changed, no digit of it | `bank-details.test.ts`: trail, event and notices searched for every figure and the last four digits, which the old trail held |
 | D9 | Numbers out of use, their reference and DLT header by `admin.entities.write` alone, in the read and in the action | `dial-rules.test.ts`, `actions.test.ts`, each role: a General Manager was answered |
 
-**Migrations:** 0459 to 0462, to be renumbered: `planned_to` and its indexes; the two definers that take back and `app.unused_tax_rows()`; a milestone without a template and `entities_gstin_unique`; `app.company_with_gstin()`. **0461 fails on a database where two companies have one GSTIN**; none is hosted.
+**Migrations:** 0459 to 0462, to be renumbered: `planned_to` and its indexes; the two definers that take back and `app.unused_tax_rows()`; a milestone without a template and `entities_gstin_unique`; `app.company_with_gstin()`. 0461 is the one that can stop, above.
 
 **Decided here, for the lead to overrule**
 - Tally's own GSTIN schema stays by shape alone: a mistyped one in the accountant's books must not lose a voucher.
@@ -527,6 +530,79 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 **For other slices:** referral rules (`crm.commission_rule.set`, `vs-settings-work`) and price lists (`price-master-screen.tsx`, `vs-prices`) show their end date as H1 did, the first day without.
 
 **Plans,** 506 rates, `EXPLAIN (ANALYZE)`: the list of rates 0.54 ms, the unused ones 0.34 ms. The quote, order and purchase order lines were few (35, 22, 4), read whole; with full reads turned off the plan takes the three new indexes, 0.36 ms. Not tried on a large number of lines.
+
+**Found while the pictures were compared, and mended (dd296a59d):** on People, with one company viewed, your own row read "Executive, , , Agro Solar Hub,": your own roles come from every company, and the page handed the list the names of those viewed only. It is this slice's, from before this round. `people-page.test.tsx` failed on the old page; `admin.spec.ts` reads the row too.
+
+**The journeys**
+
+| Run | Code and database | Result |
+|---|---|---|
+| 1 | app of 6ff14413e; 54332 new and empty; 29 files, 3 projects, pictures compared | 546 passed, 130 failed, 1 passed on its second try, 9 did not run, 74 skipped |
+| 2 | the same app, tests of ded0eae6b; the same database, used, seeded again; the 20 files that failed but `uat`, pictures not compared | 306 passed, none failed, 40 skipped |
+| 3 | app and tests of dd296a59d; used; admin, teams and the three of settings, pictures not compared | 169 passed (three of them my own looks), none failed, 6 skipped |
+| 4 | the same; used; `uat`, which I had left out of run 2 | 34 passed |
+
+"No lender" and "score rules" passed in run 1: in the rehearsal they had met rows of earlier runs.
+
+The 130 by cause:
+
+| | Failures | |
+|---|---|---|
+| A picture only | 119 | 45 pictures, below. One of them, `team-members`, showed the fault above |
+| The journey had to follow this round | 10 | A wrong UPI ID says "Check the UPI ID. It is written like name@bank, with no spaces." (3) and a wrong mobile number "Please check the phone number. Enter the 10-digit mobile number." (6), where both said "Some details are missing or incorrect…" (M4). Taking a number out of use asks first (M6) (1) |
+| The journey's own | 1 | Teams, dark: the message of the leads moved lay over the menu's *Archive* while the pointer rested on it. The journey now moves the pointer off and waits |
+
+- The 9 that did not run stand behind a failed one in their file: three journeys (`lead-sources` :151, `reconciliation` :132 and :164) in three projects. All passed in run 2.
+- The one that passed on its second try is `channels.spec.ts:137`: *Line of business* had not filled in for the company chosen. It passed at once in run 2; the cause was not looked for.
+
+**The 45 pictures** (119 with their projects), each stored one beside mine. In light I opened every one but `print-proforma`, `print-handover-kit`, `print-proof` and `print-label-package`, which I measured; dark and phone I measured, and opened sixteen.
+
+| What changed it | Pictures |
+|---|---|
+| This round (8; 14) | `tax-rates`, `tax-rates-one-company` (Applying now, Last day); `team-members` (the own row); `print-quote`, `print-proforma`, `print-handover-kit`, `print-discom-pack`, `print-proof`, by one character: the made-up GSTIN has its right check character |
+| Earlier in this slice (10; 30) | `companies`, `team-member-phones`, `teams`, `roles`, `whatsapp-templates`, `finance-payment-terms`, `lenders-add`, `profile`, `branding-dialog`, `proof-dialog` |
+| The shell and kit the branch stands on: logo, bar, menu, page heads, the space of a page (22; 66) | `not-found-tele-caller`, `activity-log`, `design`, `catalogue-items`, `catalogue-kits`, `catalogue-read-only`, `catalogue-item-stock`, `imports-new-items`, `imports-upload`, `imports-identity-left-out`, `imports-list`, `imports-row-counts`, `collections-ageing`, `customer-sizing`, `customers-list`, `finance-order-payments-accounts`, `finance-order-payments-converter`, `lead-sources`, `procurement-vendors`, `procurement-compare`, `procurement-vendor-sheet-no-rates`, `reconciliation-waiting-receipt` |
+| Only how this VM draws letters, words and layout the same (5; 9) | `print-quote-real`, `print-label-serial`, `print-label-package`; `collections-order-reminders` and `order-loan-paid-out`, whose card is also 1 px narrower by the shell |
+
+**To make again:** the 18 of the first two rows are this slice's; the 22 are the shell's, if its prep has not made them. **To make new,** none is stored: `settings-company` (company, company-form-error, lenders), `settings-people` (people-needs-you, person, person-roles, person-fine, invite-error), `settings-safety` (whatsapp-message-error); and of the shell, `shell` (menu-executive, menu-tele-caller, person-menu, phone-bar, settings). None was made or committed here.
+
+**Checks,** on the code of dd296a59d unless said
+
+| Check | Result |
+|---|---|
+| The whole security suite, one clean run on 54340 (new and empty), 24-12-2026 18:55 to 19:27, on 2484349ce | db 3,917 in 123 files, domain 3,495 in 209, web 885 in 80 with 3 skipped (they need the real OCR, which only its own switch turns on); `dbverify` passed; INTEGRATION PARTIAL (`security dbverify`), rc=0 |
+| Unit, whole | domain 4,448 and web 3,210 (1 skipped) on dd296a59d; contracts 385, db 240, ui 253 on 6ff14413e, untouched since |
+| Typecheck 12 of 12, whole lint, `format:check`, copy-lint; `db:generate`, `db:docs`, `machines:docs` | passed, nothing stale, on 2484349ce |
+| Build, `js-budget` | passed, 142 pages inside their limits |
+| `check-doc-links.py` | one bad link, in `fu-label-files.md`, not of this slice |
+
+**The suite failed once before, by a fault of mine.** That run (18:01 to 18:25, on dd296a59d) gave db 3,917 passed, domain 17 failed and 191 skipped in 11 files, web not started.
+- 10 of the 11 files had one cause: `tax-take-back.test.ts`, new in this round, put up the shared entity-matrix fixture and never took it down. Its rows then stood in every later file: its bin took other suites' stock and could not be deleted (`returns`, and the four files that put the fixture up themselves); its call result, checklist and dispatches were read as the company's own (`crm-pipelines`, `projects`, `inventory-home`).
+- "Paid below nothing" is the same, and was not assumed: in company 3 the fixture links a receipt of ₹1.00 to its milestone `…b03a2`, whose paid amount is 0. `reconciliation` and `incentives` match company 3's receipts, take that link up as altered and undo it: 0 less 1. "00:30 IST" is only the name of the two incentives cases.
+- Shown on 54332: after the old file, the same 13 tests of `crm-pipelines`, `returns` and `inventory-home` fail. Mended in 2484349ce; no assertion was changed. The clean run is the proof of the mend.
+- The 11th, `search-phone-plan` ("tele_caller_cc 4821"), is older than the slice: its caller has no lead, so the planner may rightly look up no phone. It passed in the clean run and may fail again by chance. a0ef0caee on `fix/fu-small-ones` mends it; it is not on `main` yet.
+
+**54332 needs making again** before another use: the proof left the fixture stuck in it.
+
+**Not run or not shown:** L2, L7 and D2 on the old code (table above); the journey's new line on the own row was not run on the old page (its unit test was); the journeys outside the 29 files; Lighthouse, `pnpm audit` and the secret scan, which are the prep's or CI's.
+
+**My scores,** on the ten points, from the pages and pictures I looked at in this round; the lenders' page I saw only by its dialog
+
+| Screen | Review | Now | What keeps it from 10 |
+|---|---|---|---|
+| Companies | 9 | 9 | not changed |
+| A company, its form and dialogs | 7.5 | 8.5 | H2 |
+| Prices and tax | 6 | 9 | each part is one long list, with no search |
+| Message templates, a message | 8 | 9 | the band does not name the messages |
+| Payment terms, their form | 7.5 | 8.5 | H2 |
+| Lenders | 8.5 | 8.5 | H2 |
+| People, the invitation | 8.5 | 9 | the filters run off a phone's edge and slide |
+| A person, their roles | 7.5 | 8.5 | M1's command; H2; a long role is cut in its closed box |
+| Roles, one role | 9 | 9 | long on a phone |
+| Teams | 8.5 | 9 | H2 |
+| Password and devices | 9 | 9 | not changed but for "This browser" |
+
+**Skill loaded:** `add-command`.
 
 ## Review
 
