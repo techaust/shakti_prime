@@ -24,7 +24,7 @@ const preloadPanel = preload(loadPanel);
  */
 export function HelpButton() {
   const t = useTranslations('help');
-  const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
+  const { open, setOpen, show, draw, waiting } = useShellPart('help', loadPanel);
   // Set while the phone's menu, which is gone by then, opened the panel.
   const [from, setFrom] = useState<HTMLElement | null>(null);
   const showHere = () => {
@@ -64,6 +64,7 @@ export function HelpButton() {
         aria-keyshortcuts="?"
         aria-haspopup="dialog"
         aria-expanded={open}
+        pending={waiting}
         className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}

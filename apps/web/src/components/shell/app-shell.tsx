@@ -285,6 +285,7 @@ export function AppShell({
             <Button
               variant="secondary"
               aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+              pending={palette.waiting}
               onClick={togglePalette}
               onPointerEnter={preloadPalette}
               onFocus={preloadPalette}

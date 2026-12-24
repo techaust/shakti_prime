@@ -29,7 +29,7 @@ export function NotificationBell({
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
-  const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
+  const { open, setOpen, show, draw, waiting } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
     let alive = true;
@@ -70,6 +70,7 @@ export function NotificationBell({
         title={label}
         aria-haspopup="dialog"
         aria-expanded={open}
+        pending={waiting}
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
         onClick={show}
