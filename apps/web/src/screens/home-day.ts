@@ -79,7 +79,7 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
 }
 
 /** What is done goes first when there is no room, then what comes last. */
-const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'done'];
+const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'proposed', 'done'];
 
 function shortened(lane: HomeLaneDto): HomeLaneDto {
   const marks = [...lane.marks]
@@ -93,6 +93,54 @@ function shortened(lane: HomeLaneDto): HomeLaneDto {
 }
 
 const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
+
+/** How many rows of marks a lane of the day takes, so that what waits stays in sight. */
+const LANE_ROWS = 3;
+/** The kit's day line draws no mark narrower than this part of the line (`LEAST_WIDTH`). */
+const LEAST_PART = 0.14;
+/** Marks that hold for the whole day stand side by side in a row of their own. */
+const ALL_DAY_SHOWN = 3;
+
+/** A mark as the day line places it: in minutes of the day, or for the whole of it. */
+interface PlacedMark {
+  from?: number;
+  to?: number;
+  state: 'done' | 'next' | 'late';
+}
+
+/** How many rows the day line needs for these, each in the first where it covers no other. */
+function rowsFor(marks: readonly PlacedMark[], day: { from: number; to: number }): number {
+  const place = (at: number) => Math.min(Math.max((at - day.from) / (day.to - day.from), 0), 1);
+  const ends: number[] = [];
+  for (const { from, to } of marks
+    .flatMap((m) => (m.from === undefined ? [] : [{ from: m.from, to: m.to ?? m.from }]))
+    .sort((a, b) => a.from - b.from)) {
+    const width = Math.max(place(to) - place(from), LEAST_PART);
+    const left = Math.min(place(from), 1 - width);
+    const free = ends.findIndex((end) => end <= left);
+    ends[free === -1 ? ends.length : free] = left + width;
+  }
+  return ends.length + (marks.some((m) => m.from === undefined) ? 1 : 0);
+}
+
+/**
+ * A lane's marks as far as three rows hold them, in their own order: what is late has its place
+ * first, then what is to come, then what is done. `left` counts those there is no room for.
+ */
+export function inThreeRows<M extends PlacedMark>(
+  marks: readonly M[],
+  day: { from: number; to: number },
+): { shown: M[]; left: number } {
+  const kept = new Set<M>();
+  for (const state of ['late', 'next', 'done'] as const) {
+    for (const mark of marks.filter((m) => m.state === state)) {
+      const tried = [...kept, mark];
+      const allDay = tried.filter((m) => m.from === undefined).length;
+      if (allDay <= ALL_DAY_SHOWN && rowsFor(tried, day) <= LANE_ROWS) kept.add(mark);
+    }
+  }
+  return { shown: marks.filter((m) => kept.has(m)), left: marks.length - kept.size };
+}
 
 /** How many callers a team's day names; every other caller's calls stand in the queues. */
 const TEAM_LANES = 6;

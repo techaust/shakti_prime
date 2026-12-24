@@ -132,7 +132,7 @@ export async function AccountsSection({
       id="home-accounts-credit"
       title={t('heading')}
       actions={
-        reach.page('dealer-credit') ? (
+        reach.page('accounts', 'dealer-credit') ? (
           <Button asChild variant="secondary">
             <Link href="/dealer-credit">{t('open')}</Link>
           </Button>
@@ -146,7 +146,9 @@ export async function AccountsSection({
             <Stat
               label={t('held')}
               value={
-                reach.page('orders') ? (
+                // The orders page holds every company viewed, so one company's figure is its list
+                // only while that company is viewed alone.
+                reach.viewed.length === 1 && reach.opens(c.entityId, 'orders') ? (
                   <Link
                     href={ordersHref('held')}
                     aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}

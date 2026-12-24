@@ -1655,7 +1655,7 @@
         "since": "Since {from}",
         "allDay": "All day"
       },
-      "visit": "{step}, {place}",
+      "visit": "{place}, {step}",
       "visitStep": "Visit, {place}",
       "more": "and {count} more",
       "moreCallers": "{count, plural, one {and # more caller with calls today} other {and # more callers with calls today}}",
@@ -1876,7 +1876,7 @@
     },
     "steps": {
       "callback_due": "The call back was due {when}.",
-      "quote_expiring": "The quote ends {when}.",
+      "quote_expiring": "Quote {number}, {amount}, ends {when}.",
       "order_held": "The order is held for credit since {time}.",
       "sizing_missing": "Needs a sizing before a quote."
     },

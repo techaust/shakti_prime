@@ -95,13 +95,13 @@ export async function ExecutivePart({
         <SalesBySegmentBlock
           sales={segments.data}
           companies={companies}
-          linked={reach.page('reports')}
+          linked={reach.page('executive', 'reports')}
         />
       )}
       {!cash.ok ? (
         <FailureMessage failure={firstFailure(cash)} />
       ) : cash.data === null ? null : (
-        <CashBlock cash={cash.data} companies={companies} linked={reach.page('finance-ageing')} />
+        <CashBlock cash={cash.data} companies={companies} linked={reach.page('executive', 'finance-ageing')} />
       )}
       {!agents.ok ? (
         <FailureMessage failure={firstFailure(agents)} />

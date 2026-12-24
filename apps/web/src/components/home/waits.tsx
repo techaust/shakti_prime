@@ -33,7 +33,7 @@ import {
   readWaiting,
 } from './reads';
 import { LineButton, WaitingLineItem } from './waiting';
-import { homeWords } from './words';
+import { homeWords, rupees } from './words';
 
 /** How many of Converting's next steps, or callers with late calls, Home names before the rest. */
 const STEPS_SHOWN = 5;
@@ -104,7 +104,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
         const Icon = STEP_ICONS[step.rule];
         const href: Route | undefined = reach.opens(step.entityId, 'customers')
           ? customerHref(step.lead.accountId, step.entityId)
-          : reach.page('converting')
+          : reach.page('converter', 'converting')
             ? '/converting'
             : undefined;
         return (
@@ -115,6 +115,8 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
             detail={t(step.rule, {
               when: step.at === null ? '' : words.when(step.at),
               time: step.at === null ? '' : words.time(step.at),
+              number: step.lead.quote?.quoteNo ?? '',
+              amount: step.lead.quote === null ? '' : rupees(step.lead.quote.grandTotal),
             })}
             {...(late ? { lateText: say('late') } : {})}
             {...(href === undefined
@@ -206,7 +208,7 @@ export async function HomeWaits({
   primaryHere: boolean;
 }) {
   const has = (section: DaySection) => sections.includes(section);
-  const suggests = has('executive') && reach.page('inbox');
+  const suggests = has('executive') && reach.answers('inbox');
   const [waiting, day, now, caller, queues, steps, inbox] = await Promise.all([
     readWaiting(),
     readLanes(),
@@ -258,7 +260,7 @@ export async function HomeWaits({
           callback ??
           (visit === undefined ? undefined : t('quiet.visit', { time: formatTime(visit.startsAt) }))
         }
-        reports={reach.page('reports')}
+        reports={reach.answers('reports')}
         unanswered={sum(lines.filter((l) => l.kind === 'quotes_unanswered').map((l) => l.count))}
       />
     );
@@ -316,7 +318,7 @@ export async function HomeWaits({
           </Link>,
         ]
       : []),
-    ...(stepCount > STEPS_SHOWN && steps?.ok === true && reach.page('converting')
+    ...(stepCount > STEPS_SHOWN && steps?.ok === true && reach.page('converter', 'converting')
       ? [
           <Link key="steps" href="/converting">
             {t(steps.data.cut ? 'sections.allStepsMore' : 'sections.allSteps', {
@@ -372,7 +374,7 @@ export async function HomeWaits({
               icon={<CallIcon />}
               title={t('waiting.toCall', { count: toCall })}
               detail={t('waiting.toCallDetail')}
-              {...(reach.page('calling')
+              {...(reach.page('caller', 'calling')
                 ? {
                     action: (
                       <LineButton

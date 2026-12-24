@@ -45,7 +45,7 @@ export async function WeekSoFar({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      link={reach.page('reports') ? <Link href="/reports">{t('link')}</Link> : undefined}
+      link={reach.page('manager', 'reports') ? <Link href="/reports">{t('link')}</Link> : undefined}
     >
       <Figures>
         {counted.map(({ key, figure }) => (
@@ -80,7 +80,7 @@ export async function OpenLeads({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      link={reach.page('leads') ? <Link href="/leads">{t('link')}</Link> : undefined}
+      link={reach.page('manager', 'leads') ? <Link href="/leads">{t('link')}</Link> : undefined}
     >
       <BarChart
         caption={t('caption')}

@@ -53,7 +53,7 @@ export async function OrdersConfirmed({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      link={reach.page('orders') ? <Link href="/orders">{t('link')}</Link> : undefined}
+      link={reach.page('executive', 'orders') ? <Link href="/orders">{t('link')}</Link> : undefined}
     >
       <Figures>
         <Figure

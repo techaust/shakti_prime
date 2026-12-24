@@ -73,7 +73,7 @@ function viewerOf({ principal, access }: Access) {
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     // The stock figures answer only where the stock screens open.
-    stock: reach.page('inventory-home') ? homeCompanies(principal.entityIds, access.entities) : [],
+    stock: reach.answers('inventory-home') ? homeCompanies(principal.entityIds, access.entities) : [],
     reach,
   };
 }
@@ -304,9 +304,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
       </Suspense>
     ),
   };
-  const opensCalls = first === 'converter' ? 'converting' : 'calling';
-  const mainButton = reach.page(opensCalls) ? primary[first] : undefined;
-  const setsTargets = first === 'lead' && reach.page('targets');
+  const mainButton = reach.page(first, first === 'converter' ? 'converting' : 'calling')
+    ? primary[first]
+    : undefined;
+  const setsTargets = first === 'lead' && reach.page('lead', 'targets');
 
   return (
     <Page
