@@ -486,3 +486,9 @@ The other computer journeys of the suite were not run.
 | A reload with serial numbers scanned and not saved | They are gone, without a warning | Nothing |
 | A count: a double press, the answer lost and pressed again | "Journey gated pump is saved."; the sentence above | One line each time; no movement before the count is posted |
 | A count: a tab left open after another tab sent the count for review | "This count is no longer open for counting. Refresh the page to see where it stands." | Nothing changed |
+
+**Accessibility as five more roles** (Store Manager, Executive, Accounts, General Manager, Project Manager; the same 16 addresses and six looks each): no axe violation, no page error, nothing wider than the screen at the usual text size.
+
+**The slice's rule files** (on `rv_brk`): `stock-work`, `dispatch-work`, `count-work`, `reader-parity`, `inventory-home` and `phase3-isolation`, 82 of 82 passed.
+
+**Breaks so far**, each undone: the loan taken out of what holds a dispatch, 3 tests fail; a waiting order counted that waits for nothing, 1 test fails (the tab's number); the value of a count's differences shown to everyone, and the blind count lifted while a count is in review, none of these six files fails (the older files are run next).
