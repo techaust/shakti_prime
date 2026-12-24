@@ -146,12 +146,9 @@ test.describe('a page whose scripts never come', () => {
     baseURL,
   }) => {
     expect(await (await request.get('/leads/new')).text()).toContain('data-pressed-early');
-    const visitor = await playwright.request.newContext({
-      baseURL,
-      storageState: signedOut.storageState,
-    });
+    const visitor = await playwright.request.newContext(signedOut);
     for (const path of ['/', '/privacy', '/sign-in', '/forgot-password', '/set-password']) {
-      const answer = await visitor.get(path);
+      const answer = await visitor.get(new URL(path, baseURL).href);
       expect(answer.ok()).toBe(true);
       expect(await answer.text()).not.toMatch(/data-pressed-early|formReady/);
     }
