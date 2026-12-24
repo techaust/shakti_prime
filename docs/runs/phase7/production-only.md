@@ -599,7 +599,7 @@ Started from another worktree or a branch ahead of the release, it empties produ
 `filesGone()` asks the owner to empty the store before `work.problems()` runs for the first time. The files are the one thing here with no copy. If the check then says `not-first-day`, or the owner wants the copy put back, the papers are already gone.
 *Fix:* run the check of the first day once before the files are asked for, and again in the last transaction. Say in the question which store is meant by its whole name: `…-backups`, which holds the way back, stands beside `…-files` in the console, and its lock is GOVERNANCE, which an administrator can pass.
 
-**M5, medium. The way back is not written, ends by itself after a day, and has a trap beside it** (*read*; `infra/aws/backups.yaml` lines 124 to 165, DATABASE §10, INCIDENTS §9).
+**M5, medium. The way back is not written, ends by itself after a day, and has a trap beside it** (*read*; `infra/aws/backups.yaml` lines 124 to 165, DATABASE §10, INCIDENTS §6).
 1. A copy put back after the emptying leaves the note, the barred logins and no pre-launch mark; the tool says `records-came-back`, "Ask the lead developer", and no document says what the lead does.
 2. The copy is locked for one day and then removed. The note names it, also to a person who ends the run two days later, and nothing says that it is gone by then.
 3. Supabase's own daily backups go back 7 days. For a week after the clean start that list holds days of the test time, and INCIDENTS names it as a way back: one of them put back over the group's real work brings the made-up data, with the pre-launch mark and without the mark of go-live. They cannot be struck out as the S3 copies can.
@@ -613,3 +613,47 @@ Started from another worktree or a branch ahead of the release, it empties produ
 **M7, medium, another door. `?host=` sends the demo data and the test suites elsewhere** (`apps/web/scripts/demo-data-target.ts`; `packages/db/src/connection.ts`, `isLocalDatabase`; `packages/db/src/testing/local-database.ts`).
 *Tried with the functions alone:* `postgres://…@127.0.0.1:54332/postgres?host=db.example.com` is `local` for all three, and the driver's own options say `db.example.com`, without TLS. The clean start refuses this form (`readAddress`). Older than this slice, which rewrites the demo loader's guard next.
 *Fix:* move `readAddress` to `project-address.ts` and use it in all three.
+
+**Low findings.** L1 to L9: follow-ups, but L2 to L5 are a line or two each.
+
+| | What | Where | How confirmed, what is left | Smallest fix |
+|---|---|---|---|---|
+| L1 | Ctrl-C while the copy is fetched or checked leaves the whole database in a file on the owner's computer | `copy-store.ts`, `bucketCopies` | Tried with a stand-in for the AWS program, twice: one folder `copy-…` (only its owner may enter it) with the whole file each time | On SIGINT and SIGTERM remove it; at the start remove folders of an earlier run |
+| L2 | A run that lost its session goes on to migrate and seed, on connections of their own, also after a second run has ended the clean start | `run.ts`, after `signOut` | Tried: second run ended, then the first migrated and seeded a finished database, and only then stopped. No row was lost: both steps may be repeated | Prove the session (`database.now()`) before each of the two |
+| L3 | "The app's logins are barred until a run ends this" is said when the end was kept: the answer to the last commit was lost, or a second run had ended it | `run.ts`, `standing` | Tried: 0 logins barred, no note, and that sentence. Starting again answers `no-mark`, which is right | Set `standing` to `unknown` before the last commit too, with words for the end |
+| L4 | A person's own frozen or forgotten window is called "another person" | `refusal.ts`, `someone-else` | Tried: the lock lasts as long as the first window | "Another person, or another window of yours" |
+| L5 | Ctrl-C and Ctrl-D at a question are "A step of the clean start failed … ask the lead developer"; at the first question a bare `AbortError` | `run.ts`; `starter.ts` | Tried on a real terminal; nothing left, no lock, no session | A refusal of its own: stopped by you |
+| L6 | "No copy holds" the pre-launch mark is not so for an archive | `database-marks.ts`; this page, *Where it keeps this* | Read, from what PostgreSQL documents of `--create`: an archive carries the database's comment, and `pg_restore --create` writes it. The documented put-back does not use `--create`. Not tried: the VM's own `pg_dump` is 16 | Correct both sentences; never `--create` in a document |
+| L7 | A second run looks for records in six tables only; anything put back into the others is dropped unmentioned | `database.ts`, `recordsIn` | Read | Refuse when any table holds more than the seed makes, or show the count |
+| L8 | Unknown objects are found by name alone: a second function of a known name, a column, a policy, a table in `storage` pass | `known.ts`, `strangersIn` | Tried: went through. The first three are in the copy; the table in `storage` stays | Say so in *What it cannot promise* |
+| L9 | An assistant is known by exact names: with the listed ones taken out, this session passed with 86 other names that begin with or hold `CLAUDE` or `CCR` | `starter.ts`, `AUTOMATION` | Tried with the function alone | Match `CLAUDE` and `CCR_` by their beginning |
+
+**The accidents of the lead's note, each through the whole tool**
+
+| Who or what | What stops it | Left behind |
+|---|---|---|
+| A tired owner: wrong words, wrong project, lines pasted ahead | `not-agreed`, `project-differs`; of lines pasted at once only the first is taken | nothing |
+| A wrong window or shell: a copied `.env`, `BOS_…`, addresses of two places, port 6543, `127.1`, `0.0.0.0`, coded commas and slashes, `?host=` | `environment-named`, `app-settings`, `address-…`. `PGHOST`, `PGSERVICE`, `PGOPTIONS` and six more change nothing | nothing |
+| A tunnel | nothing: M3 | — |
+| Another worktree or branch | nothing when it is ahead: M2 | — |
+| An agent, a pipe, a workflow | `automated`, `no-person`; L9 | nothing |
+| A live database marked by hand | `live`, if the mark of go-live is in its place; else nothing: H2 | — |
+| A mark missing, a letter off, on the database in place of the schema | `no-mark`, `other-mark` | nothing |
+| A copy of another database | `copy-other-project`; not one that was itself restored from an earlier copy: H1 | nothing |
+| Two people, two windows, a release | `someone-else`, `release-running` | the first one's lock, while it lives |
+| A colleague with a table open | `database-busy`, after 10 s | nothing |
+| The connection cut at the copy, at the question, inside the emptying | `connection-changed`, `database-unreadable` | nothing: the mark, the rows and the logins as before; 0 sessions, 0 locks |
+| The wire cut at the commit of the emptying, arrived or not | `database-unreadable`, "not known" | the note and barred logins, or nothing; a second run ends either |
+| The connection cut after the emptying, after the sessions end, after the migrations, the seed, the last check | `connection-changed`, `database-unreadable` | the note, barred logins, 0 sessions, 0 locks; a second run ends each |
+
+**The order: where something is gone and cannot come back**
+
+| # | The moment | The way back | What stands before it | Enough? |
+|---|---|---|---|---|
+| 1 | The queue and the dead letters emptied | none | the owner's step | yes, on made-up data |
+| 2 | The commit of the emptying | the copy, for a day | every refusal | no: H1, H2, M2, M5 |
+| 3 | The app's sessions ended | not needed | the commit | yes |
+| 4 | The files' store emptied | none, ever | the database emptied, made again and seeded; not yet checked | no: M4 |
+| 5 | The Redis store emptied, new secrets for sign-in and the field app | the old secrets, if kept; without them a copy put back lets no one with a second factor in | nothing in the brief | keep the old ones until the lead has read back |
+| 6 | The note taken off, the logins let in | none: no second run | the last transaction | yes, once M1 is closed |
+| 7 | The S3 copies gone, by the owner or by themselves after a day | Supabase's daily backups, 7 days | nothing | only after the lead's reading back: M5 |
