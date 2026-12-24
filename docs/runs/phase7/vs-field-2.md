@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
 | Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026; the fix round by seat 13, Opus 5.6 at high, 24-12-2026 |
-| State | the review's 13 findings are mended; the last checks run |
-| Next step | the review |
+| State | the review's 13 findings are mended and the checks are green (Report, the fix round) |
+| Next step | the re-check of the fixes |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -232,7 +232,7 @@ The other reads are in the early check.
 ### 24-12-2026, seat 13: the fix round (lane 871)
 Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `vs-field-2` (Postgres 54333; the full suite on 54336). All 13 findings of the review are mended. Neither `main` nor `feat/vs-field` came in. No migration.
 
-**What was mended, and the test that failed on the code before it** (each new test of the app was run on the app's files of `e72429baa` and failed there for the finding's own reason; `day-hands.test.tsx` is new and drives the real app)
+**What was mended, and the test that failed on the code before it** (each new test was run on the old code, the app's files or the contract's and commands' of `e72429baa`, and failed there for the finding's own reason; `day-hands.test.tsx` is new and drives the real app)
 
 | # | The mend | Its test |
 |---|---|---|
@@ -240,7 +240,7 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `vs-fiel
 | 2 | A command the office applied stays in the outbox as `sent` until a pull that began after it has ended, whatever the command. The pages read drafts, then the outbox, then the office's records, the order the work travels in, and keep the last reading until the next is whole | "stays on the page from the shutter to the office's own record, however long that takes": it looks at the page every millisecond. And the flaky test of `capture-screens.test.tsx`, whose waiting was not touched |
 | 3 | A draft with nothing unsaved in it gives way to the outbox's or the office's claim, and is dropped when the claims are next read. **The two side by side:** a change of a claim carries the spends the person began from. After the pull and before the push the engine compares them with the office's; where the website changed the claim since, the change is not sent but waits in Changes to check, both claims with their totals and spends, and one is chosen. Its sending for approval waits behind it | "shows what the website added, and the next change keeps it"; "changed here with no signal and on the website, is a choice of the two side by side" (mine, theirs) |
 | 4 | After each pull a change waiting for a choice takes the office's record as the phone has it now. A choice belongs to the value it was made over, and is asked afresh when that changes | `conflicts-screen.test.tsx`: "sets the choice beside what the phone knows of the office now, and asks afresh" |
-| 5 | A check-in's `at` is the engine's office time. The phone's own stands beside it as `phoneAt`. The page tells its day and hours by the office's clock | "is made at the office's time on a phone whose clock is … hours off" (48 and 2 behind, 3 ahead); on Postgres, `attendance-expenses.test.ts`: "keeps the phone's own time beside the office's, in the audit row alone" |
+| 5 | A check-in's `at` is the engine's office time. The phone's own stands beside it as `deviceAt`. The page tells its day and hours by the office's clock | "is made at the office's time on a phone whose clock is … hours off" (48 and 2 behind, 3 ahead); on Postgres, `attendance-expenses.test.ts`: "keeps the phone's own time beside the office's, in the audit row alone" |
 | 6 | A job with no site is not offered, and is named with the reason; the first visit that has a site is the one chosen | "is not offered at a job with no site, which is named, and never becomes one at the office" |
 | 7 | A check-out from a job names that job and its site, from the check-in itself | "out of a job the office took away is out of that job, not of the office" |
 | 8 | A check-in the phone cannot keep as a command stays its draft, now with the place found, and goes at the next start or when the app comes back to the screen | "stays when the phone cannot keep the change, with its place, and goes when it can"; `check-in.test.ts`, whose old case said the opposite |
@@ -251,7 +251,7 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `vs-fiel
 | 13 | One comment is left | |
 
 **What changed outside the app, all small**
-- `CheckInRequest` takes an optional `phoneAt`. It is kept in the audit row's input alone: no column, no migration, and the review mark and the rights are as they were. An app that sends none is taken as before (tested).
+- `CheckInRequest` takes an optional `deviceAt`. It was `phoneAt` until the full suite showed that the audit trail takes any key with "phone" in it for a phone number and hid the time; the redaction is as it was. It is kept in the audit row's input alone: no column, no migration, and the review mark and the rights are as they were. An app that sends none is taken as before (tested).
 - The check-in in the pull (`attendance_events`) has `siteId`, the id of the job's site and nothing about it. Without it a phone that has only the office's record cannot say which site a check-out is from. The collection is this slice's own and has not been released, so its code stays `ae1`.
 - `expense_day_to_come` in the two claim commands, with its sentence on the website and in the app. Three test files that claimed spends of 02-03-2031, or of today in a month of a past century, now use a day that has come.
 
@@ -264,18 +264,26 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `vs-fiel
 
 **Checks**
 
-| Check | Exit | Result |
-|---|---|---|
-| `capture-screens.test.tsx` by itself, ten times, at `d501ebef2` | 0, ten times | 24 passed each time |
-| The field app's whole suite, three times, at `d501ebef2` | 0, three times | 679 passed each time |
-| `pnpm typecheck` | 0 | at `d501ebef2` |
-| `pnpm format:check`, `pnpm copy-lint` | 0, 0 | at `d501ebef2` |
-| Unit tests: contracts, domain | 0, 0 | 383 and 4,423 passed, at `d501ebef2` |
-| Unit tests: web | 1 | 2,788 passed, 1 failed, at `d501ebef2`: `expense-words.test.tsx`, "are the same in the phone app". It was red since this slice put the phone's own two words among the office's states, before the fix round. They have a place of their own now (`expenses.unsent`, in `be78e2946`); the test is as it was |
-| `pnpm lint` | 1 | at `d501ebef2`: one untyped value in `field-day.test.ts`, mended in `be78e2946` |
-| `check-doc-links.py` | 1 | one line, not this slice's: `docs/runs/phase7/fu-label-files.md` names the branch `docs/status-23-12`, on `main` too |
-| `attendance-expenses`, `expense-approval` (domain); `field-day`, `attendance-expenses` (web), on 54333 | 0 | on the code of `84831efae`, after two test faults of mine were mended |
-| Still to run on the last commit: lint, typecheck, web's unit tests, the field suite, the full security suite on 54336 | | they wait for the heavy-command lock |
+**The commits the checks ran on.** `d501ebef2`: the mends and their tests. `db0294c58`: after it, the app's two words moved, one test typed, and this report. `e85555a67`: the check-in's `deviceAt`. `17600abe8`, the last: `apps/web/tests/field-day.test.ts` alone changed since `e85555a67`.
+
+| Check | Commit | Exit | Result |
+|---|---|---|---|
+| `capture-screens.test.tsx` by itself, ten times (`va-c1.log` to `va-c10.log`) | `d501ebef2` | 0, ten times | 24 passed each time |
+| The field app's whole suite, three times (`va-f1.log` to `va-f3.log`) | `d501ebef2` | 0, three times | 679 passed each time |
+| The same, twice more after the app's later changes | `e85555a67` | 0, 0 | 679 passed each time |
+| `pnpm typecheck`, all workspaces | `db0294c58`, `e85555a67` | 0, 0 | web again at `17600abe8`: 0 |
+| `pnpm lint`, the whole repository | `db0294c58` | 0 | `e85555a67` was committed while it ran, so the folders that changed were linted again there and at `17600abe8`: 0 each. None of these logs holds an out-of-memory line |
+| `pnpm format:check`, `pnpm copy-lint` | `17600abe8` | 0, 0 | |
+| Unit tests: contracts, domain | `d501ebef2` | 0, 0 | 383 and 4,423 passed |
+| Unit tests: web | `d501ebef2`, `e85555a67` | 1, 0 | first 1 failed: `expense-words.test.tsx`, red since this slice put the phone's own two words among the office's states. They have a place of their own now (`expenses.unsent`); the test is as it was. Then 2,789 passed, 1 skipped |
+| `check-doc-links.py` | `d501ebef2` | 1 | one line, not this slice's: `docs/runs/phase7/fu-label-files.md` names a branch in a way the check takes for a path, on `main` too |
+| `attendance-expenses`, `expense-approval` (domain), `field-day`, `attendance-expenses` (web), on 54333 | `e85555a67` | 0, 0 | 61 and 39 passed |
+| `field-day.test.ts`, five times, on 54333 | `17600abe8` | 0, five times | 23 passed each time |
+| **The full security suite**, on 54336, empty | `db0294c58` | 1 | db 3,898 passed; domain 3,304 passed, **1 failed**; web 914 passed, 3 skipped. The failure was a fault of this round: the audit trail hid `phoneAt`. Mended as `deviceAt` |
+| **The full security suite**, on 54336, empty again | `e85555a67` | 1 | db 3,898 passed; domain 3,305 passed; web 913 passed, **1 failed**, 3 skipped. The failure was the test's: it looked for "26.45" in the bare text, and a time read "13:23:26.456Z". The records are compared whole now; with a coordinate, the distance or the photo's id sent on purpose, the test fails |
+| The web suite alone (`--filter=web`), on 54336, empty again | `992ca2ac7` | 0 | 914 passed, 3 skipped. db and domain were not run a third time: only that web test changed since `e85555a67`. `17600abe8` takes one unused import out of it |
+
+I looked through the tests this slice added for the same shape, a short number sought in a bare text: there is no other.
 
 **Not run:** the app on a phone or an emulator; any Playwright journey (no web page changed); `pnpm build` and `js-budget` (of `apps/web` only one sentence of `en.json` and two suites changed); `db:docs` (no migration); `EXPLAIN` again (one more column of a row already read).
 
