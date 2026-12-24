@@ -1,7 +1,15 @@
 seat: 8
 max_agents: 2
-updated: 24-12-2026 19:37 UTC
+updated: 24-12-2026 19:57 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1054
+role: fix
+branch: fix/fu-erase-own
+run_file: docs/runs/phase7/fu-erase-own.md
+wait_for: none
+done_when: report: fu-erase-own ready
+note: First in line, before your two others, which stand on it: four mends of about a line each, then made ready for main. The check and the lead's word stand at the end of the run file.
 
 lane: 994
 role: fix
