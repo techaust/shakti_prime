@@ -94,7 +94,14 @@ The first visit after a release that changes a sentence adds the file once, 27.0
 - Journeys: `e2e/error-words.spec.ts` (8): ten pages, the cache, the other version, a lost press in a toast, and a refused form with the file slow, blocked, stuck and gone.
 
 **Checks**
-CHECKS
+- `pnpm --filter web exec vitest run`: 306 files, 2,817 passed, 1 skipped (it was before).
+- `pnpm --filter web typecheck`: clean. Only `web` was touched, so the other workspaces were not checked again.
+- `eslint --max-warnings 0` on `apps/web/src/app`, `components`, `i18n`, `screens`, `first-load.test.ts` and the new journey: clean.
+- `pnpm format:check`, `pnpm copy-lint`: clean. `check-doc-links.py`: one path in `fu-label-files.md`, not mine.
+- `pnpm build` and `js-budget` with `main` at #475 taken in: 137 pages within their budgets.
+- Journeys, desktop and phone, `error-words` and `leads`, with #475 taken in: 55 passed. This database had been used, so no fresh-seed run was made with #475.
+- The whole desktop suite ran once before that, on this slot's first seed: 550 passed, 3 failed, all three in my new spec, where the test itself expected the wrong thing; corrected, they pass. Phone and dark were not run whole.
+- Every page that can fail was not tried one by one with the file blocked, slow and gone: that was done on the add-a-lead form, in a toast and in the component tests, since all go through the one part.
 
 The security suite was not run: the slice touches no schema, policy, command, query or security suite. No `EXPLAIN`: it reads no table.
 

@@ -58,9 +58,9 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('1');
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
-    await page
-      .getByRole('searchbox', { name: 'Customer, village or project number' })
-      .fill(projectNo);
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
+    const search = page.getByRole('searchbox', { name: 'Customer, village or project number' });
+    await (await hydrated(search)).fill(projectNo);
     await expect(page).toHaveURL(/[?&]q=/);
     const rows = page.getByRole('row').filter({ hasText: customer });
     await expect(rows).toHaveCount(3);
