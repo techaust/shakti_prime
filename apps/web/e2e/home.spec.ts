@@ -252,7 +252,7 @@ test.describe('a General Manager', () => {
     const late = Number(
       /\d+/.exec((await past.getByText(/^\d+ projects/).textContent()) ?? '')?.[0],
     );
-    await expect(past.getByRole('heading', { level: 2 })).toContainText(String(late + 1));
+    await expect(past.getByText(String(late + 1), { exact: true })).toBeVisible();
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
     const also = page.getByRole('region', { name: 'Also waiting' });
