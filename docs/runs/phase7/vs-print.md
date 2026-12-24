@@ -505,7 +505,7 @@ No unmarked challan is offered for a cancelled dispatch in any of them. The purc
 
 **The definers.** Compared with `origin/main` today, last migration 0471, by a search of all its migrations. Last written there: `proforma_for_print` 0266, `handover_kit_for_print` 0428, `challan_for_print` 0426, `purchase_order_for_print` 0427, `attach_challan_pdf` 0310. **`main` has redefined none of the five since this branch's base (#483), so the merge drops nothing of its.** The four readers differ by their new fields alone; guard, company filter, empty `search_path`, revokes and grants stand, and the live grants agree. `attach_challan_pdf` gained the version, and the old one of three arguments is dropped. The new column has its foreign key with the company and its index.
 
-**For the prep:** `main` now has its own 0461 to 0471, so both migrations move behind its last one. A trial merge conflicts in the two snapshots, the journal and `erd.md`; make them again.
+**For the prep:** `main` now has its own 0461 to 0471, so both migrations move behind its last one. A trial merge conflicts in the two snapshots, the journal, `data-dictionary.md` and `erd.md` alone; make them again.
 
 **Run:** `src/print` and `src/workers/pdf` passed; domain `src/finance` 54; `challan-render` and `purchase-order-render` 12. Two breaks were tried and undone (1 and 4 in the table).
 
