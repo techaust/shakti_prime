@@ -1,6 +1,6 @@
 'use client';
 
-import type { DraftAsRead, PriceListAsRead } from '@shakti/contracts';
+import type { AsReadChange, DraftAsRead, PriceListAsRead } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
@@ -26,8 +26,7 @@ interface Named {
 type SetByOthers = DraftAsRead['setByOthers'];
 
 /** The prices others set last, as a refusal gives them. */
-const setByOthersIn = ({ asRead }: CommandFailure) =>
-  (asRead?.now.setByOthers ?? []) as SetByOthers;
+const setByOthersIn = ({ now }: AsReadChange) => (now.setByOthers ?? []) as SetByOthers;
 
 /** Whether these few hold each price set since `asked`: else more were set than they show. */
 const showsEach = (now: SetByOthers, asked: DraftAsRead | undefined): boolean =>
@@ -63,30 +62,40 @@ export function ApproveList({
   const [asked, setAsked] = useState<DraftAsRead>();
   const [before, setBefore] = useState(0);
   const failure = failureSince(last, before);
-  // More prices than the question can show are read on the page: until then no press agrees to them.
-  const toldAll = failure?.asRead === undefined || showsEach(setByOthersIn(failure), asked);
-  const { seen, changed } = useAsRead(
+  // More prices than the question can show are only named: they are read on the page, and until
+  // then no press agrees to them.
+  const [tooMany, setTooMany] = useState(false);
+  const more =
+    failure?.asRead === undefined ? tooMany : !showsEach(setByOthersIn(failure.asRead), asked);
+  if (more !== tooMany) setTooMany(more);
+  const prices = (all: SetByOthers) =>
+    all.length === 0 ? (
+      t('approveQuestion.noneByOthers')
+    ) : (
+      <ul>
+        {all.map(({ id, name, price }) => (
+          <li key={id}>{t('closed.notSavedLine', { name, typed: formatRupees(price) })}</li>
+        ))}
+      </ul>
+    );
+  const { seen, changed, otherFailure } = useAsRead<DraftAsRead>(
     asked ?? { notPriced: 0, setByOthers },
-    toldAll ? failure : undefined,
+    failure,
+    {
+      notPriced: { label: t('views.not_priced'), show: String },
+      setByOthers: {
+        label: t('approveQuestion.setByOthers'),
+        ...(more ? {} : { show: prices }),
+      },
+    },
+    // The list stands behind the question: it is read again there, with what was typed kept.
+    () => {
+      setAsked(undefined);
+      router.refresh();
+    },
   );
   const { notPriced } = seen;
-  const told = changed({
-    notPriced: { label: t('views.not_priced'), show: String },
-    setByOthers: {
-      label: t('approveQuestion.setByOthers'),
-      show: (prices) =>
-        prices.length === 0 ? (
-          t('approveQuestion.noneByOthers')
-        ) : (
-          <ul>
-            {prices.map(({ id, name, price }) => (
-              <li key={id}>{t('closed.notSavedLine', { name, typed: formatRupees(price) })}</li>
-            ))}
-          </ul>
-        ),
-    },
-  });
-  const refusal = useRefusal(told === undefined ? failure : undefined);
+  const refusal = useRefusal(otherFailure);
   const [counting, setCounting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -123,11 +132,7 @@ export function ApproveList({
         subject: JSON.stringify(seen),
         onFailed: (refused) => {
           // The rows behind the question show what it tells of.
-          if (refused.asRead === undefined) return;
-          router.refresh();
-          if (showsEach(setByOthersIn(refused), asked)) return;
-          setAsked(undefined);
-          toast.error(t('approveQuestion.changedMore'));
+          if (refused.asRead !== undefined) router.refresh();
         },
       },
     );
@@ -161,7 +166,7 @@ export function ApproveList({
         keepLabel={t('approveQuestion.keep')}
         pending={pending}
         error={refusal}
-        changed={told}
+        changed={changed}
         failed={shell('moreFailed')}
         returnFocusTo={() => [button.current, document.getElementById('main-content')]}
         onConfirm={() => void approve()}
@@ -183,11 +188,10 @@ export function SheetMore({ priceListId, listName, state: stateNow }: Named & Pr
   const [state, setState] = useState(stateNow);
   const [before, setBefore] = useState(0);
   const failure = failureSince(last, before);
-  const { seen, changed } = useAsRead<PriceListAsRead>({ state }, failure);
-  const told = changed({
+  const { seen, changed, otherFailure } = useAsRead<PriceListAsRead>({ state }, failure, {
     state: { label: lists('listsPage.columns.state'), show: (now) => lists(`state.${now}`) },
   });
-  const refusal = useRefusal(told === undefined ? failure : undefined);
+  const refusal = useRefusal(otherFailure);
   const label = words('moreFor', { name: listName });
   return (
     <>
@@ -216,7 +220,7 @@ export function SheetMore({ priceListId, listName, state: stateNow }: Named & Pr
         serious
         pending={pending}
         error={refusal}
-        changed={told}
+        changed={changed}
         failed={shell('moreFailed')}
         returnFocusTo={moreButton(label)}
         onConfirm={() => {

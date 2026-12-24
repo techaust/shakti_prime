@@ -31,7 +31,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
-import { useAsRead, type FactWords } from '../screens/use-as-read';
+import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFormChanges } from './use-form-changes';
@@ -93,7 +93,7 @@ function itemAsRead(item: ItemDetailDto | undefined): ItemAsRead {
 }
 
 /** How the form names each field of an item, and says its value. */
-function useItemFacts(): { [K in keyof ItemAsRead]-?: FactWords<ItemAsRead[K]> } {
+function useItemFacts(): AsReadWords<ItemAsRead> {
   const t = useTranslations('catalogue.itemForm');
   const common = useTranslations('common');
   const text = useCatalogueText();
@@ -154,13 +154,15 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
   // What stood as the form was opened, or as a refused save was told since. A box nobody typed in
   // follows it, so that saving again puts back nothing of what a colleague changed.
   const [opened] = useState(() => itemAsRead(item));
-  const { seen, changed } = useAsRead<ItemAsRead>(opened, update.failure);
+  const { seen, changed, otherFailure } = useAsRead(opened, update.failure, useItemFacts());
   const stands = item === undefined ? undefined : seen;
-  const told = changed(useItemFacts());
   const { form, changes, onInput, toFirstWrong } = useFormChanges(JSON.stringify(stands));
   // After a lost answer the old details typed back are a change too.
   const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
+  const { fieldError, formFailure } = useFieldFailure(
+    item === undefined ? failure : otherFailure,
+    FIELDS,
+  );
   const [chosenCategory, setCategory] = useState<ItemCategory>();
   const category = chosenCategory ?? stands?.category ?? 'pump';
   const [specProblems, setSpecProblems] = useState<Record<string, string>>({});
@@ -579,7 +581,8 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             />
           </Field>
         </Part>
-        {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
+        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

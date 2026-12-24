@@ -102,21 +102,20 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
   const t = useTranslations('dealerCredit.terms');
   const common = useTranslations('common');
   const { run, pending, failure } = useSetsWhatStands(setDealerTerms);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['creditLimit', 'creditDays']);
   // The terms as the form was opened, or as a refused save was told since: a box nobody typed in
   // follows them, since both are saved together.
   const [opened] = useState<DealerTermsAsRead>(() => ({
     creditLimit: dealer.creditLimit,
     creditDays: dealer.creditDays,
   }));
-  const { seen, changed } = useAsRead(opened, failure);
-  const told = changed({
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
     creditLimit: {
       label: t('limit'),
       show: (limit) => (limit === null ? common('notSet') : formatRupees(limit)),
     },
     creditDays: { label: t('days'), show: (days) => days },
   });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['creditLimit', 'creditDays']);
   const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -188,7 +187,8 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
           stands={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>
-      {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
+      <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {common('cancel')}

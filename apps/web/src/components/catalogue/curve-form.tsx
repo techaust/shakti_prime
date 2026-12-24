@@ -57,8 +57,7 @@ export function CurveFormDialog({
   const [opened] = useState<PumpCurveAsRead>(() => ({
     curve: item.curve.map(({ flowLph, headM }) => ({ flowLph, headM })),
   }));
-  const { seen, changed } = useAsRead(opened, failure);
-  const told = changed({
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
     curve: {
       label: t('curve'),
       show: (curve) =>
@@ -212,7 +211,8 @@ export function CurveFormDialog({
               {t(problem)}
             </p>
           )}
-          {told === undefined ? <FailureMessage failure={failure} /> : <ChangedFacts {...told} />}
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <FailureMessage failure={otherFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={close}>
               {common('cancel')}

@@ -307,12 +307,15 @@ describe('a price list a colleague changed while its question was open', () => {
     await press(en.priceMaster.sheet.approve);
     changedMeanwhile(now, ['setByOthers']);
     await answer(approve.confirm);
-    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(page()).toContain(en.common.changed.nextOpenAgain);
+    expect(page()).not.toContain('Pump g');
     // Pressed again before the page was read again, it still says what the page showed.
     changedMeanwhile(now, ['setByOthers']);
-    await press(en.priceMaster.sheet.approve);
     await answer(approve.confirm);
+    expect(page()).toContain(en.common.changed.nextOpenAgain);
+    await answer(en.common.changed.openAgain);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(router.refresh).toHaveBeenCalled();
     // Read again, it goes by that.
     await unmount();
     await mount(screen(five));
@@ -324,6 +327,21 @@ describe('a price list a colleague changed while its question was open', () => {
       { notPriced: 0, setByOthers: opened },
       now,
     ]);
+  });
+
+  it('approving: the price told stands beside a later failure, and is what the next press sends', async () => {
+    await mount(<ApproveList {...list} from="1 January 2027" setByOthers={[]} />);
+    await press(en.priceMaster.sheet.approve);
+    const now = { notPriced: 0, setByOthers: [theirs('b', '90.00')] };
+    changedMeanwhile(now, ['setByOthers']);
+    await answer(approve.confirm);
+    sent.mockResolvedValueOnce({ ok: false, error: 'connection_lost' });
+    await answer(approve.confirm);
+    expect(page()).toContain('Pump b, ₹90.00');
+    expect(page()).toContain(en.errors.connection_lost);
+    sent.mockResolvedValueOnce({ ok: true, data: {} });
+    await answer(approve.confirm);
+    expect(inputs().at(-1)).toEqual({ priceListId: 'list', seen: now });
   });
 
   it('approving: asked again later, it says nothing of the last time', async () => {

@@ -3035,7 +3035,6 @@
         "confirmMissing": "Approve with {count} not priced",
         "setByOthers": "Prices others set last",
         "noneByOthers": "None",
-        "changedMore": "Colleagues changed several prices while this page was open. Look at them on the list, then approve it.",
         "keep": "Keep it a draft",
         "done": "{list} is approved."
       },

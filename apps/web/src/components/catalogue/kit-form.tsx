@@ -53,12 +53,10 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
   const create = useCommand(createKit);
   const update = useSetsWhatStands(updateKit);
   const { pending, failure } = kit === undefined ? create : update;
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   // What stood as the form was opened, or as a refused save was told since. What nobody changed here
   // follows it, so that saving again puts back nothing of what a colleague changed.
   const [opened] = useState(() => kitAsRead(kit));
-  const { seen, changed } = useAsRead<KitAsRead>(opened, update.failure);
-  const told = changed({
+  const { seen, changed, otherFailure } = useAsRead<KitAsRead>(opened, update.failure, {
     sku: { label: t('sku'), show: (sku) => sku },
     name: { label: t('name'), show: (name) => name },
     components: {
@@ -74,6 +72,10 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
       ),
     },
   });
+  const { fieldError, formFailure } = useFieldFailure(
+    kit === undefined ? failure : otherFailure,
+    FIELDS,
+  );
   const left = new Set(kit?.components.filter((c) => !c.itemActive).map((c) => c.itemId));
   const standing = seen.components.filter((c) => !left.has(c.itemId));
   const [chosen, setChosen] = useState<Line[]>();
@@ -255,7 +257,8 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
             />
           </div>
         </Part>
-        {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
+        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>
