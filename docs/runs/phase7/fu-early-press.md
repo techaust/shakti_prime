@@ -84,4 +84,8 @@ fu-leave-cancel and fu-team-day brought no form or dialog that breaks a rule.
 
 For point 6: `feat/vs-settings` has `components/companies/on-demand` (a dialog that cannot be fetched leaves the page standing and says so, in place of `next/dynamic`). Start from it, in a shared folder, and let the settings use the shared one.
 
+### 24-12-2026, the lead: the early check is approved
+
+The press held in the page, once for all forms and without a change to one of them, is the right answer, and lighter than any other. **Go on to done:** point 6 with the shared part, the list of the 49 with their branches, the journeys (scripts held back; signal off, press, signal on, press), and what the held button says to a screen reader. Two things to prove in the report: the script adds nothing to a page for a visitor who is not signed in, and it holds nothing back when scripts are off or broken for good (the button is free again after a while, with a sentence). It merges soon and before the areas, which then only take their files off the lists.
+
 ## Review
