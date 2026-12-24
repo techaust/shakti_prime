@@ -332,6 +332,7 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 | `pnpm test:security`, in full, once | db 3,803 passed (117 files); domain 3,014 (191); web 821 passed, 3 skipped and **1 failed** (74 files): the test of mend 7. After the mend that file and the four others that print papers: 37 passed, 1 skipped (5 files). After mend 8 the quotation's and the purchase order's: 28 (2 files). The suite was not run in full a second time: since that run only that test, one style rule and one journey changed |
 | `pnpm build`, `js-budget` | passed; 137 pages within their budget; both again after mend 8 |
 | `pnpm db:docs` | no difference |
+RERUN_ROWS
 | `check-doc-links.py` | 1 finding, `vs-kit.md` has no page that names it: it stands so in this branch's base, and reports on `main` name it too |
 | Journeys: `print`, `print-pdf`, `help`, `stock-counts`, `labels` | see below |
 
@@ -459,13 +460,13 @@ The kit was tried the same way: asked for again during the first print, it names
 3. The definer answers a word and not yes or no, so that the worker can tell a late print from a real mismatch. A mismatch still fails and is tried again.
 4. The audit trail of a cancel that waited behind a "ready" now says the dispatch was `ready` before. It said `draft`, from the same early read.
 
-**A red unit test of this branch, found on the way and mended.** The domain's `event-emitters.test.ts` failed in 2 of its 4 tests since `ac4691002`, the start of the review's fixes: `requestChallanPrint()` asked for the print from above the commands, and the event catalogue did not name `inventory.dispatch.cancel` under `print.document.requested`. CI would have stopped the merge. The function moved, unchanged, to `packages/domain/src/stock/challan-print.ts`; the catalogue names the cancel, and `docs/data/events.md` is made again.
+**A red unit test of this branch, found on the way and mended.** The domain's `event-emitters.test.ts` failed in 2 of its 4 tests since `ac4691002`, the start of the review's fixes: `requestChallanPrint()` asked for the print from above the commands, and the event catalogue did not name `inventory.dispatch.cancel` under `print.document.requested`. CI would have stopped the merge. The test takes an `emit` inside a command or in a function outside `commands/`, so the function had to move, or be written out twice; it moved, doing the same, to `packages/domain/src/stock/challan-print.ts`; the catalogue names the cancel, and `docs/data/events.md` is made again.
 
 **Beside it, not mended:** a proof page printed late retires nothing newer, but it stays `ready` itself until the next proof, so a bank account changed in those seconds stays readable in that one file by its id, to whoever may edit companies. It is as old as the proof page, and was read in the code, not tried.
 
 **Pictures:** none changes. The one proforma picture that could, `print-proforma`, has a bank account.
 
-**Checks,** all through the lock. The code of A, B and C is that of `e31c6ca3f`. After the whole suite only the move above changed code, and the whole suite was not run again for it.
+**Checks,** all through the lock. The code of A, B and C is that of `e31c6ca3f`. The whole suite ran on the commit before the move above; since then `requestChallanPrint()` moved, and the catalogue gained one name. The whole suite was not run again for that; the files of the table's last two rows were.
 | Check | Result |
 |---|---|
 | `pnpm test:security`, whole, once and unbroken, on the empty database 54336, at `7fb7e3654` (41 min 27 s, nothing from the cache) | db 3,912 passed (121 files); domain 3,452 passed (209); web 880 passed and 3 skipped (80), the three that need the OCR model |
