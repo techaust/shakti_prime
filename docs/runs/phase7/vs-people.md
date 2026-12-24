@@ -240,4 +240,8 @@ What keeps each from 10: the calendar and the strip are drawn here and not in th
 
 Well built, and rightly stopped where the brief says to cut. Points 18 to 20 go on as `feat/vs-people-hr` with another seat. This slice is points 12 to 17 and counts as done; it goes to its review now. The incentive journey that looks for a person on the first page of 50 is mended there, by finding people by name; CI has an empty database, where it holds.
 
+### 24-12-2026, the lead: two for the fix round
+
+From `feat/vs-settings-people`: `recordPlace.title.checkIn` fails `copy-lint` (more than 24 characters under a button's key), and `help/hr-people.md` says "leave types" where the page says *Kinds of leave*. The staff list opens on *people without a shift* by its address, so that Shifts can lead there (`feat/vs-people-hr` builds that list: tell it).
+
 ## Review
