@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
 | Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | built and reported; the full security suite has to run again on the tree with `main` in it (Report) |
-| Next step | the lead gives an empty database for the full suite; then the review |
+| State | built and reported; the full security suite on the tree with `main` in it has one red test, which failed by chance (Report, For the lead 2) |
+| Next step | the review |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -129,10 +129,10 @@ No migration of Postgres was needed: the policies and `app_reader`'s grants were
 
 N1 and N2 of seat 12's check (`origin/feat/vs-field`, its last part) are yours: the camera does not listen to Back while something covers it, and what the office takes away while a question is open. Take `origin/feat/vs-field` in when the lead has put `main` into it.
 
-### Done but for the last full suite, 24-12-2026, seat 13 (lane 787)
+### 24-12-2026, seat 13: done (lane 787)
 Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-field-2` (Postgres 54331; the full suite on 54334). Skill loaded: `vercel-react-native-skills`. Part one's fixes (`origin/feat/vs-field` at `2e9bac3d6`) came in by one merge commit, `5eb32dc7c`, and `main` to pull request 475 by a second one of the same branch (at `f99657b5d`), `6f2efc34b`. Neither had a conflict, and the lockfile did not move.
 
-**The full security suite passed, exit 0, at `32f0d158d`, before `main` came in.** It has to run once more on the merged tree, and 54334 is used: it needs an empty database. The app has not run on a phone or an emulator: the pictures are its own screens drawn in a browser.
+**The full security suite passed, exit 0, at `32f0d158d`, before `main` came in. On the merged tree it exited 1 for one test of 3,303 in the domain package,** in `warranty.test.ts`, which this slice does not touch: the claim's random id held the digits the test refuses. The file passed three times when it was run again by itself. See "For the lead", 2. The app has not run on a phone or an emulator: the pictures are its own screens drawn in a browser.
 
 **What was built**
 - **Every staff role can sync.** The pull answered 500 to each role that does not read projects. The sites' read now asks `projects.read` first, so such a person gets their own check-ins and claims, and nothing of a job (`packages/domain/src/sync/collections.ts`). No definer, policy or migration changed.
@@ -153,7 +153,8 @@ Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-fie
 | Check | Exit | Result |
 |---|---|---|
 | `pnpm exec turbo run test:security --concurrency=1 --continue` in full on 54334, clean tree at `32f0d158d`, **before the merge of `main`** | 0 | db 3,847 passed; domain 3,081 passed; web 886 passed, 3 skipped |
-| The same on the merged tree | **not run** | it waits for an empty database |
+| The same on the merged tree, clean at `b3d1993db`, on an empty database, run by the seat | **1** | db 3,898 passed; domain 3,302 passed, 1 failed; web 914 passed, 3 skipped |
+| `warranty.test.ts` by itself after it, three times | 0 each | 15 passed each time |
 | `field-day`, `sync`, `field-jobs` and `phase4-sweep` suites on 54331, merged tree | 0 | 60 passed |
 | The field app's whole suite | 0 | 659 passed |
 | `turbo run typecheck --force` (12 tasks); `pnpm format:check`; `pnpm copy-lint` | 0 each | |
@@ -161,7 +162,7 @@ Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-fie
 | Unit tests: contracts; domain | 0 each | 383; 4,423 |
 | `check-doc-links.py` | 1 | its one finding came with `main`: a path in `fu-label-files.md` that is a branch, not a file |
 
-All but the first ran on `5cf291af0`, with both merges in it; only this file changed after it.
+All but the first three ran on `5cf291af0`, with both merges in it; only this file changed after it.
 
 **Not run:** the app on a phone or an emulator, and with it TalkBack, the real camera and the store's migration on SQLite; `pnpm build` and `js-budget` (of `apps/web` only a test changed); `db:docs` (no migration); web's unit tests in this lane; the web journeys (no web page changed).
 
@@ -217,7 +218,11 @@ The other reads are in the early check.
 
 **For the lead**
 1. **The early check's red file is settled.** The coordinator ran the domain suite alone on a fresh database at `cd0c53cdc`, as CI does: `tax.test.ts` passed, 12 of 12. In this lane's full run it passed too.
-2. **A test that fails by chance on any branch.** That same run had 3,080 passed and 1 failed: `packages/domain/tests/commands/dispatch.test.ts:1388` checks that no event matches `/500(\.00)?\b/`, and the random id `01a2a500-ac82-…` matched it. A mend would look for the quoted value, as line 1395 does. I left the file alone.
+2. **Tests that fail by chance on any branch; two of them did so in this lane.** They write out rows with random ids in them and refuse a bare run of digits, which an id can hold.
+   - `packages/domain/tests/commands/warranty.test.ts:572` refuses `/12000/`: the claim's id was `01a2a594-6018-75f1-9819-1fef1a812000`.
+   - `packages/domain/tests/commands/dispatch.test.ts:1388` refuses `/500(\.00)?\b/`: a document's id was `01a2a500-ac82-…` (the domain suite alone at `cd0c53cdc`: 3,080 passed, 1 failed).
+   - The same shape, by reading and not seen to fail: `purchase-orders.test.ts` (`1180`, `20000`, `1000`), `project-qc-costs.test.ts` (`1200`, `3000`), `inventory-report-export.test.ts` (`18000`, `36000`) and `dcr-loan-gates.test.ts` (`150000`), all in `packages/domain/tests/commands`. Whether each one's text holds an id was not checked.
+   - The mend is in the tree: `packages/db/tests/security/handover-cmc.test.ts` takes the ids out before it looks. None of these files was touched here.
 3. **A photo that lands while a sync runs.** The engine answers that it is busy, so the change that names the photo waits for the loop's next round, up to 5 minutes. Send now asks once more by itself; without it the wait stays. The loop is not this slice's to change.
 4. `FIELD_MIN_APP_VERSION` rises with the first release, as the early check says.
 5. The words "checks you in or out" of the selfie camera (`checkIn.whoSees`) could be split in two.
