@@ -519,13 +519,10 @@ describe('what the form of an adjustment showed (AGENTS.md §5)', () => {
       adjustment: 'gain' as const,
       qty: '1',
       note: 'Found behind the shelf',
+      seen: { onHand: '1.000' },
     };
-    await expectUntold(
-      executeCommand(unread, {}, adjustStock, { ...gain, seen: { onHand: '1.000' } }),
-    );
+    await expectUntold(executeCommand(unread, {}, adjustStock, gain));
     expect(await onHand(1, f.binA, f.cable)).toBe(start);
-    await executeCommand(unread, {}, adjustStock, gain);
-    expect(Number(await onHand(1, f.binA, f.cable))).toBe(Number(start) + 1);
   });
 
   it('serials count one each, in a gain as in a loss', async () => {

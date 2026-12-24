@@ -214,13 +214,12 @@ async function postAdjustment(
   lines: readonly StockMoveLine[],
   audited: Parameters<typeof postStockMoves>[3],
 ): ReturnType<typeof postStockMoves> {
-  const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
-  const reads = hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity');
-  if (input.seen === undefined) return moved;
-  if (!reads) {
+  const { permissions } = ctx.principal;
+  if (input.seen !== undefined && !hasGrant(permissions, 'inventory.stock.read', 'entity')) {
     await assertAsRead(ctx, { seen: {}, now: {}, dto: z.object({}), by: {} });
-    return moved;
   }
+  const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
+  if (input.seen === undefined) return moved;
   const b = schema.stockBalances;
   const [balance] = await ctx.tx
     .select({ onHand: b.qtyOnHand })
