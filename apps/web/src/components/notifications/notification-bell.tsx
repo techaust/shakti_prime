@@ -2,7 +2,7 @@
 
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
 import { CountBadge } from '../shell/count-badge';
@@ -29,7 +29,7 @@ export function NotificationBell({
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
-  const button = useRef<HTMLButtonElement>(null);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const { open, setOpen, show, draw, waiting } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export function NotificationBell({
   return (
     <>
       <Button
-        ref={button}
+        ref={setButton}
         variant="ghost"
         size="icon"
         className="relative"
@@ -87,7 +87,7 @@ export function NotificationBell({
       {draw({
         open,
         companies,
-        returnFocusTo: () => [button.current],
+        returnFocusTo: () => [button],
         onOpenChange: setOpen,
         onUnreadChange: (change) => {
           setCount((current) => (current === null ? current : change(current)));

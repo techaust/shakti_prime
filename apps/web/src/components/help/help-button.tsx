@@ -3,7 +3,7 @@
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
 import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
@@ -25,7 +25,7 @@ const preloadPanel = preload(loadPanel);
 export function HelpButton() {
   const t = useTranslations('help');
   const { open, setOpen, show, draw, waiting } = useShellPart('help', loadPanel);
-  const button = useRef<HTMLButtonElement>(null);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
   // Where the focus goes back to: the place the key was pressed at, or the phone's Menu button when
   // its menu, which is gone by then, opened the panel; else this button.
   const [from, setFrom] = useState<HTMLElement | null>(null);
@@ -58,7 +58,7 @@ export function HelpButton() {
   return (
     <>
       <Button
-        ref={button}
+        ref={setButton}
         variant="ghost"
         size="icon"
         aria-label={t('open')}
@@ -79,7 +79,7 @@ export function HelpButton() {
       {draw({
         open,
         onOpenChange: setOpen,
-        returnFocusTo: () => [from, button.current],
+        returnFocusTo: () => [from, button],
       })}
     </>
   );
