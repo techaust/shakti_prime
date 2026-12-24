@@ -18,7 +18,6 @@ import {
   testTag,
   whatsappChannel,
 } from '@shakti/db/testing';
-import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { agentPrincipal } from '../../src/ai/runtime';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -46,7 +45,16 @@ import {
   run,
   type Customer,
 } from './erasure-support';
-import { age, ageBut, AGED_SOURCES, clean, MONTHS, windowOf, workers } from './retention-support';
+import {
+  age,
+  ageBut,
+  AGED_SOURCES,
+  clean,
+  MONTHS,
+  windowOf,
+  workers,
+  type Tx,
+} from './retention-support';
 
 /**
  * What counts as contact for the clean-up of old customers (`app.retention_contact()`): whatever a
@@ -88,7 +96,7 @@ beforeAll(async () => {
 });
 
 /** Rows no command of ours writes for a customer without an order, written past the keys. */
-const written = (write: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+const written = (write: (tx: Tx) => Promise<unknown>) =>
   asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -145,7 +153,6 @@ const wrote = (c: Customer) =>
 
 /** A step of an assistant about the customer, in Shadow: recorded, and on nobody's list. */
 function proposed(
-  c: Customer,
   threadId: string | undefined,
   actionType: string,
   subjectType: string,
@@ -178,7 +185,7 @@ function proposed(
 
 const draft = async (c: Customer) => {
   const { threadId } = await wrote(c);
-  await proposed(c, threadId, CONCIERGE_ACTION_TYPES.reply, 'account', c.account, {
+  await proposed(threadId, CONCIERGE_ACTION_TYPES.reply, 'account', c.account, {
     threadId,
     accountId: c.account,
     body: 'Thank you. Our team will call you soon.',
@@ -454,7 +461,7 @@ const SOURCES: Record<string, Source> = {
     table: 'agent_actions',
     make: async (c) => {
       const { threadId } = await wrote(c);
-      await proposed(c, threadId, CONCIERGE_ACTION_TYPES.qualification, 'opportunity', c.lead, {
+      await proposed(threadId, CONCIERGE_ACTION_TYPES.qualification, 'opportunity', c.lead, {
         opportunityId: c.lead,
         facts: { pumpDepthFt: 180 },
       });

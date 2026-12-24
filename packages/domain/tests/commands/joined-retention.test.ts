@@ -11,7 +11,6 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import type postgres from 'postgres';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +50,7 @@ import {
   windowOf,
   workers,
   type CleanUp,
+  type Tx,
 } from './retention-support';
 
 /**
@@ -108,7 +108,7 @@ const CHECKED = { verdict: 'not_scanned', sanitising: 'masked', pages: 1 };
 const LAST_FOUR = { aadhaar: ['4321'], bankAccount: ['8765'] };
 
 /** The file passed its checks with this result; only their own job may write one otherwise. */
-const checks = (file: string, scan: postgres.JSONValue) =>
+const checks = (file: string, scan: Parameters<Tx['json']>[0]) =>
   asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;

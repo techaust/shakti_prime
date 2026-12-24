@@ -20,8 +20,8 @@ const ENTRIES = {
   // What the customer did, and what somebody of ours did about them.
   accounts: {
     counts: ['updated_at'],
-    ignores: ['anonymised_at', 'archived_at', 'created_at'],
-    why: 'A change of the customer; made and archived are changes too.',
+    ignores: ['anonymised_at', 'archived_at', 'created_at', 'erasure_reached_at'],
+    why: 'A change of the customer; made, archived and reached by an erasure are changes too.',
   },
   account_contacts: {
     counts: ['updated_at'],

@@ -1,7 +1,6 @@
 import { SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { asMigrator, asPrincipal, principalFor } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import type postgres from 'postgres';
 import { expect } from 'vitest';
 
 /**
@@ -14,6 +13,10 @@ export const LONG_AGO = '2001-06-01T00:00:00Z';
 
 export const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
 
+/** A transaction of the tables' owner, as `asMigrator()` gives one. */
+type Owner = Parameters<Parameters<typeof asMigrator>[0]>[0];
+export type Tx = Parameters<Parameters<Owner['begin']>[1]>[0];
+
 /** The customers' ids, and those of their people, leads, chats, numbers and sites. */
 interface Ids {
   customers: string[];
@@ -24,7 +27,7 @@ interface Ids {
   sites: string[];
 }
 
-type Move = (tx: postgres.TransactionSql, at: string, ids: Ids) => Promise<unknown>;
+type Move = (tx: Tx, at: string, ids: Ids) => Promise<unknown>;
 
 /**
  * How each source of contact (`RETENTION_CONTACT`, in `@shakti/db`'s testing lists) is moved back:
