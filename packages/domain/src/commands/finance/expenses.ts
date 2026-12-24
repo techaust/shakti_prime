@@ -11,10 +11,11 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
-import { assertAsRead, markOf } from '../../command/as-read';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
+import { canonicalJson } from '../../idempotency/hash';
 import { ownEmployee } from '../../hr/own-employee';
 import { istDay } from '../../projects/schedule';
 import { moneyFromPaise, toPaise } from '../../money/paise';
@@ -153,11 +154,38 @@ async function checkLineRefs(
   }
 }
 
-/** Whether two claims have the same spends, whatever their order or how an amount is written. */
-const sameSpends = (
-  a: { lines: readonly ExpenseClaimLineInput[] },
-  b: { lines: readonly ExpenseClaimLineInput[] },
-): boolean => markOf(ExpenseClaimFacts.parse(a)) === markOf(ExpenseClaimFacts.parse(b));
+interface Spends {
+  lines: readonly ExpenseClaimLineInput[];
+}
+
+/**
+ * Whether two claims have the same spends, whatever their order or how an amount is written. What
+ * was bought is compared as it is written: "100.50" is not "100.5".
+ */
+const sameSpends = (a: Spends, b: Spends): boolean =>
+  canonicalJson(ExpenseClaimFacts.parse(a)) === canonicalJson(ExpenseClaimFacts.parse(b));
+
+/**
+ * Holds a press to the spends its person saw (`assertAsRead()`), which reads a description of
+ * digits as a number, so one worded anew is refused here.
+ */
+async function assertSpendsAsSeen(
+  ctx: CommandContext,
+  claim: ClaimRow,
+  now: Spends,
+  seen: Spends,
+): Promise<void> {
+  await assertAsRead(ctx, {
+    seen: { lines: [...seen.lines] },
+    now: { lines: now.lines },
+    dto: ExpenseClaimFacts,
+    by: { id: claim.updatedBy ?? claim.createdBy, at: claim.updatedAt },
+  });
+  if (sameSpends(now, seen)) return;
+  throw new DomainError('conflict', `claim ${claim.id} is worded otherwise since`, {
+    reason: 'changed_since_read',
+  });
+}
 
 function lineValues(line: ExpenseClaimLineInput) {
   // FN5: a draft's line carries its category's limit for anyone; `submit` sets the person's own.
@@ -300,12 +328,7 @@ export const updateExpenseClaim = defineCommand({
     const now = { lines: toClaimDto(claim, before).lines };
     // The same change again, its first answer lost, finds the claim as it wants it.
     if (input.seen !== undefined && !sameSpends(now, input)) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now,
-        dto: ExpenseClaimFacts,
-        by: { id: claim.updatedBy ?? claim.createdBy, at: claim.updatedAt },
-      });
+      await assertSpendsAsSeen(ctx, claim, now, input.seen);
     }
     await checkLineRefs(ctx, claim.entityId, input.lines);
     const l = schema.expenseLines;

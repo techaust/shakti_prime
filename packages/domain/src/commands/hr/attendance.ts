@@ -162,38 +162,43 @@ async function officePlaces(ctx: CommandContext, entityId: number): Promise<GeoP
   }));
 }
 
-/** What a site check-in names: its project, and the project's site when it has one. */
+/** What a site check-in names: its project, and the project's site when the phone knows of one. */
 interface Visit {
   projectId: string;
   siteId: string | null;
 }
 
-/** A visit's site as a place to measure from: none where its map point is not known. */
-function sitePlace(
-  id: string | null,
-  lat: number | null,
-  lng: number | null,
-): GeoPlace | undefined {
-  return id === null || lat === null || lng === null
-    ? undefined
-    : { id, lat, lng, radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres };
+/** The site a site check-in is recorded with, and the place it is measured from. */
+interface VisitSite {
+  /** Null while the project has none. */
+  siteId: string | null;
+  places: GeoPlace[];
+  /** Recorded otherwise than the phone could tell, so somebody looks at it. */
+  forReview: boolean;
 }
 
+/** A site with its map point; one with none is no place to measure from. */
+interface VisitPoint {
+  id: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+const placesOf = ({ id, lat, lng }: VisitPoint): GeoPlace[] =>
+  id === null || lat === null || lng === null
+    ? []
+    : [{ id, lat, lng, radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres }];
+
 /**
- * The site of a visit to a project the caller is assigned to, as a place, or the reason it is
- * refused: the person is not on the project, the site is not the project's, or the site is left
- * out though the project has one, which is looked up here and never taken from the phone. A
- * project whose site is not entered, or a site with no coordinates, is no place, so the check-in is
- * marked for review.
+ * The site of a visit to a project the caller is assigned to; undefined when they are not on it, or
+ * the check-in names a site that is not the project's. Whether the project has a site is looked up
+ * here and never taken from the phone: one the office entered since the phone last heard is the
+ * check-in's own, for review. A project whose site is not entered has nothing to measure from.
  */
-async function visitPlace(
+async function assignedSite(
   ctx: CommandContext,
   entityId: number,
   { projectId, siteId }: Visit,
-): Promise<{ place: GeoPlace | undefined } | { refused: DomainError }> {
-  const missing = new DomainError('not_found', `project ${projectId} is no visit of the caller's`, {
-    reason: 'attendance_visit_missing',
-  });
+): Promise<VisitSite | undefined> {
   const [a, p] = [schema.projectAssignments, schema.projects];
   const [assigned] = await ctx.tx
     .select({ siteId: p.siteId })
@@ -203,82 +208,77 @@ async function visitPlace(
       and(eq(a.projectId, projectId), eq(a.entityId, entityId), eq(a.personId, ctx.principal.id)),
     )
     .limit(1);
-  if (assigned === undefined) return { refused: missing };
-  if (siteId === null) {
-    return assigned.siteId === null
-      ? { place: undefined }
-      : {
-          refused: new DomainError('validation_failed', `project ${projectId} has a site`, {
-            reason: 'attendance_site_left_out',
-          }),
-        };
+  if (assigned === undefined) return undefined;
+  if (assigned.siteId === null) {
+    return siteId === null ? { siteId: null, places: [], forReview: true } : undefined;
   }
-  if (assigned.siteId !== siteId) return { refused: missing };
+  if (siteId !== null && siteId !== assigned.siteId) return undefined;
   const [site] = (await ctx.tx.execute(sql`
     select s.id, s.lat::float8 as lat, s.lng::float8 as lng
       from app.sync_project_sites(array[${projectId}]::uuid[]) s
-     where s.id = ${siteId}`)) as unknown as {
-    id: string;
-    lat: number | null;
-    lng: number | null;
-  }[];
+     where s.id = ${assigned.siteId}`)) as unknown as VisitPoint[];
   return site === undefined
-    ? { refused: missing }
-    : { place: sitePlace(site.id, site.lat, site.lng) };
+    ? undefined
+    : { siteId: site.id, places: placesOf(site), forReview: siteId === null };
 }
 
 /**
- * The caller's own check-in at the project that a check-out at `at` is of, while they are in there
- * (`app.attendance_open_visit()`), with the place of the site it names. It is theirs whatever became
- * of the project or their place on it.
+ * The caller's own check-in at the project that a check-out at `at` ends, while they are in there
+ * (`app.attendance_open_visit()`), with the site it names. It is theirs whatever became of the
+ * project or their place on it.
  */
 async function openVisit(
   ctx: CommandContext,
   entityId: number,
-  { projectId, siteId }: Visit,
+  projectId: string,
   at: string,
-): Promise<{ place: GeoPlace | undefined; madeAt: Date } | undefined> {
+): Promise<{ site: VisitPoint; madeAt: Date } | undefined> {
   const [row] = (await ctx.tx.execute(sql`
-    select v.site_id, v.made_at, v.lat::float8 as lat, v.lng::float8 as lng
+    select v.site_id as id, v.made_at, v.lat::float8 as lat, v.lng::float8 as lng
       from app.attendance_open_visit(${entityId}::smallint, ${projectId}::uuid,
-                                     ${at}::timestamptz) v`)) as unknown as {
-    site_id: string | null;
+                                     ${at}::timestamptz) v`)) as unknown as (VisitPoint & {
     made_at: string | Date;
-    lat: number | null;
-    lng: number | null;
-  }[];
-  return row?.site_id !== siteId
-    ? undefined
-    : { place: sitePlace(row.site_id, row.lat, row.lng), madeAt: new Date(row.made_at) };
+  })[];
+  return row === undefined ? undefined : { site: row, madeAt: new Date(row.made_at) };
 }
 
+/** A check-out this long after its check-in says little of the day it falls on. */
+export const CHECK_OUT_LATE_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Where a site check-in is measured from. A check-in needs the person on the project. A check-out
- * is also taken as the end of their own check-in there; one dated before it, by a clock put back,
- * is `misdated`, for review. A person's check-outs of a project go one at a time, so of two sent at
- * once from two phones the second finds the first.
+ * The site of a site check-in or check-out, or its refusal. A check-in needs the person on the
+ * project. A check-out is also taken as the end of their own check-in there, out of the site that
+ * one names (a phone that heard of no site leaves by the one it was recorded with). It is for
+ * review when it is dated before its check-in, by a clock put back, or more than a day after it.
  */
-async function measuredFrom(
+async function visitSite(
   ctx: CommandContext,
   entityId: number,
   visit: Visit,
   { type, at }: Pick<CheckInInput, 'type' | 'at'>,
-): Promise<{ places: GeoPlace[]; misdated: boolean }> {
-  const out = type === 'site_out';
-  if (out) {
-    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(
-      ${`check-out:${ctx.principal.id}:${visit.projectId}`}, 0))`);
+): Promise<VisitSite> {
+  const { projectId, siteId } = visit;
+  if (type === 'site_in') {
+    const found = await assignedSite(ctx, entityId, visit);
+    if (found !== undefined) return found;
+    throw new DomainError('not_found', `project ${projectId} is no visit of the caller's`, {
+      reason: 'attendance_visit_missing',
+    });
   }
-  const placesOf = (place: GeoPlace | undefined) => (place === undefined ? [] : [place]);
-  const found = await visitPlace(ctx, entityId, visit);
-  if (!('refused' in found)) return { places: placesOf(found.place), misdated: false };
-  if (!out) throw found.refused;
-  const open = await openVisit(ctx, entityId, visit, at);
-  if (open !== undefined) {
-    return { places: placesOf(open.place), misdated: new Date(at) < open.madeAt };
+  const open = await openVisit(ctx, entityId, projectId, at);
+  const after = open === undefined ? 0 : new Date(at).getTime() - open.madeAt.getTime();
+  const oddTime = after < 0 || after > CHECK_OUT_LATE_MS;
+  const named = siteId !== null && siteId === open?.site.id;
+  if (open !== undefined && (siteId === null || named)) {
+    return {
+      siteId: open.site.id,
+      places: placesOf(open.site),
+      forReview: oddTime || siteId !== open.site.id,
+    };
   }
-  if (found.refused.code !== 'not_found') throw found.refused;
-  throw new DomainError('not_found', `the caller is not in at project ${visit.projectId}`, {
+  const found = await assignedSite(ctx, entityId, visit);
+  if (found !== undefined) return { ...found, forReview: found.forReview || oddTime };
+  throw new DomainError('not_found', `the caller is not in at project ${projectId}`, {
     reason: 'attendance_not_checked_in',
   });
 }
@@ -329,15 +329,24 @@ export const checkIn = defineCommand({
   }),
   async handler(ctx, input) {
     const employee = await ownEmployee(ctx, input.entityId);
+    // A person's check-ins go one at a time: the same one sent twice at once is answered twice, and
+    // of two check-outs of one visit from two phones the second finds the first.
+    await ctx.tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`check-in:${ctx.principal.id}`}, 0))`,
+    );
     const ev = schema.attendanceEvents;
     const [already] = await ctx.tx.select().from(ev).where(eq(ev.id, input.id)).limit(1);
     if (already) {
-      if (already.createdBy !== ctx.principal.id || already.entityId !== input.entityId) {
-        throw new DomainError('conflict', `check-in ${input.id} is someone else's`, {
-          reason: 'record_id_taken',
-        });
-      }
-      return toAttendanceEventDto(already);
+      const same =
+        already.createdBy === ctx.principal.id &&
+        already.entityId === input.entityId &&
+        already.type === input.type &&
+        already.occurredAt.getTime() === new Date(input.at).getTime() &&
+        already.projectId === (input.projectId ?? null);
+      if (same) return toAttendanceEventDto(already);
+      throw new DomainError('conflict', `check-in ${input.id} is another one`, {
+        reason: 'record_id_taken',
+      });
     }
     await assertOwnUpload(
       ctx,
@@ -347,15 +356,12 @@ export const checkIn = defineCommand({
       'attendance_selfie_missing',
     );
     // The contract names a site check-in's project, and an office one's never.
-    const visit: Visit | null =
-      input.projectId === undefined
-        ? null
-        : { projectId: input.projectId, siteId: input.siteId ?? null };
-    const { places, misdated } =
-      visit === null
-        ? { places: await officePlaces(ctx, input.entityId), misdated: false }
-        : await measuredFrom(ctx, input.entityId, visit, input);
-    const outcome = measureCheckIn(input.geo, places);
+    const { projectId = null } = input;
+    const visit =
+      projectId === null
+        ? { siteId: null, places: await officePlaces(ctx, input.entityId), forReview: false }
+        : await visitSite(ctx, input.entityId, { projectId, siteId: input.siteId ?? null }, input);
+    const outcome = measureCheckIn(input.geo, visit.places);
     // A time later than the office's own clock allows (a phone's clock set wrong) is for review.
     const ahead = new Date(input.at).getTime() > ctx.now.getTime() + CHECK_IN_CLOCK_AHEAD_MS;
     const [row] = await ctx.tx
@@ -369,12 +375,12 @@ export const checkIn = defineCommand({
         lat: input.geo?.lat.toFixed(6) ?? null,
         lng: input.geo?.lng.toFixed(6) ?? null,
         accuracyM: input.geo === undefined ? null : Math.round(input.geo.accuracyM),
-        attendanceSiteId: visit === null ? outcome.placeId : null,
-        projectId: visit?.projectId ?? null,
-        customerSiteId: visit?.siteId ?? null,
+        attendanceSiteId: projectId === null ? outcome.placeId : null,
+        projectId,
+        customerSiteId: visit.siteId,
         distanceM: outcome.distanceM,
         withinGeofence: outcome.withinGeofence,
-        needsReview: outcome.needsReview || ahead || misdated,
+        needsReview: outcome.needsReview || ahead || visit.forReview,
         selfieFileId: input.selfieFileId,
         createdBy: ctx.principal.id,
       })

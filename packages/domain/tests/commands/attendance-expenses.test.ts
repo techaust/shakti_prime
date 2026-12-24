@@ -352,6 +352,18 @@ describe('hr.attendance.check_in', () => {
       code: 'conflict',
       reason: 'attendance_selfie_used',
     });
+    // The id with another time, kind or job is another check-in, never answered as if it were kept.
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    for (const other of [
+      { at: hoursAgo(3) },
+      { type: 'office_out' },
+      { type: 'site_in', projectId: project, siteId: site },
+    ]) {
+      expect(await failure(engineer, checkIn, { ...input, ...other })).toMatchObject({
+        code: 'conflict',
+        reason: 'record_id_taken',
+      });
+    }
     // Its id, sent by someone who cannot read the check-in, is taken: the key names the reason.
     expect(
       await failure(stranger, checkIn, {
@@ -710,16 +722,43 @@ describe('a check-in at a job whose site is not entered', () => {
     expect(await eventsAt(elsewhere.project)).toEqual([]);
   });
 
-  it('is refused when it leaves out a site the job has, whatever the phone says', async () => {
-    const { project } = await projectAt(OFFICE, engineer.id);
-    expect(
-      await failure(engineer, checkIn, await siteInput(engineer, 'site_in', project)),
-    ).toMatchObject({ code: 'validation_failed', reason: 'attendance_site_left_out' });
+  it('is taken with the job’s own site, for review, where the office entered one meanwhile', async () => {
+    // In and out with no signal while the job had no site; the office enters it; then both arrive.
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    for (const [type, hours] of [
+      ['site_in', 8],
+      ['site_out', 1],
+    ] as const) {
+      const event = await run<AttendanceEventDto>(
+        engineer,
+        checkIn,
+        await siteInput(engineer, type, project, { at: hoursAgo(hours) }),
+      );
+      expect(event).toMatchObject({ distanceM: 150, withinGeofence: true, needsReview: true });
+      expect(await storedPlace(event.id)).toMatchObject({ customer_site_id: site });
+    }
     // One not on the job is told nothing of its site.
     expect(
       await failure(stranger, checkIn, await siteInput(stranger, 'site_in', project)),
     ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
-    expect(await eventsAt(project)).toEqual([]);
+    expect(await eventsAt(project)).toHaveLength(2);
+  });
+
+  it('is left by a phone that still knows of no site, by the site it was recorded with', async () => {
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    await run(
+      engineer,
+      checkIn,
+      await siteInput(engineer, 'site_in', project, { at: hoursAgo(5) }),
+    );
+    await takenOff(project, engineer.id);
+    const out = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      await siteInput(engineer, 'site_out', project),
+    );
+    expect(out).toMatchObject({ distanceM: 150, needsReview: true });
+    expect(await storedPlace(out.id)).toMatchObject({ customer_site_id: site });
   });
 
   it('is refused when it names a site the job does not have', async () => {
@@ -960,7 +999,6 @@ describe('a check-out of somebody taken off the job', () => {
     const elsewhere = await projectAt(OFFICE, stranger.id);
     for (const wrong of [
       { projectId: project, siteId: elsewhere.site },
-      { projectId: project },
       { projectId: elsewhere.project, siteId: elsewhere.site },
       { projectId: newId(), siteId: elsewhere.site },
     ]) {
@@ -1010,6 +1048,78 @@ describe('a check-out of somebody taken off the job', () => {
       'site_in',
       'site_out',
     ]);
+  });
+
+  it('is of the check-in after it by a clock put back, also with a closed visit before it', async () => {
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    const visit = { projectId: project, siteId: site };
+    const came = async (hours: number) =>
+      run(
+        engineer,
+        checkIn,
+        await siteInput(engineer, 'site_in', project, { ...visit, at: hoursAgo(hours) }),
+      );
+    const leaves = async (hours: number) => outAt(engineer, visit, { at: hoursAgo(hours) });
+    await came(26);
+    await run(engineer, checkIn, await leaves(20));
+    await came(1);
+    await takenOff(project, engineer.id);
+    // Ten minutes before the check-in it ends.
+    const out = await run<AttendanceEventDto>(engineer, checkIn, await leaves(1 + 1 / 6));
+    expect(out).toMatchObject({ withinGeofence: true, needsReview: true });
+    // Neither that one again nor one with a right clock: the visit has its end.
+    for (const hours of [1 + 1 / 6, 1.5, 0.5, 21, 30]) {
+      expect(await failure(engineer, checkIn, await leaves(hours))).toMatchObject(NOT_IN);
+    }
+    expect(await eventsAt(project)).toHaveLength(4);
+  });
+
+  it('is not ended beforehand by a check-out recorded before the person came', async () => {
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    const visit = { projectId: project, siteId: site };
+    await run(engineer, checkIn, await outAt(engineer, visit, { at: hoursAgo(9) }));
+    await run(
+      engineer,
+      checkIn,
+      await siteInput(engineer, 'site_in', project, { ...visit, at: hoursAgo(4) }),
+    );
+    await takenOff(project, engineer.id);
+    expect(
+      await run<AttendanceEventDto>(engineer, checkIn, await outAt(engineer, visit)),
+    ).toMatchObject({ type: 'site_out', needsReview: false });
+  });
+
+  it('is for review more than a day after its check-in, on the job or off it', async () => {
+    for (const [hours, needsReview] of [
+      [23, false],
+      [25, true],
+    ] as const) {
+      const off = await inAndTakenOff(engineer, { hours });
+      expect(
+        await run<AttendanceEventDto>(engineer, checkIn, await outAt(engineer, off.visit)),
+      ).toMatchObject({ withinGeofence: true, needsReview });
+      const { project, site } = await projectAt(OFFICE, engineer.id);
+      const visit = { projectId: project, siteId: site };
+      await run(
+        engineer,
+        checkIn,
+        await siteInput(engineer, 'site_in', project, { ...visit, at: hoursAgo(hours) }),
+      );
+      expect(
+        await run<AttendanceEventDto>(engineer, checkIn, await outAt(engineer, visit)),
+      ).toMatchObject({ withinGeofence: true, needsReview });
+    }
+  });
+
+  it('is one answer for one check-out sent twice at the same instant', async () => {
+    const { project, visit } = await inAndTakenOff(engineer);
+    const out = await outAt(engineer, visit);
+    const [one, two] = await Promise.all([
+      run<AttendanceEventDto>(engineer, checkIn, out),
+      run<AttendanceEventDto>(engineer, checkIn, out),
+    ]);
+    expect(two).toEqual(one);
+    expect(await eventsAt(project)).toHaveLength(2);
   });
 
   it('is taken once when two phones send one at the same instant', async () => {
@@ -1382,6 +1492,22 @@ describe('a claim made again under its id', () => {
     expect(await failure(office, createExpenseClaim, { ...whole, lines: [] })).toMatchObject(
       DIFFER,
     );
+  });
+
+  it('reads what was bought as it is written, never as a number', async () => {
+    const pipe = spend(null, { description: '100.50' });
+    const input = { id: newId(), entityId: E, lines: [pipe] };
+    await run(office, createExpenseClaim, input);
+    const other = [{ ...pipe, description: '100.5' }];
+    expect(await failure(office, createExpenseClaim, { ...input, lines: other })).toMatchObject(
+      DIFFER,
+    );
+    // And so does a change that began from the other wording, and one that only words it anew.
+    expect(
+      await failure(office, updateExpenseClaim, { ...input, lines: [], seen: { lines: other } }),
+    ).toMatchObject({ code: 'conflict', reason: 'changed_since_read' });
+    await run(office, updateExpenseClaim, { ...input, lines: other, seen: { lines: [pipe] } });
+    expect(await linesOf(input.id)).toMatchObject([{ description: '100.5' }]);
   });
 
   it('is refused with other spends, a photo added among them, and stays as it was', async () => {

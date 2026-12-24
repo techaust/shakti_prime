@@ -2,9 +2,9 @@
 -- §8.5, SECURITY §8):
 --
 -- - A check-in at a job whose site is not entered yet names the job alone. The database looks the
---   site up itself: one left out where the project has a site is refused, whatever the phone says.
---   Nothing is measured from it, so it is for review (`attendance_events_review_check`), and
---   whoever may correct the project is told, once a project.
+--   site up itself: a row without one is taken only while the project has none, whatever the phone
+--   says. Nothing is measured from it, so it is for review (`attendance_events_review_check`), and
+--   whoever runs the project is told, once a project.
 -- - A person's check-out of a visit they are checked in at is taken whatever became of the project
 --   or their place on it. It is theirs alone, once for each check-in, and only where they are in.
 ALTER TABLE "attendance_events" DROP CONSTRAINT "attendance_events_place_check";--> statement-breakpoint
@@ -18,50 +18,78 @@ ALTER TABLE "notification_preferences" ADD CONSTRAINT "notification_preferences_
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_type_check" CHECK ("notifications"."type" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'project_site_missing', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing')) NOT VALID;--> statement-breakpoint
 
 -- 1. The caller's own check-in at project `p_project` of company `p_entity` that a check-out at
---    `p_at` is of, while they are still in: the last one there at or before that time, or, for a
---    time before all of them (a phone whose clock was put back), the last. No row once a check-out
---    of it is recorded: one made after it and before their next check-in there, or one recorded
---    since with a time before they ever came. With it, the site it names and that site's map point,
---    which the person had when they checked in and the office measures the check-out from; the
---    command answers the distance alone. No row without hr.attendance.record, for a company outside
---    the request, or for a person no longer on its staff.
+--    `p_at` ends, while they are still in. A check-out ends the last check-in there at or before its
+--    time; where another check-out ended that one already, or there is none, it ends the next one
+--    after it that is open, since a phone's clock may have been put back or run behind the other
+--    phone's. The check-outs recorded so far are read by the same rule, in the order they were
+--    recorded, each ending one check-in (one with a later time only when it was recorded by then),
+--    so none ends two and none can be sent again. No row when nothing is left open. With the
+--    check-in, the site it names and that site's map point, which the person had when they came and
+--    the office measures the check-out from; the command answers the distance alone. No row without
+--    hr.attendance.record, for a company outside the request, or for a person no longer on its staff.
 create or replace function app.attendance_open_visit(
   p_entity smallint, p_project uuid, p_at timestamptz)
   returns table (check_in_id uuid, made_at timestamptz, site_id uuid, lat numeric, lng numeric)
   language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_ids uuid[];
+  v_times timestamptz[];
+  v_recorded timestamptz[];
+  v_open boolean[];
+  v_out record;
+  v_ends integer;
 begin
   if app.user_id() is null or p_entity is null or p_project is null or p_at is null
      or not app.has_perm('hr.attendance.record:own')
      or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     return;
   end if;
+  select pg_catalog.array_agg(ev.id order by ev.occurred_at, ev.id),
+         pg_catalog.array_agg(ev.occurred_at order by ev.occurred_at, ev.id),
+         pg_catalog.array_agg(ev.created_at order by ev.occurred_at, ev.id),
+         pg_catalog.array_agg(true)
+    into v_ids, v_times, v_recorded, v_open
+    from public.employees e
+    join public.attendance_events ev on ev.employee_id = e.id and ev.entity_id = e.entity_id
+   where e.user_id = app.user_id() and e.entity_id = p_entity and e.active
+     and ev.project_id = p_project and ev.type = 'site_in';
+  if v_ids is null then
+    return;
+  end if;
+  -- The check-outs recorded, then the one asked about.
+  for v_out in
+    select o.at, o.recorded
+      from (select ev.occurred_at as at, ev.created_at as recorded, ev.id
+              from public.employees e
+              join public.attendance_events ev on ev.employee_id = e.id and ev.entity_id = e.entity_id
+             where e.user_id = app.user_id() and e.entity_id = p_entity and e.active
+               and ev.project_id = p_project and ev.type = 'site_out'
+            union all
+            select p_at, 'infinity'::timestamptz, null::uuid) o
+     order by o.recorded, o.id
+  loop
+    v_ends := null;
+    for i in 1 .. pg_catalog.cardinality(v_ids) loop
+      if v_times[i] <= v_out.at then
+        -- The last one at or before it, if still open.
+        v_ends := case when v_open[i] then i end;
+      elsif v_ends is null and v_open[i] and v_recorded[i] <= v_out.recorded then
+        v_ends := i;
+      end if;
+      exit when v_times[i] > v_out.at and v_ends is not null;
+    end loop;
+    if v_ends is not null then
+      v_open[v_ends] := false;
+    end if;
+  end loop;
+  if v_ends is null then
+    return;
+  end if;
   return query
-    with visits as materialized (
-      select ev.id, ev.type, ev.occurred_at, ev.created_at, ev.customer_site_id
-        from public.employees e
-        join public.attendance_events ev on ev.employee_id = e.id and ev.entity_id = e.entity_id
-       where e.user_id = app.user_id() and e.entity_id = p_entity and e.active
-         and ev.project_id = p_project
-    ), came as (
-      select v.* from visits v
-       where v.type = 'site_in'
-       order by (v.occurred_at <= p_at) desc, v.occurred_at desc, v.id desc
-       limit 1
-    )
-    select c.id, c.occurred_at, c.customer_site_id, s.lat, s.lng
-      from came c
-      left join public.customer_sites s on s.id = c.customer_site_id
-     where not exists (
-       select 1 from visits o
-        where o.type = 'site_out'
-          and case when o.occurred_at >= c.occurred_at
-                   then not exists (select 1 from visits n
-                                     where n.type = 'site_in' and n.occurred_at > c.occurred_at
-                                       and n.occurred_at <= o.occurred_at)
-                   else o.created_at >= c.created_at
-                        and not exists (select 1 from visits n
-                                         where n.type = 'site_in'
-                                           and n.occurred_at <= o.occurred_at) end);
+    select ev.id, ev.occurred_at, ev.customer_site_id, s.lat, s.lng
+      from public.attendance_events ev
+      left join public.customer_sites s on s.id = ev.customer_site_id
+     where ev.id = v_ids[v_ends];
 end
 $$;
 --> statement-breakpoint
