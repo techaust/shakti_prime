@@ -6,9 +6,10 @@
 // - a second claim of hers, which Accounts reject;
 // - a third, turned down through its command, whose second receipt of three the file checks refused;
 // - a claim of the team lead himself, which he cannot approve.
-// For desktop-light, which pays it: an approved claim of last month, the month made payable again
-// on every seed (a run of it, and its claims' payment, are taken back); and, for the downloads of
-// every project, a month paid before it. Every figure is a test value for these journeys alone.
+// For desktop-light, which pays them: an approved claim of last month and one left over from two
+// months before it, both months made payable again on every seed (a run of theirs, and its claims'
+// payment, are taken back); and, for the downloads of every project, the month between them, paid.
+// Every figure is a test value for these journeys alone.
 import { newId } from '@shakti/contracts';
 import { asMigrator, principalFor, tierId } from '@shakti/db/testing';
 import { executeCommand, rejectExpenseClaim } from '@shakti/domain';
@@ -250,42 +251,51 @@ export async function ensureExpenseApprovalJourneys(ids: {
       });
     }
 
-    // Last month, payable again: its run, if an earlier seed's journey paid it, is taken back.
+    // Last month and the one two before it, payable again: a run of theirs, if an earlier seed's
+    // journey paid it, is taken back.
     const last = before(today.slice(0, 7));
-    const lastEnd = lastDay(last);
-    const [run] = await m<{ id: string }[]>`
-      select id from expense_reimbursements where entity_id = ${COMPANY} and month_end = ${lastEnd}`;
-    if (run) {
+    const leftOver = before(before(last));
+    const runs = await m<{ id: string }[]>`
+      select id from expense_reimbursements
+       where entity_id = ${COMPANY} and month_end in (${lastDay(last)}, ${lastDay(leftOver)})`;
+    if (runs.length > 0) {
       // In one transaction, so a failure part way never leaves a trigger switched off.
       await m.begin(async (tx) => {
         await tx`alter table expense_claims disable trigger expense_claims_guard`;
-        await tx`update expense_claims set state = 'approved', reimbursed_at = null,
-                                            reimbursement_id = null
-                  where reimbursement_id = ${run.id}`;
-        await tx`alter table expense_claims enable trigger expense_claims_guard`;
         await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
-        await tx`delete from expense_reimbursements where id = ${run.id}`;
+        for (const run of runs) {
+          await tx`update expense_claims set state = 'approved', reimbursed_at = null,
+                                              reimbursement_id = null
+                    where reimbursement_id = ${run.id}`;
+          await tx`delete from expense_reimbursements where id = ${run.id}`;
+        }
         await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
+        await tx`alter table expense_claims enable trigger expense_claims_guard`;
       });
     }
-    await ensureClaim(m, {
-      employeeId: person,
-      userId: ids.teleCaller,
-      total: J.lastMonth.total,
-      state: 'approved',
-      at: `${last}-15T06:00:00Z`,
-      managerBy: ids.teamLead,
-      approvedBy: ids.executive,
-      lines: [
-        {
-          category: 'travel',
-          amount: J.lastMonth.total,
-          description: 'Train fare to the site',
-          projectId: null,
-          limit: null,
-        },
-      ],
-    });
+    for (const { month, total } of [
+      { month: last, total: J.lastMonth.total },
+      { month: leftOver, total: J.leftOver.total },
+    ]) {
+      await ensureClaim(m, {
+        employeeId: person,
+        userId: ids.teleCaller,
+        total,
+        state: 'approved',
+        at: `${month}-15T06:00:00Z`,
+        managerBy: ids.teamLead,
+        approvedBy: ids.executive,
+        lines: [
+          {
+            category: 'travel',
+            amount: total,
+            description: 'Train fare to the site',
+            projectId: null,
+            limit: null,
+          },
+        ],
+      });
+    }
 
     // The month before it, paid once, for every project's download.
     const paid = before(last);

@@ -309,6 +309,18 @@ test.describe('the copy of a claim with a receipt that cannot be used', () => {
 test.describe('the monthly payment', () => {
   test.use(signedInAs('accounts'));
 
+  /** Downloads the list of who is to be paid: its text, and the mark in its name. */
+  async function listToPay(page: Page) {
+    const button = page.getByRole('button', { name: 'Download the list', exact: true });
+    const download = page.waitForEvent('download');
+    await (await hydrated(button)).click();
+    const file = await download;
+    const name = /^expense-claims-to-pay-\d{4}-\d{2}-([a-p]{12})\.csv$/;
+    expect(file.suggestedFilename()).toMatch(name);
+    const mark = name.exec(file.suggestedFilename())?.[1] ?? '';
+    return { mark, text: await readFile(await file.path(), 'utf8') };
+  }
+
   test('Accounts pay last month and download a paid month’s file', async ({ page, context }) => {
     test.setTimeout(120_000);
     const last = before(thisMonth());
@@ -321,52 +333,59 @@ test.describe('the monthly payment', () => {
     await expectNoAxeViolations(page);
 
     if (projectName() === 'desktop-light') {
-      await expect(rowOf(dataGrid(page, 'Who is paid for the month'), J.claimant)).toContainText(
-        shownRupees(J.lastMonth.total),
-      );
+      // A claim left over from an earlier month is paid with this one.
+      const both = shownRupees((Number(J.lastMonth.total) + Number(J.leftOver.total)).toFixed(2));
+      const older = shownRupees(J.leftOver.total);
+      const mine = shownRupees(J.lastMonth.total);
+      const whom = dataGrid(page, 'Who is paid for the month');
+      await expect(rowOf(whom, older)).toContainText(J.claimant);
       // The list to pay from, before the month is marked paid.
-      const list = page.waitForEvent('download');
-      await (await hydrated(page.getByRole('button', { name: 'Download the list' }))).click();
-      const toPay = await list;
-      const mark = /^expense-claims-to-pay-\d{4}-\d{2}-([a-p]{12})\.csv$/.exec(
-        toPay.suggestedFilename(),
-      )?.[1];
-      expect(mark).toBeDefined();
-      expect(await readFile(await toPay.path(), 'utf8')).toContain(`,${J.lastMonth.total},`);
+      const first = await listToPay(page);
+      expect(first.text).toContain(`,${J.lastMonth.total},`);
+      expect(first.text).toContain(`,${J.leftOver.total},`);
 
-      const pay = page.getByRole('button', { name: /^Pay ₹/ });
-      const sum = ((await pay.textContent()) ?? '').replace('Pay ', '');
-      await pay.click();
+      await page.getByRole('button', { name: `Pay ${both}` }).click();
       const question = page.getByRole('alertdialog');
-      await expect(question).toContainText(`Mark ${sum} for ${monthName(last)} as paid?`);
+      await expect(question).toContainText(`Mark ${both} for ${monthName(last)} as paid?`);
       await expect(question).toContainText('This cannot be undone.');
       await expectNoAxeViolations(page);
 
-      // Somebody else pays it while the question stands open.
+      // Somebody else pays the earlier month while the question stands open.
+      const earlier = monthName(before(paid));
       const other = await context.newPage();
       await other.goto(page.url());
-      await (await hydrated(other.getByRole('button', { name: `Pay ${sum}` }))).click();
-      const theirs = other.getByRole('alertdialog');
-      await theirs.getByRole('button', { name: 'Mark as paid' }).click();
-      await expect(other.getByText(`${sum} for ${monthName(last)} marked as paid`)).toBeVisible();
-      await expect(other.getByText('This month is paid')).toBeVisible();
+      await (
+        await hydrated(other.getByLabel('Month', { exact: true }))
+      ).selectOption({ label: earlier });
+      await (await hydrated(other.getByRole('button', { name: `Pay ${older}` }))).click();
+      await other.getByRole('alertdialog').getByRole('button', { name: 'Mark as paid' }).click();
+      await expect(other.getByText(`${older} for ${earlier} marked as paid`)).toBeVisible();
       await other.close();
 
-      // So nothing is paid here, and the question says what was, and by whom.
+      // So nothing is paid here, and the question says what was.
       await question.getByRole('button', { name: 'Mark as paid' }).click();
-      await expect(question.getByRole('alert')).toContainText(sum);
-      await expect(question.getByRole('alert')).toContainText('Nothing was paid now.');
+      const said = question.getByRole('alert');
+      await expect(said).toContainText(`1 claim of ${older} was paid by `);
+      await expect(said).toContainText('Nothing was paid now.');
       await expect(question.getByRole('button', { name: 'Mark as paid' })).toHaveCount(0);
       await expectNoAxeViolations(page);
       await question.getByRole('button', { name: 'See it now' }).click();
       await expect(question).toHaveCount(0);
+      await expect(rowOf(whom, older)).toHaveCount(0);
+
+      // The list is another one now, and the sum that is left is paid as it is shown.
+      const second = await listToPay(page);
+      expect(second.mark).not.toBe(first.mark);
+      expect(second.text).not.toContain(`,${J.leftOver.total},`);
+      await page.getByRole('button', { name: `Pay ${mine}` }).click();
+      await question.getByRole('button', { name: 'Mark as paid' }).click();
+      await expect(page.getByText(`${mine} for ${monthName(last)} marked as paid`)).toBeVisible();
       await expect(page.getByText('This month is paid')).toBeVisible();
-      await expect(page.getByText(sum).first()).toBeVisible();
       // The paid month's file holds the same mark as the list it was paid from.
       const paidFile = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Download the list', exact: true }).click();
       expect((await paidFile).suggestedFilename()).toBe(
-        `expense-payments-${last}-${mark ?? ''}.csv`,
+        `expense-payments-${last}-${second.mark}.csv`,
       );
     }
 
@@ -382,7 +401,7 @@ test.describe('the monthly payment', () => {
     // The messages go first: how many still stand depends on how fast the journey went.
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'expense-payments', {
-      // The months move with the clock, and the desktop journey pays one more.
+      // The months move with the clock, and the desktop journey pays two more.
       mask: [
         page.getByText(/\b20\d\d\b/),
         page.getByLabel('Month', { exact: true }),
