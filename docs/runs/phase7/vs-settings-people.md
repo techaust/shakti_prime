@@ -539,3 +539,74 @@ The lead's note asked for this and the slice holds none of it: the note and the 
 **Left out of part 2:** the invitation's mail and link; what happens to leads, approvals and visits of a person moved between companies (only the role rows and the audit were looked at); the field app and Realtime by a real call (neither is set up here); links to files already handed out; a call or voice session in progress; the screens' own marks for these pages. No score is given, since the pages are not this slice's.
 
 **The database 54331 is not clean:** it holds this review's rows, and two of the journeys' people were suspended and moved, so the seed for the journeys now stops. The prep needs it made new.
+
+### Check of the fixes, 24-12-2026, seat 7 (lane 971), Opus 5.6 at high
+
+**Verdict: it may go to the prep, once N1 is mended or its loss is said to HR.** Of the fourteen, twelve are settled and two in part (8 and 9, in what the fix round itself left). Nothing High. N2 is one line and best mended with it.
+
+**How it was checked:** the code at `c3381e3f4` on a new database, 54332, and the built app on 3032. First `settings-hr.spec.ts` in three projects, pictures not compared: 36 passed, none on a second try. Then 12 views as HR Admin at 1280, 400 and 320 px, light and dark, with axe on each: no violation, no sideways scroll. Then two browsers (HR Admin and Executive) pressing at the same moment, and two HR Admins by the commands with 0 to 2 ms between them, each order in turn. The diff from `39c2ec963` was read whole, its unit and Postgres tests with it.
+
+#### The fourteen
+| # | Now | How it is known |
+|---|---|---|
+| 1 | Settled | Tried. *Use again* beside another's save, 6 rounds in browsers: the other's hour stood each time. *Take out of use* beside a save, 6 rounds: five refused in the question, and a second press took out the row with the new hour; once the form was the one refused. By the commands an old row is refused for all three settings |
+| 2 | Settled | Tried: the journey, three projects |
+| 3 | Settled as found: no *Stop* while one is coming, and two who press *Do not stop* at once make one version. What it brought is N1 | Tried |
+| 4 | Settled | Read: a test holds each rule. Not broken again on purpose |
+| 5 | Settled | Read |
+| 6 | Settled | Tried for shifts (the journey); read for the other two |
+| 7 | Settled | Tried with no signal (the journey). That the question's code never comes is held by its unit test only |
+| 8 | In part: nothing of Holidays passes the side at 400 or 320 px, but at 320 the calendar's numbers lie over each other and a date still breaks at its hyphens. Two other pages do pass the side: N3 | Tried, seen |
+| 9 | Settled for the four commands: 144 rounds on a shift, a kind of leave and an office (form against form, form against *Take out of use*) and 24 of two rules published: one saved, one refused, every time, the row as the winner sent it, two rows in the audit. In 6 and 4 rounds in browsers the same. Open: N4 | Tried |
+| 10 | Settled, but see N2 for a rule | Read |
+| 11 | Settled | Tried for the percentage (the journey); read for rupees |
+| 12 | Settled | Tried with the calendar stepped a year away (the journey); a date typed decades off is read only |
+| 13 | Settled | Tried: the journey for a shift; the other three lists by hand, also after a reload of the form: the history stands where it stood, the focus on the main button |
+| 14 | Settled | Tried: a refused rule then says "It takes the place of the rule from December 2026" |
+
+#### What the fixes brought, or left
+| # | Severity | Where | What goes wrong, for whom | How confirmed | Smallest fix |
+|---|---|---|---|---|---|
+| N1 | Medium | `incentive-rules-screen.tsx`, `stopToComeOf()` and `doNotStop()` | *Do not stop* does not put back what there was. ₹300 is in force and ₹450 is coming in February. HR stops the rule from February by mistake and takes it back at once: the page says "The stop is taken back, and the rule goes on.", and from February ₹300 is paid. The ₹450 stands folded under *Earlier versions* as *Replaced before it began*. The same with a stop from January. The fix report names the second case only | Run in the browser, both | Publish again the newest rule before the stop that starts in or before its month (it stands in `neverBegan`), which mends the first case. For one that would begin later, say by name that it must be published again |
+| N2 | Low | `commands/hr/incentives-rules.ts:26` (`RULE_REASONS`) | Two who publish in the very same moment meet the unique version and not the new check: 23 of 24 rounds, and one of four in browsers. The one refused reads "Someone else changed this at the same moment. Refresh the page and try again." The page has read the rules again by itself, and a refresh drops the whole form | Run | For publishing, map `incentive_rules_version_unique` to `incentive_rule_changed_meanwhile`: one line |
+| N3 | Low | `shift-form.tsx` (days off), `incentive-rules-screen.tsx` (a measure's two buttons) | At 320 px and twice the text the shift form runs 31 px past the side, its boxes for the days over the names beside them, and the list of rules 20 px. At 400 px both hold | Run, seen | One column for the days there; `flex-wrap` on the two buttons, as `RowActions` has |
+| N4 | Low, known | `hr.holiday.set`, `hr.incentive.rule.archive` | The rest of 9. Two holidays on one day: mostly the second is refused, but in 2 of 24 rounds, and one of four in browsers, both read "Holiday saved." and one name is gone. An old *Rename* brings a removed holiday back. *Stop* confirmed over a rule published since stops that rule, and its question still tells of the old ones | Run | A follow-up for the two commands: what the form read, as the four have it |
+| N5 | Low | `hr_setting_changed_meanwhile` in the question of *Take out of use* | "Go back to the list to see their change, then make yours again" is a form's sentence. In the question the row is already read again, and the same button works at the second press | Seen | A sentence of its own for the question and for *Use again* |
+
+Sound in the diff: the check stands on the locked row, after the company's; a save that names no time, or a new row that names one, is refused; the time is left out of a person's page and stands in the guarded lists; a lost answer sent again keeps its key, and *Use again* after one says the row is in use. No permission, policy, event or migration changed.
+
+#### Scores
+| Page | Builder, after the fixes | Mine | What keeps it from 10 |
+|---|---|---|---|
+| Shifts | 9 | 9 | Lunch and late minutes give each row a second line at 1280 and three on a phone, where three shifts take more than a screen; N3; "Open the staff list" is 19 px high on a phone |
+| Kinds of leave | 9 | 9 | "Unused days do not carry over" in nearly every row; long cards on a phone; the same link |
+| Holidays | 8.5 | 8.5 | A card for each day on a phone; the calendar at twice the text; N4 |
+| Offices | 9 | 9 | The numbers come from another app |
+| Incentive rules | 9 | 8.5 | N1; stopped roles take as much room as those that pay; no way to jump to a role |
+| New rule | 9 | 9 | Each level repeats its two labels; N2 |
+
+With N1 mended, Incentive rules is a 9. Of the checklist's points, 7 (Lighthouse) and the pictures of 8 wait for CI and the prep; 1 to 6 pass at the usual text size.
+
+#### What the other branches change (trial merges by `git merge-tree`, nothing kept; read, not seen)
+**`origin/main` (63a819c69, with #487 and #488).** The frame does not change: `components/shell` and `packages/ui` are the same after the merge, since this branch stood on the menu's `df57628ea`. `components/screens/use-command.ts` gains four lines. In conflict:
+- **The three leave migrations.** `main` has the same three files, word for word, as 0466 to 0468, and a fourth, 0469. This branch has them as 0461 to 0463, where `main` has others. Drop this branch's three with their snapshots and journal lines, and take `main`'s. A database made from this branch cannot be carried over and must be made new.
+- **`en.json`:** eighteen places, all by order. Merged key by key from `df57628ea` no key is changed on both sides, so merge it so and not by lines. `copy-lint.config.json`: join the two lists of button keys.
+- **By hand or made again:** `phase5.md`, `docs/data/` (generate it), `reconciliation.spec.ts` and `stock-valuation.spec.ts` (vs-money's, not this slice's), and 23 pictures, among them `hr-leave-types` and one `attendance-office-dialog`, which this branch removes: they stay removed.
+
+**`origin/feat/vs-kit-rows` (622d10ec4, which holds that `main`).** The same conflicts, and `e2e/support/snap.ts`: take theirs, which measures the button's column better than this branch's own mend. `hr-shifts` and `hr-leave-types` stay removed here too. No call of this slice breaks by type as read; what looks different:
+
+| Part | On these screens |
+|---|---|
+| `PlainTable` (by `setting-table.tsx`) | On a phone the four lists turn from cards into rows with lines, which answers most of what is said of phones above. Without a word from the page: an office's "150 metres" goes to the right, which is right; a **holiday's date** goes to the right with "Day" under it, because that column is `numeric`; shifts and kinds of leave have no number, so hours, days off and people flow in one line. To choose: on Shifts `phonePlace: 'end'` for People and `'own'` for Hours; on Kinds of leave `'end'` for Salary sheet, both with `phoneLabel: null` |
+| `keepDates()` | It holds dates in plain words only. `DayOff` in `holidays-screen.tsx` is a component, so its date still breaks: give the column `dayWithName()` itself and drop `DayOff`, or call `keepDates()` in it. The question of *Remove* breaks its date at 320 px today and is not reached by the kit either |
+| `NumberStepper` | "metres" moves into the box of *Counts within* and is read out with its name. `UnitInput` would serve lunch and late minutes, percent and rupees |
+| `FormPage`, `Page` | The gap under a form's title goes, and on a phone the way back stands nearer the title: every form and page |
+| `RadioField` | The chips and lists look as before; `look="switch"` is there for *Office* or *Hub* |
+
+**Pictures to make,** once, after both are in: the seven of `settings-hr.spec.ts` in three projects, 21, none of which exists yet. The phone's `settings-shifts-row` and `settings-leave-kind-row` and all three of `settings-office-form` would change with vs-kit-rows, and so would the forms, so none is worth making before it. The 15 files of the five old pictures stay removed.
+
+**`feat/vs-people` too, which was not asked:** it has moved since it was taken in, and it mends the same row of `month-calendar.tsx` for twice the text, in another way. That is one conflict: take vs-people's, and run the journey of finding 2 again.
+
+**Not checked:** the whole suites, lint, typecheck and the page limits (the builder's runs stand); vs-kit-rows' look on these screens, which would need a build of the merge; Lighthouse; a real screen reader, Safari, a real phone; the pages as an Executive by eye; one company only, but for the journey that chooses one.
+
+**The database 54332 is not clean:** it holds this check's rows, some hundred shifts and kinds of leave of company 2 among them. The prep needs it made new.
