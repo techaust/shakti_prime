@@ -39,6 +39,7 @@ const loadCommands = () => import('./voice-commands');
 const loadDrafts = () => import('./talk-drafts');
 const loadEnded = () => import('./talk-ended');
 const LiveTalk = dynamic(() => loadTalk().then((m) => m.LiveTalk));
+const TalkNotices = dynamic(() => loadTalk().then((m) => m.TalkNotices));
 const VoiceCommands = dynamic(() => loadCommands().then((m) => m.VoiceCommands));
 const TalkDrafts = dynamic(() => loadDrafts().then((m) => m.TalkDrafts));
 const TalkEnded = dynamic(() => loadEnded().then((m) => m.TalkEnded));
@@ -418,6 +419,7 @@ export function VoiceScreen({
               : {})}
           />
         )}
+        {live === undefined ? null : <TalkNotices live={live} />}
         {commands.length === 0 ? null : (
           <VoiceCommands commands={commands} onChange={setCommands} />
         )}

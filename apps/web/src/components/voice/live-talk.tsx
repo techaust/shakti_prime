@@ -44,33 +44,11 @@ const TEXT_MAX = 2000;
 const FOLLOWED = 400;
 
 /**
- * A talk under way: what is wrong, what was said, and at the foot the box to type in, which works
- * at any moment, the button to hold on a weak line, and the way to end it. What Shakti is doing
- * stands in the page's title (`VoiceScreen`).
+ * What is wrong in a talk under way, first under its title: the rules and the actions that wait
+ * stand under it, so a fault is seen however many there are.
  */
-export function LiveTalk({
-  live,
-  reader,
-  onHold,
-  onEnd,
-}: {
-  live: Live;
-  reader: SourceReader;
-  onHold: (held: boolean) => void;
-  onEnd: () => void;
-}) {
+export function TalkNotices({ live }: { live: Live }) {
   const t = useTranslations('voice.live');
-  const newest = useRef<HTMLDivElement>(null);
-  const count = live.lines.length;
-
-  // The newest line stays in sight, unless the person has gone up to read an earlier one.
-  useEffect(() => {
-    const end = newest.current;
-    if (count === 0 || end === null) return;
-    if (end.getBoundingClientRect().top - window.innerHeight < FOLLOWED)
-      end.scrollIntoView({ block: 'nearest' });
-  }, [count]);
-
   const byButton = t('holdOrType');
   const said = live.faults.some((fault) => fault === 'speech' || fault === 'network');
   return (
@@ -112,6 +90,40 @@ export function LiveTalk({
           }
         />
       ) : null}
+    </>
+  );
+}
+
+/**
+ * A talk under way: what was said, and at the foot the box to type in, which works
+ * at any moment, the button to hold on a weak line, and the way to end it. What Shakti is doing
+ * stands in the page's title (`VoiceScreen`).
+ */
+export function LiveTalk({
+  live,
+  reader,
+  onHold,
+  onEnd,
+}: {
+  live: Live;
+  reader: SourceReader;
+  onHold: (held: boolean) => void;
+  onEnd: () => void;
+}) {
+  const t = useTranslations('voice.live');
+  const newest = useRef<HTMLDivElement>(null);
+  const count = live.lines.length;
+
+  // The newest line stays in sight, unless the person has gone up to read an earlier one.
+  useEffect(() => {
+    const end = newest.current;
+    if (count === 0 || end === null) return;
+    if (end.getBoundingClientRect().top - window.innerHeight < FOLLOWED)
+      end.scrollIntoView({ block: 'nearest' });
+  }, [count]);
+
+  return (
+    <>
       <section aria-label={t('captions')} className="max-w-form flex min-w-0 flex-col">
         {count === 0 ? (
           <p className="text-text-muted">{t('noCaptions')}</p>
