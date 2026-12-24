@@ -59,7 +59,15 @@ test.describe('as an Executive', () => {
       expect(await line.getByRole('button').or(line.getByRole('link')).count()).toBeLessThan(2);
     }
     await expectNoAxeViolations(page);
-    // Which systems another journey has just sent something to is not this picture's.
+    // Leads that another journey has waiting for their form for a moment are not this picture's.
+    await expect(async () => {
+      await page.reload();
+      await expect(held).toBeVisible({ timeout: 3_000 });
+      await expect(todo(page).filter({ hasText: 'for a form nobody connected' })).toHaveCount(0, {
+        timeout: 100,
+      });
+    }).toPass();
+    // Nor is which systems it names: another journey may have just sent one something.
     await snap(page, 'everything-working', { mask: [answer] });
   });
 

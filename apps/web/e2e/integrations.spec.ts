@@ -61,6 +61,13 @@ test.describe('as an Executive', () => {
     await expect(page.getByRole('status').filter({ hasText: /^Arrived in / })).toBeVisible();
 
     await expectNoAxeViolations(page);
+    // Leads that another journey has waiting for their form for a moment are not this picture's.
+    const failed = dataGrid(page, FAILED_MESSAGES);
+    await expect(async () => {
+      await page.reload();
+      await expect(failed).toBeVisible({ timeout: 3_000 });
+      await expect(failed.getByText('Google lead forms')).toHaveCount(0, { timeout: 100 });
+    }).toPass();
     await snap(page, 'integration-health');
   });
 
@@ -85,7 +92,12 @@ test.describe('messages from other systems, as an Executive', () => {
   test('Process again handles a failed message once more', async ({ page }) => {
     await page.goto(DETAILS);
     const failed = dataGrid(page, FAILED_MESSAGES);
-    const again = failed.getByRole('button', { name: 'Process again' });
+    // The seed's own failed message: another journey's leads may wait for their form meanwhile.
+    const again = failed
+      .getByRole('row')
+      .or(failed.getByRole('listitem'))
+      .filter({ hasText: 'Facebook and Instagram lead forms' })
+      .getByRole('button', { name: 'Process again' });
     const note = page
       .getByRole('note')
       .filter({ hasText: /^Some of these messages are not filed under the company/ });

@@ -150,18 +150,24 @@ test.describe('lead sources as an Executive', () => {
     const run = String(Date.now()).slice(-9);
     const formId = Number(`7${run}`);
     const lead = `Hemraj ${runLetters(run.slice(-6))}`;
-    for (const name of [lead, `${lead} Meena`]) {
-      expect(await googleLead(request, formId, name)).toBe(200);
-    }
     // The answer says that they wait, and leads to where the form is connected.
     const waiting = page
       .getByRole('list', { name: 'What to do' })
       .getByRole('listitem')
-      .filter({ hasText: /leads wait for a form nobody connected/ });
-    await expect(async () => {
+      .filter({ hasText: /leads? waits? for a form nobody connected/ })
+      .filter({ hasText: 'Google forms' });
+    /** How many leads of Google's forms wait there; other journeys' runs may have left some. */
+    const howMany = async (): Promise<number> => {
       await page.goto('/admin/integrations');
-      await expect(waiting).toHaveCount(1, { timeout: 3_000 });
-    }).toPass();
+      await expect(page.getByRole('heading', { name: 'All connections' })).toBeVisible();
+      if ((await waiting.count()) === 0) return 0;
+      return Number(/(\d+) leads? wait/.exec(await waiting.innerText())?.[1]);
+    };
+    const before = await howMany();
+    for (const name of [lead, `${lead} Meena`]) {
+      expect(await googleLead(request, formId, name)).toBe(200);
+    }
+    await expect.poll(howMany).toBe(before + 2);
     await expect(page.getByRole('status').filter({ hasText: /^No\. / })).toContainText('Google');
     await waiting.getByRole('link', { name: 'Connect it' }).click();
     await expect(page.getByRole('heading', { name: 'Lead sources', level: 1 })).toBeVisible();
@@ -195,9 +201,7 @@ test.describe('lead sources as an Executive', () => {
       await search.fill(lead);
       await search.press('Enter');
       await expect(page.getByRole('link', { name: `${lead} Meena` }).first()).toBeVisible();
-      await page.goto('/admin/integrations');
-      await expect(page.getByRole('heading', { name: 'All connections' })).toBeVisible();
-      await expect(waiting).toHaveCount(0);
+      expect(await howMany()).toBe(before);
     } finally {
       await openLeadSources(page);
       await page.getByRole('button', { name: `Disconnect ${form}` }).click();
