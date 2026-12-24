@@ -15,6 +15,7 @@ import { Page } from '../shell/page';
 import { DraftBand, draftsWaiting } from './draft-band';
 import { PricesMore } from './new-list';
 import { PricedItems } from './priced-items';
+import { OwnLists } from './own-lists';
 import { PricedKits } from './priced-kits';
 import { PricesTabs } from './prices-tabs';
 
@@ -106,16 +107,7 @@ export async function PricedListPage({
           { param: 'stopped', label: t('filters.stopped') },
         ]}
       />
-      {own.length === 0 ? null : (
-        <p className="text-text-muted">
-          {t('ownLists', {
-            count: own.length,
-            companies: new Intl.ListFormat('en-IN').format(
-              own.map((id) => companies[id] ?? String(id)),
-            ),
-          })}
-        </p>
-      )}
+      <OwnLists entityIds={own} companies={companies} />
       {!page.answer.ok ? (
         <ListFailed
           title={words(`failed.${kind}`)}

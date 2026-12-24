@@ -2684,7 +2684,7 @@
     "price": "Price",
     "changes": {
       "title": "Price changes",
-      "empty": "No price has been set yet.",
+      "empty": "No price change is recorded yet.",
       "first": "{list}: first price {to}",
       "by": "By {name}",
       "reason": "Reason: {reason}",
@@ -6483,7 +6483,7 @@
       "kit": "Kit"
     },
     "status": {
-      "active": "Sold",
+      "active": "Still sold",
       "archived": "No longer sold"
     },
     "categories": {

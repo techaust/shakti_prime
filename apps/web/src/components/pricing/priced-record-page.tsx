@@ -26,6 +26,7 @@ import { ItemMore, KitMore } from '../catalogue/record-more';
 import { ListFailed } from '../sales-lists/list-failed';
 import { Page } from '../shell/page';
 import { FreeToSell } from './free-to-sell';
+import { OwnLists } from './own-lists';
 import { PriceChanges } from './price-changes';
 import { PriceOnLists } from './price-on-lists';
 import { SetPriceButton } from './set-price';
@@ -143,7 +144,10 @@ export async function PricedRecordPage({ kind, id }: { kind: CatalogueKind; id: 
         ) : null}
         <Section title={t('price')}>
           {prices.ok ? (
-            <PriceOnLists prices={prices.data} companies={companies} />
+            <div className="flex flex-col gap-3">
+              <OwnLists entityIds={prices.data.ownListEntityIds} companies={companies} />
+              <PriceOnLists prices={prices.data} companies={companies} />
+            </div>
           ) : (
             <ListFailed
               title={t('failed.prices')}

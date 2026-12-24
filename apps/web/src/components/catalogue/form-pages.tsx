@@ -29,17 +29,29 @@ async function NotNow({
   base,
   kind,
   write,
+  record,
 }: {
   base: ItemsBase;
   kind: CatalogueKind;
   write: CatalogueWrite;
+  /** What would be edited; left out where one would be added. */
+  record?: { id: string; name: string };
 }) {
   const t = await getTranslations('catalogue');
+  const form = kind === 'items' ? 'itemForm' : 'kitForm';
   return (
     <Page
-      title={t(kind === 'items' ? 'itemForm.createTitle' : 'kitForm.createTitle')}
+      title={
+        record === undefined
+          ? t(`${form}.createTitle`)
+          : t(`${form}.editTitle`, { name: record.name })
+      }
       width="form"
-      back={{ href: kindHref(base, kind), label: t(`views.${kind}`) }}
+      back={
+        record === undefined
+          ? { href: kindHref(base, kind), label: t(`views.${kind}`) }
+          : { href: recordHref(base, kind, record.id), label: record.name }
+      }
     >
       <GroupNote write={write} />
     </Page>
@@ -65,7 +77,6 @@ export async function EditRecordPage({
 }) {
   if (!isId(id)) notFound();
   const write = await writeOn(base, `/${kind}/${id}/edit`);
-  if (write !== 'now') return <NotNow base={base} kind={kind} write={write} />;
   const answer = kind === 'items' ? await getItem({ itemId: id }) : await getKit({ kitId: id });
   if (!answer.ok) {
     if (/_missing$|^not_found$/.test(answer.error)) notFound();
@@ -86,6 +97,7 @@ export async function EditRecordPage({
   }
   const record = answer.data;
   if (!record.isActive) notFound();
+  if (write !== 'now') return <NotNow base={base} kind={kind} write={write} record={record} />;
   return 'components' in record ? (
     <KitForm base={base} kit={record} />
   ) : (
