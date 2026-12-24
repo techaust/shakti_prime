@@ -292,6 +292,10 @@ I looked through the tests this slice added for the same shape, a short number s
 
 **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 
+### 24-12-2026, the lead: the fixes are accepted for their check
+
+A round that ran each new test on the old code first. "For the lead", 1 to 4, go to `fix/fu-field-server`, which stands on this branch. The review begins now with another seat, since the first reviewer has two pieces under way.
+
 ## Review
 
 ### 24-12-2026, seat 10 (lane 851): the review of part two
