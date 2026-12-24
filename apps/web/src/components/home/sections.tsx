@@ -193,13 +193,15 @@ async function StayLine({ row }: { row: TeamProgressDto['leaderboard'][number] }
  * line where the screen has it.
  */
 async function Person({ row }: { row: TeamProgressDto['leaderboard'][number] }) {
-  const t = await getTranslations('home.lead.noTarget');
+  const t = await getTranslations('home.lead');
   return (
     <span className="flex flex-col items-start lg:min-w-58">
       <span className="flex flex-wrap gap-x-2">
         <span className="min-w-0 break-words">{row.callerName}</span>
         {row.whyNoTarget === null ? null : (
-          <span className="text-text-muted text-sm font-normal">{t(row.whyNoTarget)}</span>
+          <span className="text-text-muted text-sm font-normal">
+            {t(`noTarget.${row.whyNoTarget}`)}
+          </span>
         )}
       </span>
       <StayLine row={row} />
