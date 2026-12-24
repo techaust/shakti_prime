@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026 |
-| State | the fixes of both reviews are done |
-| Next step | the same reviewer looks again; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
+| State | the fixes of both reviews are checked: not yet, three medium findings |
+| Next step | findings A, B and C of the check are mended; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -658,4 +658,82 @@ Saving a score all companies share took 3.1 s when it reached all 26,009 leads, 
 
 ## 24-12-2026, the check of the fixes, seat 3 (lane 1043)
 
-In progress; the verdict comes here. Judged: `73aa7d1b2`. Done so far, on this slot's Postgres and in the browser on the production build: all eight saves by two people in both orders and 25 times at once, the website's key, the last day of a commission rule. Three findings so far: a partner's code of twelve digits can no longer be changed, a website whose form names its line still shows no last lead, and the words under a commission rule's last day are untrue where a default rule counts.
+Opus 5.6 at high. Judged: `73aa7d1b2`. Nothing but this section and the two lines at the top was changed. "Tried" means run here on this slot's Postgres through the real commands or the website's route, or in the browser on the production build. "Read" means the code only.
+
+**Verdict: not yet. Nothing critical or high is left, but three medium findings are (A, B, C), and the lead asks for medium and more before the merge.** Each is a small fix: A is one line, B is words, C is one more write. The rule of the round holds: no save of one person undid another's in any of the eight settings, and the website's key was found nowhere after it was shown.
+
+### The fourteen and the six
+
+| # | State | How |
+|---|---|---|
+| 1 | mended | Tried, commands: a paper's rule by two people in both orders and 25 times at once. A move beside a changed rule: read, with its test |
+| 2 | mended | Tried, browser, computer and phone: "178 open leads in New and Contacted leave the callers' queue. New leads no longer come into the callers' queue.", at the row and in the question |
+| 3 | mended on the page, not after it | Tried: answer dropped, the key named "never copied" with Turn off, a new key made on the next visit. After a reload the lost key reads "not used yet" (F) |
+| 4 | mended | Tried: link, menu, Back and closing the tab all ask, Escape stays, Save keeps the page, and with two keys the second still holds it |
+| 5 | mended | Tried as a tele-caller, computer and phone: a result that was gone saved no call, the new list came by itself, the next press saved one |
+| 6, 7, 8, 9, 10 | mended | Read; 7 has a test of its own |
+| 11 | mended | Seen: "Site survey" on Papers and on Project steps. "Material dispatched": read |
+| 12 | mended | Seen at 400 px with double text: one column, the name whole |
+| 13 | mended | Tried: 25 of 25, one saved and one told |
+| 14 | mended | Tried, see below |
+| second 1 | mended, but for A | Tried, both settings |
+| second 2 | mended | Read, with its test |
+| second 3 | the day is right, a sentence is not (B) | Tried through a confirmed order |
+| second 4 | **partly** (C) | Tried through the website's route |
+| second 5, 6 | mended | Seen on the website's page |
+| second 7 to 10 | open, as the builder says | Read: the sentences stand unchanged |
+
+### Two people on each form
+Tried for call results, score, steps, checklists, papers, sources, partners' codes and the pipeline.
+
+- **One opening, both orders:** the second was refused each time with the first one's name and what changed. The setting stood as the first left it and no event was written. The one audit row says *failed*, never *denied*. A save after a new read went in.
+- **At the same moment, 25 rounds each:** 200 rounds, 200 saved, 200 told, each with the right name.
+- **On the page** (all but the pipeline): the sentence says who and what, and what was typed stays. After a reload the save went in.
+
+### Findings
+
+| | Severity | Where | What is wrong, and the case | Fix |
+|---|---|---|---|---|
+| A | Medium, tried; new in this round | `commands/crm/referrals.ts`, `unmaskedFields` of `crm.referral_partner.set` | **A partner's code of twelve digits can no longer be changed or stopped.** `code` is named in `unmaskedFields`, `opened.code` is not, so a code that passes the Aadhaar check digit is masked before it is compared. The only person who had touched it was told of a change "by you", each time. Of codes of twelve digits that start with 2 to 9, about one in ten passes, 91 and a mobile number among them. | Add `'opened.code'` to `unmaskedFields`, with a test. |
+| B | Medium, tried; new sentence, money | `en.json` `pipelineSettings.ruleUntilHelper`, `help/settings-referrals.md` | **"After it nothing is earned until another rule starts" is untrue for a partner's own rule.** The day after its last day the default rule counts, where there is one: `app.order_commission_rule()` gave the default's id at 00:00 of the next day. Whoever ends a partner's rule to stop the commission goes on paying. | "After it the default rule counts, if there is one. Otherwise nothing is earned until another rule starts." The same in the help. |
+| C | Medium, tried; the rest of second 4 | `apps/web/src/ingest/routes.ts` (the input's `sourceId` or `pipelineKey`), `commands/crm/ingest-lead.ts` | **A website whose form names its line of business still says "No lead yet".** The route then sends the line and not the website, so its last lead is not written: 200, lead made, key used, last lead empty. The same enquiry without a line wrote it. | Give the command the key's website as well as the line, and note the last lead by it. A test with `segment`. |
+| D | Low, tried | `components/settings-work/use-setting-form.tsx` (`saved`) | **Back after Save shows the form as it was before the save.** The next save is refused with "You changed …" (results, score, steps, checklist, source). On a paper's form the box showed the old rule. Nothing is lost. | Drop the browser's kept copy when a save lands (`router.refresh()` is the first thing to try), with a journey that goes Back. |
+| E | Low, tried; older than this round | `components/documents/paper-more.tsx` (`pending`) | **A second move is dropped without a word** while the list is still being read again: with reads of 1 s and 0.7 s between presses, two moves up gave one. | Disable the two moves meanwhile, or say "has its new place" once the list has come. |
+| F | Low, tried | `components/lead-sources/website-keys.tsx` | After a lost answer the page's badge still says "Website key off" beside a key that is on, and after a reload that key reads "not used yet", where the ruling asks for "never copied". The builder names the second as decided. | Read the page again with the list; the second is the lead's to accept. |
+| G | Low, seen; the frame's | the form's foot on a phone | At 400 px with double text "Cancel" runs past its box on a source's form, which has three buttons. | For the frame, not this slice. |
+
+By reading, none of A to D and F stands on `main`: the refusals, the sentence of B and these forms are not there. A website never noting its last lead is older, and is on `main` for every enquiry.
+
+### The website's key
+Searched after two keys were made and shown: the page after Back and after a reload, the browser's storage, what the browser sent, the server's log, and the tables of the audit trail, events, stored answers and keys. None held a key. Turned off while shown, it left the page, and leaving asked nothing.
+
+### Money
+- 23:59:59 on the last day counts and 00:00 IST on the next does not (the builder's own case, run here). The amount already recorded, 1,430.09, did not move when a default rule was added.
+- Two rules in a row: read, with their test. The table's constraint refuses a shared day.
+
+### Where it meets `main`
+`as-read.ts` (#491) compares the facts of one record; `changed-meanwhile.ts` compares lists and names what was added, removed or moved. The same purpose, two shapes of refusal. They meet in `actions/result.ts` and `use-command.ts`, where each adds a field, and in `AGENTS.md` §5, where each adds its recipe. No conflict was tried out.
+
+### Scores against the 10/10 checklist
+
+| Screen | Computer | Phone | What is lacking |
+|---|---|---|---|
+| A pipeline's form | 9 | 8.5 | the row of Qualified is long |
+| Call results and lead score, the forms | 9 | 8.5 | D |
+| Referral partners | 8.5 | not scored | A |
+| A source and its keys | 8.5 | 8 | C, F, G |
+| Project steps and checklists, the forms | 9 | 8.5 | D |
+| Papers to collect; a paper's form | 8.5 | 8.5, the list alone | D, E |
+| Commission rules | 8, by its words | not scored | B |
+
+The other list pages I did not open to judge: their scores stand as the builder gave them.
+
+### Not checked
+- The full security suite, the slice's own journeys, lint, unit tests, `js-budget`, axe, a screen reader, dark mode and the Linux pictures. The build passed.
+- Roles and other companies were not tried again: this round changed no permission (read).
+- A form left open over a new build; an Executive of one company alone.
+- The pipeline's refusal on its page, and a paper's and a partner's refusal on a phone, where my script set a value that was already so.
+- Converting's screen when a result is refused: read only; Calling was tried.
+- Lane 1049's work on this branch, which started during this check.
+
+**This slot's database is used up:** it holds my leads, sources, keys and rules.
