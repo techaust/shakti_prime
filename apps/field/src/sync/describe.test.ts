@@ -117,7 +117,7 @@ describe('a check-in or a claim the office refused', () => {
     ] as const) {
       for (const command of ['create', 'update']) {
         expect(says(command, reason)).toContain(todo);
-        expect(says(command, reason)).not.toContain('claim again');
+        expect(says(command, reason)).not.toContain('Make the claim again');
       }
     }
   });

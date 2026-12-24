@@ -98,8 +98,8 @@ async function remove(): Promise<void> {
 }
 
 await prepareDatabase();
-await seed();
 try {
+  await seed();
   const page = (after: string) => (tx: MigratorTx) => tx`
     explain (analyze, buffers, costs off)
     select f.id, f.created_at from files f
