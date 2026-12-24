@@ -322,6 +322,7 @@ function Milestones({
         {
           id: 'state',
           header: t('tab.columns.status'),
+          phoneLabel: null,
           cell: (m) => (
             <span className="flex flex-col items-start gap-1">
               <StatusBadge tone={MILESTONE_STATE_TONE[m.state]}>
@@ -354,6 +355,7 @@ function Milestones({
           header: t('tab.columns.amount'),
           numeric: true,
           align: 'end',
+          phonePlace: 'end',
           cell: (m) => formatRupees(m.amount),
         },
         {
@@ -361,6 +363,7 @@ function Milestones({
           header: t('tab.columns.paid'),
           numeric: true,
           align: 'end',
+          phonePlace: 'line',
           cell: (m) => formatRupees(m.paidAmount),
         },
       ]}
