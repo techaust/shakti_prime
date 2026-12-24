@@ -72,17 +72,10 @@ export function endField(fields: readonly CardField[]): CardField | undefined {
 /** A name and its value in the line under the row's own name; under each other where they do not fit. */
 function Value({ field }: { field: CardField }) {
   return (
-    <div
-      className={join(
-        // In the line as a word is, so that the values flow beside the figure's name.
-        'phone-value mr-3 inline-flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 align-baseline has-[dd:empty]:hidden',
-        field.place === 'own' && 'w-full',
-      )}
-    >
+    <div className={join('phone-value', field.place === 'own' && 'w-full')}>
       <dt className={field.labelHidden === true ? 'sr-only' : 'text-text-muted'}>{field.label}</dt>
       <dd
         className={join(
-          'max-w-full min-w-0 break-words',
           field.numeric === true && 'tabular-nums',
           field.labelHidden === true && 'text-text-muted',
         )}
@@ -97,9 +90,9 @@ function Value({ field }: { field: CardField }) {
  * A table's row on a phone, as drawn (docs/08-design-system.md §6): the name, a line under it, the
  * figure or the state at the right, and the row's button at its right, or under it at full width
  * where there is a figure or the button does not fit. With large text what does not fit beside
- * something stands under it. What it does to the links, the boxes and the buttons the caller puts
- * in it stands in `styles.css` (`phone-name`, `phone-value`, `phone-actions`), so that no page
- * downloads it with its script.
+ * something stands under it. How its parts look, and what they do to the links, the boxes and the
+ * buttons the caller puts in them, stands in `styles.css` (`phone-row`), so that no page downloads
+ * it with its script.
  */
 export function PhoneRow({
   title,
@@ -121,7 +114,7 @@ export function PhoneRow({
   return (
     <li
       className={join(
-        '@container border-border flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3',
+        'phone-row',
         // The tint reaches past the words, which keep their place.
         chosen && 'bg-accent-soft -mx-2 px-2',
         total && 'font-semibold',
@@ -131,21 +124,11 @@ export function PhoneRow({
         {tick}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start gap-x-3">
-            {nothing(title) ? null : (
-              <div className="phone-name min-w-0 grow basis-32 font-semibold break-words">
-                {title}
-              </div>
-            )}
+            {nothing(title) ? null : <div className="phone-name">{title}</div>}
             {end === undefined ? null : (
-              <dl className="phone-value ml-auto max-w-full min-w-0 text-right">
+              <dl className="phone-end">
                 <dt className="sr-only">{end.label}</dt>
-                {/* An amount broken between its digits reads as another one, so it gets smaller. */}
-                <dd
-                  className={join('max-w-full break-words', end.numeric === true && 'tabular-nums')}
-                  style={{ fontSize: 'min(var(--font-body-size), 10cqi)' }}
-                >
-                  {end.value}
-                </dd>
+                <dd className={end.numeric === true ? 'tabular-nums' : undefined}>{end.value}</dd>
               </dl>
             )}
           </div>
@@ -167,13 +150,7 @@ export function PhoneRow({
         </div>
       </div>
       {nothing(actions) ? null : (
-        <div
-          className={join(
-            'phone-actions flex max-w-full grow flex-wrap gap-2 empty:hidden',
-            end !== undefined && 'basis-full',
-            roomForButtons,
-          )}
-        >
+        <div className={join('phone-actions', end !== undefined && 'basis-full', roomForButtons)}>
           {actions}
         </div>
       )}

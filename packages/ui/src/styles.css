@@ -10,53 +10,81 @@
   --animate-sheet-in-left: ui-sheet-in-left var(--motion-panel) ease-out;
 }
 
-/* A phone's row (`phone-rows.tsx`). What is pressed in it is 44 px high (docs/08-design-system.md §9):
-   the name's link reaches into the space of the row above and below it, and one among the values
-   makes its line that high. The kit's own buttons, which are `inline-flex`, have the height. */
+/* A phone's row (`phone-rows.tsx`), here and not in its script, which every list downloads. */
+@utility phone-row {
+  @apply border-border @container flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3;
+}
+
+/* What is pressed in a row is 44 px high (docs/08-design-system.md §9): the name's link reaches into
+   the space of the row above and below it, and one among the values makes its line that high. The
+   kit's own buttons, which are `inline-flex`, have the height. */
 @utility phone-name {
+  @apply min-w-0 grow basis-32 font-semibold break-words;
   & :is(a, button):not(.inline-flex) {
-    display: inline-block;
-    max-width: 100%;
-    margin-block: calc(--spacing(3) * -1);
-    padding-block: --spacing(3);
-    text-align: left;
+    @apply -my-3 inline-block max-w-full py-3 text-left;
   }
   /* Two things to press never share a place. */
   li:has(dl :is(a, button)) & {
-    margin-bottom: --spacing(3);
+    @apply mb-3;
   }
 }
 
+/* A value with its name: in the line as a word is, so that the values flow beside the figure's name. */
 @utility phone-value {
+  @apply mr-3 inline-flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 align-baseline;
+  & > dd {
+    @apply max-w-full min-w-0 break-words;
+  }
   & :is(a, button):not(.inline-flex) {
-    display: inline-block;
-    max-width: 100%;
-    padding-block: --spacing(3);
+    @apply inline-block max-w-full py-3 text-left;
+  }
+  &:has(dd:empty) {
+    @apply hidden;
   }
   /* A box to fill in has the line to itself. */
   &:has(select, textarea, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
-    width: 100%;
+    @apply w-full;
     & > dd {
-      flex-grow: 1;
+      @apply grow;
     }
+  }
+}
+
+/* The figure at the right. An amount broken between its digits reads as another one, so where it has
+   no room it gets smaller instead. */
+@utility phone-end {
+  @apply ml-auto max-w-full min-w-0 text-right;
+  & > dd {
+    @apply max-w-full break-words;
+    font-size: min(var(--font-body-size), 10cqi);
+  }
+  & :is(a, button):not(.inline-flex) {
+    @apply inline-block max-w-full py-3;
   }
 }
 
 /* The buttons share the line they have; several may stand in one box of the caller's. A sign alone,
    such as More, stands at the right of a figure too. */
 @utility phone-actions {
+  @apply flex max-w-full grow flex-wrap gap-2 empty:hidden;
   & > *,
   & > div > * {
-    flex-grow: 1;
+    @apply grow;
   }
   & > div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: --spacing(2);
+    @apply flex flex-wrap gap-2;
   }
   &:has(.size-control:only-child) {
     flex: 0 1 auto;
   }
+}
+
+/* The box and a heading of a `DataGrid`'s table, for the same reason. */
+@utility datagrid-box {
+  @apply border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
+}
+@utility datagrid-head {
+  @apply bg-surface-2 text-text-muted border-border text-caption sticky top-0 z-10 h-9 border-b px-3 font-medium whitespace-nowrap;
 }
 
 @keyframes ui-fade-in {

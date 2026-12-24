@@ -118,8 +118,6 @@ export interface DataGridProps<T> {
 const alignClass = (align: DataGridColumn<unknown>['align']) =>
   align === 'end' ? 'text-right' : 'text-left';
 
-const checkboxClass = 'accent-accent size-4 shrink-0 cursor-pointer align-middle';
-
 function ariaSort(
   sortable: boolean,
   sort: GridSort | null | undefined,
@@ -253,33 +251,35 @@ export function DataGrid<T>({
   const tickedCount =
     selectable === undefined ? 0 : keys.filter((k) => selectable.selected.has(k)).length;
 
+  const tickBox = (label: string, checked: boolean, change: () => Set<string>, some = false) => (
+    <input
+      type="checkbox"
+      className="accent-accent size-4 shrink-0 cursor-pointer align-middle"
+      aria-label={label}
+      checked={checked}
+      ref={(el) => {
+        if (el !== null) el.indeterminate = some;
+      }}
+      onChange={() => {
+        selectable?.onSelectedChange(change());
+      }}
+    />
+  );
   const selectAll =
-    selectable === undefined ? null : (
-      <input
-        type="checkbox"
-        className={checkboxClass}
-        aria-label={selectable.selectAllLabel}
-        checked={ticked === 'all'}
-        ref={(el) => {
-          if (el !== null) el.indeterminate = ticked === 'some';
-        }}
-        onChange={() => {
-          selectable.onSelectedChange(toggleAllSelection(selectable.selected, keys));
-        }}
-      />
-    );
+    selectable === undefined
+      ? null
+      : tickBox(
+          selectable.selectAllLabel,
+          ticked === 'all',
+          () => toggleAllSelection(selectable.selected, keys),
+          ticked === 'some',
+        );
   const selectRow = (row: T, key: string) =>
-    selectable === undefined ? null : (
-      <input
-        type="checkbox"
-        className={checkboxClass}
-        aria-label={selectable.selectRowLabel(row)}
-        checked={selectable.selected.has(key)}
-        onChange={() => {
-          selectable.onSelectedChange(toggleRowSelection(selectable.selected, key));
-        }}
-      />
-    );
+    selectable === undefined
+      ? null
+      : tickBox(selectable.selectRowLabel(row), selectable.selected.has(key), () =>
+          toggleRowSelection(selectable.selected, key),
+        );
 
   const hasChooser = columnChooser !== undefined || densityChoice !== undefined;
   const hasToolbar = toolbar !== undefined || hasChooser || selectable !== undefined;
@@ -320,20 +320,14 @@ export function DataGrid<T>({
           role="region"
           aria-label={caption}
           tabIndex={tableScrolls ? 0 : undefined}
-          className={cn(
-            'border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2',
-            drawn.rows && 'hidden md:block',
-          )}
+          className={cn('datagrid-box', drawn.rows && 'hidden md:block')}
         >
           <table className="w-full border-collapse" aria-busy={loading || undefined}>
             <caption className="sr-only">{caption}</caption>
             <thead>
               <tr>
                 {selectable === undefined ? null : (
-                  <th
-                    scope="col"
-                    className="bg-surface-2 border-border sticky top-0 z-10 h-9 w-10 border-b px-3 text-left"
-                  >
+                  <th scope="col" className="datagrid-head w-10 text-left">
                     {selectAll}
                   </th>
                 )}
@@ -344,11 +338,7 @@ export function DataGrid<T>({
                       key={c.id}
                       scope="col"
                       aria-sort={ariaSort(sortable, sort, c.id)}
-                      className={cn(
-                        'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-caption font-medium whitespace-nowrap',
-                        alignClass(c.align),
-                        c.className,
-                      )}
+                      className={cn('datagrid-head', alignClass(c.align), c.className)}
                     >
                       {sortable ? (
                         <SortButton column={c} sort={sort} onSortChange={onSortChange} />

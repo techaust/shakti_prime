@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Avatar, initials } from './avatar';
@@ -168,7 +170,10 @@ describe('DataGrid', () => {
       />,
     );
     expect(html).toMatch(/<td class="[^"]*text-right[^"]*tabular-nums[^"]*">1,24,750.00<\/td>/);
-    expect(html).toContain('sticky top-0');
+    // Its headings stay in sight while the rows slide under them.
+    expect(html).toMatch(/<th scope="col" class="datagrid-head /);
+    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    expect(styles).toMatch(/@utility datagrid-head \{[^}]*sticky top-0/);
     expect(html).toContain('Load more');
     // the phone card list carries the same rows
     expect(html).toContain('md:hidden');

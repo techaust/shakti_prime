@@ -21,6 +21,11 @@ const heard = (markup: string) =>
     .replaceAll(/\s+/g, ' ')
     .trim();
 
+const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+/** What the kit's styles say of a part of the row. */
+const rule = (name: string) =>
+  styles.split('@utility ').find((part) => part.startsWith(`${name} {`)) ?? '';
+
 const field = (
   id: string,
   value: CardField['value'],
@@ -82,7 +87,7 @@ describe('a row', () => {
     expect(heard(row)).toBe('Chomu The stage New');
     expect(row).not.toContain('empty:hidden');
     // A cell that draws nothing by itself takes its name away with it.
-    expect(row).toContain('has-[dd:empty]:hidden');
+    expect(rule('phone-value')).toMatch(/&:has\(dd:empty\) \{\s*@apply hidden;/);
   });
 
   it('puts its button at the right, and under a figure at full width', () => {
@@ -105,8 +110,11 @@ describe('a row', () => {
     expect(row).toMatch(/<div class="phone-name[^>]*><a href="\/chomu">/);
     expect(row).toMatch(/<div class="phone-value[^>]*><dt.*<a href="tel:1">/);
     // A line of 22 px with 12 px over and under it; the kit's own buttons are high enough.
-    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
-    expect(styles.match(/padding-block: --spacing\(3\);/g)).toHaveLength(2);
+    for (const part of ['phone-name', 'phone-value', 'phone-end']) {
+      expect(rule(part), part).toMatch(
+        /& :is\(a, button\):not\(\.inline-flex\) \{\s*@apply [^;]*\bpy-3\b/,
+      );
+    }
   });
 });
 
