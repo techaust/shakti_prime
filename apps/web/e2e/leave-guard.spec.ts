@@ -38,7 +38,9 @@ async function goToSetting(page: Page, name: string) {
     await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   }
-  const setting = main.getByRole('link', onPhone() ? { name: `${name} ` } : { name, exact: true });
+  const setting = onPhone()
+    ? main.getByRole('link', { name: `${name} ` })
+    : main.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name, exact: true });
   await (await hydrated(setting)).click();
 }
 

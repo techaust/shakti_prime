@@ -59,7 +59,7 @@ test.describe('as an Executive, acting for every company', () => {
     await page.getByRole('link', { name: /^Other roles only/ }).click();
     await expect(page.getByText('Only the Executive role can have this.').first()).toBeVisible();
     await page.getByRole('link', { name: /^Not given/ }).click();
-    await page.getByRole('searchbox', { name: 'Find a permission' }).fill('count st');
+    await page.getByRole('searchbox', { name: 'Find a permission' }).fill('adjust');
     await expect(
       page.getByRole('main').getByRole('listitem').filter({ hasText: 'stock' }),
     ).toHaveCount(1);

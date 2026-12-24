@@ -21,7 +21,7 @@ test.describe('as an Executive', () => {
   test('sees a person’s phones', async ({ page }) => {
     await page.goto('/admin/users?view=all');
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    await dataGrid(page, 'People').getByRole('link', { name: 'Geeta Kumari' }).click();
+    await dataGrid(page, 'People').getByRole('link', { name: 'Geeta Kumari', exact: true }).click();
     const phones = page.getByRole('region', { name: 'Phones with the field app' });
     const phone = rowOf(dataGrid(page, 'Phones with the field app'), FIELD_PHONES.snapshot.model);
     await expect(phone).toBeVisible();
@@ -44,17 +44,18 @@ test.describe('as an Executive', () => {
     await page.goto('/admin/users?view=all');
     // Offered from a company the person works in, and from no other: they are not on its list.
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    await expect(people.getByRole('link', { name: 'Geeta Kumari' })).toBeVisible();
-    await expect(people.getByRole('link', { name: owner })).toHaveCount(0);
+    await expect(people.getByRole('link', { name: 'Geeta Kumari', exact: true })).toBeVisible();
+    await expect(people.getByRole('link', { name: owner, exact: true })).toHaveCount(0);
     await showCompany(page, 'Shakti Supreme');
     await page.getByRole('searchbox', { name: 'Name or email' }).fill(owner);
-    await people.getByRole('link', { name: owner }).click();
+    await people.getByRole('link', { name: owner, exact: true }).click();
     const phones = dataGrid(page, 'Phones with the field app');
     const out = phones.getByRole('button', { name: `Sign out ${FIELD_PHONES.ownerModel}` });
     await (await hydrated(out)).click();
     const question = page.getByRole('alertdialog', {
       name: `Sign out ${FIELD_PHONES.ownerModel}?`,
     });
+    await expect(question).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await question.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(

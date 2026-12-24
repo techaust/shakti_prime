@@ -152,6 +152,7 @@ test.describe('who needs somebody, and what ends it', () => {
     const letIn = await hydrated(page.getByRole('button', { name: 'Let them try again' }));
     await letIn.click();
     const question = page.getByRole('alertdialog', { name: `Have you spoken to ${run.caller}?` });
+    await expect(question).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await question.getByRole('button', { name: 'Not yet' }).click();
     await expect(letIn).toBeFocused();
@@ -184,6 +185,7 @@ test.describe('who needs somebody, and what ends it', () => {
     await expect(page.getByText(/, with 1 open lead$/)).toBeVisible();
     await chooseFromMore(page, 'Suspend');
     const suspend = page.getByRole('alertdialog', { name: `Suspend ${run.caller}?` });
+    await expect(suspend).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await suspend.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(page.getByText(`${run.caller} is suspended.`)).toBeVisible();
@@ -264,7 +266,7 @@ test.describe('the pictures of People, in the snapshot company', () => {
     await snap(page, 'people-needs-you');
 
     await page.goto('/admin/users?view=all');
-    await people.getByRole('link', { name: 'Geeta Kumari' }).click();
+    await people.getByRole('link', { name: 'Geeta Kumari', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Geeta Kumari', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
     // Her sign-ins are the journeys' own, so the picture ends above them.

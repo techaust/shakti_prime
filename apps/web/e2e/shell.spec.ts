@@ -293,6 +293,7 @@ test.describe('the search box, as an Executive', () => {
       page.getByText(/^This person has no role in the company you are viewing/),
     ).toBeVisible();
     await page.getByRole('link', { name: /^All \d/ }).click();
+    await page.getByRole('searchbox', { name: 'Name or email' }).fill('Arvind');
     await expect(dataGrid(page, 'People')).toContainText('Arvind Mehta');
   });
 
