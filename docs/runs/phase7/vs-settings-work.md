@@ -320,7 +320,7 @@ Lead sources and Referral partners are not drawn; they follow the others' layout
 #### Found on the way
 - **A source with a question of consent opened as "The form asks for no consent",** since that question fills nothing in and stood on no map. Mended, with a test.
 - **`tests/settings-page.test.ts` failed before this slice:** the line of Teams, which `vs-shell` brought, was missing from it (22 lines against 21 on `2a5832b0d`). Added.
-- **`tax.test.ts` failed in my full run and is not this slice's:** its fixture could not delete a price list, because one quote of `reservations.test.ts` ("Reservation farm", company 3) had been priced from it. It is named here for the run on the fresh database.
+- **`tax.test.ts` failed once, in my first full run,** on a price list that a quote of `reservations.test.ts` still used. It passes on a fresh database, so it was the rows of the runs before, not this slice.
 
 #### Checks so far, on the tip before this report
 | Check | Result |
@@ -328,12 +328,12 @@ Lead sources and Referral partners are not drawn; they follow the others' layout
 | Typecheck, whole lint, `format:check`, copy lint | clean |
 | Unit tests, none from the cache | web 3,190 (1 skipped), domain 4,433, contracts 385, ui 253, db 240, the rest: all pass |
 | Build and `js-budget` | 150 pages within their limits |
-| Full security suite, before any seed, on the first build of these pages | db 3,906 passed; domain 3,473 passed, 1 failed and `tax.test.ts` not run: the list of reads over several companies, mended since and passed, and the price list above. web 881 passed, 1 failed: the line of Teams, mended since and passed |
+| Full security suite on `091fc57b5`, run by the seat session, each part on a fresh database of its own | all pass: db 3,906, domain 3,486, web 891 (3 skipped) |
 | `tests/settings-work.test.ts`, new, on Postgres | 9 pass |
-| Journeys, three projects, on a used database | pipelines, settings-pipeline-save, lead-sources, settings-safety, shell, help, leave-guard: 349 passed, 33 skipped, 6 failed in `leave-guard`, moved to the new pages since and passed (25 with the sign-ins). documents, document-collection, projects, qc-costs: this slice's steps passed in all three; six steps that use up seed rows failed on the second run in one project |
+| Journeys on one fresh seed, the three projects, without a retry: pipelines, settings-pipeline-save, lead-sources, settings-safety, documents, document-collection, projects, qc-costs, leave-guard, shell, help | 400 passed, 36 skipped (other projects' own), none failed |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
 
 #### Still to do
-The full security suite and the last journeys, on a fresh database.
+The build and the journeys of the pages with tabs once more, for one last change: a pressed tab shows that its page is on the way.
 
 ## Review
