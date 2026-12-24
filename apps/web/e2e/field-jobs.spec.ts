@@ -6,6 +6,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject, tabsOf } from './support/projects';
 import { FIELD_JOBS_JOURNEY } from './support/users';
 
 // F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4), on the website: the
@@ -17,7 +18,7 @@ import { FIELD_JOBS_JOURNEY } from './support/users';
 // and the arrival as the app would have sent them (`e2e/setup/field-jobs.ts`). No name or figure
 // here is client data.
 
-function href(tab: 'milestones' | 'survey'): string {
+function href(tab: 'survey'): string {
   return `/projects/${String(FIELD_JOBS_JOURNEY.entityId)}/${FIELD_JOBS_JOURNEY.ids[projectName()]}?tab=${tab}`;
 }
 
@@ -27,11 +28,9 @@ test.describe('a survey and a signature from the field app, read by the Project 
   test('shows the answers, the photos with their place and time, and the handover signature', async ({
     page,
   }) => {
-    const projectNo = FIELD_JOBS_JOURNEY.projects[projectName()];
     await page.goto(href('survey'));
-    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
-    const tabs = page.getByRole('navigation', { name: 'Project sections' });
-    await expect(tabs.getByRole('link', { name: 'Survey' })).toHaveAttribute(
+    await onProject(page, FIELD_JOBS_JOURNEY.customer, FIELD_JOBS_JOURNEY.projects[projectName()]);
+    await expect(tabsOf(page).getByRole('link', { name: 'Survey' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -42,18 +41,20 @@ test.describe('a survey and a signature from the field app, read by the Project 
     await expect(answers.filter({ hasText: /^30$/ })).toBeVisible();
     await expect(answers.filter({ hasText: 'Solar panels' })).toBeVisible();
     await expect(page.getByText('Borewell beside the gate, clear of trees')).toBeVisible();
-    // The photos: a site photo taken at a place, and one with no position.
-    await expect(page.getByText('Photo 1')).toBeVisible();
-    await expect(page.getByText('Counts as a site photo')).toBeVisible();
+    // The photos stand beside the answers, one at a time: a site photo taken at a place, and one
+    // with no position.
+    const photos = page.getByRole('region', { name: 'Site photos' });
+    await expect(photos.getByRole('img', { name: 'Site photo 1 of 2' })).toBeVisible();
     await expect(
-      page.getByText(/^Taken .+ at 26\.91234, 75\.78765, within 8 metres$/),
+      photos.getByText(/^Taken .+ at 26\.91234, 75\.78765, within 8 metres$/),
     ).toBeVisible();
-    await expect(page.getByText(/^Taken .+, with no position recorded$/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open photo' })).toHaveCount(2);
     await expectNoAxeViolations(page);
     await snap(page, 'field-survey');
+    await (await hydrated(photos.getByRole('button', { name: 'Next' }))).click();
+    await expect(photos.getByText(/^Taken .+, with no position recorded$/)).toBeVisible();
 
-    await tabs.getByRole('link', { name: 'Steps' }).click();
+    // The customer's signature is with the handover.
+    await tabsOf(page).getByRole('link', { name: 'Handover' }).click();
     await expect(
       page.getByText(new RegExp(`^Signed by ${FIELD_JOBS_JOURNEY.signer} on .+, recorded by `)),
     ).toBeVisible();
@@ -102,9 +103,11 @@ test.describe('the survey of a job, read by the Field Engineer on it', () => {
   test('shows the survey read-only, with the photos the engineer took', async ({ page }) => {
     await page.goto(href('survey'));
     await expect(page.getByText('Submitted', { exact: true })).toBeVisible();
-    // Read-only on the website: no form, no button but opening a photo.
+    // Read-only on the website: no form.
     await expect(page.getByRole('textbox')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Open photo' })).toHaveCount(2);
+    await expect(
+      page.getByRole('region', { name: 'Site photos' }).getByRole('img', { name: /^Site photo 1/ }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
