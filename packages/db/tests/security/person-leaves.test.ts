@@ -111,24 +111,28 @@ describe('who may ask', () => {
     },
   );
 
-  it('is open to the request roles as each needs, and the two inner functions to nobody', async () => {
+  it('is open to the request roles as each needs, and the inner functions to nobody', async () => {
     const rows = await asMigrator(
       (m) => m<{ name: string; roles: string[] }[]>`
         select p.proname as name,
                array(select r from unnest(array['app_user', 'app_reader', 'readonly_reporter']) r
                       where has_function_privilege(r, p.oid, 'execute')) as roles
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
-         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'widest_executive', 'entities_archive_guard']})
+         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'left_open', 'on_staff', 'widest_executive', 'entities_archive_guard', 'left_person_open', 'attendance_away_days']})
          order by p.proname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
+      attendance_away_days: ['app_user', 'app_reader'],
       close_left_sign_ins: ['app_user'],
       employee_can_sign_in: ['app_user', 'app_reader'],
       entities_archive_guard: [],
       executive_reach: ['app_user'],
+      left_open: [],
+      left_person_open: ['app_user', 'app_reader'],
       left_sign_ins: ['app_user', 'app_reader'],
       left_staff: [],
       notice_left_sign_ins: ['app_user'],
+      on_staff: [],
       person_left_on: ['app_user'],
       still_manages_people: ['app_user'],
       user_has_password: ['app_user'],
@@ -151,6 +155,39 @@ describe('for which companies', () => {
     for (const { sql: statement } of [ASKED.close_left_sign_ins, ASKED.notice_left_sign_ins]) {
       await expect(ask(workers([OTHER]), statement())).rejects.toMatchObject(refused);
     }
+  });
+
+  it('says that one person who left can still sign in to whoever manages people there, and no to all others', async () => {
+    const question = sql`select app.left_person_open(${gone.employeeId}::uuid) as yes`;
+    expect(await ask(principalFor('executive', [E]), question)).toEqual([{ yes: true }]);
+    for (const who of [
+      principalFor('executive', [OTHER]),
+      principalFor('hr_admin', [E]),
+      principalFor('general_manager', [E]),
+      workers(),
+    ]) {
+      expect(await ask(who, question), who.roleKey).toEqual([{ yes: false }]);
+    }
+  });
+
+  it('answers the days between leaving and coming back to whoever reads the person’s attendance', async () => {
+    const employeeId = newId();
+    const user = await createTestUser([{ entityId: E, roleKey: 'store_manager' }]);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into employees (id, entity_id, user_id, name, joined_on, away_days, created_by)
+               values (${employeeId}, ${E}, ${user.id}, 'Back', '2024-04-01',
+                       '{[2026-01-10,2026-01-20)}', ${user.id})`,
+    );
+    const days = sql`select from_date::text, to_date::text
+                       from app.attendance_away_days(array[${employeeId}]::uuid[],
+                                                     '2026-01-15'::date, '2026-01-31'::date)`;
+    const cut = [{ from_date: '2026-01-15', to_date: '2026-01-19' }];
+    expect(await ask(principalFor('hr_admin', [E]), days)).toEqual(cut);
+    expect(await ask(principalFor('store_manager', [E], { id: user.id }), days)).toEqual(cut);
+    expect(await ask(principalFor('store_manager', [E]), days)).toEqual([]);
+    expect(await ask(principalFor('hr_admin', [OTHER]), days)).toEqual([]);
   });
 
   it('still manages people only while the sign-in is open and the role stands in each company asked for', async () => {
