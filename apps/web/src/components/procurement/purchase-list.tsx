@@ -180,7 +180,7 @@ export async function PurchaseList({
   );
   const unknown = (words: string) => <span className="text-text-muted">{words}</span>;
   const date = (value: string) => (
-    <time dateTime={value} className="whitespace-nowrap tabular-nums">
+    <time dateTime={value} className="md:whitespace-nowrap tabular-nums">
       {formatDate(value)}
     </time>
   );

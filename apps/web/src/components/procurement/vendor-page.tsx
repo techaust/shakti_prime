@@ -106,7 +106,7 @@ export async function VendorOrders({
         row.expectedAt === null ? (
           <span className="text-text-muted">{work('noDay')}</span>
         ) : (
-          <time dateTime={row.expectedAt} className="whitespace-nowrap">
+          <time dateTime={row.expectedAt} className="md:whitespace-nowrap">
             {formatDate(row.expectedAt)}
           </time>
         ),
@@ -154,7 +154,7 @@ function validity(
   t: Awaited<ReturnType<typeof getTranslations<'buying.vendor.supplies'>>>,
 ) {
   const day = (iso: string) => (
-    <time dateTime={iso} className="whitespace-nowrap">
+    <time dateTime={iso} className="md:whitespace-nowrap">
       {formatDate(iso)}
     </time>
   );

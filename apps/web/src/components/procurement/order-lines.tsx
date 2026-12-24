@@ -159,7 +159,7 @@ function OrderLines({
                     : t.rich('quoteIs', {
                         rate: formatRupees(quote.rate),
                         until: formatDate(quote.validUntil),
-                        date: (day) => <span className="whitespace-nowrap">{day}</span>,
+                        date: (day) => <span className="md:whitespace-nowrap">{day}</span>,
                       })
                 }
                 actions={<span className="text-text-muted">{each(line.unit)}</span>}
