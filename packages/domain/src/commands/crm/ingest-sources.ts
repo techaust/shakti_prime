@@ -184,8 +184,10 @@ export const setIngestSource = defineCommand({
     'pageToken',
   ],
   // The token never reaches the audit row: only whether one was sent.
-  auditInput: ({ pageToken, opened: _, ...rest }) => ({
+  auditInput: ({ pageToken, ...rest }) => ({
     ...rest,
+    // What changed stands in the row's own before and after.
+    opened: undefined,
     pageToken: pageToken !== undefined,
   }),
   constraintReasons: { ingest_sources_external_unique: 'lead_source_taken' },
