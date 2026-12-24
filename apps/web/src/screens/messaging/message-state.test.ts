@@ -54,8 +54,8 @@ describe('whether a message reaches customers', () => {
 
   it('has every message of a company, held where nothing is chosen, and no other company’s', () => {
     const own = companyMessages(settings('approved'), 1);
-    expect(own).toHaveLength(8);
-    expect(own.filter(isHeld)).toHaveLength(7);
+    expect(own).toHaveLength(9);
+    expect(own.filter(isHeld)).toHaveLength(8);
     expect(companyMessages(settings('approved'), 2).every(isHeld)).toBe(true);
   });
 
