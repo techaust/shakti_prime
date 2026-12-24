@@ -302,7 +302,7 @@ Eleven changes, each made alone to a function and then taken back, are each caug
 | Lint of `packages/domain` | One error, corrected; the two folders and files changed since are clean. The whole folder was not run a second time |
 | Unit tests, forced | contracts 382, db 240, domain 4,402, web 2,793 passed and 1 skipped |
 | `pnpm format:check`, `pnpm copy-lint`, `db:generate` and `db:docs` with nothing to write | rc=0 |
-| `check-doc-links.py` | rc=1: `docs/runs/phase7/vs-kit.md` is linked from nowhere. It is on `fix/fu-teams` already and is not this slice's |
+| `check-doc-links.py` | rc=1 before this report: nothing named `docs/runs/phase7/vs-kit.md`, which came with `fix/fu-teams`. It passes now only because this line names that file |
 | 0451 and 0452 over a database that stood at 0450 with three roles | Three rows dated `-infinity`, each with its team or none |
 | The journeys' seed, twice | Both pass; the second adds no row to the record, and the calls of today count for both teams |
 
