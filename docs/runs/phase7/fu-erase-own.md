@@ -193,6 +193,7 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 **Found beside the findings**
 - A press on *Keep* or *Erase* that failed after an earlier one was saved went back to what the page was read with, not to what was saved: the last question could have counted it wrong. It now goes back to the last choice saved (a case, seen to fail).
 - The case's page stood at 189.5 of 189 kB with all this. No limit is raised: what a case says of itself is now drawn on the server (`case-facts.tsx`), as what an erasure tells already was (`erasure-told.tsx`), and the list of choices loads for an erasure in hand alone. It now loads 185.8 kB.
+- The pictures showed three faults of words: *(On the customer …* with a capital inside brackets, an open order's rule said three times in one question, and a customer's name twice in its own row. Mended, and the pictures taken and opened again.
 - `main` brought `tasks.routed_reason`; the list of point 1 (`PRIVACY_SHARED`) stopped the suite until it had its place there, as a code. None of `main`'s migrations to 0460 redefines a function of this slice, and none of this slice's functions asks for a team.
 
 **Decisions the findings did not settle**
@@ -210,7 +211,8 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 **Checks**
 - On the merge of `main` at `bbf2ef661` (migrations 0461 and 0462): `pnpm typecheck` of every workspace, lint of every folder touched, `format:check`, `copy-lint`, `db:generate` with no change, `db:docs`, `machines:docs`, build and page budget; web's `components/privacy`, `screens` and the case's page 713 passed.
 - Before that merge, on the slot's database with the functions put in by hand: `shared-erasure`, `joined-erasure`, `privacy`, `privacy-coverage` 141 passed; db `privacy-items`, `privacy-shared`, `privacy-coverage`, `grants`, `enum-sync` green but for the column above, mended since; domain's state machines 2,150 passed.
-- Still to run on a database made new: `pnpm test:security` once, then the journeys.
+- Journeys on a database made new, desktop light, desktop dark and phone: `privacy.spec.ts` 52 passed, none at a second try, and 52 again after the change of words; `leads` and `chief-briefing` in desktop light 33 passed.
+- Pictures opened, each at computer width in light and dark or at phone width: before erasing with an open order and its list open, the choices refused and all made, the last question (with choices, with an order, with neither), erased, what waits, the order still open, what was left erased, the answer, the General Manager's view.
 
 ## Review
 
