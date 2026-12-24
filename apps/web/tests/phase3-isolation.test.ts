@@ -178,7 +178,7 @@ async function received(checker: Principal, qty: string, rate: string): Promise<
   );
   await run(manager, postGoodsReceipt, {
     purchaseOrderId: po.id,
-    seen: { received: [{ poLineId: line?.id, qty: '0' }] },
+    seen: { received: [{ poLineId: line?.id, qty: '0.000' }] },
     lines: [{ poLineId: line?.id, qty, binId: f.bin }],
   });
   return po.id;
