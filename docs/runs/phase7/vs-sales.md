@@ -492,7 +492,86 @@ A verdict to build on: every role, every company, 390 reads and every sum to the
 
 Seat 1's review of the screens is being written beside this; its findings come into the same round when they stand here. `report: vs-sales fixes`.
 
+### 24-12-2026, the lead: the screens' review, into the same fix round
+
+What the page says is what is stored, or it says that it does not know. S1 to S9 and the low ones now, by the reviewer's fixes, with these words where a choice was left:
+
+- **S1.** A lost answer is not a refusal. The page asks for the document by the press's own key: there, it opens it ("The order was made"); not there, it says so and the next press makes it; no answer to that either, it says "We don't know yet if the order was made" and offers *Look again*, never *Make*. The key lives through a refresh, so a person who reloads is led to the same. The same for a quote, a quote again and every question that makes or ends something here.
+- **S2.** After every refusal and every lost answer the record is read again before the page offers anything. One hook does it for this area, and it is written so the other areas can take it (name it in the report); payments and the loan of an order are part of it.
+- **S3.** What is not known yet is said as not known, and no main button stands on it.
+- **S4.** What was typed stays in the box and is judged as typed; nothing is rounded at the press.
+- **S5.** One price in a line, and a word when it changed. **S6.** The lines are held while the document is being made. **S7.** "1,000" is a number.
+- **S9.** A kit comes with the switch on.
+- **A second quote for a lead** with one not sent yet: the form says so and offers the first, however it was opened.
+- **The three rules nothing holds** and the case of `finance.read` get their tests; those a journey asserts need no second one.
+- The unnamed differences: the size, its day and the price list on *Who a quote is for*; the contact and *Call* on an order; the counts of the three views, unless a count is dear: then say what it costs.
+
+This and the data's findings make one round: `report: vs-sales fixes`. Seat 1 looks at the screens again, seat 20 at the data.
+
 ## Review
+
+### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
+
+**Verdict: not to be prepared yet.** The sums, the tax, the credit figures and who sees them are right. What stands on the screen is not always what is stored: S1 to S3 come first; S4 to S9 are small and belong in the same round. Every finding was seen on this build unless it says otherwise. Judged: the code of `f677c4779`, the production build, a slow line and lost answers made by hand, two people at once, and what stood on the screen held against the row in the database. Paths are under `apps/web/src/components/`.
+
+#### High
+| # | Where | What goes wrong for whom, and how it was seen | Smallest fix |
+|---|---|---|---|
+| S1 | `sales-builder/sales-builder.tsx` `makeIt()` and `MakeFailed`, `quotes/quote-builder.tsx` `makeQuote()`, `orders/order-builder.tsx` | **"The order was not made" over an order that was made, and the way out makes a second one.** The answer to Make the order is lost. The band says "The order was not made. The answer did not arrive"; `SS/SO/…/0014` over 56,000.00 is stored. The person changes 2 to 3 and presses again: "This form was already sent with different details. Refresh the page and try again." They refresh, the lines are gone and nothing names the first order; they type them anew. Stored: two drafts for one dealer, 56,000.00 and 84,000.00. The same with a quote: two live quotes on one lead. Pressing again without a change is right (one order, and it opens) | After an answer that never came (`answerLost()`), do not say "not made": say that it is not known, and lock the lines until the same press has its answer (Try again replays it and opens the document). If they may be changed, first ask what became of the first press |
+| S2 | `quotes/quote-screen.tsx` (`useState(initial)`, `key={quote.data.id}`), `orders/order-screen.tsx`, `quotes/send-dialog.tsx`, the four questions | **After a lost answer or a refusal the page goes on telling the old state, with its button.** (a) Record as sent, answer lost, dialog closed: "Not sent yet … Send it", stored `sent`. Send once more: "This quote can't do that in its current status. Refresh the page", and still "Not sent yet". (b) Withdraw, lost: the page offers Send for a withdrawn quote. (c) Cancel this order, lost, then Keep the order: "Not confirmed yet, Confirm the order" over a cancelled order. (d) Another person withdraws or replaces the quote, cancels, confirms or releases the order: the press is refused, rightly, and the page behind keeps the old truth, also after a second and a third press. The person tells the customer on the phone something that is no longer so | Whenever a command ends in anything but a yes, read the record again and show it (`router.refresh()` does it only if the state follows: put `state` and `stateChangedAt` in the quote page's `key`, as the order page has it); then say what it is now and who changed it |
+| S3 | `orders/order-screen.tsx` (`setOrder(result.order)`, then `router.refresh()`), `screens/order-record.ts` `orderBand()`, the order's `page.tsx` (`wait={waits.ok ? … : null}`) | **"Nothing stops this order. Make a dispatch" while a payment before dispatch is awaited.** What is not known yet is said as nothing. (a) On a slow line, from the moment an order is confirmed until the page has been read again (5 s here): the band says so and Make a dispatch is the one main button; then it turns to "A payment due before dispatch is awaited". (b) When the wait alone cannot be read (the gate made to fail by hand) it stays there, with no word that something failed. The dispatch itself is refused at the gate, so no goods leave; the person has told the store otherwise | A state of its own for "not known": the page passes whether the wait was read; until then "Confirmed. Looking at what it waits for", with no button; if the read failed, say so with Try again |
+
+(c) and (d) of S2 are not what `fix/fu-read-then-done` brings: that branch refuses what was read wrongly, this is the page after the refusal. Where that branch answers with who changed what, the same reading-again is still needed. S2 holds for the payments of an order too (`finance/order-payments-panel.tsx`, `loans/order-loan-panel.tsx` by the code): Waive, answer lost, Cancel: "Dispatch waits for a payment", stored `waived`.
+
+#### Medium
+| # | Where | What goes wrong for whom, and how it was seen | Smallest fix |
+|---|---|---|---|
+| S4 | `sales-builder/line-editor.tsx` with the kit's `NumberStepper` | **The quantity changes at the press.** An item counted in pieces takes no decimals, and the box does not say so. Typed "2.5": the total stands at 56,000.00 (of 2), Make the quote pressed: a quote of 3 over 84,000.00. Typed "2,5": the box says 2,5, the quote is of 25 pieces, 7,00,000.00. The kit settles the number when the box is left, and the press is what leaves it. The dealer's order has the same line | In the builder keep what was typed and say it at the line ("Whole pieces only"), and do not make the document of it. `seen` with the total (data finding 2) catches the first case, not the second |
+| S5 | `sales-builder/line-editor.tsx` (`choice.price`), `quotes/quote-builder.tsx`, `orders/order-builder.tsx` | **Two prices in one line.** A price changed while the form is open: after the next change the line says rate ₹333.33, quantity 3, amount ₹1,500.00. The rate is the one of the search, the amount today's; no word that a price changed. Then changed again and Make pressed: shown 2,830.00, made 3,811.00 (data finding 2, on the screen) | Show `answer.unitPrice` as soon as there is an answer, and say once which price changed since the item was added |
+| S6 | `sales-builder/sales-builder.tsx` | **What is typed after the press is lost without a word.** Make the quote on a slow line (4 s), then 2 changed to 7: the form takes it, the total follows, then "Quote made", of 2. Leaving does not ask, as the form counts as done | Hold the lines while the document is being made, or make it wait for nothing and compare before leaving |
+| S7 | `sales-builder/draft-lines.ts` `QUANTITY`, `problemOf()` | "1,000" metres, written as the product itself writes it, gives "Choose how many." over a box that says 1,000, and "Say how many to see the total". The same for four decimals. Nobody learns what is wrong | Take commas in their places as a number; else say "Write it as 1000 or 10.5, with at most 3 decimals" |
+| S8 | `screens/sales-lists.ts` `viewHref()`, `(bos)/orders/page.tsx` | **The number on a view is not what it opens.** `/orders?show=held` (the link from Home): On the way 0, All 4. A press on All opens 50 orders, On the way 6: the counts are taken with "Held for credit", the links leave it out. The search and the maker are kept, rightly | Keep `show` in the links where the view has the filter; count the views that have it not without it |
+| S9 | `sales-builder/draft-lines.ts` `added()` | **Every kit starts with a refusal.** A kit can only be quoted as supply and installation, and it is added with the switch off: the total stops, and in red "This kit can only be quoted as supply and installation … Quote its items one by one instead", with a Try again that cannot help. On a phone this stands far below the lines, and the bar shows the old total in grey only. The drawing adds a kit with the tick set | Add a kit with the switch on, and leave no Try again on a refusal that is not a lost connection |
+
+#### Low
+- **A held order whose dealer has paid meanwhile** (the box is read anew with each view, the band is not): "This order waits for a credit decision … would owe ₹68,000.00", Release the hold, beside "Owes ₹0.00, Left ₹22,000.00". After a reload: "The credit is in order now", Confirm the order. The other half of data finding 5, and mended with S2: `canConfirm` belongs in the page's key.
+- **"8 found"** under the search box when 36 match: the list stops at 8 and does not say so (`salesBuilder.search.found`).
+- **At 320 px** the plus of a line falls under its minus once the amount has seven digits (`line-editor.tsx`).
+- **The scheme alone** chosen on a new quote is lost without a question.
+- **The question before Waive** names the payment, not its amount (`payment-dialogs.tsx`).
+- **A second quote for a lead** with one not sent yet is made without a word when its form is opened by address or by Back (`liveQuote` is said for a suggestion only). Seen: two live quotes of one lead, both "Send it to the customer".
+- **Differences from the drawing the report does not name:** who a quote is for shows neither the size, its day nor the price list; the views Dispatch, Payments and Papers have no counts; an order has no contact, Call or Message.
+
+#### Tried and sound
+- **Sums by a script of my own** (Python, from the rows: list price, HSN rates, state of the site, 70:30, half up to the paisa, rupee rounding): 45 quotes and orders made in the browser, none wrong; pieces, metres and kg to three decimals, a kit, works contracts, Rajasthan and Haryana (IGST). The box of the form, the page and the row agree to the paisa. Credit: within, over, late, no limit, one paisa left, and with a confirmed order on top: right.
+- **One press, one document:** double press on Make, Release and Quote again; the same press again after a lost answer (quote, order, quote again); two confirm at once (one wins, the other is refused).
+- **Slow lines:** an older total never stands over a newer one, nor an older search's rows; one total asked at a time; no signal keeps the last total and says so, and Try again brings the right one.
+- **Leaving** with lines typed asks by link, Back, reload and closing the tab.
+- **Debt grown before the order is made or confirmed:** the order's page shows today's figure and Confirm holds it, with the right sum.
+- **Eleven roles, fourteen addresses,** by what each page shows: no amount for the Inventory Manager in the page or its source (eight addresses; the same look finds 9 to 23 amounts for an Executive); Accounts and the Project Manager see no credit box, and nobody a margin. The hold's sentence with limit and exposure reaches the Project Manager: data finding 7, ruled.
+- **By keyboard:** search, arrow, Enter, quantity, on to the switch and the search; Remove and a missing line put the focus where they should; the total is said once.
+- **axe** clean on 36 states at 1280 and 400 px in light and dark, and 320 in light where taken; no page slides sideways. A failed list keeps its page and comes back.
+
+#### Rules taken out
+18 in the web app, one at a time, all put back, with the unit tests of this area run each time (734): 7 were caught. Of the 11 that were not, the slice's journeys assert seven, by what I read in them, not run: CGST and SGST, "will be held", the credit of the lines typed, a line with no quantity, the total of some lines, leaving, a quote that ran out. A payment figure asked for without `finance.read` is refused by the server anyway. Three are held by nothing I found: Load more keeps the rows before it (`sales-lists/paged-rows.tsx`; it does, tried on 150 orders), a total that is being worked out is dimmed and not read out as the new one, and an answer of the document's poll that comes after the state moved on is dropped. S1 to S9 have no test either.
+
+#### Scores, given before the builder's were compared
+| Screen | Mine | Builder's | What takes points |
+|---|---|---|---|
+| Quotes | 9 | 9 | on a phone the second filter runs out of sight |
+| Who a quote is for | 8 | 9 | says neither the size nor the price list; 14 rows that differ by name alone |
+| The builder of a quote | 5 | 9 | S1, S4 to S7, S9. The layout itself is the drawing's, and clear |
+| The form of a dealer's order | 6 | 9 | S1, S4 to S7; the credit box and the warning are the best part |
+| A quote | 6 | 9 | S2 |
+| Orders | 8 | 9 | S8 |
+| Who an order is for | 9 | 9 | Make order stands beside a dealer who has no list |
+| An order | 6 | 9 | S2, S3, a band and a box that disagree; total and credit far down on a phone, where a quote has them first |
+| The questions | 8 | not scored | the cancel question tells of subsidies and engineers for a dealer's draft; Waive without its amount |
+
+By checklist point 10 (9 or more) only Quotes and Who an order is for pass now. Points 1, 2, 4, 6 and 9 of the checklist hold but for the unnamed differences; 3 holds (nothing serious on one press); 5 fails on S1 and S3, 8 on the cases above.
+
+#### Not checked
+The whole security suite, the journeys and `js-budget` (the builder's runs stand), Lighthouse, a voice reader, a real phone. Sending on WhatsApp, a proforma, a loan and a dispatch with goods in stock were not pressed (this database holds no stock of my items); the form inside Converting and an agent's suggestion were read in the code only: both use the same form, so S1 and S4 to S7 hold there. The database on 54331 is full of review rows and wants to be made fresh; my server on 3031 is stopped.
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
 
