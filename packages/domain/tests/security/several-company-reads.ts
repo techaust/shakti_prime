@@ -195,7 +195,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listUserSessions listUserSessions',
         'listUsers listUsers',
       ],
-      'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
+      'apps/web/src/actions/agents.ts': [
+        'agentSettings loadAgentSettings',
+        'agentSpendSummary loadAgentSpendSummary',
+      ],
       'apps/web/src/actions/catalogue.ts': [
         'getItem getItem',
         'getKit getKit',
@@ -233,11 +236,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCoversAllCompanies requestCoversAllCompanies',
       ],
       'apps/web/src/actions/quotes.ts': ['listTierOptions listPriceTierOptions'],
+      'apps/web/src/actions/tally-computers.ts': [
+        'tallyComputers listTallyConnectors, connectorHealth, readTallyConnectorHealth, requestCoversAllCompanies',
+      ],
       'apps/web/src/actions/tally-releases.ts': ['listTallyReleases listTallyReleases'],
       'apps/web/src/actions/tally.ts': [
         'listHeldTallySnapshots listHeldTallySnapshots',
         'listHeldTallyVouchers listHeldTallyVouchers',
-        'listTallyConnectors listTallyConnectors',
       ],
       'apps/web/src/actions/tax.ts': ['readTaxSettings readTaxSettings'],
       // Settings › Teams: `admin.users.write` alone, over the companies of the request.
@@ -250,8 +255,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
       ],
-      'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
-        'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
+      'apps/web/src/app/(bos)/admin/integrations/tally/versions/page.tsx': [
+        'TallyVersionsPage requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
         'HolidaysPage.coversGroup requestCoversAllCompanies',

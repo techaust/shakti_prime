@@ -1446,6 +1446,16 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'admin-tally',
     requires: [g('admin.integrations.write', 'all')],
   },
+  'admin/integrations/tally/new': {
+    slice: 'TC2',
+    nav: 'admin-tally/new',
+    requires: [g('admin.integrations.write', 'all')],
+  },
+  'admin/integrations/tally/versions': {
+    slice: 'TC2',
+    nav: 'admin-tally/versions',
+    requires: [g('admin.integrations.write', 'all')],
+  },
   'tally-checks': {
     slice: 'TC2',
     nav: 'tally-checks',
