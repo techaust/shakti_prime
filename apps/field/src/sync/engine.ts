@@ -13,8 +13,10 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
-import { forgetDrafts, settleDrafts, sweepDrafts } from '../capture/drafts';
+import { noteIfDrafts } from '../capture/draft-people';
+import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
+import { forgetSignerNames, notSigned } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
@@ -37,9 +39,9 @@ import { uuidv7 } from './uuid';
  *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
- * - Each command is the person's who made it. On a shared phone another person's sign-in empties
- *   the records pulled for the earlier one, never their commands: those wait, unsent, until they
- *   sign in again.
+ * - Each command is the person's who made it. A sign-out empties the records pulled for them
+ *   (`forgetRecords`), and so does another person's sign-in on a shared phone, never their
+ *   commands: those wait, unsent, until they sign in again.
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
@@ -301,11 +303,12 @@ export type NewCommand<N extends string = string> = CommandBase<N> &
 
 export interface EngineOptions {
   /**
-   * Whose work the store holds (the signed-in person's email): the records pulled for someone else,
-   * from an earlier sign-in on a shared phone, are emptied before the first sync, so no one reads
-   * another's; their commands stay, unsent, until they sign in again.
+   * Whose work the store holds: the signed-in person's id, known from their sign-in on. The
+   * records pulled for someone else, from an earlier sign-in on a shared phone, are emptied before
+   * the first sync, so no one reads another's; their commands stay, unsent, until they sign in
+   * again.
    */
-  owner?: string;
+  owner: string;
   /** The phone's clock, in milliseconds. */
   now?: () => number;
   randomUUID?: () => string;
@@ -327,16 +330,71 @@ export interface EngineOptions {
 
 type Choice = 'mine' | 'theirs';
 
+/** How often each store was emptied since the app started, so a pull on its way can tell. */
+const timesEmptied = new WeakMap<Database, number>();
+const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
+
+/**
+ * The records leave the phone, with the cursor that brought them and the rows of photos the office
+ * has and no work here names any more; inside a write of the store. The person they were pulled for
+ * is noted as having left at `at`, from when their unsaved forms wait 30 days for them.
+ */
+async function emptyRecords(database: Database, at: number): Promise<void> {
+  timesEmptied.set(database, emptiedSoFar(database) + 1);
+  // The cursor first: were the app closed halfway, the next pull must bring everything again.
+  await database.localStorage.remove(CURSOR_KEY);
+  await database.localStorage.remove(LAST_SYNC_KEY);
+  const holder = await database.localStorage.get<string>(OWNER_KEY);
+  if (holder !== undefined) await noteIfDrafts(database, holder, at);
+  const operations: Model[] = [];
+  for (const { table } of Object.values(COLLECTION_TABLES)) {
+    const rows = await database.get<Model>(table).query().fetch();
+    for (const row of rows) operations.push(row.prepareDestroyPermanently());
+  }
+  const named = await idsStillNamed(database);
+  const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+  for (const photo of photos) {
+    if (photo.fileId !== null && !named.has(photo.id)) {
+      operations.push(photo.prepareDestroyPermanently());
+    }
+  }
+  await database.batch(...operations);
+  await forgetSignerNames(database);
+}
+
+/**
+ * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
+ * What the office has not seen stays (the commands, their photos and signatures, and for 30 days
+ * what was typed and not saved), each under its person, who alone sees and sends it once they sign
+ * in again. The store then belongs to nobody, and a sync still on its way writes nothing into it.
+ */
+export async function forgetRecords(database: Database, at = Date.now()): Promise<void> {
+  await database.write(async () => {
+    await emptyRecords(database, at);
+    await database.localStorage.remove(OWNER_KEY);
+  });
+}
+
+/** The store was emptied while a sync was on its way. */
+class StoreEmptiedError extends Error {
+  constructor() {
+    super('the store was emptied while a sync was on its way');
+    this.name = 'StoreEmptiedError';
+  }
+}
+
 export function createSyncEngine(
   database: Database,
   transport: SyncTransport,
-  options: EngineOptions = {},
+  options: EngineOptions,
 ) {
   const now = options.now ?? (() => Date.now());
   const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
   const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
   const photoTable = database.get<PhotoModel>(SYNC_TABLES.photos);
-  const owner = options.owner ?? '';
+  const { owner } = options;
+  // Work kept under nobody's name would be lost, or go under the next person's.
+  if (owner === '') throw new Error('the engine needs to know whose work it keeps');
   const mine = Q.where('owner', owner);
   let running = false;
   let status: SyncStatus = {
@@ -386,6 +444,16 @@ export function createSyncEngine(
   }
   const officeNow = async (): Promise<string> => new Date(await officeTime(now())).toISOString();
 
+  /** `emptiedSoFar()` as this sync began, once the store was this person's. */
+  let emptiedAtStart = 0;
+
+  /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
+  const writePulled = (work: () => Promise<void>): Promise<void> =>
+    database.write(async () => {
+      if (emptiedSoFar(database) !== emptiedAtStart) throw new StoreEmptiedError();
+      await work();
+    });
+
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
     changes: readonly SyncChange[],
@@ -394,7 +462,7 @@ export function createSyncEngine(
     serverTime: string,
   ): Promise<number> {
     let applied = 0;
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const change of changes) {
         if (!isKept(change.collection)) continue; // a collection a newer app keeps
@@ -435,7 +503,7 @@ export function createSyncEngine(
 
   /** After a full pull: every record it did not send leaves the phone. */
   async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const [table, ids] of seen) {
         const rows = await database.get<Model>(table).query().fetch();
@@ -477,7 +545,7 @@ export function createSyncEngine(
       if (!data.hasMore) {
         if (full && seen !== undefined) {
           await dropUnseen(seen);
-          await database.write(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+          await writePulled(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
         }
         return { changes };
       }
@@ -487,24 +555,14 @@ export function createSyncEngine(
 
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
-   * cursor that brought them and what that person typed and never saved, and the next pull brings
-   * this person's. Every command stays.
+   * cursor that brought them, and the next pull brings this person's. What that person made here
+   * stays theirs.
    */
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
-      if (current !== undefined) {
-        await forgetDrafts(database, current);
-        const operations: Model[] = [];
-        for (const { table } of Object.values(COLLECTION_TABLES)) {
-          const rows = await database.get<Model>(table).query().fetch();
-          for (const row of rows) operations.push(row.prepareDestroyPermanently());
-        }
-        await database.batch(...operations);
-        await database.localStorage.remove(CURSOR_KEY);
-        await database.localStorage.remove(LAST_SYNC_KEY);
-      }
+      if (current !== undefined) await emptyRecords(database, now());
       await database.localStorage.set(OWNER_KEY, owner);
     });
   }
@@ -694,7 +752,7 @@ export function createSyncEngine(
 
   return {
     database,
-    /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
+    /** Whose work the store holds (`EngineOptions.owner`). */
     owner,
     now,
     officeTime,
@@ -844,8 +902,10 @@ export function createSyncEngine(
       running = true;
       await refreshStatus();
       try {
-        if (options.owner !== undefined) await claim();
+        await claim();
+        emptiedAtStart = emptiedSoFar(database);
         await settleDrafts({ database, owner, now });
+        await dropOldDrafts({ database, now, files: options.files, signedIn: owner });
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -865,7 +925,7 @@ export function createSyncEngine(
           }
           pulled.changes += after.changes;
         }
-        await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
         await sweepDrafts({ database, owner, now });
         running = false;
         await refreshStatus({ offline: false });
@@ -875,6 +935,10 @@ export function createSyncEngine(
           sent: pushed.sent,
           toCheck: status.toCheck,
         };
+      } catch (error) {
+        // Signed out while the office's answer was on its way: there is nobody to keep it for.
+        if (error instanceof StoreEmptiedError) return { kind: 'refused', reason: 'sign_in_gone' };
+        throw error;
       } finally {
         if (running) {
           running = false;
@@ -913,6 +977,7 @@ export function createSyncEngine(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
           );
+          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           return;
         }
         await row.update((r) => {
