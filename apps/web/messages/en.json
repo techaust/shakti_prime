@@ -7821,7 +7821,10 @@
       "runningToast": "Talks may start again.",
       "chooseAll": "Choose All companies at the top to change this. It covers every company.",
       "acrossCompanies": "Talks across several companies are counted only under All companies.",
-      "readOnly": "Only an Executive stops talks or lets them start again."
+      "readOnly": "Only an Executive stops talks or lets them start again.",
+      "askExecutive": "This covers every company. Ask an Executive who works in all of them to change it.",
+      "stopTitle": "Stop new talks?",
+      "stopDetail": "Nobody can start a talk with Shakti, in any company, until you let talks start again. A talk under way ends at its own limit."
     },
     "admin": {
       "title": "Assistants",
@@ -15457,5 +15460,92 @@
     "privacyNotice": "Privacy notice",
     "footNote": "The business system of the Shakti group, Jaipur.",
     "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
+  },
+  "systems": {
+    "failed": {
+      "title": "This part did not open",
+      "again": "Try again"
+    },
+    "assistants": {
+      "more": "More for {agent}",
+      "letThemWork": "Let them work",
+      "letItWork": "Let it work",
+      "stopAll": "{where, select, company {Stop all at {company}} other {Stop all assistants}}",
+      "stopAllTitle": "{where, select, company {Stop all assistants at {company}?} other {Stop all assistants?}}",
+      "stopAllDetail": "{where, select, company {They stop at {company} from their next step.} other {They stop in every company from their next step.}} What already waits in the Inbox stays there, and cannot be approved until they work again. Calls, messages by people and leads go on.",
+      "stoppedAll": "{where, select, company {All assistants are stopped at {company}.} other {All assistants are stopped.}}",
+      "startAll": "Start them again",
+      "startAllTitle": "{where, select, company {Start all assistants at {company} again?} other {Start all assistants again?}}",
+      "startAllDetail": "They work from the next lead, message or call on, each as far as it may go and up to its daily limit. What waits in the Inbox can be approved again. One that was stopped by itself stays stopped.",
+      "startedAll": "{where, select, company {The assistants work again at {company}.} other {The assistants work again.}}",
+      "stopOne": "Stop this assistant",
+      "stopOneTitle": "Stop {agent}?",
+      "stopOneDetail": "{where, select, company {It stops at {company} from its next step.} other {It stops in every company from its next step.}} What it already suggested stays in the Inbox, and cannot be approved until it works again.",
+      "stoppedOne": "{agent} is stopped.",
+      "startOne": "Start it again",
+      "startOneTitle": "Start {agent} again?",
+      "startOneDetail": "It works from its next step on, as far as it may go and up to its daily limit. What it suggested before can be approved again.",
+      "startedOne": "{agent} works again."
+    }
+  },
+  "assistants": {
+    "title": "Assistants",
+    "more": "More for the assistants",
+    "openRuns": "What they did",
+    "introGroup": "They read, draft and suggest. You choose how far each one may go. What you see here is for every company.",
+    "introCompany": "They read, draft and suggest. You choose how far each one may go. What you see here is for {company} only.",
+    "notConnected": "The AI service is not connected yet, so no assistant works. What you choose here counts once it is.",
+    "stoppedGroup": "All assistants are stopped",
+    "stoppedCompany": "All assistants are stopped at {company}",
+    "stoppedDetail": "They write no notes, replies, quotes or suggestions. What waits in the Inbox cannot be approved until they work again.",
+    "stoppedAbove": "All assistants are stopped for the whole group",
+    "stoppedAboveDetail": "They write no notes, replies, quotes or suggestions in any company.",
+    "chooseAll": "To start them again, choose All companies at the top.",
+    "askExecutive": "To start them again, ask someone who works in every company.",
+    "chooseOne": "Choose one company at the top to stop its assistants or change what they may do.",
+    "earned": "{agent} may now do this on its own: {action}",
+    "earnedDetail": "At {company} people approved {unedited} of its last {decided} suggestions as they were, in {days} days.",
+    "seeRecord": "See its record",
+    "executiveDecides": "An Executive decides",
+    "spendFailed": "What they spent could not be read",
+    "spend": {
+      "today": "Spent today",
+      "ofLimit": "of {limit} allowed a day",
+      "noLimit": "No limit set",
+      "month": "This month",
+      "same": "The same as by this day last month",
+      "more": "{amount} more than by this day last month",
+      "less": "{amount} less than by this day last month"
+    },
+    "caption": "The assistants, what each may do and what it spent",
+    "columns": {
+      "agent": "Assistant",
+      "may": "What it may do",
+      "spent": "Spent today",
+      "agreed": "Approved as they were, {days} days"
+    },
+    "work": {
+      "triage": "Chooses who takes a new lead, and finds repeats",
+      "concierge": "Writes answers to customers on WhatsApp",
+      "copilot": "Sums up a call and suggests what to record",
+      "sizing": "Makes a draft quote from the pump or roof size",
+      "orchestrator": "Suggests visit times and asks for missing papers",
+      "chief": "Writes the day’s summary for Executives"
+    },
+    "stopped": "Stopped",
+    "offNoLimit": "Off, no daily limit",
+    "below": "{count, plural, one {less in # kind of work} other {less in # kinds of work}}",
+    "ofDay": "of {limit}",
+    "agreedOf": "{unedited} of {decided}",
+    "noneDecided": "Nothing decided yet",
+    "suggestsNothing": "Suggests nothing",
+    "words": {
+      "title": "What the words mean",
+      "shadow": "It writes down what it would do. Nobody is asked, and nothing happens.",
+      "suggest": "People see its idea and do the work themselves.",
+      "needs_approval": "It does the work after a person says yes.",
+      "automatic": "It does the work and tells the person it was for."
+    },
+    "readOnly": "Only an Executive changes what an assistant may do and what it may spend."
   }
 }

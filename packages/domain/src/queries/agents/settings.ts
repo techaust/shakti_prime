@@ -11,12 +11,22 @@ import { and, gte, inArray, sql } from 'drizzle-orm';
 import { AGENT_ACTION_TYPES } from '../../ai/action-types';
 import { appliedAutonomy, resolveAgentConfig, type AgentConfigRow } from '../../ai/config';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
-import { promotionDecisions, promotionFigures, promotionWindow } from '../../ai/promotion';
+import {
+  promotionDecisions,
+  promotionFigures,
+  promotionWindow,
+  type DecisionCounts,
+} from '../../ai/promotion';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { requestCoversAllCompanies } from '../tax/tax-settings';
 import { readVoiceSpend } from '../voice/spend';
 import { readVoiceStopped } from '../voice/stop';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+/** The kinds of work an agent may propose. */
+const actionTypesOf = (agent: AgentRoleKey) =>
+  Object.values(AGENT_ACTION_TYPES).filter((t) => t.agents.includes(agent));
 
 /** A company id no company has: resolving at it applies only the group's settings. */
 const GROUP_LEVEL = 0;
@@ -46,8 +56,10 @@ const NO_ACTION_TYPE = '';
  * autonomy, the autonomy that applies and where it comes from, and what the empty choice would
  * inherit; its daily spend cap and, at a company, the group's cap, which applies as well; what it
  * spent today (from its runs); and for each action type the same autonomies and the decisions the
- * promotion rule counts in its window. Beside them, Talk to Shakti's spend at the level and whether
- * the group's stop switch for it is on. Opens with either agent control.
+ * promotion rule counts in its window. Beside them, the action types that have earned the sign-off
+ * in a company of the request and still wait for it (`earned`); whether the request may set the
+ * group's level; and Talk to Shakti's spend at the level and whether the group's stop switch for it
+ * is on. Opens with either agent control.
  */
 export async function loadAgentSettings(
   ctx: Ctx,
@@ -56,7 +68,7 @@ export async function loadAgentSettings(
   assertAgentControl(ctx);
   const level = ctx.entityIds.length === 1 ? (ctx.entityIds[0] ?? null) : null;
   const c = schema.agentConfigs;
-  const rows: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] = (
+  const every: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] =
     await ctx.tx
       .select({
         agent: c.agent,
@@ -68,8 +80,8 @@ export async function loadAgentSettings(
         demotedAt: c.demotedAt,
         demotionCause: c.demotionCause,
       })
-      .from(c)
-  ).filter((r) => r.entityId === null || r.entityId === level);
+      .from(c);
+  const rows = every.filter((r) => r.entityId === null || r.entityId === level);
   const at = (agent: string | null, actionType: string | null, entityId = level) =>
     rows.find((r) => r.agent === agent && r.actionType === actionType && r.entityId === entityId);
 
@@ -90,9 +102,37 @@ export async function loadAgentSettings(
     )
     .groupBy(r.agent);
 
-  const records = await promotionDecisions(ctx.tx, {
-    entityIds: level === null ? ctx.entityIds : [level],
-    ...promotionWindow(options.now ?? new Date()),
+  // The rule is earned company by company, so the decisions are read by company and added up.
+  const window = promotionWindow(options.now ?? new Date());
+  const byCompany: { entityId: number; decisions: DecisionCounts[] }[] = [];
+  for (const entityId of [...ctx.entityIds].sort((x, y) => x - y)) {
+    const decisions = await promotionDecisions(ctx.tx, { entityIds: [entityId], ...window });
+    byCompany.push({ entityId, decisions });
+  }
+  const record = (agent: AgentRoleKey, name: string) => {
+    const all = byCompany.flatMap(({ decisions }) =>
+      decisions.filter((d) => d.agent === agent && d.actionType === name),
+    );
+    const sum = (key: 'decided' | 'unedited' | 'edited' | 'rejected') =>
+      all.reduce((total, d) => total + d[key], 0);
+    return {
+      decided: sum('decided'),
+      unedited: sum('unedited'),
+      edited: sum('edited'),
+      rejected: sum('rejected'),
+    };
+  };
+  const earned = byCompany.flatMap(({ entityId, decisions }) => {
+    const here = every.filter((r) => r.entityId === null || r.entityId === entityId);
+    return AGENT_ROLE_KEYS.flatMap((agent) =>
+      actionTypesOf(agent).flatMap((type) => {
+        const counts = decisions.find((d) => d.agent === agent && d.actionType === type.name);
+        const { meetsRule, decided, unedited } = promotionFigures(agent, type, counts, 0);
+        const waits =
+          meetsRule && appliedAutonomy(here, agent, type.name, entityId).autonomy !== 'automatic';
+        return waits ? [{ entityId, agent, actionType: type.name, decided, unedited }] : [];
+      }),
+    );
   });
 
   const voice = await readVoiceSpend(ctx, options.now ?? new Date());
@@ -139,33 +179,32 @@ export async function loadAgentSettings(
         groupCapPaise: group?.dailySpendCapPaise ?? null,
         spentTodayPaise: Number(spent?.paise ?? 0),
         runsToday: spent?.runs ?? 0,
-        actionTypes: Object.values(AGENT_ACTION_TYPES)
-          .filter((t) => t.agents.includes(agent))
-          .map((t) => {
-            const record = records.find((x) => x.agent === agent && x.actionType === t.name);
-            const own = at(agent, t.name);
-            const figures = promotionFigures(agent, t, record, 0);
-            return {
-              actionType: t.name,
-              shadowOnly: t.command === undefined,
-              autonomy: (own?.autonomy as AgentAutonomy | undefined) ?? null,
-              ...applied(agent, t.name),
-              decided: figures.decided,
-              unedited: figures.unedited,
-              edited: figures.edited,
-              rejected: figures.rejected,
-              uneditedShare: figures.uneditedShare,
-              // The rule is earned in one company: at the group it is never met.
-              meetsRule: level !== null && figures.meetsRule,
-              automaticAvailable: figures.automaticAvailable,
-              lastDemotion:
-                own?.demotedAt == null || own.demotionCause == null
-                  ? null
-                  : { at: own.demotedAt.toISOString(), cause: own.demotionCause },
-            };
-          }),
+        actionTypes: actionTypesOf(agent).map((t) => {
+          const own = at(agent, t.name);
+          const figures = promotionFigures(agent, t, record(agent, t.name), 0);
+          return {
+            actionType: t.name,
+            shadowOnly: t.command === undefined,
+            autonomy: (own?.autonomy as AgentAutonomy | undefined) ?? null,
+            ...applied(agent, t.name),
+            decided: figures.decided,
+            unedited: figures.unedited,
+            edited: figures.edited,
+            rejected: figures.rejected,
+            uneditedShare: figures.uneditedShare,
+            // The rule is earned in one company: at the group it is never met.
+            meetsRule: level !== null && figures.meetsRule,
+            automaticAvailable: figures.automaticAvailable,
+            lastDemotion:
+              own?.demotedAt == null || own.demotionCause == null
+                ? null
+                : { at: own.demotedAt.toISOString(), cause: own.demotionCause },
+          };
+        }),
       };
     }),
+    earned,
+    coversGroup: await requestCoversAllCompanies(ctx),
     voice: { ...voice, stopped: voiceStopped },
   });
 }

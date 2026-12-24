@@ -227,16 +227,19 @@ export async function shadowReport(rawInput: unknown): Promise<ActionResult<Shad
 }
 
 /**
- * What the assistants spent at the level being viewed: today beside the daily limit, and this
- * month beside last month to the same day.
+ * What the assistants spent at the level being viewed, or in the one company named: today beside
+ * the daily limit, and this month beside last month to the same day.
  */
-export async function agentSpendSummary(): Promise<ActionResult<AgentSpendSummaryDto>> {
+export async function agentSpendSummary(
+  rawInput?: unknown,
+): Promise<ActionResult<AgentSpendSummaryDto>> {
   return toResult('agentSpendSummary', async () => {
     const principal = await signedIn();
+    const input = parseInput(AgentSettingsInput, rawInput ?? {});
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
+      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
       (context) => loadAgentSpendSummaryQuery(context),
       { name: 'agentSpendSummary' },
     );

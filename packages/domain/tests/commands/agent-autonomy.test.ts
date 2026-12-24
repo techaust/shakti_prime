@@ -365,6 +365,39 @@ describe('agents.promotion.signoff', () => {
     });
   });
 
+  it('the settings say what waits for the sign-off, company by company, until it is given', async () => {
+    await clearSettings();
+    const at = ownMoment();
+    const now = new Date(at.getTime() + DAY);
+    const screen = (p: Principal) =>
+      asPrincipal(p, (context) => loadAgentSettings(context, { now }));
+    // 199 of 199 is one short of the rule.
+    await record(at, { unedited: 199 });
+    expect((await screen(executive)).earned).toEqual([]);
+    await record(at, { unedited: 1, edited: 2 });
+    const facts = {
+      entityId: ENTITY,
+      agent: 'agent:copilot',
+      actionType: FACTS,
+      decided: 202,
+      unedited: 200,
+    };
+    // While every company is viewed too, where no record is added up over the companies.
+    const group = await screen(executive);
+    expect(group).toMatchObject({ entityId: null, coversGroup: true, earned: [facts] });
+    // A General Manager is told of their own company's; another company's is nobody's there.
+    expect(await screen(gm)).toMatchObject({
+      entityId: ENTITY,
+      coversGroup: false,
+      earned: [facts],
+    });
+    expect(await screen(executiveOfOne)).toMatchObject({ coversGroup: false, earned: [] });
+    // Once it does it on its own, nothing waits.
+    await run(executive, signOffPromotion, input, now);
+    expect((await screen(executive)).earned).toEqual([]);
+    await clearSettings();
+  });
+
   it('leaves Automatic to the sign-off: the settings command refuses it everywhere', async () => {
     for (const at of [
       { actionType: FACTS, entityId: ENTITY },

@@ -645,6 +645,23 @@ export const AgentSettingsDto = z
       .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
       .strict(),
     agents: z.array(AgentSettingDto),
+    /**
+     * The action types whose record in a company of the request meets the promotion rule while they
+     * still ask there: each waits for an Executive's sign-off.
+     */
+    earned: z.array(
+      z
+        .object({
+          entityId: EntityIdSchema,
+          agent: AgentRoleKeySchema,
+          actionType: AgentActionTypeSchema,
+          decided: z.number().int().min(1),
+          unedited: z.number().int().min(1),
+        })
+        .strict(),
+    ),
+    /** The request is for every active company, as a setting of the group's level needs. */
+    coversGroup: z.boolean(),
     /** Talk to Shakti: what it cost at this level, and whether the group's stop switch is on. */
     voice: VoiceSpend.extend({ stopped: z.boolean() }).strict(),
   })

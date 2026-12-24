@@ -1,95 +1,93 @@
-import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { agentSettings } from '../../../../actions/agents';
-import { AgentsScreen } from '../../../../components/agents/agents-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { agentSettings, agentSpendSummary } from '../../../../actions/agents';
+import { StartAllAssistants, StopAllAssistants } from '../../../../components/agents/assistant-asks';
+import { AssistantsOverview } from '../../../../components/agents/assistants-overview';
+import { FailedRead } from '../../../../components/integrations/failed-read';
 import { Page } from '../../../../components/shell/page';
+import { PageMore } from '../../../../components/shell/page-more';
 import { aiProvider } from '../../../../integrations/ai';
 import { navRequires } from '../../../../nav';
+import {
+  canChooseAllCompanies,
+  companyNames,
+  screenAccess,
+  screenTitle,
+} from '../../../../screens/access';
 import { AGENT_TRACES_REQUIRE } from '../../../../screens/agent-runs';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('admin-agents'), (await getTranslations('agents'))('admin.title'));
+  return screenTitle(navRequires('admin-agents'), (await getTranslations('assistants'))('title'));
 }
 
 /**
- * Admin › Agents (docs/03-roadmap-appendix/phase1.md §7.1): the kill switches for an Executive or a GM
- * (`agents.killswitch`), and for an Executive (`agents.autonomy.write`) each agent's autonomy, its
- * daily spending limit and the autonomy of each action type, at the company chosen at the top or
- * for the whole group; and a way to the Triage agent's shadow report (A1), the Caller
- * Co-pilot's (A2) and the WhatsApp Concierge's (A3). At a company each action type shows its
- * promotion figures, the Executive's Sign off when the rule holds (`agents.promotion.signoff`) and
- * the last time it went back to asking for approval by itself (AU1). G6 adds the Sizing & Quote
- * agent's and the Orchestrator's reports, and, for an Executive, the runs and their traces. What
- * Talk to Shakti costs stands beside them, with the switch that stops it for everyone.
+ * Settings › Assistants: what each assistant may do and what it spends, for the company chosen at
+ * the top or every company viewed, and the stop of all of them, always in sight. What an Executive
+ * changes is on each one's own page. `?company=` opens one company the person works in (the link
+ * of a notice that an assistant asks again).
  */
-export default async function AgentsPage({
+export default async function AssistantsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const screen = await screenAccess(navRequires('admin-agents'));
   const { principal, access, activeEntityId, can } = screen;
-  // AU1: `?company=` opens one company the caller works in (a demotion notice's link).
   const asked = companyParam((await searchParams).company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const t = await getTranslations('agents');
-  const settings = await agentSettings(asked === undefined ? undefined : { entityId: asked });
+  const t = await getTranslations('assistants');
+  const at = asked === undefined ? undefined : { entityId: asked };
+  const [settings, spend] = await Promise.all([agentSettings(at), agentSpendSummary(at)]);
   const level = asked ?? activeEntityId;
-  const companyName = level === undefined ? undefined : companyNames(access)[level];
+  const names = companyNames(access);
+  const company = level === undefined ? undefined : names[level];
+  // The switches of the group are set only while every company is viewed (ADR 0016).
+  const mayStop = settings.ok && (settings.data.entityId !== null || settings.data.coversGroup);
   return (
     <Page
-      title={t('admin.title')}
-      description={t('admin.intro')}
-      actions={
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="secondary">
-            <Link href="/admin/agents/shadow">{t('admin.view')}</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/admin/agents/copilot">{t('copilotReport.open')}</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/admin/agents/concierge">{t('conciergeReport.open')}</Link>
-          </Button>
-          {/* G6: the Sizing & Quote agent's and the Orchestrator's reports, and the runs. */}
-          <Button asChild variant="secondary">
-            <Link href="/admin/agents/sizing">{t('phase6Report.openSizing')}</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href="/admin/agents/orchestrator">{t('phase6Report.openOrchestrator')}</Link>
-          </Button>
-          {AGENT_TRACES_REQUIRE.every((g) => can(g.key, g.scope)) ? (
-            <Button asChild variant="secondary">
-              <Link href="/admin/agents/runs">{t('runs.open')}</Link>
-            </Button>
-          ) : null}
-        </div>
+      title={t('title')}
+      description={
+        company === undefined ? t('introGroup') : t('introCompany', { company })
+      }
+      secondary={
+        mayStop && settings.data.allEnabled ? (
+          <StopAllAssistants entityId={settings.data.entityId} company={company} />
+        ) : undefined
+      }
+      more={
+        AGENT_TRACES_REQUIRE.every((g) => can(g.key, g.scope)) ? (
+          <PageMore
+            label={t('more')}
+            items={[{ id: 'runs', label: t('openRuns'), href: '/admin/agents/runs' }]}
+          />
+        ) : undefined
       }
     >
-      {aiProvider().claudeAvailable ? null : (
-        <p role="note" className="border-border bg-surface-2 rounded-lg border p-4">
-          {t('admin.notConnected')}
-        </p>
-      )}
       {settings.ok ? (
-        <AgentsScreen
-          initial={settings.data}
+        <AssistantsOverview
+          settings={settings.data}
+          spend={spend}
+          asked={asked}
+          company={company}
+          companies={names}
+          connected={aiProvider().claudeAvailable}
+          start={
+            mayStop ? (
+              <StartAllAssistants entityId={settings.data.entityId} company={company} />
+            ) : undefined
+          }
           canSetAutonomy={can('agents.autonomy.write', 'all')}
           canSignOff={can('agents.promotion.signoff', 'all')}
           canStopVoice={can('admin.flags.write', 'all')}
-          companyName={companyName}
+          canChooseAll={canChooseAllCompanies(screen)}
         />
       ) : (
-        <FailureMessage failure={firstFailure(settings)} />
+        <FailedRead failure={firstFailure(settings)} />
       )}
     </Page>
   );
