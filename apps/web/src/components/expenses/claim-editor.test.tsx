@@ -192,6 +192,8 @@ describe('a claim that cannot be saved', () => {
     await save();
     const sent = create.action.mock.calls[1]?.[0] as { lines: { receiptFileId: string }[] };
     expect(sent.lines.map((l) => l.receiptFileId)).toEqual([receipt(1), receipt(9), receipt(3)]);
+    // Answered, since React holds every later test's save as pending while one is on its way.
+    await create.answer(1, { ok: true, data: saved });
   });
 
   it('says so under the form when the refused spend was taken off before the answer', async () => {
