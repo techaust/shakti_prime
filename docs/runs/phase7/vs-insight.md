@@ -270,7 +270,7 @@ Written after taking in `feat/vs-shell` (`bfd94f74e`) and `main` (`740c52083`), 
 
 ### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): the screens, ready for the suites
 
-Built on `feat/vs-shell` at `831cac5fe`, which holds `main` to #479. No migration, no table, no new write, no change to an agent's file, none to the kit or to `components/shell` but its test's list of pages still to move, which is four shorter.
+Built on `feat/vs-shell` at `ec89cccf5` and `main` at `b5176ecab` (#485); the last merge is `394618bde`, and the lead's prep takes in what comes after. No migration, no table, no new write, no change to an agent's file, none to the kit or to `components/shell` but its test's list of pages still to move, which is four shorter.
 
 **What is built, by the brief's points**
 
@@ -294,14 +294,13 @@ Built on `feat/vs-shell` at `831cac5fe`, which holds `main` to #479. No migratio
 
 | Check | Result |
 |---|---|
-| `pnpm typecheck`, whole; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | pass, on `32a40c5a3`; after it only two test files of the domain and this page changed, and the domain's typecheck, lint of those folders and format pass again |
-| Unit tests: web; domain; contracts | 3,286 passed and 1 skipped (342 files); 4,462 (173); 382 (33) |
-| `pnpm build`; `pnpm --filter web js-budget` | pass; all 139 pages within budget, no limit changed |
+| `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs` (nothing changed), all whole, on `394618bde` | pass |
+| Unit tests there: web; domain | 3,491 passed and 1 skipped (346 files); 4,465 (173). Contracts: 382 (33), before the last merges |
+| `pnpm build`; `pnpm --filter web js-budget`, there | pass; all 139 pages within budget, no limit changed |
 | Journeys `reports margins targets inventory-home phase6-reports`, pictures not compared | desktop-light 46, desktop-dark 46, phone 46 passed |
 | Journeys `shell teams leave-guard design reports help`, desktop-light | 122 passed, 11 skipped by their own rules, 1 failed: `teams` still set its target in the old form. Mended; `teams` and `targets` in desktop-light and phone: 38 passed |
-| `reports margins` once more on `2c1fd226f`, desktop-light and phone | 52 passed |
+| `reports margins` once more on `2c1fd226f`, desktop-light and phone | 52 passed. No journey ran after that: what came later is the list "Changed lately" and three merges |
 | Domain suite, five files on this slot: `targets`, `report-pages`, `margins`; then `targets`, `reader-parity` | 77 of 78, then 35 of 35. The one failure was the grid's own test: a test team's name carries a tag since `main`'s #481. It reads the name now |
-| `pnpm db:docs` | run; its one change committed |
 | `check-doc-links.py` | `bad 1`, `main`'s (below) |
 | The three security suites whole; the Linux pictures; Lighthouse | **not run here** |
 
