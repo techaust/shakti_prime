@@ -5,9 +5,9 @@
 | Branch | `fix/fu-visit-cancelled` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: a message to customers ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), finished by seat 12 (lane 820), both Opus 5.6 at high |
-| State | every point is built; the closing checks are running (seat 12) |
-| Next step | the slice's journeys on a fresh database, then the review |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; briefed by seat 10 (lane 736), Opus 5.6 at high; built to the early check by seat 10 (lane 741), Opus 5.6 at high; the screens by seat 10 (lane 759), read and checked by seat 12 (lane 820), finished by seat 6 (lane 848), all Opus 5.6 at high |
+| State | built; reported done on 24-12-2026 |
+| Next step | the review |
 
 ## Brief
 **The owner, 23-12-2026:** a customer is told by WhatsApp when a confirmed visit of theirs is cancelled.
@@ -298,13 +298,13 @@ As the migrator, on 20,000 made-up customers, 40,000 visits, 40,000 message reco
 #### Left for the next stage
 The sentences in the questions (point 6), the order's fixed sentence, the help pages, the client's pack with the template's words, and the journeys.
 
-### 24-12-2026, seat 12 (lane 820): done, draft
-In the cloud, on 54335. Skill: none new; the change adds no command or table since the early check.
+### 24-12-2026, seat 12 (lane 820) and seat 6 (lane 848): done
+In the cloud, on 54335 and then on 54332. Seat 12 read the code and ran the suites; seat 6 ran the whole lint, a new build, the journeys and the look. Skill: none new; the change adds no command or table since the early check.
 
-**`main` is in** (#475, `4ca005c5c`). The slice's two migrations are 0455 and 0456, after `main`'s last, and `pnpm db:generate` writes nothing. `app.whatsapp_queue_milestone()` differs from 0380 and `app.whatsapp_send_extras()` from 0296, their latest in the tree, only by the lines of this slice; each of the five checks keeps every value it had and gains one. No key stands twice in a shared list.
+**`main` is in** (#475, `4ca005c5c`). The slice's two migrations are 0455 and 0456, after the last of `main` at #475, and `pnpm db:generate` writes nothing. `app.whatsapp_queue_milestone()` differs from 0380 and `app.whatsapp_send_extras()` from 0296, their latest in the tree, only by the lines of this slice; each of the five checks keeps every value it had and gains one. No key stands twice in a shared list.
 
 #### Seat 10's work, read against the brief
-Read in the code; the look on the screen and the journeys are still to come.
+Read in the code by seat 12; the look is below.
 
 | Part | Verdict |
 |---|---|
@@ -315,11 +315,11 @@ Read in the code; the look on the screen and the journeys are still to come.
 | The client's pack | its new paragraph stood against the table with no empty line, so it was drawn as a row of the table; mended |
 | The help | the schedule, projects and templates pages whole; the **Subsidy approvals** page said nothing of the customer; added |
 | DATABASE | it cited the slice's old migration numbers; mended |
-| The journeys | the Project Manager's whole. The other is the General Manager's, who runs projects too: no role of the seed only books visits, and Admin makes no new role. That person is held by the test of `visitCancelCheck()` on both pools |
+| The journeys | the Project Manager's whole. The other is the General Manager's, who runs projects too: no role of the seed only books visits, and such a person cannot open the schedule (below) |
 
 `apps/web/tests/no-order-amounts.test.ts`, new on `main`, lists what every milestone sends: it has the cancellation's days now.
 
-#### Checks so far, on the merged code
+#### Checks, on the merged code
 | Check | Result |
 |---|---|
 | `pnpm typecheck` | passed |
@@ -328,17 +328,58 @@ Read in the code; the look on the screen and the journeys are still to come.
 | `pnpm format:check`, `pnpm copy-lint` | clean |
 | `pnpm db:generate`, `db:docs`, `machines:docs` | nothing left to write |
 | `pnpm build`, `pnpm --filter web js-budget` | passed; 137 pages within budget |
-| `check-doc-links.py` | one bad path, `main`'s: `fu-label-files.md` names `docs/status-23-12` |
+| `check-doc-links.py` | one bad path, `main`'s own, in `fu-label-files.md`: a branch's name written as a path |
 | `pnpm lint` | passed (seat 6, 24-12-2026) |
 
-**The journeys and the look, seat 6 (lane 848), so far:**
-- `visits`, `project-visits` and `orders` (with `purchase-orders`, which the name also matches) on the fresh seed: 82 passed, none on a retry.
-- Neighbours on the same database afterwards: 133 passed, 6 skipped, 3 failed, all `projects.spec.ts:31`. Its project had left the list's first 50 rows because the run before had cancelled three projects; alone after a new seed it passed (31).
-- Every question was looked at on a computer and a phone, light and dark: 19 states, no fault of layout or theme, and the accessibility check passed on the questions.
-- A person who only books visits cannot open the schedule at all today: `listProjectPeople` asks for `projects.write`, on `main` too.
-- **For the lead:** a customer who asked not to be called shows that beside "Please call them."
+After seat 12's suites only documents and one help sentence changed: the help's and the two dialogs' unit tests ran again (80 passed), and copy lint is clean.
 
-Still to come: the report itself.
+#### Journeys (seat 6, on 54332, pictures not compared)
+| Run | Result |
+|---|---|
+| New seed: `visits`, `project-visits`, `orders` (its name also picks `purchase-orders`), the sign-ins; three browser projects | 82 passed, none on a second try |
+| The same database afterwards: `projects`, `subsidy`, `project-handover`, `schedule`, `notifications`, `whatsapp-quotes`, `field-notices`, `messages`, `help` | 133 passed, 6 skipped by the specs themselves, **3 failed**: `projects.spec.ts:31`, once in each browser project |
+| Seeded again, the projects made by the run before dated back by hand: `projects` alone | 31 passed |
+
+**The three failures are not this slice's.** `/projects` shows 50 rows, newest change first, and that journey's project stands 46th to 48th by the first seed's own times. The first run had cancelled three projects on this database, which put them above it. CI gives each browser project a database of its own, where one is cancelled. This slice's three seeded projects are dated April and come last. Two or three more seeded projects of today's date from any slice would make it fail in CI: the lead may want the journey to filter its list.
+
+#### The look (seat 6)
+On the production build, on a computer and a phone, light and dark, each as the person meets it. The accessibility check passed on every question with its answer read or failed.
+
+| Where | States seen |
+|---|---|
+| **Cancel visit** on the schedule | told; stopped messages; never agreed; no approved template; being read; not read, with the customer's number and without it |
+| **Cancel project** | told, with 2 confirmed visits and 1 proposed; only a proposed one, where nothing is said of the customer; no chat; being read; not read |
+| **Complete project**, **Subsidy received**, **Cancel project** on the Subsidy tab | no chat |
+| **Cancel the order** | its fixed sentence |
+| **WhatsApp templates**, the notice, its line in the notification settings, the chat with "The visit had changed before this was sent." | as they are |
+
+- Nothing is cut off or out of line, and the button works in every state. The words keep to design system §11.
+- A template not chosen reads the same as one not approved, by the same key, so only the second was pictured. The no-chat answer on the schedule is the journey's.
+- The client's pack was read as a document: the words stand under their table, apart from it.
+- **Mended:** the help of **WhatsApp templates** said that whoever cancelled the visit is told to call. When an order was cancelled it is the project's people, and it says so now.
+
+#### Somebody who only books visits
+No journey can be made honestly, and not only for want of a role:
+- All eleven staff roles are held by people the other journeys sign in as. Saving a role signs all of them out, which `roles.spec.ts` avoids for that reason.
+- Tried by hand on this slot: the Executive gave HR Admin **Schedule engineer visits** in Admin › Roles. The menu then showed **Visit schedule**, and the page said "You don't have access to this." The page reads `listProjectPeople()`, which asks for `projects.write` (`packages/domain/src/queries/projects/list-projects.ts:474`). It is so on `main` too.
+- So today only a person who also runs the company's projects can use the schedule. The rule for the other person is held by the test of `visitCancelCheck()` on both pools (`visit-cancelled.test.ts:442`).
+
+#### Questions for the lead
+| Question | Recommendation |
+|---|---|
+| The dialog shows "+91 … (asked not to be called)" for a number on the DND list or a customer who refused calls, and the new sentence beside it can say "Please call them." The words are the brief's, so I left them. May the office call about the customer's own visit? | The owner decides. If yes, the number's note stays and the two are both true; if no, the sentence needs a second form without the call |
+| The right to schedule visits gives a menu entry to a page that refuses | A slice of its own: let `listProjectPeople()` answer a person who schedules too |
+
+#### For the prep
+- **Pictures to make**, each for the three browser projects:
+  - new: `visit-cancel-customer-told` (`visits`), `visit-cancel-customer-not-told` (`project-visits`);
+  - changed: `project-cancel-visits-dialog` (`project-visits`), `whatsapp-templates` (`whatsapp-quotes`), `notification-settings` (`notifications`).
+  - Named from the code: no picture was compared here, and none was made.
+- **`main` has moved** to #481 since this branch took it (#475), and it is not taken in here. Its `fu_teams` holds 0455 to 0458, so this slice's 0455 and 0456 must move after them. None of the four names a function or a check this slice redefines.
+- The database on 54332 is used: the look wrote visits and notices into it.
+
+#### Not done
+Nothing of the brief is open but the questions above and the pictures.
 
 
 ## Review
