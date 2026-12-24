@@ -41,7 +41,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'across',
     reason: 'A list, a count or one record of a team’s rows, read through its `…Across` query.',
     calls: {
-      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'listInbox companyRead'],
+      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'inboxPage companyRead'],
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
@@ -152,7 +152,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
       'apps/web/src/actions/field.ts': ['listMobileDevices listMobileDevices'],
       'apps/web/src/actions/files.ts': ['fileStatus.file getFile'],
-      'apps/web/src/actions/handover.ts': ['ownPresence loadOwnPresence'],
+      'apps/web/src/actions/handover.ts': [
+        'ownPresence loadOwnPresence',
+        'ownPresences loadOwnPresences',
+      ],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -237,8 +240,18 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listTallyConnectors listTallyConnectors',
       ],
       'apps/web/src/actions/tax.ts': ['readTaxSettings readTaxSettings'],
+      // Settings › Teams: `admin.users.write` alone, over the companies of the request.
+      'apps/web/src/actions/teams.ts': [
+        'countOpenLeads countOpenLeads',
+        'listTeamOptions listTeamOptions',
+        'listTeamPeople listTeamPeople',
+        'loadTeams teamsScreen',
+      ],
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
+      ],
+      'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
+        'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
         'HolidaysPage.coversGroup requestCoversAllCompanies',

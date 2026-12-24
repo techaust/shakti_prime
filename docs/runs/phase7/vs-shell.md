@@ -573,6 +573,36 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 
 **Left alone,** as the lead ruled: M5, M6, M7, M8, L10 and L11. L12 is each area's. The open points of lane 798 stand.
 
+### 24-12-2026, seat 18, lane 834: on the line (cloud worktree)
+`origin/fix/fu-customers-across` is taken in by merge commits: `47f821d6e` (`1176427af`), and its two later test commits, `b2c2f987a` (`e9184b407`), without a conflict. `packages/db` is equal to theirs, so no migration is this branch's.
+
+**The clashes.** The lead's twelve, and one more, `tools/copy-lint/copy-lint.config.json`.
+
+| File | Settled |
+|---|---|
+| `e2e/design.spec.ts` | both sides whole |
+| `en.json` | both whole (`merge-json.py`): no key was changed by both; every key was compared with both sides afterwards |
+| `design/page.tsx` | four views under one address: colours, parts, more parts, form |
+| `parts-gallery.tsx` | their `Shelf` from its own file, our `ListFilters` |
+| `profile-menu.tsx` | our items; every failure said by `useSayError()` |
+| `use-company-switch.ts` | our question before leaving, their lost answer (`connection_lost`) and wait for the sentence |
+| `i18n/add-messages.tsx` | our joining of groups, which also joins a page's own error sentences to the short set |
+| `i18n/client-messages.tsx` | their sentences and `auth` groups first, then our cut to the names this person can meet; `PageErrorSentences` and `PageMessages` both |
+| `client-namespaces.test.ts` | their `pattern` in place of our `parts`; the cases of both |
+| `nav.ts` | our icons and no groups; their notes; the catalogue by `anyOf`; Teams with our Settings icon |
+| `docs/08-design-system.md` | our rows, with their third view of `/design` and their rule on classes no token makes |
+| `reader-parity.test.ts` | the readers of both |
+| `copy-lint.config.json` | the union of both lists of button keys; ours held nothing theirs lacked |
+
+**What no conflict showed.**
+- Teams has its line in the settings, "Teams: Who leads which callers", beside Team members, for the Executive alone (`menu.test.ts`: 24 screens in place of 23), with words for the search.
+- Our own readers of `errors.*` moved to `useSayError()`: the sign-out, the person's menu, taking new leads, the company switcher. `useContrastChoice` now hands on the key alone. `use-error-words.ts` is the only file that reads the group.
+- `instrumentation-client.ts`, `history-first.ts` and `app/providers.tsx` are theirs to the letter, and `leaveGuard` stands nowhere.
+- Two pages new since then did not keep the header's rules. Teams drew Add a team in the page's body: it is the header's main button now. The order without prices handed over its way back as a button (`actions`): it has the way back above the title and its state beside it, as `/design` shows them. Neither joined the list of pages still to move.
+- The list of reads over several companies (`several-company-reads.ts`, new on their side) lacked our `ownPresences`: it stands under "own rows", beside `ownPresence`.
+
+**Checks so far.** Typecheck of the 12 tasks and the whole lint clean; format and copy lint clean; all unit tests pass (12 tasks, none from the cache; web 3,160 and 1 skipped).
+
 ## Review
 
 ### 23-12-2026, seat 11, lane 781: second review
