@@ -376,3 +376,44 @@ Point 4 is built, on `fix/fu-teams` at `5c0bdc0e6` (lane 829, Opus 5.6 at high).
 Approved as built, the wording for one day too. The tip of `fix/fu-teams` holds the corrected journey: take it in. Then the three pictures `home-team-changed` with `e2e:snap` in the Linux image on a fresh database, each opened; every other picture is GitHub's to compare. One review follows, by seat 20.
 
 ## Review
+
+### 24-12-2026, seat 20 (lane 842), Opus 5.6 at high
+
+**Verdict: yes, it may go to the merge, once the three pictures `home-team-changed` of seat 16 are in** (without them GitHub's journeys fail). Nothing High or Medium. Reviewed at `10c1ba2f5`. The tip of `fix/fu-teams` that seat 16 took in changed one line of `teams.spec.ts` and two pictures of `agents.spec.ts`, and no file of this slice.
+
+**Findings**
+
+| # | Severity | Where | What goes wrong, for whom | How confirmed | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | Low | `packages/db/migrations/0460_fu_team_day_rls.sql:29-30` | A role saved while the migration runs is not recorded: the rows are copied first, and the trigger then waits for the open save. The person's role names the new team and the record the old one, so their new work counts for the old team until their roles are next saved. Nobody is affected today, since nothing is deployed. | Run: a change of team held open across the migration left one of 4,402 people so | `lock table user_entity_roles in share row exclusive mode;` before the insert |
+| 2 | Low | `packages/domain/src/queries/sales/targets.ts` (`teamProgress()`), `apps/web/src/components/home/sections.tsx` (`Leaderboard`) | Somebody still in the team who is suspended, or whose role logs no calls, stands on the leaderboard with figures, no target and no word why. The team lead sees 12 calls beside callers with "of 40 (30%)" though a target of 40 is in force. The function's comment, that such a target belongs to another team, is not true of them, nor is the table's hidden caption ("Callers of your team … each against their target"). | Run, in the browser | The lead's choice: leave it and correct the comment and the caption, or show the target of whoever is in the team now |
+| 3 | Low, for the lead | The rule itself, not a defect of the build | A wrong team cannot be put right for the days already worked. Somebody invited with no team and given one later leaves the work between in no team, which no screen shows; somebody put in the wrong team by mistake leaves those days there. | Run: a call made between two saves stayed in no team | One sentence in `apps/web/help/admin-teams.md` or `admin-users.md`: choose the team before the person starts |
+
+**My own count.** A script read the plain rows and walked each piece of work through its person's moves, with no use of the product's functions. Eight seeds (20261225 to 20261232), two companies, three teams each, 488 moves and 5,600 pieces of work, many exactly on midnight in India, on 23:59:59.999, on the ends of a month, and on the moment of a change or a microsecond either side. **6,250 comparisons, 4,309 of them of figures above zero, no difference:**
+- each team's four figures on Home, each person's row, and the dates of joining and leaving;
+- the teams and "no team" together against the company, for day, week and month;
+- Ask's figure for the month against Home's;
+- each person's own figure.
+
+The moves were written into the record with their dates; the trigger was tested apart, below. With the end of a stay counted twice on purpose, the same script found 84 differences, so it can fail. In 64 of 576 team periods the kW of the rows, each rounded, differ from the team's by a hundredth or so; my sizes had three decimals, and the brief accepts it.
+
+**The record.** Its only writers are the invitation, Change roles, the first Executive, and the demo loader through those two commands; imports, archive, suspension and Move all leads write no role. Tried through the commands:
+- One row each for an invitation, a change, a way back, a company taken away and none left; six people changed at once, one row each and company.
+- None for the same save again, a role without calls in the same team, suspension, reactivation, or a team left out of the save.
+- Two saves at once, and a save rolled back: the builder's tests, run again here and passed.
+- An Executive cannot insert, change, delete, truncate, switch the trigger off or run the helpers. The owner of the table can truncate it.
+- Of the eleven roles only the Executive reads it, in the request's companies; no agent, no worker.
+
+**The definers.** `app.team_actuals()` answered a team lead for their own team alone, and the Executive and the General Manager for any team of the company; every other role, each agent, the workers and another company's team were refused. A lead given another team reads the new one and is refused the old. No function of the database and no query asks `app.target_actuals()` for a team any more: Home and a person's own progress ask for themselves. No open branch redefines it. `feat/vs-insight` still holds the old `teamProgress()`, which would be refused for a team lead, so its merge must keep this one.
+
+**What is paid.** The definitions of every function in `app` were compared before and after the migration: four are new, `app.target_actuals()` alone changed. On 3,000 people the answers of `app.incentive_actuals()`, `app.incentive_close_facts()`, the company's figures and 30 persons' own were the same before the migration, after it, and after 14,500 moves were written into the record. `app.incentive_payees()` and the salary sheet were compared by definition alone.
+
+**The migration with history** (3,000 people, 4,402 roles, a year of work: 1,095,000 calls, 549,000 stage moves, 54,000 orders): under 7 seconds, most of it waiting for the save I held open; it blocks writes to people, roles, teams, companies and principals meanwhile, not reads. A second run wrote nothing. Each of 98 teams kept its month's figures, but the two of finding 1.
+
+**The plan, measured after the merge,** with 17,500 rows in the record: `teamProgress()` for a month 38.9 ms at p95, the definer 29.4 ms; a week 47.1 ms, a day 44.0 ms. No work table is read whole; the record is read for the whole company twice, about 6 ms each.
+
+**The screen,** as the team lead on a computer, a tablet and a phone, light and dark, with 32 rows: the five lines, the sentence, the target beside a part of the month and a name of 77 characters all read well, and nothing is cut off. It is plain who was here when. Who left with no work is not listed, as decided. The help reads as the brief says. The Targets page shows targets and no figures, and its caller list holds the callers of now. Home is 4 px wider than the screen at 768 px and 5 px at 320 px, also with no such line on it: from the period buttons at 320 px, not found at 768 px, and not from this slice.
+
+**The checklist:** every point holds. The changed expectations in the db suite's `targets.test.ts` are stricter, as "For the lead" 9 says. **The three decisions and eleven answers:** I agree with all; finding 2 is the price of the second decision, and finding 3 of answers 5 and 6.
+
+**Not checked:** the whole suite and the grants and role matrix suites (the report has them on `f74252700`); the journeys, and the pictures in the Linux image; Ask's sentence from a model (its lookup was run, no key is here); a voice session; the build, the JavaScript budget and an axe run of my own. My first start of the development server tried to reach its maker's usage counter four times; this machine's network refused it, and it ran with that off afterwards.
