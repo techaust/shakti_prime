@@ -71,7 +71,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await expect(
         page.getByRole('heading', { name: 'Queues of your team', level: 2 }),
       ).toBeVisible();
-      await expect(tableOrCards(page, 'Team queues')).toBeVisible();
+      await expect(tableOrCards(page, "Your team's calls")).toBeVisible();
       await expectNoAxeViolations(page);
       // The counts change with what other journeys saved, and with no fixed table layout a wider
       // count moves the column heads too, so both tables are masked whole, heads and cells; the
@@ -81,7 +81,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
         mask: [
           page.getByRole('table'),
           board,
-          tableOrCards(page, 'Team queues'),
+          tableOrCards(page, "Your team's calls"),
           page.locator('main dl dd'),
           page.locator('time'),
         ],

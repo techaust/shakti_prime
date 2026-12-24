@@ -168,6 +168,9 @@ export function useDialling(
   // when another lead opens, never at once: offline it would go on without end.
   const { load: ask, failure: notAnswered } = ready;
   const [askAgain, setAskAgain] = useState(0);
+  const askNow = useCallback(() => {
+    setAskAgain((n) => n + 1);
+  }, []);
   const known = readiness?.entityId === entityId;
   useEffect(() => {
     if (known || entityId === undefined) return;
@@ -180,13 +183,11 @@ export function useDialling(
   }, [entityId, opportunityId, known, ask, askAgain]);
   useEffect(() => {
     if (notAnswered === undefined) return;
-    const timer = setTimeout(() => {
-      setAskAgain((n) => n + 1);
-    }, READY_RETRY_MS);
+    const timer = setTimeout(askNow, READY_RETRY_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [notAnswered]);
+  }, [notAnswered, askNow]);
 
   // What was placed on an earlier page of this visit and has no result yet.
   useEffect(() => {
@@ -312,7 +313,10 @@ export function useDialling(
     live,
     now,
     refusals: refusals !== undefined && refusals.lead === opportunityId ? refusals.reasons : [],
-    failure: dial.failure ?? ready.failure,
+    failure: dial.failure,
+    /** Why nobody could say whether Call is offered, and how to ask again. */
+    unread: notAnswered,
+    askNow,
   };
 }
 

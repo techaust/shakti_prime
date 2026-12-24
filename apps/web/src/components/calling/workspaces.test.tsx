@@ -771,6 +771,18 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(text()).toContain(en.calling.bar.howItWorks);
   });
 
+  it('asks again whether Call is offered by the one press that reads the page again', async () => {
+    atOnce.delete('dialReadiness');
+    await start();
+    const already = calls('dialReadiness').length;
+    await last('dialReadiness').lose();
+    await click(button(en.signal.retry));
+    expect(calls('dialReadiness')).toHaveLength(already + 1);
+    await last('dialReadiness').ok(READY);
+    expect(text()).not.toContain(en.signal.title);
+    expect(text()).toContain(en.calling.bar.howItWorks);
+  });
+
   it('opens a lead on its first answer, however often it was asked for', async () => {
     await start();
     holdLeads();
