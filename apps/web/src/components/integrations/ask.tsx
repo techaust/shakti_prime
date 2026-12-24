@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { useErrorWords } from '../../i18n/use-error-words';
+import { answerLost } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
 type Words = Pick<QuestionProps, 'title' | 'detail' | 'confirmLabel' | 'serious'>;
@@ -83,7 +84,12 @@ export function AskQuestion<T, I>({
             onDone?.(data);
             router.refresh();
           },
-          { onFailed: () => onFailed?.() },
+          {
+            // One whose answer never came leaves the page as it is: it could not be read either.
+            onFailed: (lost) => {
+              if (!answerLost(lost)) onFailed?.();
+            },
+          },
         );
       }}
     />

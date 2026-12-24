@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 18, Opus 5.6 at high, 24-12-2026 |
-| State | the screens are built; the journeys are being mended; paused at the seat's word, 24-12-2026 08:35 UTC |
-| Next step | the builder goes on: the 15 journeys below, then phone and dark, the last checks and the report |
+| State | the screens are built and `feat/vs-shell` (`6c1708547`) is in; the whole `test:security` is green on a fresh database but for one inventory line since mended and rerun; the journeys are being mended, 24-12-2026 12:25 UTC |
+| Next step | the builder goes on: a build and lint of the last fixes; a fresh database for the journeys, since the suites' rows push the seed's off the first page (`admin`, `triage`, `agent-traces`, `copilot`); then this area's journeys in three projects, `shell` and `leave-guard` in one, the pictures beside the drawing, the last checks and the report |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).

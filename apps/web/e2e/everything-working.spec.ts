@@ -11,9 +11,11 @@ import {
   test,
 } from './support/fixtures';
 import { pickMore } from './support/more';
+import { runLetters } from './support/run-letters';
 import {
   computerCard,
   leaveKey,
+  linkCompany,
   setUpComputer,
   stopComputer,
   TALLY,
@@ -61,9 +63,16 @@ test.describe('as an Executive', () => {
   test('a computer that never answered is a line, until it is stopped', async ({
     page,
   }, testInfo) => {
-    const name = `Till ${testInfo.project.name} ${String(Date.now()).slice(-6)}`;
+    const run = String(Date.now()).slice(-6);
+    const name = `Till ${testInfo.project.name} ${run}`;
     await setUpComputer(page, name);
     await leaveKey(page);
+    // The health check counts a computer once it is to read a company.
+    await linkCompany(page, {
+      computer: name,
+      company: 'RCREF',
+      tally: `RCREF till ${testInfo.project.name} ${runLetters(run)}`,
+    });
     try {
       await page.goto(ADDRESS);
       const line = todo(page).filter({ hasText: `${name} has not answered yet` });

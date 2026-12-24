@@ -2,9 +2,9 @@
 
 import { FailedState } from '@shakti/ui/failed-state';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import type { CommandFailure } from '../screens/use-command';
+import { useReadAgain } from './use-read-again';
 
 /**
  * What stands in the place of a page's content, or a part of it, whose read failed: what happened
@@ -21,7 +21,7 @@ export function FailedRead({
 }) {
   const t = useTranslations('systems.failed');
   const app = useTranslations('app');
-  const router = useRouter();
+  const readAgain = useReadAgain();
   const [pending, startTransition] = useTransition();
   if (failure === undefined) return null;
   const { reference } = failure;
@@ -34,7 +34,7 @@ export function FailedRead({
       pending={pending}
       onRetry={() => {
         startTransition(() => {
-          router.refresh();
+          readAgain();
         });
       }}
     />

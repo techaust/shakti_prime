@@ -22,6 +22,7 @@ import {
   privacySubjectHref,
 } from '../../screens/privacy';
 import { Page } from '../shell/page';
+import { useReadAgain } from '../integrations/use-read-again';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
@@ -51,6 +52,7 @@ export function PrivacyCaseScreen({
   const t = useTranslations('privacy');
   const text = usePrivacyText();
   const router = useRouter();
+  const readAgain = useReadAgain();
   const [open, setOpen] = useState<Open>();
   const answerButton = useRef<HTMLButtonElement>(null);
   const refuseButton = useRef<HTMLButtonElement>(null);
@@ -245,12 +247,7 @@ export function PrivacyCaseScreen({
               </Button>
             )}
             {exported?.fileId === null && !exported.expired ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  router.refresh();
-                }}
-              >
+              <Button variant="secondary" onClick={readAgain}>
                 {t('copy.checkAgain')}
               </Button>
             ) : null}

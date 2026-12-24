@@ -14,13 +14,14 @@ import type { ActionResult } from '../../actions/result';
 import { useSayError } from '../../i18n/use-error-words';
 import { CHECK_POLL_MS, CHECK_POLL_TRIES } from '../../screens/integrations';
 import { FailureMessage } from '../screens/failure';
-import { settle } from '../screens/settle';
+import { answerLost, settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { useReadAgain } from './use-read-again';
 
 /** Reads the page anew, so its answer is of now. */
 export function CheckAgain() {
   const t = useTranslations('systems.connections');
-  const router = useRouter();
+  const readAgain = useReadAgain();
   const [pending, startTransition] = useTransition();
   return (
     <Button
@@ -28,7 +29,7 @@ export function CheckAgain() {
       pending={pending}
       onClick={() => {
         startTransition(() => {
-          router.refresh();
+          readAgain();
         });
       }}
     >
@@ -85,8 +86,9 @@ function EachAgain({
               router.refresh();
             },
             {
-              onFailed: () => {
-                router.refresh();
+              // One whose answer never came leaves the page as it is: it could not be read either.
+              onFailed: (failure) => {
+                if (!answerLost(failure)) router.refresh();
               },
             },
           );
@@ -174,8 +176,10 @@ export function ConnectionsMore() {
             toast(t('timing'));
             startTransition(async () => {
               const result = await timeOne(crypto.randomUUID());
-              if (!result.ok) toast.error(sayError(result.error, result.reference));
-              else if (result.data.state === 'arrived') {
+              if (!result.ok) {
+                toast.error(sayError(result.error, result.reference));
+                if (answerLost(result)) return;
+              } else if (result.data.state === 'arrived') {
                 toast.success(t('timed', { milliseconds: result.data.milliseconds ?? 0 }));
               } else toast(t('notYet'));
               router.refresh();

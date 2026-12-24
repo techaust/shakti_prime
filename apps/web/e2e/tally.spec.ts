@@ -116,7 +116,9 @@ test.describe('the office computers that read Tally, as an Executive', () => {
     await expect(
       page.getByRole('region', { name: 'Stopped computers' }).getByText(name),
     ).toBeVisible();
-    await expect(page.getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
+    // Nothing was refused: neither the page nor a message at its corner says so.
+    await expect(page.getByRole('main').getByRole('alert').filter({ hasText: /./ })).toHaveCount(0);
+    await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0);
   });
 
   test('shows a new key once, and the computer, in every layout', async ({ page }, testInfo) => {
