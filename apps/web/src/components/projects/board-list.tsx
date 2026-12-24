@@ -13,12 +13,36 @@ import { LoadMore } from './load-more';
 import { ProjectName, useProjectName } from './project-name';
 import { RowAction } from './row-action';
 import { useMoreRows } from './use-more-rows';
-import { useWaitingWords } from './use-waiting-words';
+import { useWaitingWords, type WaitingWords } from './use-waiting-words';
+
+/** What a project waits for: the badge, and the words under it. */
+function WaitsFor({ row, words }: { row: ProjectBoardRowDto; words: WaitingWords }) {
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <StatusBadge tone={waitTone(row)}>{words.badge(row)}</StatusBadge>
+      <span className="text-text-muted text-body-dense line-clamp-2" data-dynamic>
+        {words.line(row)}
+      </span>
+    </span>
+  );
+}
+
+/** How long it has waited, and that it is late. */
+function Waited({ row }: { row: ProjectBoardRowDto }) {
+  const t = useTranslations('projects.list');
+  return (
+    <span className={row.late ? 'text-danger' : undefined} data-dynamic>
+      {row.daysWaited === 0 ? t('today') : t('days', { count: row.daysWaited })}
+      {row.late ? <span className="text-body-dense block font-medium">{t('late')}</span> : null}
+    </span>
+  );
+}
 
 /**
  * Needs attention or Going on: each project with the step it is at, what it waits for, its next
  * visit, how long it has waited and the one button that moves it on
- * (docs/runs/phase7/vs-projects.md, point 3). On a phone each is a card.
+ * (docs/runs/phase7/vs-projects.md, point 3). On a phone each is three short
+ * lines with the button beside them, so that several stand on the screen at once.
  */
 export function BoardList({
   view,
@@ -76,14 +100,7 @@ export function BoardList({
     {
       id: 'waits',
       header: t('columns.waits'),
-      cell: (row) => (
-        <span className="flex min-w-0 flex-col items-start gap-1">
-          <StatusBadge tone={waitTone(row)}>{words.badge(row)}</StatusBadge>
-          <span className="text-text-muted text-body-dense line-clamp-2" data-dynamic>
-            {words.line(row)}
-          </span>
-        </span>
-      ),
+      cell: (row) => <WaitsFor row={row} words={words} />,
     },
     {
       id: 'visit',
@@ -107,27 +124,47 @@ export function BoardList({
       id: 'waiting',
       header: t('columns.waiting'),
       numeric: true,
-      cell: (row) => (
-        <span className={row.late ? 'text-danger' : undefined} data-dynamic>
-          {row.daysWaited === 0 ? t('today') : t('days', { count: row.daysWaited })}
-          {row.late ? <span className="text-body-dense block font-medium">{t('late')}</span> : null}
-        </span>
-      ),
+      cell: (row) => <Waited row={row} />,
     },
   ];
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <PlainTable
-        caption={t(`caption.${view}`)}
-        columns={columns}
-        rows={list.rows}
-        rowKey={(row) => row.id}
-        actions={{
-          label: t('columns.action'),
-          cell: (row) => <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
-        }}
-      />
+      <div className="max-md:hidden">
+        <PlainTable
+          caption={t(`caption.${view}`)}
+          columns={columns}
+          rows={list.rows}
+          rowKey={(row) => row.id}
+          actions={{
+            label: t('columns.action'),
+            cell: (row) => <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
+          }}
+        />
+      </div>
+      <ul aria-label={t(`caption.${view}`)} className="flex flex-col md:hidden">
+        {list.rows.map((row) => (
+          <li key={row.id} className="border-border flex flex-col gap-2 border-b py-3">
+            <div className="flex items-start justify-between gap-3">
+              <ProjectName
+                project={row}
+                href={projectHref(row.entityId, row.id, { from: view })}
+                company={companies?.[row.entityId]}
+                step={words.placeName(row)}
+              />
+              <span className="shrink-0 text-right tabular-nums">
+                <Waited row={row} />
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="min-w-0 flex-1 basis-32">
+                <WaitsFor row={row} words={words} />
+              </div>
+              <RowAction row={row} name={nameOf(row)} from={view} words={words} />
+            </div>
+          </li>
+        ))}
+      </ul>
       <LoadMore list={list} />
     </div>
   );

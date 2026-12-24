@@ -52,7 +52,7 @@ export function HeldList({
               title={
                 <Link
                   href={projectHref(row.entityId, row.id, { from: 'going' })}
-                  className="text-accent-text hover:underline"
+                  className="hover:underline"
                 >
                   {name}
                 </Link>

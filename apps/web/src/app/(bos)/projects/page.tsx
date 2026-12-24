@@ -256,7 +256,7 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
 async function StepsView({ board, query }: Shown) {
   const read = await board;
   if (!read.ok) return <ReadFailed failure={firstFailure(read)} />;
-  return <Lanes lanes={read.data.lanes} query={query} />;
+  return <Lanes lanes={read.data.lanes} first={read.data.rows} query={query} />;
 }
 
 async function FinishedView(shown: Shown) {

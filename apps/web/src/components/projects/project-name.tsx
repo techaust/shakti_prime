@@ -31,9 +31,12 @@ export function ProjectName({
   project,
   href,
   company,
+  step,
 }: {
   project: NamedProject;
   href: Route;
+  /** Where it stands, on a phone's line, which has no column for it. */
+  step?: string | undefined;
   /** Its company's name, when more than one company is chosen. */
   company?: string | undefined;
 }) {
@@ -43,10 +46,11 @@ export function ProjectName({
     project.projectNo,
     project.segment === undefined ? undefined : t(`segments.${project.segment}`),
     company,
+    step,
   ].filter((words) => words !== undefined);
   return (
     <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-      <Link href={href} className="text-accent-text font-semibold hover:underline">
+      <Link href={href} className="font-semibold hover:underline">
         {nameOf(project)}
       </Link>
       <span className="text-text-muted text-body-dense font-normal">{about.join(', ')}</span>

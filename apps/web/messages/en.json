@@ -11336,7 +11336,10 @@
       "others": "Pumps and other projects",
       "count": "{count, plural, =0 {No projects} one {# project} other {# projects}}",
       "late": "{count, plural, one {# late} other {# late}}",
-      "none": "No projects here now."
+      "none": "No projects here now.",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "daysLate": "{count, plural, one {# day, late} other {# days, late}}",
+      "more": "{count, plural, one {# more at {step}} other {# more at {step}}}"
     },
     "finishedView": {
       "completed": "Completed",
