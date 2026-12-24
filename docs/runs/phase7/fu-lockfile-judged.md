@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lockfile-judged` on GitHub, from `fix/fu-close-out-ci` at `c4cbd0177` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731), Opus 5.6 at high |
-| State | built, every check run; two questions for the owner in the report |
-| Next step | the review, then the owner's `checks-ok` |
+| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731) and finished by seat 15 (lane 821), Opus 5.6 at high |
+| State | built, both reviews applied, every check run; one point for the lead and two questions for the owner in the report |
+| Next step | the lead's reading, then the owner's `checks-ok` |
 
 ## Brief
 Finding 2 of the last check of [fu-close-out-ci](fu-close-out-ci.md#review). The merge workflow leaves the lockfile out of the checks files (`automerge.yml:107`) because "pnpm checks" it (`:164`). pnpm 12.10.1 does not check enough: with no `package.json` changed, `pnpm install --frozen-lockfile` took a `pnpm-lock.yaml` that puts a committed folder, a committed archive, a git repository, an archive at an address or another registry package in the place of a test runner, and the replacement then ran under the runner's name (the table below). Such a pull request merges today with no label. **Needs:** `fix/fu-close-out-ci` merged first, since this branch starts from it and changes the same definitions. Take `main` in before the first commit, and check the line numbers below again: they are those of `c4cbd0177`.
@@ -308,8 +308,8 @@ Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none (the bri
 1. The decision of 13-10-2026 names what waits for `checks-ok`, and this adds one more kind. The label on this slice's pull request can be the yes, with a line in DECISIONS by the lead. Is that enough?
 2. Is it acceptable that one more registry package inside another package's entry, at a plain version with its integrity, merges on green with no label (SECURITY §8)? Recommended in the brief: yes, as every added dependency does today.
 
-### 23-12-2026, seat 10 (lane 731): the fix round after the two reviews
-Built in the cloud VM of seat 10, Opus 5.6 at high. Skills loaded: none. Every finding of both reviews is applied but seat 3's 9, a follow-up by the lead's word, and seat 3's 2 is applied only as far as the lead bounds it: **the point to read is under "To decide" below.** `main` is taken in twice, at `e5d2ea37d` before the work and at `e3b147768` before the final checks, both without a conflict; it changed neither the workflow, its test nor the lockfile. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS` and `APPROVED_COMMIT` are byte for byte `main`'s, and the reader reads `main`'s present lockfile whole: the 31 names of before and today's 10 peer pairs.
+### 24-12-2026, seat 10 (lane 731), finished by seat 15 (lane 821): the fix round after the two reviews
+Built in the cloud VMs of the two seats, Opus 5.6 at high. Skills loaded: none. Seat 10 wrote the fixes and the trials described first; **seat 15 read the whole change again, found three faults and two gaps, closed them ("What seat 15 found"), and ran the faults and the checks on the finished files.** Every finding of both reviews is applied but seat 3's 9, a follow-up by the lead's word, and seat 3's 2 is applied only as far as the lead bounds it: **the point to read is under "To decide" below.** `main` is taken in three times, at `e5d2ea37d`, `e3b147768` and, before the final checks, `4ca005c5c`, each without a conflict; it changed neither the workflow, its test nor the lockfile. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS` and `APPROVED_COMMIT` are byte for byte `main`'s, and the reader reads `main`'s present lockfile whole, which is also the one at the merge: the 31 names of before and today's 10 peer pairs, each entry and value as PyYAML gives them.
 
 **Seat 4's findings**
 
@@ -339,7 +339,7 @@ Also changed: the sentence in a summary now says "an entry that is more than a p
 
 **Tried with pnpm 12.10.1,** in the closed network namespace with a stand-in registry, a store of its own, `--frozen-lockfile --ignore-scripts`, listing every `.bin`:
 - 53 lockfiles about commands. A new command came into a `.bin` in 14 of them, by one way only: a peer that a direct dependency's entry names and its snapshot holds. It came in under both sections, with and without the brackets, marked `optional: false`, for the root, for one package alone, for one of our packages that another links to, and under another package's name. The guard lists every one.
-- None came in, and the guard calls it ordinary or lists it without need: a peer marked optional, one that is a direct dependency of the same package (at another version too: the direct one's command stays), a peer's own peer or dependency, a peer of a transitive dependency, a peer not in the snapshot, a dependency that is no peer, `transitivePeerDependencies`, `bundledDependencies`, a meta entry with no peer, and packages called `eslint…` or `prettier…`, which older pnpm versions hoisted by name. We set neither `publicHoistPattern` nor `shamefullyHoist`; `pnpm-workspace.yaml` and `.npmrc` are checks files.
+- None came in, and the guard calls it ordinary or lists it without need: a peer marked optional, one that is a direct dependency of the same package at the same version (at another version its other commands do come in: see below), a peer's own peer or dependency, a peer of a transitive dependency, a peer not in the snapshot, a dependency that is no peer, `transitivePeerDependencies`, `bundledDependencies`, a meta entry with no peer, and packages called `eslint…` or `prettier…`, which older pnpm versions hoisted by name. We set neither `publicHoistPattern` nor `shamefullyHoist`; `pnpm-workspace.yaml` and `.npmrc` are checks files.
 - `hasBin` taken out leaves the tool with no command, so its script fails: ordinary, as before.
 - The 98 lockfiles of the first round again: pnpm took 51, of which 21 wait by a name, 19 stop the reader and 11 are ordinary, the same 11 as before.
 - 72 packages with odd metadata of my own (56 deprecations, 16 `engines`) in one lockfile that pnpm wrote: read whole.
@@ -348,19 +348,73 @@ Also changed: the sentence in a summary now says "an entry that is more than a p
 
 **Hostile and large files:** 18 lines and files up to 1.6 million characters: none slow, none crashed. A read of the present lockfile takes 2.4 seconds here, as before, and one of 5 MiB 15.
 
-**Each look seen to fail.** Being run.
+**What seat 15 found** in a strict reading of the change to `automerge.yml`, each confirmed first and then closed with its test
 
-**Tests:** Being counted.
+| # | What was wrong | What was built |
+|---|---|---|
+| 1 | **A way past the guard:** a peer was passed over when the package has a direct dependency of the same name, whatever that one is. With the direct one at version 1 and the peer at version 2, pnpm put a command into the `.bin` that only version 2 has, and the look called it ordinary; the same where the direct one stands for another package | The two are compared by package and version (`target`, `$own`), not by name. Two cases that wait, one that merges |
+| 2 | **A narrower one:** where an approved alias stands for a package whose name starts with a digit (`7tool`), its value was read as a version, so a peer it brings was not found. pnpm took it, and the look called it ordinary | One rule tells an alias from a version by its `@` (`target`). Three cases |
+| 3 | A failure of `jq` while two lockfiles are compared stopped the whole look, so no other pull request was judged. It merged nothing | That pull request is left to the next look and the others go on. One case |
+| 4 | The case for seat 3's 2 passed with the fix taken out: a pull request whose lockfile is `main`'s own changes no lockfile, so the judging of the push never ran | The case now holds another checks file that needs the label, asks that the push was judged, and has a third part: what the owner approved and the push dropped takes the label off |
+| 5 | "is read from its blob" had no limit of its own, though it does as much work as the one beside it | 60 seconds, as the two others |
 
-**Checks**, on `main` at `e3b147768` and this branch
+Tried and sound: a peer named by a number in another spelling (`0x3e8`, `1e3`, `1000.0`: pnpm keeps the text as it stands), a dependency with no specifier or that the `package.json` does not have (pnpm refuses it), `packageManagerDependencies` in the main document (listed; pnpm passes it over), brackets that name what is no peer. The sizes are far from a limit: `LOCK_KEYS` is about 11 KB and an argument may be 128, and both lockfiles go in as input.
+
+**Random lockfiles about peers:** 4,000, with peers, marks, brackets, aliases, two versions of one package and direct dependencies of either kind, each installed with pnpm 12.10.1 in the closed namespace. pnpm took 3,813. A command of a package that is no direct dependency came into a `.bin` in 3,328 of them, and the guard named the peer in every one; it named one in 56 more where no new command came. The definitions as seat 10 left them missed 24 of the 282 that pnpm took of a first 300.
+
+**The history again, on the finished definitions:** the 32 pull requests merged since 16-10-2026 with a change of the lockfile give the same answers, word for word, as before findings 1 and 2: of the brief's 28, 22 ordinary and the same 6 waiting. So the two fixes would have held nothing back.
+
+**Each finding, where it stands and what holds it**
+
+| Finding | `automerge.yml` | The cases that fail with it taken out (how many of 162) |
+|---|---|---|
+| Seat 4's 1 | 305 to 331 | no pair listed 15; only those under `dependencies` 2; the brackets forgotten 11; any mark counts as optional 1; the optional listed too 3; the direct ones listed too 3; a direct one of another package of ours counts 2; peers on one line 1 |
+| Seat 4's 2 | 283 | `@jsr` plain 2; in small letters only 1 |
+| Seat 4's 3 | 290 to 294 | its program at any version 2; any package beside pnpm 1 |
+| Seat 4's 4 | 343 to 347 | a version with no entry 3; an alias with none 1 |
+| Seat 4's 5, seat 3's 1 | 216 to 222, 243 to 265, 583 | no text of lines 8; under any field 2; its first line anywhere 2; its lines less far in 1; values that start with a letter or digit only 8; an `engines` name with no dash 1; the wrong line named 4 |
+| Seat 3's 2 | 696 to 701 | the label goes at such a merge 1; it stays at any clean merge 2; the merge itself not looked at 1 |
+| Seat 3's 3 | the tests, 3048, 3060 and 3233 | a limit, which no case can show |
+| Seat 3's 4 | 926 to 934 | deleted 2; new 3; from `main` 1 |
+| Seat 3's 5 | 384, 547 | nothing said 81; new for gone 9, and after the label 2 |
+| Seat 3's 6, seat 4's 1 and 4 | SECURITY §8 | words |
+| Seat 3's 7 | 569 | `git hash-object` again 154 |
+| Seat 3's 8 | 376 | 1 |
+| Seat 3's 9 | not built | a follow-up, below |
+| Seat 15's 1, 2, 3 | 309, 330; 309; 935 to 938 | the name alone 2, own compared with its brackets 2; a digit read as a version 1, a scoped name not known 1; 1 |
+
+**Each look seen to fail.** 71 faults, one at a time in a scratch copy of the workflow file, on the 162 cases that concern the lockfile; with no fault none failed, and with each fault at least one did. 37 are in the table above; the other 34 are the first round's, again on the finished definitions:
+
+| Fault | Failed |
+|---|---|
+| The lockfile judged by nothing in the look; after the label | 126; 16 |
+| A link, a file, an address counted as ordinary; an alias | 30; 14 |
+| A package with no plain integrity; any kind of integrity; more beside the integrity | 21; 2; 1 |
+| A snapshot with no package; an unknown field of a snapshot, of a package, of a workspace package | 1; 1; 2; 4 |
+| The other sections | 16 |
+| An archive's name as a version; any name for a dependency; anything in the peers' brackets | 2; 2; 3 |
+| Any tool beside pnpm; the documents not told apart | 1; 6 |
+| The reader lets an unknown line pass | 19 |
+| The reader without its look at: characters; the end of the file; a line's place; an item's place; a name twice; `lockfileVersion`; items | 2; 2; 1; 1; 2; 1; 16 |
+| Unreadable at both commits counts as the same; unreadable after the label counts as empty; another order counts as a change | 2; 4; 1 |
+| No blob read; bytes not held against the `sha`; a failed read of a blob taken for a doubt | 3; 3; 1 |
+| Names not cleaned; not cut; more than five | 3; 1; 1 |
+
+Two of the 71 needed a second try: the fault for seat 3's 2 (finding 4 above), and one of my own that did not do what it said. After the last change of that one case, only its three faults and the run with none were repeated.
+
+**Tests:** 521 in `merge-workflows.test.ts` (461 after the first round, 359 on `main`). The cases take 116 seconds here one after another. The slowest is the repository's own lockfile with 3.0 seconds, then 1.5 and 1.1.
+
+**Checks**, on `main` at `4ca005c5c` and this branch
 
 | Check | Result |
 |---|---|
-| All | Being run |
+@@CHECKS@@
 
-**Not run:** the workflow on GitHub; jq 1.8.1, the runner's (1.7 here; a group that matched nothing now counts alike as null and as empty text, the one place where a version could matter that I know of); the real registries, `npm.jsr.io` and pnpm's own binary at an older version (seat 4's trials, not repeated: only the guard's half is tested); installs that run scripts; Windows; the security suite, `copy-lint`, `db:docs`, `machines:docs` and journeys, since nothing they cover changed. No live run was started and no label touched.
+**Not run:** the workflow on GitHub; jq 1.8.1, the runner's (1.7 here; a group that matched nothing now counts alike as null and as empty text, the one place where a version could matter that I know of), which the pull request's first CI run shows; the real registries, `npm.jsr.io` and pnpm's own binary at an older version (seat 4's trials, not repeated: only the guard's half is tested); installs that run scripts; Windows; actionlint and shellcheck, which the repository does not have. Seat 10's 98 lockfiles, 100,000 random ones and hostile files were not repeated after seat 15's fixes, which change what is done with the names and not how a line is read. The security suite and the journeys are not touched by this slice, nor are `copy-lint`, `db:docs` and `machines:docs`: nothing they cover changed. No live run was started and no label touched.
 
-**To decide, by the lead: how far seat 3's finding 2 goes.** Seat 3's own scenario is a pull request that brings an unreadable lockfile, labelled, and then takes in a `main` that changed only a document. The lockfile is then what the owner read, but not "as main has it", so under the lead's bound the label still goes. Taken word for word, the bound covers only a lockfile that ended up as `main`'s own. I built the bound as given, because it is the stricter. The wider reading is one condition more in `PUSH_JUDGE`: the pushed file equals the approved one and `main` left its own as it was. Being tried. I recommend it: not one byte of the lockfile is then unread by the owner. Without it, the way out is what slice-integration §8 now says, to teach the definitions first.
+**Follow-up (seat 3's 9):** a 404 for a file that the look has just read counts as "no such file", for checks files on `main` too. It takes two wrong answers of GitHub in one look, after a right one, to let a link pass. The fix hands what the look has read over to `PUSH_JUDGE`, which is a shell of its own.
+
+**To decide, by the lead: how far seat 3's finding 2 goes.** Seat 3's own scenario is a pull request that brings an unreadable lockfile, labelled, and then takes in a `main` that changed only a document. The lockfile is then what the owner read, but not "as main has it", so under the lead's bound the label still goes. Taken word for word, the bound covers only a lockfile that ended up as `main`'s own. I built the bound as given, because it is the stricter. The wider reading is one condition more in `PUSH_JUDGE`: the pushed file equals the approved one and `main` left its own as it was. Tried by seat 15 on a scratch copy: exactly one of the 162 cases then answers otherwise, that scenario, and the label stays; a file merged from both sides, a line pushed and a link pushed still take it off. **Recommended: take the wider reading.** Every byte of the lockfile is then one the owner has read, and without it such a pull request loses its label each time `main` moves. It is not needed for the merge of this slice: without it the way out is what slice-integration §8 now says, to teach the definitions first.
 
 **For the owner, through the lead** (not answered here)
 1. As before: is the label on this pull request the yes to one more kind of change that waits for `checks-ok`, with a line in DECISIONS by the lead?
