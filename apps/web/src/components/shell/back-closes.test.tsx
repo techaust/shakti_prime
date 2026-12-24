@@ -14,22 +14,29 @@ hearHistoryFirst();
 const drawn: string[] = [];
 window.addEventListener('popstate', () => drawn.push(window.location.pathname));
 
-let set: (open: boolean) => void = () => undefined;
-let isOpen = false;
+/** A panel with a button of its own that opens and closes it. */
 function Panel() {
   const [open, setOpen] = useState(false);
-  set = setOpen;
-  isOpen = open;
   useBackCloses(open, () => {
     setOpen(false);
   });
-  return null;
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={() => {
+        setOpen(!open);
+      }}
+    />
+  );
 }
+const button = () => document.querySelector('button');
+const isOpen = () => button()?.getAttribute('aria-expanded') === 'true';
 
 let root: Root;
 const change = (open: boolean) =>
   act(async () => {
-    set(open);
+    if (isOpen() !== open) button()?.click();
     await Promise.resolve();
   });
 const back = () =>
@@ -58,6 +65,7 @@ afterEach(async () => {
     root.unmount();
     await Promise.resolve();
   });
+  document.body.replaceChildren();
 });
 
 describe('Back, while a panel is open', () => {
@@ -65,7 +73,7 @@ describe('Back, while a panel is open', () => {
     for (let time = 0; time < 3; time += 1) {
       await change(true);
       await back();
-      expect(isOpen).toBe(false);
+      expect(isOpen()).toBe(false);
       expect(window.location.pathname).toBe('/messages');
     }
     // The router had nothing to draw.
@@ -99,7 +107,7 @@ describe('Back, while a panel is open', () => {
     await change(true);
     window.history.replaceState({ __NA: true }, '');
     await back();
-    expect(isOpen).toBe(false);
+    expect(isOpen()).toBe(false);
     await change(true);
     window.history.replaceState({ __NA: true }, '');
     await change(false);
