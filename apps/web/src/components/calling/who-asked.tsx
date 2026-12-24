@@ -1,7 +1,7 @@
 'use client';
 
 import type { CallLeadDto } from '@shakti/contracts';
-import { Button, cn, toast, useDeferredPart } from '@shakti/ui';
+import { Button, cn, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
@@ -12,7 +12,8 @@ import { useRef, useState } from 'react';
  * heading and for every list a lead is called from.
  */
 
-// Loaded on first use, so a page ships only what it shows.
+// Fetched when the button is neared, so a page ships only what it shows; one that does not arrive
+// is said, and never takes the page and a call in progress with it.
 const loadDialog = () => import('../leads/who-asked-dialog').then((m) => m.WhoAskedDialog);
 
 interface LeadNames {
@@ -73,7 +74,6 @@ export function SayWhoAsked({
 }) {
   const t = useTranslations('calling.lead');
   const common = useTranslations('common');
-  const dialog = useDeferredPart(loadDialog);
   const button = useRef<HTMLButtonElement>(null);
   const [Dialog, setDialog] = useState<Awaited<ReturnType<typeof loadDialog>>>();
   // The question is about the lead it was opened on; another one opened meanwhile takes it away.
@@ -82,6 +82,9 @@ export function SayWhoAsked({
   const close = () => {
     setAsked(undefined);
   };
+  const near = () => {
+    loadDialog().catch(() => undefined);
+  };
   return (
     <>
       <Button
@@ -89,16 +92,17 @@ export function SayWhoAsked({
         size="sm"
         variant="link"
         className="self-start"
-        onPointerEnter={dialog.preload}
-        onFocus={dialog.preload}
+        onPointerEnter={near}
+        onFocus={near}
         onClick={() => {
-          dialog.request(
-            button.current === null ? [] : [button.current],
+          setAsked(lead.opportunityId);
+          if (Dialog !== undefined) return;
+          loadDialog().then(
             (part) => {
               setDialog(() => part);
-              setAsked(lead.opportunityId);
             },
             () => {
+              close();
               toast.error(common('openFailed'));
             },
           );
