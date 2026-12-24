@@ -419,13 +419,13 @@ export function SalesBuilder<P extends Preview>({
 /** The document was not made: why, over the lines, where the person pressed. */
 function MakeFailed({ kind, failure }: { kind: 'quote' | 'order'; failure: CommandFailure }) {
   const t = useTranslations('salesBuilder');
-  const refusal = useRefusal();
+  const refusal = useRefusal(failure);
   return (
     <NoticeBand
       key={failure.attempt}
       tone="failed"
       title={t(`notMade.${kind}`)}
-      detail={refusal(failure)}
+      detail={refusal}
     />
   );
 }

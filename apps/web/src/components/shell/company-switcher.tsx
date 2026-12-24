@@ -4,8 +4,10 @@ import { DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
+import type { TransitionStartFunction } from 'react';
 import { addressAfterSwitch } from '../../screens/company-switch';
 import type { CompanyOption } from './menu-triggers';
+import { useCompanySwitch } from './use-company-switch';
 
 const ALL = 'all';
 
@@ -19,14 +21,16 @@ const ALL = 'all';
 export function CompanyChoices({
   companies,
   current,
-  switchTo,
+  start,
 }: {
   companies: readonly CompanyOption[];
   /** The one company shown; undefined for all of them. */
   current: CompanyOption | undefined;
-  switchTo: (entityId: number | undefined, returnTo: string) => void;
+  /** Runs the change, so that the switcher's button shows it is on its way. */
+  start: TransitionStartFunction;
 }) {
   const t = useTranslations('shell');
+  const switchTo = useCompanySwitch(start);
   const pathname = usePathname();
   const shown = current === undefined ? ALL : String(current.entityId);
 

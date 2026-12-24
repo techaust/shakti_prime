@@ -210,9 +210,9 @@ function ReasonQuestion({
 }) {
   const t = useTranslations(`orders.${kind}`);
   const common = useTranslations('orders.page');
-  const refusal = useRefusal();
   const facts = useHoldFacts(order);
   const { run, pending, failure } = useCommand(action);
+  const refusal = useRefusal(failure);
   return (
     <Question
       open={open}
@@ -225,7 +225,7 @@ function ReasonQuestion({
       keepLabel={t('keep')}
       serious={kind === 'cancel'}
       pending={pending}
-      error={refusal(failure)}
+      error={refusal}
       reason={{
         label: t('reason'),
         required: true,

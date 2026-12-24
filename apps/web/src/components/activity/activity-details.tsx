@@ -12,7 +12,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import type { ErrorKey, PermissionNameKey, RoleNameKey } from '../../i18n/types';
+import type { PermissionNameKey, RoleNameKey } from '../../i18n/types';
 import { actionTypeName } from '../../screens/agents';
 import {
   actionKey,
@@ -166,6 +166,7 @@ import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { fileTypeKey, SCAN_STATUSES } from '../../screens/files';
 import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
 import { isScopeChoice, permissionMessageKey } from '../../screens/roles';
+import { useErrorWords } from '../../i18n/use-error-words';
 import { useCatalogueText } from '../catalogue/use-spec-text';
 import { useDeviceName } from '../users/sessions-sheet';
 import { OUTCOME_TONE } from './outcome';
@@ -215,15 +216,13 @@ export function ActivityDetailsSheet({
  */
 export function ActivityDetails({ row, companies, screenNames }: { row: AuditLogDto } & Names) {
   const t = useTranslations('activity');
-  const errors = useTranslations('errors');
+  const errorWords = useErrorWords(row.errorCode ?? undefined);
   const deviceName = useDeviceName();
   const changes = auditChanges(row.before, row.after, row.aggregateType);
   const named = changes.filter((c) => c.field !== undefined);
   const other = changes.filter((c) => c.field === undefined);
   const why =
-    row.errorCode !== null && errors.has(row.errorCode as ErrorKey)
-      ? errors(row.errorCode as ErrorKey)
-      : undefined;
+    row.errorCode === null ? undefined : errorWords(row.errorCode, { fact: true, known: true });
 
   const facts: [string, ReactNode][] = [
     [t('sheet.when'), formatDateTime(row.createdAt)],
@@ -441,11 +440,12 @@ function Value({ value, companies, screenNames }: { value: ChangeValue } & Names
           <span className="flex flex-col">
             {value.roles.map((r) => (
               <span key={r.entityId}>
-                {users('roleIn', {
+                {users(r.team === null ? 'roleIn' : 'roleInTeam', {
                   company: companies[r.entityId] ?? '',
                   role: roles.has(r.roleKey as RoleNameKey)
                     ? roles(r.roleKey as RoleNameKey)
                     : r.roleKey,
+                  team: r.team ?? '',
                 })}
               </span>
             ))}
@@ -474,7 +474,7 @@ function useCodeText(
   const t = useTranslations('activity');
   const leads = useTranslations('leads');
   const imports = useTranslations('imports');
-  const errors = useTranslations('errors');
+  const errorWords = useErrorWords(true);
   const settings = useTranslations('pipelineSettings');
   const sizing = useTranslations('sizing');
   const customers = useTranslations('customers');
@@ -550,7 +550,7 @@ function useCodeText(
       case 'segment':
         return oneOf(SEGMENTS, value) ? t(`values.segment.${value}`) : wordsOf(value);
       case 'errorCode':
-        return errors.has(value as ErrorKey) ? errors(value as ErrorKey) : errors('internal');
+        return errorWords(value, { fact: true }) ?? '';
       case 'signInDetail':
         return oneOf(SIGN_IN_DETAILS, value) ? t(`values.signInDetail.${value}`) : wordsOf(value);
       case 'method':

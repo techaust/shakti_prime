@@ -465,8 +465,8 @@ interface QuestionOf {
 /** Quoting again keeps this quote as replaced and prices the same items as they stand today. */
 function RequoteQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf) {
   const t = useTranslations('quotes.page');
-  const refusal = useRefusal();
   const { run, pending, failure } = useCommand(requoteQuote);
+  const refusal = useRefusal(failure);
   return (
     <Question
       open={open}
@@ -478,7 +478,7 @@ function RequoteQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf
       confirmLabel={t('requote')}
       keepLabel={t('keepQuote')}
       pending={pending}
-      error={refusal(failure)}
+      error={refusal}
       onConfirm={() => {
         run({ entityId: quote.entityId, quoteId: quote.id }, onDone);
       }}
@@ -491,8 +491,8 @@ function RequoteQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf
 /** A withdrawn quote can no longer be sent or accepted, so it asks why. */
 function WithdrawQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionOf) {
   const t = useTranslations('quotes.page');
-  const refusal = useRefusal();
   const { run, pending, failure } = useCommand(withdrawQuote);
+  const refusal = useRefusal(failure);
   return (
     <Question
       open={open}
@@ -505,7 +505,7 @@ function WithdrawQuestion({ quote, open, moreLabel, onClose, onDone }: QuestionO
       keepLabel={t('keepQuote')}
       serious
       pending={pending}
-      error={refusal(failure)}
+      error={refusal}
       reason={{
         label: t('withdrawReason'),
         required: true,
