@@ -10,6 +10,7 @@ import {
   executeQuery,
   remindCmc,
   remindVisits,
+  settleLeaveUnavailability,
   type KeyValue,
 } from '@shakti/domain';
 import { defaultAuthDeps } from '../auth/deps';
@@ -40,7 +41,8 @@ export interface ProjectRemindersOptions {
  * batch of `projects.visit.remind` queues the `visit_reminder` milestone for the company's
  * confirmed visits starting the next day in India, once per visit and day, in its own transaction.
  * J11: then `projects.cmc.remind` moves the company's CMC terms due by today in India and raises
- * each year's reminder to its General Managers once.
+ * each year's reminder to its General Managers once. Last, `projects.unavailability.settle_leave`
+ * takes off the board the leave of people whose last visit there has passed (phase5.md §6.4).
  */
 export async function runProjectReminders(
   options: ProjectRemindersOptions = {},
@@ -56,6 +58,7 @@ export async function runProjectReminders(
   let notSent = 0;
   let cmcMoved = 0;
   let cmcReminded = 0;
+  let leaveSettled = 0;
   const answer = (done: boolean) =>
     ProjectRemindersWorkerResponse.parse({ queued, held, notSent, done });
   for (let entityId = 1; ; entityId += 1) {
@@ -105,6 +108,14 @@ export async function runProjectReminders(
       if (batch.next === null) break;
       afterCmc = batch.next;
     }
+    if (outOfTime()) {
+      logger.log('info', 'projects.reminders_stopped', { requestId, queued, held, notSent });
+      return answer(false);
+    }
+    const settled = await executeCommand(principal, scope(entityId), settleLeaveUnavailability, {
+      entityId,
+    });
+    leaveSettled += settled.removed;
   }
   // G4 (docs/runs/phase4/g4-phase4-exit.md point 3): when the run last finished, for the hourly
   // check's `late` problem and `projects.reminders_failing`. A store that cannot keep it leaves
@@ -125,6 +136,7 @@ export async function runProjectReminders(
     notSent,
     cmcMoved,
     cmcReminded,
+    leaveSettled,
   });
   return answer(true);
 }

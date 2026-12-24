@@ -3,13 +3,13 @@ import { executeCommand, recordLeaveUnavailability } from '@shakti/domain';
 import type { EventHandlerContext } from '../events/registry';
 
 /**
- * The schedule's worker for one `hr.leave.approved` event (docs/03-roadmap-appendix/phase5.md
- * §6.4), as `system:workers` of the event's company (`projects.unavailability.record_leave`,
- * platform-only `projects.unavailability.process`): the leave's days become the person's time away.
- * The command reads the days from the leave itself, not from the event, and writes them once, so a
- * repeat delivery changes nothing.
+ * The schedule's worker for one `hr.leave.approved` or `hr.leave.changed` event
+ * (docs/03-roadmap-appendix/phase5.md §6.4), as `system:workers` of the event's company
+ * (`projects.unavailability.record_leave`, platform-only `projects.unavailability.process`): the
+ * person's time away is made to equal the leave. The command reads the leave itself, not the event,
+ * so a repeat delivery changes nothing and a cancellation may arrive before the approval.
  */
-export async function handleLeaveApproved(
+export async function handleLeaveEvent(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
 ): Promise<RecordLeaveUnavailabilityDto> {
