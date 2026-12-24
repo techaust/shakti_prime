@@ -43,12 +43,12 @@ let hr: Principal;
 
 afterAll(closeDb);
 
-function run<T>(command: AnyCommand, input: unknown, entityIds?: number[]): Promise<T> {
-  return executeCommand(hr, { entityIds }, command, input) as Promise<T>;
+function run<T>(command: AnyCommand, input: unknown): Promise<T> {
+  return executeCommand(hr, {}, command, input) as Promise<T>;
 }
 
 const count = (who: Principal, entityIds?: number[]): Promise<ShiftPeopleDto> =>
-  executeQuery(who, { entityIds }, countShiftPeople);
+  executeQuery(who, entityIds === undefined ? {} : { entityIds }, countShiftPeople);
 
 /** What a refused read answers with. */
 const refusal = (read: Promise<unknown>): Promise<unknown> =>
@@ -264,7 +264,7 @@ describe('the incentive rule in force is the month’s close’s', () => {
     let live = false;
     for (let i = 0; i < 6; i++) {
       const ahead = next() % 9;
-      const stops = live && next() % 3 === 0;
+      const stops: boolean = live && next() % 3 === 0;
       steps.push(stops ? { stopFrom: ahead } : { from: ahead });
       live = !stops;
     }
