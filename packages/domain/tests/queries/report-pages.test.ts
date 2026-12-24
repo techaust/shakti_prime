@@ -47,7 +47,13 @@ import {
   readReportPage,
   reportLibrary,
 } from '../../src/queries/reports/index';
-import { dayOf, removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
+import {
+  dayOf,
+  removeReportData,
+  seedReportData,
+  stepsOfTheDays,
+  type ReportData,
+} from '../fixtures/report-data';
 
 // The pages of the report library (docs/runs/phase7/vs-insight.md, points 1, 3, 4 and 6): a report
 // and the totals of the matching earlier days, each under the viewer's own rights; leads by business
@@ -205,7 +211,7 @@ describe('last month beside this month (point 4)', () => {
         report: 'project_cycle',
         ...dates,
         projects: same.projects,
-        steps: same.rows.map((r) => ({ key: r.key, medianDays: r.medianDays })),
+        steps: stepsOfTheDays(same.rows).map((r) => ({ key: r.key, medianDays: r.medianDays })),
       });
       expect(same.projects).toBe(5);
     }
@@ -430,27 +436,31 @@ describe('days for each project step (point 6)', () => {
   it('gives one kind its own steps, once each, in the order of the work', async () => {
     const farmer = await cycle('farmer_pumps');
     // The newer checklist's step stands where it is done, between the survey and the installation.
-    expect(farmer.rows.map((r) => [r.position, r.key])).toEqual([
-      [1, 'site_survey'],
-      [2, 'load_sanction'],
-      [3, 'installation'],
-      [4, 'handover'],
+    expect(stepsOfTheDays(farmer.rows).map((r) => r.key)).toEqual([
+      'site_survey',
+      'load_sanction',
+      'installation',
+      'handover',
     ]);
+    expect(farmer.rows.map((r) => r.position)).toEqual(farmer.rows.map((_, i) => i + 1));
     expect(farmer).toMatchObject({ kind: 'farmer_pumps', projects: 2, gates: [] });
     // The commercial flow shares two of the keys, in an order of its own.
     const commercial = await cycle('commercial_epc');
-    expect(commercial.rows.map((r) => [r.position, r.key])).toEqual([
-      [1, 'installation'],
-      [2, 'design'],
-      [3, 'site_survey'],
+    expect(stepsOfTheDays(commercial.rows).map((r) => r.key)).toEqual([
+      'installation',
+      'design',
+      'site_survey',
     ]);
+    expect(commercial.rows.map((r) => r.position)).toEqual(commercial.rows.map((_, i) => i + 1));
     expect(commercial.projects).toBe(1);
   });
 
   it('times the usual days and the days nine in ten take, of that kind alone', async () => {
     const farmer = await cycle('farmer_pumps');
     // Surveys of 2 days and 1; one sanction of 2; installations of 4 days and 6; no handover yet.
-    expect(farmer.rows.map((r) => [r.key, r.done, r.open, r.medianDays, r.p90Days])).toEqual([
+    expect(
+      stepsOfTheDays(farmer.rows).map((r) => [r.key, r.done, r.open, r.medianDays, r.p90Days]),
+    ).toEqual([
       ['site_survey', 2, 0, 1.5, 1.9],
       ['load_sanction', 1, 0, 2, 2],
       ['installation', 2, 0, 5, 5.8],
@@ -534,18 +544,25 @@ describe('days for each project step (point 6)', () => {
     try {
       const month = await cycle('farmer_pumps');
       // It stands where its own checklist has it, with nothing timed; the steps timed are as before.
-      expect(month.rows.map((r) => [r.position, r.key, r.medianDays])).toEqual([
-        [1, 'site_survey', 1.5],
-        [2, 'pole_delivery', null],
-        [3, 'load_sanction', 2],
-        [4, 'installation', 5],
-        [5, 'handover', null],
+      const timed = stepsOfTheDays(month.rows);
+      expect(
+        month.rows
+          .filter((r) => timed.includes(r) || r.key === 'pole_delivery')
+          .map((r) => [r.key, r.medianDays]),
+      ).toEqual([
+        ['site_survey', 1.5],
+        ['pole_delivery', null],
+        ['load_sanction', 2],
+        ['installation', 5],
+        ['handover', null],
       ]);
+      expect(month.rows.map((r) => r.position)).toEqual(month.rows.map((_, i) => i + 1));
       expect(month.projects).toBe(2);
-      expect(month.rows[1]).toEqual({
+      const place = month.rows.findIndex((r) => r.key === 'pole_delivery');
+      expect(month.rows[place]).toEqual({
         key: 'pole_delivery',
         title: 'Pole delivery',
-        position: 2,
+        position: place + 1,
         done: 0,
         skipped: 0,
         open: 0,

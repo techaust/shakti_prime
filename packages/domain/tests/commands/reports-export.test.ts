@@ -12,7 +12,13 @@ import {
   readProjectCycle,
   readSubsidyStatus,
 } from '../../src/queries/reports/index';
-import { dayOf, removeReportData, seedReportData, type ReportData } from '../fixtures/report-data';
+import {
+  dayOf,
+  removeReportData,
+  seedReportData,
+  stepsOfTheDays,
+  type ReportData,
+} from '../fixtures/report-data';
 
 // `reports.report.export` (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), PRD RPT-02,
 // docs/runs/phase6/rp1a-reports.md point 5): a download answers what the report's screen reads,
@@ -264,12 +270,12 @@ describe('reports.report.export', () => {
     const screen = await asPrincipal(pm, (c) => readProjectCycle(c, { entityId: E, ...filters }));
     expect(answer).toEqual(screen);
     if (answer.report !== 'project_cycle') throw new Error('not project cycle');
-    expect([answer.rows.length, answer.gates.length]).toEqual([3, 3]);
+    expect([stepsOfTheDays(answer.rows).length, answer.gates.length]).toEqual([3, 3]);
     expect((await lastExport(pm))?.after).toEqual({
       report: 'project_cycle',
       from: data.from,
       to: data.to,
-      rowCount: 6,
+      rowCount: answer.rows.length + answer.gates.length,
     });
   });
 

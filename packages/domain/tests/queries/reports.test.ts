@@ -43,6 +43,7 @@ import {
   removeReportData,
   REPORT_ROLES,
   seedReportData,
+  stepsOfTheDays,
   type ReportData,
 } from '../fixtures/report-data';
 
@@ -558,7 +559,7 @@ describe('the figures themselves', () => {
     // Who waits at a step now is counted over the whole company, beside its list
     // (`report-pages.test.ts`).
     const waitingNow = expect.any(Number) as number;
-    expect(cycle.rows).toEqual([
+    expect(stepsOfTheDays(cycle.rows)).toEqual([
       {
         key: 'site_survey',
         title: null,

@@ -518,7 +518,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 **Assumptions**
 - The orders confirmed keep to the page's company, days and business line. A campaign, a caller or a source does not narrow them, since an order without a lead has none.
 - The line leads to Time to deliver orders, the one report that counts the orders confirmed in the days.
-- In the stock reports on a phone, "Free", "Days since it moved" and "Quantity" are the figures at the right.
+- In the stock reports on a phone, "Free", "Days since" and "Quantity" are the figures at the right.
 
 **For the lead**
 - At 820 px with text at twice its size the page still scrolls sideways: it is the shell's top bar, `vs-shell`'s. No part of the reports or of Targets runs past the page.
