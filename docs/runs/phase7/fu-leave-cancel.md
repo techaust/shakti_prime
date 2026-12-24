@@ -562,6 +562,10 @@ An earlier run of `visits.test.ts` failed, 44 cases with those of its file, beca
 
 **Skills loaded:** none; the brief names none.
 
+### 24-12-2026, the lead: the last check is accepted
+
+N3, N4 and N5 stay as `main` has them, for the reviewer's reasons: they are rules of `main`, not changes of this slice. L1 (one sentence in SECURITY) and points 1 to 6 of *The merge* are the lead's, at the join behind `fix/fu-missing-papers`. L2 goes to `fix/fu-small-ones`.
+
 ## Review
 
 ### First review (seat 7), 23-12-2026, lane 795
