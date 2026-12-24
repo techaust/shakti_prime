@@ -253,6 +253,8 @@ beforeEach(() => {
   sent.clear();
   atOnce.clear();
   window.localStorage.clear();
+  // jsdom lays nothing out, so it does not scroll either.
+  Element.prototype.scrollIntoView = () => undefined;
   atOnce.set('planCall', () => PLAN);
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>
@@ -324,6 +326,8 @@ async function press(key: string): Promise<void> {
 }
 
 const heading = () => host.querySelector('h1')?.textContent;
+/** The open lead's name with what stands under it. */
+const opened = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent ?? '';
 /** The rows of the list that name a customer; the last is the one of the list, not of a group above. */
 const row = (who: Who) =>
   buttons()
@@ -350,34 +354,34 @@ async function sendNow(): Promise<void> {
 const callButton = () => button(en.calling.bar.dial);
 
 const companies = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
-const calling = (showCompany = false) => (
+const calling = (severalCompanies = false) => (
   <CallingScreen
     initialQueue={queue}
     initialLead={lead('a')}
     companies={companies}
-    showCompany={showCompany}
+    severalCompanies={severalCompanies}
   />
 );
-const converting = (showCompany = false) => (
+const converting = (severalCompanies = false) => (
   <ConvertingScreen
     initialBoard={board}
     initialLead={lead('a')}
     companies={companies}
-    showCompany={showCompany}
+    severalCompanies={severalCompanies}
   />
 );
 
 const screens = [
   {
     name: 'Calling',
-    start: (showCompany?: boolean) => mount(calling(showCompany)),
+    start: (severalCompanies?: boolean) => mount(calling(severalCompanies)),
     /** Where an outcome is picked: the outcomes always stand on the page. */
     toOutcomes: () => Promise.resolve(),
   },
   {
     name: 'Converting',
-    start: async (showCompany?: boolean) => {
-      await mount(converting(showCompany));
+    start: async (severalCompanies?: boolean) => {
+      await mount(converting(severalCompanies));
       const all = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].at(-1);
       await click(all ?? host);
     },
@@ -415,18 +419,17 @@ describe.each(screens)('$name, a customer of several companies', ({ start }) => 
 
   it('names the company on each lead found and on the one that opens', async () => {
     await start(true);
-    expect(host.querySelector('header')?.textContent).toContain(companies[1]);
+    expect(opened()).toContain(companies[1]);
     await search([hit('b', 1), hit('c', 2)]);
     const [first, second] = results();
-    expect(first?.textContent).toContain(`Bagru, ${companies[1]}`);
-    expect(second?.textContent).toContain(`Bagru, ${companies[2]}`);
+    expect(first?.textContent).toContain(`Bagru${companies[1]}`);
+    expect(second?.textContent).toContain(`Bagru${companies[2]}`);
     atOnce.set('loadLeadPage', () => ({ ...lead('c'), customerName: NAMES.a, entityId: 2 }));
     await click(second ?? host);
     expect(last('loadLeadPage').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
     expect(heading()).toContain(NAMES.a);
-    const opened = host.querySelector('header')?.textContent;
-    expect(opened).toContain(companies[2]);
-    expect(opened).not.toContain(companies[1]);
+    expect(opened()).toContain(companies[2]);
+    expect(opened()).not.toContain(companies[1]);
   });
 
   it('names none on a lead found while one company is viewed', async () => {
@@ -446,7 +449,7 @@ describe('Calling, the next page of a queue', () => {
         initialQueue={first}
         initialLead={null}
         companies={companies}
-        showCompany={false}
+        severalCompanies={false}
         member={{ callerId: id('e001'), entityId: 2 }}
       />,
     );
@@ -653,7 +656,7 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await ask('b');
     await last('loadLeadPage').lose();
     const { title, retry } = en.signal;
-    expect(text()?.split(title)).toHaveLength(2);
+    expect(text().split(title)).toHaveLength(2);
     expect(text()).not.toContain(en.errors.internal);
     await click(button(retry));
     await last('loadLeadPage').ok(lead('b'));
@@ -688,6 +691,22 @@ describe('Calling, one call after another', () => {
     window.localStorage.clear();
   });
 
+  it.each([
+    ['names the company on each lead while several are viewed', undefined, true],
+    ["leaves it out of one company's own list", 1, false],
+  ])('%s', async (_, entityId, named) => {
+    await mount(
+      <CallingScreen
+        initialQueue={queue}
+        initialLead={null}
+        companies={companies}
+        severalCompanies
+        {...(entityId === undefined ? {} : { entityId })}
+      />,
+    );
+    expect(row('b').textContent.includes(companies[1])).toBe(named);
+  });
+
   it('says there is nobody left to call after the last one', async () => {
     const one = { ...queue, items: [queueItem('a')], counts: { now: 1, later: 0 } };
     atOnce.set('listCallQueue', () => ({ ...one, items: [], counts: { now: 0, later: 0 } }));
@@ -696,7 +715,7 @@ describe('Calling, one call after another', () => {
         initialQueue={one}
         initialLead={lead('a')}
         companies={companies}
-        showCompany={false}
+        severalCompanies={false}
       />,
     );
     await press('3');

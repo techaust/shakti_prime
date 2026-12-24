@@ -8,7 +8,6 @@ import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { searchCallLeads } from '../../actions/calling';
-import type { ViewedCompanies } from '../../screens/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { useQuery } from '../screens/use-command';
 import { Key } from './key';
@@ -110,6 +109,7 @@ export function QueueRow({
   id,
   name,
   line,
+  company,
   time,
   late = false,
   chosen,
@@ -119,6 +119,8 @@ export function QueueRow({
   id: string;
   name: string;
   line: ReactNode;
+  /** The lead's company, while the list holds leads of several. */
+  company?: string | undefined;
   /** When its call is due, or when the lead came in. */
   time?: ReactNode;
   /** That time has passed. */
@@ -151,6 +153,16 @@ export function QueueRow({
         >
           {line}
         </span>
+        {company === undefined ? null : (
+          <span
+            className={cn(
+              'text-body-dense min-w-0 break-words',
+              chosen ? 'text-text' : 'text-text-muted',
+            )}
+          >
+            {company}
+          </span>
+        )}
       </button>
     </BesideRow>
   );
@@ -166,8 +178,8 @@ export function LeadSearch({
   inputRef: RefObject<HTMLInputElement | null>;
   /** The keys are on, so `/` is shown beside the label. */
   keys: boolean;
-  /** Where several companies are viewed, a customer can be a lead of each: these tell them apart. */
-  companies: ViewedCompanies;
+  /** Named on each lead found, while the reader views several: one customer may be with two. */
+  companies?: Record<number, string> | undefined;
   onOpen: (hit: LeadSearchHitDto) => void;
 }) {
   const t = useTranslations('calling.search');
@@ -242,9 +254,8 @@ export function LeadSearch({
               key={hit.id}
               id={`found-${hit.id}`}
               name={hit.customerName}
-              line={[hit.village, companies?.[hit.entityId]]
-                .filter((part) => part !== undefined && part !== null)
-                .join(', ')}
+              line={hit.village ?? ''}
+              company={companies?.[hit.entityId]}
               chosen={false}
               onOpen={() => {
                 setHits(undefined);

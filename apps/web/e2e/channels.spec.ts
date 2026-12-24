@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import { leadHeading, searchFor } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2): an Executive records a
@@ -31,15 +32,10 @@ async function addLead(page: Page, first: string, company?: string): Promise<str
 
 /** Opens a lead in the Cold Caller workspace through its search. */
 async function openInWorkspace(page: Page, name: string): Promise<void> {
-  await page.goto('/calling');
-  await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
-  const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
-  await search.fill(name);
-  await search.press('Enter');
-  const hit = page.getByRole('list', { name: 'Leads found' }).getByRole('button').first();
-  await expect(hit).toContainText(name);
-  await hit.click();
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+  // An Executive's Calling opens on the team; their own calls are one press away.
+  await page.goto('/calling?view=mine');
+  await (await searchFor(page, name)).click();
+  await expect(leadHeading(page, name)).toBeVisible();
 }
 
 test.describe('company numbers as an Executive', () => {
@@ -157,7 +153,9 @@ test.describe('company numbers as an Executive', () => {
 
     const lead = await addLead(page, 'Ghanshyam Sharma', 'RCREF');
     await openInWorkspace(page, lead);
-    await expect(page.getByRole('region', { name: 'Call from the screen' })).toBeVisible();
+    await expect(
+      page.getByText('To call from the screen, add the phone you take calls on.'),
+    ).toBeVisible();
 
     const off = await turn('off');
     await expect(off.getByText(/They dial each number by hand/)).toBeVisible();
@@ -165,11 +163,10 @@ test.describe('company numbers as an Executive', () => {
     await openInWorkspace(page, lead);
     await expect(
       page.getByText(
-        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call.',
+        'Calling from the screen is turned off for this company. Press Call to see the number, dial it on your own phone, then choose the outcome to save the call.',
       ),
     ).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Call from the screen' })).toHaveCount(0);
-    await page.getByRole('button', { name: /^Show number/ }).click();
+    await page.getByRole('button', { name: /^Call( D)?$/ }).click();
     await expect(page.getByText('Number to dial')).toBeVisible();
     await expectNoAxeViolations(page);
 

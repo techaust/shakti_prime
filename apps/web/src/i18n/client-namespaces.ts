@@ -74,7 +74,9 @@ export const CLIENT_SCOPES = {
     'leads.language',
     'pipelineSettings.stageField',
     'qualification',
+    'quotes.state',
     'signal',
+    'unsaved',
   ],
   '/catalogue': ['catalogue', 'common'],
   // U1 vendors and supplier quotes.
@@ -118,8 +120,11 @@ export const CLIENT_SCOPES = {
     'quotes',
     'signal',
     'sizing',
+    'unsaved',
   ],
   '/customers': [
+    'calling.near',
+    'calling.nearDay',
     'common',
     'customers',
     // J3: the Documents section.
@@ -133,7 +138,9 @@ export const CLIENT_SCOPES = {
     'pinLookup',
     'qualification',
     'quotes',
+    'signal',
     'sizing',
+    'unsaved',
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
@@ -141,9 +148,9 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'formPage', 'leadBoard', 'leads', 'unsaved'],
+  '/design': ['common', 'design', 'formPage', 'leadBoard', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
-  '/home': [],
+  '/home': ['calling.near', 'calling.nearDay'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
@@ -152,7 +159,7 @@ export const CLIENT_SCOPES = {
   // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
   // board and the two forms add their own.
   '/leads': ['common', 'leads'],
-  '/leads/board': ['leadBoard', 'qualification'],
+  '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
   // A lead's own page: its calls, its size and quote, and its chats.
   '/leads/[entityId]/[opportunityId]': [
     'agents',
@@ -168,10 +175,11 @@ export const CLIENT_SCOPES = {
     'quotes',
     'signal',
     'sizing',
+    'unsaved',
   ],
-  '/leads/new': ['leadNew', 'pinLookup'],
-  '/leads/walk-in': ['leadWalkIn', 'pinLookup'],
-  '/messages': ['calling.near', 'calling.nearDay', 'messaging', 'signal'],
+  '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
+  '/leads/walk-in': ['leadWalkIn', 'pinLookup', 'unsaved'],
+  '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',
     'dispatch',

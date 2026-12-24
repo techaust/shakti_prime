@@ -9,8 +9,8 @@ import { settingsLineAt, type ShellSettings } from './staff-menu';
 
 /**
  * A setting with the list of the settings at its left on a wide screen (docs/08-design-system.md
- * §5), the open one marked. Every other page is drawn as it is. On a narrower screen the header's
- * way back leads to the same list (`HeaderBack`).
+ * §5), the open one marked. Every other page is drawn as it is. On a narrower screen, where a wide
+ * table needs the room, the header's way back leads to the same list (`HeaderBack`).
  */
 export function SettingsBeside({
   settings,
@@ -23,9 +23,9 @@ export function SettingsBeside({
   const open = settingsLineAt(usePathname(), settings);
   return (
     // The same elements either way, so that a page is never drawn afresh for the list beside it.
-    <div className={cn(open !== undefined && 'xl:flex xl:gap-9')}>
+    <div className={cn(open !== undefined && '2xl:flex 2xl:gap-9')}>
       {open === undefined ? null : (
-        <nav aria-label={t('settings')} className="w-54 shrink-0 max-xl:hidden">
+        <nav aria-label={t('settings')} className="w-54 shrink-0 max-2xl:hidden">
           {settings.map((group) => (
             <div key={group.key} className="mb-4">
               <h2 className="text-text-subtle text-caption px-2 pb-1 font-medium">{group.name}</h2>

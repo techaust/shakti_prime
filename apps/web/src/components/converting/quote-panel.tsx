@@ -5,11 +5,12 @@ import { Button, Skeleton } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadQuoteBuilder } from '../../actions/quotes';
 import { quoteHref } from '../../screens/quotes';
 import { QuoteBuilder } from '../quotes/quote-builder';
 import { PartFailure } from '../calling/signal';
+import { useFormGuard } from '../leads/use-form-guard';
 import { useQuery } from '../screens/use-command';
 
 /**
@@ -31,6 +32,8 @@ export function QuotePanel({
   const [made, setMade] = useState<QuoteDto | undefined>();
   // A new form after each quote made, so the lines start empty again.
   const [round, setRound] = useState(0);
+  const boxes = useRef<HTMLDivElement>(null);
+  const guard = useFormGuard(boxes);
 
   const read = useCallback(() => {
     load(() => loadQuoteBuilder({ entityId, opportunityId }), setBuilder);
@@ -71,14 +74,17 @@ export function QuotePanel({
           <PartFailure failure={failure} onRetry={read} />
         )
       ) : made !== undefined ? null : (
-        <QuoteBuilder
-          key={round}
-          builder={builder}
-          onCreated={(quote) => {
-            setMade(quote);
-            onMade();
-          }}
-        />
+        <div ref={boxes} {...guard.boxes}>
+          <QuoteBuilder
+            key={round}
+            builder={builder}
+            onCreated={(quote) => {
+              guard.saved();
+              setMade(quote);
+              onMade();
+            }}
+          />
+        </div>
       )}
     </div>
   );

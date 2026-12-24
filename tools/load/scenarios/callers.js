@@ -18,7 +18,7 @@ import {
 } from '../lib/k6.js';
 
 const PAGE = '/calling';
-const ACTIONS = ['listCallQueue', 'loadCallLead', 'logCall', 'searchCallLeads'];
+const ACTIONS = ['listCallQueue', 'loadLeadPage', 'logCall', 'searchCallLeads'];
 
 export function callersConfig(minutes) {
   const callers = ACCOUNTS.callers.length;
@@ -59,9 +59,9 @@ export function callersIteration(ids) {
   }
   const item = items[Math.floor(Math.random() * Math.min(items.length, 10))];
   const ref = { entityId: item.entityId, opportunityId: item.opportunityId };
-  const lead = callAction(me.cookie, PAGE, ids, 'loadCallLead', [ref]);
+  const lead = callAction(me.cookie, PAGE, ids, 'loadLeadPage', [ref]);
   sleep(thinkTime(think));
-  if (lead.ok && lead.data.canLog) {
+  if (lead.ok && lead.data.can.log) {
     const retry = lead.data.dispositions.find((d) => d.nextAction === 'retry');
     if (retry !== undefined) {
       callAction(

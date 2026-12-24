@@ -6,10 +6,22 @@ import en from '../../../messages/en.json';
 import { WhatsAppThread } from './whatsapp-thread';
 
 // The screen's actions reach the server; nothing here presses anything.
-vi.mock('../../actions/messaging', () => ({}));
+vi.mock('../../actions/messaging', () => ({
+  loadThread: vi.fn(),
+  recheckThread: vi.fn(),
+  returnThread: vi.fn(),
+  sendWhatsAppMessage: vi.fn(),
+  takeOverThread: vi.fn(),
+}));
+vi.mock('../../actions/agents', () => ({
+  approveSuggestion: vi.fn(),
+  editSuggestion: vi.fn(),
+  rejectSuggestion: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../actions/files', () => ({}));
-vi.mock('../../actions/concierge', () => ({}));
-vi.mock('../../actions/visits', () => ({}));
+vi.mock('../../actions/concierge', () => ({ loadConciergeDraft: vi.fn() }));
+vi.mock('../../actions/visits', () => ({ loadThreadVisitOffers: vi.fn() }));
 
 const ID = '01990000-0000-7000-8000-00000000d001';
 const NOW = '2030-03-05T10:00:00.000Z';

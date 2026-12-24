@@ -263,10 +263,18 @@ Read, and very good: the page of fifty leads weighed for the first time, and und
 | Converting, a lead and the team | yes | written | to come | to come |
 | Messages | yes | written | to come | to come |
 | No signal (Calling, the Co-pilot, Messages) | yes | written | to come | to come |
-| Help files, module documents, the line in `js-budget.json` | to come | | | |
+| Forms ask before unsaved work is lost (M7) | yes | written | to come | to come |
+| The leads list draws its rows once (M5) | not without the kit: `DataGrid` always draws the table and the cards | | | the full page of 50 is weighed by `leads.spec.ts` |
+| Companies named in the lists and on the team | yes | written | to come | to come |
+| Help files, module documents | yes | | | |
+| The line in `js-budget.json` | after the build | | | |
 
 ### 24-12-2026, the lead: two points of the menu's review are yours
 
 From `origin/review/vs-shell-1`: **M7**, New lead, Walk-in customer and every other form of this area ask before unsaved work is lost (`useLeaveGuard`), by a link, Back, a change of company and Sign out. **M5**, with 50 leads the list weighs 56.2 kB of 55: the rows are drawn once and not twice (a table and cards), or their data is not sent beside them; the journey measures a full page of 50. `fix/fu-error-words` takes the error sentences out of the page and comes to `main` first.
+
+### 24-12-2026, the lead: three small ones about names, for this area
+
+From `fix/fu-customers-across` (seat 16, its points 1 to 3), which comes to `main` after the teams: for a lead of several companies each row of the calling queue and each card of Converting names its company; on My team, "Open queue of {name}" names the company too where a caller works in two; and a button with a long name grows with it on a phone (`converting/lead-board.tsx`). Do them when you draw these screens.
 
 ## Review

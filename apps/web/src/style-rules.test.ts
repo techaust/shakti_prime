@@ -44,6 +44,11 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'text-[length:min(var(--font-caption-size),3.75vw)]',
     why: 'the one word of a place in the bar stops growing where a fifth of the phone is full',
   },
+  {
+    name: 'screens/messaging/whatsapp-thread.tsx',
+    value: 'max-h-[55dvh]',
+    why: "a chat scrolls inside itself, in a part of the screen's own height that leaves room for the reply",
+  },
 ];
 
 /**
@@ -62,7 +67,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/catalogue',
   'components/companies',
   'components/converters',
-  'components/converting',
   'components/customers',
   'components/dispatch',
   'components/documents',

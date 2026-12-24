@@ -25,11 +25,11 @@ export function useSizeWords(): (size: LeadPageDto['size']) => string | undefine
 
 /** What keeps a quote from being made, each in a sentence. */
 function Gaps({ gaps }: { gaps: readonly NonNullable<LeadPageDto['sizeGap']>[] }) {
-  const t = useTranslations('leadPage.gap');
+  const t = useTranslations('leadPage');
   return gaps.length === 0 ? null : (
     <ul className="flex flex-col gap-0.5">
       {gaps.map((gap) => (
-        <li key={gap}>{t(gap)}</li>
+        <li key={gap}>{t(`gap.${gap}`)}</li>
       ))}
     </ul>
   );

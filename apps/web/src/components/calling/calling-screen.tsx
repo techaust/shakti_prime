@@ -26,7 +26,7 @@ import {
 } from '../../screens/calling';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 import { leadPageHref } from '../../screens/lead-page';
-import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { LeadBand } from '../leads/lead-band';
 import { leadPlace } from '../leads/lead-place';
 import { AboutLead, LastThings } from '../leads/lead-side';
@@ -56,10 +56,12 @@ const QUEUE_READ_MS = 60_000;
 /** One lead in the queue: when its call is due, or when it came in, and what it wants. */
 function CallRow({
   item,
+  company,
   chosen,
   onOpen,
 }: {
   item: CallQueueItemDto;
+  company: string | undefined;
   chosen: boolean;
   onOpen: () => void;
 }) {
@@ -68,6 +70,7 @@ function CallRow({
     <QueueRow
       id={item.opportunityId}
       name={item.customerName}
+      company={company}
       chosen={chosen}
       onOpen={onOpen}
       time={<ShortTime value={item.dueAt ?? item.createdAt} />}
@@ -94,7 +97,7 @@ export function CallingScreen({
   initialQueue,
   initialLead,
   companies,
-  showCompany,
+  severalCompanies,
   member,
   callerName,
   back,
@@ -103,8 +106,8 @@ export function CallingScreen({
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
-  /** Several companies are viewed, so a lead that is found names its own. */
-  showCompany: boolean;
+  /** The reader views more than one, so a lead in the list says whose it is. */
+  severalCompanies: boolean;
   /** The team member whose queue a team lead is viewing; absent for the reader's own. */
   member?: MemberQueue;
   /** The member's name, with the company where several are viewed. */
@@ -113,7 +116,7 @@ export function CallingScreen({
 }) {
   const t = useTranslations('calling');
   const nav = useTranslations('nav');
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const [queue, setQueue] = useState(initialQueue);
   const [view, setView] = useState<CallQueueView>('now');
   const { lead, leaving, open, close, reread, headingRef, pending, failure } =
@@ -274,13 +277,10 @@ export function CallingScreen({
             id: 'skip',
             label: t('skip'),
             onSelect: () => {
-              goNext(openId);
+              open(next);
             },
           },
         ]),
-    ...(copilot.askBrief === undefined
-      ? []
-      : [{ id: 'summary', label: t('askSummary'), onSelect: copilot.askBrief }]),
   ];
   const last: MoreItem[] =
     lead !== null && lead.can.write && !lead.consentWithdrawn && lead.can.log
@@ -296,6 +296,8 @@ export function CallingScreen({
         ]
       : [];
 
+  // One company's list says it in the address it was opened by; a list of several, on each row.
+  const rowsNamed = severalCompanies && member?.entityId === undefined;
   return (
     <SignalPlace>
       <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -317,8 +319,8 @@ export function CallingScreen({
           search={
             <LeadSearch
               inputRef={searchRef}
+              companies={severalCompanies ? companies : undefined}
               keys={keysOn}
-              companies={showCompany ? companies : undefined}
               onOpen={(hit) => {
                 open({ entityId: hit.entityId, opportunityId: hit.id });
               }}
@@ -342,6 +344,7 @@ export function CallingScreen({
                   <CallRow
                     key={item.opportunityId}
                     item={item}
+                    company={rowsNamed ? companies[item.entityId] : undefined}
                     chosen={item.opportunityId === openId}
                     onOpen={() => {
                       open(item);
@@ -412,6 +415,7 @@ export function CallingScreen({
                 call,
                 keys: keysOn,
                 calling: { first, last },
+                askSummary: copilot.askBrief,
                 messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
                 ask: questions.ask,
                 moreRef: questions.moreRef,

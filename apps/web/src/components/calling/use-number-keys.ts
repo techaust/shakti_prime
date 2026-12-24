@@ -34,12 +34,13 @@ function watch(read: () => void): () => void {
 export function useNumberKeys(): { on: boolean; setOn: (on: boolean) => void } {
   const on = useSyncExternalStore(watch, keysOn, () => true);
   const setOn = useCallback((next: boolean) => {
-    offHere = !next;
+    offHere = false;
     try {
       if (next) window.localStorage.removeItem(KEYS_OFF);
       else window.localStorage.setItem(KEYS_OFF, '1');
     } catch {
       // The choice holds until the page is left.
+      offHere = !next;
     }
     for (const read of readers) read();
   }, []);

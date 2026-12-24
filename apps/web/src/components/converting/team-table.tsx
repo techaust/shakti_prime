@@ -83,19 +83,17 @@ export function ConvertersTable({
             header: t('converter'),
             primary: true,
             cell: (person) => (
-              <span className="flex min-w-0 flex-col">
-                <Link
-                  href={converterHref(person.userId, person.entityId)}
-                  className="max-md:min-h-control-phone inline-flex items-center self-start font-medium underline-offset-4 hover:underline"
-                >
-                  {person.name}
-                </Link>
+              <Link
+                href={converterHref(person.userId, person.entityId)}
+                className="max-md:min-h-control-phone inline-flex min-w-0 flex-col justify-center underline-offset-4 hover:underline"
+              >
+                <span className="font-medium">{person.name}</span>
                 {showCompany ? (
                   <span className="text-text-muted text-body-dense">
                     {companies[person.entityId]}
                   </span>
                 ) : null}
-              </span>
+              </Link>
             ),
           },
           { id: 'behind', header: t('behind'), cell: (person) => <Behind person={person} /> },

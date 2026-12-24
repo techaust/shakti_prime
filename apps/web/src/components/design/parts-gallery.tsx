@@ -32,7 +32,6 @@ import { StepLine } from '@shakti/ui/step-line';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
-import type { ReactNode } from 'react';
 import { ListFilters } from '../shell/list-filters';
 import { ActionLook } from './action-look';
 import { Shelf } from './shelf';

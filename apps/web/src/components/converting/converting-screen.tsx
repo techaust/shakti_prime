@@ -31,10 +31,11 @@ import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
-import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { useSizeWords } from '../leads/lead-band';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
+import { askFirst } from '../leads/use-form-guard';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -93,7 +94,7 @@ export function ConvertingScreen({
   initialBoard,
   initialLead,
   companies,
-  showCompany,
+  severalCompanies,
   ownerId,
   ownerName,
   entityId,
@@ -103,8 +104,8 @@ export function ConvertingScreen({
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
-  /** Several companies are viewed, so a lead that is found names its own. */
-  showCompany: boolean;
+  /** The reader views more than one, so a lead in the list says whose it is. */
+  severalCompanies: boolean;
   /** A person of the team whose leads a team lead is viewing; absent for the reader's own. */
   ownerId?: string;
   /** The person's name, with the company where several are viewed. */
@@ -114,7 +115,7 @@ export function ConvertingScreen({
   back?: PageBack;
 }) {
   const t = useTranslations('converting');
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const nav = useTranslations('nav');
   const [board, setBoard] = useState(initialBoard);
   const [view, setView] = useState<View>(initialBoard.actions.length === 0 ? 'all' : 'todo');
@@ -148,12 +149,17 @@ export function ConvertingScreen({
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
-      open(ref, () => {
-        setTab(to);
-        setQuoting(false);
-      });
+      const go = () => {
+        open(ref, () => {
+          setTab(to);
+          setQuoting(false);
+        });
+      };
+      // The part that is open stays as it stands, with what is typed in it.
+      if (ref.opportunityId === lead?.opportunityId && to === tab && !quoting) go();
+      else askFirst(go);
     },
-    [open],
+    [open, lead?.opportunityId, tab, quoting],
   );
 
   // A call saved, a size saved or a quote made: the lead and the board are read again.
@@ -217,9 +223,25 @@ export function ConvertingScreen({
     else buttons.current.set(key, button);
   };
 
-  const onTab = useCallback((next: LeadPageTab) => {
-    setTab(next);
-    setQuoting(false);
+  const onTab = useCallback(
+    (next: LeadPageTab, then?: () => void) => {
+      if (next === tab && !quoting) {
+        then?.();
+        return;
+      }
+      askFirst(() => {
+        setTab(next);
+        setQuoting(false);
+        then?.();
+      });
+    },
+    [tab, quoting],
+  );
+  const onQuoting = useCallback((open: boolean, then?: () => void) => {
+    askFirst(() => {
+      setQuoting(open);
+      then?.();
+    });
   }, []);
   const mayQuote = lead !== null && lead.can.quote && lead.state === 'open';
   const outcomes = lead?.dispositions;
@@ -255,22 +277,27 @@ export function ConvertingScreen({
           if (first !== undefined) openLead(first, tabOfAction(first));
           break;
         case 'log':
-          onTab('calls');
-          focusSoon(bodyRef.current, 'li > button[aria-keyshortcuts]');
+          onTab('calls', () => {
+            focusSoon(bodyRef.current, 'li > button[aria-keyshortcuts]');
+          });
           break;
         case 'callback': {
           const outcome = outcomes?.find((d) => d.nextAction === 'callback');
-          onTab('calls');
-          if (outcome !== undefined) pick(outcome);
+          onTab('calls', () => {
+            if (outcome !== undefined) pick(outcome);
+          });
           break;
         }
         case 'sizing':
-          onTab('size');
-          focusSoon(bodyRef.current, 'form select, form input');
+          onTab('size', () => {
+            focusSoon(bodyRef.current, 'form select, form input');
+          });
           break;
         case 'quote':
-          setQuoting(true);
-          focusSoon(bodyRef.current, 'form select, form input, [role="status"] a');
+          if (quoting) break;
+          onQuoting(true, () => {
+            focusSoon(bodyRef.current, 'form select, form input, [role="status"] a');
+          });
           break;
         case 'dial':
           press();
@@ -299,6 +326,7 @@ export function ConvertingScreen({
     moveTo,
     openLead,
     onTab,
+    onQuoting,
     press,
     pick,
   ]);
@@ -310,6 +338,9 @@ export function ConvertingScreen({
       : t('queue.countOf', { count, name: ownerName });
   const next = board.actions.find((action) => action.opportunityId !== openId);
   const asOf = Date.parse(board.asOf);
+  // One company's list was opened by its name; in a list of several each lead says whose it is.
+  const companyOf = (of: { entityId: number }) =>
+    severalCompanies && entityId === undefined ? companies[of.entityId] : undefined;
 
   return (
     <SignalPlace>
@@ -332,8 +363,8 @@ export function ConvertingScreen({
           search={
             <LeadSearch
               inputRef={searchRef}
+              companies={severalCompanies ? companies : undefined}
               keys={keysOn}
-              companies={showCompany ? companies : undefined}
               onOpen={(hit) => {
                 openLead({ entityId: hit.entityId, opportunityId: hit.id });
               }}
@@ -358,6 +389,7 @@ export function ConvertingScreen({
                       id={key}
                       name={action.customerName}
                       line={about === undefined ? '' : lineOf(about)}
+                      company={companyOf(action)}
                       {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
                       late={action.rule === 'callback_due'}
                       chosen={action.opportunityId === openId}
@@ -385,6 +417,7 @@ export function ConvertingScreen({
                       id={key}
                       name={one.customerName}
                       line={lineOf(one)}
+                      company={companyOf(one)}
                       {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
                       late={due !== undefined && Date.parse(due) <= asOf}
                       chosen={one.opportunityId === openId}
@@ -440,7 +473,7 @@ export function ConvertingScreen({
                 quote: {
                   making: quoting,
                   onMake: () => {
-                    setQuoting(true);
+                    onQuoting(true);
                   },
                 },
                 messages: {
@@ -448,6 +481,7 @@ export function ConvertingScreen({
                     onTab('messages');
                   },
                 },
+                askSummary: copilot.askBrief,
                 ask: questions.ask,
                 moreRef: questions.moreRef,
                 words: actions,
@@ -460,7 +494,7 @@ export function ConvertingScreen({
                   tab={tab}
                   onTab={onTab}
                   quoting={quoting}
-                  onQuoting={setQuoting}
+                  onQuoting={onQuoting}
                   call={call}
                   copilot={copilot}
                   keys={keys}

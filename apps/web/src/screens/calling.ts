@@ -64,10 +64,10 @@ export function shortcutFor(event: {
 export { isTypingTarget } from './keyboard';
 
 /** The outcome a number key picks. */
-export function outcomeForKey(
-  outcomes: readonly DispositionDto[],
+export function outcomeForKey<T extends Pick<DispositionDto, 'key'>>(
+  outcomes: readonly T[],
   key: number,
-): DispositionDto | undefined {
+): T | undefined {
   return outcomes.find((o) => o.key === key);
 }
 
@@ -95,9 +95,6 @@ export function defaultCallbackLocal(now: Date): string {
   const nextDay = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
   return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
 }
-
-/** The companies' names by id while several are viewed; undefined while one is, which needs none. */
-export type ViewedCompanies = Readonly<Record<number, string>> | undefined;
 
 /** Whose queue a team lead is viewing, and in which company: what the address of the page names. */
 export interface MemberQueue {

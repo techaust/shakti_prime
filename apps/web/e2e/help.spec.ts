@@ -56,7 +56,7 @@ test.describe('the help panel', () => {
   }) => {
     await page.goto('/calling');
     const panel = await openHelp(page, 'Calling');
-    await expect(panel.getByRole('heading', { name: 'How to work the queue' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'How to work the list' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toBeVisible();
     // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
@@ -66,7 +66,7 @@ test.describe('the help panel', () => {
     // pictured on a screen grown to the page's height, with the masks of the page's changing parts
     // across it.
     const help = panel.locator(':scope > div', {
-      has: page.getByRole('heading', { name: 'How to work the queue' }),
+      has: page.getByRole('heading', { name: 'How to work the list' }),
     });
     await snap(page, 'help-panel', { element: help });
     await page.keyboard.press('Escape');

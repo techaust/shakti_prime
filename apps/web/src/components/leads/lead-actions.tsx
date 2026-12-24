@@ -68,6 +68,9 @@ export function useLeadQuestions(
   return { ask, dialog, moreRef };
 }
 
+/** The words of the buttons and of More. */
+export const useLeadWords = () => useTranslations('leadPage.actions');
+
 /** Where a customer's messages open: here, as a tab, or on the lead's own page. */
 export type MessagesPlace = { onSelect: () => void } | { href: Route };
 
@@ -84,6 +87,7 @@ export function leadHeader({
   keys,
   quote,
   calling,
+  askSummary,
   messages,
   ask,
   moreRef,
@@ -97,10 +101,12 @@ export function leadHeader({
   quote?: { making: boolean; onMake: () => void };
   /** Calling's own entries; what an outcome does already is then left out of More. */
   calling?: { first: MoreItem[]; last: MoreItem[] };
+  /** Has the assistant write its short summary of the customer; left out while it cannot. */
+  askSummary?: (() => void) | undefined;
   messages: MessagesPlace;
   ask: (question: LeadQuestion) => void;
   moreRef: RefObject<HTMLSpanElement | null>;
-  words: ReturnType<typeof useTranslations<'leadPage.actions'>>;
+  words: ReturnType<typeof useLeadWords>;
 }): { primary?: ReactNode; secondary?: ReactNode; more: ReactNode } {
   const { can } = lead;
   const open = lead.state === 'open';
@@ -126,6 +132,9 @@ export function leadHeader({
 
   const items: MoreItem[] = [
     ...(calling?.first ?? []),
+    ...(askSummary === undefined
+      ? []
+      : [{ id: 'summary', label: t('summary'), onSelect: askSummary }]),
     ...(chats && !messageBeside
       ? [{ id: 'message', label: t(can.message ? 'message' : 'readMessages'), ...messages }]
       : []),

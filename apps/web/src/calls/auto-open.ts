@@ -3,7 +3,7 @@
  * on a page that is no form (home, the customer and lead lists, a customer's Account 360), and only
  * while the person has typed nothing into a field there. Anywhere else the card shows the call
  * with its Open buttons, so a call never moves away from, or fills into, what the person is
- * entering (the app has no unsaved-changes guard to ask first).
+ * entering.
  */
 
 const QUIET_PAGES: readonly RegExp[] = [

@@ -14,9 +14,10 @@ import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
-import { leadHeader, useLeadQuestions } from './lead-actions';
+import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
 import { LeadBody } from './lead-body';
 import { leadPlace } from './lead-place';
+import { askFirst } from './use-form-guard';
 
 /**
  * A lead's own page (`/leads/[entityId]/[opportunityId]`, docs/runs/phase7/vs-leads.md, point 1):
@@ -33,7 +34,7 @@ export function LeadPageScreen({
   /** The lead's company, by its name. */
   company: string;
 }) {
-  const actions = useTranslations('leadPage.actions');
+  const actions = useLeadWords();
   const nav = useTranslations('nav');
   const [lead, setLead] = useState(initial);
   const [tab, setTab] = useState(initialTab);
@@ -48,12 +49,20 @@ export function LeadPageScreen({
 
   const onTab = useCallback(
     (next: LeadPageTab) => {
-      setTab(next);
-      setQuoting(false);
-      window.history.replaceState(null, '', leadPageHref(entityId, opportunityId, next));
+      if (next === tab && !quoting) return;
+      askFirst(() => {
+        setTab(next);
+        setQuoting(false);
+        window.history.replaceState(null, '', leadPageHref(entityId, opportunityId, next));
+      });
     },
-    [entityId, opportunityId],
+    [entityId, opportunityId, tab, quoting],
   );
+  const onQuoting = useCallback((open: boolean) => {
+    askFirst(() => {
+      setQuoting(open);
+    });
+  }, []);
 
   const callable = useMemo(() => callableOf(lead), [lead]);
   const call = useLeadCall(callable, false, { onSaved: reread });
@@ -99,7 +108,7 @@ export function LeadPageScreen({
         quote: {
           making: quoting,
           onMake: () => {
-            setQuoting(true);
+            onQuoting(true);
           },
         },
         messages: {
@@ -107,6 +116,7 @@ export function LeadPageScreen({
             onTab('messages');
           },
         },
+        askSummary: copilot.askBrief,
         ask: questions.ask,
         moreRef: questions.moreRef,
         words: actions,
@@ -129,7 +139,7 @@ export function LeadPageScreen({
           tab={tab}
           onTab={onTab}
           quoting={quoting}
-          onQuoting={setQuoting}
+          onQuoting={onQuoting}
           call={call}
           copilot={copilot}
           keys={keys}

@@ -95,7 +95,7 @@ export default async function ConvertingPage({
       initialBoard={board.data}
       initialLead={lead?.ok === true ? lead.data : null}
       companies={companies}
-      showCompany={principal.entityIds.length > 1}
+      severalCompanies={principal.entityIds.length > 1}
       {...(ownerId === undefined ? {} : { ownerId })}
       {...(ownerName === undefined
         ? {}

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, 24-12-2026; part two is not begun |
-| Next step | the review by another seat, then the prep lane makes the pictures of the whole app |
+| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and seat 11's 14 findings mended (lane 798), 24-12-2026; part two is not begun |
+| Next step | seat 12's findings (lane 809), then the prep lane makes the pictures of the whole app |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -501,6 +501,41 @@ Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941
 
 **The web part of the security suite** ran again on the last code on a used database, the one the phone's journeys had filled, and not on a fresh one.
 
+### 24-12-2026, seat 18, lane 798: fixes (cloud worktree)
+The 14 findings of seat 11's review are mended. The code is in `f903797ea` and `2ccb412fd`. Merges taken in: `ec638ccc1` (seat 11's review, `800f01d67`) and `8a034c0b2` (seat 12's review, `370720265`); each changed this file alone. Lane 809 mends seat 12's findings next.
+
+| # | What changed | The test, and how it was seen to fail |
+|---|---|---|
+| 1 | Nothing new: `bc7849e0a`, `744b4c0aa` and `ab80698c7` had mended it before this lane; the review read `bf9e771aa`. (b) is "Back pressed again and again" and "two quick Backs", which now end on Settings on a phone (`beforeRoles()`) | the whole of `leave-guard` and `shell.spec.ts:949` pass on the phone; the failures are the review's own and GitHub's |
+| 2 | `list-filters.tsx`: a choice is kept until the address that carries it has arrived (`useOptimistic` inside the navigation's transition), and one that takes the last back is still asked for | new journey, each read 0.8 s late: pressed on and off, typed and cleared, and "Clear them" soon after typing. Before: the address ended on `mine=1` |
+| 3 | `profile-menu.tsx`: the three lines go through `onSelect` and `leavePage()`, as Sign out. They are items now, not links, so they no longer open in a new tab | the journey of unsaved changes asks from all three. Before: the menu stayed, and the focus could not come back to the person's button |
+| 4 | `form-page.tsx`, new: `FormPage` with the badge, `save`, `cancel` and `changes`. The header stays from 768 px; on a phone the count stands over the two buttons in the bar at the foot. `stays` is gone from `Page`. `/design?view=form` shows it with 30 boxes. Its words are the group `formPage`, sent to `/design` alone | three new journeys in `design.spec.ts`, with axe, in the three projects. New, so there was nothing to fail before |
+| 5 | `FormPage` measures its header and its bar, and `globals.css` keeps that room | a walk of the 30 boxes by Tab and Shift+Tab, with the title as it is and with one of several lines. With the old fixed room it failed on the wide screen: 10 boxes hidden. The phone passed with it, since its bar was as tall as the room kept |
+| 6 | `page.tsx`: a place counts only when it has something to draw, for the description and `actions` too | `page.test.tsx`, new: failed on the old `Page` |
+| 7 | `screen-pop.tsx`: `leavePage()` round "Add as new lead" | new journey in `screen-pop.spec.ts`: failed with the call taken out of the built page (no question came) |
+| 8 | `project-handover.spec.ts` opens Papers and approvals and looks for the tab of the CMC register | the Field Engineer finds no tabs there; the Project Manager, by the same steps, finds the register and opens it, so the count can fail |
+| 9 | `menuWords()` always cuts the names to the screens the person may open; the Activity log's page alone gets them all (`help/screen-names.ts`) | `menu-words.test.ts`, for every role: failed on the old code (a General Manager got 73 names, not 47) |
+| 10 | `listNotices` gives a feedback's screen name and address; the panel and `noticeHref` no longer take in the help registry | `first-load.test.ts` follows the bell's panel and the Activity log's sheet: failed on the old panel, which reached `nav.ts` |
+| 11 | `border-strong` in light is measured against the ground: `#89888B` for `#908F92`, and `#6D6D6F` for `#747376` with stronger contrast. Every box's outline is that shade darker, so every light picture with a box changes | the pair in `contrast.test.ts`: failed at 2.93 (needs 3) and 4.29 (needs 4.5); also on `/design` |
+| 12 | "Clear them" gives the keyboard's place to the row's first control | the filter journey: the box was not focused before |
+| 13 | `ListFilters` takes `startsOver`, the names a choice takes off the address | `list-filter-address.test.ts`: failed on the old function |
+| 14 | §5 of the design system (and a line for `FormPage`), 0445 in `docs/05-database.md`, `errors.session_is_current`, the sign-off pack; also `wireframe-review.md` line 22, which had the same old profile menu | words, checked by copy-lint and the link check |
+
+**The question before unsaved work** already came before a change of company, a search result, voice and the rest; 3 and 7 were the ways that missed. The shell uses only `askBeforeLeaving()`, so fix/fu-settings-safety can change the guard behind it.
+
+**Checks,** on `2ccb412fd`: typecheck of `web`, the whole lint, `format:check`, copy-lint and the document links clean; unit tests `web` 2,659 passed and 1 skipped, `tokens` 214 passed; the build, and 138 pages within limits, none raised (`/design` 231.9 kB of 243); `web`'s `tests/notifications.test.ts` 18 passed on the used database.
+- **Journeys,** the three projects side by side: `shell`, `leave-guard`, `design`, `screen-pop`, `help`, `notifications`, `admin`, `profile` and `project-handover`: 313 passed, 30 skipped, 3 failed.
+- Two of the three are `project-handover.spec.ts:57`, which completes the seed's project once: it had passed in an earlier run on this database, in both projects. "lists the contracts due" uses up its row the same way, so I left it out of this run.
+- The third is `shell.spec.ts:888` on the phone: the store manager's switch changed under it. It passed three times alone. I take the cause to be the other projects, which sign in as the same person at the same time; I did not prove it. CI runs one project at a time.
+
+**Not run:** the rest of the security suite and the other journeys. The pictures are the prep's, with one new one, `design-form`.
+
+**Open**
+- `/leads` still goes over 55 kB with about 42 leads or more.
+- `/settings` in `js-budget.json` needs the owner's `checks-ok`.
+- `main` after `809114a64` is left to the prep.
+- The Help panel still fetches `nav.ts` when it is opened. No finding asks for it, and I left it.
+
 ## Review
 
 ### 23-12-2026, seat 11, lane 781: second review
@@ -552,3 +587,91 @@ JavaScript here is what the browser fetched up to about a second after the page 
 **Journeys run,** pictures not compared: on desktop-light `shell`, `access`, `deferred-menus`, `leave-guard`, `help`, `expenses`, `inventory`, `notifications`, `procurement`, `purchase-orders`, `project-handover` and `profile`, all passed; on the phone the same but `procurement` and `purchase-orders`, all passed but those of finding 1.
 
 **Not checked:** desktop-dark; the pictures, which are the prep's; the security suite, typecheck and lint, which were not run again; Lighthouse; a real phone or a screen reader. A customised role was checked by data, not signed in. `main` after `809114a64` is not in this branch. The database on 54331 has been used by journeys and needs to be fresh for the prep; the trial page and its build are removed.
+
+### First review, as people, seat 12 (lane 803)
+
+**Verdict: nothing critical or high was found, so no finding of this review blocks the merge.** Mend M1 and M2 first all the same: both are small, and every other screen stands in this frame. The merge still needs what the report names itself: the prep's pictures, `main` taken in, and the owner's `checks-ok` for the `/settings` line of `js-budget.json`.
+
+How it was checked: the production build of `f2558b476` (no code changed after it), its server on 3032, the journeys' seed, and 26 people made for this review: the eleven roles, each with one company and with all four, one with a very long name, one of two companies, one of the second company alone, and one with a different role in each of two companies. "Slice" is what this branch made; "main's" was so before it. Every finding was seen by running it unless it says "read".
+
+**Findings**
+
+| | Severity | Whose | Where | What happens, and to whom | Smallest fix |
+|---|---|---|---|---|---|
+| M1 | Medium | slice | `components/shell/phone-menu.tsx:33` (`SheetContent`) | On a phone, Menu opened by the keyboard or a screen reader puts the focus on the first *button*, because the kit's dialog passes over links. A tele-caller, a Field Engineer and HR start on "Help for this screen", under every line of their menu; an Executive starts on "Sales", after Home and the three pins | give the sheet a first focus: its title, or the first link |
+| M2 | Medium | slice; the tabs are the kit's | `side-menu.tsx:14-23`, `settings-beside.tsx:42`, `phone-bar.tsx:16,43` | In Windows' own contrast themes (`forced-colors`) a transparent border becomes a visible one, so every line of the menu, of the settings' list and of the phone's bar gets the same border, and every page tab an underline: the open page cannot be told by eye | under `forced-colors: active`, mark the current one with `Highlight`, and no border on the rest |
+| M3 | Medium | slice | `settings-beside.tsx` beside wide tables | From 1280 px the list takes 244 px from each setting, and three tables no longer fit: Assistants (217 px out of sight at 1280, 57 at 1440: what was spent, the runs and the actions), Bring in a file (234 and 74), Companies (132 at 1280: part of the row's buttons). They can be reached by moving the table sideways, but nothing shows it. The brief asked to look at the widest tables and report them; the report does not | show the list from 1536 px, or leave it out beside these three until vs-settings; name them in the report |
+| M4 | Medium | slice | `page.tsx:97-103`, `phone-bar.tsx:64` | At 400 % zoom (320 × 256) the three bars take 177 of 256 px on Leads, so 79 px of the page is left; on a phone on its side 177 of 400 | below about 480 px of height, let the bar of actions stand in the page, not fixed |
+| M5 | Medium | main's, lighter here | `/leads`, `js-budget.json` | Measured for a tele-caller, compressed: 43.0 kB with no lead, 47.9 with 16, 54.5 with 42, **56.2 with 50**, over the limit of 55. The report names it. No check sees it: the journey measures the seed's 16. What grows with 50 rows is about 13 kB: 6.8 for the rows, drawn twice, as a table and as cards, and 5.6 for their data sent beside them (the two weighed apart). The 43 without a lead are mostly words | send the error sentences only when needed; then measure in the journey with a full page |
+| M6 | Medium | main's | the company's cookie, `use-company-switch.ts` | Two tabs: tab B chooses RCREF, then a menu link in tab A shows RCREF's leads under a top bar that still says Shakti Supreme. A person can read, or start work in, the wrong company | when a tab changes company, tell the others (`BroadcastChannel`) and refresh them |
+| M7 | Medium | main's; each area's | `use-leave-guard.tsx`, used by the role editor and the expense claim alone | A half-filled New lead, Walk-in customer, New purchase order, Office, payment terms, password or question to Ask is lost without a question when the company changes, or by any link. The report's "Unsaved work … ask first" does not say that only two screens hold on | each area's form calls `useLeaveGuard`; New lead first |
+| M8 | Medium | main's | a menu link with no signal | The browser's own error page takes the place of the whole app: no frame, no sentence, no way on | hold the press while there is no signal and say so |
+| L1 | Low | slice | `side-menu.tsx`, `settings-beside.tsx` | In the light theme the ring of the current line is 2.93:1 on the ground (dark 3.38), and the settings' list's is 2.98:1 on its own fill. The brief asks for 3:1 against the ground. The text's darker colour and the white fill help, and the ring is 3.22:1 on that fill. `contrast.test.ts` tests `border-strong` on `surface` and `bg`, not on `ground` | a slightly darker `border-strong` in light, and the pair in the test |
+| L2 | Low | slice | `deferred-menus.tsx:149` | Sign out with no answer: the page stays, but the person's dark theme is already forgotten, so the screen turns light until it is loaded again | forget the theme after `signOut()` has answered |
+| L3 | Low | slice | `help-button.tsx`, `app-shell.tsx` | Help opened from the phone's menu and closed again leaves the focus on nothing | give it back to the Menu button |
+| L4 | Low | slice | the person's menu | With unsaved changes, My work or Notification settings asks; after Keep editing the menu is still open and the page cannot be pressed until Escape. Sign out closes it first | close the menu before asking, as Sign out does |
+| L5 | Low | slice | `app-shell.tsx:222` | At 1280 px with text at twice its size the search box is 90 px wide and shows a piece of the "Ctrl K" box; at 400 px the company button's arrow is cut. The report names 320 px alone | hide the key and the arrow when there is no room |
+| L6 | Low | slice | `Brand` in `app-shell.tsx` | The focus ring of the logo is cut at the screen's top and left edge | draw the ring inside (`-outline-offset-2`) |
+| L7 | Low | slice, read | `page-actions.test.ts` | It reads only files under `app/(bos)`. Ten screens that give `Page` its old `actions` from `components/` escape it (an order, a quote, a customer, a serial number, a warranty claim, an expense claim, two of privacy, two of the agents), so "a new page never joins" is not held for them | read `components/` as well |
+| L8 | Low | slice, read | `en.json:884`, 7371, 9002, 9024; `help/admin-integrations.md`, `help/guides/executive.md` | Sentences send people to "Settings › WhatsApp templates" and "Integration health", which the menu now calls Message templates and "Is everything working?". The pages' own titles are vs-settings'; a way that is written out is wrong now | mend line 884 here, the rest with the titles |
+| L9 | Low | slice, small | the menu, the top bar | Nothing is marked on My work's screens (for whoever has no People entry), the Agent Inbox, Talk to Shakti, the profile and the notification settings. The drawing does not mark them either | `aria-current` on the person's button and on the two icons |
+| L10 | Low | main's | `components/date-time.tsx` and the lists beside it | The report says a date no longer breaks at its hyphens; it still does where the list does not use that part: Orders' "Made on" at 1280 and 1440, Stock counts' "Started" at 820 | vs-sales and vs-stock use the part |
+| L11 | Low | main's | tokens | A device set to more contrast (`prefers-contrast`) changes nothing; only the app's own switch does | a follow-up for the kit |
+| L12 | Low | main's; each area's | sub-pages | No way back but the menu on a member of staff, a report, a stock report, Walk-in customer, Return to the supplier. The other sub-pages have one, and it leads where it belongs | each area gives `Page` its `back` |
+
+**Is the slice weakening anything?** No. No grant, policy or command changed, no limit was raised, and no test was made softer that I could find: the new skips are for another screen size, and `unmasked` is for the pictures of the menu itself. `shell.spec.ts` waits a fixed time (`LANDED`) in several places; these only prove that nothing more happened, and none hides a failure. The 2,656 unit tests of `web` and the budgets of the 138 pages pass here too.
+
+**The brief's checklist, line by line**
+
+| Line | Answer |
+|---|---|
+| Each role's menu, signed in as all eleven | Holds, for one company and for four: 22 people, 77 addresses each. No offered line is refused, is missing or fails; the number of lines is the table's |
+| One grant taken away | Holds: a Store Manager without the stock grant loses Stock from the pins and from the page's source, and `/inventory/stock` says "We couldn't find this screen". Stock counts, on another grant, stays. (It shows within a minute here because I changed the database by hand, past the command) |
+| Two companies, different grants | Holds: in All companies only what both allow; one company's own menu after choosing it; a page the new company does not open says so |
+| No screen without a way in | Holds, but Vendors for a Field Engineer, the exception named |
+| Nothing shown to who may not open it | Holds. The source of a page names no address, settings line or company that is not the person's own; the page of a refused address shows only the not-found words. Addresses of other sites in `returnTo` lead to Home |
+| The keyboard alone | Not whole: M1, L3, L4. The rest holds, and the focus is always in sight but for L6 |
+| Small screens, large text, long names | Holds: no page moves sideways at any of the six widths, at 200 % text or at 200 and 400 % zoom. On 14 screens at 400 and 320 px nothing with the focus is under a bar, and the last row or button ends above them. M4 and L5 are what is left |
+| Light, dark, stronger contrast, 3:1, no colour alone | M2 and L1; the rest holds, and axe is clean on every state tried |
+| One page of every kind beside the drawing | Below |
+| Weight | No limit raised, no table of the menu in the browser. M5 |
+
+**Sound:** the question before unsaved work comes from the menu, the settings' list, the logo, the search box, the Agent Inbox, the person's menu, Sign out, Back, the company list and the phone's sheet; Keep editing keeps the change every time. A record of another company says whose it is. A page whose code did not arrive keeps the frame, and Try again brings it back. On a slow network the marked place changes at once. A lost count, a lost presence and a lost sign-out keep the page. An ended session goes to sign-in and comes back to the address asked for.
+
+**Beside the drawing** (the frame, the menu, the sheet, the person's menu, `/settings`, a setting, the header, the filter row)
+
+The twelve differences the report names I accept, each for its reason. It does not name these:
+
+| Difference | Accepted? |
+|---|---|
+| The person's line says the name; the drawing says "My work" | yes: it opens more than My work |
+| "Team and roles" is two lines, Team members and Roles | yes: two screens |
+| The settings' lines carry no state ("2 missing", "3 to fix") | yes: the brief gives them to vs-settings |
+| The sheet has the menu's grey ground, a Close, Talk to Shakti and Help; "All work" is a small label | yes |
+| Leads: List and Board stand beside the actions, not in the filter row | yes until vs-leads; four buttons in a row read as one group now |
+| The filter row's boxes have the strong border, and its quick filters look like buttons until pressed | yes: 3:1 for a box; vs-kit's |
+| Stock's icon, the two-coloured wordmark, a larger count | yes; the counts still touch the top of the bar at two digits |
+
+**Scores**, on the ten points of `visual-build.md` (weighed by eye; an old screen is scored as it stands now, before its area is rebuilt)
+
+| Point | The frame | Settings | Orders, a list | An order, a record | New purchase order, a form |
+|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 8 | 8 | 9 |
+| 2 The one layout | 10 | 9 | 6 | 6 | 7 |
+| 3 One place for actions | 9 | 9 | 7 | 5 | 7 |
+| 4 The way in and back | 9 | 10 | 9 | 9 | 7 |
+| 5 Words and states | 9 | 9 | 8 | 7 | 8 |
+| 6 Accessibility | 8 | 8 | 9 | 9 | 9 |
+| 7 Weight | 9 | 10 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 7 | 7 | 7 |
+| 9 The drawing | 9 | 9 | 4 | 4 | 5 |
+| 10 The eye | 9 | 9 | 6 | 6 | 7 |
+| **All in all** | **9.0** | **9.1** | **7.3** | **7.0** | **7.5** |
+
+- **The frame, what keeps it from 10:** M1, M2, L1 and L3 (point 6); M4, and the header's places used by Leads alone so far (3); no mark on the person's own screens (4); L8 (5); M5 (7); the pictures are not made yet (8).
+- **Settings:** M3, and the page beside the list keeps its old name and head, "Integration health" beside "Is everything working?" (2, 5, 9); M2 and L1 in the list (6); the pictures (8).
+- **Orders:** two filters under each other, each with its label and a Search button, seven columns with dates broken in two, no tabs for what needs attention, no main action.
+- **An order:** four buttons in one row with "All orders", a way back, among them; on a phone they fill two rows above the news that the order is held; the facts have no grouping; its number breaks in two (the seed's numbers are longer than real ones).
+- **New purchase order:** the way back is a button at the foot; the lines cannot be seen until a vendor is chosen; nothing is kept when the person leaves (M7).
+
+**Not checked:** Lighthouse (not installed here). The security suite, the journeys and the pictures were not run again: my server and its people held this database; the report's own web part of the suite, too, ran last on a used database. A real phone, its keyboard (a low window stood in for it) and a real screen reader. An incoming call's card over the bar (its place is read, not seen). Whether M3's tables fitted on `main`, which I reckoned from the 244 px. Taking in `main` after `809114a64`. Part two.

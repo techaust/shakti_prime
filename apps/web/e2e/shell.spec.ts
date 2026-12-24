@@ -882,8 +882,9 @@ test.describe("the person's menu", () => {
     });
   }
 
-  test.describe('as a store manager', () => {
-    test.use(signedInAs('storeManager'));
+  test.describe('as a tele-caller', () => {
+    // Nobody whose switch the journey above turns, which may run at the same time.
+    test.use(signedInAs('teleCaller'));
 
     test('says when it could not read or save, and changes nothing', async ({ page }) => {
       await page.goto('/home');
@@ -908,6 +909,10 @@ test.describe("the person's menu", () => {
       await expect(line).toContainText(/(On|Off)\./);
       await expect(line).toHaveAttribute('aria-checked', before ?? '');
     });
+  });
+
+  test.describe('as a store manager', () => {
+    test.use(signedInAs('storeManager'));
 
     test('leads to their own work, whose screens are tabs', async ({ page }) => {
       await page.goto('/home');
@@ -916,6 +921,13 @@ test.describe("the person's menu", () => {
       await expect(page).toHaveURL(/\/hr\/leave$/);
       const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+      // No line of this role's menu holds them, so the person's button is marked.
+      if (!isPhone()) {
+        await expect(page.getByRole('button', { name: /^Your account: / })).toHaveAttribute(
+          'aria-current',
+          'true',
+        );
+      }
       await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
       await expect(page).toHaveURL(/\/expenses/);
       await expectNoAxeViolations(page);
@@ -1029,6 +1041,152 @@ test.describe('changes nobody has saved, as an Executive', () => {
   });
 });
 
+test.describe('the frame for a keyboard, a small window and other eyes', () => {
+  test.use(signedInAs('executive'));
+
+  /** An element's place on the screen; it must be drawn. */
+  const boxOf = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (box === null) throw new Error('the part is not drawn');
+    return box;
+  };
+
+  test("a phone's menu starts at its first line, and help opened from it gives the focus back", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(), 'a wider screen has the side menu');
+    await page.goto('/home');
+    const open = await hydrated(
+      page.getByRole('navigation', { name: 'Main screens' }).getByRole('button', { name: 'Menu' }),
+    );
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Menu' });
+    await expect(sheet.getByRole('link', { name: 'Home' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await sheet.getByRole('button', { name: 'Help for this screen' }).press('Enter');
+    const help = page.getByRole('dialog').filter({ hasText: 'Your feedback' });
+    await expect(help).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(help).toHaveCount(0);
+    await expect(open).toBeFocused();
+  });
+
+  test("one place alone is marked in a device's own contrast theme", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize(
+      isPhone() ? { width: 400, height: 860 } : { width: 1536, height: 860 },
+    );
+    /** The lines of a list whose border can be seen on the page, by their words. */
+    const lined = (list: Locator) =>
+      list.evaluate((nav) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Canvas';
+        nav.append(probe);
+        const canvas = getComputedStyle(probe).color;
+        probe.remove();
+        return [...nav.querySelectorAll('a, button')].flatMap((line) => {
+          const { borderTopWidth, borderBottomWidth, borderTopColor, borderBottomColor } =
+            getComputedStyle(line);
+          const seen =
+            (borderTopWidth !== '0px' && borderTopColor !== canvas) ||
+            (borderBottomWidth !== '0px' && borderBottomColor !== canvas);
+          return seen ? [line.textContent.trim()] : [];
+        });
+      });
+    await page.goto('/leads');
+    const frame = page.getByRole('navigation', {
+      name: isPhone() ? 'Main screens' : 'Main menu',
+    });
+    await expect(frame.locator('[aria-current="page"]')).toHaveText('Leads');
+    expect(await lined(frame)).toEqual(['Leads']);
+    expect(await lined(page.getByRole('navigation', { name: 'Pages of Leads' }))).toEqual([
+      'Leads',
+    ]);
+    if (isPhone()) return;
+    await page.goto('/settings/companies');
+    const settings = page.getByRole('main').getByRole('navigation', { name: 'Settings' });
+    await expect(settings).toBeVisible();
+    expect(await lined(settings)).toEqual(['Companies']);
+  });
+
+  test('the bars leave the page its room in a low window', async ({ page }) => {
+    // A page at 400 % on a wide screen, and a phone on its side.
+    for (const size of [
+      { width: 320, height: 256 },
+      { width: 740, height: 400 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto('/leads');
+      const bar = page.locator('[data-action-bar]');
+      await expect(bar).toBeVisible();
+      await expect(bar).toHaveCSS('position', 'static');
+      // It moves with the page.
+      const before = await boxOf(bar);
+      await page.mouse.move(size.width / 2, size.height / 2);
+      await page.mouse.wheel(0, 100);
+      await expect.poll(async () => (await boxOf(bar)).y).toBeLessThan(before.y - 50);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+    }
+    // Nor does a form's header stay over the form there.
+    await page.setViewportSize({ width: 1024, height: 400 });
+    await page.goto('/design?view=form');
+    await page.getByLabel('Closes at').last().scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+  });
+
+  test('nothing in the top bar is cut with text at twice its size', async ({ page }) => {
+    await page.goto('/leads');
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    const key = page.locator('header kbd');
+    const company = page.getByRole('button', { name: /^Showing / });
+    await expect(key).toBeHidden();
+    // Every icon still drawn on the company button lies inside it.
+    const outer = await boxOf(company);
+    for (const icon of await company.locator('svg').all()) {
+      if (!(await icon.isVisible())) continue;
+      const box = await boxOf(icon);
+      expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+  });
+
+  test("the logo's focus ring stands inside the screen", async ({ page }) => {
+    test.skip(isPhone(), 'a phone has no logo in its bars');
+    await page.goto('/home');
+    const logo = await hydrated(page.getByRole('link', { name: 'Shakti Prime' }).first());
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(logo).toBeFocused();
+    await expect(logo).toHaveCSS('outline-offset', '-2px');
+    // So do the menu's lines, whose list clips what leaves it.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Home' })).toHaveCSS('outline-offset', '-2px');
+  });
+
+  test('the screens outside the menu are marked where they were opened', async ({ page }) => {
+    const account = page.getByRole('button', { name: /^Your account: / });
+    const inbox = page.getByRole('banner').getByRole('link', { name: /^Agent Inbox/ });
+    await page.goto('/inbox');
+    await expect(inbox).toHaveAttribute('aria-current', 'page');
+    await expectNoAxeViolations(page);
+    for (const path of ['/settings/profile', '/settings/notifications', '/leads']) {
+      await page.goto(path);
+      await expect(inbox).not.toHaveAttribute('aria-current');
+      if (isPhone()) await openPhoneMenu(page);
+      if (path === '/leads') await expect(account).not.toHaveAttribute('aria-current');
+      else await expect(account).toHaveAttribute('aria-current', 'true');
+    }
+  });
+});
+
 test.describe("a page's header", () => {
   test.describe('of the leads', () => {
     test.use(signedInAs('executive'));
@@ -1062,6 +1220,15 @@ test.describe("a page's header", () => {
       const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
       const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      // From 1536 px on the list stands beside the page; below that a wide table needs the room.
+      if (!isPhone()) {
+        for (const width of [1280, 1535]) {
+          await page.setViewportSize({ width, height: 800 });
+          await expect(beside).toBeHidden();
+          await expect(back).toBeVisible();
+        }
+        await page.setViewportSize({ width: 1536, height: 800 });
+      }
       if (isPhone()) {
         await expect(beside).toBeHidden();
         await expectNoAxeViolations(page);

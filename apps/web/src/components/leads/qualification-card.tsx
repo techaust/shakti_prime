@@ -23,6 +23,7 @@ import { qualificationInput } from '../../screens/lead-sources';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useFormGuard } from './use-form-guard';
 
 /**
  * The qualification card on a lead (docs/03-roadmap-appendix/phase2.md §6.2): the facts a lead
@@ -154,6 +155,7 @@ function QualificationForm({
   );
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
+  const guard = useFormGuard(form);
   useEffect(() => {
     if (startAt !== undefined) {
       form.current?.querySelector<HTMLInputElement>(`[name="${startAt}"]`)?.focus();
@@ -167,6 +169,7 @@ function QualificationForm({
     run(
       qualificationInput(facts, (name) => formText(data, name)),
       (saved) => {
+        guard.saved();
         toast.success(t('saved'));
         onSaved(saved);
       },
@@ -174,52 +177,61 @@ function QualificationForm({
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {LEAD_QUALIFICATION_FACTS.map((fact) => {
-          const value = facts[fact];
-          const current = value === null ? '' : String(value);
-          return (
-            <Field
-              key={fact}
-              id={`${id}-${fact}`}
-              label={t(`facts.${fact}`)}
-              error={fieldError(`facts.${fact}`)}
-            >
-              {fact === 'discomConsumerNo' ? (
-                <Input
-                  name={fact}
-                  defaultValue={current}
-                  maxLength={30}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-              ) : (
-                <Input
-                  name={fact}
-                  type="number"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  defaultValue={current}
-                  min={0}
-                  max={NUMBER_LIMITS[fact].max}
-                  step={NUMBER_LIMITS[fact].step}
-                />
-              )}
-            </Field>
-          );
-        })}
-      </div>
-      <FailureMessage failure={formFailure} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" pending={pending}>
-          {t('save')}
-        </Button>
-      </div>
-    </form>
+    <>
+      <form
+        ref={form}
+        onSubmit={submit}
+        {...guard.boxes}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {LEAD_QUALIFICATION_FACTS.map((fact) => {
+            const value = facts[fact];
+            const current = value === null ? '' : String(value);
+            return (
+              <Field
+                key={fact}
+                id={`${id}-${fact}`}
+                label={t(`facts.${fact}`)}
+                error={fieldError(`facts.${fact}`)}
+              >
+                {fact === 'discomConsumerNo' ? (
+                  <Input
+                    name={fact}
+                    defaultValue={current}
+                    maxLength={30}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                ) : (
+                  <Input
+                    name={fact}
+                    type="number"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    defaultValue={current}
+                    min={0}
+                    max={NUMBER_LIMITS[fact].max}
+                    step={NUMBER_LIMITS[fact].step}
+                  />
+                )}
+              </Field>
+            );
+          })}
+        </div>
+        <FailureMessage failure={formFailure} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={onCancel}>
+            {common('cancel')}
+          </Button>
+          <Button type="submit" pending={pending}>
+            {t('save')}
+          </Button>
+        </div>
+      </form>
+      {guard.question}
+    </>
   );
 }
 
