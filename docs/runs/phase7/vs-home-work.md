@@ -269,4 +269,12 @@ The six homes are on the page and in their journeys, and every check that needs 
 
 Next: `pnpm test:security` whole on an empty database (54332 holds the migrations under their old numbers), then the journeys on another.
 
+### 25-12-2026, the lead: what GitHub's run says, and the order
+
+Run `51644778669`, every suite on its own empty database: db and web passed; domain 4,232 of 4,233, the one being `several-company-reads.test.ts`: a read of rows a team decides is not in its list, or not read company by company. That one is yours or came with an area; name whose in the report and put it right here.
+
+**The journeys** hold several areas that are not on `main` yet, so most of their pictures and texts belong to those. Yours to look at: `home.spec.ts` in three cases that fail at something else than a picture: the General Manager's "Goods from Sambhar Cables are late" (line 241), the Executive's "₹2,85,500" (340), and the table by company (374). If they fall because another area moved the seed, say which.
+
+**The order from here:** this branch merges after Home, Visits, Projects, Stock, Buying, Money and People, whose lists and counts it opens. So do not chase the page sizes of others, nor their pictures. Mend what is yours, report `vs-home-work done` for the screens as they stand, and take the areas in once more when they are on `main`. The five pages over their size by some hundred bytes (kits, an order, two of Buying, Projects) are the areas'; `feat/vs-shell-panels` gives 2 to 4 kB back to several of them.
+
 ## Review
