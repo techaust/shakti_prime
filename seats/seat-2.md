@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 19:36 UTC
+updated: 24-12-2026 19:58 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 904
@@ -31,7 +31,7 @@ lane: 1014
 role: review
 branch: fix/fu-phone-keeps
 run_file: docs/runs/phase7/fu-phone-keeps.md
-wait_for: report: fu-phone-keeps early check
+wait_for: report: fu-phone-keeps done
 done_when: review: fu-phone-keeps done
 note: The phone's saved work, on the real app and store: put it away, kill it, take its signal, fill its storage, change the person, update the app, at each step of a check-in, a claim, a photo and a report. Is anything ever lost, doubled, sent for another person or kept longer than said?
 
