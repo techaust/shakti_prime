@@ -5,6 +5,7 @@ The leave that waits for your answer, and who is away in these two weeks.
 ## What you can do
 
 - See each person who waits: the days, the working days, what they then have left, and who else is away.
+- Read how many other days the same person asked for that still wait.
 - Approve leave on the list. It asks first, and you can add a note.
 - Open a person's leave to read their reason, or to turn it down with a reason of yours.
 - See who is away in these two weeks, a square for each day.

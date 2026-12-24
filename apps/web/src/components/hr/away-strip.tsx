@@ -14,9 +14,9 @@ const LOOK = {
   waits: 'border-warning bg-warning-soft border-2',
 } as const;
 
-/** The strip's columns: the name over the days on a phone, beside them where there is room. */
+/** The strip's columns: the name over the days, and beside them where the strip has the room. */
 const COLUMNS =
-  'grid grid-cols-[repeat(14,minmax(0,1fr))] gap-x-0.5 gap-y-1 md:grid-cols-[9rem_repeat(14,minmax(0,1fr))]';
+  'grid grid-cols-[repeat(14,minmax(0,1fr))] gap-x-0.5 gap-y-1 @xl:grid-cols-[9rem_repeat(14,minmax(0,1fr))]';
 
 /**
  * Who is away in two weeks, a row a person and a square a day, of the people the reader may see. It
@@ -61,9 +61,9 @@ export async function AwayStrip({
       {people.length === 0 ? (
         <p className="text-text-muted">{t('nobody')}</p>
       ) : (
-        <div className="flex max-w-3xl flex-col gap-3">
+        <div className="@container flex max-w-3xl flex-col gap-3">
           <div aria-hidden className={`${COLUMNS} text-text-muted text-caption text-center`}>
-            <span className="max-md:hidden" />
+            <span className="hidden @xl:block" />
             {days.map((day, i) => (
               <span
                 key={day}
@@ -90,7 +90,7 @@ export async function AwayStrip({
                     .join('. ')}
                 </span>
                 <span aria-hidden className={`${COLUMNS} items-center`}>
-                  <span className="text-body-dense col-span-full truncate md:col-span-1">
+                  <span className="text-body-dense col-span-full truncate @xl:col-span-1">
                     {person.name}
                   </span>
                   {days.map((day) => {
