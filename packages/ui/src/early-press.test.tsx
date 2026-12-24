@@ -631,26 +631,15 @@ describe('the script that holds an early press', () => {
     expect(sentByBrowser).not.toHaveBeenCalled();
   });
 
-  it('lets a search kept in the address and a post of a server action go', () => {
+  it('lets a search kept in the address go', () => {
     press('<form method="get"><button>Show</button></form>');
-    press('<form method="POST" action=""><button>Save</button></form>');
-    expect(sentByBrowser).toHaveBeenCalledTimes(2);
+    expect(sentByBrowser).toHaveBeenCalledTimes(1);
   });
 
-  it("sends an action's own post once, so that its answer is not lost to a second one", async () => {
-    await withClock(() => {
-      press('<form method="POST" action=""><input name="next"><button>Save</button></form>');
-      save().click();
-      box('next').form?.requestSubmit();
-      expect(sentByBrowser).toHaveBeenCalledTimes(1);
-      // No answer in a minute: it may be sent again.
-      vi.advanceTimersByTime(61_000);
-      save().click();
-      expect(sentByBrowser).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  it('holds a bare post, whose page would come back empty', () => {
+  it('holds a post, bare or of a server action, whose page would come back wrong', () => {
+    press('<form method="POST" action=""><input name="next"><button>Save</button></form>');
+    save().click();
+    expect(sentByBrowser).not.toHaveBeenCalled();
     press('<form method="post"><input name="name"><button>Save</button></form>');
     expect(sentByBrowser).not.toHaveBeenCalled();
   });

@@ -68,12 +68,11 @@ declare global {
  * before it comes up again. What a form has is read past its own names (`Element.prototype`), since
  * a box named `closest` stands in the place of the form's own `closest`.
  *
- * Three kinds of form are let go: one the page's code has already taken (`defaultPrevented`), one
- * that says how it is sent (a server action's own post, which has an `action` too, or `get` for a
- * search that belongs in the address) and one React keeps by itself (a `javascript:` address,
- * `use-checked-form.ts`). A bare `method="post"` is held like the rest: the page it asks for would
- * come back with every box empty. An action's post goes once: a second one would take the place of
- * the first one's answer, and with a new password it would come from a sign-in that has ended.
+ * Three kinds of form are let go: one the page's code has already taken (`defaultPrevented`), a
+ * search that belongs in the address (`get`), and one React keeps by itself (a `javascript:`
+ * address, `use-checked-form.ts`). A post is held like the rest: a bare one would bring the page
+ * back with every box empty, and a server action's own, sent by the browser, is answered by a page
+ * drawn for the sign-in as it was, which a new password has just ended.
  */
 function earlyPress(words: EarlyPressWords): void {
   const mark = 'data-pressed-early';
@@ -82,8 +81,6 @@ function earlyPress(words: EarlyPressWords): void {
   const element = Element.prototype;
   /** The forms, and the pages that are one form, whose code is here. */
   const ready = new WeakSet<Element>();
-  /** When a form was last sent by the browser as an action's own post. */
-  const posted = new WeakMap<Element, number>();
   const holds = new Set<Hold>();
   /** Why a press came to nothing, and the form it was made in. */
   let word: { text: string; form: Element } | undefined;
@@ -211,44 +208,30 @@ function earlyPress(words: EarlyPressWords): void {
     true,
   );
 
-  addEventListener(
-    'submit',
-    (event) => {
-      if (Date.now() - (posted.get(event.target as Element) ?? 0) > 60_000) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    },
-    true,
-  );
   addEventListener('submit', (event) => {
     const form = event.target as HTMLFormElement;
     // Whatever becomes of this press, the ones before it in this form are over.
     for (const hold of holds) if (hold.form === form) drop(hold);
     if (word?.form === form) word = undefined;
-    const action = element.getAttribute.call(form, 'action');
-    const method = element.getAttribute.call(form, 'method');
     if (
       !event.defaultPrevented &&
-      method?.toLowerCase() !== 'get' &&
-      !action?.startsWith('javascript:')
+      element.getAttribute.call(form, 'method')?.toLowerCase() !== 'get' &&
+      !element.getAttribute.call(form, 'action')?.startsWith('javascript:')
     ) {
-      if (method !== null && action !== null) posted.set(form, Date.now());
-      else {
-        event.preventDefault();
-        const button = event.submitter as HTMLButtonElement | null;
-        button?.setAttribute(mark, '');
-        // It is dimmed, and is read out as such; pressed again, it is held again.
-        button?.setAttribute('aria-disabled', 'true');
-        const place = pageOf(form) ?? form;
-        holds.add({
-          form,
-          button,
-          place,
-          at: Date.now(),
-          path: location.pathname,
-          saw: new Map(read(place)),
-        });
-      }
+      event.preventDefault();
+      const button = event.submitter as HTMLButtonElement | null;
+      button?.setAttribute(mark, '');
+      // It is dimmed, and is read out as such; pressed again, it is held again.
+      button?.setAttribute('aria-disabled', 'true');
+      const place = pageOf(form) ?? form;
+      holds.add({
+        form,
+        button,
+        place,
+        at: Date.now(),
+        path: location.pathname,
+        saw: new Map(read(place)),
+      });
     }
     show();
   });

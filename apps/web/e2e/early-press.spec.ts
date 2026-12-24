@@ -345,17 +345,18 @@ test.describe('a box changed while the page takes over', () => {
     parts.form();
     await hydrated(save);
     await expect(save).not.toHaveAttribute('data-pressed-early');
-    // The form asks for the choice that was taken back, and saves nothing by itself.
+    // The form asks for the choice that was taken back: its press was made with that, and saved nothing.
     await expect(interest).toHaveValue('');
     await expect(village).toHaveValue('');
     await expect(interest).toHaveAttribute('aria-invalid', 'true');
-    expect(sent).toHaveLength(0);
+    await expect(page.getByText('Walk-in saved')).toHaveCount(0);
+    expect(sent).toHaveLength(1);
 
     await interest.selectOption({ label: 'Farmer Pumps' });
     await save.click();
     await expect(page.getByText(`Walk-in saved for ${name}.`)).toBeVisible();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.postData()).not.toContain('Chomu');
+    expect(sent).toHaveLength(2);
+    for (const request of sent) expect(request.postData()).not.toContain('Chomu');
   });
 
   test('by the page itself stops the press, which asks for another look', async ({ page }) => {
@@ -730,7 +731,8 @@ test.describe('the profile on a slow line', () => {
     await page.goto('/settings/profile', { waitUntil: 'commit' });
     const posts: Request[] = [];
     page.on('request', (request) => {
-      if (request.method() === 'POST' && request.isNavigationRequest()) posts.push(request);
+      if (request.method() === 'POST' && request.url().includes('/settings/profile'))
+        posts.push(request);
     });
     const change = page.locator('#change-password');
     const next = 'kharif sowing 2027 canal';
@@ -738,20 +740,16 @@ test.describe('the profile on a slow line', () => {
     await change.getByLabel('New password', { exact: true }).fill(next);
     await change.getByLabel('Type the new password again', { exact: true }).fill(next);
     const button = change.getByRole('button', { name: 'Change password' });
-    await button.scrollIntoViewIfNeeded();
-    const at = await button.boundingBox();
-    if (at === null) throw new Error('no button');
-    // By the mouse, which waits for nothing: the second press comes while the first is on its way.
-    await page.mouse.click(at.x + 20, at.y + 10);
-    await expect.poll(() => posts.length).toBe(1);
-    await page.mouse.click(at.x + 20, at.y + 10);
+    await button.click();
+    await button.click();
+    await expect(button).toHaveAttribute('data-pressed-early', '');
+    letThrough();
 
     await expect(
       page.getByText('Your password is changed. Other devices are signed out.'),
     ).toBeVisible({ timeout: 30_000 });
     expect(posts).toHaveLength(1);
-    expect(new URL(posts[0]?.url() ?? '').search).toBe('');
-    letThrough();
+    await expect(page).toHaveURL(/\/settings\/profile$/);
     await page.goto('/home');
     await expect(page).toHaveURL(/\/home$/);
   });
