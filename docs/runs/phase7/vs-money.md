@@ -558,5 +558,16 @@ The database on 54332 holds rows named `R876`, paid months and a recorded month 
 ### 24-12-2026, seat 16 (lane 1039): the second look
 **Under way: no verdict yet.** Made on `3a448b63c` (the code is `6d350baeb`), with a new database, the production build on 3031 and people made for this review. "Ran" means tried with the real commands, the database or the browser; "read" means from the code only.
 
-- Ran so far, with the commands on two connections: findings 1, 2, 5 and 9 as they were found, each refused now and nothing moved.
-- Found so far: marking a daily check compares two counts, not the records and orders the page listed; a match of a record a colleague has matched meanwhile is refused with a sentence that says neither who nor what.
+**Tried so far**
+- **Findings 1, 2, 5 and 9 are mended** (ran, with the commands on two connections and in the browser). Pay a month: the question named 3,555.50 for 2 claims, a colleague paid September under it, and the press was refused with "1 claim of ₹1,333.50 was paid by <name>. Nothing was paid now." A double press, two people at the same instant, and the same press after a lost answer each paid once.
+- **Matching:** a record altered in Tally, an order that owes less, an order with a payment waived, two people on one record, one record to two orders, an undo pressed twice and from an old page: nothing is paid or taken back twice, and no sum nobody saw.
+- **Month-end stock:** another value, a double press, a colleague who records first, two corrections of one version: one is kept each time, and what was typed stays on the form.
+
+**Found so far** (numbers and order may change)
+
+| Severity | Where | What happens |
+|---|---|---|
+| Medium, ran, also in the browser | `packages/domain/src/commands/tally/ingest.ts` (`confirmTallySnapshot`), `queries/tally/connector.ts` (`readHeldEffect`) | A daily check is held to two counts, not to the records and orders its page listed. The page said order A owes 900.00 again; a colleague moved that match to order B under the open question; the press was accepted and took the 900.00 off order B, which the page had never named |
+| Medium, ran, seen | `packages/domain/src/commands/finance/reconciliation.ts` (`linkVoucher`) | A record a colleague has matched meanwhile, or one gone from Tally, is refused with "This Tally entry can't do that in its current status. Refresh the page to see where it stands." It says neither who nor what, and the question still offers Match. Nothing moves |
+| Low, ran | the month's stock form | After a colleague's correction the form says "Refresh the page and try again": the refresh loses what was typed, and pressing again is always refused |
+| Low, ran | `components/finance/month-payments.tsx` (`DownloadToPay`) | The refused list says only that the claims changed, not which sum or who, though the answer holds both |
