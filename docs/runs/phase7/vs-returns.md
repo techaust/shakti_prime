@@ -98,7 +98,18 @@ All are for people: an agent and a voice session are refused. S12 and S15 stand 
 
 **Checks**
 
-CHECKS
+| Check | On | Result |
+|---|---|---|
+| The whole security suite and `dbverify`, by `integrate.sh` on its own database | 93ff2ded4 | running |
+| Unit tests of contracts and domain | 7296d5e5a | 382 and 4,423 passed |
+| Unit tests of web | 7296d5e5a | 2,898 passed, 1 skipped, **5 failed, all vs-stock's**: `unused-keys` (1), `dispatch-gates` (3), `page-actions` (1). The same five fail on 54faade6e without my commits |
+| Typecheck of contracts, db, domain and the rest | 93ff2ded4 | clean, 11 of 12 workspaces |
+| Typecheck of web | 93ff2ded4 | **fails, all in vs-stock's unfinished screens**: `components/inventory/counts`, `item-parts.tsx`, `dispatch-list.test.tsx` and their pages; none in a file of mine |
+| Lint of contracts; of domain; of web's `src/actions` and `tests` | 7296d5e5a | clean |
+| `pnpm format:check` | 93ff2ded4 | **22 files of vs-stock's screens** want Prettier; every file I touched is clean |
+| `pnpm build` and `js-budget` | | BUILD |
+| `check-doc-links.py` | 93ff2ded4 | one bad path, in `fu-label-files.md`, which was there before |
+| `copy-lint`, `db:docs`, `machines:docs` | | not run: no copy, schema or state machine changed |
 
 **How it was measured:** as in vs-stock, in a database of its own (`vs_vol`) on this slot's Postgres, dropped after. The one migration that needs `pg_cron` ran there without it, from a copy of the folder outside the repository.
 
