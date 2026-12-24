@@ -70,7 +70,11 @@ export function microphoneProblem(error: unknown): MicrophoneProblem | undefined
   return error instanceof Error ? byName[error.name] : undefined;
 }
 
-/** The readings by request, the oldest request first: the one shown is never pushed away. */
+/** The readings a page opens with, the oldest request first; the ones filed since come after them. */
+export const oldestFirst = (commands: readonly VoiceCommandDto[]): VoiceCommandDto[] =>
+  [...commands].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+/** The readings by request, in the order they came: the one shown is never pushed away. */
 export function requestsOf(commands: readonly VoiceCommandDto[]): VoiceCommandDto[][] {
   const groups = new Map<string, VoiceCommandDto[]>();
   for (const command of commands) {
@@ -78,9 +82,7 @@ export function requestsOf(commands: readonly VoiceCommandDto[]): VoiceCommandDt
     group.push(command);
     groups.set(command.groupId, group);
   }
-  return [...groups.values()].sort((a, b) =>
-    (a[0]?.createdAt ?? '').localeCompare(b[0]?.createdAt ?? ''),
-  );
+  return [...groups.values()];
 }
 
 /** How a request stands: it waits, it was done, it was left alone, or its time ran out. */
@@ -92,13 +94,14 @@ export function standingOf(
   return request.every((c) => c.state === 'discarded') ? 'discarded' : 'expired';
 }
 
-/** The readings of `incoming` take the place of those of the same id; the rest stay. */
+/** The readings of `incoming` take the place of those of the same id; new ones come last. */
 export function withCommands(
   current: readonly VoiceCommandDto[],
   incoming: readonly VoiceCommandDto[],
 ): VoiceCommandDto[] {
-  const ids = new Set(incoming.map((c) => c.id));
-  return [...incoming, ...current.filter((c) => !ids.has(c.id))];
+  const read = new Map(incoming.map((c) => [c.id, c]));
+  const shown = new Set(current.map((c) => c.id));
+  return [...current.map((c) => read.get(c.id) ?? c), ...incoming.filter((c) => !shown.has(c.id))];
 }
 
 /** What each confirmed request made or changed, by the request's id. */

@@ -6,6 +6,7 @@ import {
   linesToShow,
   linksById,
   microphoneProblem,
+  oldestFirst,
   requestsOf,
   standingOf,
   toLink,
@@ -100,7 +101,12 @@ describe('spoken requests', () => {
   it('lists them the oldest first, so a new one never pushes the one being read away', () => {
     const older = command();
     const newer = command({ id: 'c2', groupId: 'g2', createdAt: '2026-12-01T04:31:00.000Z' });
-    expect(requestsOf([newer, older]).map((r) => r[0]?.groupId)).toEqual(['g1', 'g2']);
+    expect(requestsOf(oldestFirst([newer, older])).map((r) => r[0]?.groupId)).toEqual(['g1', 'g2']);
+    // One filed since comes after them, whatever its time says.
+    expect(requestsOf(withCommands([newer], [older])).map((r) => r[0]?.groupId)).toEqual([
+      'g2',
+      'g1',
+    ]);
   });
 
   it('tells how each one stands', () => {
@@ -117,6 +123,7 @@ describe('spoken requests', () => {
     const other = command({ id: 'c9', groupId: 'g9' });
     const fresh = { ...old, state: 'discarded' as const };
     expect(withCommands([old, other], [fresh])).toEqual([fresh, other]);
+    expect(withCommands([other], [old])).toEqual([other, old]);
   });
 
   it('reads the link of a confirmed one once, and of nothing else', () => {

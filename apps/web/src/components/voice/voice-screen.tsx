@@ -18,6 +18,7 @@ import type { SourceReader } from '../../screens/ask';
 import {
   dayMinutesLeft,
   microphoneProblem,
+  oldestFirst,
   withCommands,
   withSources,
   type MicrophoneProblem,
@@ -104,7 +105,9 @@ export function VoiceScreen({
   const [typing, setTyping] = useState(false);
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
-  const [commands, setCommands] = useState<readonly VoiceCommandDto[]>(openCommands);
+  const [commands, setCommands] = useState<readonly VoiceCommandDto[]>(() =>
+    oldestFirst(openCommands),
+  );
   const [drafts, setDrafts] = useState<readonly VoiceDraft[]>([]);
   const body = useRef<HTMLDivElement>(null);
   // The room of the talk under way, left when the talk ends or the page closes; the talk as it

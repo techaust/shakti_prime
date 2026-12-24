@@ -189,7 +189,7 @@ test.describe('as an Executive', () => {
     await expect(
       captions
         .getByRole('listitem')
-        .last()
+        .filter({ hasText: 'Ji, pehle bataiye' })
         .getByRole('list', { name: 'Where this comes from' })
         .getByRole('link', { name: /^Qualified/ }),
     ).toHaveAttribute('href', '/leads/board');
