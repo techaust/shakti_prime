@@ -94,7 +94,7 @@ export interface WaitingViewer {
   write: boolean;
   /** `projects.write` for the company. */
   writeCompany: boolean;
-  /** `documents.write` for the company, or for their own projects when this is one. */
+  /** `documents.write` for the company, or for their own customers when this is one. */
   filePapers: boolean;
   approve: boolean;
   signOff: boolean;

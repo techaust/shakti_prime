@@ -141,7 +141,7 @@ export function SendForm({
             error={problem === undefined ? fieldError('handedInOn') : t(`wrong.${problem}`)}
           >
             <DateInput
-              defaultValue={today}
+              {...(form.values.day === undefined ? {} : { defaultValue: form.values.day })}
               onValueChange={(day) => {
                 setProblem(undefined);
                 form.set({ day });

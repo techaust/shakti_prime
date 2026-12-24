@@ -25,6 +25,7 @@ import {
   listProjectBoardPeople,
   readProjectWait,
 } from '../../src/queries/projects/project-board';
+import { missingDocuments } from '../../src/queries/documents/documents';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { listProjectStaff } from '../../src/queries/projects/project-staff';
 
@@ -66,6 +67,8 @@ interface Spec {
   age?: number;
   since?: number;
   owner?: string;
+  /** The customer's owner, when it is not the project's. */
+  customer?: string;
   on?: string[];
   stage?: string;
   gate?: { key: string; state: string; submittedBy?: string; reason?: string; handedInOn?: string };
@@ -100,7 +103,7 @@ async function project(spec: Spec = {}): Promise<Made> {
       await tx`insert into accounts (id, type, name, created_by)
         values (${account}, 'farm', ${`Board customer ${testTag(6)}`}, ${manager.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
-        values (${newId()}, ${account}, ${entityId}, ${owner}, ${manager.id})`;
+        values (${newId()}, ${account}, ${entityId}, ${spec.customer ?? owner}, ${manager.id})`;
       await tx`insert into customer_sites (id, account_id, type, village, created_by)
         values (${site}, ${account}, 'borewell', ${VILLAGE}, ${manager.id})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
@@ -769,6 +772,97 @@ describe('a project’s papers', () => {
     await expect(papers(converter)).rejects.toMatchObject({ code: 'not_found' });
     await expect(papers(otherManager)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(papers(otherManager, p, 1)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('who files a project’s papers', () => {
+  let theirs: Made;
+  let own: Made;
+
+  beforeAll(async () => {
+    theirs = await project({ flow: 'surya_ghar', stage: 'survey', on: [engineer.id] });
+    own = await project({
+      flow: 'surya_ghar',
+      stage: 'survey',
+      on: [engineer.id],
+      customer: engineer.id,
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const p of [theirs, own]) {
+          await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
+                     message_id, source_file_id, state, sender_is_customer, masked_file_id, classified_at, created_by)
+            values (${newId()}, ${E}, ${newId()}, ${p.id}, ${p.account}, ${newId()}, ${newId()},
+                    ${newId()}, 'masked', true, ${newId()}, now(), ${manager.id})`;
+        }
+      }),
+    );
+  });
+
+  it('says so to whoever the filing’s own read answers, and to nobody else', async () => {
+    for (const [who, p, may] of [
+      [manager, theirs, true],
+      [gm, theirs, true],
+      [accounts, theirs, true],
+      [engineer, theirs, false],
+      [engineer, own, true],
+    ] as const) {
+      const read = await asPrincipal(who, (ctx) =>
+        readProjectPapers(ctx, { entityId: E, projectId: p.id }),
+      );
+      expect(read.mayFile, `${who.roleKey} ${String(may)}`).toBe(may);
+      const filing = asPrincipal(who, (ctx) =>
+        missingDocuments(ctx.tx, {
+          entityId: E,
+          accountId: p.account,
+          projectId: null,
+          flow: 'surya_ghar',
+          stepKey: 'survey',
+        }),
+      );
+      if (may) await expect(filing).resolves.toContain('site_photos');
+      else await expect(filing).rejects.toThrow();
+    }
+  });
+
+  it('offers the papers that came in to the customer’s owner, not to whoever is on the project', async () => {
+    const said = async (who: Principal, p: Made) => {
+      const row = await waitOf(who, p);
+      return [row?.waiting.kind, row?.waiting.action];
+    };
+    expect(await said(engineer, theirs)).toEqual(['papers_to_file', null]);
+    expect(await said(engineer, own)).toEqual(['papers_to_file', 'file_papers']);
+    expect(await said(manager, theirs)).toEqual(['papers_to_file', 'file_papers']);
+    const rows = (await board(engineer)).rows;
+    expect(rows.find((r) => r.id === theirs.id)?.waiting.action).toBeNull();
+    expect(rows.find((r) => r.id === own.id)?.waiting.action).toBe('file_papers');
+  });
+
+  it('site photos may come with the survey until it is sent in, or the project stops', async () => {
+    const open = async (p: Made) =>
+      (
+        await asPrincipal(engineer, (ctx) =>
+          readProjectPapers(ctx, { entityId: E, projectId: p.id }),
+        )
+      ).surveyOpen;
+    expect(await open(theirs)).toBe(true);
+    expect(await open(cancelled)).toBe(false);
+    const survey = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into surveys (id, entity_id, project_id, kind, answers_json, state, engineer_id,
+                   submitted_at, submitted_by, created_by)
+          values (${survey}, ${E}, ${theirs.id}, 'rooftop', '{}'::jsonb, 'submitted', ${engineer.id}, now(),
+                  ${engineer.id}, ${engineer.id})`;
+      }),
+    );
+    try {
+      expect(await open(theirs)).toBe(false);
+    } finally {
+      await asMigrator((m) => m`delete from surveys where id = ${survey}`);
+    }
   });
 });
 

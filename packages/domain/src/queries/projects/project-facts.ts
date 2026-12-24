@@ -57,6 +57,8 @@ export interface ProjectFactsRow {
   position: number;
   /** The reader runs the project or is on it. */
   mine: boolean;
+  /** The reader is the customer's owner in the company. */
+  ownCustomer: boolean;
   /** Its people by id only, until they are named. */
   facts: ProjectFacts;
   raw: RawFacts;
@@ -96,7 +98,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
   return sql`
     with p as materialized (
       select p.id, p.entity_id, p.project_no, p.segment, p.scheme, p.flow, p.state, p.hold_reason,
-             p.owner_id, p.created_at, p.state_changed_at
+             p.owner_id, p.created_at, p.state_changed_at, p.account_id
         from projects p
        where ${projectScopeSql(scope)} and p.state in ('active', 'on_hold')
     ),
@@ -184,6 +186,9 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
            (p.owner_id is not distinct from ${viewerId}::uuid or p.id in (
              select pa.project_id from project_assignments pa
               where pa.person_id = ${viewerId}::uuid)) as mine,
+           (p.entity_id, p.account_id) in (
+             select ae.entity_id, ae.account_id from account_entities ae
+              where ae.owner_id = ${viewerId}::uuid) as own_customer,
            n.total, n.closed, n.last_done_at,
            h.id::text as step_id, h.key as step_key, h.title as step_title,
            h.position as step_position,
@@ -230,6 +235,7 @@ interface RawFacts {
   state_changed_at: Time;
   owner_id: string | null;
   mine: boolean;
+  own_customer: boolean;
   total: number | null;
   closed: number | null;
   last_done_at: Time | null;
@@ -370,6 +376,7 @@ function toRow(raw: RawFacts, names: Names): ProjectFactsRow {
     ownerName: raw.owner_id === null ? null : (names.get(raw.owner_id) ?? null),
     ...placeOf(raw),
     mine: raw.mine,
+    ownCustomer: raw.own_customer,
     facts: toFacts(raw, names),
     raw,
   };
@@ -416,7 +423,10 @@ export async function nameProjectFacts(
 }
 
 /** What the caller may do in a project they run or are on (`mine`), or in one they only read. */
-export function waitingViewer(ctx: FactsContext, mine: boolean): WaitingViewer {
+export function waitingViewer(
+  ctx: FactsContext,
+  { mine, ownCustomer }: Pick<ProjectFactsRow, 'mine' | 'ownCustomer'>,
+): WaitingViewer {
   const { permissions, id } = ctx.principal;
   const holds = (permission: Parameters<typeof hasGrant>[1]) =>
     hasGrant(permissions, permission, mine ? 'own' : 'entity');
@@ -426,7 +436,8 @@ export function waitingViewer(ctx: FactsContext, mine: boolean): WaitingViewer {
     id,
     write: holds('projects.write'),
     writeCompany: company('projects.write'),
-    filePapers: holds('documents.write'),
+    // An `own` grant over papers follows the customer, not the project (`documents.document.file`).
+    filePapers: hasGrant(permissions, 'documents.write', ownCustomer ? 'own' : 'entity'),
     approve: company('projects.gate.approve'),
     signOff: company('projects.qc.signoff'),
     schedule: company('projects.schedule.write'),

@@ -346,6 +346,13 @@ export const ProjectPapersDto = z
     askOutcome: DocumentRequestSendOutcomeSchema.nullable(),
     /** Papers the customer sent that wait to be filed. */
     toFile: z.number().int().min(0),
+    /**
+     * The reader files this customer's papers, and takes one off: `documents.write` for the
+     * company, or for their own customers when this is one. Being on the project is not enough.
+     */
+    mayFile: z.boolean(),
+    /** Site photos may still come with the project's survey, which is not sent in yet. */
+    surveyOpen: z.boolean(),
   })
   .strict();
 export type ProjectPapersDto = z.infer<typeof ProjectPapersDto>;

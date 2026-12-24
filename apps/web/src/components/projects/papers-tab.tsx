@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { loadCustomerDocuments, unfileDocument } from '../../actions/documents';
+import { PAPER_GIVERS } from '../../screens/document-values';
 import { formatDate } from '../../screens/format';
 import { documentQueueHref } from '../../screens/projects';
 import type { UploadLimitView } from '../companies/branding-dialog';
@@ -36,14 +37,6 @@ const DocumentDialog = dynamic(() =>
 
 type Requirement = ProjectPapersDto['neededNow'][number]['requirementKey'];
 
-/** Who gives a paper that the customer does not. */
-const GIVERS: Partial<Record<Requirement, 'engineer' | 'company'>> = {
-  site_photos: 'engineer',
-  commissioning_report: 'engineer',
-  sanctioned_load_letter: 'company',
-  net_meter_certificate: 'company',
-};
-
 /**
  * Papers (docs/runs/phase7/vs-projects.md, point 16): what is needed now, with who gives it and
  * the ask on WhatsApp or the filing; what is filed; and what later steps need. A paper the reader
@@ -55,7 +48,7 @@ export function PapersTab({
   flow,
   steps,
   canAsk,
-  canFile,
+  writes,
   limit,
 }: {
   papers: ProjectPapersDto;
@@ -64,14 +57,17 @@ export function PapersTab({
   /** The steps of a project that has them; a rooftop's are its ten stages. */
   steps: readonly Pick<ProjectMilestoneDto, 'key' | 'title' | 'position'>[];
   canAsk: boolean;
-  canFile: boolean;
+  /** The reader writes the project, whose papers that came in stand in a queue of their own. */
+  writes: boolean;
   /** What a paper's file may be. */
   limit: UploadLimitView;
 }) {
   const t = useTranslations('projects.papers');
   const docs = useTranslations('documents.requirement');
   const outcomes = useTranslations('documents.ask.outcome');
+  const who = useTranslations('projects.waiting.who');
   const place = useStepPlace(flow, steps);
+  const canFile = papers.mayFile;
   const router = useRouter();
   const [filing, setFiling] = useState<
     { view: CustomerDocumentsDto; requirementKey: Requirement | null } | undefined
@@ -117,6 +113,13 @@ export function PapersTab({
       {label}
     </Button>
   );
+  /** Who gives a paper, and who files it when the reader does not. */
+  const giver = (key: Requirement) => {
+    // The one paper an engineer adds: the site photos, while the survey is not sent in.
+    if (key === 'site_photos' && papers.surveyOpen) return t('giver.engineer');
+    const from = t(`giver.${PAPER_GIVERS[key]}`);
+    return canFile ? from : `${from} ${t('managerFiles')}`;
+  };
   const needed = (list: ProjectPapersDto['neededNow'], where: boolean, action: boolean) =>
     list.map(({ requirementKey: key, stepKey }) => (
       <TodoItem
@@ -124,12 +127,7 @@ export function PapersTab({
         icon={<WaitsIcon />}
         title={docs(key)}
         detail={
-          where
-            ? t('laterFrom', {
-                step: place(stepKey) ?? '',
-                who: t(`giver.${GIVERS[key] ?? 'customer'}`),
-              })
-            : t(`giver.${GIVERS[key] ?? 'customer'}`)
+          where ? t('laterFrom', { step: place(stepKey) ?? '', who: giver(key) }) : giver(key)
         }
         action={
           action && canFile
@@ -147,10 +145,13 @@ export function PapersTab({
         <NoticeBand
           tone="plain"
           title={t('toFile', { count: papers.toFile })}
+          detail={writes && canFile ? undefined : who('manager')}
           action={
-            <Button asChild size="sm" variant="secondary">
-              <Link href={documentQueueHref(papers.entityId)}>{t('check')}</Link>
-            </Button>
+            writes && canFile ? (
+              <Button asChild size="sm" variant="secondary">
+                <Link href={documentQueueHref(papers.entityId)}>{t('check')}</Link>
+              </Button>
+            ) : undefined
           }
         />
       )}

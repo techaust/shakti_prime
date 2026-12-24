@@ -1,6 +1,7 @@
 import {
   DocumentRequirementKeySchema,
   DomainError,
+  hasGrant,
   isSensitiveKind,
   ProjectOfCompanyInput,
   ProjectPapersDto,
@@ -43,6 +44,33 @@ async function stepsOf(
     keys: steps.map((s) => s.key),
     current: running ? (steps.find((s) => s.state === 'open')?.key ?? null) : null,
   };
+}
+
+/**
+ * Whether the reader files the customer's papers, as `documents.document.file` and
+ * `app.documents_missing()` have it: `documents.write` for the company, or for their own customers
+ * when this is one. Being on the project gives no such right.
+ */
+async function mayFilePapers(
+  ctx: PapersContext,
+  project: { entityId: number; accountId: string },
+): Promise<boolean> {
+  const { permissions, id } = ctx.principal;
+  if (hasGrant(permissions, 'documents.write', 'entity')) return true;
+  if (!hasGrant(permissions, 'documents.write', 'own')) return false;
+  const ae = schema.accountEntities;
+  const [own] = await ctx.tx
+    .select({ id: ae.id })
+    .from(ae)
+    .where(
+      and(
+        eq(ae.entityId, project.entityId),
+        eq(ae.accountId, project.accountId),
+        eq(ae.ownerId, id),
+      ),
+    )
+    .limit(1);
+  return own !== undefined;
 }
 
 /** The papers filed for the project, and its customer's that belong to no single project. */
@@ -165,6 +193,12 @@ export async function readProjectPapers(
           .where(and(eq(r.projectId, project.id), eq(r.stepKey, current)))
           .orderBy(desc(r.requestedOn))
           .limit(1);
+  const s = schema.surveys;
+  const [survey] = await ctx.tx
+    .select({ state: s.state })
+    .from(s)
+    .where(eq(s.projectId, project.id))
+    .limit(1);
   const i = schema.documentIntakes;
   const [waiting] = await ctx.tx
     .select({ n: sql<number>`count(*)::int` })
@@ -194,5 +228,8 @@ export async function readProjectPapers(
     askedToday: ask?.on === istDay(now),
     askOutcome: ask?.outcome ?? null,
     toFile: waiting?.n ?? 0,
+    mayFile: await mayFilePapers(ctx, project),
+    // As `activeProject()` takes a survey and its photos: an active project's, not sent in yet.
+    surveyOpen: project.state === 'active' && survey?.state !== 'submitted',
   });
 }

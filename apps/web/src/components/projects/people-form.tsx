@@ -164,6 +164,10 @@ export function PeopleForm({
             }}
           >
             <option value="">{t('nobody')}</option>
+            {/* The box never says Nobody of a manager whose name could not be read. */}
+            {form.values.owner !== '' && !names.has(form.values.owner) ? (
+              <option value={form.values.owner}>{t('someone')}</option>
+            ) : null}
             {[...names].map(([id, person]) => (
               <option key={id} value={id}>
                 {person}

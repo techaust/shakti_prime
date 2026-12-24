@@ -437,7 +437,7 @@ function Papers({ view, rights, papersRead }: Shown) {
       flow={project.flow}
       steps={project.milestones.map(({ key, title, position }) => ({ key, title, position }))}
       canAsk={rights.writes && (project.state === 'active' || project.state === 'on_hold')}
-      canFile={rights.files}
+      writes={rights.writes}
       limit={limitOf('customer_document')}
     />
   );

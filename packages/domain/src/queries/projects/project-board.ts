@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import { needsAttention, nextVisit, projectWaiting, visitDto } from '../../projects/waiting';
-import type { ProjectWait } from '../../projects/waiting';
+import type { ProjectWait, WaitingViewer } from '../../projects/waiting';
 import { CursorTimeSchema, cursorTime, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { cmcRegisterCountsAcross, cmcRegisterPage } from './handover';
@@ -89,15 +89,16 @@ interface Waited {
 }
 
 function waited(ctx: BoardContext, rows: readonly ProjectFactsRow[], now: Date): Waited[] {
-  const viewers = { mine: waitingViewer(ctx, true), read: waitingViewer(ctx, false) };
+  const viewers = new Map<string, WaitingViewer>();
+  const viewerOf = (row: ProjectFactsRow): WaitingViewer => {
+    const key = `${String(row.mine)} ${String(row.ownCustomer)}`;
+    const viewer = viewers.get(key) ?? waitingViewer(ctx, row);
+    viewers.set(key, viewer);
+    return viewer;
+  };
   return rows.map((row) => ({
     row,
-    wait: projectWaiting(
-      row.facts,
-      row.mine ? viewers.mine : viewers.read,
-      now,
-      AGENT_DEFAULTS.orchestrator.stepSlaDays,
-    ),
+    wait: projectWaiting(row.facts, viewerOf(row), now, AGENT_DEFAULTS.orchestrator.stepSlaDays),
   }));
 }
 

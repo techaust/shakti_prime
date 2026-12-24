@@ -189,7 +189,8 @@ export function AnswerForm({
               error={said('day') ?? said('future') ?? fieldError('answeredOn')}
             >
               <DateInput
-                defaultValue={today}
+                // Drawn afresh when the answer changes: it opens on the day the form holds.
+                {...(values.day === undefined ? {} : { defaultValue: values.day })}
                 onValueChange={(day) => {
                   setProblem(undefined);
                   set({ day });

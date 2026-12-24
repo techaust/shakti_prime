@@ -135,7 +135,7 @@ export function DetailsForm({
   const day = (key: DateKey) => (
     <Field key={key} id={`details-${key}`} label={t(key)} error={error(key, t('dateWrong'))}>
       <DateInput
-        {...(flow[key] === null ? {} : { defaultValue: flow[key] })}
+        {...(values[key] === '' || values[key] === NOT_A_DATE ? {} : { defaultValue: values[key] })}
         onValueChange={(iso, typed) => {
           change({ [key]: iso ?? (typed === '' ? '' : NOT_A_DATE) });
         }}

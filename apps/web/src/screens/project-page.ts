@@ -35,8 +35,6 @@ export interface ProjectRights {
   writesCosts: boolean;
   /** Reads the order's figures too. */
   readsMoney: boolean;
-  /** Files papers, or takes one off again. */
-  files: boolean;
   readsCompany: boolean;
 }
 
@@ -62,7 +60,6 @@ export function projectRights(
     readsCosts: can('finance.cost.read'),
     writesCosts: can('projects.cost.write'),
     readsMoney: can('finance.read'),
-    files: can('documents.write', 'own'),
     readsCompany: can('projects.read'),
   };
 }
