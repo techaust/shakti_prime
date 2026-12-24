@@ -83,9 +83,11 @@ export default async function CustomerDuesPage({
   const reached = reach.ok ? reach.data[0] : undefined;
   const open = new Set(visibleNav(screen.principal.permissions).map((item) => item.id));
   const kinds = await getTranslations('leads.accountType');
-  const about = [data.type === null ? null : kinds(data.type), data.village].filter(
-    (part) => part !== null,
-  );
+  // Where they are, with what kind of customer they are; the kind alone says too little here.
+  const about =
+    data.village === null
+      ? null
+      : `${[data.type === null ? null : kinds(data.type), data.village].filter((part) => part !== null).join(', ')}.`;
   const payments = data.orders.flatMap((order) =>
     order.payments.map((payment) => ({ ...payment, order })),
   );
@@ -131,8 +133,10 @@ export default async function CustomerDuesPage({
         payments.length === 0
           ? t('owesNothing', { company: company.name })
           : t('owes', { owed: formatRupees(data.owed), company: company.name }),
-        ...(about.length === 0 ? [] : [`${about.join(', ')}.`]),
-      ].join(' ')}
+        about,
+      ]
+        .filter((part) => part !== null)
+        .join(' ')}
       secondary={
         reached?.threadId == null ? null : (
           <Button asChild variant="secondary">

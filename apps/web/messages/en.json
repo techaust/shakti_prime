@@ -15249,7 +15249,7 @@
     "find": {
       "title": "Find the order",
       "searchLabel": "Find an order",
-      "searchBy": "Customer, order or proforma",
+      "searchBy": "Customer or number",
       "searchFailed": "The orders did not load",
       "failed": "This record did not load",
       "gone": "This record no longer waits",
@@ -15272,7 +15272,7 @@
       "payment": "Next payment",
       "noPayment": "None planned",
       "owes": "Still owes",
-      "exact": "Exactly this sum"
+      "exact": "Exactly this sum is due"
     }
   },
   "dailyCheck": {
@@ -15374,7 +15374,7 @@
   "jobCosts": {
     "title": "Job costs",
     "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
-    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, margin {margin} ({share}).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, margin {margin} ({share}).}}",
+    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).}}",
     "noneBilled": "{count, plural, one {{jobs} job, not billed yet.} other {{jobs} jobs, none billed yet.}}",
     "tabsLabel": "Job costs by view",
     "views": {

@@ -62,7 +62,7 @@ test.describe('the month-end stock as Accounts', () => {
         .getByRole('main')
         .getByRole('link', { name: 'Month-end stock', exact: true })
         .click();
-      const leave = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+      const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
       await expect(leave).toBeVisible();
       await leave.getByRole('button', { name: 'Keep editing' }).click();
       await expect(value).toHaveValue('12,45,000.50');

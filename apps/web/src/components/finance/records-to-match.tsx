@@ -112,7 +112,7 @@ async function BelongsTo({
   );
   if (v.state === 'tombstoned') {
     return (
-      <span className="flex flex-col items-start gap-1 max-md:items-end">
+      <span className="flex flex-col items-start gap-1">
         <StatusBadge tone="neutral">{t('toMatch.removed')}</StatusBadge>
         {note(t('toMatch.removedNote'))}
       </span>
@@ -150,7 +150,7 @@ async function BelongsTo({
         <Link
           href={findOrderHref(company, v.voucherId)}
           prefetch={false}
-          className="text-accent-text text-body-dense self-start hover:underline max-md:self-end"
+          className="text-accent-text text-body-dense self-start hover:underline"
         >
           {t('toMatch.another')}
         </Link>

@@ -108,7 +108,7 @@ function SpendWords({ line }: { line: ExpenseApprovalLineDto }) {
           {`, ${job}`}
         </span>
       </span>
-      <span className="flex flex-col items-end gap-0.5 text-right">
+      <span className="flex grow flex-col items-end gap-0.5 text-right">
         <span className="font-semibold tabular-nums">{formatRupees(line.amount)}</span>
         {line.overLimit && line.policyLimit !== null && line.overBy !== null ? (
           <span className="text-danger text-body-dense font-medium">

@@ -248,7 +248,7 @@ describe('finding the order of one record', () => {
     expect(page).toContain('Receipt RCT-0412 of 22-12-2026: ₹36,000.00, Asha Verma Bassi.');
     expect(page).toContain('Orders that owe about this much');
     expect(page).toContain('First payment');
-    expect(page).toContain('Exactly this sum');
+    expect(page).toContain('Exactly this sum is due');
     expect(page).toContain('aria-label="Match Receipt RCT-0412 to order SO-1163"');
     expect(tally.searchReconOrders).not.toHaveBeenCalled();
   });

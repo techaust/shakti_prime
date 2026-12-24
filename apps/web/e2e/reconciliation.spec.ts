@@ -203,7 +203,7 @@ test.describe('as Accounts, Tally work', () => {
       mask: [page.getByRole('region', { name: 'Orders that owe about this much' })],
     });
 
-    const search = page.getByRole('searchbox', { name: 'Customer, order or proforma' });
+    const search = page.getByRole('searchbox', { name: 'Customer or number' });
     await (await hydrated(search)).fill('nobody of this name');
     await expect(page.getByText('No open order matches “nobody of this name”')).toBeVisible();
     const found = dataGrid(page, 'Orders found');

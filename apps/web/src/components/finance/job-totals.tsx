@@ -71,7 +71,7 @@ export async function JobTotals({
             align: 'end',
             numeric: true,
             cell: (group) => (
-              <span className="flex flex-col items-end">
+              <span className="flex flex-col @md:items-end">
                 {formatCount(group.jobs)}
                 {group.noRevenueJobs === 0 ? null : (
                   <span className="text-text-muted text-body-dense">
@@ -154,7 +154,7 @@ async function Budgets({ group }: { group: JobCostGroupDto }) {
   const by = toPaise(variance);
   const note = 'text-text-muted text-body-dense';
   return (
-    <span className="flex flex-col items-end">
+    <span className="flex flex-col @md:items-end">
       {none ? <span className="text-text-muted">{t('none')}</span> : formatRupees(budget)}
       {none ? null : (
         <span className={by > 0n ? 'text-danger text-body-dense' : note}>

@@ -277,9 +277,9 @@ test.describe('the monthly payment', () => {
     await expectNoAxeViolations(page);
 
     if (projectName() === 'desktop-light') {
-      await expect(
-        rowOf(dataGrid(page, 'Who is paid for the month'), shownRupees(J.lastMonth.total)),
-      ).toContainText(J.claimant);
+      await expect(rowOf(dataGrid(page, 'Who is paid for the month'), J.claimant)).toContainText(
+        shownRupees(J.lastMonth.total),
+      );
       await (await hydrated(page.getByRole('button', { name: /^Pay ₹/ }))).click();
       const question = page.getByRole('alertdialog');
       await expect(question).toContainText(`for ${monthName(last)} as paid?`);

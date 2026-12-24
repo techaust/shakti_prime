@@ -97,31 +97,30 @@ export async function OrdersToChoose({
           : {
               id: 'payment',
               header: t('find.payment'),
-              cell: (o) =>
-                o.payment === null ? (
-                  <span className="text-text-muted">{t('find.noPayment')}</span>
-                ) : (
-                  <span className="flex flex-col">
-                    {o.payment.label}
-                    <span className="text-text-muted text-body-dense tabular-nums">
-                      {formatRupees(o.payment.owed)}
-                    </span>
-                  </span>
-                ),
+              cell: (o) => (
+                <span className="flex flex-col">
+                  {o.payment === null ? (
+                    <span className="text-text-muted">{t('find.noPayment')}</span>
+                  ) : (
+                    <>
+                      {o.payment.label}
+                      <span className="text-text-muted text-body-dense tabular-nums">
+                        {formatRupees(o.payment.owed)}
+                      </span>
+                    </>
+                  )}
+                  {o.exact ? (
+                    <span className="text-success text-body-dense">{t('find.exact')}</span>
+                  ) : null}
+                </span>
+              ),
             },
         {
           id: 'owed',
           header: t('find.owes'),
           align: 'end',
           numeric: true,
-          cell: (o) => (
-            <span className="flex flex-col items-end">
-              <span className="font-semibold">{formatRupees(o.owed)}</span>
-              {o.exact ? (
-                <span className="text-success text-body-dense">{t('find.exact')}</span>
-              ) : null}
-            </span>
-          ),
+          cell: (o) => <span className="font-semibold">{formatRupees(o.owed)}</span>,
         },
       ]}
       actions={{

@@ -60,13 +60,18 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
         // contents set (a box of controls, `min-w-*`), as the browser's own layout keeps it.
         const table = el.closest('table');
         if (table !== null && !table.hasAttribute('data-snap-table')) {
+          const heads = Array.from(table.rows.item(0)?.cells ?? []);
+          // A column as narrow as its one button (`w-px`, the plain table's) keeps that width: in
+          // equal columns it would be a pixel wide, and the button would hang over the edge.
+          const buttons = heads.map((head) =>
+            head.classList.contains('w-px') ? head.getBoundingClientRect().width : 0,
+          );
           table.setAttribute('data-snap-table', '');
           // A minimum in pixels only: `auto` sets none, and a share of the cell (`min-w-full`) none
           // of its own.
           const px = (value: string): number => (value.endsWith('px') ? parseFloat(value) : 0);
-          const heads = Array.from(table.rows.item(0)?.cells ?? []);
           heads.forEach((head, i) => {
-            let least = 0;
+            let least = buttons[i] ?? 0;
             for (const row of Array.from(table.rows)) {
               // Only rows laid out column for column; a cell spanning columns sets no minimum.
               const cell = row.cells.length === heads.length ? row.cells.item(i) : null;

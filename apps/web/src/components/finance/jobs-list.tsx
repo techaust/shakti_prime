@@ -56,7 +56,7 @@ export async function Margin({
   const t = await getTranslations('jobCosts');
   if (!billed) return <span className="text-text-muted">{t('onceBilled')}</span>;
   return (
-    <span className="flex flex-col items-end">
+    <span className="flex flex-col @md:items-end">
       <span className="font-semibold">{formatRupees(margin)}</span>
       {share === null ? null : (
         <span className="text-text-muted text-body-dense">{marginShareText(share)}</span>

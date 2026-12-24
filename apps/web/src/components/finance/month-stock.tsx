@@ -18,7 +18,7 @@ export async function Difference({ check }: { check: StockValuationCheckDto }) {
   const { stands, by } = stockDifference(check.bosValue, check.tallyValue);
   if (stands === 'same') return <span className="text-success">{t('same')}</span>;
   return (
-    <span className="flex flex-col items-end">
+    <span className="flex flex-col @md:items-end">
       <span className="font-semibold">{formatRupees(by)}</span>
       <span className="text-text-muted text-body-dense">{t(stands)}</span>
     </span>
