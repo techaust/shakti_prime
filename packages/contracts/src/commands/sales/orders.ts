@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from '../../catalogue/enums';
+import { CreditHoldReasonSchema, SalesOrderStateSchema } from '../../dto/sales-order';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { CalendarDateSchema, QuantitySchema } from '../../tax/engine';
 import { QUOTE_MAX_LINES, QUOTE_MAX_QTY } from './quotes';
@@ -90,7 +91,7 @@ export const SalesOrderRefInput = z
   .strict();
 export type SalesOrderRefInput = z.input<typeof SalesOrderRefInput>;
 
-/** `sales.credit.release` and `sales.order.cancel`: an order and why, in the person's words. */
+/** An order and why, in the person's words. */
 export const SalesOrderReasonInput = z
   .object({
     entityId: EntityIdSchema,
@@ -99,6 +100,36 @@ export const SalesOrderReasonInput = z
   })
   .strict();
 export type SalesOrderReasonInput = z.input<typeof SalesOrderReasonInput>;
+
+/**
+ * How a held order stood against its dealer's credit when its page was read, as the credit check
+ * works it out: what the check says of it, what the dealer would owe with this order, and the terms
+ * and the oldest unpaid invoice it is held to. The invoice's age is left out: it grows by itself.
+ */
+export const OrderCreditAsRead = z.object({
+  hold: CreditHoldReasonSchema.nullable(),
+  limit: MoneySchema.nullable(),
+  creditDays: z.number().int().nullable(),
+  exposure: MoneySchema,
+  oldestInvoiceNo: z.string().nullable(),
+});
+export type OrderCreditAsRead = z.infer<typeof OrderCreditAsRead>;
+
+/** `sales.credit.release`: a held order let go, and why. */
+export const ReleaseCreditInput = SalesOrderReasonInput.extend({
+  seen: OrderCreditAsRead.strict().optional(),
+}).strict();
+export type ReleaseCreditInput = z.input<typeof ReleaseCreditInput>;
+
+/** What the page of an order showed whoever cancels it: a draft, or an order that holds stock. */
+export const SalesOrderAsRead = z.object({ state: SalesOrderStateSchema });
+export type SalesOrderAsRead = z.infer<typeof SalesOrderAsRead>;
+
+/** `sales.order.cancel`: an order called off, and why. */
+export const CancelSalesOrderInput = SalesOrderReasonInput.extend({
+  seen: SalesOrderAsRead.strict().optional(),
+}).strict();
+export type CancelSalesOrderInput = z.input<typeof CancelSalesOrderInput>;
 
 /** The longest credit days a dealer is given. */
 export const CREDIT_DAYS_MAX = 365;

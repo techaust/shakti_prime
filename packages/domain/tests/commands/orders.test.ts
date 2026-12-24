@@ -20,6 +20,7 @@ import { sql as sqlTag } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
@@ -44,6 +45,8 @@ import {
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -1145,6 +1148,141 @@ describe('the referral commission (CRM-09)', () => {
         fromState: 'confirmed',
       },
     });
+  });
+});
+
+describe('what the page of an order showed (AGENTS.md §5)', () => {
+  const page = (orderId: string) => (ctx: Parameters<typeof getSalesOrder>[0]) =>
+    getSalesOrder(ctx, { entityId: E, orderId });
+  const owes = (accountId: string, outstanding: string, asOf = today()) => ({
+    entityId: E,
+    accountId,
+    outstanding,
+    oldestUnpaidInvoiceDate: null,
+    oldestUnpaidInvoiceNo: null,
+    asOf,
+  });
+  const refusalsOf = (who: Principal, command: string, orderId: string) =>
+    asMigrator(
+      (m) => m<{ outcome: string; error_code: string | null }[]>`
+        select outcome, error_code from audit_logs
+         where command = ${command} and actor_principal_id = ${who.id}
+           and input_json ->> 'orderId' = ${orderId} order by id`,
+    );
+
+  /** An order held over a limit of ₹50,000, by a dealer who owed ₹40,000 yesterday. */
+  async function heldOrder(): Promise<{ dealer: string; orderId: string }> {
+    const dealer = await newDealer();
+    await run(accounts, setDealerTerms, {
+      entityId: E,
+      accountId: dealer,
+      creditLimit: '50000.00',
+      creditDays: 30,
+    });
+    await run(accounts, recordDealerOutstanding, owes(dealer, '40000.00', yesterday()));
+    const order = await dealerOrder(dealer, 1);
+    expect((await confirm(order.id)).outcome).toBe('held');
+    return { dealer, orderId: order.id };
+  }
+
+  it('a hold is not released on what the dealer owed before Accounts entered more', async () => {
+    const { dealer, orderId } = await heldOrder();
+    const { creditHold } = await readBefore(exec, page(orderId), {
+      by: accounts,
+      command: recordDealerOutstanding,
+      input: owes(dealer, '900000.00'),
+    });
+    const seen = {
+      hold: creditHold?.reason ?? null,
+      limit: creditHold?.limit ?? null,
+      creditDays: 30,
+      exposure: creditHold?.exposure ?? '',
+      oldestInvoiceNo: null,
+    };
+    expect(seen).toMatchObject({ limit: '50000.00', exposure: '53440.00' });
+    const press = (shown: unknown) =>
+      executeCommand(exec, {}, releaseCredit, {
+        entityId: E,
+        orderId,
+        reason: 'A little over, a good dealer',
+        seen: shown as typeof seen,
+      });
+
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['exposure'],
+      by: null,
+      at: null,
+      now: { ...seen, exposure: '913440.00' },
+    });
+    expect(await executeQuery(exec, {}, page(orderId))).toMatchObject({
+      creditHold: { exposure: '53440.00' },
+      creditRelease: null,
+    });
+    expect(await refusalsOf(exec, 'sales.credit.release', orderId)).toEqual([
+      { outcome: 'failed', error_code: 'conflict' },
+    ]);
+    expect(await press(told.now)).toMatchObject({ creditHold: null });
+  });
+
+  it('a release waits for an entry of the dealer being saved, and is then told of it', async () => {
+    const { dealer, orderId } = await heldOrder();
+    const met = await meets(
+      await heldCommand(accounts, recordDealerOutstanding, owes(dealer, '0.00')),
+      () =>
+        executeCommand(exec, {}, releaseCredit, {
+          entityId: E,
+          orderId,
+          reason: 'A little over, a good dealer',
+          seen: {
+            hold: 'credit_limit_exceeded',
+            limit: '50000.00',
+            creditDays: 30,
+            exposure: '53440.00',
+            oldestInvoiceNo: null,
+          },
+        }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+
+  it('a draft that was confirmed meanwhile is not cancelled as a draft', async () => {
+    const { id: orderId, quoteId } = await acceptedOrder(ids.partnerPercent);
+    const order = await readBefore(gm, page(orderId), {
+      by: lc,
+      command: confirmSalesOrder,
+      input: { entityId: E, orderId },
+    });
+    expect(order).toMatchObject({ state: 'draft', canCancel: true });
+    const press = (state: SalesOrderDto['state']) =>
+      executeCommand(gm, {}, cancelSalesOrder, {
+        entityId: E,
+        orderId,
+        reason: 'Made twice',
+        seen: { state },
+      });
+    const state = async () =>
+      asMigrator(async (m) => {
+        const [row] = await m`
+          select o.state, q.state as quote, c.state as commission
+            from sales_orders o join quotes q on q.id = o.quote_id
+            left join commission_accruals c on c.sales_order_id = o.id where o.id = ${orderId}`;
+        return row;
+      });
+    const confirmed = await state();
+
+    const told = await toldOf(press(order.state));
+    expect(told).toMatchObject({
+      changed: ['state'],
+      by: { kind: 'person', name: 'test tele_caller_lc' },
+      now: { state: 'confirmed' },
+    });
+    expect(quoteId).not.toBeNull();
+    expect(await state()).toEqual(confirmed);
+    expect(await refusalsOf(gm, 'sales.order.cancel', orderId)).toEqual([
+      { outcome: 'failed', error_code: 'conflict' },
+    ]);
+    expect(await press('confirmed')).toMatchObject({ state: 'cancelled' });
   });
 });
 

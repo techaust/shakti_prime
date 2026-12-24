@@ -4,8 +4,6 @@
 // read; the change is the real `procurement.po.update`. Values are test data.
 import {
   AGENT_PRINCIPAL_IDS,
-  AsReadChange,
-  DomainError,
   hasGrant,
   IdSchema,
   newId,
@@ -28,6 +26,7 @@ import { createPurchaseOrder, updatePurchaseOrder } from '../../src/commands/pro
 import { lockOrder, orderLines, orderRates } from '../../src/commands/procurement/po-shared';
 import { getPurchaseOrder } from '../../src/queries/procurement/order-queries';
 import { allowTestCommand } from '../../src/testing';
+import { toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -149,16 +148,6 @@ const press = (person: Principal, id: string, seen: unknown, idempotencyKey?: st
     idempotencyKey === undefined ? {} : { idempotencyKey },
   );
 
-async function refused(pressed: Promise<unknown>) {
-  const error: unknown = await pressed.then(
-    () => undefined,
-    (e: unknown) => e,
-  );
-  if (!(error instanceof DomainError)) throw new Error('the press was not refused');
-  expect(error).toMatchObject({ code: 'conflict', details: { reason: 'changed_since_read' } });
-  return AsReadChange.parse(error.details?.asRead);
-}
-
 const notesOf = (id: string) =>
   asMigrator(
     async (m) =>
@@ -179,7 +168,7 @@ describe('a press on a page that is no longer true', () => {
     const seen = await pageOf(reader, id);
     await change(id, '60', '88');
 
-    const told = await refused(press(reader, id, seen));
+    const told = await toldOf(press(reader, id, seen));
     expect(told).toMatchObject({
       changed: ['lines'],
       by: { kind: 'person', name: 'test inventory_manager' },
@@ -220,7 +209,7 @@ describe('a press on a page that is no longer true', () => {
     expect(JSON.stringify(seen)).not.toMatch(/rate/i);
 
     await change(id, '60', '88');
-    const told = await refused(press(withoutRates, id, seen));
+    const told = await toldOf(press(withoutRates, id, seen));
     expect(told.changed).toEqual(['lines']);
     expect(told.now).toEqual({ notes: null, lines: [{ itemId: f.cable, qty: '60.000' }] });
 
@@ -232,7 +221,7 @@ describe('a press on a page that is no longer true', () => {
       notes: 'By road',
       lines: [{ itemId: f.cable, qty: '60.000', unitRate: '88.0000' }],
     };
-    expect((await refused(press(reader, id, withRate))).changed).toEqual(['lines']);
+    expect((await toldOf(press(reader, id, withRate))).changed).toEqual(['lines']);
   });
 
   it('is not told by sending a rate that they guess', async () => {
@@ -245,7 +234,7 @@ describe('a press on a page that is no longer true', () => {
     await change(id, '60', '88');
     const told = [];
     for (const rate of ['88.0000', '100.0000']) {
-      told.push(await refused(press(withoutRates, id, guess(rate))));
+      told.push(await toldOf(press(withoutRates, id, guess(rate))));
     }
     expect(told[0]).toEqual(told[1]);
     expect(JSON.stringify(told)).not.toMatch(/unitRate/);
@@ -261,7 +250,7 @@ describe('a press on a page that is no longer true', () => {
     const seen = await pageOf(reader, id);
     await change(id, '60', '100');
     await asMigrator((m) => m`update purchase_orders set updated_by = ${who()} where id = ${id}`);
-    expect(await refused(press(reader, id, seen))).toMatchObject({ changed: ['lines'], by });
+    expect(await toldOf(press(reader, id, seen))).toMatchObject({ changed: ['lines'], by });
   });
 });
 
@@ -271,7 +260,7 @@ describe('the refusal in the records', () => {
     const id = await draft();
     const seen = await pageOf(person, id);
     await change(id, '60', '88');
-    await refused(press(person, id, seen));
+    await toldOf(press(person, id, seen));
     const [row, ...more] = await trailOf(person);
     expect(more).toEqual([]);
     expect(row).toMatchObject({ outcome: 'failed', error_code: 'conflict' });
@@ -283,8 +272,8 @@ describe('the refusal in the records', () => {
     const seen = await pageOf(reader, id);
     await change(id, '60', '88');
     const key = newId();
-    const first = await refused(press(reader, id, seen, key));
-    expect(await refused(press(reader, id, seen, key))).toEqual(first);
+    const first = await toldOf(press(reader, id, seen, key));
+    expect(await toldOf(press(reader, id, seen, key))).toEqual(first);
     const kept = await asMigrator(
       (m) => m`select 1 from idempotency_keys where principal_id = ${reader.id} and key = ${key}`,
     );

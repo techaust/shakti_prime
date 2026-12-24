@@ -11,6 +11,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { lockDealerCredit } from './order-shared';
 
 /**
  * The dealer in the company, as the caller reads it: a live customer of type dealer related to
@@ -110,6 +111,7 @@ export const recordDealerOutstanding = defineCommand({
   auditFields: ['outstanding', 'oldestUnpaidInvoiceDate', 'oldestUnpaidInvoiceNo', 'asOf'],
   async handler(ctx: CommandContext, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
+    await lockDealerCredit(ctx, input);
     // TC3: a dealer whose ledger the company's synced Tally books hold takes Tally's figure
     // (question 11 (a)); a dealer Tally has no ledger for keeps the entry made here.
     const [fromTally] = (await ctx.tx.execute(
