@@ -93,7 +93,7 @@ export function OrderStanding({
           title={t('confirm.title')}
           detail={
             order.creditRelease === null
-              ? t('confirm.detail')
+              ? t(order.opportunityId === null ? 'confirm.dealer' : 'confirm.lead')
               : t('confirm.released', {
                   name: order.creditRelease.byName ?? t('anExecutive'),
                   reason: order.creditRelease.reason,
@@ -155,7 +155,15 @@ export function OrderStanding({
         <NoticeBand
           tone="plain"
           title={t('clear.title')}
-          detail={t(order.state === 'partially_dispatched' ? 'clear.partly' : 'clear.detail')}
+          detail={t(
+            order.state === 'partially_dispatched'
+              ? sendsGoods
+                ? 'clear.partlyYours'
+                : 'clear.partly'
+              : sendsGoods
+                ? 'clear.yours'
+                : 'clear.detail',
+          )}
         />
       );
     case 'done':

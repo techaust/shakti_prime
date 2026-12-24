@@ -1,14 +1,8 @@
-import type {
-  LineAvailabilityDto,
-  OrderLineWithoutPricesDto,
-  OrderWithoutPricesDto,
-} from '@shakti/contracts';
+import type { OrderWithoutPricesDto } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { DispatchIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
-import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
-import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -16,7 +10,6 @@ import type { ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { orderViewHref, stillSending } from '../../screens/order-record';
 import { ORDER_STATE_TONE } from '../../screens/orders';
-import { AvailabilityValue, availabilityByPosition } from '../inventory/availability';
 import { Page } from '../shell/page';
 
 /**
@@ -27,11 +20,14 @@ import { Page } from '../shell/page';
 export function OrderWithoutPricesScreen({
   order,
   company,
+  onDispatchView = false,
   tabs,
   children,
 }: {
   order: OrderWithoutPricesDto;
   company: string;
+  /** The Dispatch view is open, whose own buttons make one: the header then offers none. */
+  onDispatchView?: boolean;
   tabs?: ReactNode;
   /** The open view. */
   children?: ReactNode;
@@ -58,7 +54,7 @@ export function OrderWithoutPricesScreen({
         company,
       })}
       primary={
-        clear ? (
+        clear && !onDispatchView ? (
           <Button asChild>
             <Link href={orderViewHref(order.entityId, order.id, 'dispatch')}>
               <DispatchIcon aria-hidden />
@@ -83,7 +79,7 @@ export function OrderWithoutPricesScreen({
           tone="plain"
           title={t('band.clear.title')}
           detail={t(
-            order.state === 'partially_dispatched' ? 'band.clear.partly' : 'band.clear.detail',
+            order.state === 'partially_dispatched' ? 'band.clear.partlyYours' : 'band.clear.yours',
           )}
         />
       ) : order.state === 'cancelled' ? (
@@ -112,61 +108,5 @@ export function OrderWithoutPricesScreen({
         )}
       </div>
     </Page>
-  );
-}
-
-/** The items and quantities to pack, each with its stock; nothing here has a price to show. */
-export function ItemsToPack({
-  lines,
-  availability,
-}: {
-  lines: readonly OrderLineWithoutPricesDto[];
-  /** Each line's availability, as the reader may see it. */
-  availability: LineAvailabilityDto | undefined;
-}) {
-  const t = useTranslations('quotes.lines');
-  const page = useTranslations('orders.page');
-  const stock = useTranslations('holds.availability');
-  const byPosition = availabilityByPosition(availability);
-  const columns: PlainTableColumn<OrderLineWithoutPricesDto>[] = [
-    {
-      id: 'item',
-      header: t('item'),
-      primary: true,
-      cell: (line) => (
-        <>
-          <span className="block font-semibold">{line.description}</span>
-          <span className="text-text-muted text-body-dense block font-normal">{line.sku}</span>
-        </>
-      ),
-    },
-    {
-      id: 'quantity',
-      header: t('quantity'),
-      align: 'end',
-      numeric: true,
-      cell: (line) => t(`quantities.${line.unit}`, { count: Number(line.qty) }),
-    },
-    ...(availability === undefined
-      ? []
-      : [
-          {
-            id: 'stock',
-            header: stock('column'),
-            cell: (line: OrderLineWithoutPricesDto) => (
-              <AvailabilityValue line={byPosition.get(line.position)} />
-            ),
-          },
-        ]),
-  ];
-  return (
-    <Section title={page('items')}>
-      <PlainTable
-        caption={page('items')}
-        columns={columns}
-        rows={lines}
-        rowKey={(line) => line.id}
-      />
-    </Section>
   );
 }

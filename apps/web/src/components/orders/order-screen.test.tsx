@@ -99,7 +99,7 @@ describe('the page of an order that is a draft', () => {
     const shown = page(draft);
     expect(shown.main).toEqual([words.confirmOrder]);
     expect(shown.names).toEqual([words.confirmOrder, more]);
-    expect(shown.html).toContain(band.confirm.detail);
+    expect(shown.html).toContain(band.confirm.dealer);
     expect(page({ ...draft, canCancel: false }).names).toEqual([words.confirmOrder]);
   });
 

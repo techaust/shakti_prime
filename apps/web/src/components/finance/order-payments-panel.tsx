@@ -74,6 +74,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
           {view.canIssue ? (
             <Button
               size="sm"
+              variant="secondary"
               pending={issue.pending}
               onClick={() => {
                 issue.run(ref, () => void reload(t('tab.issued')));

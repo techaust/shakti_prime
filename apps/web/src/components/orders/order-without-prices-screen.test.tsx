@@ -9,7 +9,8 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { ItemsToPack, OrderWithoutPricesScreen } from './order-without-prices-screen';
+import { ItemsToPack } from './items-to-pack';
+import { OrderWithoutPricesScreen } from './order-without-prices-screen';
 import { OrdersList } from './orders-list';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));

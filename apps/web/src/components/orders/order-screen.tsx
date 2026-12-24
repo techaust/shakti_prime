@@ -33,6 +33,7 @@ export function OrderScreen({
   wait,
   recordsPayments = false,
   sendsGoods = false,
+  onDispatchView = false,
   project,
   tabs,
   aside,
@@ -44,6 +45,8 @@ export function OrderScreen({
   wait: OrderViewWait | null;
   recordsPayments?: boolean;
   sendsGoods?: boolean;
+  /** The Dispatch view is open, whose own buttons make one: the header then offers none. */
+  onDispatchView?: boolean;
   /** J1: the order's project, its link or Start project, from the page. */
   project?: ReactNode;
   tabs?: ReactNode;
@@ -77,7 +80,7 @@ export function OrderScreen({
     >
       {t('page.confirmOrder')}
     </Button>
-  ) : sendsGoods && place === 'clear' ? (
+  ) : sendsGoods && place === 'clear' && !onDispatchView ? (
     <Button asChild>
       <Link href={orderViewHref(order.entityId, order.id, 'dispatch')}>
         <DispatchIcon aria-hidden />

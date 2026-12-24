@@ -8997,7 +8997,8 @@
       },
       "confirm": {
         "title": "This order is not confirmed yet",
-        "detail": "Confirming checks the dealer's credit, sets the stock aside and marks its lead as won.",
+        "dealer": "Confirming checks the dealer's credit and sets the stock aside.",
+        "lead": "Confirming sets the stock aside and marks the lead as won.",
         "released": "The hold was released by {name}: {reason}. Confirm the order."
       },
       "notConfirmed": {
@@ -9030,7 +9031,9 @@
       "clear": {
         "title": "Nothing stops this order",
         "detail": "The store sends the goods.",
-        "partly": "Some of it has arrived. The store sends the rest."
+        "partly": "Some of it has arrived. The store sends the rest.",
+        "yours": "Its goods can be sent. Make a dispatch when they are to leave.",
+        "partlyYours": "Some of it has arrived. Make a dispatch for the rest."
       },
       "done": {
         "title": "All its goods have arrived",

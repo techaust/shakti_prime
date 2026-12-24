@@ -41,16 +41,14 @@ import { OrderPaymentsPanel } from '../../../../../components/finance/order-paym
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { ReservationsPanel } from '../../../../../components/inventory/reservations-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
+import { ItemsToPack } from '../../../../../components/orders/items-to-pack';
 import { LoanLink } from '../../../../../components/orders/loan-link';
 import { OrderAside } from '../../../../../components/orders/order-aside';
 import { OrderHistory } from '../../../../../components/orders/order-history';
 import { OrderPapers } from '../../../../../components/orders/order-papers';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { OrderTabs } from '../../../../../components/orders/order-tabs';
-import {
-  ItemsToPack,
-  OrderWithoutPricesScreen,
-} from '../../../../../components/orders/order-without-prices-screen';
+import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { LinesWithTotals } from '../../../../../components/sales-builder/lines';
@@ -130,10 +128,12 @@ export default async function OrderPage({
   const ref: OrderRef = { entityId, orderId };
   const query = await searchParams;
   const reach = reachOf(principal);
-  const [order, withoutPrices, waits] = await Promise.all([
+  // Whoever sees orders without their prices is told what one waits for with its own form.
+  const priceless = seesOrdersWithoutPrices(principal);
+  const [order, withoutPrices, known] = await Promise.all([
     getOrder(ref),
-    seesOrdersWithoutPrices(principal) ? getOrderWithoutPrices(ref) : undefined,
-    orderWait(ref),
+    priceless ? getOrderWithoutPrices(ref) : undefined,
+    priceless ? undefined : orderWait(ref),
   ]);
   const hidden = !order.ok && ['order_missing', 'forbidden'].includes(order.error);
   const company = companyNames(access)[entityId] ?? '';
@@ -149,6 +149,7 @@ export default async function OrderPage({
           key={`${orderId}:${data.state}`}
           order={data}
           company={company}
+          onDispatchView={open === 'dispatch'}
           tabs={
             <OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />
           }
@@ -191,6 +192,7 @@ export default async function OrderPage({
   }
 
   const { data } = order;
+  const waits = known ?? (await orderWait(ref));
   const draft = data.state === 'draft';
   const [draftLoans, paid, credit, project] = await Promise.all([
     // A draft has no payments yet; it may have the customer's loan.
@@ -215,6 +217,7 @@ export default async function OrderPage({
       wait={waits.ok ? waits.data.wait : null}
       recordsPayments={reach.recordsPayments}
       sendsGoods={reach.sendsGoods}
+      onDispatchView={open === 'dispatch'}
       project={project}
       tabs={<OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />}
       aside={
