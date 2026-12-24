@@ -485,7 +485,7 @@ export function EraseDialog({
   onChanged: () => void;
 }) {
   const t = useTranslations('privacy.dialogs');
-  const { person, known } = useSubjectText(request);
+  const { person, known } = useSubjectText(request, true);
   const { run, pending, failure } = useCommand(erasePrivacyRequest);
   const [understood, setUnderstood] = useState(false);
   const [problem, setProblem] = useState(false);

@@ -65,6 +65,8 @@ export function ItemAbout({
 export function ItemWords({ item }: { item: PrivacyItemDto }) {
   const t = useTranslations('privacy.choices');
   const text = item.text ?? '';
+  // A customer's row has named it already.
+  if (item.kind === 'customer' && text !== '' && text === item.customer?.name) return null;
   if (text === '') {
     return item.kind === 'call' ? null : <p className="text-text-muted text-sm">{t('noWords')}</p>;
   }

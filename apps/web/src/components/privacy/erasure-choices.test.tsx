@@ -19,6 +19,11 @@ const none = vi.hoisted(() => () => Promise.reject(new Error('no action runs in 
 vi.mock('../../actions/privacy', () => ({ choosePrivacyItem: none, erasePrivacyRequest: none }));
 vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
+// The part of the section that loads beside the page, at once.
+vi.mock('next/dynamic', async () => {
+  const { ErasureChoices } = await import('./erasure-choices');
+  return { default: () => ErasureChoices };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 /** The page as its words, and the raw markup for what is not a word. */
@@ -226,6 +231,14 @@ describe('what a case tells before an erasure', () => {
     expect(text).toContain('On the customer Rao farm');
     expect(text).toContain('Worked by Meena');
     expect(html).toContain('#account-leads"');
+  });
+
+  it('names a customer once in its own row, with what more is known of it', () => {
+    const once = section([item({ kind: 'customer', text: 'Rao farm', customer: RAO })]);
+    expect(once.html).toContain('>Rao farm</a>');
+    expect(once.html).not.toContain('>Rao farm</p>');
+    const more = section([item({ kind: 'customer', text: 'Rao farm, 08', customer: RAO })]);
+    expect(more.text).toContain('Rao farm, 08');
   });
 
   it('says on a record that an open order holds it back', () => {

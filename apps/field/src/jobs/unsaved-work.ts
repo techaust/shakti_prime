@@ -4,11 +4,11 @@ import { keptDrafts } from '../capture/drafts';
 import { t } from '../i18n';
 import type { SyncEngine } from '../sync/engine';
 import { arrivalState, localSurvey, readJobRecords, stepsOf, stepState } from './job-records';
-import { stepName } from './today-screen';
+import { stepName } from './names';
 
 /**
  * What the person has typed and not saved, in words: `Site survey, SS/PRJ/2026-27/0001`. It is no
- * change of theirs yet, so nothing sends it, and it leaves the phone when someone else signs in.
+ * change of theirs yet, so nothing sends it, and after a sign-out it waits 30 days for them.
  * Only what can still be opened and saved is named: not a survey someone else submitted, a closed
  * step, a delivery that arrived, or a job that left the person's work.
  */
