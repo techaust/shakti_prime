@@ -5,8 +5,8 @@
 | Branch | `fix/fu-two-tabs` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, Opus 5.6 at high, 24-12-2026 |
-| State | early check: the table of point 1 and its mend, points 4 and 5 |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026 |
+| State | early check: the table of point 1 and its mend, points 4 and 5; ready for the three suites |
 | Next step | the lead reads the early check; the frame's part waits for `feat/vs-shell` |
 
 ## Brief
@@ -44,7 +44,7 @@ From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of th
 
 ## Report
 
-### 24-12-2026, seat 12 (cloud): the early check
+### 24-12-2026, seats 12 and 19 (cloud worktree): the early check
 
 #### Writes that did land in the wrong company
 Each was seen on real Postgres through the real action or route (`apps/web/tests/two-tabs.test.ts`, seven cases failed before the mend), with a person of companies 1 and 2 whose roles are rows of the database. All are mended on this branch.
@@ -58,7 +58,13 @@ Each was seen on real Postgres through the real action or route (`apps/web/tests
 | Low | Mark all notices read | Marked company 2's notices read, which the list never showed. |
 | Low | The role guide, `requestGuide` | The file was filed under company 2. |
 
-No write of money, stock, an order or a consent landed in the wrong company.
+No write of money, stock or a consent landed in the wrong company through an action or a route.
+
+**A second way in, found by seat 19 and mended: a form that names only its record.** A tab left open on company 1 is drawn again for company 2 when a save in it refreshes the page. If a form outlives that and is handed a record of company 2, the form names no company, so the record's own row decided, and what was typed for company 1 was saved into company 2.
+- Sent on real Postgres before the mend, opened for company 1 with a record of company 2: **13 writes landed** (a pipeline renamed, a stage added, a tag archived, leave asked for, adjusted and cancelled, an attendance correction cancelled, a purchase order closed, a supplier's quote withdrawn, a reorder rule removed, a voice proposal confirmed, a conversation deleted, a vault file opened). The rest of the 63 were stopped by the state of the record, so they were not safe for a reason of their own.
+- Weight: low today. It was found by sending, and no screen looked at does it: a page of one record turns into "not found", and the lists looked at (pipelines, tags) give each form its record's id as its key, so another record is another form. Nothing held the next screen to that.
+- Now the runner reads the companies of the audit rows of what a form changed, and stores nothing when none of them is one the form was opened for (`auditOfForm()` in `execute.ts`). All 63 save nothing, with company 2 in view and with all in view.
+- Ten are listed as not held, each with why (`NOT_HELD` in the test): the five on a person's account and a person's phone, which are of no company; an invitation, whose companies are chosen in the form; an event sent again and an order printed again, which carry nothing typed; and the order of stages, which changed nothing in the fixture and is audited per stage when it does.
 
 #### The table
 The registry holds **454** commands; all were looked at. `packages/domain/tests/security/company-of-a-write.test.ts` sends each from a form of company 1 (with company 1's own records where the fixture has them) while company 2 is in view. "Before" is what the first run of it gave, without the mend.
@@ -66,7 +72,7 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 | Group | Commands | Where the company comes from | Opened for 1, sent with 2 in view, before | After the role in 1 was taken away | Now |
 |---|---|---|---|---|---|
 | Money, stock, orders, consent, customers and the rest that name their company | 257 | the form's `entityId`; the action narrows the request to it or the handler checks it (`requireEntity`, `assertEntityInScope`) | all refused, nothing written: 250 tried with a whole input, 7 more once they had one | refused, the same way | refused, `company_changed`. The sentence before was "You don't have access to this. Ask your manager" |
-| Of one record: pipelines and stages 5, tag, referral code, price and price lists 3, stock counts 5, purchase orders 6, goods received 2, reorder rule, supplier quote withdrawn, employees 2, leave 5, attendance corrections 4 and review, phone and sign-in 2, team members 4, vault file, conversation deleted, dead letter, voice proposal confirmed or discarded 2 | 48 | the record's own row, read under row security | refused, nothing written: 43 "not found", 5 "works in a company you are not viewing" | the same | 43 refused with `company_changed`; the 5 of a person's account (suspend, reactivate, end a sign-in, reset the two-step sign-in, clear a lock) keep "This person also works in a company you are not viewing. Switch to all companies and try again.", which is true and names the way |
+| Of one record: pipelines and stages 5, tag, referral code, price and price lists 3, stock counts 5, purchase orders 6, goods received 2, reorder rule, supplier quote withdrawn, employees 2, leave 5, attendance corrections 4 and review, phone and sign-in 2, team members 4, vault file, conversation deleted, dead letter, voice proposal confirmed or discarded 2 | 48 | the record's own row, read under row security | refused, nothing written: 43 "not found", 5 "works in a company you are not viewing" | the same | 43 refused with `company_changed`; the 5 of a person's account (suspend, reactivate, end a sign-in, reset the two-step sign-in, clear a lock) keep "This person also works in a company you are not viewing. Switch to all companies and try again.", which is true and names the way. With a record of company 2 under a form opened for 1: refused too, `company_changed` (above) |
 | Of the whole group: catalogue 7, hubs and bins 6, GST 2, Tally connectors and release 5, group price list, referral commission, role permissions, voice stop, feature switch | 25 | the group; needs every company in view | all refused | refused | refused, `company_changed` |
 | Companies chosen in the form: an invitation | 1 | the roles in the form | refused | refused | refused |
 | **The companies in view**: roles, all notices, a question, a talk | 4 | the request | **landed** (above) | **landed** | run in the form's own companies, or refused |
@@ -78,7 +84,7 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 - **Reads whose answer feeds a write.** Prices, tax, numbers, the pipeline and its stage are read inside the command for the company the form names. To try what a list of the other company can put into a form, the first run also sent every company form for company 2 with company 1's records, both in view: 38 were accepted. 35 of them name no record of a company. The other three (a vault file indexed again or archived, a directive retired) act on the record's own company and file their audit row there.
 - **A customers import** may name any company in view, row by row; a row that names none goes to the job's own company (`preview-job.ts:694`).
 - **How I know none is left out.** The test walks the registry. A second part reads the source with the scanner of `command-writes.ts`, which now also finds every place that takes a company from the request: 29 places, each listed with why it is safe. A new command, or a new such place, fails until it is listed.
-- **In numbers:** looked at 454; safe before 448; landed 6, mended 6; open 0. **On the final test:** 334 are sent by a page for a company (the 331 of the first four rows but `agents.run.record`, which an agent sends, and the four that take the view). 329 are refused with `company_changed`, and 5 with a sentence of their own that already names the way (the second row).
+- **In numbers:** looked at 454; landed from a form left as it was 6, mended 6; landed from a form drawn again with the other company's record 13 more, mended 13; open 0. **On the final test:** 334 are sent by a page for a company (the 331 of the first four rows but `agents.run.record`, which an agent sends, and the four that take the view). 329 are refused with `company_changed`, and 5 with a sentence of their own that already names the way (the second row).
 
 #### The mend
 **A form says which companies it was opened for, and the one entry point compares.** `useCommand()` sends `{ key, openedFor }` where it sent the key; `commandOptions()` reads it; `executeCommand()` answers `company_changed` ("This was opened for a company you are not viewing now. Choose that company at the top of the screen, then try again."). The six writes that took the view run in exactly `openedFor`, and are refused when it is not said. The companies sent are only compared: the request context still refuses any that the person does not have in view (tried: a person of one company naming another).
@@ -91,25 +97,40 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 - **4:** `signInPath()` leads a salary sheet's download back to `/hr/salary-sheets/{month}` (`session-gate.ts`, `DOWNLOAD_OF`). A purchase order's PDF is named by its path alone and still opens. Merges with `feat/vs-public` without a conflict.
 - **5:** seen in Chromium: the review sheet printed from the dark theme with background graphics on has an edge of `rgb(18, 18, 18)`, and white after the mend. `LightOnPaper` is on `feat/vs-public` only, so the root is made light by one line in `print-sheet.tsx`; no copy of the component. **Once vs-public is on `main`,** that line gives way to `<LightOnPaper />` in the sheet.
 
-#### Checks (measured so far; the VM's lock is held by another seat's `pnpm test:security`)
+#### The migration: `users.contrast` is empty until the person has chosen
+Not asked for the early check, but on the branch since it began, so checked with it.
+- It drops the default and the "not null" of `users.contrast`, and empties it for everyone whose audit trail has no successful `profile.contrast.set`. No table, policy, grant or definer changes; `users_contrast_check` stays and still refuses another word.
+- Tried on real Postgres in a transaction undone after, with six people as the table stood before: never chose, refused, changed only the theme, or suspended by another person: empty; chose standard, chose high: kept. A new person starts empty.
+- The migrator reads `audit_logs` past row security (`migrate.ts` refuses to start otherwise), so no choice is lost to a hidden row.
+- **Order of a release:** code from before this slice reads an empty contrast as a fault and lets nobody in. Nothing is deployed, so no such code meets it; if that changes before the merge, the code goes out one release before the migration (DATABASE §8 step 4).
+- **Its number, 0455, is taken on other branches** and the prep renumbers it: `0455_fu_teams` (`fix/fu-teams`, and with it `feat/vs-shell`, `feat/vs-labels-mail`, `feat/vs-leads`, `feat/vs-money`, `feat/vs-people`, `feat/vs-projects`, `feat/vs-visits`, `fix/fu-customers-across`, `fix/fu-stock-lists`, `fix/fu-team-day`), `0455_fu_missing_papers_project_check` (`fix/fu-missing-papers`), `0455_vs_buying_import_discard`, `0455_vs_leads_chats_index` (`feat/vs-customers`), `0455_vs_stock_dispatch_find_rls` (`feat/vs-stock`, `feat/vs-returns`), `0455_dealer_order_credit_rls` (`feat/vs-sales`), `0455_fu_calls_lists_imports`, `0455_fu_erase_own`, `0455_fu_leave_cancel` and `0455_fu_visit_cancelled`. None of them touches `users.contrast`.
+
+#### Checks (seat 19, on the present commit)
 | Check | Result |
 |---|---|
+| `company-of-a-write` and `set-contrast` on Postgres | 405 of 405; seen to fail before the second mend: 20 of the 73 forms drawn again, 7 of them now among the ten not held |
+| `two-tabs`, `notifications`, `ask-route`, `guide-request`, `actions`, `list-actions` on Postgres | 96 of 96 |
 | Typecheck, all 12 tasks | passed |
-| `two-tabs`, `notifications`, `ask-route`, `guide-request`, `actions`, `list-actions` on Postgres | 95 of 96; the one failure was a wrong variable name in the test, mended since; to run again |
-| `company-of-a-write` on Postgres, each write that names only its record with a real one of company 1 | 337 of 337 |
-| Unit tests of the parts touched | the first run 198 of 199, `opened-for` 4 of 4 after its mend; `session-gate` and `proxy` 20 of 20; `print-sheet` 1 of 1 |
-| `pnpm copy-lint`, `pnpm format:check` | clean, before the last edits; to run again |
-| Lint of the folders touched | 11 errors, all mended; to run again |
+| Lint of every folder touched, one at a time | clean. All folders in one run went past 4.6 GB of memory and yet ended with code 0, so that run was not counted |
+| Unit tests | domain 4,423, web 2,798 (1 skipped, as on `main`), db 240, contracts 382, tokens 210, ui 253: all pass. `refusal-coverage` first failed because `two-tabs` now gives the two "mark read" commands their other-company case; their two written excuses are taken out, as that test asks |
+| `pnpm db:generate`, `pnpm db:docs` | nothing to change |
+| `pnpm build`, `js-budget` | passed; all 137 pages within budget |
+| `pnpm copy-lint`, `pnpm format:check` | clean |
 | `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names `docs/status-23-12` |
-| `pnpm test:security` in full, all unit tests, build, js-budget, journeys | the suite is running since 01:01 UTC; the rest waits behind it |
+| `pnpm test:security` in full, each suite on a fresh database | the seat session runs the three; results follow |
+| Journeys and pictures | not run: they come with the frame's part |
 
-Written meanwhile, not part of the early check and not tested yet: the server and stylesheet part of point 3 (one migration: `users.contrast` is empty until the person has chosen; its backfill, tried in a transaction undone after, emptied 43 of 44 people and kept the one who had chosen) and a guard for links pressed with no signal, both outside `components/shell`.
+Also on the branch, not part of the early check: the server and stylesheet part of point 3, and the guard for a link pressed with no signal (point 2), both outside `components/shell`; their journeys (`two-tabs.spec.ts`, `profile.spec.ts`) have not run.
 
 #### Assumptions
 - Actions keep the parameter name `idempotencyKey`, though it may now hold the key with the companies: a new name would touch 40 files for nothing a reader gains.
 - A bare key still works, for the calls outside the BOS's own screens.
 
+- Someone whose role in the form's company was taken away reads the same sentence, though they can no longer choose that company; the refusal does not know why the company left the view.
+- A form opened for company 1 whose save changes records of company 1 and of another company with it (a customer both share) is stored: one record of its own company is enough.
+
 #### For the lead
+- After the early check, still to build: point 1 in the frame (the tab that hears of the change, and the choice when something is unsaved), the switch of point 3, and every journey. A person who has not chosen, on a device set to more contrast, sees the stronger contrast while the profile's switch says off (`theme.tsx`, `ContrastSwitch`): it is to show what the device gives.
 - Not of this slice, found on the way: two Executives, both viewing all companies, editing one person's roles at the same time: the later save still wins over the earlier one. The role editor has a fingerprint for that; this form has none.
 - A signed-in cookie that has ended gives a download address an empty 401 page, not the sign-in page (`file/route.ts`, `pdf/route.ts`).
 - Skills loaded: none; the slice adds no command, table or screen.

@@ -33,10 +33,6 @@ const REVIEWED: Record<string, string> = {
     'Commission rules are set for the whole group (`assertConfigScope(ctx, null)`): the company case is an Executive acting for one company, refused with `config_group_scope` in crm-scoring-referrals.test.ts.',
   'files.file.recheck':
     'Sends every waiting file of every company back to its checks: only an Executive acting for every company may (`minScope: \'all\'`), refused otherwise in files.test.ts "is denied to anyone but an Executive acting for every company".',
-  'notifications.notice.read':
-    "A person's own notices, by id: the input names no company and every person's role holds profile.write:own. notifications.test.ts refuses another person's notices.",
-  'notifications.notice.read_all':
-    "A person's own notices: the input names no company and every person's role holds profile.write:own. It marks only the caller's own rows, and an agent is refused in notifications.test.ts.",
   'notifications.preferences.set':
     "A person's own notification settings: the input names no company and every person's role holds profile.write:own.",
   'notifications.push.subscribe':
