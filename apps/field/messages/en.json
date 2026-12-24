@@ -407,6 +407,12 @@
     "askGiveUpWhy": "What you typed of this claim goes from this phone. The claim at the office stays as it is.",
     "giveUpYes": "Take it off",
     "claimTitle": "Expense claim",
+    "moreForClaim": "More for this claim",
+    "giveUpClaim": "Give up this claim",
+    "askGiveUpClaim": "Give up this claim?",
+    "askGiveUpClaimWhy": "{count, plural, one {Its spend} other {Its # spends}}, ₹{amount}, and the receipt photos go from this phone. The office does not have this claim.",
+    "askGiveUpChangeWhy": "What you changed goes from this phone. The claim at the office stays as it is.",
+    "giveUpClaimYes": "Give it up",
     "refusedTitle": "The office did not take this claim",
     "keptAsTyped": "Kept on this phone as you type. You can leave and come back.",
     "backToAll": "Back to my claims",
@@ -473,6 +479,7 @@
     "unsent": {
       "onPhone": "On this phone only",
       "toChoose": "Choose which one to keep",
+      "refused": "Not accepted",
       "toSend": "Waits to be sent"
     },
     "states": {

@@ -8,8 +8,8 @@ import { memoryDatabase } from '../test/memory-database';
 import { withUploads } from '../test/with-uploads';
 import { keepReceipt, saveClaim, type ClaimWork, type DraftLine } from './capture';
 import {
-  buildOnTheirs,
   changeClaim,
+  chooseVersion,
   claimRows,
   claimWork,
   handOverClaim,
@@ -239,7 +239,7 @@ describe('a claim that waits for a choice', () => {
     expect(work.claim?.lines.map((l) => l.description)).toEqual(['Diesel', 'Tea', 'Parking']);
   });
 
-  it.each([['mine'], ['theirs']])(
+  it.each([['mine'], ['theirs']] as ['mine' | 'theirs'][])(
     'goes on from %s, with what was typed while it waited, also in an app closed meanwhile',
     async (side) => {
       const { p, id } = await crossed();
@@ -247,9 +247,7 @@ describe('a claim that waits for a choice', () => {
       closeDrafts(p.database);
       p.engine = p.open();
       const item = await toCheck(p);
-      const { server } = item;
-      await p.engine.resolve(item.id, side === 'mine' ? { mine: ['lines'] } : 'theirs');
-      if (side === 'theirs') await buildOnTheirs(p.engine, id, server);
+      await chooseVersion(p.engine, item, side);
       await send(p, id);
       await p.engine.syncOnce();
       expect(await p.engine.toCheck()).toEqual([]);
@@ -269,16 +267,13 @@ describe('a claim that waits for a choice', () => {
           ? null
           : { ...now.claim, lines: now.claim.lines.map((l) => ({ ...l, amount: '700' })) },
     }));
-    const { server } = item;
-    await p.engine.resolve(item.id, 'theirs');
-    await buildOnTheirs(p.engine, id, server);
-    await handOverClaim(p.engine, id, { left: true });
+    await chooseVersion(p.engine, item, 'theirs');
     await p.engine.syncOnce();
     expect(spendsAt(p, id)).toEqual(['Diesel', 'Toll']);
     expect(linesOf((await toCheck(p)).input)).toEqual(['Diesel', 'Tea']);
   });
 
-  it.each([['mine'], ['theirs']])(
+  it.each([['mine'], ['theirs']] as ['mine' | 'theirs'][])(
     'chosen %s with another change in the outbox already, never sends that one over it unasked',
     async (side) => {
       const { p, id, item } = await crossed();
@@ -307,6 +302,44 @@ describe('a claim that waits for a choice', () => {
     },
   );
 
+  it('has what was typed while it waited handed over with the choice', async () => {
+    const { p, id, item } = await crossed();
+    await add(p, id, '30', 'Parking');
+    await chooseVersion(p.engine, item, 'mine');
+    expect(await standingOf(p)).toEqual(['draft']);
+    await p.engine.syncOnce();
+    expect(spendsAt(p, id)).toEqual(['Diesel', 'Tea', 'Parking']);
+  });
+
+  it('sent for approval as the office has it goes as the person saw it, or is shown again', async () => {
+    for (const again of [false, true]) {
+      const p = phone();
+      const id = p.engine.newRecordId();
+      await add(p, id, '640', 'Diesel');
+      await p.engine.syncOnce();
+      await add(p, id, '90', 'Tea');
+      onWebsite(p, id, 'Toll');
+      await send(p, id);
+      await p.engine.syncOnce();
+      p.office.setOnline(false);
+      await chooseVersion(p.engine, await toCheck(p), 'theirs');
+      if (again) onWebsite(p, id, 'Rope');
+      p.office.setOnline(true);
+      await p.engine.syncOnce();
+      if (again) {
+        expect(recordAt(p, id).state).toBe('draft');
+        const item = await toCheck(p);
+        expect(linesOf(item.input)).toEqual(['Diesel', 'Toll']);
+        expect(linesOf(item.server)).toEqual(['Diesel', 'Toll', 'Rope']);
+        await chooseVersion(p.engine, item, 'theirs');
+        await p.engine.syncOnce();
+      }
+      expect(recordAt(p, id).state).toBe('submitted');
+      expect(spendsAt(p, id)).toEqual(['Diesel', 'Toll', ...(again ? ['Rope'] : [])]);
+      expect(await outbox(p)).toEqual([]);
+    }
+  });
+
   it('is asked once more when the website changes it between the choice and its sending', async () => {
     const { p, id, item } = await crossed();
     p.office.setOnline(false);
@@ -321,6 +354,58 @@ describe('a claim that waits for a choice', () => {
     await p.engine.resolve(again.id, { mine: ['lines'] });
     await p.engine.syncOnce();
     expect(spendsAt(p, id)).toEqual(['Diesel', 'Tea', 'Parking']);
+  });
+});
+
+describe('a claim as it is handed over', () => {
+  it('is what was just handed over, whatever an older reading of the outbox says', async () => {
+    const p = phone();
+    const id = p.engine.newRecordId();
+    await add(p, id, '640', 'Diesel');
+    const older = await sourcesOf(p);
+    const diesel = claimWork(id, older);
+    if (diesel === undefined) throw new Error('no claim');
+    const tea = await line(p.engine, '90', 'Tea');
+    changeClaim(p.engine, diesel, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [...now.claim.lines, tea] },
+      localPhotos: [...now.localPhotos, tea.receiptFileId ?? ''],
+    }));
+    const { drafts: before } = await sourcesOf(p);
+    // Put away with its page open: handed over, and the page has not read again yet.
+    await handOverClaim(p.engine, id, { left: false });
+    const { drafts } = await sourcesOf(p);
+    const shown = claimWork(id, { ...older, drafts, before });
+    expect(shown?.claim?.lines.map((l) => l.description)).toEqual(['Diesel', 'Tea']);
+  });
+
+  it('goes on from the last change on its way, though its draft never noted that one', async () => {
+    const p = phone();
+    const id = p.engine.newRecordId();
+    await add(p, id, '640', 'Diesel');
+    await p.engine.syncOnce();
+    const work = claimWork(id, await sourcesOf(p));
+    if (work?.claim === null || work?.claim === undefined) throw new Error('no claim');
+    const [tea, parking] = [
+      await line(p.engine, '90', 'Tea'),
+      await line(p.engine, '30', 'Parking'),
+    ];
+    const lines = [...work.claim.lines, tea];
+    const from = work.claim.lines;
+    // The app was closed between the change and the note of it in the draft.
+    await saveClaim(
+      p.engine,
+      { ...work.claim, entityId: ENTITY, lines },
+      { submit: false, localPhotos: new Set([tea.receiptFileId ?? '']), from },
+    );
+    changeClaim(p.engine, work, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [...lines, parking] },
+      localPhotos: [tea.receiptFileId ?? '', parking.receiptFileId ?? ''],
+    }));
+    await handOverClaim(p.engine, id, { left: true });
+    const rows = await p.engine.waitingCommands();
+    expect(rows.map((r) => linesOf(r.server))).toEqual([['Diesel'], ['Diesel', 'Tea']]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
   Actions,
@@ -9,15 +10,16 @@ import {
   Fact,
   Facts,
   Icon,
+  More,
   Notice,
   Page,
+  Question,
   Rows,
   Section,
 } from '../components/ui';
 import { useTextSize } from '../components/text-size';
 import { dayOf } from '../dates';
 import { t, type MessageKey } from '../i18n';
-import { describeConflict } from '../sync/describe';
 import { Picture, usePhoto } from '../uploads/photo-state';
 import {
   dayTyped,
@@ -31,7 +33,7 @@ import {
   type OpenClaim,
   type RefusedClaim,
 } from './capture';
-import { StandingLabel } from './claim-list';
+import { refusedWhy, StandingLabel } from './claim-list';
 import { totalOf, type ClaimStanding } from './claims';
 
 /** The office takes no more in one claim (`EXPENSE_CLAIM_MAX_LINES`). */
@@ -81,6 +83,7 @@ export function ClaimPage({
   at,
   standing,
   refused,
+  onGiveUp,
   today,
   companies,
   placeName,
@@ -97,6 +100,8 @@ export function ClaimPage({
   standing: ClaimStanding;
   /** What the office refused, on a claim opened again from Changes to check. */
   refused: RefusedClaim | undefined;
+  /** Gives up what is on this phone of a refused claim, once the person has said so. */
+  onGiveUp: () => void;
   /** Today by the office's clock, `2026-12-23`: a spend of a later day is not complete. */
   today: string;
   companies: readonly { entityId: number; name: string }[];
@@ -111,6 +116,7 @@ export function ClaimPage({
   onSend: () => void;
   onBack: () => void;
 }) {
+  const [asking, setAsking] = useState(false);
   const { lines, entityId } = claim;
   const several = companies.length > 1;
   // The receipts are filed under the claim's company as they are taken, so it stays with them.
@@ -133,96 +139,157 @@ export function ClaimPage({
       onPress={onAdd}
     />
   );
+  const more = (
+    <More
+      title={t('expenses.moreForClaim')}
+      items={[
+        {
+          key: 'giveUp',
+          label: t('expenses.giveUpClaim'),
+          icon: 'wentWrong',
+          serious: true,
+          onPress: () => {
+            setAsking(true);
+          },
+        },
+      ]}
+    />
+  );
   return (
-    <Page
-      title={t('expenses.claimOf', { day: dayOf(at) })}
-      sub={t('expenses.keptAsTyped')}
-      badge={<StandingLabel standing={standing} />}
-      back={{ label: t('expenses.title'), name: t('expenses.backToAll'), onPress: onBack }}
-      actions={
-        first ? (
-          <Actions main={add} />
-        ) : (
-          <Actions
-            other={add}
-            main={
-              <Button
-                label={t('expenses.send')}
-                pending={sending}
-                missing={problem === undefined ? undefined : t(PROBLEMS[problem])}
-                onPress={onSend}
-              />
-            }
-          />
-        )
-      }
-    >
-      {notKept === undefined ? null : <Notice>{notKept}</Notice>}
-      {refused === undefined ? null : (
-        <Band
-          tone="others"
-          title={t('expenses.refusedTitle')}
-          detail={t(
-            describeConflict({ ...refused, status: 'rejected', input: {}, server: null }).why,
-          )}
-        />
-      )}
-      {missing === undefined ? null : <Band tone="others" {...missing} />}
-      {choosing ? (
-        <ChoiceGroup label={t('expenses.whichCompany')}>
-          {companies.map((c) => (
-            <Choice
-              key={c.entityId}
-              label={c.name}
-              selected={c.entityId === entityId}
-              onPress={() => {
-                onCompany(c.entityId);
-              }}
+    <>
+      <Page
+        title={t('expenses.claimOf', { day: dayOf(at) })}
+        sub={t('expenses.keptAsTyped')}
+        badge={<StandingLabel standing={standing} />}
+        back={{ label: t('expenses.title'), name: t('expenses.backToAll'), onPress: onBack }}
+        actions={
+          first ? (
+            <Actions main={add} {...(refused === undefined ? {} : { more })} />
+          ) : (
+            <Actions
+              {...(refused === undefined ? {} : { more })}
+              other={add}
+              main={
+                <Button
+                  label={t('expenses.send')}
+                  pending={sending}
+                  missing={problem === undefined ? undefined : t(PROBLEMS[problem])}
+                  onPress={onSend}
+                />
+              }
             />
-          ))}
-        </ChoiceGroup>
-      ) : company === undefined ? null : (
-        <View className="gap-1">
-          <Facts>
-            <Fact label={t('expenses.company')}>{company}</Fact>
-          </Facts>
-          {several && !claim.known ? <Body muted>{t('expenses.companyKept')}</Body> : null}
-        </View>
-      )}
-      {first ? (
-        <Body muted>{t('expenses.noLines')}</Body>
-      ) : (
-        <Section title={t('expenses.spendsTitle')}>
-          <Rows label={t('expenses.spendsTitle')}>
-            {lines.map((line, index) => (
-              <SpendRow
-                key={line.id}
-                line={line}
-                today={today}
-                name={spendName(line, index)}
-                place={
-                  line.projectId === null ? t('expenses.officeSpend') : placeName(line.projectId)
-                }
+          )
+        }
+      >
+        {notKept === undefined ? null : <Notice>{notKept}</Notice>}
+        {refused === undefined ? null : (
+          <Band tone="others" title={t('expenses.refusedTitle')} detail={t(refusedWhy(refused))} />
+        )}
+        {missing === undefined ? null : <Band tone="others" {...missing} />}
+        {choosing ? (
+          <ChoiceGroup label={t('expenses.whichCompany')}>
+            {companies.map((c) => (
+              <Choice
+                key={c.entityId}
+                label={c.name}
+                selected={c.entityId === entityId}
                 onPress={() => {
-                  onSpend(line.id);
+                  onCompany(c.entityId);
                 }}
               />
             ))}
-          </Rows>
-          <View accessible className="flex-row items-start justify-between gap-4">
-            <Text className="shrink text-body-phone font-semibold text-text">
-              {t('expenses.total')}
-            </Text>
-            <Text
-              className="text-body-phone font-semibold text-text"
-              style={{ fontVariant: ['tabular-nums'] }}
-            >
-              {t('expenses.rupees', { amount: rupees(totalOf(lines)) })}
-            </Text>
+          </ChoiceGroup>
+        ) : company === undefined ? null : (
+          <View className="gap-1">
+            <Facts>
+              <Fact label={t('expenses.company')}>{company}</Fact>
+            </Facts>
+            {several && !claim.known ? <Body muted>{t('expenses.companyKept')}</Body> : null}
           </View>
-        </Section>
-      )}
-    </Page>
+        )}
+        {first ? (
+          <Body muted>{t('expenses.noLines')}</Body>
+        ) : (
+          <Section title={t('expenses.spendsTitle')}>
+            <Rows label={t('expenses.spendsTitle')}>
+              {lines.map((line, index) => (
+                <SpendRow
+                  key={line.id}
+                  line={line}
+                  today={today}
+                  name={spendName(line, index)}
+                  place={
+                    line.projectId === null ? t('expenses.officeSpend') : placeName(line.projectId)
+                  }
+                  onPress={() => {
+                    onSpend(line.id);
+                  }}
+                />
+              ))}
+            </Rows>
+            <View accessible className="flex-row items-start justify-between gap-4">
+              <Text className="shrink text-body-phone font-semibold text-text">
+                {t('expenses.total')}
+              </Text>
+              <Text
+                className="text-body-phone font-semibold text-text"
+                style={{ fontVariant: ['tabular-nums'] }}
+              >
+                {t('expenses.rupees', { amount: rupees(totalOf(lines)) })}
+              </Text>
+            </View>
+          </Section>
+        )}
+      </Page>
+      <AskGiveUpClaim
+        open={asking}
+        atOffice={claim.known}
+        spends={lines.length}
+        total={totalOf(lines)}
+        onConfirm={() => {
+          setAsking(false);
+          onGiveUp();
+        }}
+        onClose={() => {
+          setAsking(false);
+        }}
+      />
+    </>
+  );
+}
+
+/** The question before a refused claim is given up: what goes from the phone, and what stays. */
+export function AskGiveUpClaim({
+  open,
+  atOffice,
+  spends,
+  total,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  /** The office has the claim, and only a change of it goes. */
+  atOffice: boolean;
+  spends: number;
+  total: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Question
+      open={open}
+      title={t('expenses.askGiveUpClaim')}
+      detail={
+        atOffice
+          ? t('expenses.askGiveUpChangeWhy')
+          : t('expenses.askGiveUpClaimWhy', { count: spends, amount: rupees(total) })
+      }
+      confirmLabel={t('expenses.giveUpClaimYes')}
+      keepLabel={t('expenses.removeNo')}
+      serious
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
+  chooseVersion,
   isClaimCommand,
-  keepTheirs,
   openRefusedClaim,
   refusedClaim,
   takeOffClaim,
+  totalOf,
 } from '../capture/claims';
+import type { ClaimWork } from '../capture/capture';
+import { AskGiveUpClaim } from '../capture/claim-page';
 import { useCaptureRecords } from '../capture/records';
 import {
   Actions,
@@ -140,8 +143,9 @@ export function ConflictsScreen({
         // The office changed one as the button was pressed: the page asks again.
         if (sides.some(([, side]) => side === undefined)) continue;
         const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
-        if (mine.length === 0 && isClaimCommand(item.name)) await keepTheirs(engine, item);
-        else await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        if (isClaimCommand(item.name)) {
+          await chooseVersion(engine, item, mine.length === 0 ? 'theirs' : 'mine');
+        } else await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
       }
@@ -189,16 +193,13 @@ export function ConflictsScreen({
                 : engine.resolve(item.id, 'theirs'),
             );
           }}
-          onOpenClaim={
-            refusedClaim(item, claims) === undefined
-              ? undefined
-              : () => {
-                  act(item.id, async () => {
-                    const id = await openRefusedClaim(engine, item, claims);
-                    if (id !== undefined) onClaim(id);
-                  });
-                }
-          }
+          claim={refusedClaim(item, claims)}
+          onOpenClaim={() => {
+            act(item.id, async () => {
+              const id = await openRefusedClaim(engine, item, claims);
+              if (id !== undefined) onClaim(id);
+            });
+          }}
           onChecklist={onChecklist}
         />
       ))}
@@ -215,6 +216,7 @@ function ToCheck({
   pending,
   onChoose,
   onTakeOff,
+  claim,
   onOpenClaim,
   onChecklist,
 }: {
@@ -225,10 +227,13 @@ function ToCheck({
   pending: boolean;
   onChoose: (row: ConflictRow, side: Side) => void;
   onTakeOff: () => void;
-  /** Opens a refused claim again as the person had it; none where nothing of it can change. */
-  onOpenClaim: (() => void) | undefined;
+  /** A refused claim as the person had it; none where nothing of it can change. */
+  claim: ClaimWork | undefined;
+  /** Opens it again. */
+  onOpenClaim: () => void;
   onChecklist: (projectId: string, stepKey: string) => void;
 }) {
+  const [asking, setAsking] = useState(false);
   const view = describeConflict(item);
   // A claim is its day and its total: its place says it all.
   const title = [
@@ -314,7 +319,7 @@ function ToCheck({
         </Facts>
       ))}
       <Actions
-        {...(onOpenClaim !== undefined
+        {...(claim !== undefined
           ? {
               main: (
                 <Button
@@ -345,10 +350,31 @@ function ToCheck({
             variant="secondary"
             label={t('conflicts.takeOff')}
             pending={pending}
-            onPress={onTakeOff}
+            onPress={
+              claim === undefined
+                ? onTakeOff
+                : () => {
+                    setAsking(true);
+                  }
+            }
           />
         }
       />
+      {claim?.claim == null ? null : (
+        <AskGiveUpClaim
+          open={asking}
+          atOffice={claim.claim.known}
+          spends={claim.claim.lines.length}
+          total={totalOf(claim.claim.lines)}
+          onConfirm={() => {
+            setAsking(false);
+            onTakeOff();
+          }}
+          onClose={() => {
+            setAsking(false);
+          }}
+        />
+      )}
     </Section>
   );
 }

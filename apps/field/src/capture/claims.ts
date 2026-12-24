@@ -19,6 +19,7 @@ import {
   type ClaimWork,
   type DraftLine,
   type OpenClaim,
+  type RefusedClaim,
 } from './capture';
 import { claimKind } from './draft-kinds';
 import { changeDraft, draftsWritten, idsStillNamed, keptDrafts } from './drafts';
@@ -44,9 +45,11 @@ export interface WaitingClaim {
 
 /**
  * Where a claim stands: only on this phone, as something in it is not complete; waiting for a choice
- * between this phone's and the office's; waiting here to go for approval; or as the office has it, a draft that waits to reach it among them.
+ * between this phone's and the office's; refused by the office and not put right; waiting here to go
+ * for approval; or as the office has it, a draft that waits to reach it among them.
  */
-export type ClaimStanding = 'onPhone' | 'toChoose' | 'toSend' | SyncExpenseClaimRecord['state'];
+export type ClaimStanding =
+  'onPhone' | 'toChoose' | 'refused' | 'toSend' | SyncExpenseClaimRecord['state'];
 
 export interface ClaimRow {
   id: string;
@@ -58,14 +61,23 @@ export interface ClaimRow {
   standing: ClaimStanding;
   /** Why it was turned down, in the words of who did. */
   reason: string | null;
+  /** What the office refused of it. */
+  refused: Pick<RefusedClaim, 'name' | 'reason'> | null;
   /** It was sent from elsewhere without what is typed of it here: the person sees the two. */
   crossed: boolean;
 }
+
+type RefusedChange = Pick<
+  OutboxModel,
+  'name' | 'status' | 'reason' | 'input' | 'photos' | 'server'
+>;
 
 export interface ClaimSources {
   office: readonly OfficeClaim[];
   /** The person's claim commands whose record the phone does not have yet, oldest first. */
   waiting: readonly WaitingClaim[];
+  /** Their changes the office refused, which wait in Changes to check, oldest first. */
+  refused?: readonly RefusedChange[];
   /** What is typed of them now. */
   drafts: readonly ClaimWork[];
   /** What was typed as `office` and `waiting` were read: one on its way from there to here. */
@@ -139,6 +151,18 @@ export function claimWork(id: string, sources: ClaimSources): ClaimWork | undefi
   );
 }
 
+/** The refused change of a claim that can be put right, and the claim as the person last had it. */
+export function refusalOf<T extends RefusedChange>(
+  id: string,
+  { refused, ...sources }: Omit<ClaimSources, 'refused'> & { refused?: readonly T[] },
+): { item: T; work: ClaimWork } | undefined {
+  for (const item of refused ?? []) {
+    const work = item.input.id === id ? refusedClaim(item, sources) : undefined;
+    if (work !== undefined) return { item, work };
+  }
+  return undefined;
+}
+
 /** The total of the spends that have an amount. */
 export const totalOf = (lines: readonly Pick<DraftLine, 'amount'>[]): string =>
   sumOf(lines.flatMap((l) => moneyText(l.amount) ?? []));
@@ -149,11 +173,13 @@ export function claimRows(sources: ClaimSources): ClaimRow[] {
   const ids = new Set([
     ...[...drafts, ...before].flatMap((d) => (d.claim === null ? [] : [d.claim.id])),
     ...waiting.map((w) => String(w.input.id)),
+    ...(sources.refused ?? []).map((c) => String(c.input.id)),
     ...office.map((c) => c.id),
   ]);
   return [...ids]
     .flatMap((id): ClaimRow[] => {
-      const work = claimWork(id, sources);
+      const back = refusalOf(id, sources);
+      const work = (back && (typedOf(id, drafts) ?? back.work)) ?? claimWork(id, sources);
       const claim = work?.claim;
       const record = office.find((c) => c.id === id);
       if (work === undefined || claim === undefined || claim === null) return [];
@@ -161,7 +187,12 @@ export function claimRows(sources: ClaimSources): ClaimRow[] {
       // Sent already, the office's claim is the one that counts, whatever is typed of it here.
       // Of two versions the phone shows the person's, until they choose.
       const asked = asksFirst(id, waiting);
-      const over = record !== undefined && record.state !== 'draft' && !sending && !asked;
+      // Refused, it waits to be put right, whatever was to follow it.
+      const gone = record !== undefined && record.state !== 'draft';
+      const refused = gone
+        ? undefined
+        : (back?.work.refused ?? (asRefused(work) ? work.refused : undefined));
+      const over = gone && !sending && !asked;
       const { lines } = over ? record : claim;
       return [
         {
@@ -172,13 +203,16 @@ export function claimRows(sources: ClaimSources): ClaimRow[] {
           total: totalOf(lines),
           standing: asked
             ? 'toChoose'
-            : sending
-              ? 'toSend'
-              : over
-                ? record.state
-                : claimUnsaved(work)
-                  ? 'onPhone'
-                  : (record?.state ?? 'draft'),
+            : refused !== undefined
+              ? 'refused'
+              : sending
+                ? 'toSend'
+                : over
+                  ? record.state
+                  : claimUnsaved(work)
+                    ? 'onPhone'
+                    : (record?.state ?? 'draft'),
+          refused: refused ?? null,
           reason: record?.rejectionReason ?? null,
           crossed: over && drafts.some((d) => d.claim?.id === id && claimUnsaved(d)),
         },
@@ -237,6 +271,13 @@ export async function waitingClaims(engine: SyncEngine): Promise<WaitingClaim[]>
       sent: status === 'sent',
       asks: status === 'conflict',
     }));
+}
+
+/** The person's changes of claims that the office refused, oldest first. */
+export async function refusedChanges(engine: SyncEngine): Promise<OutboxModel[]> {
+  return (await engine.toCheck()).filter(
+    (c) => isClaimCommand(c.name) && (c.status === 'rejected' || c.reason === 'record_removed'),
+  );
 }
 
 const asksFirst = (id: string, waiting: readonly WaitingClaim[]) =>
@@ -374,7 +415,7 @@ const NOT_AT_OFFICE: ReadonlySet<string> = new Set(['expense_claim_missing', 're
  * is already sent, which nothing changes any more, nor where no spend of it is left.
  */
 export function refusedClaim(
-  item: Pick<OutboxModel, 'name' | 'status' | 'reason' | 'input' | 'photos' | 'server'>,
+  item: RefusedChange,
   { office, waiting }: Pick<ClaimSources, 'office' | 'waiting'>,
 ): ClaimWork | undefined {
   if (!isClaimCommand(item.name)) return undefined;
@@ -497,8 +538,19 @@ export async function takeOffClaim(engine: SyncEngine, item: OutboxModel): Promi
   await dropUnnamed(engine, photos);
 }
 
-/** The person chose the office's version of a claim over their own. */
-export async function keepTheirs(engine: SyncEngine, item: OutboxModel): Promise<void> {
+/** The person's choice between their version of a claim and the office's, and what follows it. */
+export async function chooseVersion(
+  engine: SyncEngine,
+  item: OutboxModel,
+  side: 'mine' | 'theirs',
+): Promise<void> {
+  if (side === 'mine') await engine.resolve(item.id, { mine: ['lines'] });
+  else await keepTheirs(engine, item);
+  // What was typed while it waited goes on from the one chosen, now that nothing holds it.
+  await handOverClaim(engine, item.recordId, { left: true }).catch(() => undefined);
+}
+
+async function keepTheirs(engine: SyncEngine, item: OutboxModel): Promise<void> {
   const { photos, recordId, server } = item;
   await engine.resolve(item.id, 'theirs');
   await buildOnTheirs(engine, recordId, server);
@@ -536,7 +588,7 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<boolean>
  * a spend of the version given up was changed, the draft stays as it is, and is set beside the
  * office's again when it is handed over.
  */
-export async function buildOnTheirs(
+async function buildOnTheirs(
   engine: SyncEngine,
   id: string,
   office: Record<string, unknown> | null,
@@ -553,10 +605,13 @@ export async function buildOnTheirs(
     const { saved, claim } = now;
     if (saved.lines.some((l) => typed.get(l.id) !== JSON.stringify(claimLines([l])))) return now;
     const had = new Set([...saved.lines, ...theirs].map((l) => l.id));
+    const typedSince = claim.lines.filter((l) => !had.has(l.id));
+    const receipts = new Set(typedSince.map((l) => l.receiptFileId));
     return {
       ...now,
-      claim: { ...claim, lines: [...theirs, ...claim.lines.filter((l) => !had.has(l.id))] },
+      claim: { ...claim, lines: [...theirs, ...typedSince] },
       saved: { ...claim, lines: theirs },
+      localPhotos: now.localPhotos.filter((photoId) => receipts.has(photoId)),
     };
   });
 }

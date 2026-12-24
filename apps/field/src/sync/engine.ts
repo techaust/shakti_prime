@@ -1250,7 +1250,38 @@ export function createSyncEngine(
       const fields = merges ? chosenFields(row, choice) : [];
       const again = merges ? onlyFields(input, fields, clientTime) : input;
       const own = await keptUntilSent(row);
+      const { server, recordId } = row;
+      const sends =
+        choice === 'theirs' &&
+        row.status === 'conflict' &&
+        CLAIM_SAVES.includes(row.name) &&
+        server?.state === 'draft' &&
+        (await outbox
+          .query(
+            mine,
+            Q.where('record_id', recordId),
+            Q.where('name', CLAIM_SUBMIT),
+            Q.where('status', 'pending'),
+          )
+          .fetchCount()) > 0;
       await database.write(async () => {
+        if (sends) {
+          // The office's claim, chosen to be sent for approval, goes as the person saw it: changed
+          // on the website once more before that, it is set before them again.
+          const lines = (server.lines ?? []) as Record<string, unknown>[];
+          const seen = lines.map((l) => Object.fromEntries(SPEND_FIELDS.map((f) => [f, l[f]])));
+          await row.update((r) => {
+            r._setRaw('name', CLAIM_UPDATE);
+            r._setRaw('status', 'pending');
+            r._setRaw('reason', null);
+            r._setRaw('kept', null);
+            r._setRaw('input', JSON.stringify({ ...input, lines: seen }));
+            r._setRaw('photos', null);
+            r._setRaw('idempotency_key', randomUUID());
+            r._setRaw('client_time', clientTime);
+          });
+          return;
+        }
         if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
           await database.batch(
             row.prepareDestroyPermanently(),

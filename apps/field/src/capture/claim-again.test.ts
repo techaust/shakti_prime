@@ -8,12 +8,14 @@ import { withUploads } from '../test/with-uploads';
 import { keepReceipt, type ClaimWork, type DraftLine } from './capture';
 import {
   changeClaim,
+  chooseVersion,
   claimRows,
   claimWork,
   dropReceipt,
   handOverClaim,
-  keepTheirs,
   openRefusedClaim,
+  refusedChanges,
+  refusalOf,
   refusedClaim,
   sendClaim,
   takeOffClaim,
@@ -119,6 +121,7 @@ function phone() {
       (r) => ({ ...(r as unknown as { record: object }).record, id: r.id }) as OfficeClaim,
     ),
     waiting: await waitingClaims(engine),
+    refused: await refusedChanges(engine),
     drafts: (await keptDrafts(engine)).map((d) => d.value as ClaimWork),
   });
   const openAgain = async () => {
@@ -400,6 +403,61 @@ describe('a refused claim opened again', () => {
   });
 });
 
+describe('a refused claim in My claims', () => {
+  const rows = async (p: Phone) =>
+    claimRows(await p.sources()).map((r) => [r.standing, r.spends, r.total, r.refused?.reason]);
+
+  it.each([['sent for approval'], ['left as a draft']])(
+    'stays there with the reason when it was %s, until it is put right',
+    async (how) => {
+      const p = phone();
+      const work = await p.typed(await p.line('640.50', 'Diesel'), await p.line('80', 'Toll'));
+      const id = work.claim?.id ?? '';
+      if (how === 'sent for approval') await sendClaim(p.engine, work);
+      else await handOverClaim(p.engine, id, { left: true });
+      p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
+      await p.engine.syncOnce();
+      expect(await rows(p)).toEqual([['refused', 2, '720.50', 'expense_project_missing']]);
+      // Opened, and left as it is: it is still the one refused, and nothing is sent of it.
+      const back = refusalOf(id, await p.sources());
+      if (back === undefined) throw new Error('nothing was refused');
+      await openRefusedClaim(p.engine, back.item, await p.sources());
+      await handOverClaim(p.engine, id, { left: true });
+      expect(await p.commands()).toEqual([]);
+      expect(await rows(p)).toEqual([['refused', 2, '720.50', 'expense_project_missing']]);
+      // Put right, it is the person's again, and goes whole.
+      const open = await p.workOf(id);
+      if (open === undefined) throw new Error('no draft');
+      changeClaim(p.engine, open, (now) => ({
+        ...now,
+        claim:
+          now.claim === null
+            ? null
+            : { ...now.claim, lines: now.claim.lines.map((l) => ({ ...l, amount: '100' })) },
+      }));
+      expect(await rows(p)).toEqual([['onPhone', 2, '200.00', undefined]]);
+      await handOverClaim(p.engine, id, { left: true });
+      await p.engine.syncOnce();
+      expect(await rows(p)).toEqual([['draft', 2, '200.00', undefined]]);
+      expect(await p.engine.toCheck()).toEqual([]);
+    },
+  );
+
+  it('taken off the list brings no second refusal, for its sending for approval', async () => {
+    const p = phone();
+    await sendClaim(p.engine, await p.typed(await p.line('640', 'Diesel')));
+    p.refusals.push({ name: 'create', reason: 'expense_project_missing' });
+    await p.engine.syncOnce();
+    const [item] = await p.engine.toCheck();
+    if (item === undefined) throw new Error('nothing was refused');
+    await takeOffClaim(p.engine, item);
+    await p.engine.syncOnce();
+    expect(await p.engine.toCheck()).toEqual([]);
+    expect(await rows(p)).toEqual([]);
+    expect(await p.commands()).toEqual([]);
+  });
+});
+
 describe('the receipts of a claim nobody goes on with', () => {
   const gone = async (p: Phone) =>
     (await p.photos()).filter((x) => x.lastReason === 'photo_missing');
@@ -467,11 +525,12 @@ describe('the receipts of a claim nobody goes on with', () => {
     const [item] = await p.engine.toCheck();
     if (item === undefined) throw new Error('nothing to choose');
     const parking = await add('Parking');
-    await keepTheirs(p.engine, item);
+    await chooseVersion(p.engine, item, 'theirs');
     const left = (await gone(p)).map((x) => x.id);
     expect(left).toContain(tea);
     expect(left).not.toContain(parking);
-    expect((await p.workOf(id))?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
+    const work = claimWork(id, await p.sources());
+    expect(work?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
   });
 
   it('stay while a change already handed over names them', async () => {
