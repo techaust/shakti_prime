@@ -23,7 +23,7 @@ import {
 import { parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
 import { toPriceListDto, type PriceListFacts } from './list-state';
-import { checkPriceReader, tierLists } from './price-readers';
+import { checkPriceReader, readsPrices, tierLists } from './price-readers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Filter = z.output<typeof ReadPriceSheetInput>;
@@ -142,7 +142,12 @@ export async function pricesSetByOthers(
     .leftJoin(i, eq(i.id, pli.itemId))
     .leftJoin(k, eq(k.id, pli.kitId))
     .where(
-      and(eq(pl.id, priceListId), ne(log.changedBy, principalId), ne(log.createdAt, pl.createdAt)),
+      and(
+        readsPrices,
+        eq(pl.id, priceListId),
+        ne(log.changedBy, principalId),
+        ne(log.createdAt, pl.createdAt),
+      ),
     )
     .orderBy(desc(log.createdAt), desc(log.id))
     .limit(PRICES_BY_OTHERS_SHOWN);

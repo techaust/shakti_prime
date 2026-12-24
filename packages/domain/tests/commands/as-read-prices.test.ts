@@ -214,13 +214,13 @@ describe('pricing.list.approve', () => {
       permissions: reader.permissions.filter((g) => g.key !== 'pricing.read'),
     });
     await toldNothing(press(without));
-    // The Inventory Manager reads no price sheet, so one given the approval had no page to be held
-    // to and hears of no price by it.
+    // Whoever reads no order's amounts reads no price sheet either, also with both price rights: they
+    // had no page to be held to, and hear of no price by it.
     const store = await createTestPrincipal('inventory_manager');
     const given = await createTestPrincipal('inventory_manager', undefined, {
       permissions: [
         ...store.permissions,
-        ...reader.permissions.filter((g) => g.key === 'pricing.write'),
+        ...reader.permissions.filter((g) => /^pricing\.(read|write)$/.test(g.key)),
       ],
     });
     await press(given);
@@ -350,14 +350,14 @@ describe('catalogue.item.update', () => {
   it('does not put back what a colleague changed while the form was open', async () => {
     const seen = asForm(await read(cable.id));
     // Twelve digits, as a barcode has them, are compared and told as they are.
-    const mended = { ...seen, hsn: '8544', barcode: '890123456789' };
+    const mended = { ...seen, hsn: '8544', barcode: '234567890124' };
     await act(other, updateItem, { itemId: cable.id, ...typed(mended) });
     const press = { itemId: cable.id, ...typed(seen), name: `${cable.name} long` };
     const told = await refused(act(reader, updateItem, { ...press, seen }));
     expect(told).toMatchObject({
       changed: ['hsn', 'barcode'],
       by: byOther,
-      now: { hsn: '8544', barcode: '890123456789' },
+      now: { hsn: '8544', barcode: '234567890124' },
     });
     expect(asForm(await read(cable.id))).toEqual(mended);
 
