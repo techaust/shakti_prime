@@ -256,26 +256,6 @@ test.describe('the General Manager’s home', () => {
   });
 });
 
-test.describe('Accounts’ home', () => {
-  test.use(signedInAs('accounts'));
-
-  test('shows the dealer credit counts and the way to the dealers', async ({ page }) => {
-    await page.goto('/home');
-    const heading = page.getByRole('heading', { name: 'Dealer credit', level: 2 });
-    await expect(heading).toBeVisible();
-    for (const label of [
-      'Orders held for credit',
-      'Dealers over their limit',
-      'Dealers with an overdue invoice',
-    ]) {
-      await expect(page.getByText(label, { exact: true })).toBeVisible();
-    }
-    await expect(page.getByRole('link', { name: 'Open dealer credit' })).toBeVisible();
-    await expectNoAxeViolations(page);
-    await snap(page, 'home-accounts', { mask: [page.locator('main dl'), page.locator('time')] });
-  });
-});
-
 test.describe('the Executive’s home', () => {
   test.use(signedInAs('executive'));
 

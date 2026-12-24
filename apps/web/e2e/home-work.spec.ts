@@ -202,6 +202,7 @@ journey('homeAccounts', 'accounts', async (page) => {
   );
   await expect(needs).toContainText('38 records have gone from Tally at once');
   await expect(line(page, /approved claims are not paid yet/)).toContainText('₹2,960 in all.');
+  await expect(needs).toContainText(/held for credit/);
   await expect(mark(page, /1 sent/)).toBeVisible();
   await expect(mark(page, /Read until 10:40/)).toBeVisible();
   // The longest late is first, with its order, its last reminder and what is owed.
@@ -211,7 +212,7 @@ journey('homeAccounts', 'accounts', async (page) => {
   // Payments come from Tally: Home never offers to record one.
   await expect(main(page).getByRole('link', { name: /payment/i })).toHaveCount(0);
   await sound(page);
-  await pictured(page, 'home-accounts-day');
+  await pictured(page, 'home-accounts');
 
   await row(page, 'Who to ask first', j.accounts.dealer).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/finance\/ageing\/[0-9a-f-]+\?company=4/);
