@@ -77,7 +77,7 @@ test.describe('as a tele-caller', () => {
     await account.goto(href);
     const before = await tasksWithNote(account, note);
 
-    // A asks, and a second A or Escape decides nothing (WCAG 2.2, 2.1.4).
+    // A asks, and a second A, R or Escape decides nothing (WCAG 2.2, 2.1.4).
     await expect(item).toBeFocused();
     await page.keyboard.press('a');
     const question = page.getByRole('dialog', { name: 'Add task?' });
@@ -85,6 +85,7 @@ test.describe('as a tele-caller', () => {
     await expect(question).toContainText(note);
     await expectNoAxeViolations(page);
     await page.keyboard.press('a');
+    await page.keyboard.press('r');
     await expect(question).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
@@ -145,6 +146,8 @@ test.describe('as a tele-caller', () => {
     await item.getByRole('button', { name: 'Add task' }).click();
     // Another suggestion has taken its place; what she typed goes with the answer.
     await expect(inboxRow(page, note)).toHaveCount(0);
+    if (projectName() === 'phone')
+      await page.getByRole('button', { name: 'Agent Inbox', exact: true }).click();
     await page.getByRole('link', { name: 'Decided' }).click();
     await expect(page.getByText('What was decided in the last 30 days.')).toBeVisible();
     const decided = rowOf(tableOrCards(page, 'What was decided'), 'Call to Kavita Saini');

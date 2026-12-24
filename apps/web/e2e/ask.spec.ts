@@ -84,7 +84,8 @@ test.describe('as a General Manager', () => {
     await expectNoAxeViolations(page);
 
     await expect(page.getByRole('heading', { name: question, level: 1 })).toBeVisible();
-    await expect(box).toHaveValue('');
+    const again = page.getByLabel('Ask something more about this');
+    await expect(again).toHaveValue('');
 
     // The question is among the earlier ones, and one more stays with it; Enter asks it.
     if (ON_A_PHONE()) {
@@ -95,7 +96,6 @@ test.describe('as a General Manager', () => {
     } else {
       await expect(earlierOnes(page).getByRole('button', { name: question })).toBeVisible();
     }
-    const again = page.getByLabel('Ask something more about this');
     await again.fill('And again?');
     await again.press('Enter');
     await expect(open.getByRole('article')).toHaveCount(2, { timeout: 45_000 });

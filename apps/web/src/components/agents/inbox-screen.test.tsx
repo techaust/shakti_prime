@@ -307,6 +307,23 @@ describe('a key', () => {
     expect(listed()).toEqual(['Asha', 'Bina']);
   });
 
+  it('a key pressed in the open question never turns it into another', async () => {
+    await mount(screen([ASHA, BINA]));
+    row('Bina').focus();
+    await press('a');
+    const asked = await question();
+    button(words.kinds.reply.approve, asked).focus();
+    await press('r');
+    await press('j');
+    await settled();
+    const still = await question();
+    expect(still.textContent).toContain('Bina');
+    await click(button(words.kinds.reply.approve, still));
+    await pass(11_000);
+    expect(actions.approveSuggestion).toHaveBeenCalledTimes(1);
+    expect(actions.rejectSuggestion).not.toHaveBeenCalled();
+  });
+
   it('J and K go from row to row, and beside an open item from item to item', async () => {
     await mount(screen([ASHA, BINA, CHETAN]));
     row('Asha').focus();

@@ -309,6 +309,8 @@ export function InboxScreen({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // A key pressed in a question over the page is the question's own: React hands it on here.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (typing(event.target) || event.repeat) return;
     if (event.key.toLowerCase() === 'u' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       if (hold.held === null) return;
