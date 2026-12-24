@@ -89,7 +89,7 @@ export function cleanStartWork(url: string, env: Environment): CleanStartWork {
       }
       refuse('work-failed', 'the tables could not all be removed');
     },
-    migrate: () => migrateDatabase({ url, env }),
+    migrate: () => migrateDatabase({ url, env, quiet: true }),
     seed: () => seedDatabase(url, env),
     async problems(tx) {
       const problems = await verifyMigrations(tx);

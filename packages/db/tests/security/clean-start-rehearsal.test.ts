@@ -36,8 +36,11 @@ const database = async () => {
 /** Everything but what no two databases share: their names, the times and random numbers. */
 const lines = async (of: AppDatabase) =>
   (await databaseSnapshot(of.sql, APP_SCHEMAS, 'dateless'))
-    // The day of the clean start stands where a first day has nothing; it is looked at by itself.
-    .filter((line) => !line.startsWith('schema: public |') && !line.startsWith('database: '))
+    // The day of the clean start stands where a first day has PostgreSQL's own words; the comment is
+    // looked at by itself, and the rest of both lines, their rights among it, is compared.
+    .map((line) =>
+      line.replace(/ \| (standard public schema|shakti: started fresh on [\d-]+)$/, ''),
+    )
     .map((line) => line.replaceAll(of.name, '<this database>'))
     .map((line) => line.replace(/^(rows: public\.retention_runs \| \d+) .*/, '$1'));
 const differences = (a: readonly string[], b: readonly string[]) => {

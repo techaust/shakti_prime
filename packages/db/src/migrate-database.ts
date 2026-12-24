@@ -229,6 +229,8 @@ export interface MigrateOptions {
   passwords?: LoginPasswords;
   rotatePasswords?: boolean;
   verifyOnly?: boolean;
+  /** Leaves out what PostgreSQL remarks on the way (an extension that is there already). */
+  quiet?: boolean;
 }
 
 /**
@@ -243,6 +245,7 @@ export async function migrateDatabase(options: MigrateOptions): Promise<void> {
     ...connectionOptions(url, 'shakti-migrate', env),
     max: 1,
     prepare: false,
+    ...(options.quiet === true ? { onnotice: () => undefined } : {}),
   });
   try {
     await assertOwnerBypassesRls(sql);

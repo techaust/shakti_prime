@@ -81,7 +81,7 @@ export async function openAppDatabase(): Promise<AppDatabase> {
   const url = addressOf(name);
   const sql = postgres(url, { max: 1, onnotice: () => undefined });
   await sql.unsafe(SCHEDULER);
-  await migrateDatabase({ url, env: {} });
+  await migrateDatabase({ url, env: {}, quiet: true });
   await seedDatabase(url, {});
   return { name, url, sql };
 }
