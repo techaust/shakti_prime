@@ -273,7 +273,7 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
       mimeType: 'image/png',
       buffer: solidPng(320, 200, [240, 240, 235]),
     });
-    await expect(accept.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
+    await expect(accept.getByText(/^The signed copy is ready: /)).toBeVisible({ timeout: 45_000 });
     await accept.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order /)).toBeVisible();
     await expectNoAxeViolations(page);
@@ -445,7 +445,7 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await expect(accounts.getByText('An Executive decides')).toBeVisible();
     await expect(accounts.getByRole('button', { name: 'Release the hold' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Release the hold' }).click();
-    const release = page.getByRole('dialog');
+    const release = page.getByRole('alertdialog');
     await release.getByLabel('Why it is released').fill('Dealer paid by cheque at the counter');
     await release.getByRole('button', { name: 'Release the hold' }).click();
     await expect(page.getByText('Credit hold released. Confirm the order now.')).toBeVisible();

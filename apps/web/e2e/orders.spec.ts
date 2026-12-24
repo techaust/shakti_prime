@@ -93,8 +93,9 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
       buffer: solidPng(320, 200, [240, 240, 235]),
     });
     // The checks run in the app itself on this machine (no queue), then the uploader says so.
-    await expect(dialog.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
-    await expect(dialog.getByText('Signed quote.png')).toBeVisible();
+    await expect(dialog.getByText(/^The signed copy is ready: Signed quote\.png\./)).toBeVisible({
+      timeout: 45_000,
+    });
     await snap(page, 'quote-accept-question', { mask: [recordNumbers(page)], element: dialog });
     await dialog.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order SMP\/SO\//)).toBeVisible();
@@ -137,7 +138,7 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     }).toPass({ timeout: 45_000 });
     const projectUrl = (await projectLink.getAttribute('href')) ?? '';
     await pickMore(page, 'Cancel this order');
-    const cancel = page.getByRole('dialog', { name: `Cancel order ${orderNo}?` });
+    const cancel = page.getByRole('alertdialog', { name: `Cancel order ${orderNo}?` });
     await expect(
       cancel.getByText(
         'If the order has a PM Surya Ghar project, or a project with a step done, that is kept',
@@ -220,7 +221,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
 
     // Only the Executive releases it, with a reason; the next confirmation then passes once.
     await page.getByRole('button', { name: 'Release the hold' }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('heading', { name: `Release order ${orderNo}?` })).toBeVisible();
     await expect(
       dialog.getByText(new RegExp(`With this order ${dealer.name} would owe`)),

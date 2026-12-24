@@ -8931,7 +8931,7 @@
       "file": "Signed copy",
       "fileHelper": "A scan or a clear photo of every signed page.",
       "checkingLong": "The signed copy is still being checked. You can record the acceptance once the check is done.",
-      "ready": "The signed copy is ready.",
+      "ready": "The signed copy is ready: {name}. Choose a file again to take another.",
       "submit": "Record acceptance",
       "done": "Quote accepted. Order {number} made."
     },
@@ -12356,7 +12356,7 @@
       "free": "{qty} free",
       "reserved": "{qty} held",
       "backordered": "{qty} waiting",
-      "dispatched": "{qty} dispatched"
+      "dispatched": "{qty} sent"
     },
     "reservations": {
       "heading": "Stock held for orders",

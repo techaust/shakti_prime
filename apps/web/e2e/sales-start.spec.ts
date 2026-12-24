@@ -111,7 +111,7 @@ test.describe('as an Executive', () => {
     await page.getByRole('button', { name: 'Make the quote' }).click();
     const refused = page.getByRole('main').getByRole('alert').first();
     await expect(refused).toContainText('The quote was not made');
-    await expect(refused).toContainText(/size/i);
+    await expect(refused).toContainText('Complete the pump or solar sizing');
     // The line stays, to be made once the lead is sized.
     await expect(
       page.getByRole('textbox', { name: 'Quantity of Solar cable 4 sq mm' }),
@@ -140,7 +140,10 @@ test.describe('as an Executive', () => {
     // The items cannot be looked up either, and the search says so.
     await itemSearch(page).fill('cbl');
     await expect(
-      page.getByText('The items could not be looked up. Check your internet connection.'),
+      page
+        .getByText('The items could not be looked up. Check your internet connection.')
+        .filter({ visible: true })
+        .first(),
     ).toBeVisible({ timeout: 30_000 });
     await itemSearch(page).press('Escape');
 
@@ -188,7 +191,7 @@ test.describe('as the Store Manager', () => {
     await row.getByRole('link', { name }).click();
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     expect(await numberOnPage(page, 'order')).toBe(orderNo);
-    const atAGlance = page.getByRole('region', { name: 'The order at a glance' });
+    const atAGlance = page.getByRole('complementary', { name: 'The order at a glance' });
     await expect(atAGlance.getByText('₹27,889.00').first()).toBeVisible();
     // They do not read payments, so what is paid and still to pay is on none of the page's views.
     const main = page.getByRole('main');

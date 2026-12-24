@@ -74,7 +74,7 @@ export function AcceptDialog({
         {
           checking: files('uploader.checking'),
           checkingLong: t('checkingLong'),
-          ready: t('ready'),
+          ready: t('ready', { name: file.name }),
           failed: files('uploader.failed'),
           error: sayError,
         },

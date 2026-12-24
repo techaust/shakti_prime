@@ -154,16 +154,17 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await page.keyboard.press('Escape');
 
     // Quoting again asks first, then makes a new quote of the same items and keeps the old one.
+    const question = page.getByRole('alertdialog');
     await pickMore(page, 'Quote again');
     await expect(
-      dialog.getByRole('heading', { name: `Quote again in place of ${quoteNo}?` }),
+      question.getByRole('heading', { name: `Quote again in place of ${quoteNo}?` }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Keep this quote' }).click();
-    await expect(dialog).toBeHidden();
+    await question.getByRole('button', { name: 'Keep this quote' }).click();
+    await expect(question).toBeHidden();
     await expect(page.getByRole('button', { name: `More for quote ${quoteNo}` })).toBeFocused();
     await pickMore(page, 'Quote again');
-    await dialog.getByRole('button', { name: 'Quote again' }).click();
+    await question.getByRole('button', { name: 'Quote again' }).click();
     const happened = section(page, 'What happened');
     await expect(happened.getByRole('link', { name: quoteNo })).toBeVisible({ timeout: 30_000 });
     expect(await numberOnPage(page, 'quote')).not.toBe(quoteNo);
@@ -171,13 +172,13 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     // The new quote is withdrawn, with the reason, which it does not go without.
     await pickMore(page, 'Withdraw');
     await expect(
-      dialog.getByRole('heading', { name: /^Withdraw quote SMP\/Q\/.*\?$/ }),
+      question.getByRole('heading', { name: /^Withdraw quote SMP\/Q\/.*\?$/ }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Withdraw the quote' }).click();
-    await expect(dialog.getByText('Say why it is withdrawn.')).toBeVisible();
-    await dialog.getByLabel('Why it is withdrawn').fill('The customer chose a smaller system');
-    await dialog.getByRole('button', { name: 'Withdraw the quote' }).click();
+    await question.getByRole('button', { name: 'Withdraw the quote' }).click();
+    await expect(question.getByText('Say why it is withdrawn.')).toBeVisible();
+    await question.getByLabel('Why it is withdrawn').fill('The customer chose a smaller system');
+    await question.getByRole('button', { name: 'Withdraw the quote' }).click();
     await expect(page.getByText('Quote withdrawn.')).toBeVisible();
     await expect(page.getByText('Withdrawn', { exact: true })).toBeVisible();
     await expect(page.getByText('Withdrawn: The customer chose a smaller system')).toBeVisible();
@@ -212,7 +213,9 @@ test.describe('as an Executive, the form of a new quote', () => {
     await expect(page.getByText('Add an item first.')).toBeVisible();
     await expect(itemSearch(page)).toBeFocused();
     await itemSearch(page).fill('nothing is called this');
-    await expect(page.getByText(/^Nothing on this price list has that name or code/)).toBeVisible();
+    await expect(
+      page.getByText(/^Nothing on this price list has that name or code/).first(),
+    ).toBeVisible();
 
     // A length is typed with its decimals; the same item again raises its line.
     await addItem(page, { find: 'cbl', name: 'Solar cable 4 sq mm', quantity: '60.5' });
