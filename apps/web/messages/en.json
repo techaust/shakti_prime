@@ -7472,6 +7472,65 @@
       "failedTitle": "We could not show the quotes",
       "failedDetail": "They are safe. Check your internet connection, then try again."
     },
+    "leads": {
+      "title": "Who is the quote for?",
+      "intro": "A lead can be quoted once it is sized and its customer has a price list.",
+      "find": "Find a lead",
+      "search": "Customer or village",
+      "owner": "Looked after by",
+      "ready": "Ready to quote",
+      "missing": "Something is missing",
+      "noneReady": "No lead is ready for a quote. See below what each one needs.",
+      "makeQuote": "Make quote",
+      "makeQuoteFor": "Make quote for {name}",
+      "stepFor": "{step}: {name}",
+      "namePlace": "{name}, {place}",
+      "with": "with {name}",
+      "gaps": {
+        "size_missing": {
+          "what": "Not sized yet.",
+          "step": "Size it",
+          "who": "The salesperson sizes it"
+        },
+        "size_old": {
+          "what": "Sized with an older method. Size it again.",
+          "step": "Size again",
+          "who": "The salesperson sizes it"
+        },
+        "size_out_of_bounds": {
+          "what": "The size is outside the limits. Size it again.",
+          "step": "Size again",
+          "who": "The salesperson sizes it"
+        },
+        "pump_not_chosen": {
+          "what": "It is sized, but no pump is chosen.",
+          "step": "Choose a pump",
+          "who": "The salesperson chooses it"
+        },
+        "pump_unavailable": {
+          "what": "Its pump is not on sale or has no price today. Size it with another pump.",
+          "step": "Size again",
+          "who": "The salesperson sizes it"
+        },
+        "price_tier_missing": {
+          "what": "No price list is chosen for this customer.",
+          "step": "Choose list",
+          "who": "An Executive chooses it"
+        },
+        "price_list_missing": {
+          "what": "The customer's price list is not in use today.",
+          "step": "Open price lists",
+          "who": "An Executive approves one"
+        }
+      },
+      "more": "Only the leads changed last are shown. Search for the customer to find another.",
+      "emptyTitle": "No lead is due for a quote",
+      "emptyDetail": "A lead comes here once it is qualified and has no quote that still stands.",
+      "openLeads": "Open leads",
+      "nothingTitle": "No lead matches here",
+      "nothingDetail": "Check the spelling, or clear the search. A lead comes here once it is qualified.",
+      "failedTitle": "We could not show the leads"
+    },
     "state": {
       "draft": "Not sent yet",
       "sent": "Sent",
@@ -7482,14 +7541,12 @@
     },
     "builder": {
       "pageTitle": "New quote",
-      "intro": "Choose the items and quantities. Prices come from the customer's price list and tax is worked out for you.",
-      "for": "Quote for {name}",
-      "lead": "Lead",
-      "tier": "Price list",
-      "tierNone": "Not set",
-      "tierMissing": "This customer has no price tier yet. Ask an Executive to set it on the customer's page.",
-      "listMissing": "There is no price list in use for this customer's price tier today. Ask an Executive to approve one.",
-      "sizing": "Sizing",
+      "for": "New quote for {name}",
+      "about": "{work}. {company}, {list} price list.",
+      "aboutNoList": "{work}. {company}.",
+      "sizing": "What was sized",
+      "openLead": "Open lead",
+      "pricedFrom": "Prices come from the {list} price list.",
       "sizingNone": "Not sized yet. Size the lead on the customer's page first.",
       "sizingStale": "The sizing was worked out with an older method. Size the lead again.",
       "sizingPump": "{hp} HP pump",
@@ -7498,42 +7555,32 @@
       "sizingOutside": "Outside the limits",
       "sizingInside": "Within limits",
       "scheme": "Subsidy scheme",
+      "schemeNote": "For the whole quote",
       "schemes": {
         "none": "No subsidy",
         "pm_surya_ghar": "PM Surya Ghar",
         "pm_kusum": "PM-KUSUM"
       },
-      "linesHeading": "Items",
-      "noChoices": "Nothing is priced on this customer's price list yet.",
-      "item": "Item or kit",
-      "itemChoose": "Choose an item or kit",
-      "itemOption": "{name} ({sku}), {price}",
-      "kitOption": "Kit: {name} ({sku}), {price}",
-      "quantity": "Quantity",
-      "worksContract": "Supply and installation as one job",
-      "worksContractHelper": "For rooftop and project work, the price is taxed as goods and installation.",
-      "remove": "Remove",
-      "removeLine": "Remove line {n}",
-      "addLine": "Add another item",
-      "workOut": "Work out the quote",
       "createQuote": "Make the quote",
-      "previewHeading": "The quote as it will be made",
-      "previewNote": "Nothing is saved until you make the quote. Prices and tax are as they stand today.",
-      "validUntil": "Valid until {date}",
-      "linesCaption": "Items on this quote",
-      "linesIncomplete": "Choose an item and a quantity on every line.",
-      "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
-      "back": "Back to the customer",
+      "validUntil": "Valid until",
       "made": "Quote {number} made.",
-      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
-      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "notSold": "An item no longer on the price list",
+      "suggestionFilledTitle": "Filled in from a suggestion",
+      "suggestionFilled": "The Sizing and Quote agent suggested these lines. Check them, then make the quote.",
+      "suggestionApproveTitle": "A suggestion to approve",
+      "suggestionApprove": "The Sizing and Quote agent suggested these lines. Change what you need, then approve them: the quote is made and is not sent.",
       "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
       "suggestionLiveQuote": "This lead already has a quote.",
       "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
       "backToInbox": "Back to the Agent Inbox",
       "startNewQuote": "Start a new quote",
       "approveLines": "Approve these lines",
-      "suggestionApproved": "Suggestion approved. The draft quote is made."
+      "suggestionApproved": "Suggestion approved. The draft quote is made.",
+      "failedTitle": "We could not open the form",
+      "failedDetail": "Nothing is lost. Check your internet connection, then try again.",
+      "tier": "Price list",
+      "tierNone": "Not set",
+      "lead": "Lead"
     },
     "page": {
       "company": "Company",
@@ -7550,16 +7597,6 @@
       "withdrawnBecause": "Withdrawn because",
       "withdrawnFor": "Withdrawn when the customer accepted",
       "linesCaption": "Items on this quote",
-      "lineColumns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "rate": "Rate",
-        "taxable": "Taxable value",
-        "gst": "GST",
-        "total": "Amount"
-      },
       "worksContract": "Supply and installation, taxed {goods}% on goods and {services}% on installation",
       "gstRate": "{rate}%",
       "noHsn": "None",
@@ -7624,6 +7661,36 @@
       },
       "submitWhatsApp": "Send on WhatsApp",
       "submitRecord": "Record as sent"
+    },
+    "lines": {
+      "number": "No.",
+      "item": "Item",
+      "quantity": "Quantity",
+      "rate": "Rate",
+      "amount": "Amount",
+      "hsn": "HSN",
+      "gst": "GST",
+      "withGst": "With GST",
+      "quantities": {
+        "nos": "{count, number}",
+        "set": "{count, plural, one {# set} other {# sets}}",
+        "metre": "{count, plural, one {# metre} other {# metres}}",
+        "kg": "{count, number} kg",
+        "litre": "{count, plural, one {# litre} other {# litres}}",
+        "kw": "{count, number} kW",
+        "hour": "{count, plural, one {# hour} other {# hours}}"
+      },
+      "asOneJob": "supply and installation as one job",
+      "taxes": "HSN and GST of each item",
+      "worksContract": "{goods}% on goods and {services}% on installation",
+      "gstRate": "{rate}%",
+      "noHsn": "None",
+      "beforeGst": "Before GST",
+      "cgst": "CGST",
+      "sgst": "SGST",
+      "igst": "IGST",
+      "roundOff": "Rounding",
+      "total": "Total"
     }
   },
   "agents": {
@@ -8853,30 +8920,36 @@
     },
     "builder": {
       "pageTitle": "New dealer order",
-      "for": "Order for {name}",
-      "intro": "Choose the items and quantities. Prices come from the dealer's price list and tax is worked out for you.",
-      "tier": "Price list",
-      "tierNone": "Not set",
-      "tierMissing": "This dealer has no price tier yet. Ask an Executive to set it on the dealer's page.",
-      "listMissing": "There is no price list in use for this dealer's price tier today. Ask an Executive to approve one.",
-      "noChoices": "Nothing is priced on this dealer's price list yet.",
-      "linesHeading": "Items",
-      "item": "Item",
-      "itemChoose": "Choose an item",
-      "itemOption": "{name} ({sku}), {price}",
-      "quantity": "Quantity",
-      "remove": "Remove",
-      "removeLine": "Remove line {n}",
-      "addLine": "Add another item",
-      "workOut": "Work out the order",
+      "for": "New order for {name}",
+      "about": "{company}, {list} price list.",
+      "aboutNoList": "{company}.",
+      "pricedFrom": "Prices come from the {list} price list.",
       "create": "Make the order",
-      "previewHeading": "The order as it will be made",
-      "previewNote": "Nothing is saved until you make the order. Prices and tax are as they stand today.",
-      "linesCaption": "Items on this order",
-      "linesIncomplete": "Choose an item and a quantity on every line.",
-      "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
-      "back": "Back to the dealer",
-      "made": "Order {number} made."
+      "made": "Order {number} made.",
+      "chooseAnother": "Choose another dealer",
+      "failedTitle": "We could not open the form",
+      "failedDetail": "Nothing is lost. Check your internet connection, then try again."
+    },
+    "dealers": {
+      "title": "Which dealer is the order for?",
+      "intro": "An order without a quote is for a dealer. Other customers order by accepting a quote.",
+      "find": "Find a dealer",
+      "search": "Dealer or village",
+      "list": "Dealers",
+      "namePlace": "{name}, {place}",
+      "with": "with {name}",
+      "priceList": "{list} price list",
+      "noTier": "No price list is chosen yet",
+      "listNotInUse": "The {list} price list is not in use today",
+      "order": "Make order",
+      "orderFor": "Make order for {name}",
+      "more": "Not every dealer is shown. Search for the one you need.",
+      "emptyTitle": "No dealer yet",
+      "emptyDetail": "A dealer you look after shows here.",
+      "openCustomers": "Open customers",
+      "nothingTitle": "No dealer matches here",
+      "nothingDetail": "Check the spelling, or clear the search. Only dealers can order without a quote.",
+      "failedTitle": "We could not show the dealers"
     }
   },
   "dealerCredit": {
@@ -15384,5 +15457,90 @@
   "salesLists": {
     "tryAgain": "Try again",
     "shown": "{count, plural, one {# row shown} other {# rows shown}}"
+  },
+  "salesBuilder": {
+    "items": "Items",
+    "addAny": "Add an item or kit by name or code",
+    "addItem": "Add an item by name or code",
+    "searchHelper": "Type at least 2 letters.",
+    "noKits": {
+      "quote": "Type at least 2 letters. Kits cannot be quoted for this work yet: add their items.",
+      "order": "Type at least 2 letters. Kits cannot be on a dealer's order yet: add their items."
+    },
+    "addFirst": "Add an item first.",
+    "chooseHowMany": "Choose how many.",
+    "tooMany": "One line takes at most {max}. Lower the quantity.",
+    "kitCode": "Kit {code}",
+    "asOneJob": "Supply and installation as one job",
+    "quantityOf": "Quantity of {name}",
+    "less": "One less, {name}",
+    "more": "One more, {name}",
+    "remove": "Remove {name}",
+    "rateIs": "Rate",
+    "amountIs": "Amount",
+    "noAmount": "–",
+    "noPrice": "No price",
+    "unit": {
+      "nos": "pieces",
+      "set": "sets",
+      "metre": "metres",
+      "kg": "kg",
+      "litre": "litres",
+      "kw": "kW",
+      "hour": "hours"
+    },
+    "search": {
+      "listAny": "Items and kits",
+      "listItems": "Items",
+      "waiting": "Looking for items",
+      "nothing": "Nothing on this price list has that name or code. Try part of the code.",
+      "failed": "The items could not be looked up. Check your internet connection.",
+      "again": "Try again",
+      "found": "{count, plural, one {# found} other {# found}}"
+    },
+    "total": {
+      "quote": "The total of the quote",
+      "order": "The total of the order"
+    },
+    "withGst": "Total with GST",
+    "noTotal": "Add an item to see the total.",
+    "workingOut": "Working it out",
+    "totalOf": "Total of {lines, plural, one {# line} other {# lines}}. {unfilled, plural, one {One line needs a quantity.} other {# lines need a quantity.}}",
+    "totalBefore": "This is the total before your last change.",
+    "announce": "Total with GST {amount}",
+    "notMade": {
+      "quote": "The quote was not made",
+      "order": "The order was not made"
+    },
+    "credit": {
+      "owes": "Owes today",
+      "withOrder": "With this order",
+      "limit": "Limit",
+      "noLimit": "Not set",
+      "left": "Left",
+      "over": "Over the limit",
+      "days": "Credit days"
+    },
+    "held": {
+      "title": "This order will be held. An Executive must release it.",
+      "overLimit": "It goes {over} over the credit limit. You can still make it.",
+      "noLimit": "No credit limit is set for this dealer. You can still make the order.",
+      "overdue": "{invoice} is {days, plural, one {# day} other {# days}} old and unpaid, past the {creditDays, plural, one {# credit day} other {# credit days}}. You can still make the order.",
+      "anInvoice": "An invoice"
+    },
+    "listMissing": {
+      "tier": {
+        "title": "No price list is chosen for this customer",
+        "detail": "Prices come from the price list of the customer. Choose one and nothing else is needed.",
+        "step": "Choose list",
+        "who": "An Executive chooses it"
+      },
+      "list": {
+        "title": "The customer's price list is not in use today",
+        "detail": "Prices come from an approved price list that has started.",
+        "step": "Open price lists",
+        "who": "An Executive approves one"
+      }
+    }
   }
 }

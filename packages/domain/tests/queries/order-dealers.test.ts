@@ -32,8 +32,8 @@ async function dealer(
         values (${id}, ${type}, ${`${tag} ${name}`}, ${tierId}, ${archived ? new Date() : null}, ${who.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
         values (${newId()}, ${id}, ${entityId}, ${who.id}, ${teamId}, ${who.id})`;
-      await tx`insert into customer_sites (id, account_id, address, village, created_by)
-        values (${newId()}, ${id}, 'Station road', 'Dausa', ${who.id})`;
+      await tx`insert into customer_sites (id, account_id, type, address, village, created_by)
+        values (${newId()}, ${id}, 'factory', 'Station road', 'Dausa', ${who.id})`;
     }),
   );
   return id;

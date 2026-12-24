@@ -6,12 +6,15 @@ import {
   ListQuoteLeadsInput,
   ListQuoteViewInput,
   QuoteBuilderInput,
+  QuoteFormInput,
   QuoteRefInput,
   RequoteInput,
+  SearchQuoteItemsInput,
   SendQuoteInput,
   SetAccountTierInput,
   WithdrawQuoteInput,
   type AccountTierDto,
+  type PricedSearchDto,
   type PriceTierOptionDto,
   type QuoteBuilderDto,
   type QuoteDto,
@@ -28,9 +31,11 @@ import {
   listQuoteLeads as listQuoteLeadsQuery,
   listQuoteView as listQuoteViewQuery,
   loadQuoteBuilder as loadQuoteBuilderQuery,
+  loadQuoteForm as loadQuoteFormQuery,
   previewQuote as previewQuoteQuery,
   readQuoteWhatsAppReadiness,
   requoteQuote as requoteQuoteCommand,
+  searchQuoteItems as searchQuoteItemsQuery,
   sendQuote as sendQuoteCommand,
   setAccountTier as setAccountTierCommand,
   withdrawQuote as withdrawQuoteCommand,
@@ -74,6 +79,36 @@ export async function loadQuoteBuilder(rawInput: unknown): Promise<ActionResult<
       { entityIds: [input.entityId], requestId },
       (context) => loadQuoteBuilderQuery(context, input),
       { name: 'loadQuoteBuilder' },
+    );
+  });
+}
+
+/** The form of a new quote for one lead, with the items of the lines filled in already. */
+export async function loadQuoteForm(rawInput: unknown): Promise<ActionResult<QuoteBuilderDto>> {
+  return toResult('loadQuoteForm', async () => {
+    const principal = await signedIn();
+    const input = parseInput(QuoteFormInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadQuoteFormQuery(context, input),
+      { name: 'loadQuoteForm' },
+    );
+  });
+}
+
+/** The first items and kits of the customer's price list whose name or code holds the words. */
+export async function searchQuoteItems(rawInput: unknown): Promise<ActionResult<PricedSearchDto>> {
+  return toResult('searchQuoteItems', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SearchQuoteItemsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => searchQuoteItemsQuery(context, input),
+      { name: 'searchQuoteItems' },
     );
   });
 }

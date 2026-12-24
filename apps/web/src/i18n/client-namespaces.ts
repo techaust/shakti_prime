@@ -106,7 +106,9 @@ export const CLIENT_SCOPES = {
     'paperGaps',
     'qualification',
     'quotes',
+    'salesBuilder',
     'sizing',
+    'unsaved',
   ],
   '/customers': [
     'common',
@@ -150,7 +152,9 @@ export const CLIENT_SCOPES = {
     'paperGaps',
     'projects',
     'quotes',
+    'salesBuilder',
     'salesLists',
+    'unsaved',
   ],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
@@ -171,7 +175,17 @@ export const CLIENT_SCOPES = {
     'sizing',
     'subsidy',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes', 'salesLists'],
+  '/quotes': [
+    'common',
+    'files',
+    'holds',
+    'orders',
+    'paperGaps',
+    'quotes',
+    'salesBuilder',
+    'salesLists',
+    'unsaved',
+  ],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],

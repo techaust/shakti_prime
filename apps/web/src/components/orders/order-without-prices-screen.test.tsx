@@ -70,8 +70,8 @@ describe('the order page without prices', () => {
     for (const shown of [order.soNo, 'Marwar Pumps', 'Plot 7, canal road', 'Pump set, 5 HP']) {
       expect(html).toContain(shown);
     }
-    const { rate, taxable, gst, total } = en.quotes.page.lineColumns;
-    for (const hidden of ['₹', rate, taxable, gst, total, '/quotes/']) {
+    const { rate, amount, gst, total } = en.quotes.lines;
+    for (const hidden of ['₹', rate, amount, gst, total, '/quotes/']) {
       expect(html).not.toContain(hidden);
     }
     expect(html).not.toContain(en.orders.waits.heading);

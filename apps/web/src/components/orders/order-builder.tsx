@@ -1,10 +1,15 @@
 'use client';
 
-import type { DealerOrderCreditDto, SalesOrderBuilderDto } from '@shakti/contracts';
+import type {
+  DealerOrderCreditDto,
+  SalesOrderBuilderDto,
+  SalesOrderPreviewDto,
+} from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { createOrder, previewOrder, searchOrderItems } from '../../actions/orders';
 import { orderHref } from '../../screens/orders';
 import { DealerCredit, WillBeHeld } from '../sales-builder/dealer-credit';
@@ -34,6 +39,7 @@ export function OrderBuilder({
   const t = useTranslations('orders.builder');
   const router = useRouter();
   const make = useCommand(createOrder);
+  const [done, setDone] = useState(false);
   const { entityId, accountId } = builder;
   if (builder.tierName === null || builder.priceListId === null) {
     return (
@@ -53,12 +59,13 @@ export function OrderBuilder({
     );
   }
   return (
-    <SalesBuilder
+    <SalesBuilder<SalesOrderPreviewDto>
       kind="order"
       entityId={entityId}
       startsWith={[]}
       kitsOffered={false}
       page={page}
+      done={done}
       search={(q) => searchOrderItems({ entityId, accountId, q })}
       preview={(lines) => previewOrder({ entityId, accountId, lines: lines.map(itemLine) })}
       make={{
@@ -66,6 +73,7 @@ export function OrderBuilder({
         pending: make.pending,
         run: (lines) => {
           make.run({ entityId, accountId, lines: lines.map(itemLine) }, (order) => {
+            setDone(true);
             toast.success(t('made', { number: order.soNo }));
             router.push(orderHref(order.entityId, order.id));
           });

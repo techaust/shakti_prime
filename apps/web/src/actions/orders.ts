@@ -4,22 +4,28 @@ import {
   AcceptQuoteInput,
   CreateSalesOrderInput,
   DealerCreditHistoryInput,
+  DealerOrderCreditInput,
   ListDealerCreditInput,
+  ListOrderDealersInput,
   ListOrderViewInput,
   RecordDealerOutstandingInput,
   SalesOrderBuilderInput,
   SalesOrderReasonInput,
   SalesOrderRefInput,
+  SearchOrderItemsInput,
   SetDealerTermsInput,
   type ConfirmSalesOrderDto,
   type DealerCreditHistoryDto,
   type DealerCreditPageDto,
+  type DealerOrderCreditDto,
   type DealerOutstandingDto,
   type DealerTermsDto,
   type OrderWithoutPricesDto,
+  type OrderDealersDto,
   type OrderViewPageDto,
   type OrderViewPageWithoutPricesDto,
   type QuoteDto,
+  type PricedSearchDto,
   type SalesOrderBuilderDto,
   type SalesOrderDto,
   type SalesOrderPreviewDto,
@@ -36,13 +42,16 @@ import {
   getOrderWithoutPrices as getOrderWithoutPricesQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
+  listOrderDealers as listOrderDealersQuery,
   listOrderView as listOrderViewQuery,
   listOrderViewWithoutPrices as listOrderViewWithoutPricesQuery,
   listSalespeople as listSalespeopleQuery,
-  loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
+  loadSalesOrderForm as loadSalesOrderFormQuery,
   previewSalesOrder as previewSalesOrderQuery,
+  readDealerOrderCredit,
   recordDealerOutstanding as recordDealerOutstandingCommand,
   releaseCredit as releaseCreditCommand,
+  searchOrderItems as searchOrderItemsQuery,
   setDealerTerms as setDealerTermsCommand,
   type AnyCommand,
 } from '@shakti/domain';
@@ -85,19 +94,69 @@ export async function acceptQuote(
   );
 }
 
+/** Who a dealer's order may be for: the dealers the person may order for. */
+export async function listOrderDealers(rawInput: unknown): Promise<ActionResult<OrderDealersDto>> {
+  return toResult('listOrderDealers', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListOrderDealersInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listOrderDealersQuery(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderDealers' }),
+      input,
+    );
+  });
+}
+
 /** What the dealer's order form opens with (docs/03-roadmap-appendix/phase1.md §8.3). */
-export async function loadOrderBuilder(
+export async function loadOrderForm(
   rawInput: unknown,
 ): Promise<ActionResult<SalesOrderBuilderDto>> {
-  return toResult('loadOrderBuilder', async () => {
+  return toResult('loadOrderForm', async () => {
     const principal = await signedIn();
     const input = parseInput(SalesOrderBuilderInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => loadSalesOrderBuilderQuery(context, input),
-      { name: 'loadOrderBuilder' },
+      (context) => loadSalesOrderFormQuery(context, input),
+      { name: 'loadOrderForm' },
+    );
+  });
+}
+
+/** The first items of the dealer's price list whose name or code holds the words. */
+export async function searchOrderItems(rawInput: unknown): Promise<ActionResult<PricedSearchDto>> {
+  return toResult('searchOrderItems', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SearchOrderItemsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => searchOrderItemsQuery(context, input),
+      { name: 'searchOrderItems' },
+    );
+  });
+}
+
+/**
+ * The dealer's credit before a line is typed, or with a draft order counted (`orderId`), for whoever
+ * may make the dealer's order; null when there is none to show.
+ */
+export async function dealerOrderCredit(
+  rawInput: unknown,
+): Promise<ActionResult<DealerOrderCreditDto | null>> {
+  return toResult('dealerOrderCredit', async () => {
+    const principal = await signedIn();
+    const input = parseInput(DealerOrderCreditInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readDealerOrderCredit(context, input),
+      { name: 'dealerOrderCredit' },
     );
   });
 }

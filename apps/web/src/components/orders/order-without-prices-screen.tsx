@@ -131,7 +131,7 @@ function Items({
   availability: LineAvailabilityDto | undefined;
 }) {
   const caption = useTranslations('orders.page')('linesCaption');
-  const t = useTranslations('quotes.page.lineColumns');
+  const t = useTranslations('quotes.lines');
   const stock = useTranslations('holds.availability');
   const byPosition = availabilityByPosition(availability);
   const inStock = (line: OrderLineWithoutPricesDto) => (
@@ -151,7 +151,7 @@ function Items({
           key: line.id,
           title: name(line),
           fields: [
-            { id: 'position', label: t('position'), value: line.position, numeric: true },
+            { id: 'position', label: t('number'), value: line.position, numeric: true },
             { id: 'quantity', label: t('quantity'), value: plainQuantity(line.qty), numeric: true },
             ...(availability === undefined
               ? []
@@ -170,7 +170,7 @@ function Items({
           <thead className="bg-surface-2 text-text-muted text-left">
             <tr>
               <th scope="col" className="px-3 py-2 font-medium">
-                {t('position')}
+                {t('number')}
               </th>
               <th scope="col" className="px-3 py-2 font-medium">
                 {t('item')}
