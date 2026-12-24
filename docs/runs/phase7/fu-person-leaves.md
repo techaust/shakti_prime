@@ -138,6 +138,52 @@ The setting stays `tell`. The second review looks at the screens too.
 
 **A last day still to come takes a person off the staff at once** (review of `feat/vs-people-hr`, finding 2, tried): with 31-01-2027 typed on 24-12-2026 the person stands under *Left* the same minute, their check-in and their corrections are refused, and the salary sheet counts them until 31-01, so every day they work is a day absent. And nothing says that it is final. It belongs here: until the last day has passed in India the person works as before, on the list ("Leaves on 31-01-2027"), at the check-in, in leave, visits and leads; the change takes effect the day after, by the date and not by a job that must run. Until then it can be taken back or given another day, by one press. The question says all of this, and what cannot be undone afterwards.
 
+### 24-12-2026, seat 7 (lane 1024): built, needs a fresh database
+
+At `721e22779`, `main` of 24-12-2026 (`23547e136`) taken in. Everything is built and checked but the full security suite, the journeys on a freshly seeded database and the Linux pictures, which wait for the lead's empty database.
+
+**What the lead must decide**
+
+1. **The sign-in that closes by itself** stays the owner's: `tell` stands, nothing switches `close` on. The code behind `close` holds DR2, DR3 and DR6 to DR9, so it may be set by one word once the owner says so.
+2. **Whoever left does not put themselves back.** With an open sign-in HR's own person could have put their record back, taken back or put off their own last day, or linked their sign-in to another record. All four are refused (`employee_own_return`, "Ask another person in HR"). In a group with one person in HR, an Executive does it. Not in the rulings; say if it goes too far.
+3. **The days between leaving and coming back** count as days on the staff list, so attendance and the salary sheet show them without a check-in; HR's question says to check them. A second period of employment would need a table of its own: not built.
+4. **An archive screen for companies** does not exist, so nothing asks who must hold a company taken back; INCIDENTS §41 says it for whoever builds one.
+5. **Leave asked for days after a last day still to come** is not refused; HR withdraws it. It can wait.
+
+**What was built**
+
+- **Data** (`0477`, `0478`, the last numbers after `main`): `app.left_staff()` finds people by the staff lists as a whole (DR1, DR12), with the sign-in taken off a record within 30 days (DR4); `app.on_staff(last day)` is the one rule of who works in a company, asked by nine functions and four insert policies that asked `active` before, so a last day still to come changes nothing until it is over, by the date and with no job; `app.close_left_sign_ins()` leaves every Executive open (DR2, DR3) and reads each staff record again under the lock (DR6); `app.settle_left_statuses()` (DR5), `app.night_closed_sign_ins()` (DR9), `app.employee_leaving()` (DR4, DR13), `app.person_has_left()`, a yes and never the day (DR14).
+- **Commands:** `hr.employee.reinstate` and `hr.employee.leaving.cancel` (new); `hr.employee.deactivate` gives a last day not over another one; `hr.employee.update` keeps whose sign-in was taken off; *Reactivate* ends what is still open first (DR10); roles change while a sign-in is closed for either reason (DR11); `admin.user.two_factor.reset` is people only (DR15); the night's run catches by company and throws at the end (DR7).
+- **Screens**, in parts of their own in `apps/web/src/components/leaving/`, so that the new pages only place them: HR's question before *Mark as left* and *Change last day*; the band "The last day of … is …" with *Take it back*; *Put back on the list*; what stands in the person's name, on their page and in Team members, each line leading to where it is handed over; "Left, and can still sign in" and "Sign-ins closed last night" on Home and Team members, with *Suspend*, *Change roles*, *Put back* and *Reactivate*; *Send the invitation again*; the notice's own line, with the name and the day read when it is opened.
+- **Documents:** DATABASE §4.1 and `employees`, API, SECURITY §2 and §3.3, phase 5 design §6.4, INCIDENTS §41, `docs/data`.
+
+**Checks run** (this slot's database, 54332, used by many runs)
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 successful, 12 total |
+| `pnpm lint`, whole repository | exit 0 |
+| `pnpm format:check` | All matched files use Prettier code style |
+| `pnpm test` | 12 successful, 12 total; domain 4,553, web 3,683 passed and 1 skipped |
+| `pnpm copy-lint`; `pnpm db:generate`; `db:docs`, `machines:docs` | clean; no changes; no difference |
+| `pnpm build`; `js-budget` | built; every page within its budget (139 pages), no budget raised (`/home` 183.2 of 185, `/admin/users` 213.4 of 215 before the last merge) |
+| `@shakti/db`, all 123 files, before the last merge | 3,987 passed, 2 failed: a list of functions in a wrong order, since mended and passing alone (422); `fail-closed.test.ts` counts the agents' principals, which the domain suite had added to this used database |
+| `@shakti/domain`, 76 files on staff, leave, attendance, claims, teams, admin, notices and all queries, and the 17 files that hold `tests/security`, before the last merge | 1,206 passed; the one failure of the 17 (a field list) mended and passing |
+| `web`, the 8 files on the night run, actions, sign-in, phones, notices and the incentive close | 232 passed |
+| `person-leaves.spec.ts` on the used database, with axe | desktop-light, desktop-dark and phone passed (26 with the setup) |
+
+**Each rule broken once** (`person-leaves.test.ts` unless named): the rules of DR1, DR2 and DR3, DR4 (two), DR5, DR6, DR7 (`left-sign-ins.test.ts`), DR8 (two), DR9 to DR14, DR15 (`agent-refusals.test.ts`), the last day still to come in the database and in the commands, and one's own last day: 19 mutations, each caught by the test that names it. DR16 is words, read by `notices.test.ts`.
+
+**EXPLAIN (ANALYZE)**: `app.left_staff()` with 5,300 staff records, 53 ms; `listLeftSignIns()` for the four companies as an Executive, 91 ms (`tests/spike/left-sign-ins-explain.ts`); the staff list with 23,000 records, one company 0.3 ms by `employees_entity_name_idx`, all four 65 ms by a sort (as before this slice: no index orders the names of several companies).
+
+**Not run:** the full security suite after the last merge; every journey but the new one, and that one not on a freshly seeded database; the Linux pictures (`mark-as-left`, `home-left-sign-in`, `put-back` are new, and none of another journey is expected to change). The nightly closing has run in tests only. A fresh database also proves `0478` as it stands: on this one its last part was applied by hand and its record brought up to date.
+
+**Settled without a ruling:** the notice's subject is the person. On the last day itself the person still works and is named to the Executives already, as the brief says "on the day". Executives of the company of leaving are told at once; those of other companies by the five-minute scan, 09:00 to 21:00. The night never closes a sign-in that was only taken off a record; the Executives judge those, told "may have left". Only the last sign-in taken off a record is remembered. Suspended before leaving reads Left after the night's run, at either setting.
+
+**Clashes to expect:** `feat/vs-people-hr` (`person-screen.tsx`, `people-screen.tsx`, their page and tests, `actions/hr.ts`, `client-namespaces.ts`, `queries/hr/attendance.ts`, phase 5 design, INCIDENTS, the migration number `0477`): keep its layout and place `LeftQuestion`, `ReinstateQuestion`, `LeavesOn` and `StandingSection`; what asks `active` there asks `isOnStaff()` or `onStaffSql()`. `feat/vs-settings` (`components/users/*`, `/admin/users`, `user-roles`, numbers `0477` and `0478`): keep its page and place `LeftSignIns`, `ClosedLastNight` and *Send the invitation again*. `feat/vs-home` (`home/page.tsx`): one placed part, `LeavingPart`. A migration of theirs that redefines a function or policy listed in section 12 of `0478` must ask `app.on_staff()`.
+
+Skills loaded: `add-command`, `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines` (its list of rules is on a site this session does not open, so it was not read).
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
