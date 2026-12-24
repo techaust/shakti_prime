@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  ChangedMeanwhile,
   newId,
   PROJECT_ORDER_CANCELLED_REASON,
   SYSTEM_WORKERS_PRINCIPAL_ID,
@@ -76,9 +77,9 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
-/** The list of people a manager may name holds the company's first 300 by name: this comes first. */
 /** The people of a project nobody was named on, as its page shows them. */
 const NOBODY = { ownerId: null, assigneeIds: [] };
+/** The list of people a manager may name holds the company's first 300 by name: this comes first. */
 const ENGINEER_NAME = '00 projects field_engineer';
 
 /** Removes this file's projects, checklists of company 2, orders, quotes, leads and customers. */
@@ -587,46 +588,48 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
     const off = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
       name: 'projects turned off',
     });
-    const changers = [
-      [principalFor('project_manager', [E], { id: left.id }), []],
-      [principalFor('general_manager', [E], { id: moved.id }), []],
-      [principalFor('project_manager', [E], { id: off.id }), ['projects turned off']],
-    ] as const;
     let shown: { ownerId: string | null; assigneeIds: string[] } = NOBODY;
-    const answers: unknown[] = [];
-    // Each puts one of the others on the project and takes the one before off.
-    const joins = [left.id, moved.id, off.id];
-    const saved: (typeof shown)[] = [];
-    for (const [i, [who]] of changers.entries()) {
-      const next = { ownerId: null, assigneeIds: [joins[i] ?? ''] };
-      await run(who, assignProject, { ...here, ...next, shown });
+    /** Each puts themselves on the project, the one before off, and is then what `now` makes them. */
+    const putSelfOn = async (
+      roleKey: 'project_manager' | 'general_manager',
+      personId: string,
+      now: () => Promise<unknown>,
+    ) => {
+      const next = { ownerId: null, assigneeIds: [personId] };
+      const before = shown;
+      await run(principalFor(roleKey, [E], { id: personId }), assignProject, {
+        ...here,
+        ...next,
+        shown,
+      });
       shown = next;
-      saved.push(next);
-      // Whoever changed it last, and the one they added, by what they are to the company now.
-      if (who.id === left.id) {
-        await asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`);
-      } else if (who.id === moved.id) {
-        await asMigrator(
-          (m) => m`update user_entity_roles set entity_id = ${OTHER} where user_id = ${moved.id}`,
-        );
-      } else {
-        await asMigrator((m) => m`update users set status = 'offboarded' where id = ${off.id}`);
-      }
-      answers.push(await failure(manager, assignProject, { ...here, ...NOBODY, shown: NOBODY }));
-    }
-    const nameless = { by: [], self: false, things: [{ how: 'added' }] };
-    expect(answers).toMatchObject([
-      { reason: 'project_people_changed', changed: nameless },
-      { reason: 'project_people_changed', changed: nameless },
-      {
-        changed: {
-          by: ['projects turned off'],
-          things: [{ how: 'added', name: 'projects turned off' }],
-        },
-      },
+      await now();
+      return failure(manager, assignProject, { ...here, ...NOBODY, shown: before });
+    };
+    const gone = await putSelfOn('project_manager', left.id, () =>
+      asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`),
+    );
+    const elsewhere = await putSelfOn('general_manager', moved.id, () =>
+      asMigrator(
+        (m) => m`update user_entity_roles set entity_id = ${OTHER} where user_id = ${moved.id}`,
+      ),
+    );
+    const known = await putSelfOn('project_manager', off.id, () =>
+      asMigrator((m) => m`update users set status = 'offboarded' where id = ${off.id}`),
+    );
+    const reason = 'project_people_changed';
+    expect([gone, elsewhere, known]).toMatchObject([
+      { reason, changed: { by: [], self: false } },
+      { reason, changed: { by: [], self: false } },
+      { reason, changed: { by: ['projects turned off'], self: false } },
     ]);
-    expect(JSON.stringify(answers)).not.toMatch(/who left|who moved/);
-    expect(saved).toHaveLength(3);
+    // Whom they put on and took off, by the same rule.
+    const things = (answer: { changed?: unknown }) => ChangedMeanwhile.parse(answer.changed).things;
+    expect([gone, elsewhere, known].map(things)).toEqual([
+      [{ how: 'added' }],
+      [{ how: 'added' }, { how: 'removed' }],
+      [{ how: 'added', name: 'projects turned off' }, { how: 'removed' }],
+    ]);
   });
 
   it('a step is done only in order, by a manager or the engineer on the project', async () => {
