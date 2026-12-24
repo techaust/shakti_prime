@@ -1,4 +1,4 @@
-import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -84,7 +84,6 @@ const markOf = async (lead: string): Promise<string | null> =>
 const allOf = (...customers: Customer[]) =>
   customers.flatMap((c) => [...valuesOf(c), c.name.replace('Farm', 'Village')]);
 
-const CONCIERGE = AGENT_PRINCIPAL_IDS['agent:concierge'];
 const GONE = { name: '', gstin: null, anonymised: true, archived: true, reached: false };
 const byId = (...ids: string[]) => [...ids].sort();
 
@@ -970,120 +969,6 @@ describe('what goes with them, as in an erasure', () => {
     ]);
   });
 
-  it('the words of a chat on both sides and the assistants’ drafts; each message keeps its kind, day and state', async () => {
-    const group = [await customer(), await customer()] as const;
-    const [kept, joined] = group;
-    const chats = [await chatOf(kept), await chatOf(joined)];
-    const drafts: string[] = [];
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        for (const [i, c] of group.entries()) {
-          const thread = chats[i]?.thread ?? '';
-          await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked,
-                                                  status, sent_by)
-            values (${newId()}, 1, ${thread}, 'outbound', 'text', ${`Dear ${c.personName}`}, 'queued', ${exec.id})`;
-          await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
-                                                  template_params, status, sent_by)
-            values (${newId()}, 1, ${thread}, 'outbound', 'template', 'visit_update',
-                    ${tx.json([c.personName, c.name])}, 'queued', ${exec.id})`;
-          const runId = newId();
-          await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, request_id, model, tokens_in,
-                                           tokens_out, cost_paise, outcome, duration_ms)
-            values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'messaging.reply.send', ${newId()}, 'claude-sonnet-5-5',
-                    1, 1, 1, 'proposed', 1)`;
-          // One names the customer and the chat, one the chat alone, one the lead with its bill.
-          const said = { entityId: 1, threadId: thread, body: `Dear ${c.personName}` };
-          for (const input of [
-            { ...said, accountId: c.account },
-            said,
-            {
-              entityId: 1,
-              opportunityId: c.lead,
-              facts: { pumpDepthFt: 180, monthlyBillRupees: 2400, discomConsumerNo: c.phone },
-            },
-          ]) {
-            const action = newId();
-            drafts.push(action);
-            await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json,
-                                                autonomy, state, decided_input_json, decided_by, decided_at,
-                                                created_by)
-              values (${action}, 1, ${runId}, 'agent:concierge', 'messaging.reply.send', ${tx.json(input)},
-                      'needs_approval', 'approved', ${tx.json(input)}, ${exec.id}, now(), ${CONCIERGE})`;
-          }
-        }
-      }),
-    );
-    await join(kept.account, joined.account);
-    await age(kept.account, joined.account);
-    const threads = chats.map((c) => c.thread);
-    const facts = () =>
-      asMigrator(
-        (m) => m`select id, direction, kind, status, template_name, created_at, sent_by, file_id
-                   from whatsapp_messages where thread_id = any (${threads}::uuid[]) order by id`,
-      );
-    const before = await facts();
-    expect(before).toHaveLength(6);
-    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
-    expect(await facts()).toEqual(before);
-    expect(
-      await asMigrator(
-        (m) => m`select count(*)::int as said from whatsapp_messages
-                  where thread_id = any (${threads}::uuid[])
-                    and num_nonnulls(body_masked, button_payload, template_params) > 0`,
-      ),
-    ).toEqual([{ said: 0 }]);
-    const words = await asMigrator(
-      (m) => m<{ input: unknown; decided: unknown }[]>`
-        select input_json as input, decided_input_json as decided from agent_actions
-         where id = any (${drafts}::uuid[]) order by array_position(${drafts}::uuid[], id)`,
-    );
-    const left = group.flatMap((c, i) => [
-      { entityId: 1, threadId: threads[i], accountId: c.account },
-      { entityId: 1, threadId: threads[i] },
-      { entityId: 1, opportunityId: c.lead, facts: { pumpDepthFt: 180 } },
-    ]);
-    expect(words).toEqual(left.map((input) => ({ input, decided: input })));
-    expect(await placesOf(allOf(kept, joined))).toEqual([]);
-  });
-
-  it('and outside a clean-up neither a message nor a draft gives up its words', async () => {
-    const c = await customer();
-    const { thread } = await chatOf(c);
-    const [runId, action] = [newId(), newId()];
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked,
-                                                status, sent_by)
-          values (${newId()}, 1, ${thread}, 'outbound', 'text', 'Dear customer', 'queued', ${exec.id})`;
-        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, request_id, model, tokens_in,
-                                         tokens_out, cost_paise, outcome, duration_ms)
-          values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'messaging.reply.send', ${newId()}, 'claude-sonnet-5-5', 1, 1, 1,
-                  'proposed', 1)`;
-        await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json,
-                                            autonomy, state, created_by)
-          values (${action}, 1, ${runId}, 'agent:concierge', 'messaging.reply.send',
-                  ${tx.json({ entityId: 1, threadId: thread, accountId: c.account, body: 'Dear customer' })},
-                  'shadow', 'shadowed', ${CONCIERGE})`;
-      }),
-    );
-    await expect(
-      asMigrator((m) => m`select app.remove_chat_words(array[${thread}]::uuid[])`),
-    ).rejects.toThrow('a message keeps what it was written with');
-    await expect(
-      asMigrator((m) => m`select app.remove_agent_words('{}', array[${c.account}]::uuid[], '{}')`),
-    ).rejects.toThrow('agent_actions changes only its decision, once');
-    // And within one, only the words may go.
-    await expect(
-      asMigrator((m) =>
-        m.begin(async (tx) => {
-          await tx`insert into app.lead_anonymise_scope (tx, subject_id)
-                   select pg_current_xact_id(), ${c.account}`;
-          await tx`update agent_actions set input_json = '{}'::jsonb where id = ${action}`;
-        }),
-      ),
-    ).rejects.toThrow('agent_actions changes only its decision, once');
-  });
-
   it('the same papers and files an erasure of the person takes, no more and no less', async () => {
     const left = async (c: Customer, files: string[]) => [
       await fileRows(...files),
@@ -1476,8 +1361,7 @@ describe('who may reach it', () => {
          where n.nspname = 'app'
            and p.proname in ('retention_customers', 'retention_papers', 'retention_takes_chat_files',
                              'lead_kept_reason', 'lead_idle', 'customer_idle', 'lead_is_stale',
-                             'retention_kept_lapse_merge', 'retention_contact', 'agent_words_gone',
-                             'remove_agent_words', 'remove_chat_words')
+                             'retention_kept_lapse_merge', 'retention_contact')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver', 'anon', 'authenticated')
            and has_function_privilege(r.oid, p.oid, 'EXECUTE')`,

@@ -83,8 +83,6 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
         eq(a.actionType, REPLY),
         eq(a.state, 'proposed'),
         sql`${a.inputJson} ->> 'threadId' = ${input.threadId}`,
-        // A draft whose words went with an old customer's details is no draft any more.
-        sql`${a.inputJson} ->> 'body' is not null`,
         inboxScope(ctx),
         decidable(ctx),
       ),

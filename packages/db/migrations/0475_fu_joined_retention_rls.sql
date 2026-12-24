@@ -7,8 +7,7 @@
 -- Restated from their latest text: app.lead_kept_reason(), app.lead_idle(), app.lead_is_stale(),
 -- app.retention_kept_lapse_merge() and app.refuse_anonymised_customer() (the clean-up's first
 -- migration), app.customer_idle() (the WhatsApp fix), app.anonymise_stale_leads() (the Co-pilot's
--- notes), app.erased_files_gone() (the erased files' sweep), app.agent_actions_append_only() (the
--- agents' autonomy) and app.whatsapp_messages_guard() (the WhatsApp fix round).
+-- notes) and app.erased_files_gone() (the erased files' sweep).
 
 -- The four that ask of a list of customers plan once (plan_cache_mode = force_generic_plan): with a
 -- list the planner would plan the whole question again for each lead, which costs ten times the
@@ -504,170 +503,7 @@ update public.files f
 select pg_catalog.set_config('app.permissions', '', true);
 --> statement-breakpoint
 
--- 13. What an assistant's action says without its words about the customer: the note, a task's
---     title, a drafted reply, and the consumer number and bill it proposed to write down. What kind
---     of action it was, whom it named by id, when it was and what became of it stay. The guard of
---     agent_actions lets a removal of customers take exactly that from an action that names one of
---     them, one of their leads or one of their chats.
-create or replace function app.agent_words_gone(p_input jsonb) returns jsonb
-  language sql immutable set search_path = '' as $$
-  select (p_input - array['note', 'title', 'body'])
-         #- '{facts,discomConsumerNo}' #- '{facts,monthlyBillRupees}'
-$$;
---> statement-breakpoint
-revoke execute on function app.agent_words_gone(jsonb) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
---> statement-breakpoint
-create or replace function app.agent_actions_append_only() returns trigger
-  language plpgsql security definer set search_path = '' as $$
-begin
-  if tg_op = 'DELETE' then
-    raise exception 'agent_actions is append-only' using errcode = '42501';
-  end if;
-  if ((new.input_json = app.agent_words_gone(old.input_json)
-       and new.decided_input_json is not distinct from app.agent_words_gone(old.decided_input_json))
-      or (new.input_json = old.input_json - array['note', 'title']
-          and new.decided_input_json
-              is not distinct from (old.decided_input_json - array['note', 'title'])))
-     and (pg_catalog.to_jsonb(new) - 'input_json' - 'decided_input_json')
-         = (pg_catalog.to_jsonb(old) - 'input_json' - 'decided_input_json')
-     and (app.in_lead_anonymise_scope(old.input_json ->> 'opportunityId')
-          or app.in_lead_anonymise_scope(old.input_json ->> 'accountId')
-          or app.in_lead_anonymise_scope(old.input_json ->> 'threadId')) then
-    return new;
-  end if;
-  if old.state = 'executed' and old.reversed_at is null and new.reversed_at is not null
-     and (pg_catalog.to_jsonb(new) - 'reversed_at' - 'reversed_by')
-         = (pg_catalog.to_jsonb(old) - 'reversed_at' - 'reversed_by') then
-    return new;
-  end if;
-  if old.state <> 'proposed'
-     or new.id <> old.id or new.entity_id <> old.entity_id or new.run_id <> old.run_id
-     or new.agent <> old.agent or new.action_type <> old.action_type
-     or new.input_json <> old.input_json or new.autonomy <> old.autonomy
-     or new.created_at <> old.created_at or new.created_by <> old.created_by
-     or new.result_id is distinct from old.result_id
-     or new.refusal_reason is distinct from old.refusal_reason
-     or new.reversed_at is distinct from old.reversed_at
-     or new.reversed_by is distinct from old.reversed_by then
-    raise exception 'agent_actions changes only its decision, once' using errcode = '42501';
-  end if;
-  return new;
-end
-$$;
---> statement-breakpoint
--- Takes those words from every action that names one of the leads, the customers or the chats. The
--- caller has named them in app.lead_anonymise_scope.
-create or replace function app.remove_agent_words(p_leads uuid[], p_customers uuid[], p_threads uuid[])
-  returns void
-  language plpgsql volatile set search_path = ''
-  set plan_cache_mode = force_generic_plan as $$
-begin
-  update public.agent_actions x
-     set input_json = app.agent_words_gone(x.input_json),
-         decided_input_json = app.agent_words_gone(x.decided_input_json)
-   where x.id = any (array(
-           select a.id from public.agent_actions a
-            where a.input_json ->> 'opportunityId'
-                  = any (array(select i::text from pg_catalog.unnest(p_leads) i))
-           union
-           select a.id from public.agent_actions a
-            where a.input_json ->> 'accountId'
-                  = any (array(select i::text from pg_catalog.unnest(p_customers) i))
-           union
-           select a.id from public.agent_actions a
-            where a.input_json ->> 'threadId'
-                  = any (array(select i::text from pg_catalog.unnest(p_threads) i))))
-     and (x.input_json <> app.agent_words_gone(x.input_json)
-          or x.decided_input_json <> app.agent_words_gone(x.decided_input_json));
-end
-$$;
---> statement-breakpoint
-revoke execute on function app.remove_agent_words(uuid[], uuid[], uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
---> statement-breakpoint
-
--- 14. The words of a chat, on both sides: what the person wrote and the button they pressed, and the
---     text and the template's values of what we sent them. Each message's kind, day, direction,
---     template and state stay. The guard of whatsapp_messages lets a removal of customers take
---     exactly those, from the chats it named.
-create or replace function app.whatsapp_messages_guard() returns trigger
-  language plpgsql security definer set search_path = '' as $$
-declare
-  v_wa_id text;
-  v_stopped_at timestamptz;
-begin
-  if tg_op = 'DELETE' then
-    raise exception 'whatsapp_messages is append-only' using errcode = 'insufficient_privilege';
-  end if;
-  if tg_op = 'INSERT' then
-    if new.direction = 'outbound' then
-      if new.status <> 'queued' or new.provider_message_id is not null
-         or new.send_attempted_at is not null then
-        raise exception 'an outbound message starts queued' using errcode = 'check_violation';
-      end if;
-      select t.wa_id, t.opted_out_at into v_wa_id, v_stopped_at
-        from public.whatsapp_threads t where t.id = new.thread_id;
-      if v_wa_id is null then
-        raise exception 'the chat has no number to send to' using errcode = 'check_violation';
-      end if;
-      if new.kind <> 'system' and app.whatsapp_number_opted_out('+' || v_wa_id, v_stopped_at) then
-        raise exception 'the customer has opted out of WhatsApp' using errcode = 'check_violation';
-      end if;
-    end if;
-    return new;
-  end if;
-  if new.body_masked is null and new.button_payload is null and new.template_params is null
-     and pg_catalog.num_nonnulls(old.body_masked, old.button_payload, old.template_params) > 0
-     and app.in_lead_anonymise_scope(old.thread_id::text)
-     and (new.id, new.entity_id, new.thread_id, new.direction, new.kind, new.created_at,
-          new.template_name, new.sent_by, new.drafted_by_agent_action_id,
-          new.file_id, new.provider_message_id, new.send_attempted_at, new.status)
-         is not distinct from
-         (old.id, old.entity_id, old.thread_id, old.direction, old.kind, old.created_at,
-          old.template_name, old.sent_by, old.drafted_by_agent_action_id,
-          old.file_id, old.provider_message_id, old.send_attempted_at, old.status) then
-    return new;
-  end if;
-  if (new.id, new.entity_id, new.thread_id, new.direction, new.kind, new.created_at)
-       is distinct from (old.id, old.entity_id, old.thread_id, old.direction, old.kind, old.created_at)
-     or (new.template_name, new.template_params, new.body_masked, new.button_payload, new.sent_by,
-         new.drafted_by_agent_action_id)
-       is distinct from (old.template_name, old.template_params, old.body_masked, old.button_payload,
-                         old.sent_by, old.drafted_by_agent_action_id)
-     or (old.file_id is not null and new.file_id is distinct from old.file_id)
-     or (old.provider_message_id is not null
-         and new.provider_message_id is distinct from old.provider_message_id)
-     or (old.send_attempted_at is not null
-         and new.send_attempted_at is distinct from old.send_attempted_at) then
-    raise exception 'a message keeps what it was written with' using errcode = 'check_violation';
-  end if;
-  if new.status is distinct from old.status
-     and not app.whatsapp_status_moves(old.status, new.status) then
-    raise exception 'a message status only moves forward' using errcode = 'check_violation';
-  end if;
-  return new;
-end
-$$;
---> statement-breakpoint
--- Takes the words of the chats, and answers from how many messages. The caller has named the chats
--- in app.lead_anonymise_scope.
-create or replace function app.remove_chat_words(p_threads uuid[]) returns integer
-  language plpgsql volatile set search_path = '' as $$
-declare
-  v_n integer;
-begin
-  update public.whatsapp_messages x
-     set body_masked = null, button_payload = null, template_params = null
-   where x.thread_id = any (p_threads)
-     and pg_catalog.num_nonnulls(x.body_masked, x.button_payload, x.template_params) > 0;
-  get diagnostics v_n = row_count;
-  return v_n;
-end
-$$;
---> statement-breakpoint
-revoke execute on function app.remove_chat_words(uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
---> statement-breakpoint
-
--- 15. Anonymises the customers of the named leads of one company of the request, one customer at a
+-- 13. Anonymises the customers of the named leads of one company of the request, one customer at a
 --     time with every customer joined into it and all their leads in every company, and marks kept,
 --     with the reason, the named leads in p_kept that are (so the window passes them by). For each:
 --     the customers are held in id order, then their leads, their people and their chats, skipping
@@ -679,12 +515,12 @@ revoke execute on function app.remove_chat_words(uuid[]) from public, app_user, 
 --       numbers; their sites' address, village, PIN, map point and technical notes;
 --     - the leads' campaign fields, their tasks' titles, the electricity consumer number and the
 --       bill, what was typed into their sizings; the notes on the timeline and in the Agent Inbox;
---       the assistants' notes, drafts and proposed bill, and what the Co-pilot wrote;
+--       the assistants' notes and what the Co-pilot wrote;
 --     - the papers with the last digits of the identity numbers on them, the uploads never filed,
---       the number and the words of the WhatsApp chats, the person's and ours (a message keeps its
---       kind, day and state), and, as app.retention_takes_chat_files() says, the files the person
---       sent there. A file's name goes at once, its bytes and the last digits the checks kept at the
---       hourly sweep (`bytes_pending`), 100 files of a company each hour;
+--       the number and the person's own words of the WhatsApp chats and, as
+--       app.retention_takes_chat_files() says, the files the person sent there. A file's name goes at
+--       once, its bytes and the last digits the checks kept at the hourly sweep (`bytes_pending`),
+--       100 files of a company each hour;
 --     - what the import rows that made them said, and every text and number in the audit rows about
 --       them (owner, 13-10-2026).
 --     Kept, as facts without the person: the leads (state, stage, pipeline, score), the customer's
@@ -868,8 +704,13 @@ begin
       -- exception).
       delete from public.copilot_notes x where x.opportunity_id = any (v_all_leads);
 
-      -- What the assistants wrote about the leads, the customers and their chats (step 13).
-      perform app.remove_agent_words(v_all_leads, v_ids, v_threads);
+      -- The agent's note and a follow-up's title on its proposals about the leads.
+      update public.agent_actions x
+         set input_json = x.input_json - array['note', 'title'],
+             decided_input_json = x.decided_input_json - array['note', 'title']
+       where x.input_json ->> 'opportunityId' = any (array(select l::text from pg_catalog.unnest(v_all_leads) l))
+         and (x.input_json ?| array['note', 'title']
+              or coalesce(x.decided_input_json ?| array['note', 'title'], false));
 
       -- The notes of Agent Inbox items about the leads or the customers.
       update public.inbox_items x
@@ -899,14 +740,17 @@ begin
          set provider_call_sid = null
        where x.opportunity_id = any (v_all_leads) and x.provider_call_sid is not null;
 
-      -- The customers' WhatsApp chats lose the number and wait for no one, and the words go on both
-      -- sides (step 14): what the person wrote, and what we wrote to them. What stays names nobody:
-      -- that there was a message, of what kind, when, which template and what became of it, with the
-      -- provider's own id of it. A message from the number later opens a new chat.
+      -- The customers' WhatsApp chats lose the number and wait for no one, and the customers' own
+      -- words and button replies are cleared (the guard's one exception). What we wrote to them, the
+      -- values we put in a template and a reply an assistant drafted stay, and may name the person:
+      -- the clean-up does not reach them here. A message from the number later opens a new chat.
       update public.whatsapp_threads x
          set wa_id = null, needs_reply = false, updated_by = v_actor
        where x.id = any (v_threads) and (x.wa_id is not null or x.needs_reply);
-      perform app.remove_chat_words(v_threads);
+      update public.whatsapp_messages x
+         set body_masked = null, button_payload = null
+       where x.thread_id = any (v_threads) and x.direction = 'inbound'
+         and (x.body_masked is not null or x.button_payload is not null);
 
       update public.contacts x
          set name = '', email = null,
