@@ -159,7 +159,7 @@ Part 1 has its own run file, [vs-leads.md](vs-leads.md); "point 1" to "point 8",
 
 ### 24-12-2026, seat 13 (lanes 814 and 865), cloud VM: early check
 
-Opus 5.6 at high. The checks ran on `cf9017388`; `a0ef0caee` after it changes one test file, and the whole lint, the domain's typecheck and that test ran again on it. No screen is built: they wait for the lead's reading and vs-shell. The skill `add-command` was loaded.
+Opus 5.6 at high. The checks ran on `cf9017388`. The commits after it to `2c0d92894` change four test files of the domain, no code: on them the domain's typecheck, those four files and the lint ran again. No screen is built: they wait for the lead's reading and vs-shell. The skill `add-command` was loaded.
 
 **What this branch holds.** `main` to #475; `feat/vs-leads` at `cc3d353da`, which brought in vs-shell; `fix/fu-customers-across` at its report, `d10835879`. Both have moved on and were not taken in again. Read this slice's own work as `git diff cc3d353da HEAD` less `d10835879`'s; no migration, no package, no agent's file. Of the tip of `fix/fu-customers-across` I took the report commit and nothing after it, since the commits after it hold four other slices with migrations 0455 to 0458, which clash with vs-leads's 0455.
 
@@ -202,16 +202,17 @@ So one form must keep, for the counter: the source, the consent with its version
 | Check | Result |
 |---|---|
 | `pnpm exec turbo run typecheck --force --concurrency=1` | exit 0 |
-| `pnpm lint` | exit 0 on `a0ef0caee` (a first run found two errors of mine, both mended) |
+| `pnpm lint` | **exit 1** on `2c0d92894`, for one line that is vs-leads's to answer (below). The lint stops at its first failing part, so I ran each part by itself: the web app's source, the other apps, the domain's source, the domain's suites, `tools` and the rest exit 0; the other packages exit 1 for that line alone |
 | `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs`, `machines:docs` (no change) | exit 0 each |
 | Unit tests | contracts 384, db 240, domain 4,457, copy-lint 20: exit 0. **web: exit 1**, 2,968 passed, 1 skipped, 1 failed, vs-leads's (below) |
 | `pnpm build` | exit 0 |
 | `pnpm --filter web js-budget` | **exit 1**, four pages of vs-leads (below); every page of this slice is inside its budget |
 | `check-doc-links.py` | exit 1, one path of `fu-label-files.md`, which is not this slice's |
-| Full security suite on 54335 | on `cf9017388`, **exit 1**: db 3,898 passed; domain 3,494 passed, 1 failed; web 879 passed, 3 skipped. The one failure, `search-phone-plan.test.ts`, failed alone too and is mended (below): it then passes alone, three times on 54335 and once on 54332, exit 0 each. The whole suite was not run a second time |
+| Full security suite on 54335 | on `cf9017388`, **exit 1**: db 3,898 passed; domain 3,494 passed, 1 failed; web 879 passed, 3 skipped. The one failure, `search-phone-plan.test.ts`, failed alone too and is mended (below): it now passes alone, three times on 54335 and once on 54332, exit 0 each. The whole suite was not run a second time |
 
 **Red on this branch and not this slice's, for whoever merges vs-leads**
 - `e2e/support/ci-journeys.test.ts`: the load scenario calls `loadLeadPage`, and `ci.yml`'s paths lack `actions/leads-page.ts`. vs-leads asks about this itself in a later commit; `ci.yml` is a checks file, so I left it.
+- `pnpm lint`: `packages/ui/src/controls.test.tsx:74` has a plain link to `/leads/new`, and the rule `no-html-link-for-pages` takes it for a page since vs-leads added `/leads/[entityId]/[opportunityId]`. The file is as on `main`, the kit is not this slice's, and vs-leads's tip still has it.
 - `js-budget` at `cc3d353da`'s screens: `/converting` 214.3 kB of 202, `/calling` 211.9 of 199, `/messages` 200.1 of 195, and the lead's page has no line. vs-leads has worked on this since.
 - `e2e/team-lead-across.spec.ts` and `calling.spec.ts` still speak of the Calling screen as it was before vs-leads. No journey was run.
 
