@@ -3228,13 +3228,6 @@
       "when": 1798052249595,
       "tag": "0460_vs_projects_reads",
       "breakpoints": true
-    },
-    {
-      "idx": 461,
-      "version": "7",
-      "when": 1798090440694,
-      "tag": "0461_vs_projects_site_photos",
-      "breakpoints": true
     }
   ]
 }

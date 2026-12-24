@@ -130,6 +130,16 @@ begin
           and d.requirement_key = r.requirement_key
           and d.kind = any (r.accepted_kinds)
           and (d.project_id is null or d.project_id = a.id))
+       -- The site photos taken with the project's survey count, as app.documents_missing() has it.
+       and not (r.requirement_key = 'site_photos'
+                and exists (select 1 from public.survey_photos sp
+                              join public.files f on f.id = sp.file_id
+                             where sp.project_id = a.id
+                               and sp.entity_id = a.entity_id
+                               and sp.requirement_code = 'site_photos'
+                               and sp.removed_at is null
+                               and f.status not in ('pending', 'rejected')
+                               and f.deleted_at is null))
      group by a.id, a.step;
 end
 $$;
