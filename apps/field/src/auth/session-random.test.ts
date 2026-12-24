@@ -5,7 +5,7 @@ import { playPhone } from '../test/phone-days';
  * that fails here fails again the same way, and its order of events is in the failure.
  *
  * CI plays a short, fixed range. After a change to `session.ts` play a long one by hand, a range
- * at a time (about a minute for 40,000):
+ * at a time (two to three minutes for 40,000):
  *
  *   SESSION_SEEDS=2001-40000 pnpm --filter @shakti/field exec jest --ci src/auth/session-random
  */
@@ -17,15 +17,21 @@ const SHORT = '1-2000';
  * to what the session keeps and when, moves the seeds: they are then found again, defect by defect.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
-  [190, 'a code due heard after a lock opened the code screen with no PIN'],
-  [111432, 'an access token that ran out on its way to the phone signed it out'],
-  [10675, 'an access token that ran out on its way to the office signed the phone out'],
-  [15937, 'coming back as the sign-in ended showed the unlock screen'],
-  [348, 'a refresh begun as the phone signed out left its new token there'],
-  [3712, 'an app closed as it signed out kept the PIN and the person at its next start'],
-  [4225, 'too many wrong PINs signed the phone out and the office never heard'],
-  [1386, 'a newer token owed was forgotten with the office’s answer to the older one'],
-  [8928, 'an app opening as its person signed out opened for the next one with no PIN'],
+  [18, 'a code due heard after a lock opened the code screen with no PIN'],
+  [20600, 'an access token that ran out on its way to the phone signed it out'],
+  [32994, 'an access token that ran out on its way to the office signed the phone out'],
+  [24351, 'coming back as the sign-in ended showed the unlock screen'],
+  [45723, 'a refresh begun as the phone signed out left its new token there'],
+  [144, 'an app closed as it signed out kept the PIN and the person at its next start'],
+  [54083, 'too many wrong PINs signed the phone out and the office never heard'],
+  [27676, 'a newer token owed was forgotten with the office’s answer to the older one'],
+  [26718, 'an app opening as its person signed out opened for the next one with no PIN'],
+  [383, 'a phone closed as it emptied itself showed its unlock screen at its next start'],
+  [79, 'a phone said it was empty with something still on it'],
+  [256, 'someone signed in on a phone that was not empty yet'],
+  [9818, 'a late word that the sign-in had ended signed out the person who came next'],
+  [19915, 'a PIN typed as the office signed a locked phone out left its count of tries there'],
+  [6592, 'what was on its way to the store as the phone emptied itself was kept'],
 ];
 
 /** The range to play, first and last seed. */

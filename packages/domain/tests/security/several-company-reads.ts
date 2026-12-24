@@ -432,6 +432,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
+      'apps/web/src/workers/files/sweep-unnamed.ts': [
+        'sweepPrintedKeys.resumed printedKeysResume',
+        'sweepPrintedKeys.unnamed printedKeysUnnamed',
+        'unusedFiles.due unusedFilesDue',
+      ],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',
