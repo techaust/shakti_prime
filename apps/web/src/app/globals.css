@@ -80,6 +80,83 @@ html:has([data-shell]) {
   }
 }
 
+/* The header of a page (`page.tsx`). A form's stays in sight over the boxes that pass under it. */
+@layer components {
+  [data-form-head] {
+    @apply form-head:bg-surface form-head:border-border form-head:sticky form-head:top-topbar form-head:z-20 form-head:-mx-2 form-head:border-b form-head:px-2 form-head:py-3;
+  }
+
+  /* What a page does: beside the title, and on a phone in a bar above the shell's own. */
+  [data-action-bar] {
+    @apply foot-bar:bg-surface foot-bar:border-border foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-2;
+  }
+
+  /* A form's says how many changes are not saved, what Save does and why it did not go through. */
+  [data-action-bar='form'] {
+    @apply foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1;
+  }
+
+  [data-action-bar='form'] > p {
+    @apply min-w-0 md:max-w-72 md:text-right;
+  }
+
+  [data-action-bar='form'] > div {
+    @apply flex items-center gap-2 max-md:items-stretch;
+  }
+
+  /* A button may be one that this person does not get and draws nothing: More then stands beside the
+     title, never alone in the bar. */
+  [data-action-bar]:not(:has([data-action]:not(:empty))) {
+    @apply foot-bar:static foot-bar:border-0 foot-bar:p-0;
+  }
+
+  [data-action] {
+    @apply flex min-w-0 empty:hidden max-md:flex-auto;
+  }
+}
+
+@layer utilities {
+  [data-action] > * {
+    @apply max-md:h-auto max-md:min-h-control-phone max-md:min-w-0 max-md:flex-1 max-md:px-2 max-md:py-1 max-md:text-center max-md:whitespace-normal;
+  }
+
+  /* The names of the two columns of the notification settings stay in sight (`NotificationSettings`),
+     under the header of the form where that one does, and a box the keyboard is in stays clear of them. */
+  [data-notice-kinds] thead {
+    @apply bg-surface top-topbar text-text-muted text-body-dense sticky z-10;
+
+    @variant form-head {
+      top: calc(var(--topbar-height) + var(--page-header-room, 0px));
+    }
+  }
+
+  /* A quarter of the screen each at most, so that with large text on a small phone the names of the
+     notices break and nothing moves sideways. */
+  [data-notice-kinds] thead th {
+    @apply py-2 text-left font-medium;
+  }
+
+  [data-notice-kinds] thead th + th {
+    @apply w-[min(5rem,25vw)] text-center;
+  }
+
+  [data-notice-kinds] tbody th[scope='row'] {
+    @apply py-1.5 pr-3 text-left font-normal wrap-anywhere;
+  }
+
+  [data-notice-kinds] tbody th[scope='rowgroup'] {
+    @apply text-h3 pt-4 pb-1.5 text-left;
+  }
+
+  [data-notice-kinds] td {
+    @apply p-0;
+  }
+
+  [data-notice-kinds] input {
+    @apply scroll-mt-14;
+  }
+}
+
 /* The ways of the top bar at its right: on a small phone they get narrower before one leaves it. */
 @layer utilities {
   [data-bar-icons] :is(a, button) {

@@ -66,7 +66,10 @@ export function Page(props: PageProps) {
   return <PageLayout {...props} />;
 }
 
-/** The page's header and its body, for `Page` and `FormPage` alone. */
+/**
+ * The page's header and its body, for `Page` and `FormPage` alone. How the bar of its buttons and a
+ * form's header look is in `globals.css`, so that no page carries it as a script.
+ */
 export function PageLayout({
   title,
   description,
@@ -103,12 +106,9 @@ export function PageLayout({
     >
       <div
         ref={form?.headerRef}
-        className={cn(
-          'flex flex-col gap-1',
-          // In sight on a long form, over the boxes that pass under it.
-          form &&
-            'form-head:bg-surface form-head:border-border form-head:sticky form-head:top-topbar form-head:z-20 form-head:-mx-2 form-head:border-b form-head:px-2 form-head:py-3',
-        )}
+        // In sight on a long form, over the boxes that pass under it.
+        data-form-head={form ? '' : undefined}
+        className="flex flex-col gap-1"
       >
         <HeaderBack back={back} />
         <div
@@ -139,31 +139,17 @@ export function PageLayout({
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
           ) : null}
           {hasBar ? (
-            <div
-              ref={form?.barRef}
-              data-action-bar
-              className={cn(
-                'foot-bar:bg-surface foot-bar:border-border flex min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
-                form && 'foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1',
-                // A button may be one that this person does not get and draws nothing: More then
-                // stands beside the title, never alone in the bar.
-                'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
-              )}
-            >
+            <div ref={form?.barRef} data-action-bar={form ? 'form' : ''}>
               {form ? (
                 <>
                   <span role="status" className="md:hidden">
                     {form.count}
                   </span>
                   {drawn(form.note) ? (
-                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-72 md:text-right">
-                      {form.note}
-                    </p>
+                    <p className="text-text-muted text-body-dense">{form.note}</p>
                   ) : null}
-                  <div className="min-w-0 empty:hidden md:max-w-72 md:text-right">
-                    {form.failure}
-                  </div>
-                  <div className="flex items-center gap-2 max-md:items-stretch">{buttons}</div>
+                  {form.failure}
+                  <div>{buttons}</div>
                 </>
               ) : (
                 buttons
@@ -180,14 +166,7 @@ export function PageLayout({
   );
 }
 
-/** One button's place: as wide as its words, and on a phone sharing the whole bar. */
+/** One button's place: as wide as its words, and on a phone sharing the whole bar (`globals.css`). */
 function ActionPlace({ children }: { children: ReactNode }) {
-  return (
-    <div
-      data-action
-      className="flex min-w-0 empty:hidden max-md:flex-auto max-md:[&>*]:h-auto max-md:[&>*]:min-h-control-phone max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 max-md:[&>*]:py-1 max-md:[&>*]:text-center max-md:[&>*]:whitespace-normal"
-    >
-      {children}
-    </div>
-  );
+  return <div data-action>{children}</div>;
 }

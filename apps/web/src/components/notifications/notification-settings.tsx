@@ -126,27 +126,22 @@ export function NotificationSettingsForm({
     >
       {guard.question}
       <form id={FORM} onSubmit={submit} className="flex flex-col gap-8" noValidate>
-        {/* The two columns take a quarter of the screen at most, so that with large text on a small
-            phone the names break and nothing moves sideways. What each column is stays in sight. */}
-        <table className="w-full table-fixed">
+        {/* How it looks is in `globals.css`, which costs this page no script. */}
+        <table data-notice-kinds className="w-full table-fixed">
           <caption className="sr-only">{t('kindsCaption')}</caption>
-          <thead className="text-text-muted text-body-dense bg-surface top-topbar form-head:top-[calc(var(--topbar-height)+var(--page-header-room,0px))] sticky z-10">
+          <thead>
             <tr>
-              <th scope="col" className="py-2 text-left font-medium">
+              <th scope="col">
                 <span className="sr-only">{t('kind')}</span>
               </th>
-              <th scope="col" className="w-[min(5rem,25vw)] py-2 text-center font-medium">
-                {t('inApp')}
-              </th>
-              <th scope="col" className="w-[min(5rem,25vw)] py-2 text-center font-medium">
-                {t('pushColumn')}
-              </th>
+              <th scope="col">{t('inApp')}</th>
+              <th scope="col">{t('pushColumn')}</th>
             </tr>
           </thead>
           {byGroup(types).map(({ group, rows }) => (
             <tbody key={group}>
               <tr>
-                <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
+                <th scope="rowgroup" colSpan={3}>
                   {t(`groups.${group}`)}
                 </th>
               </tr>
@@ -154,9 +149,7 @@ export function NotificationSettingsForm({
                 const kind = kinds(row.type);
                 return (
                   <tr key={row.type} className="border-border border-t">
-                    <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-anywhere">
-                      {kind}
-                    </th>
+                    <th scope="row">{kind}</th>
                     <TickCell
                       label={t('inAppLabel', { kind })}
                       checked={row.inApp}
@@ -230,9 +223,8 @@ function TickCell({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <td className="p-0">
-      {/* Clear of the names of the columns, which stay in sight over it. */}
-      <label className="[&_input]:scroll-mt-14 min-h-control max-md:min-h-control-phone flex cursor-pointer items-center justify-center">
+    <td>
+      <label className="min-h-control max-md:min-h-control-phone flex cursor-pointer items-center justify-center">
         <Checkbox
           aria-label={label}
           checked={checked}
