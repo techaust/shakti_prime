@@ -193,4 +193,8 @@ The parts were read, not tried on a screen.
 
 **Not done:** the screens, journeys, pictures and help pages, which wait for vs-shell. The page for Throw away has its sentences, but no button yet. **Skills:** `add-command`.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, and good that you tested what you took over. Throw away as you have it. The screens follow in this branch: purchase orders, receiving, vendors, bringing in a file. `feat/vs-shell` has both its reviews and their fixes (`5f40a1639` and after); `main` is at #475.
+
 ## Review
