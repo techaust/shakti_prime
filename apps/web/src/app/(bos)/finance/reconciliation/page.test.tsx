@@ -245,7 +245,9 @@ describe('finding the order of one record', () => {
 
   it('shows the record and the orders that owe about its sum', async () => {
     const page = await find();
-    expect(page).toContain('Receipt RCT-0412 of 22-12-2026: ₹36,000.00, Asha Verma Bassi.');
+    expect(page).toContain(
+      'Receipt RCT-0412 of <span class="whitespace-nowrap">22-12-2026</span>: ₹36,000.00, Asha Verma Bassi.',
+    );
     expect(page).toContain('Orders that owe about this much');
     expect(page).toContain('First payment');
     expect(page).toContain('Exactly this sum is due');
