@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ItemDetailDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -11,26 +12,26 @@ import en from '../../../messages/en.json';
 
 const ID = '01990000-0000-7000-8000-00000000d001';
 interface Server {
-  item: Record<string, unknown>;
+  item: ItemDetailDto;
   archiveItem: Mock;
   archiveVendor: Mock;
 }
 const server = vi.hoisted((): Server => ({
-  item: {},
+  item: {} as ItemDetailDto,
   archiveItem: vi.fn(),
   archiveVendor: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../actions/catalogue', () => ({
-  getItem: () => Promise.resolve({ ok: true, data: server.item }),
   archiveItem: server.archiveItem,
+  archiveKit: vi.fn(),
 }));
 vi.mock('../../actions/procurement', () => ({
   archiveVendor: server.archiveVendor,
   withdrawVendorQuote: vi.fn(),
 }));
 
-const { ItemSheet } = await import('../catalogue/item-sheet');
+const { ItemUndone } = await import('../catalogue/record-more');
 const { ArchiveQuestion } = await import('../procurement/vendor-questions');
 
 let root: Root;
@@ -49,6 +50,9 @@ beforeEach(() => {
     isActive: false,
     isStocked: true,
     specs: {},
+    isDcr: null,
+    almmRef: null,
+    updatedAt: '2026-12-24T05:30:00.000Z',
     warrantyMonths: null,
     supplierWarrantyMonths: null,
     barcode: null,
@@ -82,15 +86,7 @@ async function show(sheet: ReactNode): Promise<void> {
     await Promise.resolve();
   });
 }
-const item = (canWrite: boolean) => (
-  <ItemSheet
-    itemId={ID}
-    canWrite={canWrite}
-    returnFocusTo={() => []}
-    onClose={vi.fn()}
-    onChanged={vi.fn()}
-  />
-);
+const item = (canWrite: boolean) => <ItemUndone item={server.item} mayKeepOut={canWrite} />;
 const kept = vi.fn();
 const vendor = (undone: boolean) => (
   <ArchiveQuestion
@@ -112,10 +108,15 @@ async function press(name: string): Promise<void> {
 }
 
 describe('a record an undone import took off its list', () => {
-  it('is kept out of sale from the item sheet', async () => {
+  it('is kept out of sale from the item page', async () => {
     await show(item(true));
     expect(document.body.textContent).toContain(en.catalogue.item.undoneNote);
     await press('Keep out of sale');
+    // The question draws once its own code is there.
+    await vi.waitFor(async () => {
+      await act(() => Promise.resolve());
+      expect(document.body.textContent).toContain(en.catalogue.keepOut.intro);
+    }, 4_000);
     expect(document.body.textContent).toContain('Keep Cable out of sale?');
     await press('Keep out of sale');
     expect(server.archiveItem).toHaveBeenCalledOnce();

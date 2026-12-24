@@ -7324,7 +7324,8 @@
       "title": "Keep {name} out of sale?",
       "intro": "After this no file puts the item back on sale. Quotes already made keep it.",
       "submit": "Keep out of sale",
-      "done": "{name} stays out of sale."
+      "done": "{name} stays out of sale.",
+      "keep": "Not now"
     }
   },
   "taxSettings": {

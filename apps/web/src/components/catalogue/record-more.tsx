@@ -1,12 +1,13 @@
 'use client';
 
 import type { ItemDetailDto } from '@shakti/contracts';
-import { toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { archiveItem, archiveKit } from '../../actions/catalogue';
 import { useCommand } from '../screens/use-command';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
@@ -65,13 +66,60 @@ export function ItemMore({ item }: { item: ItemDetailDto }) {
         words="archiveItem"
         name={item.name}
         open={open === 'stop'}
-        label={label}
+        returnFocusTo={moreButton(label)}
         stop={stop}
         onOpenChange={(asking) => {
           setOpen(asking ? 'stop' : undefined);
         }}
         run={(done) => {
           stop.run({ itemId: item.id }, done);
+        }}
+      />
+    </>
+  );
+}
+
+/**
+ * An item an undone import took out of sale comes back with the next file that names it: its page
+ * says so, and whoever keeps the catalogue may keep it out.
+ */
+export function ItemUndone({ item, mayKeepOut }: { item: ItemDetailDto; mayKeepOut: boolean }) {
+  const t = useTranslations('catalogue');
+  const [asking, setAsking] = useState(false);
+  const [kept, setKept] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const stop = useCommand(archiveItem, item.id);
+  if (!mayKeepOut || !item.takenOutByUndo || kept) return null;
+  return (
+    <>
+      <NoticeBand
+        tone="plain"
+        title={t('item.undoneNote')}
+        action={
+          <Button
+            ref={button}
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            {t('keepOut.submit')}
+          </Button>
+        }
+      />
+      <StopSelling
+        words="keepOut"
+        name={item.name}
+        open={asking}
+        returnFocusTo={() => [button.current]}
+        stop={stop}
+        onOpenChange={setAsking}
+        run={(done) => {
+          stop.run({ itemId: item.id }, () => {
+            done();
+            setKept(true);
+          });
         }}
       />
     </>
@@ -103,7 +151,7 @@ export function KitMore({ kit }: { kit: { id: string; name: string } }) {
         words="archiveKit"
         name={kit.name}
         open={asking}
-        label={label}
+        returnFocusTo={moreButton(label)}
         stop={stop}
         onOpenChange={setAsking}
         run={(done) => {
@@ -119,16 +167,15 @@ function StopSelling({
   words,
   name,
   open,
-  label,
+  returnFocusTo,
   stop: { pending, failure },
   onOpenChange,
   run,
 }: {
-  words: 'archiveItem' | 'archiveKit';
+  words: 'archiveItem' | 'archiveKit' | 'keepOut';
   name: string;
   open: boolean;
-  /** The More button's name, which takes the focus back. */
-  label: string;
+  returnFocusTo: NonNullable<ComponentProps<typeof Question>['returnFocusTo']>;
   stop: Pick<ReturnType<typeof useCommand>, 'pending' | 'failure'>;
   onOpenChange: (open: boolean) => void;
   run: (done: () => void) => void;
@@ -149,7 +196,7 @@ function StopSelling({
       pending={pending}
       error={refusal}
       failed={shell('moreFailed')}
-      returnFocusTo={moreButton(label)}
+      returnFocusTo={returnFocusTo}
       onConfirm={() => {
         run(() => {
           onOpenChange(false);
