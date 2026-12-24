@@ -74,7 +74,7 @@ export const TargetRow = memo(function TargetRow({
               document.getElementById(boxId(row.id, firstShut.metric))?.focus();
             });
           }}
-          className="-ml-3 justify-self-start @4xl:hidden"
+          className="mr-auto -ml-3 @4xl:hidden"
         >
           <AddIcon aria-hidden />
           {t('add')}
@@ -121,7 +121,7 @@ function TargetBox({
         onChange={(event) => {
           onType(row.id, metric, event.target.value);
         }}
-        className={`px-2.5 text-right tabular-nums @max-4xl:order-1 ${
+        className={`px-2.5 text-right tabular-nums @max-4xl:[order:1] ${
           changed ? 'border-accent bg-accent-soft font-semibold' : ''
         }`}
       />
@@ -130,7 +130,7 @@ function TargetBox({
           {target === null ? <p className="text-text-muted pt-1.5">{t('noTarget')}</p> : bar}
         </div>
         {changed && target !== null ? (
-          <p className="text-text-muted @max-4xl:order-2 @max-4xl:col-span-full">
+          <p className="text-text-muted @max-4xl:[order:2] @max-4xl:col-span-full">
             {t('was', { value: boxText(target) })}
           </p>
         ) : null}
@@ -138,7 +138,7 @@ function TargetBox({
       {refused === undefined ? null : (
         <p
           id={`${id}-error`}
-          className="text-danger text-body-dense col-span-full @max-4xl:order-3"
+          className="text-danger text-body-dense col-span-full @max-4xl:[order:3]"
         >
           {refused === 'wrong' ? t('wrong') : errorWords(refused)}
         </p>
