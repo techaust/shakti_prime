@@ -1,6 +1,6 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 15:15 UTC
+updated: 24-12-2026 15:17 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 824
@@ -26,11 +26,3 @@ run_file: docs/runs/phase7/fu-joined-retention.md
 wait_for: report: fu-joined-retention fixes
 done_when: review: fu-joined-retention check
 note: R1 to R6 by the ways you found them, the search of every column again, then what the fixes brought with them. The finest kind of review: it found what nobody had asked.
-
-lane: 971
-role: review
-branch: feat/vs-settings-people
-run_file: docs/runs/phase7/vs-settings-people.md
-wait_for: none
-done_when: review: vs-settings-people check
-note: Beside the visits, short. The first reviewer has two pieces under way, so read the review of 24-12-2026 first: its fourteen findings by the ways it found them, above all 1, 2, 3 and 9 with two people at once, then what the fixes brought with them, and scores of your own. The branch has not taken in the menu as it is on main nor feat/vs-kit-rows: say what they change.
