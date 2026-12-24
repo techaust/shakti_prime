@@ -26,6 +26,7 @@ import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { openHelp } from '../help/open-help';
 import { isTheme, THEMES } from '../../screens/theme-values';
+import { useSayError } from '../../i18n/use-error-words';
 import { useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 
 const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
@@ -50,14 +51,14 @@ export function ProfileItems({
   const t = useTranslations('shell');
   const themes = useTranslations('theme');
   const home = useTranslations('auth.home');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   // The items start afresh at each opening, and a choice made since the page loaded is on the screen.
   const { theme: onScreen } = useTheme();
   const { chosen, choose } = useThemeChoice(
     onScreen !== undefined && isTheme(onScreen) ? onScreen : theme,
     (key, reference) => {
-      toast.error(errors(key), {
+      toast.error(sayError(key, reference), {
         ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
       });
     },

@@ -457,7 +457,12 @@ export async function runConcierge(
         threadId: input.threadId,
         decide: async (model) => {
           decided.add(kind);
-          return (await verdictsOf(model))[kind];
+          const decision = (await verdictsOf(model))[kind];
+          // The reply names the last message read before it was written: a customer who writes
+          // meanwhile has written again since (`answeredMessagesSql()`).
+          return kind === 'reply' && decision !== null && 'input' in decision
+            ? { ...decision, input: { ...decision.input, readMessageId: read.readMessageId } }
+            : decision;
         },
         ceilings: conciergeCeilings(input.entityId),
       },
