@@ -1,6 +1,6 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 16:53 UTC
+updated: 24-12-2026 17:00 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 949
@@ -42,3 +42,11 @@ run_file: docs/runs/phase7/fu-files-certain.md
 wait_for: report: fu-files-certain done
 done_when: review: fu-files-certain done
 note: Can a paper still lie in the store with no row, or a row stand ready with no paper? Two runs beside each other in every order, a store that fails, answers late or lies, a sweep that reads half its rows. Above all: can the listing ever delete a paper somebody still needs?
+
+lane: 1016
+role: fix
+branch: feat/vs-insight
+run_file: docs/runs/phase7/vs-insight.md
+wait_for: none
+done_when: report: vs-insight fixes
+note: Start now, beside your review. The figures are right to the last one; twelve points of the screens are left, F1 first. The review and the lead's word stand at the end of the run file.
