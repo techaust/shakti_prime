@@ -122,6 +122,7 @@ const callOn = (key: string, kind: string, dueAt: Date) =>
                from opportunities o where o.id = ${leadId[key] ?? ''}`,
   );
 
+// The quote of a lead's order is only its id: nothing read here opens it.
 async function orderOf(
   key: string,
   over: { state: string; lead?: string; changedAt: Date; heldAt?: Date },
@@ -130,15 +131,18 @@ async function orderOf(
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      await tx`insert into sales_orders (id, entity_id, so_no, fy, opportunity_id, account_id,
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
                  account_type, tier_id, place_of_supply_state, supply_kind, state, state_changed_at,
-                 credit_held_at, credit_hold_reason, credit_hold_json,
+                 credit_held_at, credit_hold_reason, credit_hold_json, confirmed_at, confirmed_by,
                  subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${order[key] ?? ''}, 1, ${`CV/${order[key] ?? ''}`}, ${FY}, ${over.lead ?? null},
+        values (${order[key] ?? ''}, 1, ${`CV/${order[key] ?? ''}`}, ${FY},
+                ${over.lead === undefined ? null : newId()}, ${over.lead ?? null},
                 ${account[key] ?? ''}, ${over.lead === undefined ? 'dealer' : 'farm'},
                 ${tierId('dealer')}, '08', 'intra', ${over.state}, ${over.changedAt},
                 ${over.heldAt ?? null}, ${over.heldAt === undefined ? null : 'credit_limit_missing'},
-                ${over.heldAt === undefined ? null : tx.json({})}, 0, 0, 0, 0, 0, 0, 0, ${caller.id})`;
+                ${over.heldAt === undefined ? null : tx.json({})},
+                ${over.state === 'draft' ? null : over.changedAt},
+                ${over.state === 'draft' ? null : caller.id}, 0, 0, 0, 0, 0, 0, 0, ${caller.id})`;
     }),
   );
 }
@@ -300,7 +304,21 @@ describe('the views’ counts', () => {
         customerViewsOf(principalFor(key as RoleKey, [1])).join(' '),
       ]),
     );
-    expect(views).toMatchInlineSnapshot();
+    expect(views).toMatchInlineSnapshot(`
+      {
+        "accounts": "with_work dealers all",
+        "executive": "with_work dealers all may_be_same",
+        "field_engineer": "with_work dealers all",
+        "general_manager": "with_work dealers all may_be_same",
+        "hr_admin": "dealers all",
+        "inventory_manager": "dealers all",
+        "project_manager": "with_work dealers all",
+        "sales_team_lead": "with_work dealers all may_be_same",
+        "store_manager": "with_work dealers all",
+        "tele_caller_cc": "with_work dealers all",
+        "tele_caller_lc": "with_work dealers all",
+      }
+    `);
   });
 });
 
@@ -423,12 +441,13 @@ describe('a customer’s page by view', () => {
     const input = { accountId: account.called, entityId: 1 };
     const agent = principalFor('agent:copilot', [1], { id: AGENT_PRINCIPAL_IDS['agent:copilot'] });
     const gm2 = await createTestPrincipal('general_manager', [2]);
-    for (const part of [
+    const everyPart: ((ctx: RequestContext, input: unknown) => Promise<unknown>)[] = [
       loadCustomerHeader,
       loadCustomerOpen,
       loadCustomerSales,
       loadCustomerPeople,
-    ]) {
+    ];
+    for (const part of everyPart) {
       for (const who of [colleague, gm2]) {
         await expect(asPrincipal(who, (ctx) => part(ctx, input))).rejects.toMatchObject({
           code: 'not_found',
