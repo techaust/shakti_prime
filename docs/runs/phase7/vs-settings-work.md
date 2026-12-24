@@ -5,7 +5,7 @@
 | Branch | `feat/vs-settings-work` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026 |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026; the fixes of both reviews on seat 14 (lane 929), Opus 5.6 at high, 24-12-2026 |
 | State | done: the screens, their journeys and all checks |
 | Next step | the first review; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
 
@@ -383,6 +383,63 @@ Then `report: vs-settings-work fixes` with your scores and the list of pictures;
 ### 24-12-2026, the lead: the second review, into the same round
 
 Good that two saves at once hold everywhere it was tried. All six join the round: **1.** the two settings left send what they were opened on (`crm.source.set`, `crm.referral_partner.set`). **2.** A standard step typed again takes its own key back, with its papers and checklist. **3.** The last day a commission rule names counts: a person types and reads the last day, as the GST rates do (`feat/vs-settings`, H1), with an order confirmed on that day in the test. **4.** A website's last lead is written by its route too. **5 and 6.** The sentences.
+
+### 24-12-2026, seat 14 (lane 929), Opus 5.6 at high: the fixes of both reviews (cloud worktree)
+
+All fourteen findings of the first review and the six asked for of the second are mended. No migration, no new command, no limit moved. Skill loaded: `add-command` (read as a file).
+
+#### One rule for every setting saved as a whole
+A form or a move sends what it was opened on. The command holds the setting (`lockSetting()`, an advisory lock on the company and the line or step), compares, and refuses a difference with `conflict`; nothing is written and what was typed stays. The refusal carries who and what (`ChangedMeanwhile`, `packages/domain/src/command/changed-meanwhile.ts`), and the page says it: "{name} changed these steps after you opened them on this page. Changed: … Added: … Removed: … The order is different." `fix/fu-read-then-done` had only its brief, so there was no helper to match.
+
+| Command | Sends | Reason of the refusal |
+|---|---|---|
+| `crm.disposition.set`, `crm.score_rule.set` | the ids of the rows, in order | `dispositions_changed_meanwhile`, `score_rules_changed_meanwhile` |
+| `projects.template.publish`, `projects.checklist.publish` | the version, 0 for none | `project_template_changed`, `checklist_changed` |
+| `documents.requirement.set` | `change`: the rule, without its place. `move`: the step's order, without a rule. `add` goes last by itself | `document_requirement_changed`, `document_requirements_changed` |
+| `crm.source.set`, `crm.referral_partner.set` | the settings, the code | `lead_source_changed`, `referral_partner_changed` |
+| `crm.pipeline.save` | as before | now says who and what too |
+
+- **Who may be named:** a person with a role in a company of the request, read under row security; one turned off keeps theirs. Anybody else, the platform, an agent and the seed are "Someone else", and the person's own other page is "You".
+- **The audit trail is opened to nobody.** Where a row keeps only its last writer (a paper, a pipeline, a source, a code) the name is read from the trail as the caller. Without `audit.read`, or from another company, no name comes back.
+- What was changed and changed back is no difference, and the save goes in.
+- **Callers:** the server actions and forms, the journeys' seed and the tests. No route of `/api/v1`, import, worker or agent tool calls the seven.
+
+#### The findings
+| # | What it is now | Test (each seen to fail without the fix) |
+|---|---|---|
+| 1 | a move writes places alone, in one transaction | `settings-opened.test.ts`: a move from a page read before another's change leaves the new rule. The old command, run once with the same steps, put Must have back |
+| 2 | the row of Qualified and the question before Save say how many open leads leave the callers' queue or come into it, and that new leads no longer come; a stage moved past Qualified counts the same; help too | `caller-queue.test.ts` (6), a journey |
+| 3 | after a lost answer the list is read again, the key reads "Made on …, never copied" with Turn off, and the next press has a form key of its own | `settings-work.test.tsx`, a journey that drops the answer |
+| 4 | a key not copied holds the page, with a question of its own; Save keeps the page until *I have copied it* | the same two |
+| 5 | the sentence in the form and the help; Calling and Converting read the list again when a result is refused, and close the detail asked for it | `workspaces.test.tsx`, 4 |
+| 6, 7 | "call result" everywhere, the right page named; a new row takes a free code | `settings-opened.test.ts` |
+| 8 | the question says that the customer cannot sign without Handover | a journey |
+| 9 | one sentence each: hours for leads given from now on, minutes at once, the score at once | |
+| 10 | "Open leads of {company}", and a sentence that covers the tabs | a journey |
+| 11 | Site survey and Material dispatched on Papers too, and wherever a paper's step is named | the journeys |
+| 12 | one column by the room for the words | a journey measures it |
+| 13 | the scope is held before it is read | 25 tries of 25: one saved, one told. Without the lock both were saved |
+| 14 | the table above | `settings-opened.test.ts`, 32 tests; `crm-pipeline-save.test.ts` |
+| second 1 | the two settings left | 5 tests |
+| second 2 | a step typed again by a name it had, or a standard one's, has its key, papers and checklist back | `project-steps.test.ts` |
+| second 3 | the last day counts, see below | `orders.test.ts`, `crm-scoring-referrals.test.ts` |
+| second 4 | the lead and its website's last lead are one transaction; one refused, sent twice or joined to an open lead writes none | `apps/web/tests/lead-ingest.test.ts` |
+| second 5, 6 | a website needs no matched questions; its leads go to its line "unless the enquiry names another one" | `lead-sources.test.ts` |
+
+Every guard was taken out once and its test seen to fail: 28 breaks. Two were not caught at first (the locks on steps and papers) and got a stronger test.
+
+#### The last day of a commission rule (money)
+- A person types and reads the **last day**; the table keeps the day after, as before, turned at one place (`tax/last-day.ts`, the same file as on `feat/vs-settings`). `app.order_commission_rule()` is not changed.
+- **Rules already stored earn what they earned.** A rule typed "Until 30-11" always stopped at the end of 29-11, and now shows 29-11 as its last day. If 30-11 was meant, a person must add a rule for that day.
+- **No two rules share a day:** the table's own constraint refuses it, so a rule may start the day after another's last day at the soonest. A rule that goes on ends on the day before the next one starts.
+- **A day ends at midnight in India,** by the time the order was confirmed: 23:59:59 on the last day counts, 00:00 on the next does not. Both are in the test.
+
+#### Decided here
+- A second enquiry that joins an open lead leaves the website's last lead alone, as the lead's words say "repeated".
+- After a reload a key nobody copied reads "Made on …, not used yet": that nobody has it is known only on the page where the answer was lost. Keeping it would need a new column.
+- The details a caller typed for a result that is gone (a time to call back) are not kept: the result they belonged to is not there.
+- `crm.source.set` compares the Page's key only when a new one is sent.
+- The step's names of finding 11 are also in the customer's papers and in the inbox.
 
 ## Review
 
