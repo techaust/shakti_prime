@@ -9,7 +9,7 @@ What each person and referral partner earned in a month that has ended, what is 
 - Open a name to see how it was worked out against the target, and which orders still wait for a customer's payment.
 - HR and the Executive confirm a month. That releases the incentives that wait for it, such as those for calls and leads qualified.
 - Cancel a partner's commission on an order a credit note settled, under More on their page, with a reason.
-- Download the month as a file, if you may download reports; each download is kept in the activity log.
+- Download the month as a file, if you may download reports; each download is kept in the activity log. On a phone it is under More while the month waits to be confirmed.
 - See your own results under My work, on the Incentives page there.
 
 ## Good to know
