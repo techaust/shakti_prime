@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { callerQueueHref } from '../../screens/calling';
 import { formatCount } from '../../screens/format';
 import { BADGE_WRAPS } from './badge-wraps';
-import { NearTime } from './parts-beside';
+import { NearTime } from './time-beside';
 
 /** Late first calls and calls that are due, in one badge, and since when the oldest waits. */
 function Behind({ row }: { row: TeamQueueDto }) {

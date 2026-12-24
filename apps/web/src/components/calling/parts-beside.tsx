@@ -33,9 +33,3 @@ export const LeadSearch = dynamic(
   whenHere(() => import('./lead-search').then((m) => m.LeadSearch)),
   { loading: () => <Skeleton className="h-20 w-full" /> },
 );
-
-/** A moment in the teams' tables: without this its formats would weigh on the page of one lead too. */
-export const NearTime = dynamic(
-  whenHere(() => import('./near-time').then((m) => m.NearTime)),
-  { loading: () => null },
-);

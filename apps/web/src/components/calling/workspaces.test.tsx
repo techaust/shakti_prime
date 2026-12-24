@@ -755,6 +755,8 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
       act(async () => {
         await vi.advanceTimersByTimeAsync(ms);
       });
+    // Past the moment after the page opens at which it reads again what it missed.
+    await pass(1_000);
     const already = calls('dialReadiness').length;
     await last('dialReadiness').lose();
     await pass(READY_RETRY_MS - 1_000);

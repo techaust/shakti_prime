@@ -22,7 +22,7 @@ const ID = '01990000-0000-7000-8000-00000000c001';
 const NOW = '2030-03-05T10:00:00.000Z';
 
 // The times come beside the page's own code, which a rendered string does not wait for.
-vi.mock('../calling/parts-beside', () => import('../calling/near-time'));
+vi.mock('../calling/time-beside', () => import('../calling/near-time'));
 
 describe('ConvertersTable, the team as its lead opens Converting', () => {
   const person = (over: Partial<ConverterDto> = {}): ConverterDto => ({

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { converterHref } from '../../screens/converting';
 import { formatCount } from '../../screens/format';
 import { BADGE_WRAPS } from '../calling/badge-wraps';
-import { NearTime } from '../calling/parts-beside';
+import { NearTime } from '../calling/time-beside';
 
 /** What waits for the converter, in one badge, and since when their oldest call back is due. */
 function Behind({ person }: { person: ConverterDto }) {
