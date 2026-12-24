@@ -60,6 +60,12 @@ beforeAll(async () => {
   await removeEntityMatrixFixture();
   await entityMatrixFixture();
   person = (await createTestPrincipal('field_engineer', [1])).id;
+  // What an earlier suite left that no record names goes first, so the counts are of this one's.
+  await sweepUnnamed({
+    store: memoryFileStore(`unnamed-${newId()}`),
+    requestId: newId(),
+    logger: silent,
+  });
 });
 beforeEach(async () => {
   store = memoryFileStore(`unnamed-${newId()}`);
