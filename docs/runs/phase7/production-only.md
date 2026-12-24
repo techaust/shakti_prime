@@ -550,7 +550,17 @@ The order and the refusals are right, and so is building them before anything ca
 
 Another seat now tries to get past the refusals, while you build the next stage. **The part that empties comes last of that stage,** after the review's findings are in, and its rehearsal runs on local databases only. `report: production-only part one`.
 
-### 24-12-2026, seat 12 (lane 991): part one, in work
+### 24-12-2026, seat 12 (lane 991): part one
+
+Opus 5.6 at high, in the cloud, 24-12-2026 UTC. Built on the early check, with the lead's four answers and seat 18's review in. No hosted service was touched, and nothing was emptied but this lane's own databases on 127.0.0.1:54331 and 54336.
+
+#### For the lead first
+1. **The way back that DATABASE §10 gives for a database in use does not work.** `pg_restore --clean --if-exists --single-transaction` stops at a partitioned table's inherited key (`cannot drop inherited constraint "whatsapp_messages_default_pkey"`), and nothing is put back. Tried with PostgreSQL 17's own tools on the whole schema. The cutover's way back (`cutover.md` §2.2) rests on it. The clean start has its own (below); **for a database the group works in, a way is still to be decided.** A warning stands in DATABASE §10.
+2. **H1, another way than the note's.** The writes that PostgreSQL counts are not used. Every row of every table is compared with the copy by a sum over its text, before the question and again with the tables held. That sees each added, changed or removed row; the counters arrive seconds late and would refuse a good run. **Confirm.**
+3. **Asked again when the numbers change** (lane 962) is now a refusal: a database that changed is no longer what the copy holds, so a new copy is needed first.
+4. `infra/aws/backups.yaml` has a second rule: what the owner puts under `clean-start/` is kept 30 days; the rule of one day now names `backups/`. The owner sees that file.
+5. **The checks files,** each in a commit of its own, for `checks-ok`: `migrate.yml` with the action, `load-test.yml`, `release.yml`, the pull request template.
+6. `CLAUDE.md`, line 137, and the skill `migrate-hosted` go together (L7): the skill stands until the lead changes that line.
 
 #### The mark of go-live, for G7's list
 The owner, in the SQL editor of the database, as the last step before the group's first real record:
@@ -560,6 +570,89 @@ comment on schema public is 'shakti live: the group works here';
 ```
 
 It is read back with `select obj_description('public'::regnamespace);`, which must answer those words. From then on the clean start, the demo data and the load test refuse, whatever other mark is there. Any other words stop them too, so a slip of the pen does no harm; an empty comment does not stop them.
+
+#### What was built
+- **The look** (`look.ts`): every refusal of steps 1 to 8 at once, in transactions that cannot write; it takes none of the run's locks, and tries the rights in a transaction that is taken back. A snapshot of the whole database before and after is the same, line by line, on the bench and on the migrated schema.
+- **Section 2.** One hosted name: any other refuses to start, and nothing production needs is optional. `migrate.yml` with production alone. The demo data, the stock audit's rehearsal and the load seed ask the database itself for the mark (`made-up-data.ts`). The load test goes to the one site with a file that names the project, is at most 12 hours old, and whose first session the site must know. `release.yml` asks for the copy made just before (L3). `one-environment.test.ts` keeps the dropped names out. The owner's scripts read back what the first release needs (the field app's keys, `SENTRY_ORG`, `SENTRY_PROJECT`).
+- **The maintenance answer** (`site-shut.ts`, `closed-answer.ts`, `app/closed`). The owner's plain variable `BOS_SITE_SHUT`: anything but nothing or `no` shuts the site. The proxy gives the closed answer before any route runs, so a late delivery writes nothing. No script, name or number is in it. The health address answers in the exact form the tool reads, with the commit.
+- **The command** (`command.ts`, `tools/secrets/clean-start.ps1`): one word, `look`, `empty` or `back`; no switch, no answer given for the person.
+- **What empties** (`work.ts`). One transaction holds every table, compares the copy, bars the logins, takes every row out and leaves the note. Then the objects are dropped a few at a time, the migrations and the seed run, the first day is checked, the files are asked for, and a last transaction checks again, leaves the day behind and lets the logins in.
+- **The way back** (`back.ts`): `back` makes room, only where a clean start was and not one record is; then a plain `pg_restore`, then five kinds of statement.
+- **The owner's steps** are [DEPLOY §6](../../runbooks/deploy.md#6-the-clean-start-once-before-the-groups-first-real-record), each with what reads it back.
+
+#### How it knows everything the app has made
+What a migration's own text creates by name is the app's (`madeByMigrations`), with the migrator's table, partitions, and a column's own sequence. It is held to a migrated database by a test: nothing there is unknown, and without the list everything is. To be checked by hand on a first day:
+
+| Schema | What stands in it |
+|---|---|
+| `public` | 208 tables, 1 view |
+| `app` | 5 tables, 1 view, 710 functions, 2 types of several parts |
+| `audit_partitions`, `crm_partitions`, `messaging_partitions` | 5 tables each |
+| `drizzle` | 1 table, 1 sequence |
+| `audit_archive` | nothing |
+| pg_cron | 9 jobs |
+
+**Neither counted, dropped nor barred:** Supabase's schemas and logins (two lists in `known.ts`), and the extensions `pg_trgm`, `btree_gist` and `vector` in `public`. Anything else refuses, by name. Rows on a first day stand in 15 tables (`FIRST_DAY_TABLES`); a row in any other is somebody's work.
+
+#### The rehearsal
+- **Committed** (`clean-start-rehearsal.test.ts`), on databases of its own, made by every migration, with a stand-in for the scheduler alone: a full one is emptied and compared with a fresh one, line by line, in structure, rights, rules, functions, seed rows, comments, sequences, extensions, default privileges, publications, jobs and logins. Two fresh ones are compared first, so the comparison's own noise is known.
+- **Cut by SIGKILL at nine points,** between every two steps, inside the dropping and inside the real migrator: the logins stay barred, the note stands, and the next run ends it.
+- **By hand on 54331,** in the database `postgres` with the real scheduler, full of the journeys' seed, the demo set and the load seed (8,231 records, 165 tables): 8,611 lines against 8,611 of a fresh 54336. Four differ, as they must: the two comments, two random ids, the scheduler's own counter. The same seeds went in again after it.
+- **A real copy,** made by `pg_dump` 17.6, was read, and the way back went from its first line to its last: every row to the microsecond. CI has no PostgreSQL 17 tools: there these two tests say `NOT PROVED HERE` and are skipped, not passed.
+- **M6:** the one transaction takes about 2,100 locks, of 6,400 planned for; dropping all at once took 11,313. The look says which setting to raise, and to what.
+
+#### Seat 18's findings
+| | Mended by | Test |
+|---|---|---|
+| H1 | every row compared, twice | 12 cases of `written-since-copy`; the real copy |
+| H2 | the day left in the go-live mark's place; words on any schema of the app count | the mark set again by hand on 500 new customers refuses |
+| H3 | on a second run the note's hash decides | a failed migration; the real migrator cut inside |
+| M1 | the marks read last; `live-too-early` | set inside the emptying, and after the seed |
+| M2 | migrations both ways, and the commit the site runs | one more, one fewer, another commit, a changed folder |
+| M3 | `address-tunnel`, percent-coded too | four forms |
+| M4, M8 | first day before the files; the store names itself | order of the questions; a local run never names the bucket |
+| M5 | 30 days, the way back, the warnings | rehearsed with the real tools |
+| M6 | cleared in one step, dropped in many | locks measured against the number it says |
+| M7 | one reader for all three | `?host=` in each |
+| L1 to L7, L9 to L11 | as proposed | each has one |
+| L8 | not mended: see below | — |
+
+#### The refusals
+48 now. The 39 of the early check that still stand keep their tests; `still-changing` went. The new and changed ones, taken out once more:
+
+| Refusal | Tests that fail without it |
+|---|---|
+| `live` | 8 |
+| `live-too-early`, `other-migrations`, `files-unreadable`, `copy-incomplete` | 2 each |
+| `other-commit` | 3 |
+| `files-left`, `locks-few`, `not-emptied`, `copy-missing` | 1 each |
+| `written-since-copy` | 12 |
+
+`stopped` is asked for by its own unit test. The run that takes the address refusals and the ten repeated checks out again was still going when this was written; its result follows with the suite's.
+
+#### Tests removed, with what covers the rule now
+| Removed | Now |
+|---|---|
+| `sentry-scrub.test.ts`: the share of errors from dev and staging, four cases | every error is sent, from every environment |
+| `deps.test.ts`: the log mailer, no Sentry and no field keys on dev and staging | those names refuse, and get no softer rule |
+| `registry.test.ts`: the fixture register on dev and staging | a hosted runtime has none, whatever its name |
+| `release-workflows.test.ts`: preview's job, the site typed for a load test | production's job alone; the address is in the file |
+| `target.test.mjs`: any other hosted site | every other address refuses |
+| `clean-start-refusals.test.ts`: asked again, given up the third time | the copy's comparison |
+| `release-workflows.test.ts`: "no word backup" | kept for `migrate.yml` and the action; in `release.yml` no backup login or secret |
+
+#### What it cannot promise
+- What the early check says of a person, and of a mark built from pieces.
+- **L8.** Unknown things are found by name: a second function of a known name, a column or a rule made by hand is dropped with the rest, and the copy holds it. A table somebody made in Supabase's own schemas is neither seen nor removed.
+- **The clock of the hour** on a large database: the copy travels to the owner's computer, and every row is read twice. Time it after the load test.
+
+#### Only the pre-launch database can show
+The six readings of the early check, and besides: that Amplify hands a changed plain variable to a deployment started again; that its adapter runs the proxy before the API routes; that QStash can be paused and emptied; that `copy-object` keeps a copy locked for 30 days; that the Redis store is emptied by `FLUSHDB`. The PowerShell scripts were read and tested as text: no Windows machine is here.
+
+#### The checks
+The seat session's full suite is still to come on the final commit. So far: typecheck of `@shakti/db` and `web`; ESLint on every folder touched; unit tests `@shakti/db` 299, `web` 3,469; the clean start's own suites 145 passed, 2 skipped (5 more with the real tools); the restore drill's tests; the load test's 48; copy-lint; the page budgets of 139 pages. On the built server with the switch on, 213 addresses by five methods: none ran, and the database was the same before and after; the one delivery that writes when open wrote nothing. That build answered programs with the page for people; it is mended with a test, and a last build has still to show it. The one bad document link came with `main`.
+
+**Not run:** the journeys.
 
 ### 24-12-2026, the lead: the review that tried to get past it
 
