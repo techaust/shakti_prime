@@ -5,6 +5,7 @@ import {
   ErasePrivacyRequestInput,
   FindPrivacySubjectsInput,
   GetPrivacyContactInput,
+  GetIncidentPhoneInput,
   GetPrivacyIncidentInput,
   GetPrivacyRequestInput,
   ListPrivacyIncidentsInput,
@@ -19,6 +20,7 @@ import {
   type PrivacyContactDto,
   type PrivacyErasedDto,
   type PrivacyExportRequestedDto,
+  type IncidentPhoneDto,
   type PrivacyIncidentChangedDto,
   type PrivacyIncidentDto,
   type PrivacyIncidentPageDto,
@@ -36,6 +38,7 @@ import {
   exportPrivacyRequest as exportCommand,
   findPrivacySubjects as findSubjectsQuery,
   getPrivacyContact as getContactQuery,
+  getIncidentPhone as getIncidentPhoneQuery,
   getPrivacyIncident as getIncidentQuery,
   getPrivacyRequest as getRequestQuery,
   listPrivacyIncidents as listIncidentsQuery,
@@ -298,6 +301,21 @@ export async function listPrivacyIncidents(
       { entityIds: [input.entityId], requestId },
       (context) => listIncidentsQuery(context, input),
       { name: 'listPrivacyIncidents' },
+    );
+  });
+}
+
+/** What the office knows of a lost phone, for the incident about to be recorded for it. */
+export async function getIncidentPhone(rawInput: unknown): Promise<ActionResult<IncidentPhoneDto>> {
+  return toResult('getIncidentPhone', async () => {
+    const principal = await signedIn();
+    const input = parseInput(GetIncidentPhoneInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => getIncidentPhoneQuery(context, input),
+      { name: 'getIncidentPhone' },
     );
   });
 }

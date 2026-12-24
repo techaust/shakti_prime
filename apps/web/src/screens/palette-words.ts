@@ -55,6 +55,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'finance-expenses': 'expense, claim, reimbursement, approve expense, petty cash, travel claim',
   'inventory-warranty': 'warranty, claim, guarantee, repair, replacement, faulty pump, complaint',
   'hr-people': 'hr, employee, staff, staff list, manager, worker',
+  'hr-phones':
+    'lost phone, stolen phone, sign out a phone, empty a phone, mobile, shakti field, field app',
   'hr-leave': 'hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation',
   'hr-attendance': 'hr, check in, check out, my days, late, punch, present, absent',
   'hr-attendance-team': 'hr, who is present, absent, late, staff attendance, check in, punch',

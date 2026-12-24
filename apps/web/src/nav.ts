@@ -465,6 +465,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // people they manage; every holder of hr.leave.approve holds it at team scope or wider.
     requires: [{ key: 'hr.leave.approve', scope: 'team' }],
   },
+  // fu-phone-empty: the phones of the people of one's companies, for a lost one: listPhonePeople and
+  // listMobileDevices, the same grant as signing a phone out.
+  {
+    id: 'hr-phones',
+    href: '/hr/phones',
+    label: 'hrPhones',
+    icon: PeopleIcon,
+    requires: [{ key: 'field.device.revoke', scope: 'entity' }],
+  },
   {
     id: 'hr-leave',
     href: '/hr/leave',

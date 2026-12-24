@@ -116,6 +116,8 @@ export const MobileDeviceDto = z
           })
           .strict()
           .nullable(),
+        /** The caller may enter the loss in the register of privacy incidents (`privacy.write`). */
+        mayRecord: z.boolean(),
       })
       .strict()
       .nullable(),

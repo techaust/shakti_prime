@@ -1,4 +1,5 @@
 import {
+  hasGrant,
   ListMobileDevicesInput,
   MobileDeviceListDto,
   MobileDeviceRevokeReasonSchema,
@@ -20,6 +21,7 @@ export async function listMobileDevices(
 ): Promise<MobileDeviceListDto> {
   const input = parseQueryInput(ListMobileDevicesInput, rawInput, 'field.devices.list');
   checkPermission(ctx.principal, 'field.device.revoke', 'entity');
+  const mayRecord = hasGrant(ctx.principal.permissions, 'privacy.write', 'entity');
   const d = schema.mobileDevices;
   const rows = await ctx.tx
     .select({
@@ -101,6 +103,7 @@ export async function listMobileDevices(
                         changes: emptiedChanges,
                         photos: emptiedPhotos,
                       },
+                mayRecord,
               },
       }),
     ),

@@ -91,7 +91,9 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives'],
+  // fu-phone-empty: of `users`, a person's phones alone, and on Phones alone (`PAGE_WORDS`; the
+  // layout keeps the rest of the group back).
+  '/hr': ['common', 'hr', 'incentives', 'users'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -211,6 +213,7 @@ export type ClientScope = keyof typeof CLIENT_SCOPES;
  * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
  */
 export const PAGE_WORDS = {
+  '/hr/phones': { scope: '/hr', group: 'users', part: 'phones' },
   '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
   '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
   '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },

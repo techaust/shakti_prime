@@ -22,6 +22,16 @@ export function privacyIncidentsHref(entityId: number): Route {
   return `/admin/privacy/incidents?company=${String(entityId)}` as Route;
 }
 
+/**
+ * The register with the entry for a lost phone filled in, or that entry when it is there already;
+ * without a company, the first of those the phone's person works in.
+ */
+export function phoneIncidentHref(phoneId: string, entityId?: number): Route {
+  const query = new URLSearchParams(entityId === undefined ? {} : { company: String(entityId) });
+  query.set('phone', phoneId);
+  return `/admin/privacy/incidents?${query.toString()}` as Route;
+}
+
 /** One incident's page. */
 export function privacyIncidentHref(entityId: number, incidentId: string): Route {
   return `/admin/privacy/incidents/${incidentId}?company=${String(entityId)}` as Route;

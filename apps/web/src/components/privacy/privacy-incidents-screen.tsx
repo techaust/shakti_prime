@@ -24,6 +24,7 @@ import { privacyIncidentHref, privacyIncidentsHref, privacyListHref } from '../.
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
+import type { LostPhone } from './privacy-dialogs';
 
 const RecordIncidentDialog = dynamic(() =>
   import('./privacy-dialogs').then((m) => m.RecordIncidentDialog),
@@ -57,11 +58,14 @@ export function PrivacyIncidentsScreen({
   entityId,
   companies,
   canWrite,
+  lost,
 }: {
   initial: PrivacyIncidentPageDto;
   entityId: number;
   companies: Record<number, string>;
   canWrite: boolean;
+  /** The lost phone the register was opened for: the entry opens with what is known of it. */
+  lost?: LostPhone | undefined;
 }) {
   const t = useTranslations('privacy.incidents');
   const common = useTranslations('common');
@@ -69,7 +73,9 @@ export function PrivacyIncidentsScreen({
   const [rows, setRows] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const { load, pending, failure } = useQuery<PrivacyIncidentPageDto>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(lost !== undefined);
+  // Closed once, the button records any incident again.
+  const [about, setAbout] = useState(lost);
   const recordButton = useRef<HTMLButtonElement>(null);
 
   const columns: DataGridColumn<PrivacyIncidentDto>[] = [
@@ -178,13 +184,15 @@ export function PrivacyIncidentsScreen({
       {open ? (
         <RecordIncidentDialog
           entityId={entityId}
+          lost={about}
           returnFocusTo={() => [recordButton.current]}
           onClose={() => {
             setOpen(false);
+            setAbout(undefined);
           }}
-          onRecorded={(id) => {
+          onRecorded={(id, madeFor) => {
             setOpen(false);
-            router.push(privacyIncidentHref(entityId, id));
+            router.push(privacyIncidentHref(madeFor, id));
           }}
         />
       ) : null}
@@ -321,6 +329,21 @@ export function PrivacyIncidentScreen({
             late={incident.peopleLate}
           />
         </Fact>
+        {incident.phone === null ? null : (
+          // fu-phone-empty: the one step nobody writes: the phone itself says when it is done.
+          <Fact label={t('fields.phone')}>
+            <span className="flex flex-wrap items-center gap-2">
+              {incident.phone.emptiedAt === null
+                ? t('phoneWaiting')
+                : t('phoneEmptied', { at: formatDateTime(incident.phone.emptiedAt) })}
+              {incident.phone.emptiedAt === null ? (
+                <StatusBadge tone="warning">{t('phoneOpen')}</StatusBadge>
+              ) : (
+                <StatusBadge tone="success">{t('phoneDone')}</StatusBadge>
+              )}
+            </span>
+          </Fact>
+        )}
       </dl>
       <p className="text-text-muted text-sm">{t('deadlinesNote')}</p>
       <section className="flex flex-col gap-2" aria-labelledby="incident-steps">

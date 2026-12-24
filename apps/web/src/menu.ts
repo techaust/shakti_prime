@@ -194,7 +194,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
         screens: ['hr-leave'],
         also: [{ key: 'hr.leave.approve', scope: 'team' }],
       },
-      { key: 'staff', icon: PeopleIcon, screens: ['hr-people'] },
+      { key: 'staff', icon: PeopleIcon, screens: ['hr-people', 'hr-phones'] },
       {
         key: 'incentives',
         icon: IncentivesIcon,

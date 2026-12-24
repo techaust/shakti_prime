@@ -54,6 +54,16 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         subjectId: subject,
       }),
     ).toBe(`/orders/2/${subject}`);
+    // fu-phone-empty: the register of incidents of the notice's company, for the lost phone.
+    expect(
+      noticeHref({
+        type: 'phone_being_emptied',
+        entityId: 3,
+        accountId: null,
+        quoteId: null,
+        subjectId: subject,
+      }),
+    ).toBe(`/admin/privacy/incidents?company=3&phone=${subject}`);
     // J1: a project kept for its cancelled order opens the project.
     expect(
       noticeHref({

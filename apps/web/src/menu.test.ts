@@ -95,7 +95,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
   people: [
     ['attendance', 'E G TL PM HR'],
     ['leaveToDecide', 'E G TL HR'],
-    ['staff', 'E G TL HR'],
+    ['staff', 'E G TL PM HR'],
     ['incentives', 'E HR'],
     ['salarySheets', 'E AC HR'],
   ],
@@ -112,7 +112,7 @@ const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines
   general_manager: { entries: 27, pins: ['leads', 'orders', 'visitSchedule'], lines: 14 },
   accounts: { entries: 22, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
   project_manager: {
-    entries: 19,
+    entries: 20,
     pins: ['visitSchedule', 'projects', 'papersAndApprovals'],
     lines: 13,
   },

@@ -730,6 +730,7 @@ const EVENT_NAMES = {
   'crm.loan.gates_released': 'loanGatesReleased',
   // HP1 in-app help and feedback
   'help.feedback.submitted': 'feedbackSubmitted',
+  'field.device.empty_asked': 'lostPhoneTold',
   // DP1 privacy rights
   'privacy.export.requested': 'privacyExportRequested',
   'privacy.files.erased': 'privacyFilesErased',

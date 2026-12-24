@@ -375,7 +375,15 @@ describe('the people whose phones a manager may sign out', () => {
       );
     expect((await phones())[0]?.empty).toBeNull();
     await order(gm, id);
-    expect((await phones())[0]?.empty).toMatchObject({ toldAt: null, emptied: null });
+    expect((await phones())[0]?.empty).toMatchObject({
+      toldAt: null,
+      emptied: null,
+      mayRecord: false,
+    });
+    const [seen] = await asPrincipal(exec, (ctx): Promise<MobileDeviceListDto> =>
+      listMobileDevices(ctx, { userId: owner.id }),
+    );
+    expect(seen?.empty?.mayRecord).toBe(true);
     await emptied(id);
     const [last] = await phones();
     expect(last?.empty?.emptied).toMatchObject({ changes: 3, photos: 1 });

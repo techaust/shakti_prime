@@ -45,7 +45,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.cost.write': 'Add and reverse project costs',
   'projects.schedule.write': 'Schedule engineer visits',
   // F1 (phase4 §4).
-  'field.device.revoke': "Sign a person's phone out of the field app",
+  'field.device.revoke': "Sign a person's phone out of the field app, and empty a lost one",
   'documents.read': 'See documents',
   'documents.write': 'Add documents',
   'documents.sensitive.read': 'See identity documents',

@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  IncidentPhoneDto,
   PrivacyContactDto,
   PrivacyIncidentParty,
   PrivacyJoinedCustomers,
@@ -39,6 +40,8 @@ import {
   setPrivacyContact,
 } from '../../actions/privacy';
 import { PRIVACY_REQUEST_KINDS, PRIVACY_SUBJECT_KINDS } from '../../screens/contract-values';
+import { localFromIso } from '../../screens/customers';
+import { formatDateTime } from '../../screens/format';
 import { instantFromLocal } from '../../screens/privacy';
 import { istToday } from '../../screens/ist';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -543,14 +546,50 @@ export function ContactDialog({
   );
 }
 
-/** A breach of personal data, as it was found. */
+/** A lost phone the entry is about, and the companies it may be entered for. */
+export interface LostPhone {
+  phone: IncidentPhoneDto;
+  companies: { id: number; name: string }[];
+}
+
+/** What the office knows of a lost phone, as the first words of its entry, for a person to change. */
+function useLostPhoneWords() {
+  const t = useTranslations('privacy.dialogs.lostPhone');
+  return (phone: IncidentPhoneDto) =>
+    [
+      phone.name === null
+        ? t('lost', { person: phone.person })
+        : t('lostNamed', { phone: phone.name, person: phone.person }),
+      phone.lastSeenAt === null
+        ? undefined
+        : t('lastUsed', { time: formatDateTime(phone.lastSeenAt) }),
+      phone.waiting === null
+        ? t('noReport')
+        : t('waiting', {
+            time: formatDateTime(phone.waiting.reportedAt),
+            changes: phone.waiting.changes,
+            photos: phone.waiting.photos,
+          }),
+      t('asked', { time: formatDateTime(phone.emptyAskedAt) }),
+    ]
+      .filter((line) => line !== undefined)
+      .join(' ');
+}
+
+/** A breach of personal data, as it was found; for a lost phone, with what is known filled in. */
 export function RecordIncidentDialog({
   entityId,
+  lost,
   returnFocusTo,
   onClose,
   onRecorded,
-}: Omit<DialogProps, 'onSaved'> & { entityId: number; onRecorded: (id: string) => void }) {
+}: Omit<DialogProps, 'onSaved'> & {
+  entityId: number;
+  lost?: LostPhone | undefined;
+  onRecorded: (id: string, entityId: number) => void;
+}) {
   const t = useTranslations('privacy.dialogs');
+  const lostWords = useLostPhoneWords();
   const { run, pending, failure } = useCommand(recordPrivacyIncident);
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'detectedAt',
@@ -579,10 +618,20 @@ export function RecordIncidentDialog({
       return;
     }
     setProblem(undefined);
-    run({ entityId, detectedAt, nature, recordsAffected: records }, (made) => {
-      toast.success(t('incidentRecorded'));
-      onRecorded(made.id);
-    });
+    const chosen = lost === undefined ? undefined : Number(formText(data, 'company'));
+    run(
+      {
+        entityId: chosen === undefined || chosen === 0 ? entityId : chosen,
+        detectedAt,
+        nature,
+        recordsAffected: records,
+        ...(lost === undefined ? {} : { phoneId: lost.phone.id }),
+      },
+      (made) => {
+        toast.success(t('incidentRecorded'));
+        onRecorded(made.id, made.entityId);
+      },
+    );
   }
 
   return (
@@ -590,14 +639,36 @@ export function RecordIncidentDialog({
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <DialogHeader>
           <DialogTitle>{t('incidentTitle')}</DialogTitle>
-          <DialogDescription>{t('incidentIntro')}</DialogDescription>
+          <DialogDescription>
+            {t(lost === undefined ? 'incidentIntro' : 'lostPhone.intro')}
+          </DialogDescription>
         </DialogHeader>
+        {lost === undefined || lost.companies.length < 2 ? null : (
+          <Field
+            id="incident-company"
+            label={t('lostPhone.company')}
+            helper={t('lostPhone.companyHelper')}
+          >
+            <Select name="company" defaultValue={String(entityId)}>
+              {lost.companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field
           id="incident-detected"
           label={t('detectedAt')}
           error={problem === 'at' ? t('detectedAtInvalid') : fieldError('detectedAt')}
         >
-          <Input name="detectedAt" type="datetime-local" required />
+          <Input
+            name="detectedAt"
+            type="datetime-local"
+            defaultValue={lost === undefined ? undefined : localFromIso(lost.phone.emptyAskedAt)}
+            required
+          />
         </Field>
         <Field
           id="incident-nature"
@@ -605,7 +676,12 @@ export function RecordIncidentDialog({
           helper={t('natureHelper')}
           error={problem === 'nature' ? t('natureInvalid') : fieldError('nature')}
         >
-          <Textarea name="nature" rows={4} maxLength={2000} />
+          <Textarea
+            name="nature"
+            rows={lost === undefined ? 4 : 7}
+            defaultValue={lost === undefined ? undefined : lostWords(lost.phone)}
+            maxLength={2000}
+          />
         </Field>
         <Field
           id="incident-records"

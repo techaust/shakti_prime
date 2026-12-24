@@ -904,6 +904,7 @@
     "privacy_incident_closed": "This privacy incident is closed, so it can't change any more.",
     "privacy_time_in_future": "This time can't be later than now. Check it and try again.",
     "privacy_time_before_detected": "This time can't be earlier than when the incident was found. Check it and try again.",
+    "privacy_incident_phone_recorded": "This phone is already in the register of this company. Refresh the page to see the entry.",
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
@@ -1198,6 +1199,7 @@
     "projects": "Projects",
     "settingsProjectSteps": "Project steps",
     "hrPeople": "People",
+    "hrPhones": "Phones",
     "hrLeave": "Leave",
     "hrShifts": "Shifts",
     "hrHolidays": "Holidays",
@@ -1430,6 +1432,7 @@
       "projects": "Installation projects and where each one stands",
       "settingsProjectSteps": "The steps new projects follow",
       "hrPeople": "Your staff, their shifts, managers and leave.",
+      "hrPhones": "Sign out or empty a lost phone of Shakti Field.",
       "hrLeave": "Ask for leave and decide the leave waiting for you.",
       "hrShifts": "Working hours, lunch breaks and weekly days off.",
       "hrHolidays": "The holidays of each company.",
@@ -3165,7 +3168,7 @@
     },
     "phones": {
       "title": "Phones of {name}",
-      "intro": "The phones this person has signed in to the field app on, newest first. Sign out one that is lost, stolen or no longer theirs.",
+      "intro": "The phones this person has signed in to the field app on, newest first. Sign out one that is no longer theirs. If one is lost or stolen, empty it too.",
       "empty": "This person has not signed in to the field app yet.",
       "phone": "Android phone",
       "signedIn": "Signed in",
@@ -3191,7 +3194,35 @@
       "neverSynced": "Not synced yet",
       "syncFailing": "{count, plural, one {The last try to sync did not get through, at {time}.} other {The last # tries to sync did not get through, since {time}.}}",
       "waiting": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, =0 {no photos} one {# photo} other {# photos}}",
-      "waitingOldest": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, one {# photo} other {# photos}} (the oldest taken {oldest})"
+      "waitingOldest": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, one {# photo} other {# photos}} (the oldest taken {oldest})",
+      "toEmpty": "To be emptied",
+      "emptied": "Emptied",
+      "emptyAsked": "Asked to empty on {time}.",
+      "emptyNotReached": "The phone has not been reached yet.",
+      "emptyTold": "Reached on {time}. It has not said that it is done.",
+      "emptiedAt": "Emptied on {time}. {changes, plural, =0 {No changes} one {# change} other {# changes}} and {photos, plural, =0 {no photos} one {# photo} other {# photos}} that had not been sent went with it.",
+      "emptiedClean": "Emptied on {time}. Nothing was waiting to be sent.",
+      "signOutAndEmpty": "Sign out and empty",
+      "signOutAndEmptyLabel": "Sign out and empty {phone}",
+      "emptyPhone": "Empty this phone",
+      "emptyLabel": "Empty {phone}",
+      "keep": "Keep what is on it",
+      "keepLabel": "Keep what is on {phone}",
+      "keepDone": "What is on that phone stays on it. The phone stays signed out.",
+      "emptyDone": "That phone is signed out. Shakti Field removes everything it keeps the next time it is opened on the phone with a signal.",
+      "askTitle": "Empty {phone}?",
+      "askUse": "Use this for a phone that is lost or stolen. If {name} still has it, press Sign out instead: what they have not sent then stays on it for their next sign-in.",
+      "askUseSignedOut": "Use this for a phone that is lost or stolen. If {name} still has it, keep it as it is: what they have not sent stays on it for their next sign-in.",
+      "askRemoves": "Shakti Field removes everything it keeps on the phone, for every company and for everyone who used it. Work that has not reached the office is lost for good: changes, photos, signatures and forms not finished.",
+      "askWaiting": "On {time} the phone said {changes, plural, =0 {no changes} one {# change} other {# changes}} and {photos, plural, =0 {no photos} one {# photo} other {# photos}} were waiting. There may be more since.",
+      "askNoReport": "This phone has not said what is waiting on it, so there may be work it has not sent.",
+      "askWhen": "The phone can be told only when Shakti Field is opened on it with a signal. Until then everything stays on it.",
+      "askLastUsed": "It was last used on {time}.",
+      "askKeep": "Keep it as it is",
+      "askFailed": "This did not open. Check your connection and try again.",
+      "recordHint": "A lost phone belongs in the register of privacy incidents.",
+      "recordLink": "Enter it in the register",
+      "executivesTold": "The Executives of the company are told, for the register of privacy incidents."
     },
     "roleInTeam": "{company}: {role}, {team}"
   },
@@ -3838,6 +3869,7 @@
       "handoverKitReady": "Handover kit ready",
       "cmcReminderDue": "Maintenance year coming up",
       "feedbackSubmitted": "Feedback sent",
+      "lostPhoneTold": "Executives told about a lost phone",
       "visitCancelled": "Confirmed site visit cancelled",
       "returnReceived": "Return received",
       "returnClosed": "Return closed",
@@ -6984,7 +7016,7 @@
       "sales_quote_accept_remote": "Accept a quote the customer accepted on WhatsApp",
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
-      "field_device_revoke": "Sign people's phones out of the field app",
+      "field_device_revoke": "Sign people's phones out of the field app, and empty a lost one",
       "projects_draft": "Start a project when an order that needs installing is confirmed",
       "hr_leave_request": "Ask for their own leave",
       "inventory_reservations_process": "Set stock aside for waiting orders as it arrives, and end holds that have run out",
@@ -8436,6 +8468,7 @@
     "openSettings": "Settings",
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
+    "phoneLine": "The phone of {person}, asked by {name}. Open to enter it in the register of privacy incidents.",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
     "types": {
@@ -8470,7 +8503,8 @@
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "phone_being_emptied": "A lost phone is being emptied"
     },
     "settings": {
       "title": "Notification settings",
@@ -8774,6 +8808,10 @@
     "chief_briefing": {
       "title": "Your morning briefing is ready",
       "body": "What is waiting on your team this morning. Tap to open your home page."
+    },
+    "phone_being_emptied": {
+      "title": "Lost phone",
+      "body": "A lost phone of one of your people is being emptied. Tap to enter it in the register of privacy incidents."
     }
   },
   "orders": {
@@ -11418,6 +11456,25 @@
       "approved": "Approved",
       "rejected": "Turned down",
       "cancelled": "Taken back"
+    },
+    "phones": {
+      "title": "Phones",
+      "intro": "Everyone who has signed in to Shakti Field, the app of the field staff. When a phone is lost or stolen, open its person here to sign it out and empty it.",
+      "search": "Search by name",
+      "caption": "People and their phones",
+      "empty": "Nobody in your companies has signed in to Shakti Field yet.",
+      "noMatch": "No one with a phone has that name.",
+      "columns": {
+        "name": "Person",
+        "company": "Company",
+        "phones": "Phones",
+        "lastUsed": "Last used"
+      },
+      "openLabel": "Phones of {name}",
+      "count": "{signedIn} of {phones} signed in",
+      "emptying": "{count, plural, one {# to be emptied} other {# to be emptied}}",
+      "neverUsed": "Not yet",
+      "tryAgain": "Try again"
     },
     "people": {
       "title": "People",
@@ -14625,6 +14682,17 @@
       "recordsInvalid": "Enter a whole number, 0 or more.",
       "incidentSubmit": "Record incident",
       "incidentRecorded": "Incident recorded.",
+      "lostPhone": {
+        "intro": "This phone is being emptied. What is known of it is filled in: change or add to it, then record it.",
+        "company": "Company",
+        "companyHelper": "This person works in more than one company. Record it for each company whose customers' details were on the phone.",
+        "lost": "A phone that {person} uses for Shakti Field was reported lost or stolen.",
+        "lostNamed": "The phone {phone}, which {person} uses for Shakti Field, was reported lost or stolen.",
+        "lastUsed": "It was last used on {time}.",
+        "noReport": "It has not said what was waiting on it to be sent.",
+        "waiting": "On {time} it said {changes, plural, =0 {no changes} one {# change} other {# changes}} and {photos, plural, =0 {no photos} one {# photo} other {# photos}} were waiting to be sent.",
+        "asked": "The office asked for it to be emptied on {time}."
+      },
       "told": {
         "board": "When was the Board told?",
         "people": "When were the people affected told?"
@@ -14679,8 +14747,13 @@
         "nature": "What happened",
         "records": "Records affected",
         "board": "Data Protection Board",
-        "people": "People affected"
+        "people": "People affected",
+        "phone": "Empty the lost phone"
       },
+      "phoneWaiting": "The phone has not said that it is empty yet.",
+      "phoneEmptied": "Emptied on {at}",
+      "phoneOpen": "Waiting",
+      "phoneDone": "Done",
       "stepsTitle": "Steps taken",
       "noSteps": "No steps recorded yet.",
       "stepBy": "{at}, {name}"

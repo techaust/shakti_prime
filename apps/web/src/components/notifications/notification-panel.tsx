@@ -225,7 +225,9 @@ function NoticeRow({
         ? t('orderLine', { orderNo: notice.orderNo })
         : notice.quoteNo !== null
           ? t('quoteLine', { quoteNo: notice.quoteNo })
-          : notice.customerName);
+          : notice.phone !== null
+            ? t('phoneLine', { person: notice.phone.person, name: notice.phone.askedBy })
+            : notice.customerName);
 
   function read() {
     if (!unread || mark.pending) return;

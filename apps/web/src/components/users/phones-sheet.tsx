@@ -11,24 +11,34 @@ import {
   StatusBadge,
   toast,
 } from '@shakti/ui';
+import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-import { listMobileDevices, revokeMobileDevice } from '../../actions/field';
+import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  emptyMobileDevice,
+  listMobileDevices,
+  revokeMobileDevice,
+  withdrawMobileDeviceEmpty,
+} from '../../actions/field';
+import { useErrorWords } from '../../i18n/use-error-words';
 import { formatDateTime } from '../../screens/format';
+import { phoneIncidentHref } from '../../screens/privacy';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /**
  * The phones one person has signed in to the field app on, newest first (Admin › Team members ›
- * Phones). A phone still signed in can be signed out, a lost or stolen one above all; its next
- * call to the BOS is refused and the app asks for the email and password again.
+ * Phones, and People › Phones). A phone still signed in can be signed out: its next call to the BOS
+ * is refused and the app asks for the email and password again. A lost or stolen one can also be
+ * emptied (fu-phone-empty): Shakti Field removes everything it keeps on it once it hears the order.
  */
-export function PhonesSheet({ user }: { user: UserDto }) {
+export function PhonesSheet({ user }: { user: Pick<UserDto, 'id' | 'displayName'> }) {
   const t = useTranslations('users.phones');
   const { load, pending, failure } = useQuery<MobileDeviceListDto>();
   const [phones, setPhones] = useState<MobileDeviceDto[] | undefined>();
 
-  useEffect(() => {
+  const read = useCallback(() => {
     load(
       () => listMobileDevices({ userId: user.id }),
       (list) => {
@@ -36,6 +46,7 @@ export function PhonesSheet({ user }: { user: UserDto }) {
       },
     );
   }, [load, user.id]);
+  useEffect(read, [read]);
 
   return (
     <>
@@ -63,8 +74,11 @@ export function PhonesSheet({ user }: { user: UserDto }) {
             <PhoneItem
               key={phone.id}
               phone={phone}
-              onSignedOut={(ended) => {
-                setPhones((all) => all?.map((x) => (x.id === ended.id ? ended : x)));
+              person={user.displayName}
+              onChanged={(changed) => {
+                setPhones((all) => all?.map((x) => (x.id === changed.id ? changed : x)));
+                // What the phone has said meanwhile, as the office has it.
+                read();
               }}
             />
           ))}
@@ -76,24 +90,35 @@ export function PhonesSheet({ user }: { user: UserDto }) {
 
 function PhoneItem({
   phone,
-  onSignedOut,
+  person,
+  onChanged,
 }: {
   phone: MobileDeviceDto;
-  onSignedOut: (phone: MobileDeviceDto) => void;
+  person: string;
+  onChanged: (phone: MobileDeviceDto) => void;
 }) {
   const t = useTranslations('users.phones');
   // One key per shown phone: pressing Sign out twice signs it out once.
-  const { run, pending, failure } = useCommand(revokeMobileDevice);
+  const signOut = useCommand(revokeMobileDevice);
+  const withdraw = useCommand(withdrawMobileDeviceEmpty);
+  const [asking, setAsking] = useState(false);
+  // An order given here by someone who keeps no register: the Executives are told of it.
+  const [executivesTold, setExecutivesTold] = useState(false);
+  const emptyButton = useRef<HTMLButtonElement>(null);
+  const line = useRef<HTMLLIElement>(null);
   const name = phone.name ?? t('phone');
   const live = phone.revokedAt === null;
+  const { empty } = phone;
 
   return (
-    <li className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-4">
+    <li
+      ref={line}
+      tabIndex={-1}
+      className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium">{name}</span>
-        <StatusBadge tone={live ? 'success' : 'neutral'}>
-          {live ? t('signedIn') : t('signedOut')}
-        </StatusBadge>
+        <PhoneBadge phone={phone} />
       </div>
       <div className="text-text-muted flex flex-col gap-1 text-sm">
         <p>{t('started', { time: formatDateTime(phone.signedInAt) })}</p>
@@ -106,26 +131,204 @@ function PhoneItem({
           <p>{t('endedAt', { time: formatDateTime(phone.revokedAt) })}</p>
         )}
         {phone.revokedReason === null ? null : <p>{t(`reason.${phone.revokedReason}`)}</p>}
+        <EmptyLines phone={phone} />
       </div>
-      <FailureMessage failure={failure} />
-      {live ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          pending={pending}
-          aria-label={t('signOutLabel', { phone: name })}
-          onClick={() => {
-            run({ id: phone.id }, (result) => {
-              onSignedOut({ ...phone, revokedAt: result.revokedAt, revokedReason: 'revoked' });
-              toast.success(t('done'));
-            });
-          }}
-        >
-          {t('signOut')}
-        </Button>
+      {empty === null ? null : empty.mayRecord ? (
+        <p className="text-sm">
+          {t('recordHint')}{' '}
+          <Link
+            href={phoneIncidentHref(phone.id)}
+            className="text-accent-text underline underline-offset-4"
+          >
+            {t('recordLink')}
+          </Link>
+        </p>
+      ) : executivesTold ? (
+        <p className="text-sm">{t('executivesTold')}</p>
       ) : null}
+      <FailureMessage failure={signOut.failure ?? withdraw.failure} />
+      <div className="flex flex-wrap gap-2">
+        {live ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={signOut.pending}
+            aria-label={t('signOutLabel', { phone: name })}
+            onClick={() => {
+              signOut.run({ id: phone.id }, (result) => {
+                onChanged({ ...phone, revokedAt: result.revokedAt, revokedReason: 'revoked' });
+                toast.success(t('done'));
+              });
+            }}
+          >
+            {t('signOut')}
+          </Button>
+        ) : null}
+        {empty === null ? (
+          <Button
+            ref={emptyButton}
+            variant="secondary"
+            size="sm"
+            aria-label={t(live ? 'signOutAndEmptyLabel' : 'emptyLabel', { phone: name })}
+            onClick={() => {
+              setAsking(true);
+            }}
+          >
+            {t(live ? 'signOutAndEmpty' : 'emptyPhone')}
+          </Button>
+        ) : empty.toldAt === null ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={withdraw.pending}
+            aria-label={t('keepLabel', { phone: name })}
+            onClick={() => {
+              withdraw.run({ id: phone.id }, () => {
+                setExecutivesTold(false);
+                onChanged({ ...phone, empty: null });
+                toast.success(t('keepDone'));
+              });
+            }}
+          >
+            {t('keep')}
+          </Button>
+        ) : null}
+      </div>
+      <EmptyQuestion
+        phone={phone}
+        name={name}
+        person={person}
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocusTo={() => [emptyButton.current, line.current]}
+        onOrdered={(order) => {
+          setAsking(false);
+          setExecutivesTold(true);
+          onChanged({
+            ...phone,
+            revokedAt: order.revokedAt,
+            revokedReason: phone.revokedReason ?? 'revoked',
+            empty: {
+              askedAt: order.emptyAskedAt,
+              toldAt: null,
+              emptied: null,
+              mayRecord: false,
+            },
+          });
+          toast.success(t('emptyDone'));
+        }}
+      />
     </li>
+  );
+}
+
+/** How the phone stands, in a word or two. */
+function PhoneBadge({ phone }: { phone: MobileDeviceDto }) {
+  const t = useTranslations('users.phones');
+  if (phone.revokedAt === null) return <StatusBadge tone="success">{t('signedIn')}</StatusBadge>;
+  if (phone.empty === null) return <StatusBadge tone="neutral">{t('signedOut')}</StatusBadge>;
+  if (phone.empty.emptied === null) {
+    return <StatusBadge tone="warning">{t('toEmpty')}</StatusBadge>;
+  }
+  return <StatusBadge tone="neutral">{t('emptied')}</StatusBadge>;
+}
+
+/**
+ * Where the order to empty the phone stands, in the phone's own words: nothing here says that it
+ * was reached, or is empty, before it said so.
+ */
+function EmptyLines({ phone }: { phone: MobileDeviceDto }) {
+  const t = useTranslations('users.phones');
+  const { empty } = phone;
+  if (empty === null) return null;
+  if (empty.emptied !== null) {
+    const { at, changes, photos } = empty.emptied;
+    return (
+      <p>
+        {changes + photos === 0
+          ? t('emptiedClean', { time: formatDateTime(at) })
+          : t('emptiedAt', { time: formatDateTime(at), changes, photos })}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>{t('emptyAsked', { time: formatDateTime(empty.askedAt) })}</p>
+      <p>
+        {empty.toldAt === null
+          ? t('emptyNotReached')
+          : t('emptyTold', { time: formatDateTime(empty.toldAt) })}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The question before a phone is emptied: who it is for, what goes and does not come back, what the
+ * phone last said was waiting on it, and that it hears only when it is opened with a signal. It
+ * never says how much is lost, only what the phone said.
+ */
+function EmptyQuestion({
+  phone,
+  name,
+  person,
+  open,
+  onOpenChange,
+  returnFocusTo,
+  onOrdered,
+}: {
+  phone: MobileDeviceDto;
+  name: string;
+  person: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocusTo: () => (HTMLElement | null)[];
+  onOrdered: (order: { revokedAt: string; emptyAskedAt: string }) => void;
+}) {
+  const t = useTranslations('users.phones');
+  const { run, pending, failure } = useCommand(emptyMobileDevice);
+  const words = useErrorWords(failure?.error);
+  const live = phone.revokedAt === null;
+  const { waiting } = phone;
+  const lines: ReactNode[] = [
+    t(live ? 'askUse' : 'askUseSignedOut', { name: person }),
+    t('askRemoves'),
+    waiting === null
+      ? t('askNoReport')
+      : t('askWaiting', {
+          time: formatDateTime(waiting.reportedAt),
+          changes: waiting.changes,
+          photos: waiting.photos,
+        }),
+    phone.lastSeenAt === null
+      ? t('askWhen')
+      : `${t('askWhen')} ${t('askLastUsed', { time: formatDateTime(phone.lastSeenAt) })}`,
+  ];
+  return (
+    <Question
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('askTitle', { phone: name })}
+      detail={lines.map((line, i) => (
+        <span key={i} className={i === 0 ? 'block' : 'mt-3 block'}>
+          {line}
+        </span>
+      ))}
+      confirmLabel={t(live ? 'signOutAndEmpty' : 'emptyPhone')}
+      keepLabel={t('askKeep')}
+      serious
+      pending={pending}
+      error={
+        failure === undefined
+          ? undefined
+          : (failure.sentence ?? words(failure.error, { reference: failure.reference }))
+      }
+      onConfirm={() => {
+        run({ id: phone.id, confirm: true }, onOrdered);
+      }}
+      returnFocusTo={returnFocusTo}
+      failed={t('askFailed')}
+    />
   );
 }
 
@@ -152,7 +355,8 @@ function SyncLines({ phone }: { phone: MobileDeviceDto }) {
           })}
         </p>
       )}
-      {waiting === null ? null : (
+      {/* An emptied phone's own count stands in its place. */}
+      {waiting === null || phone.empty?.emptied != null ? null : (
         <p>
           {waiting.oldestPhotoAt === null
             ? t('waiting', {

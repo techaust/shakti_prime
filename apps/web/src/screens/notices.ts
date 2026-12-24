@@ -6,6 +6,7 @@ import type { Route } from 'next';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
+import { phoneIncidentHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
 
@@ -81,6 +82,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // fu-phone-empty: the register, with the entry for the lost phone filled in.
+    case 'phone_being_emptied':
+      return phoneIncidentHref(notice.subjectId, notice.entityId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';
