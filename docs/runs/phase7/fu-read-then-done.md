@@ -628,3 +628,12 @@ Green, each through the lock: the helper, the runner and the redaction (135), `t
 ### 24-12-2026, the lead: the six points of the last look, mended
 
 N1 in the recipe (a question, as a form, keeps the facts it was opened with). N2 in `use-as-read.ts`: what the notice could show at the refusal is kept with it. N3 in `checkedInput()`: facts of another form answer `conflict`, with the sentence that asks to refresh. N4, N5 and N6 in AGENTS §5 and DATABASE. Both code changes have a test seen to fail on the code before. The gallery's button wraps at 320 px with large text.
+
+### 24-12-2026, the lead: the commands get two branches of their own
+
+The helper merges from `fix/fu-read-then-done` as it stands (checked by seat 6, its six points mended, the shared rows joined). **Nothing more is pushed to that branch.** The command side of the rows goes in two halves, each from here:
+
+- **`fix/fu-as-read-a`** (seat 9): Buying, Stock, Money, Returns, Settings (section 3's `feat/vs-settings`) and what is begun already, the high rows first. Work committed elsewhere is merged into this branch.
+- **`fix/fu-as-read-b`** (seat 11): Visits first (`projects.slot.confirm` is high), then Customers, Leads, Projects, Settings of the work, Settings of the systems, People and HR, Assistants, the shell. What an area's own branch has mended already is left to it and named in the report.
+
+Sales and Prices are built by their own slices. `seen` stays optional until the screen sends it, and the list of screens that do not send it yet stands in one test in each half. Contracts, `errors.*` and shared lists are append-only, since both halves touch them. Each command has its test on two connections, as step 9 of the recipe says. Reports: `report: fu-as-read-a done`, `report: fu-as-read-b done`, in this file.
