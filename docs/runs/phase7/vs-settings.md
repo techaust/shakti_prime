@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds reads across companies. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 19 (lane 825), Opus 5.6 at high, 24-12-2026 |
-| State | early check built, but for the part that waits for `fu-teams`; ready for the suites |
-| Next step | the three security suites on fresh databases; then the lead reads the early check; then, with `fu-teams` on `main`, the need of a team and the screens |
+| State | early check built and its three suites passed, but for the part that waits for `fu-teams`; ready for the lead |
+| Next step | the lead reads the early check; then, with `fu-teams` on `main`, the need of a team and the screens |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S3 to S5, S7, S8, S10 to S12, S14, S20 to S23 and S25).
@@ -291,10 +291,12 @@ At half the volume (642 people) the refusals took 10.3 ms, the counts 25.6 ms an
 | Prettier | the whole repository passed before the one line of `users-screen.tsx`, then every file changed |
 | Unit tests | `@shakti/domain` 4,427; `web` 2,789 and 1 skipped, which this slice did not touch; `@shakti/contracts` 382 |
 | On Postgres, one file at a time | `people` 25, `admin-lists` 9, `list-sort` 10, `reader-parity` 8, `project-handover` 14; of `web`, `actions` 47 and `demo-data` 9 |
+| `test:security` whole, each on a fresh database of its own, as CI has it (run by the seat's session on `605b5655c`) | db 3,898 in 120 files; domain 3,327 in 202; web 859 and 3 skipped in 77; none failed |
+| `pnpm build` and `js-budget` (the same, on `605b5655c`) | passed; all 137 pages within budget |
 
 Failed on the way: `admin-lists.test.ts` once, since the new test's people sorted after its own, which it reads as the last of the list; they now sort first. The same case failed once more on the rows that first run had left in this database, and passed when those were renamed there. The typecheck once, on the row type in `users-screen.tsx`.
 
-**Did not run here:** the three security suites whole, the build, the JavaScript budget, the journeys.
+**Did not run here:** the journeys; no screen changed.
 
 **Waits for `fu-teams`:** the fourth need (`needsTeam()` with `TeamGapSchema`: the company and why), its share of the count and of the view, and the test *a person who needs a team at one company of two*. Its place: one more kind in `PersonNeedSchema` and one more read in `personNeeds()`; the list, the counts and the page then follow by themselves. The team of each role is on the rows today as an id (`entityRoles[].teamId`); its name comes from `listTeamOptions`. Its gap `may_do_without` is not one of the two the brief counts.
 
