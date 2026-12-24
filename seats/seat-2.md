@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 11:16 UTC
+updated: 24-12-2026 12:35 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 887
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/vs-projects.md
 wait_for: report: vs-projects fixes
 done_when: review: vs-projects check
 note: S1 to S17 by the ways you found them, D1 to D6 of seat 7 with two people at once, then what the fixes brought with them, and your scores. An excellent review.
+
+lane: 953
+role: review
+branch: feat/vs-home-work
+run_file: docs/runs/phase7/vs-home-work.md
+wait_for: report: vs-home-work done
+done_when: review: vs-home-work done
+note: Opens when the six homes are reported done. As a Store Manager at nine in the morning, an Inventory Manager, a Project Manager, a Field Engineer on a bad line, Accounts and HR, each on a busy, a quiet and a first day, of one company and two: is the first thing on the page the first thing to do; every number against its list, by a script of your own; what each may not see. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
