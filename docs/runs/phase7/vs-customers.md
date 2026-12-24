@@ -5,8 +5,8 @@
 | Branch | `feat/vs-customers` on GitHub, which the lead makes; from `feat/vs-leads` or, once part 1 has merged, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted as part 2 of `vs-leads` and moved here whole, its points still numbered 9 to 15. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026 |
+| State | early check reported on 24-12-2026: the reads, the new write and their tests, no screen; brief drafted as part 2 of `vs-leads` and moved here whole, its points still numbered 9 to 15. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
 | Next step | the lead gives it a branch and a seat; it can start after the early check of [vs-leads](vs-leads.md), and merges second |
 
 ## Brief
@@ -156,5 +156,94 @@ Part 1 has its own run file, [vs-leads.md](vs-leads.md); "point 1" to "point 8",
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 13 (lanes 814 and 865), cloud VM: early check
+
+Opus 5.6 at high. The checks ran on `cf9017388`; `a0ef0caee` after it changes one test file, and the whole lint, the domain's typecheck and that test ran again on it. No screen is built: they wait for the lead's reading and vs-shell. The skill `add-command` was loaded.
+
+**What this branch holds.** `main` to #475; `feat/vs-leads` at `cc3d353da`, which brought in vs-shell; `fix/fu-customers-across` at its report, `d10835879`. Both have moved on and were not taken in again. Read this slice's own work as `git diff cc3d353da HEAD` less `d10835879`'s; no migration, no package, no agent's file. Of the tip of `fix/fu-customers-across` I took the report commit and nothing after it, since the commits after it hold four other slices with migrations 0455 to 0458, which clash with vs-leads's 0455.
+
+**What is built**
+| | Files | What it answers |
+|---|---|---|
+| R8 | `queries/crm/lead-views.ts`, `list-lead-rows.ts`, `lead-waits.ts`, `lead-facts.ts`; contract `dto/lead-list.ts` | `listLeadRows`: a view (Needs attention or To call, Nobody has them, All open, Follow up later, Closed) with person, stage, kind of work, source, campaign, company and search; 25 rows; for each what it waits for, why it may not be called, whether the reader may call or give it out, the last four digits only |
+| R9 | `lead-views.ts` `countLeadViews`; `list-board-leads.ts` `listBoardLeadsAcross`, `listBoardStageLeadsAcross`, `countBoardKinds`; `dto/board.ts` | the counts under the list's own filters (Closed to 1,000, then "more"); the board company by company for a team, by person and words, its cards with `waitsFor` and `mayCall` and no number; the kinds of work with their counts |
+| R10 | `customer-work.ts`, `customer-views.ts`, `customers.ts`; `dto/customer-list.ts` | `listCustomersWithWork`, what waits longest first; `listCustomers` and `listCustomersAcross` with person and kind; each row with the most pressing thing open, how many are, last contact, call block and the lead a call goes on; `countCustomerViews` |
+| R11 | `customers.ts` `listTimeline`; `dto/customer.ts` `TIMELINE_KINDS` | the history by five kinds and by the words of a note, a person, an outcome or a tag, in that customer's or lead's rows alone |
+| R12 | `customer-parts.ts`, `customer-page.ts`; `dto/customer-page.ts` | `loadCustomerHeader`, `loadCustomerOpen`, `loadCustomerSales`, `loadCustomerPeople`; papers, loans and projects keep their own reads. `loadAccount360` is made of the same parts, so the page of today is unchanged |
+| R13 | `duplicate-pair.ts`, `duplicates.ts`; `commands/crm/duplicates.ts` | `loadDuplicatePair`: the list's own card, who looks after each, last contact, papers, Pair 1 of 3 and the next |
+| New write | `commands/crm/add-contact.ts` | `crm.contact.add`: name, role, number, language |
+
+`crm.contact.add` needs `crm.account.write` at own scope, is for people only, is audited and writes one timeline row. It refuses a number of a customer a colleague looks after in the words of today, a number another person of the customer has (`phone_already_on_customer`) and a second owner (`contact_owner_exists`). No migration was needed.
+
+**One way for a team lead of several companies.** The lists keep fu-customers-across's split (`readCustomers`, `placesByText`, `withSidesAcross`), with this slice's filters and rows inside it. A pair of a team lead's own two customers, one in each company, shows only in the whole request; its page, its place and the count now follow the list there too. In Calling and Converting, vs-leads's screens stay and take from fu-customers-across: the person's company in the title, one's own row of the team in one company, and a next page that repeats no lead. The guard's list (`several-company-reads.ts`) has vs-leads's reads; three of them read company by company under names without "Across", which its test now knows by name (`READ_ACROSS`).
+
+**The two lead forms' fields**
+| Field | New lead | Walk-in |
+|---|---|---|
+| Company | asked where the person has several | the same |
+| What they want | "Line of business", required | "Interested in", required; empties the form's place boxes for a dealer |
+| Name, phone | required | required |
+| Language of calls | Hinglish unless changed | the same |
+| Kind of customer | asked, required; Dealer only for who may make one | not asked: follows from what they want (farm, household, business; a dealer enters as a business) |
+| Farm or business name | asked, may stay empty | **not asked** |
+| Village | asked, may stay empty | the same; not asked for a dealer |
+| PIN | asked, looked up; sent only with a village | the same, but a PIN without a village is answered "village needed" before saving |
+| Kind of site | asked, may stay empty | not asked: follows from what they want |
+| Source | asked, may stay empty | **always `walk_in`**, not shown |
+| Referral code | asked, may stay empty | the same |
+| Consent | **not there** | a tick, recorded with its channel, purpose, wording version and `walk_in_form`; hidden today, as the client's wording is not there |
+| `?call=` (ringing phone) | fills the phone | not there |
+| After saving | goes to the leads | empties the form, focus on the name, for the next customer |
+
+So one form must keep, for the counter: the source, the consent with its version, the implied kinds, the "village needed" answer and staying open for the next customer. **The "printed or sent follow-up" the brief names is not in the walk-in form or its action today;** nothing is lost by leaving it out, and building it would be new work. `CreateLeadInput` already takes `existingAccountId`, which `?customer=` will use; the place `contactId` of fu-lead-asker will take is left.
+
+**Checks, each through the lock**
+| Check | Result |
+|---|---|
+| `pnpm exec turbo run typecheck --force --concurrency=1` | exit 0 |
+| `pnpm lint` | exit 0 on `a0ef0caee` (a first run found two errors of mine, both mended) |
+| `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs`, `machines:docs` (no change) | exit 0 each |
+| Unit tests | contracts 384, db 240, domain 4,457, copy-lint 20: exit 0. **web: exit 1**, 2,968 passed, 1 skipped, 1 failed, vs-leads's (below) |
+| `pnpm build` | exit 0 |
+| `pnpm --filter web js-budget` | **exit 1**, four pages of vs-leads (below); every page of this slice is inside its budget |
+| `check-doc-links.py` | exit 1, one path of `fu-label-files.md`, which is not this slice's |
+| Full security suite on 54335 | on `cf9017388`, **exit 1**: db 3,898 passed; domain 3,494 passed, 1 failed; web 879 passed, 3 skipped. The one failure, `search-phone-plan.test.ts`, failed alone too and is mended (below): it then passes alone, three times on 54335 and once on 54332, exit 0 each. The whole suite was not run a second time |
+
+**Red on this branch and not this slice's, for whoever merges vs-leads**
+- `e2e/support/ci-journeys.test.ts`: the load scenario calls `loadLeadPage`, and `ci.yml`'s paths lack `actions/leads-page.ts`. vs-leads asks about this itself in a later commit; `ci.yml` is a checks file, so I left it.
+- `js-budget` at `cc3d353da`'s screens: `/converting` 214.3 kB of 202, `/calling` 211.9 of 199, `/messages` 200.1 of 195, and the lead's page has no line. vs-leads has worked on this since.
+- `e2e/team-lead-across.spec.ts` and `calling.spec.ts` still speak of the Calling screen as it was before vs-leads. No journey was run.
+
+**The suite's one failure, explained.** `search-phone-plan.test.ts` counts the scans of the phone index for a made-up caller who has no lead. On a database with fresh statistics Postgres looks for that caller's leads first (about two per person), finds none and rightly looks up no phone. The plan of the same lookup for a caller with leads uses the index. Neither the lookup nor the search was changed here; the rows of the suites decide which plan is taken, as fu-settings-safety also met. The caller of the test now has one lead, and what it asks for is unchanged.
+
+**Tests added:** `add-contact.test.ts` 8, `lead-views.test.ts` 16 cases, `customer-views.test.ts` 12, `duplicate-pair.test.ts` 4, `customer.test.ts` 2, twelve reads in `reader-parity.test.ts`, 5 cases taken over in `workspaces.test.tsx`. They hold each read by role and company: what each role is offered (a snapshot of all eleven), rows for a caller, a colleague, a team lead of one and of two companies, a General Manager; a company or a customer not theirs; agents refused; every count equal to its list under every filter; and the four parts equal to `loadAccount360` for seven people and three customers.
+
+**Plans at 50,000 customers and leads** (`tests/spike/customers-area-explain.ts --plans`; all numbers in [lists.md](../../04-architecture-appendix/lists.md#the-leads-and-customers-lists-by-view) and [account360.md](../../04-architecture-appendix/account360.md#the-page-by-view)). Middle of 20 runs of the whole read; every read is under 300 ms for every person measured.
+| | Executive, 4 companies | Team lead, 2 companies | Caller | Served by |
+|---|---|---|---|---|
+| R8 Needs attention, To call | 79 ms (statement 39) | 55 (12) | 42 (2) | `tasks_open_calls_due_idx`, `opportunities_entity_owner_idx`, `opportunities_open_created_idx` |
+| R8 the other views | 26 to 38 (under 1) | 29 to 49 (under 2) | 29 to 53 (under 1) | an index in the order of the view |
+| R9 counts; board | 50 (49); 121 | 22 (15); 106 | 8 (2); 6 | the same, one pass |
+| R10 With open work | 207 (160) | 105 (37) | 104 (17) | open leads, orders and projects; never from the customers |
+| R10 the views' counts | 247 | 111 | 37 | the dearest read of the area |
+| R11 history of 2,003 rows | 5 to 12 | 6 to 13 | 5 to 11 | `activities_account_created_idx` |
+| R12 a part | 13 to 56 | 13 to 55 | 14 to 56 | |
+| R13 one pair among 2,533 | 103 (60) | 87 (25) | not theirs | `duplicate_candidates` under the policy of both sides |
+
+The count of With open work can be promised at 50,000. Two reads were over 300 ms at first and were mended: a search in With open work (423 ms, now 107) and an Executive's counts (326, now 247).
+
+**Found**
+- **Point 14's "nothing moves the papers" is no longer true.** Since #474 `app.merge_customers()` moves papers, identity papers, projects and serials. Q3 is closed, and the question before joining may speak of papers and projects.
+
+**Assumptions**
+- Needs attention: an open lead with nobody; a call that is due, for the lead's person or the reader; a late first call where the pipeline has a limit. To call: the reader's own leads with a call due before the end of today in India, and those before Qualified with none set, which is the Calling queue's now and later plus calls due on leads past Qualified.
+- Open work: leads open or to follow up later; orders draft, confirmed or part sent; projects active or on hold. The most pressing is the one that waits longest: a call by its time, the rest since they last changed.
+- An Inventory Manager is not offered With open work, since orders without prices are read one customer at a time; their rows still name the open order. A Sales Team Lead reads no papers, so a pair tells them none rather than nought.
+- A card on the board says whether the reader may call, not why a number may not be: that would read the opt-outs of up to 400 customers. The lead's page says it.
+- The filters by source and campaign are in the address only. A report's row counts the leads of a period in every state, so no view equals it exactly: vs-insight has to say which it opens.
+- A second person's number is saved as an ordinary number, not as WhatsApp.
+
+**Questions:** none that stops the screens.
 
 ## Review

@@ -1,10 +1,4 @@
-import {
-  AGENT_PRINCIPAL_IDS,
-  newId,
-  type CustomerRowDto,
-  type Principal,
-  type RoleKey,
-} from '@shakti/contracts';
+import { AGENT_PRINCIPAL_IDS, newId, type CustomerRowDto, type Principal } from '@shakti/contracts';
 import { withRequestContext, type RequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -300,11 +294,11 @@ describe('the views’ counts', () => {
     }
   });
 
-  it('come with the views each role is offered', async () => {
+  it('come with the views each role is offered', () => {
     const views = Object.fromEntries(
       ROLE_SEED.filter(({ key }) => !/^(agent|system):/.test(key)).map(({ key }) => [
         key,
-        customerViewsOf(principalFor(key as RoleKey, [1])).join(' '),
+        customerViewsOf(principalFor(key, [1])).join(' '),
       ]),
     );
     expect(views).toMatchInlineSnapshot(`
@@ -363,8 +357,11 @@ describe('a row of the list', () => {
   it('shows a dispatcher the orders without their prices, and no lead', async () => {
     const store = await createTestPrincipal('inventory_manager', [1]);
     const page = await asPrincipal(store, (ctx) => listCustomers(ctx, { q: tag }, NOW));
-    const open = Object.fromEntries(
-      page.items.map((row) => [names([row])[0], row.open?.kind ?? null]),
+    const open: Record<string, string | null> = Object.fromEntries(
+      page.items.map((row): [string, string | null] => [
+        names([row])[0] ?? '',
+        row.open?.kind ?? null,
+      ]),
     );
     expect(open).toMatchObject({ ordered: 'order', dealer: 'order', called: null });
   });

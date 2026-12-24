@@ -5,7 +5,6 @@ import {
   type LeadRowDto,
   type LeadView,
   type Principal,
-  type RoleKey,
 } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
@@ -455,10 +454,10 @@ describe('who may read it', () => {
   it('each role sees what the leads it reads hold, and the others are refused', async () => {
     const seen: string[] = [];
     for (const { key } of ROLE_SEED) {
-      const who = principalFor(key as RoleKey, [1], { teamId: team1 });
+      const who = principalFor(key, [1], { teamId: team1 });
       const answer = await rows(who, 'open', { q: tag, limit: 100 }).then(
         (page) => names(page.items).length,
-        (error: { code: string }) => error.code,
+        (error: unknown) => (error as { code: string }).code,
       );
       if (answer !== 'forbidden') seen.push(`${key} ${String(answer)}`);
     }

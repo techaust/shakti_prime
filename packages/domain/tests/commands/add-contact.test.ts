@@ -128,9 +128,9 @@ describe('crm.contact.add', () => {
     const accounts = await createTestPrincipal('accounts', [1]);
     await expect(add(accounts, k.accountId)).rejects.toMatchObject({ code: 'forbidden' });
     // An agent is refused even with every right a caller has.
-    await expect(add({ ...caller, kind: 'agent' } as Principal, k.accountId)).rejects.toMatchObject(
-      { code: 'forbidden' },
-    );
+    await expect(add({ ...caller, kind: 'agent' }, k.accountId)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
     expect(await peopleOf(k.accountId)).toHaveLength(1);
   });
 
