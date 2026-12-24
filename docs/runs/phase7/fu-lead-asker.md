@@ -356,10 +356,35 @@ All of them are right by the brief. That the form makes a new customer for a kno
 - `account_contacts`: `app_user` may update `role` and the stamps only, and nobody but the owner deletes. Its writers on `main`, here and on `feat/vs-customers` only insert, or are definers, so nothing breaks.
 - The events of a lead hold codes only, no person.
 
-#### Still to run
-Finding 2 against the code before this slice; the call bar and the number shown for each role that works leads, as the lead's owner.
+- As the lead's owner, each of the six roles that work leads, in one company and in two, on both pools: the list, the queue, the bar with `askedBy`, and the number shown are all the lead's person's.
+- Project manager, Accounts, the sizing assistant and the briefing see that person's name in the list, as they saw the Owner's; triage and the Co-pilot get the person's id on the lead and no name.
 
-The probes of each way a lead is made, of the rights by role and pool, and of the erasure and the copy are written and wait for the machine's lock. Nothing of them is claimed here yet.
+#### The erasure and the copy (run: one person made eight enquiries by the form, a walk-in and the integrations' command, then every id, text and JSON column of every table searched)
+- Each of the two copies held no name, number or id of the other, where the one who asked again was known.
+- Name and number after the erasure: only finding 5's audit row, and the answer kept in `idempotency_keys` (name and number), which goes with its key when that expires.
+- The id stays, on purpose or as before: on the blanked contact, its consents, its erased lead, the audit rows and the seven `enquiry_repeated` rows, those on the father's kept lead too. It leads to a contact with no name.
+- A lead made after a join by a person who then goes back names nobody and is not reached by that person's erasure, as the lead agreed.
+
+#### Finding 2, against before
+The same scene with the father's lead emptied of its person, which is how the rules read it before this slice: his copy held no lead, note or answer, and both erasures asked about the lead and the note. With the lead naming him, his copy hands them over and the son's erasure asks nothing. So it comes with this slice.
+
+#### One more, low
+| # | Severity | Where | What is wrong | Fix |
+|---|---|---|---|---|
+| 6 | Low (run) | `packages/db/tests/security/lead-makers.test.ts` | A fourth way of my own, in `packages/domain/src/commands/crm`, passed the suite (6 of 6): `schema['opportunities']` under a short name, and an insert through a helper that takes the table | Match the bracket form, and count any `.insert(` of a bare name in a file that mentions the leads |
+
+#### Whose the migrations are
+0472 and 0473 here are `fix/fu-erase-own`'s, an old text of its 0474 and 0475; they are dropped at the prep and were read only where this slice leans on them. This slice's own are 0474 (the column) and 0475. Its lines to carry onto the erasure's new text: in `privacy_shared_records()`, `contact_id` in `lead_shown` and the person named read first (after the erasure's own `v_theirs` and `v_kept`), `asked_again`, and the two tests in `lead`; in `erase_privacy_subject()`, the wider lock on the leads, `contact_id` in the update of the erased leads, and the emptying of the kept ones. The erasure's update now skips a lead erased before, which is right for the link too. When it looks again after an order closes, an erased person's own `enquiry_repeated` row reads as somebody else's: a case for that belongs in the prep.
+
+#### Not checked
+- **No journey was run,** and no screen, picture or dark or narrow page: seat 4's part. I listed the cases of the calling, dialling, leads, walk-in, WhatsApp quote, duplicates, privacy and lead sources specs and read part of the privacy one. None of the listed cases is named for a call or a quote on a customer of two people.
+- The web workers themselves (a signed Meta, Google, WhatsApp or website delivery): their code was read to the command, and the command was run. An import was read, not run here; the builder's cases cover it.
+- The full suites, the build and the plans again: the builder's figures leave no doubt that asked for it.
+- The slice merged with `main` and with the erasure as it is now.
+
+#### Verdict
+**Not ready to merge.** Findings 1 and 2 block it. Finding 3 is the open half of the brief's point 6 and belongs in the same round. Findings 4 and 6 can follow; 5 was there before and is a small change. Who is named, the refusals, the rights and the undoing are sound.
+
 ### Review, people (seat 4, lane 980)
 
 24-12-2026, Opus 5.6 at high, on `37edd9074`, the production build in the cloud VM. Written as it is found; the verdict comes last.
