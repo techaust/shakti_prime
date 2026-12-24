@@ -1,10 +1,4 @@
-import {
-  newId,
-  STAFF_ROLE_KEYS,
-  SyncAttendanceEventRecord,
-  type StaffRoleKey,
-  type SyncChange,
-} from '@shakti/contracts';
+import { newId, STAFF_ROLE_KEYS, type StaffRoleKey, type SyncChange } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
