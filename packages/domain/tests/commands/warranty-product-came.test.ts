@@ -346,7 +346,7 @@ describe('inventory.warranty.raise on a chosen product', () => {
         { context, audit: recorded, outbox: events, ...(now ? { now } : {}) },
         { entityId, serialId, reportedFault: 'The motor hums' },
       ),
-    ).then((out) => ({ out: out as Claim, recorded: recorded.records, events: events.records }));
+    ).then((out) => ({ out: out, recorded: recorded.records, events: events.records }));
   };
   const claimsOn = (serialId: string) =>
     asMigrator((m) => m`select 1 from warranty_claims where serial_id = ${serialId}`);
