@@ -57,8 +57,6 @@ The report names, for each point, the areas that gain and whether a page has to 
 
 ### 24-12-2026, seat 12 (Opus 5.6 at high): point by point
 
-*Written while the first whole round of the phone's journeys runs. The table of checks follows with the final code.*
-
 **1. A table on a phone is compact rows with lines.** Built once as `PhoneRow` (`packages/ui/src/phone-rows.tsx`) and drawn alike by `DataGrid`, `PlainTable` and `CardList`. The name; a line under it with the other values, each with its column's name; the figure at the right with its name under it; the button at the right, or under the row at full width where there is a figure or it does not fit.
 - **What a column can say:** `hideOnPhone` (as before), `phonePlace` (`end`, `line`, `own`), `phoneLabel` (a shorter name, or `null` for a value that explains itself, whose name is still read out). For a grid also `rowAction`, the column of the buttons; one with the id `actions`, or a heading that is not words, needs nothing.
 - **Without a word from the page** every value stays, with its name, and the last `numeric` column is the figure. Empty values are left out.
@@ -118,16 +116,16 @@ Every area gains point 1, 3, 5 and 7 without a change. These lists read better o
 `status-badge.tsx` and its test from `feat/vs-stock`, word for word. Its `number-stepper.tsx` and `number-value.ts` change what a typed number may be, which no point here asks, so they are not taken: expect a small conflict in the imports of `number-stepper.tsx`, where `UnitInput` takes the place of `Input`. No other branch changed a part these points touch.
 
 #### Weight
-No limit moved. Against the brief's wish, a list page is 0.1 to 0.4 kB heavier, not lighter (gzip, first load, before and after):
+No limit moved. Against the brief's wish, a list page is 0.3 to 0.6 kB heavier, not lighter (gzip, first load, before and after):
 
 | Page | Before | After | Limit |
 |---|---|---|---|
-| `/leads` | 189.8 | 190.0 | 194 |
-| `/orders` | 187.8 | 188.1 | 193 |
-| `/inventory/stock` | 188.7 | 188.8 | 193 |
-| `/finance/ageing` | 187.5 | 187.7 | 192 |
-| `/admin/users` | 210.5 | 210.7 | 215 |
-| `/admin/teams`, the nearest to its limit | 208.2 | 208.6 | 210 |
+| `/leads` | 189.8 | 190.1 | 194 |
+| `/orders` | 187.8 | 188.3 | 193 |
+| `/inventory/stock` | 188.7 | 189.0 | 193 |
+| `/finance/ageing` | 187.5 | 187.8 | 192 |
+| `/admin/users` | 210.5 | 210.8 | 215 |
+| `/admin/teams`, the nearest to its limit | 208.2 | 208.8 | 210 |
 
 The first form was 1.0 kB heavier. The row's looks went to the kit's styles, and what only an open column chooser or a list sorted in memory needs is fetched apart.
 
@@ -136,6 +134,31 @@ The first form was 1.0 kB heavier. The row's looks went to the kit's styles, and
 - `reports.spec.ts`: the name of a row is found by `.phone-name`.
 - `whole-sentences.test.tsx`: the day of a moment is held together in its `time`.
 - `shell.spec.ts`, "ends every page above it": what a closed explanation holds is no longer measured, since it is not drawn. It asks the same of everything that is.
+
+#### Checks
+On `89b765cc5`; after it only the buttons of a row whose page wraps them in a box of its own changed (`styles.css`), and what was run again for that is said beside it.
+
+| Check | Result |
+|---|---|
+| Typecheck, whole lint, `format:check`, copy lint | clean |
+| Unit tests | ui 271, web 3,230 (1 skipped), all pass |
+| Build and `js-budget` | 139 pages within their limits |
+| Journeys, three projects: design, shell, reconciliation | 318 passed, 28 skipped, none failed |
+| Journeys, the phone alone, every file, once | **581 passed, 29 failed, 4 flaky, 18 did not run.** That round was the second on the same seed. 28 of the 29 had passed in the round before it, on the fresh seed. The other, reconciliation, was a fault of this slice and is mended |
+| Security suite | not run: no query, command, schema or suite changed |
+| Document links | one finding, not of this slice (`fu-label-files.md`) |
+
+**Not known until the last round:** whether those 28 fail only because their rows were used up. That they passed on the fresh seed says so; no round of the final code on a fresh seed has shown it. The lists on the two desktop projects have had no journeys but design, shell and reconciliation.
+
+**Not run:** Lighthouse, a screen reader, a real phone.
+
+#### Pictures the prep makes again
+Every list on a phone, so nearly every file that pictures one (some 60), every page there with a way back, and `/design` in all three projects with the new `design-rows`. On a desktop: the form page's header, a table with a masked value and a button in its last column, badges in narrow columns.
+
+#### Found on the way, not mended here
+- **The top bar is 10 px too wide** at 320 px with text at twice its size, once the bell's count has two digits (the shell's).
+- **A date in a sentence a page writes itself** still breaks, for example "Prices from 01-04-2026": the page wraps it in `keepDates()`.
+- My pushes were refused for some 40 minutes, since the lead's five points had come in, and I did not see it: the script hid the answer. Nothing was lost.
 
 #### For the lead: the last round
 **FRESH DATABASE PLEASE,** one, on 54331. Three servers side by side would not work from this worktree: `e2e/.auth/users.json`, the saved sessions and `next.log` are one file each, so three seeds would write over one another's sign-in secrets.

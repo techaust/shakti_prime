@@ -97,11 +97,11 @@
 @utility phone-actions {
   @apply flex max-w-full grow flex-wrap gap-2 empty:hidden;
   & > *,
-  & > div > * {
+  & > :not(button, a) > * {
     @apply grow;
   }
-  & > div {
-    @apply flex flex-wrap gap-2;
+  & > :not(button, a) {
+    @apply flex flex-wrap gap-2 py-0;
   }
   &:has(.size-control:only-child) {
     flex: 0 1 auto;
