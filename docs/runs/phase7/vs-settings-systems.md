@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-systems` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 18, Opus 5.6 at high, 24-12-2026 |
-| State | on the fresh database this area's journeys pass in the three projects (`desktop-light` 67 and 124, with `shell` and `leave-guard` 117; `desktop-dark` and `phone` 63 and 118 each), `agent-traces` after one step was mended; the security files of this area and every list pass after the second merge; the pictures are looked at, 24-12-2026 14:55 UTC |
-| Next step | the last whole typecheck, lint, format, copy and unit tests are running; then the done report |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026 |
+| State | done, 24-12-2026: the screens, the journeys in the three projects and the last checks; `feat/vs-shell` is in as of `c89dabd27`. The full `test:security` after that merge is GitHub's run |
+| Next step | the two reviews; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -276,17 +276,137 @@ The repeat's failure is `fail-closed.test.ts`, which counts the agent principals
 
 Approved: the six decisions stand, the last login of a message and the files waiting come when a read of them exists (a follow-up, not here). The screens follow, on `feat/vs-shell` as it stands on the line (its run file, lane 834).
 
-### 24-12-2026, seat 18, lane 862 (cloud worktree): paused, not done
-**Where it stands.** Every screen of the brief is built on `feat/vs-shell` as of `db8f2abb4` and pushed. The build of 08:20 UTC passes with every page within its limit in `js-budget.json` (which changed, so the pull request needs `checks-ok`). Two commits since then are neither built nor type-checked: the call notes' record and Print's sign, and `activity-names.ts` moved to `apps/web/src/observability`, which answers that build's one lint error.
+### 24-12-2026, seat 18, lane 862 (cloud worktree): the screens and the journeys
 
-**The journeys, first run** (one project, `desktop-light`, no second try, 16 specs of this area, 08:22 to 08:28 UTC): **93 pass, 15 fail, 4 did not run.** What the failures show, none mended yet:
-| Failing | What the page shows |
+**No path of `EVAL_PATHS` changed**, nothing under `packages/domain/src/ai`, `apps/voice-agent` or `packages/voice`, no migration, no package, nothing under `components/shell` but one line that leaves its test's list, and nothing in `packages/ui`. `feat/vs-shell` is in as of `c89dabd27`, with it migrations 0461 to 0471 of others. **`js-budget.json` changed, so the pull request needs the owner's `checks-ok`:** four new pages have a line, `/admin/agents` and `/admin/integrations` are lower, the five lines of the reports that are tabs now are gone, none is higher. Skills loaded: `add-command` (first lane), `vercel-react-best-practices`.
+
+**What each address is now** (`apps/web/src/app/(bos)/admin/...`)
+| Point | Address | Built from |
+|---|---|---|
+| 1 | `/admin/integrations`, **`/admin/integrations/details`** | `components/integrations/{connections-overview,connection-acts,connection-details}.tsx`, over `observability/connections.ts` |
+| 2 | `/admin/integrations/tally`, **`.../tally/new`** (a first key, or a new one with `?computer=`), **`.../tally/versions`** | `components/tally/{tally-overview,tally-asks,computer-setup,copy-box,link-company-dialog,release-list,tally-releases}.tsx` |
+| 4 | `/admin/agents` | `components/agents/{assistants-overview,assistant-asks,voice-spend-section}.tsx` |
+| 5 | **`/admin/agents/[agent]`**, first tab | `assistant-form`, `assistant-work`, `assistant-notes`, `sign-off`; rules in `screens/assistants.ts` |
+| 6 | the same, `?view=record` | `assistant-record`, `record-lists`, `handoff-counts` |
+| 7 | the same, `?view=runs`; `/admin/agents/runs` and one run | `agent-runs`, `runs-table`, `agent-run-trace` |
+| 8 | `/admin/privacy`, a case, incidents, an incident | `privacy-cases`, `privacy-tabs`, `grievance-officer`, `due-words`, `told-when`, `privacy-incident-screen`, `use-privacy-dialogs` |
+| 9 | `/admin/activity` | `components/activity/{activity-filters,activity-list}.tsx`, `observability/activity-names.ts` |
+
+Shared by them: `components/integrations/{ask,company-box,failed-read,page-loading}.tsx`. `ask.tsx` (a button or a More whose act asks first, runs one command and says what became of it) could move to the kit or the frame. New for the browser only: `actions/tally-computers.ts`. One field more in the answer of the assistants' settings, `companiesWithCap`: how many companies have a limit of their own, so the page for every company says "Works in 3 companies" and not "Off".
+
+**Nothing lost.** Where each thing of the old pages went:
+| Before | Now |
 |---|---|
-| `agent-traces`, `concierge`, `copilot`, `phase6-reports` (2), `shadow-pack` (2) | the step looks for a Company box, which is not on the page once one company is chosen at the top; to settle: how the step reads the company |
-| `agents`, `assistants`, `autonomy`, `everything-working`, `tally-read-again` | the step looks for a dialog; the question is an alert dialog (read on the page for the first two, likely for the other three) |
-| `tally` | several computers with one trouble share one band now, so the computer's own sentence is not there |
-| `admin`, `triage` | not settled: Kavita Rawat is not on the first page of Team members, and a second new lead stands in the list; the suites ran on this database first, so its age is the likely cause |
+| Integration health's ten sections, and every button in them | the details page, in the same order; the check of delivery speed is also under More as Time one message |
+| Tally: set up, link, new key, turn the old key off, stop, stop reading, read again, versions | set up and new key on `tally/new`; versions on `tally/versions`; the rest under More of the card, the row or the page |
+| The key and the computer's number with their copy buttons | the steps of `tally/new` |
+| Assistants: the stop of all and of one, the levels, the limit, the sign-off, the figures of 90 days, the day an assistant was taken back, runs and spending | the stop of all in the header; the rest on the assistant's own page, one Save for its level and limit; runs and spending in the table and the limit's note |
+| Talk to Shakti's spending and stop | under the table of the assistants, and a row of Is everything working? |
+| Five reports and their five addresses | the tab Its record; the addresses lead there with their company and dates (`next.config.ts`); the five sample pages stay |
+| Runs, their filters, one run with its texts | as before; pages by links, Show earlier and Back to the newest |
+| Privacy: officer, open and all, incidents, each act of a case and an incident | officer as a band while none is named, else a line under the list; the rest in place, the acts that are not next under More |
+| Activity: dates, person, action, result, details | the same; the choices act at once, so Show has gone |
+| The notes for who views one company | said once on each page |
 
-**Left:** these journeys; the same in `desktop-dark` and `phone`; `shell` and `leave-guard`; `lead-sources`, `uat`, `inventory-home`, `margins`, `reports`, `webhooks` and `ocr-trace`, not run yet; the pages with no signal and with nothing on them; the guards of the new tests taken out and seen to fail; later pushes of `feat/vs-shell`; the four security files that failed or changed since the suite's run; the whole typecheck, lint, format, copy, unit tests, build and limits; the report with the scores.
+**Beside the drawing, and why it differs**
+| Page | Difference | Reason |
+|---|---|---|
+| All | no list of settings at the left | the frame draws it (brief, *What vs-shell gives*); on this branch the way back says Settings |
+| Is everything working? | "Last 24 hours", not "Today"; the column Last says "Not recorded" for the message connections; no count of leads in a form nobody connected, no names of customers a message missed | what is counted and kept today; the lead's answers |
+| Tally | more than two computers with one trouble share a band; a card also says how its key ends; a computer that never answered has its own state | a page with twelve bands says nothing; the key's end is how an office tells two keys apart |
+| Set up a computer | the leave question's words are the shared ones | one question for all pages |
+| Assistants | "What you see here is for ..." in the sentence under the title; more than two that earned it are folded; "Works in N companies"; Talk to Shakti under the table; more spending than last month in the plain colour | the page works at a company or at all; mark 13; spending more is not wrong in itself |
+| | the figure is "Approved as they were, 90 days", with its count | the drawing's "People agreed" mixes two measures (brief, point 6) |
+| One assistant | each kind of work has its own box under one for all its work | that is how the levels are kept |
+| Its record | two dates with Show in place of "Last 90 days"; four figures, not three; two lines a kind of work where the drawing has one count | any period up to 92 days, as before; the two measures apart |
+| | Lead sorting shows no cost of one lead | its report never had it (the lead's answer) |
+| A run | no "What it read" and "Who was present"; why, only where a reason is kept | brief, point 7 |
+| Print, Stop all | Stop all is a plain button with red words | as drawn; the kit has no such variant, so the page gives it its colour by a token |
+| Privacy, Activity log | not drawn: made after the pages above | |
+
+**Tests added**
+| File | Tests | What |
+|---|---|---|
+| `apps/web/src/app/(bos)/admin/integrations/page.test.tsx` | 4 | the page's Yes, a part not read, the whole read failed, a row with its button |
+| `apps/web/src/screens/assistants.test.ts` | 10 | an assistant's name and page, and the old reports' addresses; its state from its levels, limit and stop; the companies with a limit of their own; the kinds that never act alone, and the rule of the sign-off |
+| `apps/web/src/screens/privacy.test.ts` | 5 | the days left; what each kind of case waits for, and a closed one for nothing; the copy from asked for to sent, and gone; an erasure |
+| `apps/web/src/screens/audit.test.ts`, `observability/activity-names.test.ts` | 3 and 2 | the last seven days, and dates or a result and an action that are none; the names of assistants and of the system |
+| `packages/domain/tests/queries/agent-inbox.test.ts`, `agent-runs`, `commands/agent-autonomy` | 1 each | the companies with a limit of their own; what a run was for; what waits for the sign-off |
+| `apps/web/e2e/assistants.spec.ts` (new) | 5 | one and all stopped and started, by keyboard and on a phone; one Save of two choices and a limit, and leaving asks; a person of several companies turns each view to another; the picture |
+| `apps/web/e2e/everything-working.spec.ts` (new) | 3 | No with what needs a person and its button; a computer that never answered is a line until it is stopped; one message timed, and the details |
+
+The stop of one assistant moved from `agents.spec.ts` to `assistants.spec.ts`. The journeys of the other areas that named an old word or an old place are mended; no step was dropped.
+
+**Seen to fail without what they test** (taken out, the file run, put back; 13 in this lane): an unread part taken for working; the silent computer first; the companies of a silent computer; the companies with a limit of their own (screen and domain); a stop said after the limit; the kinds that never act alone; an expired copy; a closed case that waits; an unknown action; an unknown result; the names of programs; what waits for the sign-off, once without the rule and once without the look at whether it was given. The early check's 17 stand above.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Journeys on the fresh database, **`desktop-light`** | three groups: 67 pass and 1 fails (`agent-traces`), 124 pass, and 117 pass with `shell`, `leave-guard`, `error-words`, `settings-page`, `teams`, `roles`, `help` and `agent-traces` again after its step was mended. After the last changes and a new build, `privacy`, `integrations`, `everything-working`, `lead-sources` (38) and `concierge`, `shadow-pack`, `phase6-reports` (29) again: all pass |
+| The same, **`desktop-dark`** | 63 and 118 pass, 0 fail, exit 0 both; the ten journeys fewer are those their files run in one project only |
+| The same, **`phone`** | 63 and 118 pass, 0 fail, exit 0 both |
+| `pnpm build`, `js-budget`, on the code of this report | exit 0; "Every page is within its budget (138 pages)" |
+| `pnpm typecheck`, the whole repository | 12 of 12, exit 0, on the last code |
+| `pnpm lint`, the whole repository | exit 0, on the last code |
+| Unit tests | web 3,526 pass, 1 skipped (348 files), on the last code; domain 4,460, contracts 383, ui 253, db 249, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20: all pass |
+| `pnpm format:check`, `pnpm copy-lint` | exit 0 both |
+| `check-doc-links.py` | 1 bad link, in `fu-label-files.md`, which this slice does not touch |
+| **`pnpm test:security --continue`, in full, on a fresh database, before the second merge** (migrations 0461 to 0471 not in) | db 3,906 pass; domain 3,489 pass; web 915 pass, 3 skipped, 2 fail: both `phase5-isolation`, an entry of this slice in its list, mended and the file run again, 38 of 38 |
+| **After that merge**, on the database the journeys had used: this area's files and every list of tables, reads and commands | **domain 1,117 pass** (75 files: `tests/security`, `tests/queries` whole, the agents', privacy, Tally and webhooks' commands); **db 372 pass** (`phase3-isolation`, `phase4-sweep`, `phase5-isolation`, `agents`); **web 205 pass, 1 skipped** (17 files: the three inventories, `settings-page`, `integration-health`, `notifications`, `tally`, `webhooks`, `outbox`, `privacy-export`, `agent-demotion`, `record-place`, `triage`). At first db did not start and two of `tally-connector` failed, on the journeys' own rows (a quote series and a published Tally version); with those rows taken out of this slot's database, all pass, and no code changed |
+
+**Fresh database needed** for the full suite after the merge: it is GitHub's run at integration. This lane's plans are the early check's, since no read changed after it but one field worked out from the same rows.
+
+**What the journeys found.** `admin`, `triage`, `agent-traces` and `copilot` failed on the aged database. On the fresh one three pass as they were: the suites' rows had crowded out the seed's. `agent-traces` had a fault of its own behind that, a step that looked for the run page's old name; the page is right (the drawing names it by what was done) and the step is mended. A picture of the privacy case showed the day it is due, which changes each day; it is masked. The pictures also showed three small faults on the connections pages, mended: a sentence out of line with its row, a heading larger than its neighbours, an empty "Waiting since" that now says "Nothing waits".
+
+**Pictures looked at,** beside the drawing where it has the page: computer and phone, light and dark, with the seed's rows, with much (50 runs a page, 14 stopped computers), little and nothing (a company with no case, incident, run or record; dates with no activity; no office computer). No page moves sideways. With no signal (earlier in this lane), ten acts were tried on a page already open: each keeps the page and says why (new key, stop, link, save, stop all, log a case, the details sheet, Check again, Time one message, Send again). A link or a filter pressed with no signal still goes to the browser's own page (the frame's known M8).
+
+**The 10/10 checklist**
+| Point | |
+|---|---|
+| 1 Tokens and parts | the kit's and the frame's only; no size, colour or space of its own |
+| 2 Layout | list pages, a detail page and two forms, each on the frame's page of its kind |
+| 3 Actions | in the header, one main; the phone's bar at the foot; what is serious asks first and names what happens |
+| 4 Menu | from Settings, each with its way back; every old address still leads to its page |
+| 5 Words and states | copy-lint clean; loading, empty, failed and no signal seen or tested |
+| 6 Accessibility | axe clean on each page the journeys open, in three projects; the stop by keyboard and at 320 px |
+| 7 Weight | no limit raised; four new lines |
+| 8 Pictures | the journeys' in light, dark and phone, looked at; no baseline committed |
+| 9 Differences | the table above |
+| 10 Critique | by the audit's nine questions, by the builder's own eyes (the skill is not in this session): the table below |
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Is everything working? | 9 | "Last" says Not recorded for five of eight rows until a read of it exists; files waiting are not in the verdict; a computer with no linked company is on the Tally page only |
+| Connections in detail | 8 | ten sections and wide tables in the old boxed grid, long on a phone; it is for whoever repairs, so its form was kept |
+| Tally | 9 | More opens on each card, row and page, three places for one kind of act; stopped computers are listed in full, with no fold |
+| Set up a computer | 9 | the leave question does not say the key is lost |
+| Versions | 9 | plain, but the form stands over the list, which is what most come to read |
+| Assistants | 9 | six lines say "Off, no daily limit" until the client sets limits; no way to give one from the list |
+| One assistant, what it may do | 9 | each kind has its own box, long for WhatsApp replies on a phone |
+| Its record | 9 | two measures of agreement need their sentence read once |
+| What it did, and one run | 9 | "Not recorded" for what older runs were for; the why is one sentence of the checks, not the model's reasons |
+| Privacy cases and incidents | 9 | not drawn; two rows of tabs where a person works in several companies |
+| Activity log | 9 | not drawn; the filters take two rows on a computer |
+
+**Decided here, for the lead to read**
+1. An assistant's address is its plain name (`draft-quotes`). It opens at All companies only for a person who covers the group.
+2. The record opens on the 90 days of the sign-off's rule; the sample pages stay at 30.
+3. Once a company is chosen at the top there is no Company box; another is reached at the top. With several viewed, each view has the box.
+4. Process again and Send again on one row act on each item of that row by the command each had, one after the other, and say how many were done.
+5. A new key for a computer already set up ends with the step that turns the old key off.
+6. The runs page by links and are drawn on the server.
+7. Activity log: the choices act at once; dates it cannot read fall back to the last seven days; a person who did nothing in those dates is left out.
+8. An incident closed with nobody told says "Not told".
+9. The runbooks, the glossary and the help pages say the new places, since their steps had become untrue.
+
+**For the lead, or another slice**
+- The health check has no line for a computer with no linked company, so "Is everything working?" does not name it; the Tally page does.
+- `apps/tally-connector/README.md` (about line 49) and `src/messages.ts:10` name the old place, and the assistants' prompts the old names. Several `errors.*` sentences and `tallyChecks.intro` (vs-money) still say "connector".
+- The kit has no plain button with red words; `components/integrations/ask.tsx` could move to the kit or the frame.
+- The lost-phone entry of `fu-phone-empty` is not on this branch: whoever merges second adds it.
+- A Yes on the first page and a failed read cannot be made in the journeys' database; `page.test.tsx` holds them.
+- **At integration, baselines:** gone are `sizing-report-spend`, `concierge-spend`, `copilot-spend`, `tally-connector-card`, `tally-connector-key`; new are `assistant-settings`, `everything-working`, `agent-runs`, `agent-run-trace`, `tally-computer-key`, `tally-computer-card`; the others of these specs change.
+
+**Unfinished:** nothing of the brief but what the lead's answers left for a follow-up (the last message of a connection, the files waiting, the cost of one lead).
 
 ## Review
