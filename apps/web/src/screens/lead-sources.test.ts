@@ -39,12 +39,12 @@ describe('how a source stands', () => {
     expect(sourceState({ ...source, fieldMap: { phone_number: 'phone' } }, [])).toBe('unmatched');
     expect(sourceState({ ...source, pageTokenSet: false }, [])).toBe('pageMissing');
   });
-  it('needs a key that is on when it is a website, its own or one for no website', () => {
+  it('needs a key of its own that is on when it is a website', () => {
     expect(sourceState(site, [])).toBe('keyOff');
     expect(sourceState(site, [key(ID, '2026-12-01T00:00:00.000Z')])).toBe('keyOff');
     expect(sourceState(site, [key(LINE)])).toBe('keyOff');
     expect(sourceState(site, [key(ID)])).toBe('connected');
-    expect(sourceState(site, [key(null)])).toBe('connected');
+    expect(sourceState(site, [key(null)])).toBe('keyOff');
   });
 });
 

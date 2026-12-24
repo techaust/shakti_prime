@@ -97,7 +97,8 @@ export type SourceState = 'unmatched' | 'pageMissing' | 'keyOff' | 'connected';
 
 /**
  * Whether a source's leads really arrive: its questions name the person, a Facebook form's Page is
- * connected, and a website has a key that is on, its own or one that is for no website.
+ * connected, and a website has a key of its own that is on. An enquiry with a key for no website
+ * names its business line itself and follows nothing that is set for the website.
  */
 export function sourceState(
   source: Pick<IngestSourceDto, 'id' | 'provider' | 'fieldMap' | 'pageTokenSet'>,
@@ -106,9 +107,7 @@ export function sourceState(
   if (!mapIsComplete(source.fieldMap)) return 'unmatched';
   if (source.provider === 'meta_leadgen' && !source.pageTokenSet) return 'pageMissing';
   if (source.provider === 'website') {
-    const on = keys.some(
-      (k) => k.revokedAt === null && (k.sourceId === source.id || k.sourceId === null),
-    );
+    const on = keys.some((k) => k.revokedAt === null && k.sourceId === source.id);
     if (!on) return 'keyOff';
   }
   return 'connected';
