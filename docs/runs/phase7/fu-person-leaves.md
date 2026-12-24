@@ -199,6 +199,51 @@ GitHub's run of the same commit (51669415537): every check but the second part o
 
 **Pictures to make, and no others:** `mark-as-left`, `home-left-sign-in`, `put-back` and `notification-settings`, in desktop-light, desktop-dark and phone, from `e2e/person-leaves.spec.ts` and `e2e/notifications.spec.ts`. Not run yet.
 
+### 24-12-2026, seat 7 (lane 1024): done
+
+Takes the place of the two reports above where they say "not run". What was built, the rules broken once, EXPLAIN and what was settled without a ruling stand there.
+
+**What the lead must decide**
+
+1. **The sign-in that closes by itself** stays the owner's. The setting is `tell`; nothing switches `close` on.
+2. **Whoever left does not put themselves back:** not their record, not their own last day taken back or put off, not their sign-in on another record (`employee_own_return`). No ruling asked for it; say if it goes too far.
+3. **The days between leaving and coming back** count as days on the staff list, without check-ins; HR's question says to check them. A second period of employment would need a table of its own.
+4. **Taking a company back from the archive:** no screen does it, so nothing asks who must hold it first. INCIDENTS §41 says it, with the exact step for a company no Executive holds.
+5. **Can wait:** leave asked for days after a last day still to come is not refused; HR withdraws it.
+
+**`main`** is in up to #491 (`23547e136`, its head), by `03bf246ad`, before the full suite ran; nothing newer was there at 22:09 UTC. It brought no migration and no change of schema, so `0477` and `0478` stay the last. Nothing in it redefines a function or policy of this slice, and nothing in it asks who is on the staff list by `active`.
+
+**The full security suite** was green in one run on an empty database at `d2df0cc0e`, which holds #491. Since then only `e2e/person-leaves.spec.ts` and this file changed, so it was not run again.
+
+**Checks at `c215631b3`:** `pnpm typecheck` 12 of 12; `pnpm lint` and `pnpm format:check` exit 0; `copy-lint` clean; `pnpm test` 12 of 12 (domain 4,553, web 3,683 passed and 1 skipped); `db:generate`, `db:docs` and `machines:docs` change nothing; `pnpm build` passes; every page is within its budget (139 pages, none raised; `/admin/users` 213.9 of 215, `/hr/people/[id]` 209.0 of 210, `/home` 183.2 of 185).
+
+**The corrected journey** ran on a freshly migrated and seeded database with `e2e/notifications.spec.ts`, in desktop-light, desktop-dark and phone, pictures not compared: 42 passed, 2 skipped (the store manager's journey, which runs in desktop-light alone), none tried twice.
+
+**GitHub's run 51669415537** (at `d2df0cc0e`): every check passed but the second part of the journeys, in each project, by the same two journeys. No other journey and no other picture failed.
+
+- `notifications.spec.ts`, the picture `notification-settings`: this slice adds a kind of notice, so everybody's list has one line more. Nothing to mend; the picture changes.
+- `person-leaves.spec.ts`: its axe check of *Suspend* ran before the question was fetched, a fault of the journey, mended in `c215631b3`; and its pictures have no baseline.
+
+**The twelve pictures to take**, none made here:
+
+| Picture | Projects | New or changed | Why |
+|---|---|---|---|
+| `person-leaves.spec.ts/mark-as-left.png` | desktop-light, desktop-dark, phone | new | HR's question before *Mark as left* |
+| `person-leaves.spec.ts/home-left-sign-in.png` | desktop-light, desktop-dark, phone | new | The line on Home of who left and can still sign in, with *Suspend* |
+| `person-leaves.spec.ts/put-back.png` | desktop-light, desktop-dark, phone | new | The question that puts a person back on the staff list |
+| `notifications.spec.ts/notification-settings.png` | desktop-light, desktop-dark, phone | changed | One line more, "Someone who left can still sign in" |
+
+GitHub has never drawn `put-back`: the journey before it failed there. Until the baselines are in, GitHub's run fails on these alone.
+
+**Not run:** the Linux pictures; the nightly closing outside tests, since the setting is `tell`; the notice's push to a real phone.
+
+**Clashes to expect** (from a trial merge)
+
+- `feat/vs-people-hr`: `person-screen.tsx`, `people-screen.tsx`, their page and tests, `actions/hr.ts`, `queries/hr/attendance.ts`, `commands/hr/leave.ts`, migration `0477`. Keep its layout and place `LeftQuestion`, `ReinstateQuestion`, `LeavesOn` and `StandingSection`.
+- `feat/vs-settings`: `components/users/*`, the page `/admin/users`, `user-roles.test.ts`, migrations `0477` to `0480`. Keep its page and place `LeftSignIns`, `ClosedLastNight` and *Send the invitation again*.
+- `feat/vs-home`: `home/page.tsx`, one placed part, `LeavingPart`.
+- Whoever merges second: anything that asks who is on the staff list asks `app.on_staff()`, `isOnStaff()` or `onStaffSql()`, never `active`.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
