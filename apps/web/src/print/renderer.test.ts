@@ -30,7 +30,9 @@ describe('chromiumForRuntime (ADR 0009)', () => {
     ['an empty BOS_HOSTING', { NODE_ENV: 'production', BOS_HOSTING: '' }],
     ['only AWS’s own marker', { NODE_ENV: 'production', AWS_LAMBDA_FUNCTION_NAME: 'ssr' }],
   ] as const)('uses the installed Playwright Chromium with %s', async (_label, env) => {
-    await expect(chromiumForRuntime(env)).resolves.toEqual({});
+    await expect(chromiumForRuntime(env)).resolves.toEqual({
+      args: ['--font-render-hinting=none'],
+    });
     expect(serverless.executablePath).not.toHaveBeenCalled();
     expect(serverless.setGraphicsMode).toBe(true);
   });

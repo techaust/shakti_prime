@@ -1,5 +1,5 @@
 {
-  "id": "47ca06c0-f4f8-464a-83e6-22445f1e6932",
+  "id": "e02ccd1d-d5ec-4952-912e-0f919b258db2",
   "prevId": "b070f2a9-137d-410a-9a80-9fb22a726be5",
   "version": "7",
   "dialect": "postgresql",
@@ -47246,7 +47246,7 @@
         },
         "whatsapp_messages_refusal_check": {
           "name": "whatsapp_messages_refusal_check",
-          "value": "\"whatsapp_messages\".\"refusal\" is null or \"whatsapp_messages\".\"refusal\" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed', 'number_out_of_use')"
+          "value": "\"whatsapp_messages\".\"refusal\" is null or \"whatsapp_messages\".\"refusal\" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed')"
         },
         "whatsapp_messages_direction_shape_check": {
           "name": "whatsapp_messages_direction_shape_check",
@@ -47349,12 +47349,6 @@
         "visit_times": {
           "name": "visit_times",
           "type": "timestamp with time zone[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "visit_ids": {
-          "name": "visit_ids",
-          "type": "uuid[]",
           "primaryKey": false,
           "notNull": false
         },

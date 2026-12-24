@@ -439,6 +439,24 @@ The migrations are `0466` and `0467`, timed after the last of `main` and of `fix
 
 M4's second half (a failure WhatsApp reports later told nobody) is a find of its own. The decisions stand, all five. Payment reminders and document requests that can pick a chat on a number out of use go to `fix/fu-chance-tests`' neighbour list as a follow-up of the lead's. Seat 5 looks once more; then the merge line, behind `feat/vs-print`.
 
+### 24-12-2026, seat 16 (lane 958): the two new pictures
+
+Made in the Linux image on `63c436938` (code as at the merge of `main`, `75e306c9a`), on a build of that commit, one project at a time: a fresh database on 54333 to write them (`--update-snapshots=missing`), then another fresh one to compare them, with no update flag. Both spec files ran whole each time. `main` was not taken in and no other picture was written.
+
+| Project | Written | Compared on a second database |
+|---|---|---|
+| desktop-light | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+| desktop-dark | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+| phone | 27 passed, 1 failed | 27 passed, 1 failed; both new pictures match |
+
+**The one that failed, the same in all six runs:** `project-cancel-visits-dialog` (`project-visits.spec.ts`), a stored picture this slice changes: the question now holds "The customer is not told: they have no WhatsApp chat with this company. Please call them.", so it is taller (428 to 484 pixels on a desktop, 560 to 636 on the phone). It was that journey's only error on its first try; the second try stops earlier, since the first had already cancelled its project. Not updated here: the lead takes it from GitHub's run. No other picture of the two files differed.
+
+**What they show,** each looked at in light, dark and phone:
+- `visit-cancel-customer-told`: the booked visit's details with **Cancel visit** pressed once: "The customer is told on WhatsApp.", the empty reason, **Back** and **Cancel visit**.
+- `visit-cancel-customer-not-told`: the same for a customer with no chat: "The customer is not told: they have no WhatsApp chat with this company. Please call them."
+
+The text is whole in all six, nothing overlaps, and the dark ones read clearly. On the phone the heading and the sentence wrap and the buttons are stacked. Every name, number and day is the journeys' own, the days fixed in 2098, so nothing changes from day to day. The customer in the second has "No number saved" beside "Please call them": that is the seed's customer, who has no number, not a fault of the picture.
+
 ## Review
 
 ### 24-12-2026, seat 11 (lane 884)
