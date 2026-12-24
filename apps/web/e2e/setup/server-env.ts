@@ -28,3 +28,10 @@ export const JOURNEY_SERVER_ENV = {
   // A path segment of the address Exotel calls, so without spaces.
   EXOTEL_INCOMING_SECRET: 'journeys-exotel-incoming-path',
 } as const;
+
+/**
+ * The file in apps/web that holds the journeys' server's output, kept by whoever starts it:
+ * playwright.config.ts, `e2e:snap` and CI's journeys job. A journey reads its own mail there
+ * (`e2e/support/mail.ts`).
+ */
+export const SERVER_LOG = 'next.log';

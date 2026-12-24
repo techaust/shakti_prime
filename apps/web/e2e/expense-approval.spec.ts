@@ -49,6 +49,9 @@ function before(month: string): string {
 
 const thisMonth = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
 
+/** The button of a spend's receipt, which the keyboard reaches; the file box it opens is hidden. */
+const RECEIPT_BUTTON = 'button[aria-controls$="-receipt"]';
+
 /** Opens a claim of `total` from the list's view `view`. */
 async function openClaim(page: Page, view: string, total: string) {
   await page.goto(`/finance/expenses?company=${String(J.entityId)}&view=${view}`);
@@ -201,14 +204,19 @@ test.describe('the person', () => {
       rowOf(grid, shownRupees(total)).filter({ hasText: 'Not sent yet' }).first(),
     ).toBeVisible();
 
-    // The receipt is on the new claim now, so the copy of the other window is refused in words that
-    // ask for no second photo of the bill.
+    // The receipt is on the new claim now, so the copy of the other window is refused at the spend
+    // it is about, which says no longer that it has a receipt, in words that ask for no second
+    // photo of the bill.
     await other.getByRole('button', { name: 'Save for later' }).click();
+    const refusedSpend = other.getByRole('group', { name: 'Spend 1' });
+    await expect(refusedSpend.getByRole('alert')).toHaveText(
+      'A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
+    );
+    await expect(refusedSpend.locator(RECEIPT_BUTTON)).toBeFocused();
     await expect(
-      other.getByText(
-        'One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
-      ),
-    ).toBeVisible();
+      other.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
+    ).toHaveCount(0);
+    await expectNoAxeViolations(other);
 
     // And the claim turned down leads to the one that holds its receipt, in place of a copy.
     await open();
@@ -222,6 +230,43 @@ test.describe('the person', () => {
     await expect(page.getByLabel('What you bought or paid for')).toHaveValue(
       'Petrol for the site visit',
     );
+  });
+});
+
+test.describe('the copy of a claim with a receipt that cannot be used', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('names the spend whose photo to add again, and that one alone', async ({ page }) => {
+    await page.goto('/expenses');
+    const turnedDown = rowOf(
+      dataGrid(page, 'Your expense claims, newest first'),
+      shownRupees(J.unread(projectName()).total),
+    ).first();
+    await (await hydrated(turnedDown.getByRole('button', { name: /^Open the claim/ }))).click();
+    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
+    const spend = (n: number) => page.getByRole('group', { name: `Spend ${String(n)}` });
+    const saved = 'A receipt is already saved for this spend. Upload another to replace it.';
+    await expect(page.getByText(saved)).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Save for later' }).click();
+    const sentence = "We couldn't find this receipt photo. Add the photo again.";
+    await expect(spend(2).getByRole('alert')).toHaveText(sentence);
+    await expect(spend(2).locator(RECEIPT_BUTTON)).toBeFocused();
+    await expect(page.getByText(sentence)).toHaveCount(1);
+    await expect(page.getByText(saved)).toHaveCount(2);
+    await expect(spend(2).getByText(saved)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // The first spend taken off, the sentence stays with its own, now the first of two.
+    await spend(1).getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(spend(1).getByRole('alert')).toHaveText(sentence);
+    await expect(spend(1).getByLabel('What you bought or paid for')).toHaveValue(
+      'Lunch at the dealer',
+    );
+    await expect(spend(2).getByText(saved)).toBeVisible();
+    // Taken off too, nothing is left to say. The copy is not saved, so the claim can be copied again.
+    await spend(1).getByRole('button', { name: 'Remove spend 1' }).click();
+    await expect(page.getByText(sentence)).toHaveCount(0);
   });
 });
 
