@@ -42,7 +42,7 @@ import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
 // question HR confirms, the request, the balance, the visit board, attendance and the salary sheet,
 // also when a holiday or the shift changed after the approval. The people, shifts, holidays and
 // leave are this file's own, in company 3 and in a random year of 1990 to 2017, so a second run
-// meets none of its rows. Every figure is a synthetic test value.
+// meets none of its people or leave. Every figure is a synthetic test value.
 
 const E = 3;
 const TAG = testTag(6);
@@ -305,7 +305,14 @@ describe('one number everywhere', () => {
         seenVersion,
         ...(reason === undefined ? {} : { reason }),
       });
-    const made = await issue(0);
+    // A sheet is never deleted, so a database used before may hold this December's already.
+    const [standing] = await asMigrator(
+      (m) => m<{ version: number }[]>`
+        select coalesce(max(version), 0)::int as version from salary_sheets
+         where entity_id = ${E} and to_char(month_end, 'YYYY-MM') = ${month}`,
+    );
+    const version = standing?.version ?? 0;
+    const made = await issue(version, version === 0 ? undefined : 'Another run of this test');
     // A holiday on the Friday, after the approval and the sheet.
     await holiday(on(week, -3));
     // Kept to the Saturday: the Thursday and the Saturday are leave.
@@ -345,7 +352,7 @@ describe('one number everywhere', () => {
       changed: true,
       paidLeaveDays: days.length,
     });
-    const next = await issue(1, 'Leave cut short after the first sheet');
+    const next = await issue(version + 1, 'Leave cut short after the first sheet');
     expect(line(next)?.paidLeaveDays).toBe(days.length);
     expect(line(next)?.paidLeaveDays).toBeLessThan(before);
   });
