@@ -5,9 +5,9 @@
 | Branch | `fix/fu-small-ones` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | briefed |
-| Next step | the build, straight on to done |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 3, Opus 5.6 at high, 24-12-2026 |
+| State | built; points 2 (its list) and 3 wait for `fix/fu-customers-across` |
+| Next step | the review |
 
 ## Brief
 Each stands in a review and is too small for a slice of its own. A point that turns out larger is reported and left.
@@ -49,5 +49,141 @@ The next run on Windows ran out of 5 seconds in two other cases (`service.test.t
 
 - **Point 9 is on its way:** the connector's tests of `71e66730d` stand on `fix/fu-missing-papers` too, byte for byte, since they stop that pull request. They passed on a Windows PC, 148 and 4 skipped. Leave them as they are.
 - **Point 10:** moving a visit of somebody who is no Field Engineer, the visit form shows "Choose who goes", though the visit keeps its person and saves (`visit-form.tsx`, the list "Engineer or crew"). The visit's own person stands in the list.
+
+### 24-12-2026, seat 3: done
+
+**What still waits: the list of point 2 and the whole of point 3, both for `fix/fu-customers-across` (their files stand only there).** Points 1, 4, 7, 8 and 10 are done, and point 9 is on `main` with #485. The exact changes are under "What waits".
+
+The code and the tests are at `a33cc766c`, with `main` at `b5176ecab` in it (two merges: `69f78ed67`, then `b5176ecab`, which brought `withoutIds()`). No migration, no package, no permission changes. The brief names no skill, and none was loaded.
+
+**The points**
+
+| Point | State |
+|---|---|
+| 1. The approver's note | Done. Approving or refusing leave writes "The approver gave a note" in the Activity log, and nothing when there was none. The words stand on the request alone, and are out of the row's input too |
+| 2. Teams | Done but for the list. Whoever does not read every lead of the companies (`crm.lead.read` for a company or wider) is given no number, and the page, a team's people and Change roles say so in words |
+| 3. Two counts that stop at 100 | Waits |
+| 4. The wrong-password email | Done. "If it was not you" now says that signing in from the same place may have to wait up to an hour, with the new password too |
+| 5, 6 | Nothing here, as the brief says |
+| 7. Figures an id may hold | Done. Six looks in five files leave the ids out; two of the eight hold no id and are as they were |
+| 8. The search by six letters | Done. The whole tag |
+| 9. The connector's tests on Windows | Done, and on `main` with #485 |
+| 10. The visit's own person | Done. The form opens with them chosen, also when they are no Field Engineer |
+
+**Point 1.** `commands/hr/leave.ts`. The command that wrote the note is the one `decide()` behind `hr.leave.approve` and `hr.leave.reject`; `hr.leave.cancel` goes through it with no note. Both keep only the request's id as their input (`auditInput`), so a refused or failed try holds no words either. Rows written before hold the note in `after_json.decisionNote` and `input_json.note`. They are readable in the Activity log by whoever holds `audit.read`: Executives, Accounts and General Managers. Nothing is deployed, so only local and test databases have such rows; none was changed. The label for them stays.
+
+**Point 2.** `queries/admin/teams.ts` (`countsEveryLead()`), `dto/team.ts`, the Teams screen and its sheet, the form of roles. One choice beyond the brief: the notice after Move all leads (`crm/reassign-all.ts`) shows a count of leads that stay, and had the same fault. It now says that leads may stay unless the person both moves and reads every lead of the company. Looked at in the browser with the Executive role set to `crm.lead.read` for a team, in one company and in All companies, on a computer and a phone: no number anywhere, and the sentence in each place. As seeded, the numbers are as before.
+
+**Point 4.** The wait the brief quotes stood on `feat/vs-labels-mail`; #483 brought it to `main`, and the sentence is written into that letter (`mail.signInAttempts.ifNotHow`).
+
+**Point 7.** None of the eight used `forbiddenFields()`. `attendance-review.test.ts:516` looks through `{decision, reviewNote}` and `salary-sheets.test.ts:419` through counts, a month and a company number: I wrote out both, and neither holds an id. The look of `privacy-coverage` could also meet its digits in a time, a phone number or a test address, so it now finds the four digits standing by themselves, masked or not; the fixture stores those four and no longer number.
+
+**Point 9.** `vi.setConfig({ testTimeout: 30_000 })` at the head of eight files. They run a Tally and a BOS server (`snapshot-parts`, `sync`, `setup`), a Tally server and real timers (`reader`), a release server and Node processes (`updater`), servers and Node processes (`outbox-kill`), the service itself (`service`), or real timers (`harness.test.ts`, new). Left out: `scheduler` (a test clock), `sign-release` and `release-workflow` (short programs), and the files that start none of these. Folders are removed in up to 20 tries, 250 ms apart, and then fail with their own error. `service.test.ts` also ends a service that a timed-out case left running.
+
+**Point 10.** `visit-form.tsx`, a few lines. Looked at first as it was, as the Project Manager of company 1 and as the Executive in All companies. The name is the one the board already gives its reader; there is no new read of people. For somebody who has left the company the form shows their name, and saving answers as before "The engineer must work for this project's company. Choose someone from this company." The command is unchanged.
+
+**Tests added, and seen to fail**
+
+| Test | Without the change |
+|---|---|
+| `hr.test.ts`, 1 new | fails with `main`'s `leave.ts`, and again with only the input left in |
+| `queries/teams.test.ts`, 1 new | fails with `main`'s `teams.ts` (0 in place of no number) |
+| `handover.test.ts`, 1 new | fails with `main`'s `reassign-all.ts` |
+| `teams.test.tsx`, 2 new | both fail with `main`'s screens and words |
+| `audit.test.ts` (as it is) | fails without the new label |
+| `mail-copy.test.ts`, 2 changed | both fail on `main`'s words |
+| `actions.test.ts:929`, changed | with another serial ending in the same six letters the old search fails, the new one passes |
+| Point 7, 6 looks | each fails with the figure put in, and passes with an id that ends in it. The old look fails on that id in five of the six; in `privacy-coverage` the new pattern alone already passes it, and the old look was seen to fail on the written-out copy |
+| `harness.test.ts`, 3 new | two fail with no second try, two when the last error is swallowed |
+| The 30 seconds | a case held 5.5 s passes in all eight files, and runs out of time without the line |
+| `visit-form.test.tsx`, 3 new | one fails on `main`'s form, another when the person is added twice |
+
+**Checks**
+
+On `a33cc766c`, the final code:
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck --force` | 12 of 12 tasks, none from the cache |
+| ESLint on `packages/domain`, `packages/contracts`, `apps/web/src`, `apps/web/tests`, `apps/tally-connector` | clean |
+| `format:check`, `copy-lint` | clean |
+| Unit tests | contracts 382; domain 4,440; web 3,334 and 1 skipped; connector 151 and 1 skipped |
+| `pnpm build`, `js-budget` | pass; every page within its budget (138 pages) |
+| On Postgres, the test files touched | domain, 8 files: 141 passed; web `actions.test.ts`: 48 passed |
+
+`pnpm test:security` in full, on a new database: db 3,906 passed, domain 3,453 passed, web 872 passed and 3 skipped (they need real text recognition). **It ran at `ef70fd250`, before the last merge of `main`** and before the five files of point 7 changed; those files were run after it, on the merged tree.
+
+Journeys on a new database, computer light, computer dark and phone, pictures not compared: teams, mail, admin, hr and handover 112 passed, 54 skipped (emails are light only); schedule, visits and project-visits 40 passed. They ran on the builds of `71e66730d` and `ef70fd250`, before the last merge.
+
+Plans: no query changed; a count of leads is only left out when its reader may not see them all. They are being measured.
+
+**Runs that failed, and how each was settled**
+
+| Run | Cause | Settled by |
+|---|---|---|
+| First journeys: 30 failed | the pictures, about 2,500 pixels apart outside the Linux image, and `project-handover`'s second try, on rows its first had used | the journeys without the pictures, after a new seed: 82 passed. The pictures themselves are not checked |
+| Second journeys, without a new seed: 6 failed, 6 needed a second try | rows the first run had used | the same run |
+| `admin.spec.ts:30`, three projects | the page shows 50 people by name, and the person it looks for was the 100th of 223 after my domain suites | a new database: 38th of 66, passed at the first try |
+| `alert-counts` (db) | the journeys' seed makes the row in `agent_configs` | the full suite on a new database |
+| `fail-closed` (db) | six agents my domain tests left | the same |
+| `attendance-review`, 2 cases (domain) | the journeys' seed makes 06-10-2026 a holiday of company 2 | the same |
+| `inbox-rights` (domain) | the case reads the first 100 of the inbox, and the used database held thousands of suggestions | the same |
+| Web suite, ended by me at 09:07 | a push was due, and the branch may not move while a suite reads it | the full suite |
+
+**Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`). I expect no other to change: the seeded Executive reads every lead, and no picture shows the form that moves a visit.
+
+**What waits**
+
+1. `packages/domain/tests/queries/team-lead-across.test.ts:516` (`fix/fu-customers-across`): `expect(both).toBe(Math.min((one ?? 0) + (two ?? 0), INBOX_COUNT_LIMIT));`, with `INBOX_COUNT_LIMIT` added to its import from `@shakti/contracts`.
+2. `packages/domain/tests/security/several-company-reads.ts` (`fix/fu-customers-across`), under `'apps/web/src/actions/teams.ts'` of the group "The group's own rows, or the company's settings": take out `'countOpenLeads countOpenLeads'`, `'listTeamPeople listTeamPeople'` and `'loadTeams teamsScreen'`, leave `'listTeamOptions listTeamOptions'`, and add this group after it:
+
+   ```ts
+   {
+     word: 'no team rule',
+     reason:
+       'Open leads are counted only for whoever reads every lead of the companies; anyone else is given no number, and the screen says so.',
+     calls: {
+       'apps/web/src/actions/teams.ts': [
+         'countOpenLeads countOpenLeads',
+         'listTeamPeople listTeamPeople',
+         'loadTeams teamsScreen',
+       ],
+     },
+   },
+   ```
+
+   and in `several-company-reads.test.ts`, "a reason is no wider than it is true":
+
+   ```ts
+   it('says of the counts of Teams who is given them', () => {
+     for (const call of [
+       'countOpenLeads countOpenLeads',
+       'listTeamPeople listTeamPeople',
+       'loadTeams teamsScreen',
+     ]) {
+       expect(reasonOf('apps/web/src/actions/teams.ts', call), call).toMatch(
+         /^Open leads are counted only for whoever reads every lead/,
+       );
+     }
+   });
+   ```
+
+**Where branches meet this one**
+- `fix/fu-leave-cancel`: `leave.ts` and `en.json` conflict. In `decide()` keep this branch's `before`, `leaveDays` and `decisionNoteGiven`, and theirs for `onlyApprover`. On `hr.leave.approve` keep `auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover']` and `auditInput: withoutDecisionNote`. Keep every label.
+- `fix/fu-two-tabs`: it moves `teams` in `en.json`; put `leadsNotSeen` and `peopleSheet.leftNotSeen` in the moved block. In `teams-screen.tsx` only the comment conflicts.
+- `feat/vs-settings`: `leadsLeft` and the open leads may now be null. `teams-table.tsx:58` must show no badge for null, and its page, its people sheet and its roles form need this branch's sentences.
+- `feat/vs-visits`: `visit-form.tsx` conflicts; take theirs. See "For the lead".
+
+**For the lead**
+- From seat 3: lane 911 gives this seat the review of vs-buying, which this seat began (lane 768: the data side, up to 0af7f245e). The readme says a seat never builds and reviews the same slice, so another seat should have it; seat 3 will not start it unless the lead answers that it should. Lane 906 is taken. (The seat's, not the slice's.)
+- `feat/vs-visits`, `schedule/[entityId]/[slotId]/move/page.tsx:117` builds the list from Field Engineers only, so by reading it has point 10's fault. The line it needs, in `engineers`: `...(visit.engineerId === null || people.data.people.some((p) => p.id === visit.engineerId && p.roleKey === 'field_engineer') ? [] : [{ id: visit.engineerId, name: who }])`. `visit-form.test.tsx` then needs fitting to the new form.
+- Point 10's fault in two other places, left as agreed: a visit dropped, with a clash, on the row of another person who is no Field Engineer, and a visit of a crew archived since. Both open with "Choose who goes"; the second is by reading.
+- Point 1's class elsewhere, not built: the asker's own note in the row of `hr.leave.request`, the note on a correction of attendance (`hr.regularisation.*`), the note of a check-in review and the reason of `hr.leave.adjust`. The approver's note also stands in the answer kept for a repeated press (`idempotency_keys`), which is no audit row.
+
+**Not run:** Windows by me (the lead ran the connector's tests on a Windows PC: 148 passed, 4 skipped); the pictures; the journeys and the full suite on the last merge.
+
+**Assumptions:** no number and a sentence, rather than a wider read, is the right answer of point 2, since who reads a lead is the role's to say; "The approver gave a note" is a fact worth keeping and says nothing of the words; the visit's own person stands last under "Engineers", as the board lists them among its engineers.
+
+**Changed on this lane's own database only, all of them gone with it:** the Executive role's scope for `crm.lead.read` (set to a team, then back), one team's name and one test person's team; for point 10, three journeys' visits written again under another person, and a role given and taken away.
 
 ## Review
