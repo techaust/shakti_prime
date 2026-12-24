@@ -397,6 +397,20 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 
 **Two shared test lists became shorter,** with the coordinator's agreement: `components/shell/page-actions.test.ts` (`orders/order-screen.tsx`, `quotes/quote-screen.tsx`) and `style-rules.test.ts` (`components/quotes`). Both list screens still to convert, and these are converted.
 
+**Plans**, `pnpm --filter @shakti/domain spike:orders`, `EXPLAIN (ANALYZE)` under `app_user` with row security on, 20,000 orders of which 1,600 still to send, on a database the suites and the journeys had used (execution time; the target is 200 ms)
+| Read | E | TL | LC | SM | IM, no prices |
+|---|---|---|---|---|---|
+| Needs attention | 34 | 35 | 37 | 16 | 6 |
+| On the way | 158 | 185 | 25 | 14 | 26 |
+| Delivered, All, Held for credit | 10 to 19 | 8 to 18 | 9 to 15 | 12 to 16 | 1 to 3 |
+| 200 customers found | 8 | 8 | 11 | 6 | |
+| The counts of the four views | 165 | **197** | 26 | 12 | 107 |
+| Dealers to choose from, by name; 50 found | 10; 1 | 7; 1 | 3; 1 | | |
+| Salespeople to choose from | 2 | 0.1 | | | |
+| One order: history; paid; papers | 2; 0.2; 5 | | 2; 0.3; 6 | | |
+
+A team lead's counts stay near the target, as the early check said. The plans of the dealers and of the salespeople are new in the script.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the release of a credit hold (tried: the debt grew from ₹40,000 to ₹9,00,000 meanwhile), an order cancelled that somebody has just confirmed.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
