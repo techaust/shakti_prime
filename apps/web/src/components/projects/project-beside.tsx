@@ -19,14 +19,13 @@ import { useVisitStepName } from '../schedule/use-visit-step-name';
 
 /**
  * Beside the tabs, under the band on a phone (docs/runs/phase7/vs-projects.md, point 10): the
- * next visit, the customer with Call and Directions, and the people on the project.
+ * next visit, and the customer with Call and Directions.
  */
 export function ProjectBeside({
   view,
   visits,
   contact,
   customer,
-  people,
   schedules,
 }: {
   view: ProjectViewDto;
@@ -36,14 +35,11 @@ export function ProjectBeside({
   contact: VisitContactDto | null;
   /** The customer's page, for whoever reads the company's customers. */
   customer: Route | undefined;
-  /** The page People on the project, for whoever may change them. */
-  people: Route | undefined;
   schedules: boolean;
 }) {
   const t = useTranslations('projects');
   const { project } = view;
   const ended = project.state === 'completed' || project.state === 'cancelled';
-  const names = new Map(view.people.map((person) => [person.id, person.name]));
   const place =
     view.village === null
       ? null
@@ -54,9 +50,15 @@ export function ProjectBeside({
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {ended && visits?.open.length === 0 ? null : (
-        <Section title={t('beside.visit')}>
+        <section
+          aria-labelledby="next-visit"
+          className="border-border flex min-w-0 flex-col gap-1 rounded-lg border p-4"
+        >
+          <h2 id="next-visit" className="text-text-muted text-body-dense font-medium">
+            {t('beside.visit')}
+          </h2>
           {visits === undefined ? (
-            <p className="text-text-muted">{t('beside.visitUnread')}</p>
+            <p>{t('beside.visitUnread')}</p>
           ) : (
             <Visits
               visits={visits}
@@ -66,7 +68,7 @@ export function ProjectBeside({
               }
             />
           )}
-        </Section>
+        </section>
       )}
       <Section
         title={t('beside.customer')}
@@ -80,38 +82,53 @@ export function ProjectBeside({
         {place === null ? null : <p className="text-text-muted break-words">{place}</p>}
         <CustomerActs contact={contact} name={name} point={view.mapPoint} />
       </Section>
-      <Section
-        title={t('beside.people')}
-        link={
-          people === undefined ? undefined : (
-            <Link href={people} aria-label={t('beside.changePeople')}>
-              {t('beside.change')}
-            </Link>
-          )
-        }
-      >
-        <Facts
-          items={[
-            {
-              id: 'manager',
-              label: t('page.owner'),
-              value:
-                project.ownerId === null
-                  ? t('page.ownerNone')
-                  : (names.get(project.ownerId) ?? t('page.ownerNone')),
-            },
-            {
-              id: 'people',
-              label: t('beside.onIt'),
-              value:
-                project.assigneeIds.length === 0
-                  ? t('page.peopleNone')
-                  : project.assigneeIds.map((id) => names.get(id) ?? '').join(', '),
-            },
-          ]}
-        />
-      </Section>
     </div>
+  );
+}
+
+/** The people on the project: its manager, and who works on it. */
+export function ProjectPeople({
+  view: { project, people },
+  change,
+}: {
+  view: Pick<ProjectViewDto, 'project' | 'people'>;
+  /** The page People on the project, for whoever may change them. */
+  change: Route | undefined;
+}) {
+  const t = useTranslations('projects');
+  const names = new Map(people.map((person) => [person.id, person.name]));
+  return (
+    <Section
+      title={t('beside.people')}
+      link={
+        change === undefined ? undefined : (
+          <Link href={change} aria-label={t('beside.changePeople')}>
+            {t('beside.change')}
+          </Link>
+        )
+      }
+    >
+      <Facts
+        items={[
+          {
+            id: 'manager',
+            label: t('page.owner'),
+            value:
+              project.ownerId === null
+                ? t('page.ownerNone')
+                : (names.get(project.ownerId) ?? t('page.ownerNone')),
+          },
+          {
+            id: 'people',
+            label: t('beside.onIt'),
+            value:
+              project.assigneeIds.length === 0
+                ? t('page.peopleNone')
+                : project.assigneeIds.map((id) => names.get(id) ?? '').join(', '),
+          },
+        ]}
+      />
+    </Section>
   );
 }
 
@@ -208,7 +225,9 @@ function Visits({
   }
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {visits.open.length === 0 && !ended ? <p>{t('page.visitNone')}</p> : null}
+      {visits.open.length === 0 && !ended ? (
+        <p className="font-semibold">{t('page.visitNone')}</p>
+      ) : null}
       {visits.open.map((visit) => (
         <div key={visit.id} className="flex min-w-0 flex-col items-start gap-1" data-dynamic>
           <p className="font-semibold">
@@ -223,9 +242,9 @@ function Visits({
             <StatusBadge tone="warning">{t('beside.notConfirmed')}</StatusBadge>
           ) : null}
           {seeOn === undefined ? null : (
-            <Link href={seeOn(visit)} className="text-accent-text hover:underline">
-              {t('beside.seeSchedule')}
-            </Link>
+            <Button asChild variant="secondary" size="sm" className="mt-1">
+              <Link href={seeOn(visit)}>{t('beside.seeSchedule')}</Link>
+            </Button>
           )}
         </div>
       ))}

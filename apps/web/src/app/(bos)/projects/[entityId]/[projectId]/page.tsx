@@ -6,6 +6,7 @@ import type {
 } from '@shakti/contracts';
 import { UPLOAD_LIMITS } from '@shakti/domain';
 import { Button, StatusBadge } from '@shakti/ui';
+import { VisitScheduleIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { ListSkeleton } from '@shakti/ui/skeletons';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -26,7 +27,11 @@ import type { ActionResult } from '../../../../../actions/result';
 import { projectVisits, visitContact } from '../../../../../actions/schedule';
 import { getSubsidyFlow } from '../../../../../actions/subsidy';
 import { bandHoldsMove, ProjectBand } from '../../../../../components/projects/project-band';
-import { Directions, ProjectBeside } from '../../../../../components/projects/project-beside';
+import {
+  Directions,
+  ProjectBeside,
+  ProjectPeople,
+} from '../../../../../components/projects/project-beside';
 import { ProjectLine } from '../../../../../components/projects/project-line';
 import { ProjectMore } from '../../../../../components/projects/project-more';
 import { ReadFailed } from '../../../../../components/projects/read-failed';
@@ -201,11 +206,9 @@ export default async function ProjectPage({
         flow={flow}
         surveyedAt={valueOf(survey)?.survey?.submittedAt ?? null}
       />
+      {/* On a phone the visit and the customer come before the tabs and the people after them. */}
       <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]">
-        <aside
-          aria-label={t('beside.label')}
-          className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-        >
+        <aside aria-label={t('beside.label')} className="min-w-0 lg:col-start-2">
           <ProjectBeside
             view={view}
             visits={shown.visits}
@@ -213,17 +216,17 @@ export default async function ProjectPage({
             customer={
               rights.readsCustomers ? customerHref(project.accountId, ids.entityId) : undefined
             }
-            people={people}
             schedules={rights.schedules}
           />
         </aside>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <ProjectTabs tabs={tabs} tab={tab} {...shown} />
-        </div>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <Suspense key={tab} fallback={<ListSkeleton label={t('page.loading')} rows={4} />}>
             <TabBody tab={tab} {...shown} survey={survey} subsidyFailed={subsidy} />
           </Suspense>
+        </div>
+        <div className="min-w-0 lg:col-start-2">
+          <ProjectPeople view={view} change={people} />
         </div>
       </div>
     </Page>
@@ -265,6 +268,7 @@ async function SecondaryAct({
     return (
       <Button asChild variant="secondary">
         <Link href={bookVisitHref(project.entityId, project.id)}>
+          <VisitScheduleIcon aria-hidden />
           {t('waiting.button.book_visit')}
         </Link>
       </Button>

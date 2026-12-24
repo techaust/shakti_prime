@@ -57,7 +57,6 @@ function render({
         visits={visits}
         contact={contact}
         customer={undefined}
-        people={undefined}
         schedules={schedules}
       />
     </NextIntlClientProvider>,
