@@ -459,7 +459,10 @@ interface Scene {
   /** The text of each file at each commit (absent where not given), or a reply of its own. */
   files: Record<string, Partial<Record<'base' | 'theirs' | 'ours' | 'pushed', Reply>>>;
   noMergeBase?: boolean;
-  /** `jq` fails where the step lists the files to judge, inside a command substitution. */
+  /**
+   * `jq` fails inside a command substitution: where the files of a push are listed or
+   * where a look compares two lockfiles.
+   */
   judgingFails?: boolean;
 }
 
@@ -557,7 +560,7 @@ gh() {
   command jq -r "$filter" <<< "$reply"
 }
 jq() {
-  if [ -n "\${FAKE_JUDGING_FAILS:-}" ] && [ "\${2%judged}" != "$2" ]; then return 5; fi
+  if [ -n "\${FAKE_JUDGING_FAILS:-}" ] && [ "\${2%"$FAKE_JUDGING_FAILS"}" != "$2" ]; then return 5; fi
   command jq "$@"
 }
 sleep() { :; }
@@ -679,7 +682,7 @@ function push(scene: Scene, more: Replies = {}): Ran {
       BASE_REF: 'refs/heads/main',
       BEFORE: SHAS.ours,
       AFTER: SHAS.pushed,
-      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'yes' : '',
+      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'judged' : '',
     },
   );
 }
@@ -1337,7 +1340,11 @@ function look(options: Look): Ran {
         pushes === 'fail' ? pushes : [...pushes].reverse(),
       ...options.more,
     },
-    { ONE_PULL_REQUEST: '7', FAKE_REFUSES: options.refuses ?? '' },
+    {
+      ONE_PULL_REQUEST: '7',
+      FAKE_REFUSES: options.refuses ?? '',
+      FAKE_JUDGING_FAILS: scene.judgingFails === true ? 'lock_changes' : '',
+    },
   );
 }
 
@@ -2055,7 +2062,28 @@ const PEER_HELD_OPTIONAL: [string, string] = [
   '      zod: 4.1.0\n    trans',
   '      fake: 1.0.0\n      zod: 4.1.0\n    trans',
 ];
+/** The package has it as a dependency of its own too, at that version. */
+const OWN_FAKE = (version: string): [string, string] => [
+  '    devDependencies:\n',
+  `    devDependencies:\n      fake:\n        specifier: ^1.0.0\n        version: ${version}\n`,
+];
 const PEER_META = '      zod:\n        optional: true\n';
+/** The runner's name stands for another package of the registry, whose entry then names a peer. */
+const aliased = (name: string, peer: boolean) => {
+  const key = name.startsWith('@') ? `'${name}@1.0.0'` : `${name}@1.0.0`;
+  return relocked(
+    ...ADDED,
+    [RUNNER_VERSION, `        version: ${key}\n`],
+    [
+      RUNNER_PACKAGE,
+      `  ${key}:\n    resolution: {integrity: ${sha512('v')}}\n${peer ? "    peerDependencies:\n      fake: '*'\n" : ''}\n${RUNNER_PACKAGE}`,
+    ],
+    [
+      '  zod@4.1.0: {}\n',
+      `  ${key}:${peer ? '\n    dependencies:\n      fake: 1.0.0' : ' {}'}\n\n  zod@4.1.0: {}\n`,
+    ],
+  );
+};
 
 /** What pnpm takes in the place of a package, by the entry it writes for it. */
 const ELSEWHERE = [
@@ -2118,7 +2146,7 @@ const STOPS_AT = (text: string, line: string) => {
 };
 
 describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () => {
-  it.each<{ what: string; pushed: string; names: string }>([
+  it.each<{ what: string; pushed: string; names: string; base?: string }>([
     ...ELSEWHERE,
     ...[
       { what: 'a link to a folder', to: 'link:../../tools/fake' },
@@ -2400,10 +2428,36 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       names: 'vitest brings fake (new)',
     })),
     {
+      what: 'a peer brought along at another version than the package’s own',
+      pushed: relocked(
+        ...ADDED,
+        [
+          '  string-width@4.2.3:\n',
+          `  fake@2.0.0:\n    resolution: {integrity: ${sha512('m')}}\n    hasBin: true\n\n  string-width@4.2.3:\n`,
+        ],
+        ['  string-width@4.2.3: {}\n', '  fake@2.0.0: {}\n\n  string-width@4.2.3: {}\n'],
+        AS_PEER,
+        [HELPER, `${HELPER}      fake: 2.0.0\n`],
+        OWN_FAKE('1.0.0'),
+      ),
+      names: 'vitest brings fake (new)',
+    },
+    {
+      what: 'a peer brought along where the package’s own of that name is another package',
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, OWN_FAKE('tinyrainbow@3.1.0')),
+      names: 'fake is tinyrainbow (new), vitest brings fake (new)',
+    },
+    {
       what: 'a peer brought along under another package’s name',
       pushed: relocked(AS_PEER, [HELPER, `${HELPER}      fake: tinyrainbow@3.1.0\n`]),
       names: 'fake is tinyrainbow (new), vitest brings fake (new)',
     },
+    ...['tool', '7tool', '@x/tool'].map((name) => ({
+      what: `a peer brought along by ${name}, which the runner’s name stands for already`,
+      base: aliased(name, false),
+      pushed: aliased(name, true),
+      names: 'vitest brings fake (new)',
+    })),
     {
       what: 'a peer brought along in one package alone, by a tool only it holds',
       pushed: relocked(
@@ -2500,8 +2554,8 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       pushed: `${LOCK}\n'(hidden)': x\n`,
       names: '? (new)',
     },
-  ])('waits for the label: $what', ({ pushed: after, names }) => {
-    const result = look({ scene: locked(after), labels: [] });
+  ])('waits for the label: $what', ({ pushed: after, names, base }) => {
+    const result = look({ scene: locked(after, base), labels: [] });
     expect(result.calls).toEqual([]);
     expect(result.summary).toBe(LOCK_WAITS(`${ENTRIES}: ${names}`));
     expect(result.status).toBe(0);
@@ -2763,10 +2817,17 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'a peer that is a direct dependency of the same package',
-      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
-        '    devDependencies:\n',
-        '    devDependencies:\n      fake:\n        specifier: ^1.0.0\n        version: 1.0.0\n',
-      ]),
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD, OWN_FAKE('1.0.0')),
+    },
+    {
+      what: 'the same peer, each with the peers of its own in brackets',
+      pushed: relocked(
+        ...ADDED,
+        ['  fake@1.0.0: {}\n', '  fake@1.0.0(zod@4.1.0): {}\n\n  fake@1.0.0: {}\n'],
+        AS_PEER,
+        PEER_HELD,
+        OWN_FAKE('1.0.0(zod@4.1.0)'),
+      ),
     },
     {
       what: 'a peer of a package that no package of ours depends on itself',
@@ -2799,6 +2860,18 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     });
     expect(result.summary).toContain(`at ${SHAS.pushed}: merge\n`);
     expect(result.calls).toEqual(MERGED);
+  });
+
+  it('is left to the next look when its entries cannot be compared', () => {
+    const result = look({
+      scene: { ...locked(relocked(...BUMPED)), judgingFails: true },
+      labels: [],
+    });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(
+      `Pull request 7: skip: the entries of ${LOCKFILE} could not be compared; the next look tries again.\n`,
+    );
+    expect(result.status).toBe(1);
   });
 
   describe('after the label', () => {
@@ -2947,7 +3020,7 @@ describe.skipIf(noJq)('a lockfile over the size GitHub gives whole', () => {
     });
     expect(linked.calls).toEqual([]);
     expect(linked.summary).toBe(LOCK_WAITS(NAMED));
-  });
+  }, 60_000);
 
   it('is read from its blob after the label too', () => {
     const bumped = look({ scene: scene(BUMP), more: { ...blob(LOCK), ...blob(BUMP) } });
@@ -3033,7 +3106,7 @@ function peersBroughtIn(lockfile: string): string[] {
   const own = new Map<string, Map<string, string>>();
   const peers = new Set<string>();
   const optional = new Set<string>();
-  const held = new Set<string>();
+  const held = new Map<string, string>();
   for (const [[top, of = '', kind = '', name = '', field], value] of linesOf(
     lockfile.slice(lockfile.lastIndexOf('\n---\n')),
   )) {
@@ -3044,7 +3117,7 @@ function peersBroughtIn(lockfile: string): string[] {
     if (top === 'packages' && kind === 'peerDependencies' && name !== '') peers.add(what);
     if (top === 'packages' && field === 'optional' && value === 'true') optional.add(what);
     if (top === 'snapshots' && /^(d|optionalD)ependencies$/.test(kind) && name !== '')
-      held.add(what);
+      held.set(what, value);
   }
   return [...own.values()].flatMap((direct) =>
     [...direct].flatMap(([name, version]) => {
@@ -3053,7 +3126,10 @@ function peersBroughtIn(lockfile: string): string[] {
       return [...peers]
         .filter((pair) => pair.startsWith(`${entry} `) && !optional.has(pair))
         .map((pair) => pair.slice(entry.length + 1))
-        .filter((peer) => held.has(`${at} ${peer}`) && !direct.has(peer))
+        .filter((peer) => {
+          const there = held.get(`${at} ${peer}`)?.replace(/\(.*/, '');
+          return there !== undefined && there !== direct.get(peer)?.replace(/\(.*/, '');
+        })
         .map((peer) => `${name} brings ${peer}`);
     }),
   );

@@ -200,7 +200,8 @@ jobs:
       # On the list too, as "`vitest` brings `vite`", is a peer that a workspace package gets through
       # a dependency of its own: pnpm puts its commands into that package's `node_modules/.bin`, on
       # the path of its scripts, by the lockfile's word alone (`autoInstallPeers`). One that is a
-      # dependency of its own anyway is not, nor one marked optional: pnpm leaves both out there.
+      # dependency of its own anyway, at the same version, is not, nor one marked optional: pnpm adds
+      # nothing for either there.
       # `leaves` reads the file line by line, with `jq -Rs`, and knows only the forms pnpm writes: it
       # stops with an error at any other line (an anchor, a comment, a tab), at one out of place and
       # at a name given twice, since pnpm reads much more YAML than it writes and a part that is
@@ -303,22 +304,30 @@ jobs:
                     elif $field == "peerDependenciesMeta" and $last == "optional" and $value == "true" then
                       .optional[$more] = true
                     else . end))) as $registry
+          # The package a dependency stands for, with its version and peers: its own name's or, for an alias,
+          # the one its value names.
+          | def target($doc; $dep; $value):
+              "\($doc) " + ($value // "" | bare | if test("\\A@?[^@(]+@") then . else "\($dep)@\(.)" end);
+            def without_peers: sub("\\(.*"; "");
           # Each snapshot, and what it depends on.
-          | (reduce ($leaves[] | select(.path[0] == "snapshots")) as {$doc, path: [$top, $package, $kind, $dep]} ({};
-              .["\($doc) \($package)"] |= (. // {} | if $dep != null and ($kind | is_dependency) then .[$dep] = true else . end)
+            (reduce ($leaves[] | select(.path[0] == "snapshots")) as {$doc, path: [$top, $package, $kind, $dep], $value} ({};
+              .["\($doc) \($package)"] |= (. // {}
+                | if $dep != null and ($kind | is_dependency) then .[$dep] = (target($doc; $dep; $value) | without_peers) else . end)
             )) as $snapshots
           | [$leaves[] | select(.path[0] == "importers" and .path[4] == "version" and (.path[2] | is_dependency))
              | . as {$doc, path: [$top, $of, $kind, $dep], $value}
-             | {in: "\($doc) \($of)", $dep, is: ("\($doc) " + ($value // "" | bare | if test("\\A[0-9]") then "\($dep)@\(.)" else . end))}
+             | {in: "\($doc) \($of)", $dep, is: target($doc; $dep; $value)}
             ] as $direct
-          | (reduce $direct[] as $one ({}; .[$one.in][$one.dep] = true)) as $own
+          | (reduce $direct[] as $one ({}; .[$one.in][$one.dep] = ($one.is | without_peers))) as $own
           | reduce (
               # A peer that a workspace package gets through a dependency of its own: pnpm puts its commands
-              # beside those of the package's own dependencies.
+              # beside those of the package's own dependencies, unless it is one of these itself. One of
+              # their names at another version, or for another package, can bring a command they lack.
               ($direct[] | . as {$in, $dep, $is}
-                | $registry[$is | sub("\\(.*"; "")] as $entry
+                | $registry[$is | without_peers] as $entry
                 | $entry.peers // {} | keys[]
-                | select($snapshots[$is][.] and ($entry.optional[.] or $own[$in][.] | not))
+                | $snapshots[$is][.] as $held
+                | select($held and ($entry.optional[.] or $own[$in][.] == $held | not))
                 | ["\($dep) brings \(.)", true]),
               ($leaves[]
               | . as {$doc, $path, $value}
@@ -350,7 +359,7 @@ jobs:
                   elif $kind == "peerDependenciesMeta" and $deep == 5 and $field == "optional" then empty
                   else entry($path) end
                 elif $top == "snapshots" and $deep > 1 then
-                  ($of | sub("\\(.*"; "")) as $package
+                  ($of | without_peers) as $package
                   | if ($of | plain("\($name)@\($version)\($peers)") | not) or $registry["\($doc) \($package)"] == null
                       or (pnpms_own($doc; $of) | not) then entry([$top, $of])
                   elif $deep == 2 and $value == "{}" then empty
@@ -923,7 +932,10 @@ jobs:
                 elif [[ "$was" != \{* ]]; then
                   what="where it comes from main, ${was#*: }"
                 else
-                  what=$(printf '%s\n' "$was" "$is" | jq -rs "$LOCK_KEYS lock_changes")
+                  if ! what=$(printf '%s\n' "$was" "$is" | jq -rs "$LOCK_KEYS lock_changes"); then
+                    unread "$number" "the entries of ${path} could not be compared"
+                    return
+                  fi
                   if [ -z "$what" ]; then continue; fi
                   what="an entry that is more than a plain registry package: ${what}"
                 fi
