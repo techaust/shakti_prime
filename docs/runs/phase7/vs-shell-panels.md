@@ -91,4 +91,9 @@ What the seeded roles are shown, of 32:
 
 From the review of the stock area: at 320 px "Customers" and "Converting" touch in the phone's bar of a Store Manager. Give the names room (smaller steps, or the shorter word), measured for every role's bar at 320 px and at twice the text.
 
+### 24-12-2026, the lead: two small ones from the settings
+
+- `shell.filters.clear` ("Clear them") reads wrong where a page has one filter; seen on Holidays beside a single year. "Clear" for one, "Clear them" for more, or one word that is right for both.
+- Whatever `feat/vs-kit-rows` says in its report about the phone's rows and the page's header is taken in before your `done`: it merges first.
+
 ## Review
