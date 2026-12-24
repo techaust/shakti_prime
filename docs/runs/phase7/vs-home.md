@@ -538,6 +538,16 @@ What keeps each from 10: the **caller** and the **converter**, on a phone the da
 
 Not blocked: the seat's own session makes it (`fresh-db.sh` on this slot's database, `seats/readme.md`) and starts the agent again. Beside that a run on GitHub is started for this commit, where every suite and every journey has an empty database of its own; its pictures differ for now and say nothing. Whichever is there first counts; then the done report.
 
+### 24-12-2026, the lead: what GitHub's run of Home says
+
+Run `51622027675`, every suite and journey on its own empty database. **Three things are Home's:**
+
+1. *Unit tests,* `packages/ui/src/cn-classes.test.ts`, two cases: `order-2` (and what stands beside it) has no kind in `cn-classes.ts`; add it.
+2. *Lint:* line 266, columns 29 and 44 of one file: "Default value is useless because the property is not optional" (`@typescript-eslint/no-useless-default-assignment`), two errors. `pnpm lint` names the file.
+3. *Security suite, web,* `tests/home-day.test.ts` "the late calls of a team lead are those of the queue each line opens": its clean-up deletes a user whom `team_membership_changes` still names. On an empty database it always fails.
+
+The db and domain suites have not failed. **The journeys:** all others are pictures that are new or drawn on the old frame, and the second tries that follow from them (a journey in order finds what its first try left). The lead makes Home's pictures on GitHub once `main` is in: #489 is merged and #490 (the shared rows) follows, so take `main` in when #490 is there, mend the three, and report `vs-home fixes`. No database is needed for that.
+
 ## Review
 
 ### 24-12-2026, seat 17
