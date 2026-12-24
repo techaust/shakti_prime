@@ -526,6 +526,7 @@ describe('the grid of the Targets page', () => {
   const APRIL = '2031-04-01';
   const MAY = '2031-05-01';
   let team: string;
+  let teamName: string;
   let lead: Principal;
   let ahead: Principal;
   let slow: Principal;
@@ -538,6 +539,9 @@ describe('the grid of the Targets page', () => {
 
   beforeAll(async () => {
     team = await createTestTeam(E, 'grid team');
+    [{ name: teamName }] = await asMigrator(
+      (m) => m<[{ name: string }]>`select name from teams where id = ${team}`,
+    );
     const make = async (role: Parameters<typeof principalFor>[0], name: string) => {
       const user = await createTestUser([{ entityId: E, roleKey: role, teamId: team }], { name });
       return createTestPrincipal(role, [E], { id: user.id, teamId: team });
@@ -590,7 +594,7 @@ describe('the grid of the Targets page', () => {
       truncated: false,
     });
     expect(dto.rows.map((r) => [r.scope, r.name])).toEqual([
-      ['team', 'grid team'],
+      ['team', teamName],
       ['caller', 'Grid Ahead'],
       ['caller', 'Grid Lead'],
       ['caller', 'Grid Slow'],
@@ -634,7 +638,7 @@ describe('the grid of the Targets page', () => {
       ['Grid Ahead', APRIL, null, 8],
       ['Grid Ahead', MAY, 8, 10],
       ['Grid Slow', APRIL, null, 40],
-      ['grid team', MAY, null, 50],
+      [teamName, MAY, null, 50],
     ]);
   });
 

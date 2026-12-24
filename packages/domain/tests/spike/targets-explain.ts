@@ -72,6 +72,8 @@ async function clean() {
       await tx`alter table targets disable trigger targets_append_only`;
       await tx`delete from targets where team_id in (select id from teams where name = 'EXPLT team')`;
       await tx`alter table targets enable trigger targets_append_only`;
+      // Two live teams never share a name, and a team is never deleted: an earlier run's steps aside.
+      await tx`update teams set name = 'EXPLT earlier ' || id where name = 'EXPLT team'`;
       await tx`alter table calls disable trigger calls_append_only`;
       await tx`delete from calls where opportunity_id in (select id from opportunities where owner_id in (select id from principals where display_name like 'EXPLT %'))`;
       await tx`alter table calls enable trigger calls_append_only`;
