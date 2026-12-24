@@ -1,13 +1,16 @@
 import {
+  ChatAsRead,
   DomainError,
   newId,
   SendWhatsAppMessageInput,
+  TemplateChatAsRead,
   WhatsAppMessageDto,
   type MessageRequested,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -22,7 +25,9 @@ import { maskMessageText, readThread, threadOptedOut } from './shared';
  * that opted out is refused here, by the table's guard, and again by the messaging worker before
  * it sends; the worker also checks the window and the template once more, since either can change
  * while the message waits. The message is sent by the worker, never here: the command writes the
- * queued row and `messaging.message.requested`, and the thread no longer waits for a reply.
+ * queued row and `messaging.message.requested`, and the thread no longer waits for a reply. A chat
+ * that holds a newer message than its page showed (`seen`), a colleague's reply or the customer's,
+ * is not answered from it.
  */
 export const sendWhatsAppMessage = defineCommand({
   name: 'messaging.message.send',
@@ -38,6 +43,7 @@ export const sendWhatsAppMessage = defineCommand({
     templateName: input.kind === 'template' ? input.templateName : null,
   }),
   handler: async (ctx, input) => {
+    await assertChatAsRead(ctx, input);
     const message = await queueWhatsAppMessage(ctx, input, null);
     ctx.audit({
       aggregateType: 'whatsapp_message',
@@ -48,6 +54,53 @@ export const sendWhatsAppMessage = defineCommand({
     return message;
   },
 });
+
+/**
+ * Holds a message to the chat its composer showed, on the locked thread: whoever answers first
+ * holds it, and an inbound message writes it. A template registered anew since, with another name
+ * or other values, is held to as well: the values typed would stand for something else.
+ */
+async function assertChatAsRead(
+  ctx: CommandContext,
+  input: z.output<typeof SendWhatsAppMessageInput>,
+): Promise<void> {
+  if (input.seen === undefined) return;
+  requireEntity(ctx, input.entityId);
+  const thread = await readThread(ctx, input, true);
+  const m = schema.whatsappMessages;
+  const [newest] = await ctx.tx
+    .select({ id: m.id, sentBy: m.sentBy, createdAt: m.createdAt })
+    .from(m)
+    .where(eq(m.threadId, thread.id))
+    .orderBy(desc(m.createdAt), desc(m.id))
+    .limit(1);
+  const chat = { newestMessageId: newest?.id ?? null };
+  if (input.kind === 'text') {
+    const by = { id: newest?.sentBy, at: newest?.createdAt };
+    await assertAsRead(ctx, { seen: input.seen, now: chat, dto: ChatAsRead, by });
+    return;
+  }
+  const w = schema.whatsappTemplates;
+  const [template] = await ctx.tx
+    .select({ label: w.label, params: w.params })
+    .from(w)
+    .where(
+      and(eq(w.entityId, thread.entityId), eq(w.name, input.templateName), eq(w.language, 'en')),
+    )
+    .limit(1);
+  await assertAsRead(ctx, {
+    seen: input.seen,
+    now: {
+      ...chat,
+      // One that is not registered any more is refused in its own words.
+      templateLabel: template?.label ?? input.seen.templateLabel,
+      templateValues: template?.params ?? input.seen.templateValues,
+    },
+    dto: TemplateChatAsRead,
+    // The chat and the template are changed by different people.
+    by: {},
+  });
+}
 
 /**
  * Queues a message on a thread the caller may message, as `messaging.message.send` describes, and

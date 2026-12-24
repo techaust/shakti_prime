@@ -26,6 +26,7 @@ import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   attachWhatsAppMedia,
@@ -43,6 +44,9 @@ import { sendWhatsAppMessage } from '../../src/commands/messaging/send-message';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
 import { handOffWhatsAppThread, returnWhatsAppThread } from '../../src/commands/messaging/threads';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
+import { toldOf } from '../as-read-press';
+import { expectHeldToPage } from '../held-to-page';
 
 // W1 WhatsApp threads and messaging (docs/03-roadmap-appendix/phase2.md §6.1; PRD WA-04 and
 // CRM-10): a person queues a message on a thread they may message, inside the window or as an
@@ -327,6 +331,109 @@ describe('messaging.message.send', () => {
       code: 'conflict',
       reason: 'whatsapp_opted_out',
     });
+  });
+});
+
+describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
+  const chat = (threadId: string) => async (ctx: Parameters<typeof readWhatsAppThread>[0]) =>
+    readWhatsAppThread(ctx, { entityId: 1, threadId });
+  const reply = (threadId: string, body: string) => ({
+    entityId: 1,
+    threadId,
+    kind: 'text' as const,
+    body,
+  });
+  const sent = (threadId: string) =>
+    asMigrator(
+      (m) => m<{ id: string; body_masked: string | null }[]>`
+        select id, body_masked from whatsapp_messages
+                where thread_id = ${threadId} order by created_at, id`,
+    );
+
+  it('two people do not both answer it: the second is told of the first one’s message', async () => {
+    const { threadId, owner, waId } = await customerWithThread();
+    const { told, answer } = await expectHeldToPage({
+      reader: owner,
+      page: async (ctx) => ({
+        newestMessageId: (await chat(threadId)(ctx)).messages[0]?.id ?? null,
+      }),
+      first: { by: exec, command: sendWhatsAppMessage, input: reply(threadId, 'At four o’clock.') },
+      second: {
+        by: exec,
+        command: sendWhatsAppMessage,
+        input: reply(threadId, 'I will ring you first.'),
+      },
+      press: (seen) =>
+        executeCommand(owner, {}, sendWhatsAppMessage, {
+          ...reply(threadId, 'At five o’clock.'),
+          seen,
+        }),
+      record: () => sent(threadId),
+    });
+    expect(told).toMatchObject({ changed: ['newestMessageId'], by: { kind: 'person' } });
+    expect((await sent(threadId)).map((m) => m.body_masked)).toEqual([
+      'Is the pump in stock?',
+      'At four o’clock.',
+      'I will ring you first.',
+      'At five o’clock.',
+    ]);
+    // The customer's next message counts too, and nobody at the office is named for it.
+    await receive(waId, { body: 'Come tomorrow please.' });
+    expect(
+      await toldOf(
+        executeCommand(owner, {}, sendWhatsAppMessage, {
+          ...reply(threadId, 'See you today.'),
+          seen: { newestMessageId: answer.id },
+        }),
+      ),
+    ).toMatchObject({ changed: ['newestMessageId'], by: null });
+  });
+
+  it('a template whose values stand for something else now is not sent with those typed', async () => {
+    const { threadId, owner } = await customerWithThread();
+    const template = {
+      entityId: 1,
+      name: 'suite_visit_reread',
+      label: 'Visit reread',
+      category: 'utility',
+    };
+    const register = (values: string[]) =>
+      run(exec, registerWhatsAppTemplate, { ...template, params: values });
+    await register(['Visit date', 'Engineer']);
+    await run(workers([1]), recordWhatsAppTemplateStatus, {
+      name: template.name,
+      language: 'en',
+      status: 'approved',
+    });
+    const page = () =>
+      asPrincipal(owner, async (ctx) => {
+        const view = await chat(threadId)(ctx);
+        const shown = view.templates.find((x) => x.name === template.name);
+        if (!shown) throw new Error('the template is not offered');
+        return {
+          newestMessageId: view.messages[0]?.id ?? null,
+          templateLabel: shown.label,
+          templateValues: shown.params,
+        };
+      });
+    const press = (seen: Awaited<ReturnType<typeof page>>) =>
+      executeCommand(owner, {}, sendWhatsAppMessage, {
+        entityId: 1,
+        threadId,
+        kind: 'template',
+        templateName: template.name,
+        params: ['4 March', 'Ramesh'],
+        seen,
+      });
+    const seen = await page();
+    await register(['Visit date', 'Amount due']);
+    expect(await toldOf(press(seen))).toMatchObject({
+      changed: ['templateValues'],
+      by: null,
+      now: { templateValues: ['Visit date', 'Amount due'] },
+    });
+    expect(await sent(threadId)).toHaveLength(1);
+    expect(await press(await page())).toMatchObject({ kind: 'template' });
   });
 });
 

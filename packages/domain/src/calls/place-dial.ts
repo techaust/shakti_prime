@@ -60,7 +60,8 @@ export async function placeDial(
   const logger = deps.logger ?? jsonLogger();
   const now = deps.now ?? new Date();
   const scope = { entityIds: [input.entityId], requestId: deps.requestId };
-  const facts = await executeQuery(principal, scope, (context) => dialFacts(context, input), {
+  const { seen, ...called } = input;
+  const facts = await executeQuery(principal, scope, (context) => dialFacts(context, called), {
     name: 'calls.call.dial.facts',
   });
   const plan = await prepareDial(facts, now, {
@@ -92,7 +93,7 @@ export async function placeDial(
     principal,
     scope,
     dialCall,
-    { ...input, contactPhoneId: facts.contactPhoneId },
+    { ...called, seen, contactPhoneId: facts.contactPhoneId },
     { ...deps.options, hosted: deps.hosted, now },
   );
   const call = dialled.call;

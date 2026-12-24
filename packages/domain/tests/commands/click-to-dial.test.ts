@@ -36,6 +36,7 @@ import {
 import { setDialPhone } from '../../src/commands/crm/caller-profiles';
 import { withdrawConsent } from '../../src/commands/crm/consent';
 import { createLead } from '../../src/commands/crm/create-lead';
+import { updateContact } from '../../src/commands/crm/customer';
 import { setEntityChannel } from '../../src/commands/org/channels';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { dialReadiness, toDialReadiness } from '../../src/queries/calls/provider-calls';
@@ -45,6 +46,8 @@ import {
   type ClickToDial,
 } from '../../src/ports/click-to-dial';
 import { fixtureDndRegistry, type DndRegistry } from '../../src/ports/dnd';
+import { toldOf } from '../as-read-press';
+import { heldCommand } from '../held-command';
 
 // T3 Click-to-dial and recordings (docs/03-roadmap-appendix/phase2.md §6.3; PRD TEL-01 and TEL-04):
 // a person's dial is checked against every calling rule before anything reaches the provider,
@@ -579,6 +582,45 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
         select count(*)::int as n from provider_calls where opportunity_id = ${lead.id}`,
     );
     expect(rows[0]?.n).toBe(0);
+  });
+});
+
+describe('the number the page showed (AGENTS.md §5)', () => {
+  it('rings nobody once a colleague made another number the main one, until it is read', async () => {
+    const lead = await leadOf({ source: 'website', consent: true });
+    const other = testPhone();
+    const change = (input: object) => ({
+      entityId: ENTITY,
+      accountId: lead.accountId,
+      contactId: lead.contactId,
+      ...input,
+    });
+    const port = fakeClickToDial();
+    const press = (seen: { phoneLast4: string }) =>
+      placeDial(caller, { entityId: ENTITY, opportunityId: lead.id, seen }, deps(port));
+    const seen = { phoneLast4: lead.e164.slice(-4) };
+    await run(exec, updateContact, change({ addPhones: [{ phone: other }] }));
+    const [added] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from contact_phones
+                where contact_id = ${lead.contactId} and id <> ${lead.phoneId}`,
+    );
+    // The change stands open: the call goes to the number that was read, and waits for nobody.
+    const changing = await heldCommand(exec, updateContact, change({ primaryPhoneId: added?.id }));
+    try {
+      await press(seen);
+    } finally {
+      await changing.commit();
+    }
+    expect(port.placed.map((p) => p.customerNumber)).toEqual([lead.e164]);
+
+    expect(await toldOf(press(seen))).toMatchObject({
+      changed: ['phoneLast4'],
+      by: { kind: 'person' },
+      now: { phoneLast4: other.slice(-4) },
+    });
+    expect(port.placed).toHaveLength(1);
+    await press({ phoneLast4: other.slice(-4) });
+    expect(port.placed.at(-1)?.customerNumber).toBe(`+91${other}`);
   });
 });
 
