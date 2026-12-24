@@ -356,7 +356,7 @@ Whoever may make a dealer's order (`sales.order.create`) sees that dealer's cred
 
 ### 24-12-2026, seat 18, lane 856: where it stands at 09:30 UTC
 - `vs-shell` is taken in; the two migrations stand at 0461 and 0462 on a fresh database.
-- The whole security suite runs on it now, before any journey has used it. The journeys in the three projects follow on a database of their own.
+- The whole security suite runs on it now, before any journey has used it: `@shakti/db` 122 files, 3,918 tests passed; the domain and web suites follow. The journeys in the three projects follow on a database of their own.
 - Mended since the first look: an order's Payments view opened as an error; a link inside a sentence had no underline; on a phone the lists and the items are short rows with the amount at the right.
 
 ## Review
