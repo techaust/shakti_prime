@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: figures people are measured by ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026; the early check built on seat 4 and finished on seat 16, Opus 5.6 at high |
-| State | done reported on 24-12-2026, points 1 to 4 |
-| Next step | two reviews; then the lead takes the tip of `fix/fu-teams` in and has the Linux image make the baseline `home-team-changed` |
+| State | the findings of the review fixed and the three pictures made, 24-12-2026 |
+| Next step | the lead reads the fixes and integrates |
 
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.
@@ -374,6 +374,54 @@ Point 4 is built, on `fix/fu-teams` at `5c0bdc0e6` (lane 829, Opus 5.6 at high).
 ### 24-12-2026, the lead
 
 Approved as built, the wording for one day too. The tip of `fix/fu-teams` holds the corrected journey: take it in. Then the three pictures `home-team-changed` with `e2e:snap` in the Linux image on a fresh database, each opened; every other picture is GitHub's to compare. One review follows, by seat 20.
+
+### 24-12-2026, fixes, seat 16
+
+The one fix round (lane 854, Opus 5.6 at high): the three findings of seat 20, and the three pictures `home-team-changed`.
+
+**Finding 1, a role saved while the migration runs.** `0460_fu_team_day_rls` locks `user_entity_roles` in share row exclusive mode before it copies the roles. It is the lock that making the trigger takes a few statements later, so the migration's own steps ask for no stronger one.
+- Proved with the migrator's own run and role on a new database that stood at 0458, with a change of team held open across 0459 and 0460. Without the lock the migration waited only at the trigger, and the record named the old team beside a role that named the new one: one person wrong. With it the migration waited before the copy, and the record was right: none wrong.
+- **A deadlock is possible, with the lock and without it.** Change roles writes the roles and then the person's row in `users`, which the foreign keys of 0459 have locked by then. Postgres then stops one of the two: in both runs it stopped the migration, which was taken back whole while the save stood, and has to be run again. No order of locks avoids it, since an invitation writes the same two tables the other way round. Nothing is deployed, so nobody meets it today.
+
+**Finding 2, a word why.** Beside a name on the leaderboard, on the cards and in the table, for somebody who is in the team now:
+
+| Who | Words |
+|---|---|
+| A caller with no target for the period shown | No target set |
+| Somebody suspended, or marked as left, or invited and not yet signed in, their role still in the team | Can't sign in now, so no target is shown |
+| Somebody whose role logs no calls | Doesn't log calls now, so no target is shown |
+
+- Somebody who has left the team has only "Left on"; somebody with a target has no word.
+- `LeaderboardRowDto` gains `whyNoTarget`; one more read in `teamProgress()` answers it for the people listed who are no callers of the team.
+- The comment of `teamProgress()` says whose target belongs to another team, and the hidden caption reads "Work done in your team, ranked by Calls for This month, with the targets of those who call for it now". PRD (TEL-06) and `phase1.md` §9 name the word.
+- Seen to fail before: one test in `team-day.test.ts` (eight people, day and month) and two in `sections.test.tsx`, with the exact row of the mover's test.
+
+**Finding 3.** `apps/web/help/admin-users.md`, where people are invited: "Choose a person's team when you invite them. A team's figures count only the work done while a person was in it, so the days worked in no team, or in the wrong one, can't be moved later."
+
+**The pictures.** Made in the Linux image, each project on a fresh database, each opened, then compared on fresh ones.
+- The line of the dates is now an item of its own under the name, so `snap()` gives it one fixed width and cuts what runs past it, as it does for every other changing value. No part of a date stands uncovered and the names stay in sight. The journey still reads the words and dates as text, and also who has "No target set" and who does not. No tolerance was raised and no other picture changed.
+- The seed now marks the five people of that team as signed in. They stood as invited, so they were no callers of the team, and the page would have said of each that they can't sign in.
+- **The masked "Queues of your team" keeps its height at any hour and on any day:** it has one row for each active caller of the team, also with nothing to do, and the seed alone puts people there. Asked on the seeded database for 03:00, a Sunday, 1 January at 00:10 and 22:00 and a Monday: the same four people each time, every count one digit. It is taller than in lane 841's pictures because those four now count as signed in, not one.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| Full security suite on its own fresh database (54340), on `0ea9e19ff` | rc=0 at 08:05:11, INTEGRATION PARTIAL: db 3,920 passed in 122 files, domain 3,404 in 206, web 862 passed and 3 skipped in 77; `db:verify` rc=0. After it only this report |
+| `pnpm typecheck`, `format:check`, `copy-lint`, `build`, `js-budget`; `db:generate` and `db:docs` with nothing to write | rc=0 |
+| Lint of `packages/contracts`, `packages/domain`, `packages/db`, `apps/web/e2e`, `components/home`, `screens` | rc=0 |
+| Unit tests | contracts 382, db 240, domain 4,426, web 3,046 passed and 1 skipped |
+| `targets.spec.ts` in the Linux image with the pictures compared, a fresh database each | 34 passed on desktop light, 34 on desktop dark, 34 on the phone (20 of each are the sign-ins) |
+| `teams.spec.ts` and `admin.spec.ts` in the same image, desktop light | 30 passed, the 20 sign-ins among them |
+| `check-doc-links.py` | rc=1 for the same one name as in the last report, in `fu-label-files.md`, which came with `fix/fu-teams` |
+| `team-day-explain.ts` at its size, the new read included | `teamProgress()` p95: a day 15.0 ms, a week 19.6 ms, a month 28.7 ms |
+
+**Not run:** the other journeys with their pictures, Lighthouse, gitleaks (CI runs them).
+
+**Decisions the review did not settle:**
+- "Can't sign in now" and not "Suspended": a team lead may not read more of somebody's account than whether they can sign in, and somebody marked as left or invited can't either. Telling them apart would need a new function of the database.
+- Who is both suspended and in a role that logs no calls reads "Can't sign in now".
+- "No target set" is said for the period shown: a caller with a target for the day alone reads it on the month.
 
 ## Review
 
