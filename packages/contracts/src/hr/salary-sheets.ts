@@ -137,6 +137,22 @@ export const IssueSalarySheetInput = z
 export type IssueSalarySheetInput = z.input<typeof IssueSalarySheetInput>;
 
 /**
+ * `hr.salary_sheet.file.reserve`: the row of a version's workbook, before its bytes are stored
+ * under the version's own key. Answers whether to go on (`ReserveFileDto`).
+ */
+export const ReserveSalarySheetFileInput = z
+  .object({
+    entityId: EntityIdSchema,
+    sheetId: IdSchema,
+    bucket: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,62}$/),
+    name: FileNameSchema,
+    size: z.number().int().min(1),
+    sha256: FileSha256Schema,
+  })
+  .strict();
+export type ReserveSalarySheetFileInput = z.input<typeof ReserveSalarySheetFileInput>;
+
+/**
  * `hr.salary_sheet.file.record`: the workbook of a version, stored under the version's own key,
  * recorded once with the stored bytes' size and SHA-256.
  */

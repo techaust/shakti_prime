@@ -12,6 +12,8 @@ import { eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { PrivacyExportRecordsSchema, type PrivacyExportRecords } from '../../privacy/export';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { assertBytesStored } from '../../files/row-first';
+import { writeFile } from '../files/shared';
 import { assertEntityInScope } from '../imports/shared';
 
 /** The content type of an export, a ZIP archive. */
@@ -83,10 +85,11 @@ export const recordPrivacyExport = defineCommand({
     }
     const f = schema.files;
     const [existing] = await ctx.tx
-      .select({ entityId: f.entityId, purpose: f.purpose, key: f.key, status: f.status })
+      .select()
       .from(f)
       .where(eq(f.id, input.fileId))
-      .limit(1);
+      .limit(1)
+      .for('update');
     if (existing === undefined) {
       await ctx.tx.insert(f).values({
         id: input.fileId,
@@ -106,12 +109,22 @@ export const recordPrivacyExport = defineCommand({
       existing.entityId !== input.entityId ||
       existing.purpose !== 'privacy_export' ||
       existing.key !== key ||
-      existing.status !== 'ready'
+      existing.deletedAt !== null ||
+      (existing.status !== 'ready' && existing.status !== 'pending')
     ) {
       throw new DomainError('conflict', `file ${input.fileId} is another file`, {
         reason: 'file_upload_mismatch',
       });
+    } else if (existing.status === 'pending') {
+      // The row reserved before the bytes (`files.file.reserve`).
+      await writeFile(ctx, existing, {
+        status: 'ready',
+        size: input.size,
+        sha256: input.sha256,
+        scanResult: { scanner: 'none', sanitising: 'rendered' },
+      });
     }
+    if (existing?.status !== 'ready') await assertBytesStored(ctx, input);
     const expiresAt = new Date(
       ctx.now.getTime() + WORKSHOP_DEFAULTS.privacy.exportExpiryDays * 24 * 60 * 60 * 1000,
     );

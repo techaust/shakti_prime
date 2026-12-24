@@ -1,5 +1,5 @@
 import { KNOWLEDGE_PDF_MAX_PAGES, type FileRejectReason } from '@shakti/contracts';
-import type { FileStore } from '@shakti/domain';
+import { storeBeside, type FileStore, type KeyedFile } from '@shakti/domain';
 import type { DocumentMasker } from '../ocr/mask-document';
 import { maskInTime } from './timed-mask';
 import { countPdfPages, jpegsToPdf, renderPdfPages } from './pdf-pages';
@@ -47,15 +47,6 @@ const pictureKey = (prefix: string, page: number) =>
   `${prefix}/p${String(page + 1).padStart(4, '0')}.jpg`;
 const recordKey = (prefix: string, page: number) =>
   `${prefix}/p${String(page + 1).padStart(4, '0')}.json`;
-
-/** Deletes every masked page kept for an upload (the whole of them, or what a refusal left). */
-export async function deleteMaskedPages(store: FileStore, uploadKey: string): Promise<void> {
-  const prefix = partsPrefix(uploadKey);
-  for (let page = 0; page < KNOWLEDGE_PDF_MAX_PAGES; page += 1) {
-    await store.delete(recordKey(prefix, page));
-    await store.delete(pictureKey(prefix, page));
-  }
-}
 
 /** The last four digits of the numbers a page's masking hid (SECURITY §5); never more of them. */
 export interface LastFour {
@@ -136,7 +127,8 @@ export type MaskStep =
 export interface MaskStepInput {
   /** The upload's PDF, as it was uploaded. */
   bytes: Uint8Array;
-  uploadKey: string;
+  /** The upload's file, whose row answers for the pages kept beside it. */
+  upload: KeyedFile;
   /** The pages kept when the event that started this delivery was sent; absent for the first. */
   maskedPages?: number | undefined;
   /** The pages the file records as sent on (`files.file.continue_check`); 0 or absent before the first. */
@@ -170,7 +162,7 @@ export interface MaskStepDeps {
  */
 export async function maskNextPdfPage(input: MaskStepInput, deps: MaskStepDeps): Promise<MaskStep> {
   const limits = deps.limits ?? { startMs: PAGE_START_LIMIT_MS, maskMs: PAGE_MASK_LIMIT_MS };
-  const prefix = partsPrefix(input.uploadKey);
+  const prefix = partsPrefix(input.upload.key);
   let pages: number;
   try {
     pages = await countPdfPages(input.bytes);
@@ -196,7 +188,7 @@ export async function maskNextPdfPage(input: MaskStepInput, deps: MaskStepDeps):
   }
   // Every page kept means the last delivery died before the masked PDF was kept: carry on from there.
   if (done < pages) {
-    const step = await maskPage(input.bytes, done, prefix, deps, limits);
+    const step = await maskPage(input, done, prefix, deps, limits);
     if (step !== undefined) return step;
     done += 1;
     if (done < pages) {
@@ -213,7 +205,7 @@ export async function maskNextPdfPage(input: MaskStepInput, deps: MaskStepDeps):
 
 /** Masks and keeps the page at `index`; answers a refusal, or undefined once the page is kept. */
 async function maskPage(
-  bytes: Uint8Array,
+  { bytes, upload }: Pick<MaskStepInput, 'bytes' | 'upload'>,
   index: number,
   prefix: string,
   deps: MaskStepDeps,
@@ -264,8 +256,10 @@ async function maskPage(
   // The picture first, the record second: a page counts as kept only once its record is there. A
   // picture left by a delivery that died before the record is replaced rather than trusted.
   await deps.store.delete(pictureKey(prefix, index));
-  await deps.store.put(pictureKey(prefix, index), picture, 'image/jpeg');
-  await deps.store.put(
+  await storeBeside(deps.store, upload, pictureKey(prefix, index), picture, 'image/jpeg');
+  await storeBeside(
+    deps.store,
+    upload,
     recordKey(prefix, index),
     new TextEncoder().encode(JSON.stringify(record)),
     'application/json',

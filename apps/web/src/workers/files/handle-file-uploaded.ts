@@ -12,11 +12,13 @@ import {
   EXTENSIONS,
   getStoredFile,
   continueFileCheck,
+  dropFileBytes,
   importFileReadable,
   markFileReady,
   markFileScanned,
   rejectFile,
   sha256Hex,
+  storeBeside,
   type AnyCommand,
   type FileStore,
   type KeyValue,
@@ -29,7 +31,6 @@ import { checkRecording } from './audio-check';
 import { checkOfficeFile, isOfficeType } from './office-check';
 import { checkPdf } from './pdf-check';
 import {
-  deleteMaskedPages,
   lastFourOf,
   maskNextPdfPage,
   PAGE_DELIVERY_LIMIT_MS,
@@ -62,10 +63,6 @@ const MASKED_PURPOSES: ReadonlySet<string> = new Set([
 
 /** At most this many last-four entries of each kind ride on a file (`MarkFileReadyInput`). */
 const LAST_FOUR_KEPT = 12;
-
-/** A PDF masked page by page, whose masked pages are kept beside it until it is done. */
-const pagedPdf = (file: Pick<StoredFile, 'purpose' | 'contentType'>): boolean =>
-  MASKED_PURPOSES.has(file.purpose) && file.contentType === 'application/pdf';
 
 export interface FileCheckDeps {
   store: FileStore;
@@ -149,20 +146,24 @@ export async function handleFileUploaded(
       name: 'files.check.read',
     });
   const run = (command: AnyCommand, input: unknown) =>
-    executeCommand(deps.principal, scope, command, input, { hosted: deps.hosted });
+    executeCommand(deps.principal, scope, command, input, {
+      hosted: deps.hosted,
+      fileStore: deps.store,
+    });
+  // Whatever the row no longer holds: a refused file's bytes, or the upload and the pages a checked
+  // copy left behind. The same call deletes nothing the second time.
+  const dropBytes = () => run(dropFileBytes, { entityId: event.entityId, fileId });
 
   const reject = async (file: StoredFile, reason: FileRejectReason, scanStatus?: string) => {
-    // The refusal records the key first, so a deletion that fails is tried on the next delivery.
+    // The refusal comes first and marks the bytes as due, so a deletion that fails is tried again on
+    // the next delivery, and every hour by the files sweep once no delivery is left.
     await run(rejectFile, {
       entityId: file.entityId,
       fileId: file.id,
       reason,
       ...(scanStatus === undefined ? {} : { scanStatus }),
     });
-    await deps.store.delete(file.key);
-    if (pagedPdf(file)) {
-      await deleteMaskedPages(deps.store, file.key);
-    }
+    await dropBytes();
     log.log('info', 'files.check_rejected', { requestId: deps.requestId, fileId, reason });
     return { status: 'rejected' as const };
   };
@@ -172,8 +173,13 @@ export async function handleFileUploaded(
     log.log('warn', 'files.check_missing', { requestId: deps.requestId, fileId });
     return { status: 'skipped' };
   }
+  if (file.deletedAt !== null) {
+    // Deleted while it was in its checks (an erasure): what a delivery stored since goes too.
+    await dropBytes();
+    return { status: 'skipped' };
+  }
   if (file.status === 'ready' || file.status === 'rejected') {
-    await deleteOriginal(file, deps.store);
+    await dropBytes();
     return { status: file.status };
   }
 
@@ -228,8 +234,8 @@ export async function handleFileUploaded(
   const sha256 = sha256Hex(checked.bytes);
   const replaced = sha256 !== file.sha256 || checked.contentType !== file.contentType;
   const key = replaced ? checkedKey(file, checked.contentType) : file.key;
-  if (replaced) await deps.store.put(key, checked.bytes, checked.contentType);
-  await run(markFileReady, {
+  if (replaced) await storeBeside(deps.store, file, key, checked.bytes, checked.contentType);
+  const ready = {
     entityId: file.entityId,
     fileId,
     sanitising: checked.sanitising,
@@ -246,31 +252,24 @@ export async function handleFileUploaded(
           },
         }
       : {}),
-  });
-  if (replaced) await deps.store.delete(file.key);
-  if (pagedPdf(file)) {
-    await deleteMaskedPages(deps.store, file.key);
+  };
+  try {
+    await run(markFileReady, ready);
+  } catch (error) {
+    // Deleted meanwhile, the checked copy goes with the rest; otherwise the next delivery stores the
+    // same copy again.
+    const now = await read();
+    if (now !== undefined && now.deletedAt === null) throw error;
+    await dropBytes();
+    return { status: 'skipped' };
   }
+  if (replaced) await dropBytes();
   log.log('info', 'files.check_ready', {
     requestId: deps.requestId,
     fileId,
     sanitising: checked.sanitising,
   });
   return { status: 'ready' };
-}
-
-/**
- * The upload's own bytes, which a refusal or a checked copy leaves behind: deleted with every
- * version on each delivery of a file that is done, so none survives a deletion that failed once.
- */
-async function deleteOriginal(file: StoredFile, store: FileStore): Promise<void> {
-  const original = file.originalKey;
-  if (original === undefined) return;
-  if (file.status === 'ready' && original === file.key) return;
-  await store.delete(original);
-  if (pagedPdf(file)) {
-    await deleteMaskedPages(store, original);
-  }
 }
 
 /** The pages kept so far, when the event is the one a vault PDF's earlier delivery sent on. */
@@ -313,7 +312,7 @@ async function maskVaultPdf(
     const step = await maskNextPdfPage(
       {
         bytes,
-        uploadKey: file.key,
+        upload: file,
         maskedPages: delivery.maskedPages,
         maskedPagesSent: file.maskedPagesSent,
       },

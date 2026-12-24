@@ -3,8 +3,11 @@ import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
+import { assertBytesStored } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
-import { toFileDto, writeFile } from './shared';
+import { attachQuotePdf } from '../sales/attach-quote-pdf';
+import { toFileDto, writeFile, type FileRow } from './shared';
+import { reserveAgain } from './stored-bytes';
 
 /**
  * `files.document.record` (ADR 0009, docs/03-roadmap-appendix/phase1.md §6.4): the render worker records a PDF
@@ -16,8 +19,12 @@ import { toFileDto, writeFile } from './shared';
  * an id already used for another file of another purpose, key or company is refused. Two deliveries
  * that print one file at the same moment (two people asking for one guide) record it once: the
  * second waits for the first and answers its file. With `awaitingBytes` it writes the row alone,
- * `pending`, before the worker stores the bytes; the same call without it then records the file
- * `ready`, unless the sweep of abandoned uploads has refused it since.
+ * `pending`, before the worker stores the bytes (`storeRowFirst()`), and answers how the file stands:
+ * `pending` to go on, `ready` when another delivery finished it, `rejected` when it was refused or
+ * deleted meanwhile. The same call without it then records the file `ready`, once the store is
+ * found to hold exactly its bytes, with a quote's PDF attached to its quote in the same step. A
+ * paper the sweep of abandoned uploads refused is taken up again by a later job, but a sheet of
+ * package labels, whose job never prints a sheet twice.
  */
 export const recordRenderedFile = defineCommand({
   name: 'files.document.record',
@@ -46,19 +53,40 @@ export const recordRenderedFile = defineCommand({
       });
     }
     const f = schema.files;
-    const to = input.awaitingBytes === true ? 'pending' : 'ready';
+    const waits = input.awaitingBytes === true;
     const scanResult = {
       scanner: 'none',
       sanitising: 'rendered',
       ...(input.documentVersion === undefined ? {} : { documentVersion: input.documentVersion }),
+      ...(input.erasureSeen === undefined ? {} : { erasureSeen: input.erasureSeen }),
     };
     const after = {
-      fileStatus: to,
+      fileStatus: waits ? 'pending' : 'ready',
       purpose: input.purpose,
       contentType: 'application/pdf',
       size: input.size,
     };
-    const [row] = await ctx.tx
+    const finish = async (row: FileRow, before?: { fileStatus: string }) => {
+      ctx.audit({
+        aggregateType: 'file',
+        aggregateId: row.id,
+        entityId: row.entityId,
+        ...(before === undefined ? {} : { before }),
+        after,
+      });
+      if (!waits) {
+        if (input.quoteId !== undefined) {
+          await ctx.run(attachQuotePdf, {
+            entityId: input.entityId,
+            quoteId: input.quoteId,
+            fileId: row.id,
+          });
+        }
+        await assertBytesStored(ctx, row);
+      }
+      return toFileDto(row);
+    };
+    const [made] = await ctx.tx
       .insert(f)
       .values({
         id: input.fileId,
@@ -70,47 +98,49 @@ export const recordRenderedFile = defineCommand({
         contentType: 'application/pdf',
         size: input.size,
         sha256: input.sha256,
-        status: to,
+        status: waits ? 'pending' : 'ready',
         scanResult,
         createdBy: ctx.principal.id,
       })
       .onConflictDoNothing()
       .returning();
-    if (row === undefined) {
-      const [existing] = await ctx.tx
+    if (made !== undefined) return finish(made);
+
+    const read = async () => {
+      const [row] = await ctx.tx
         .select()
         .from(f)
         .where(eq(f.id, input.fileId))
         .limit(1)
         .for('update');
-      const same =
-        existing?.entityId === input.entityId &&
-        existing.purpose === input.purpose &&
-        existing.key === key &&
-        (existing.status === 'ready' || existing.status === 'pending');
-      if (!same) {
+      if (
+        row?.entityId !== input.entityId ||
+        row.purpose !== input.purpose ||
+        row.key !== key ||
+        (row.status !== 'ready' && row.bucket !== input.bucket)
+      ) {
         throw new DomainError('conflict', `file ${input.fileId} is another file`, {
           reason: 'file_upload_mismatch',
         });
       }
-      if (existing.status === 'ready' || to === 'pending') return toFileDto(existing);
-      const { size, sha256 } = input;
-      const ready = await writeFile(ctx, existing, { status: to, scanResult, size, sha256 });
-      ctx.audit({
-        aggregateType: 'file',
-        aggregateId: ready.id,
-        entityId: ready.entityId,
-        before: { fileStatus: existing.status },
-        after,
-      });
-      return toFileDto(ready);
+      return row;
+    };
+    const existing = await read();
+    if (waits) {
+      const again = input.purpose !== 'package_label_sheet';
+      const reservation = await reserveAgain(ctx, existing, again);
+      const file = toFileDto(await read());
+      // A file an erasure deleted while it was waiting is as good as refused.
+      return reservation === 'refused' ? { ...file, status: 'rejected' as const } : file;
     }
-    ctx.audit({
-      aggregateType: 'file',
-      aggregateId: row.id,
-      entityId: row.entityId,
-      after,
-    });
-    return toFileDto(row);
+    if (existing.status === 'ready') return toFileDto(existing);
+    if (existing.status !== 'pending' || existing.deletedAt !== null) {
+      throw new DomainError('conflict', `file ${input.fileId} is not waiting for its bytes`, {
+        reason: 'file_upload_mismatch',
+      });
+    }
+    const { size, sha256 } = input;
+    const ready = await writeFile(ctx, existing, { status: 'ready', scanResult, size, sha256 });
+    return finish(ready, { fileStatus: existing.status });
   },
 });

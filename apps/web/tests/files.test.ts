@@ -742,7 +742,10 @@ describe('the file checks', () => {
       const key = `1/knowledge/${fileId}.pdf`;
       const bytes = await store.get(key);
       if (bytes === undefined) throw new Error('the upload is missing');
-      await maskNextPdfPage({ bytes, uploadKey: key }, { store, masker, elapsed: () => 0 });
+      await maskNextPdfPage(
+        { bytes, upload: { key, contentType: 'application/pdf' } },
+        { store, masker, elapsed: () => 0 },
+      );
       expect(seen).toHaveLength(1);
 
       // The event comes again: it masks nothing and sends the chain on from page 1.

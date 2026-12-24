@@ -1,5 +1,5 @@
 import { KNOWLEDGE_PDF_MAX_PAGES } from '@shakti/contracts';
-import { memoryFileStore } from '@shakti/domain';
+import { memoryFileStore, storedKeysOf } from '@shakti/domain';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AADHAAR,
@@ -10,12 +10,7 @@ import {
 } from '../../../tests/support/pdf-fixtures';
 import type { DocumentMasker, MaskOutcome } from '../ocr/mask-document';
 import { vaultMasker } from '../ocr/vault-masker';
-import {
-  deleteMaskedPages,
-  maskNextPdfPage,
-  partsPrefix,
-  type MaskStepDeps,
-} from './mask-pdf-pages';
+import { maskNextPdfPage, partsPrefix, type MaskStepDeps } from './mask-pdf-pages';
 import { checkPdf } from './pdf-check';
 import { countPdfPages, renderMaskedPages } from './pdf-pages';
 
@@ -38,7 +33,7 @@ function setup(masker: DocumentMasker = coveringMasker(), extra: Partial<MaskSte
 
 const input = (bytes: Uint8Array, maskedPages?: number, maskedPagesSent?: number) => ({
   bytes,
-  uploadKey: KEY,
+  upload: { key: KEY, contentType: 'application/pdf' },
   maskedPages,
   maskedPagesSent: maskedPagesSent ?? maskedPages,
 });
@@ -90,11 +85,11 @@ describe('masking a vault PDF one page per delivery', () => {
     expect(await renderMaskedPages(last.bytes)).toHaveLength(3);
     // J7's classifier draws only the pages it reads.
     expect(await renderMaskedPages(last.bytes, 2)).toHaveLength(2);
-    // The pages waited in the store beside the upload, and the caller deletes them.
+    // The pages waited in the store beside the upload, under keys the row answers for.
     expect([...store.objects.keys()].every((k) => k.startsWith(`${partsPrefix(KEY)}/`))).toBe(true);
     expect(store.objects.size).toBe(6);
-    await deleteMaskedPages(store, KEY);
-    expect(store.objects.size).toBe(0);
+    const named = await storedKeysOf(store, { key: KEY, contentType: 'application/pdf' });
+    expect([...store.objects.keys()].filter((k) => !named.includes(k))).toEqual([]);
   });
 
   it('does nothing for a delivery of a page that is already kept', async () => {

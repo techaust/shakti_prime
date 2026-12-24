@@ -94,6 +94,7 @@ export {
 export {
   attachCallRecording,
   callRecordingKey,
+  callRecordingName,
   deleteCallRecording,
   recordProviderCall,
   toProviderCallDto,
@@ -431,6 +432,7 @@ export {
 export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
 export {
   maskDocumentIntake,
+  reserveIntakeCopy,
   receiveDocumentIntake,
   scanDocumentIntake,
 } from './commands/documents/intake';
@@ -966,6 +968,10 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { dropFileBytes, recordRefusedFiles, reserveFile } from './commands/files/stored-bytes';
+export { storeBeside, StoredBytesMissing, storeRowFirst } from './files/row-first';
+export type { RowFirst, RowFirstOutcome } from './files/row-first';
+export { namedKeys, pagesFolder, storedKeysOf, type KeyedFile } from './files/stored-keys';
 export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
@@ -975,6 +981,8 @@ export {
   getStoredFileAcross,
   listCompanyFiles,
   packageLabelsDue,
+  quoteErasureMark,
+  refusedLeftOvers,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
@@ -1423,6 +1431,7 @@ export {
   downloadSalarySheet,
   issueSalarySheet,
   recordSalarySheetFile,
+  reserveSalarySheetFile,
   salarySheetKey,
 } from './commands/hr/salary-sheets';
 export {

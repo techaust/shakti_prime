@@ -1,6 +1,7 @@
 import { IdSchema, type DeliveredEvent, type Principal } from '@shakti/contracts';
 import {
   buildPrivacyExport,
+  dropFileBytes,
   executeCommand,
   executeQuery,
   getStoredFile,
@@ -8,7 +9,9 @@ import {
   privacyExportKey,
   privacyExportRecords,
   recordPrivacyExport,
+  reserveFile,
   sha256Hex,
+  storeRowFirst,
   type FileStore,
   type Logger,
   type PrivacyExportCopy,
@@ -73,7 +76,7 @@ export type PrivacyExportOutcome =
  * `privacy.export.requested`, as the worker principal of the request's company: it reads the
  * person's records through `app.privacy_export_records()` (only for the file the request last
  * asked for), writes them masked as the screens mask them (`buildPrivacyExport`), stores the ZIP
- * under the file's own key and records it on the request with the rows of each part
+ * under the file's own key, its row first (`storeRowFirst`), and records it on the request with the rows of each part
  * (`privacy.export.record`, audited). A file already recorded means a delivery ran before, and
  * nothing is built again; a request that no longer wants the file (answered, refused, or asked
  * again since) builds nothing. The log line carries ids and counts only.
@@ -91,7 +94,9 @@ export async function buildPrivacyExportJob(
   const existing = await executeQuery(deps.principal, scope, (ctx) => getStoredFile(ctx, fileId), {
     name: 'privacy.export.recorded',
   });
-  if (existing !== undefined) return { outcome: 'already', fileId };
+  if (existing?.status === 'ready' || (existing !== undefined && existing.deletedAt !== null)) {
+    return { outcome: 'already', fileId };
+  }
   const records = await executeQuery(
     deps.principal,
     scope,
@@ -119,26 +124,51 @@ export async function buildPrivacyExportJob(
   }
   const archive = buildPrivacyExport({ ...records, media }, copy, attachments);
   const key = privacyExportKey(entityId, fileId);
-  await deps.store.put(key, archive.bytes, PRIVACY_EXPORT_CONTENT_TYPE);
-  // The store keeps the first bytes put under a key; a delivery that ran again records those.
-  const stored = (await deps.store.get(key)) ?? archive.bytes;
-  const recorded = await executeCommand(
-    deps.principal,
-    scope,
-    recordPrivacyExport,
-    {
-      entityId,
-      requestId,
-      fileId,
-      bucket: deps.store.bucket,
-      key,
-      name: copy.archiveName,
-      size: stored.length,
-      sha256: sha256Hex(stored),
-      counts: archive.counts,
+  const options = { hosted: deps.hosted, fileStore: deps.store };
+  const file = { entityId, fileId, bucket: deps.store.bucket, key, name: copy.archiveName };
+  const result = await storeRowFirst({
+    store: deps.store,
+    key,
+    bytes: archive.bytes,
+    contentType: PRIVACY_EXPORT_CONTENT_TYPE,
+    reserve: async () => {
+      const reserved = await executeCommand(
+        deps.principal,
+        scope,
+        reserveFile,
+        {
+          ...file,
+          purpose: 'privacy_export',
+          contentType: PRIVACY_EXPORT_CONTENT_TYPE,
+          size: archive.bytes.length,
+          sha256: sha256Hex(archive.bytes),
+        },
+        options,
+      );
+      return reserved.reservation;
     },
-    { hosted: deps.hosted },
-  );
+    record: (stored) =>
+      executeCommand(
+        deps.principal,
+        scope,
+        recordPrivacyExport,
+        {
+          ...file,
+          requestId,
+          size: stored.length,
+          sha256: sha256Hex(stored),
+          counts: archive.counts,
+        },
+        options,
+      ),
+    drop: () => executeCommand(deps.principal, scope, dropFileBytes, { entityId, fileId }, options),
+    dropFailed: (error) => {
+      // Its `pending` row stands, by which the hourly files sweep finds it a day later.
+      log.log('warn', 'privacy.export.not_dropped', { requestId: deps.requestId, fileId, error });
+    },
+  });
+  if (result.outcome !== 'stored') return { outcome: 'already', fileId };
+  const { recorded, bytes: stored } = result;
   log.log('info', 'privacy.export.built', {
     requestId: deps.requestId,
     fileId,

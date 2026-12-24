@@ -1,9 +1,12 @@
 import {
   DomainError,
   DownloadSalarySheetInput,
+  FileReservationSchema,
   IssueSalarySheetInput,
   newId,
   RecordSalarySheetFileInput,
+  ReserveFileDto,
+  ReserveSalarySheetFileInput,
   SALARY_SHEET_CONTENT_TYPE,
   SalarySheetContentDto,
   SalarySheetDownloadDto,
@@ -13,6 +16,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
+import { assertBytesStored } from '../../files/row-first';
 import { salarySheetMonthClosed } from '../../hr/salary-sheet';
 import { monthEndOf } from '../../queries/finance/stock-valuation';
 import { readSalarySheetContent, salarySheetMonth } from '../../queries/hr/salary-sheets';
@@ -127,6 +131,40 @@ export const issueSalarySheet = defineCommand({
 });
 
 /**
+ * `hr.salary_sheet.file.reserve`: the row of a version's workbook, `pending`, before its bytes are
+ * stored (`app.salary_sheet_reserve_file()`), so a workbook of everyone's pay inputs never lies in
+ * the store with no row to find it by. A try that stopped is taken up again, a day later too: the
+ * file has the version's id. `recorded` when the version has its file already.
+ */
+export const reserveSalarySheetFile = defineCommand({
+  name: 'hr.salary_sheet.file.reserve',
+  permission: 'hr.export',
+  minScope: 'all',
+  peopleOnly: true,
+  input: ReserveSalarySheetFileInput,
+  output: ReserveFileDto,
+  auditFields: [],
+  auditWhen: 'changed',
+  constraintReasons: {
+    salary_sheet_file_recorded: 'salary_sheet_file_recorded',
+    salary_sheet_file_key: 'salary_sheet_file_recorded',
+  },
+  // The bytes' SHA-256 is a long hexadecimal number by design (64 characters).
+  unmaskedFields: ['sha256'],
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const sheet = await sheetOf(ctx.tx, input.entityId, input.sheetId);
+    const [row] = (await ctx.tx.execute(sql`
+      select app.salary_sheet_reserve_file(${sheet.id}::uuid, ${input.bucket},
+                                           ${salarySheetKey(input.entityId, sheet.id)}, ${input.name},
+                                           ${input.size}::integer, ${input.sha256}) as reservation`)) as unknown as {
+      reservation: string;
+    }[];
+    return { fileId: sheet.id, reservation: FileReservationSchema.parse(row?.reservation) };
+  },
+});
+
+/**
  * `hr.salary_sheet.file.record`: the workbook the web layer built of a version and stored under
  * the version's key, recorded once with the stored bytes' size and SHA-256 through
  * `app.salary_sheet_attach_file()`, as the render worker records a PDF. The same file again answers
@@ -158,6 +196,7 @@ export const recordSalarySheetFile = defineCommand({
     }[];
     const recorded = row?.recorded === true;
     if (recorded) {
+      await assertBytesStored(ctx, { ...input, key });
       ctx.audit({
         aggregateType: 'salary_sheet',
         aggregateId: sheet.id,

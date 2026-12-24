@@ -984,7 +984,7 @@ describe('the summary of a recorded call', () => {
     const [file] = await transcriptFiles(call);
     expect(file).toMatchObject({ status: 'pending', deleted: false, attached: false });
     expect(store.objects.has(file?.key ?? '')).toBe(true);
-    // A day later the sweep refuses it and names its key, whose bytes the worker deletes.
+    // A day later the sweep refuses it and names it, and its bytes the worker deletes.
     await asMigrator(
       (m) =>
         m`update files set created_at = now() - interval '2 days' where id = ${file?.id ?? ''}`,
@@ -992,7 +992,7 @@ describe('the summary of a recorded call', () => {
     const swept = await run<SweepUploadsDto>(workers([ENTITY]), sweepUploads, {
       olderThanMinutes: 1_440,
     });
-    expect(swept.keys).toContain(file?.key);
+    expect(swept.fileIds).toContain(file?.id);
     await drop(cap);
   });
 

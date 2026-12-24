@@ -56,13 +56,30 @@ export const RecordRenderedFileInput = z
     documentVersion: z.number().int().min(1).optional(),
     /**
      * The row alone, `pending`, before the bytes are stored, so that no stored bytes are ever
-     * without one (a sheet of package labels, which names the customer). The same call without it
-     * records the file `ready`; until then nobody can open it, and a day later the hourly files
-     * sweep refuses it and deletes whatever bytes landed (`files.upload.sweep`).
+     * without one. The same call without it records the file `ready`; until then nobody can open
+     * it, and a day later the hourly files sweep refuses it and deletes whatever bytes landed
+     * (`files.upload.sweep`).
      */
     awaitingBytes: z.literal(true).optional(),
+    /**
+     * The quote a quote's PDF is attached to, in the same transaction that makes it ready
+     * (`sales.quote.pdf.attach`): no ready copy ever stands that its quote does not name, since an
+     * erasure finds it by the quote.
+     */
+    quoteId: IdSchema.optional(),
+    /**
+     * With `quoteId`: what `app.quote_erasure_mark()` said before the quote was read for the print,
+     * so a customer erased since is seen when the paper is attached.
+     */
+    erasureSeen: z.string().min(1).max(40).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      (input.quoteId === undefined) === (input.erasureSeen === undefined) &&
+      (input.quoteId === undefined || input.purpose === 'quote_pdf'),
+    { path: ['quoteId'] },
+  );
 export type RecordRenderedFileInput = z.infer<typeof RecordRenderedFileInput>;
 
 /**

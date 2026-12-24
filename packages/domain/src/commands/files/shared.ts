@@ -1,6 +1,6 @@
 import { DomainError, FileDto, FileRejectReasonSchema, type FilePurpose } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { eq, type SQL } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import type { Requirement } from '../../command/define-command';
 import { transition, type TransitionResult } from '../../state-machines/define-machine';
@@ -103,7 +103,10 @@ export async function writeFile(
   row: FileRow,
   changes: Partial<
     Pick<FileRow, 'status' | 'scanResult' | 'key' | 'contentType' | 'size' | 'sha256'>
-  >,
+  > & {
+    /** The bytes under one of the file's keys are due to go: the mark `files.file.drop_bytes` takes away. */
+    deleteRefusedSince?: SQL;
+  },
 ): Promise<FileRow> {
   const f = schema.files;
   const [updated] = await ctx.tx

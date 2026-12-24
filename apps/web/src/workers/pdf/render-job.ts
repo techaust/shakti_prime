@@ -8,11 +8,13 @@ import {
   type RenderedFilePurpose,
 } from '@shakti/contracts';
 import {
+  dropFileBytes,
   executeCommand,
   executeQuery,
   getStoredFile,
   recordRenderedFile,
   sha256Hex,
+  storeRowFirst,
   uploadKey,
   type FieldCipher,
   type FileStore,
@@ -27,6 +29,7 @@ import {
   type LabelsTarget,
   type LoadContext,
   type ReadContext,
+  type RecordedWith,
   type RegisteredDocument,
 } from '../../print/documents';
 import { istDay } from '../../screens/ist';
@@ -62,7 +65,10 @@ export interface RenderOutcome {
  * bank account back in the store under a record that can never be served. So is a role's guide a
  * changed one replaced. A sheet of package labels deleted after its days keeps the status `ready`
  * (`files.package_label.expire`), so its job, however late, prints and stores nothing either; nor
- * does the job of a sheet the sweep refused because its bytes were never recorded within a day.
+ * does the job of a sheet the sweep refused because its bytes were never recorded within a day,
+ * while any other paper refused so is printed again: its id may be worked out from its record, and
+ * nobody could ever open that record's paper otherwise. A file deleted while it waited (an erasure)
+ * is done for good.
  */
 async function recorded(
   deps: RenderDeps,
@@ -72,39 +78,18 @@ async function recorded(
   const file = await executeQuery(deps.principal, scope, (ctx) => getStoredFile(ctx, fileId), {
     name: 'print.render.recorded',
   });
-  if (
+  const refused =
     file?.status === 'rejected' &&
-    (file.rejectReason === 'file_replaced' || file.rejectReason === 'file_upload_abandoned')
-  ) {
+    (file.rejectReason === 'file_replaced' ||
+      (file.rejectReason === 'file_upload_abandoned' && file.purpose === 'package_label_sheet'));
+  const deleted = file !== undefined && file.status !== 'ready' && file.deletedAt !== null;
+  if (file !== undefined && (refused || deleted)) {
     return { outcome: { fileId, pages: 1, bytes: file.size }, retired: true };
   }
   if (file?.status !== 'ready') return undefined;
   const bytes = await deps.store.get(file.key);
   const pages = bytes === undefined ? 1 : pageCount(bytes);
   return { outcome: { fileId, pages, bytes: file.size }, retired: false };
-}
-
-/**
- * Deletes what a job stored under `key` when it could not be recorded, unless the record did go in
- * and only its answer was lost. What cannot be deleted now has its `pending` row, by which the
- * hourly files sweep finds it a day later (`files.upload.sweep`).
- */
-async function dropUnrecorded(
-  deps: RenderDeps,
-  scope: { entityIds: number[]; requestId: string },
-  fileId: string,
-  key: string,
-  log: Logger,
-): Promise<void> {
-  try {
-    const file = await executeQuery(deps.principal, scope, (ctx) => getStoredFile(ctx, fileId), {
-      name: 'print.render.unrecorded',
-    });
-    if (file?.status === 'ready') return;
-    await deps.store.delete(key);
-  } catch (error) {
-    log.log('warn', 'print.unrecorded_kept', { requestId: deps.requestId, fileId, error });
-  }
 }
 
 /** What a job prints: its file's purpose and id, how it prints, and the record it attaches to. */
@@ -121,6 +106,8 @@ interface RenderPlan {
     ctx: LoadContext,
     renderer: () => Promise<PrintRenderer>,
   ) => Promise<{ pdf: Buffer; fileName: string; logged?: Record<string, string | number> }>;
+  /** What the record takes the file with, read before the document (`DocumentType.recordedWith`). */
+  recordedWith?: (ctx: ReadContext) => Promise<RecordedWith>;
   attach?: (fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -132,7 +119,7 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
       reason: 'document_type_unknown',
     });
   }
-  const { attach, outdated } = registered;
+  const { attach, outdated, recordedWith } = registered;
   return {
     purpose: registered.purpose,
     fileId: registered.fileId(job, target),
@@ -144,6 +131,9 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
       return { pdf, fileName };
     },
     ...(outdated === undefined ? {} : { outdated: (ctx: ReadContext) => outdated(target, ctx) }),
+    ...(recordedWith === undefined
+      ? {}
+      : { recordedWith: (ctx: ReadContext) => recordedWith(target, ctx) }),
     ...(attach === undefined
       ? {}
       : { attach: (fileId: string, ctx: AttachContext) => attach(target, fileId, ctx) }),
@@ -220,9 +210,10 @@ function purchaseOrderMailPlan(
  * §6.4, phase3.md §7.4), or a purchase order sent by email and then mails it (§7.2), as the worker
  * principal of the job's company: its registered type loads
  * it, its template is printed by Chromium (A4 for a document, the label stock's size for labels),
- * the PDF is stored under its purpose and file id and recorded `ready` with
- * `files.document.record` (a sheet of package labels `pending` first, before its bytes), then attached to its record where the type has one (a quote's PDF,
- * `sales.quote.pdf.attach`). A job whose file is recorded already answers that file, so a repeated
+ * the PDF is stored under its purpose and file id, its row first (`storeRowFirst()`, whose comment
+ * says what each step leaves behind), and recorded `ready` with `files.document.record`, a quote's
+ * PDF attached to its quote in that same step, any other then attached to its record where the type
+ * has one. A job whose file is recorded already answers that file, so a repeated
  * delivery renders nothing, and so does a job whose file this app no longer prints (a guide's
  * edition of another release, the challan of a dispatch cancelled meanwhile), which is done with nothing stored. A type or label kind no loader prints is refused for good
  * (`not_found`); every other failure is retried by the queue and ends as the event's dead letter.
@@ -270,6 +261,8 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     return { fileId, pages: 0, bytes: 0 };
   }
 
+  // Before the document is read: an erasure from here on is seen when the paper is recorded.
+  const recordedWith = await plan.recordedWith?.(attachTo);
   const now = (deps.now ?? (() => new Date()))();
   const printed = await plan.print(
     {
@@ -284,6 +277,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
   );
 
   const key = uploadKey(job.entityId, plan.purpose, fileId, 'application/pdf');
+  const options = { hosted: deps.hosted, fileStore: deps.store };
   const record = (bytes: Uint8Array, awaitingBytes?: true) =>
     executeCommand(
       deps.principal,
@@ -299,24 +293,44 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
         size: bytes.length,
         sha256: sha256Hex(bytes),
         ...(plan.documentVersion === undefined ? {} : { documentVersion: plan.documentVersion }),
+        ...recordedWith,
         ...(awaitingBytes === undefined ? {} : { awaitingBytes }),
       },
-      { hosted: deps.hosted },
+      options,
     );
-  // Package labels name the customer, so their bytes are never stored without a row to find them by.
-  const rowFirst = plan.purpose === 'package_label_sheet';
-  if (rowFirst) await record(printed.pdf, true);
-  await deps.store.put(key, printed.pdf, 'application/pdf');
-  let stored: Uint8Array;
-  try {
-    // The store keeps the first bytes put under a key; a delivery that ran again records those.
-    stored = (await deps.store.get(key)) ?? printed.pdf;
-    await record(stored);
-  } catch (error) {
-    if (rowFirst) await dropUnrecorded(deps, scope, fileId, key, log);
-    throw error;
+  const result = await storeRowFirst({
+    store: deps.store,
+    key,
+    bytes: printed.pdf,
+    contentType: 'application/pdf',
+    reserve: async () => {
+      const { status } = await record(printed.pdf, true);
+      if (status === 'pending') return 'reserved';
+      return status === 'ready' ? 'recorded' : 'refused';
+    },
+    record,
+    drop: () =>
+      executeCommand(
+        deps.principal,
+        scope,
+        dropFileBytes,
+        { entityId: job.entityId, fileId },
+        options,
+      ),
+    dropFailed: (error) => {
+      // Its `pending` row stands, by which the hourly files sweep finds it a day later.
+      log.log('warn', 'print.unrecorded_kept', { requestId: deps.requestId, fileId, error });
+    },
+  });
+  if (result.outcome === 'refused') {
+    log.log('info', 'print.retired', { requestId: deps.requestId, eventId: job.eventId, fileId });
+    return { fileId, pages: 0, bytes: 0 };
   }
-  await plan.attach?.(fileId, attachTo);
+  // Another run of this job finished it meanwhile: this one attaches it as a repeat does.
+  const stored = result.outcome === 'stored' ? result.bytes : printed.pdf;
+  if (result.outcome === 'recorded' || recordedWith === undefined) {
+    await plan.attach?.(fileId, attachTo);
+  }
   const outcome = { fileId, pages: pageCount(stored), bytes: stored.length };
   log.log('info', 'print.rendered', {
     requestId: deps.requestId,

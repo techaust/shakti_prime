@@ -113,7 +113,7 @@ export const reserveFile = defineCommand({
     contentType,
     size,
   }),
-  async handler(ctx, input) {
+  async handler(ctx, input): Promise<ReserveFileDto> {
     assertEntityInScope(ctx.entityIds, input.entityId);
     if (!mayBe(input.purpose, input.contentType) || input.key !== reservedKey(input)) {
       throw new DomainError('validation_failed', 'a file is stored under its own key', {

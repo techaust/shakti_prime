@@ -48,6 +48,7 @@ import {
   proformaAsk,
   purchaseOrderForPrint,
   purchaseOrderPdfFileId,
+  quoteErasureMark,
   retireRenderedFiles,
   taxByRate,
   upiIntentLink,
@@ -116,6 +117,13 @@ export interface AttachContext {
   logger: Logger;
 }
 
+/** What a paper is recorded with when its own record takes it in the same step. */
+export interface RecordedWith {
+  quoteId: string;
+  /** How the customer stood with erasure before the quote was read (`quoteErasureMark`). */
+  erasureSeen: string;
+}
+
 export interface DocumentType<D> {
   purpose: RenderedFilePurpose;
   /** The id of the file a job of this type records. */
@@ -130,6 +138,12 @@ export interface DocumentType<D> {
    * finishes it without printing.
    */
   outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
+  /**
+   * For a paper that names a customer whose erasure takes it (a quote's): read before the document
+   * is loaded, and handed to the record, which attaches the paper in the same transaction that
+   * makes it ready. So no ready copy stands that an erasure would not find.
+   */
+  recordedWith?: (target: DocumentTarget, ctx: ReadContext) => Promise<RecordedWith>;
   /**
    * Attaches the recorded file to the document's own record, for a document that has one (a
    * quote's PDF on the quote); run after the file is recorded, again on a delivery that runs
@@ -428,6 +442,16 @@ const quoteDocument: DocumentType<QuotePrint> = {
     return quotePrintOf(quote, await loadCompanyPrint(ctx));
   },
   render: (data) => renderQuote(data),
+  recordedWith: async (target, ctx) => ({
+    quoteId: target.documentId,
+    erasureSeen: await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => quoteErasureMark(q, ctx.entityId, target.documentId),
+      { name: 'print.quote.erasure_mark' },
+    ),
+  }),
+  // The record attached it already; a delivery that finds the file recorded attaches it again.
   attach: async (target, fileId, ctx) => {
     await executeCommand(
       ctx.principal,
@@ -607,6 +631,7 @@ export interface RegisteredDocument {
     ctx: LoadContext,
   ) => Promise<{ document: PrintDocument; fileName: string }>;
   outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
+  recordedWith?: (target: DocumentTarget, ctx: ReadContext) => Promise<RecordedWith>;
   attach?: (target: DocumentTarget, fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -619,6 +644,7 @@ function register<D>(type: DocumentType<D>): RegisteredDocument {
       return { document: await type.render(data), fileName: type.fileName(data) };
     },
     ...(type.outdated === undefined ? {} : { outdated: type.outdated }),
+    ...(type.recordedWith === undefined ? {} : { recordedWith: type.recordedWith }),
     ...(type.attach === undefined ? {} : { attach: type.attach }),
   };
 }

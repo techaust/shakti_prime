@@ -6,14 +6,17 @@ import {
   DocumentRequirementKeySchema,
   DocumentReviewReasonSchema,
   DomainError,
+  FileReservationSchema,
   MaskDocumentIntakeInput,
   ReceiveDocumentIntakeInput,
+  ReserveFileDto,
   ScanDocumentIntakeInput,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { assertBytesStored } from '../../files/row-first';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import {
   documentFilingMachine,
@@ -216,6 +219,50 @@ export const scanDocumentIntake = defineCommand({
 });
 
 /**
+ * `documents.intake.reserve_copy`: the row of the copy a paper being taken in is about to have,
+ * `pending` and naming its customer, before the copy's bytes (`app.document_intake_reserve()`), so
+ * no copy is ever stored that an erasure of the customer would not find. `refused` when the paper is
+ * no longer being taken in.
+ */
+export const reserveIntakeCopy = defineCommand({
+  name: 'documents.intake.reserve_copy',
+  permission: 'documents.classify',
+  minScope: 'entity',
+  input: MaskDocumentIntakeInput,
+  output: ReserveFileDto,
+  auditFields: ['fileStatus', 'purpose', 'contentType', 'size'],
+  auditWhen: 'changed',
+  unmaskedFields: [
+    // The copy's SHA-256 in hexadecimal, as the store will hold it.
+    'stored.sha256',
+  ],
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const s = input.stored;
+    const rows = (await ctx.tx.execute(
+      sql`select app.document_intake_reserve(${input.intakeId}::uuid, ${input.fileId}::uuid, ${s.bucket},
+                                              ${s.key}, ${s.contentType}, ${s.size}::int,
+                                              ${s.sha256}) as reservation`,
+    )) as unknown as { reservation: string }[];
+    const reservation = FileReservationSchema.parse(rows[0]?.reservation);
+    if (reservation === 'reserved') {
+      ctx.audit({
+        aggregateType: 'file',
+        aggregateId: input.fileId,
+        entityId: input.entityId,
+        after: {
+          fileStatus: 'pending',
+          purpose: 'customer_document',
+          contentType: s.contentType,
+          size: s.size,
+        },
+      });
+    }
+    return { fileId: input.fileId, reservation };
+  },
+});
+
+/**
  * `documents.intake.mask` (the platform): the masked copy the file checks made, copied by the
  * worker under a key of its own, kept as a ready `customer_document` of the project's customer
  * with the last four digits the masking step kept (`mask`, guard: the scan was clean). It is the
@@ -248,6 +295,7 @@ export const maskDocumentIntake = defineCommand({
                                              ${s.sha256}) as sensitive`,
     )) as unknown as { sensitive: boolean }[];
     const sensitive = rows[0]?.sensitive === true;
+    await assertBytesStored(ctx, s);
     ctx.audit({
       aggregateType: 'document_intake',
       aggregateId: facts.id,

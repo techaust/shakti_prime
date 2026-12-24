@@ -4,6 +4,7 @@ import {
   type DocumentClassification,
   type DocumentIntakeReceived,
   type Principal,
+  type ReserveFileDto,
 } from '@shakti/contracts';
 import { AGENT_DEFAULTS } from '../ai/agent-defaults';
 import { classifyPictures } from '../ai/documents/evaluate';
@@ -15,10 +16,13 @@ import {
   maskDocumentIntake,
   readIntakeFacts,
   receiveDocumentIntake,
+  reserveIntakeCopy,
   scanDocumentIntake,
   type IntakeFacts,
 } from '../commands/documents/intake';
+import { dropFileBytes } from '../commands/files/stored-bytes';
 import { uploadKey } from '../files/limits';
+import { storeRowFirst } from '../files/row-first';
 import { sha256Hex, type FileStore } from '../ports/file-store';
 import { jsonLogger, type Logger } from '../ports/logger';
 import { getStoredFile, type StoredFile } from '../queries/files/file-queries';
@@ -139,7 +143,10 @@ export async function takeInWhatsAppDocument(
   const log = deps.logger ?? jsonLogger();
   const scope = { entityIds: [entityId], requestId: deps.requestId };
   const run = <T>(command: Parameters<typeof executeCommand>[2], input: unknown): Promise<T> =>
-    executeCommand(deps.principal, scope, command, input, { hosted: deps.hosted }) as Promise<T>;
+    executeCommand(deps.principal, scope, command, input, {
+      hosted: deps.hosted,
+      fileStore: deps.store,
+    }) as Promise<T>;
   const facts = (intakeId: string) =>
     executeQuery(deps.principal, scope, (ctx) => readIntakeFacts(ctx, entityId, intakeId), {
       name: 'documents.intake.facts',
@@ -177,24 +184,35 @@ export async function takeInWhatsAppDocument(
     const contentType = source.contentType as Parameters<typeof uploadKey>[3];
     const copyId = newId();
     const key = uploadKey(entityId, 'customer_document', copyId, contentType);
-    await deps.store.put(key, bytes, contentType);
-    try {
-      await run(maskDocumentIntake, {
-        entityId,
-        intakeId,
-        fileId: copyId,
-        stored: {
-          bucket: deps.store.bucket,
-          key,
-          contentType,
-          size: bytes.length,
-          sha256: sha256Hex(bytes),
-        },
-      });
-    } catch (error) {
-      // Not recorded, so never read: the copy is removed whatever stopped it.
-      await deps.store.delete(key);
-      throw error;
+    const stored = {
+      bucket: deps.store.bucket,
+      key,
+      contentType,
+      size: bytes.length,
+      sha256: sha256Hex(bytes),
+    };
+    const copy = { entityId, intakeId, fileId: copyId, stored };
+    const kept = await storeRowFirst({
+      store: deps.store,
+      key,
+      bytes,
+      contentType,
+      reserve: async () => (await run<ReserveFileDto>(reserveIntakeCopy, copy)).reservation,
+      record: () => run(maskDocumentIntake, copy),
+      // Not recorded, so never read: the copy goes for good, whatever stopped it.
+      drop: () => run(dropFileBytes, { entityId, fileId: copyId, forGood: true }),
+      dropFailed: (error) => {
+        // Its `pending` row stands, by which the hourly files sweep finds it a day later.
+        log.log('warn', 'documents.intake_copy_not_dropped', {
+          requestId: deps.requestId,
+          intakeId,
+          error,
+        });
+      },
+    });
+    // The paper is no longer being taken in: another delivery did it, or an erasure took it away.
+    if (kept.outcome === 'refused') {
+      throw new DomainError('conflict', `the document ${intakeId} moved meanwhile`);
     }
     current = await facts(intakeId);
   }

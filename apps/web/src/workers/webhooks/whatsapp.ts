@@ -2,6 +2,7 @@ import {
   DomainError,
   newId,
   type Principal,
+  type ReserveFileDto,
   type StoredContentType,
   type WhatsAppInboundMessage,
   type WhatsAppStatus,
@@ -13,6 +14,7 @@ import {
   codeOf,
   codeWaiting,
   conciergeAnswersChats,
+  dropFileBytes,
   executeCommand,
   executeQuery,
   ingestIdempotencyKey,
@@ -27,6 +29,8 @@ import {
   recordWhatsAppOptOut,
   recordWhatsAppStatus,
   recordWhatsAppTemplateStatus,
+  reserveFile,
+  storeRowFirst,
   UPLOAD_LIMITS,
   uploadKey,
   whatsappChannelEntity,
@@ -303,7 +307,14 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
           const scope = { entityIds: [entityId], requestId: context.requestId };
           const principal = systemWorkersPrincipal(entityId);
           const run = <T>(command: Parameters<typeof executeCommand>[2], input: unknown) =>
-            executeCommand(principal, scope, command, input) as Promise<T>;
+            executeCommand(
+              principal,
+              scope,
+              command,
+              input,
+              // A file's commands hold its row while they ask the store.
+              deps.store === undefined ? {} : { fileStore: deps.store },
+            ) as Promise<T>;
           const profiles = new Map(
             (value.contacts ?? []).map((c) => [c.wa_id, c.profile?.name] as const),
           );
@@ -603,25 +614,43 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     // A file id, and so a key, of this try's own: a delivery of the same message running at the
     // same time stores under another key, so neither can write an original over a copy the
     // checks already masked. Whichever attaches first keeps its file; the other's attach is
-    // refused and it deletes what it stored, as does a try whose attach fails for any reason.
+    // refused and it deletes what it stored, as does a try whose attach fails for any reason. The
+    // row comes before the bytes, so what a process that dies leaves behind is found by it.
     const fileId = newId();
     const key = uploadKey(entityId, 'whatsapp_media', fileId, contentType);
-    await deps.store.put(key, media.bytes, contentType);
+    const store = deps.store;
+    const stored = {
+      entityId,
+      fileId,
+      bucket: store.bucket,
+      key,
+      contentType,
+      size: media.bytes.length,
+      sha256: createHash('sha256').update(media.bytes).digest('hex'),
+    };
     try {
-      await run(attachWhatsAppMedia, {
-        entityId,
-        messageId,
-        fileId,
-        bucket: deps.store.bucket,
+      await storeRowFirst({
+        store,
         key,
+        bytes: media.bytes,
         contentType,
-        sticker,
-        size: media.bytes.length,
-        sha256: createHash('sha256').update(media.bytes).digest('hex'),
+        reserve: async () => {
+          const reserved = await run<ReserveFileDto>(reserveFile, {
+            ...stored,
+            purpose: 'whatsapp_media',
+            name: key.slice(key.lastIndexOf('/') + 1),
+          });
+          return reserved.reservation;
+        },
+        record: () => run(attachWhatsAppMedia, { ...stored, messageId, sticker }),
+        // Not attached, so never checked: the stored original goes for good, whatever stopped it.
+        drop: () => run(dropFileBytes, { entityId, fileId, forGood: true }),
+        dropFailed: (error) => {
+          // Its `pending` row stands, by which the hourly files sweep finds it a day later.
+          log.log('error', 'messaging.media_not_dropped', { messageId, fileId, error });
+        },
       });
     } catch (error) {
-      // Not attached, so never checked: the stored original is deleted, whatever stopped it.
-      await deps.store.delete(key);
       if (error instanceof DomainError && error.details?.reason === 'whatsapp_media_taken') return;
       throw error;
     }

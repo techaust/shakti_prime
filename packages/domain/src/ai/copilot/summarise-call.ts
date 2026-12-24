@@ -4,9 +4,9 @@ import {
   DomainError,
   isRomanScript,
   newId,
-  type AttachCallTranscriptDto,
   type CallTranscriptFailure,
   type Principal,
+  type ReserveCallTranscriptDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
@@ -15,6 +15,7 @@ import { attachCallTranscript, reserveCallTranscript } from '../../commands/call
 import { deleteCallRecording } from '../../commands/calls/provider-calls';
 import { holdCallSummary } from '../../commands/calls/summary-hold';
 import { recordTranscriptFailure } from '../../commands/calls/transcript-failure';
+import { storeRowFirst } from '../../files/row-first';
 import type { RecordingTranscriber } from '../../knowledge/index-file';
 import { KnowledgeExtractError } from '../../knowledge/extract';
 import { maskWholeText } from '../../knowledge/passages';
@@ -556,24 +557,30 @@ async function summariseHeld(
     const scope = { entityIds: [job.entityId] };
     // The file's row first, `pending`, so bytes in the store always have one: a run that stops
     // before the attach leaves a pending row, which the sweep of abandoned uploads removes.
-    const reserved = await executeCommand(deps.platform, scope, reserveCallTranscript, file, {
-      hosted: deps.hosted,
+    const options = { hosted: deps.hosted, fileStore: deps.store };
+    let reserved: ReserveCallTranscriptDto | undefined;
+    const kept = await storeRowFirst({
+      store: deps.store,
+      key,
+      bytes: text,
+      contentType: 'text/plain',
+      reserve: async () => {
+        reserved = await executeCommand(deps.platform, scope, reserveCallTranscript, file, options);
+        return reserved.outcome === 'reserved' ? 'reserved' : 'refused';
+      },
+      record: () => executeCommand(deps.platform, scope, attachCallTranscript, file, options),
+      drop: () => discardTranscript(deps, job.entityId, fileId, key),
     });
-    let attached: AttachCallTranscriptDto | undefined;
-    if (reserved.outcome === 'reserved') {
-      await deps.store.put(key, text, 'text/plain');
-      try {
-        attached = await executeCommand(deps.platform, scope, attachCallTranscript, file, {
-          hosted: deps.hosted,
-        });
-      } finally {
-        // A transcript that is not the call's is removed at once, with its row.
-        if (attached?.outcome !== 'attached' && attached?.outcome !== 'already') {
-          await discardTranscript(deps, job.entityId, fileId, key);
-        }
-      }
+    const attached = kept.outcome === 'stored' ? kept.recorded : undefined;
+    // A transcript that is not the call's is removed at once, with its row.
+    if (
+      attached !== undefined &&
+      attached.outcome !== 'attached' &&
+      attached.outcome !== 'already'
+    ) {
+      await discardTranscript(deps, job.entityId, fileId, key);
     }
-    const outcome = attached?.outcome ?? reserved.outcome;
+    const outcome = attached?.outcome ?? reserved?.outcome;
     if (outcome === 'not_recorded' || outcome === 'missing') {
       return { outcome: 'skipped', why: 'not_recorded' };
     }

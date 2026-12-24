@@ -12,7 +12,9 @@ drop trigger set_updated_at on files;
 create or replace function app.files_guard_update() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if not app.has_perm('files.process:entity')
+  -- A salary sheet's row is written by its two definers alone (6), as the person who makes the sheet;
+  -- no policy lets a request change one.
+  if old.purpose <> 'salary_sheet' and not app.has_perm('files.process:entity')
      and (new.key is distinct from old.key
           or new.content_type is distinct from old.content_type
           or new.size is distinct from old.size
@@ -155,7 +157,7 @@ begin
   -- goes): no recording of them is kept.
   if exists (select 1 from public.opportunities o
               where o.id = v_call.opportunity_id and o.anonymised_at is not null)
-     or (v_contact is not null and v_call.contact_phone_id is null) then
+     or (v_call.contact_phone_id is null and (v_contact is not null or v_call.direction = 'outbound')) then
     return query select 'erased'::text, null::uuid;
     return;
   end if;
@@ -463,15 +465,36 @@ grant execute on function app.whatsapp_attach_media(uuid, uuid) to app_user;
 --> statement-breakpoint
 
 -- 9. app.attach_quote_pdf(): false for a quote whose customer was erased after the quote was read for
---    the print (`readAt`). The other papers that name a customer are kept by law, so an erasure
+--    the print: the render worker reads app.quote_erasure_mark() before the quote and keeps it with the
+--    file (`erasureSeen`), and the mark must be the same once the customer is held. A mark and not a
+--    time, since an erasure that began before the read may end after it. The other papers that name a customer are kept by law, so an erasure
 --    leaves them.
+create or replace function app.quote_erasure_mark(p_entity smallint, p_quote uuid) returns text
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('files.process:entity') then
+    raise exception 'files.process is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return coalesce((select greatest(a.anonymised_at, a.erasure_reached_at)::text
+                     from public.quotes q join public.accounts a on a.id = q.account_id
+                    where q.id = p_quote and q.entity_id = p_entity), 'none');
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.quote_erasure_mark(smallint, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.quote_erasure_mark(smallint, uuid) to app_user, app_reader;
+--> statement-breakpoint
 create or replace function app.attach_quote_pdf(p_entity smallint, p_quote uuid, p_file uuid)
   returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_attached uuid;
   v_account uuid;
-  v_read_at timestamptz;
+  v_seen text;
 begin
   if app.user_id() is null or not app.has_perm('files.process:entity') then
     raise exception 'files.process is required' using errcode = '42501';
@@ -488,11 +511,8 @@ begin
   -- names them, so it is not the quote's; the next try prints what is left to print.
   select q.account_id into v_account from public.quotes q where q.id = p_quote and q.entity_id = p_entity;
   perform 1 from public.accounts a where a.id = v_account for share;
-  select coalesce((f.scan_result ->> 'readAt')::timestamptz, f.created_at) into v_read_at
-    from public.files f where f.id = p_file;
-  if exists (select 1 from public.accounts a
-              where a.id = v_account
-                and greatest(a.anonymised_at, a.erasure_reached_at) >= v_read_at) then
+  select f.scan_result ->> 'erasureSeen' into v_seen from public.files f where f.id = p_file;
+  if v_seen is not null and v_seen is distinct from app.quote_erasure_mark(p_entity, p_quote) then
     return false;
   end if;
   update public.quotes q

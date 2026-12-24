@@ -8,11 +8,15 @@ import {
 import {
   attachCallRecording,
   callRecordingKey,
+  callRecordingName,
+  dropFileBytes,
   executeCommand,
   executeQuery,
   providerCallForReport,
   recordProviderCall,
+  reserveFile,
   sha256Hex,
+  storeRowFirst,
   type FileStore,
 } from '@shakti/domain';
 import { fileStore } from '../../files/store';
@@ -82,7 +86,7 @@ function referenceOf(payload: ExotelCallStatusWebhook): string | undefined {
  *    CallSid when the dial could not, moves the status only forward (a repeated or late report
  *    changes nothing back) and announces the end (`calls.dial.completed`);
  * 3. a completed call's recording is copied from `RecordingUrl` with the account's key into the
- *    file store, under the call's own id so a repeat finds it, and recorded as its
+ *    file store, its row first and under the call's own id so a repeat finds it, and recorded as its
  *    `call_recording` file (`calls.recording.attach`); the link is never kept. A copy that fails is
  *    thrown, so the worker tries the delivery again; the status is then unchanged and only the
  *    copy runs.
@@ -160,22 +164,60 @@ export function exotelStatusHandler(deps: ExotelStatusDeps = defaultDeps) {
     // The call's own id names its file, so a delivery that runs again stores and records the same one.
     const fileId = ref;
     const key = callRecordingKey(entityId, fileId, recording.contentType);
-    await store.put(key, recording.bytes, recording.contentType);
-    const attached = await executeCommand(workers, scope, attachCallRecording, {
-      entityId,
-      providerCallId: ref,
-      fileId,
-      bucket: store.bucket,
+    const options = { fileStore: store };
+    const drop = (forGood: boolean) =>
+      executeCommand(workers, scope, dropFileBytes, { entityId, fileId, forGood }, options);
+    const kept = await storeRowFirst({
+      store,
       key,
+      bytes: recording.bytes,
       contentType: recording.contentType,
-      size: recording.bytes.length,
-      sha256: sha256Hex(recording.bytes),
+      reserve: async () => {
+        const reserved = await executeCommand(workers, scope, reserveFile, {
+          entityId,
+          fileId,
+          purpose: 'call_recording',
+          bucket: store.bucket,
+          key,
+          name: callRecordingName(recording.contentType),
+          contentType: recording.contentType,
+          size: recording.bytes.length,
+          sha256: sha256Hex(recording.bytes),
+        });
+        return reserved.reservation;
+      },
+      record: (stored) =>
+        executeCommand(
+          workers,
+          scope,
+          attachCallRecording,
+          {
+            entityId,
+            providerCallId: ref,
+            fileId,
+            bucket: store.bucket,
+            key,
+            contentType: recording.contentType,
+            size: stored.length,
+            sha256: sha256Hex(stored),
+          },
+          options,
+        ),
+      drop: () => drop(false),
+      dropFailed: (error) => {
+        logger.log('warn', 'calls.recording_not_dropped', {
+          requestId,
+          providerCallId: ref,
+          error,
+        });
+      },
     });
-    logger.log('info', 'calls.recording_copied', {
-      requestId,
-      providerCallId: ref,
-      outcome: attached.outcome,
-    });
+    const outcome = kept.outcome === 'stored' ? kept.recorded.outcome : kept.outcome;
+    // Not the call's (another recording came first, or the person was erased meanwhile): it goes.
+    if (kept.outcome === 'stored' && outcome !== 'attached' && outcome !== 'already') {
+      await drop(true);
+    }
+    logger.log('info', 'calls.recording_copied', { requestId, providerCallId: ref, outcome });
     return { entityId };
   };
 }

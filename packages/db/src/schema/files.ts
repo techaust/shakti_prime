@@ -66,9 +66,10 @@ export const files = pgTable(
     capturedLng: numeric('captured_lng', { precision: 9, scale: 6 }),
     capturedAccuracyM: integer('captured_accuracy_m'),
     /**
-     * Since when the store has refused to delete the file's bytes, which are due: set at the first
-     * refusal and cleared when they go. After two days whoever looks after the system is told
-     * (`app.files_refused()`).
+     * Since when bytes of the file are due to go and have not gone: set by whatever makes them due
+     * where they go in the next step (the checks, the sweep of abandoned uploads), and otherwise at
+     * the store's first refusal; cleared when they go. After two days whoever looks after the
+     * system is told (`app.files_refused()`).
      */
     deleteRefusedSince: timestamp('delete_refused_since', { withTimezone: true }),
     ...timestamps,

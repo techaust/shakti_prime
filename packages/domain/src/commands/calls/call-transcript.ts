@@ -10,6 +10,7 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { assertBytesStored } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
 
 /**
@@ -51,6 +52,7 @@ export const attachCallTranscript = defineCommand({
       throw new DomainError('internal', 'the transcript attach answered no outcome');
     }
     if (outcome === 'attached') {
+      await assertBytesStored(ctx, input);
       ctx.audit({
         aggregateType: 'file',
         aggregateId: input.fileId,

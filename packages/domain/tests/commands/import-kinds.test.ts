@@ -505,7 +505,7 @@ describe('files.upload.sweep: uploads that never completed', () => {
     }
   });
 
-  it('refuses a stale pending upload of the company as abandoned and names its key', async () => {
+  it('refuses a stale pending upload of the company as abandoned and names it', async () => {
     const stale = await pendingUpload(1, 30);
     const fresh = await pendingUpload(1, 1);
     const elsewhere = await pendingUpload(2, 30);
@@ -515,7 +515,7 @@ describe('files.upload.sweep: uploads that never completed', () => {
     );
     const swept = await run(worker, sweepUploads, { olderThanMinutes: 1440 });
     expect(swept.abandoned).toBeGreaterThanOrEqual(1);
-    expect(swept.keys).toContain(`1/import/${stale}.csv`);
+    expect(swept.fileIds).toContain(stale);
     expect(await statusOf(stale)).toEqual({ status: 'rejected', reason: 'file_upload_abandoned' });
     expect(await statusOf(fresh)).toEqual({ status: 'pending', reason: null });
     // Another company's upload waits for that company's own sweep.

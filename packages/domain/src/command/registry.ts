@@ -97,6 +97,7 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
+import { dropFileBytes, recordRefusedFiles, reserveFile } from '../commands/files/stored-bytes';
 import { expirePackageLabels } from '../commands/files/expire-package-labels';
 import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../commands/files/retire-rendered';
@@ -334,6 +335,7 @@ import {
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
   maskDocumentIntake,
+  reserveIntakeCopy,
   receiveDocumentIntake,
   scanDocumentIntake,
 } from '../commands/documents/intake';
@@ -524,6 +526,7 @@ import {
   downloadSalarySheet,
   issueSalarySheet,
   recordSalarySheetFile,
+  reserveSalarySheetFile,
 } from '../commands/hr/salary-sheets';
 import type { AnyCommand } from './define-command';
 
@@ -741,6 +744,9 @@ export const commands = Object.freeze({
   [continueFileCheck.name]: continueFileCheck,
   [sweepUploads.name]: sweepUploads,
   [recordRenderedFile.name]: recordRenderedFile,
+  [reserveFile.name]: reserveFile,
+  [dropFileBytes.name]: dropFileBytes,
+  [recordRefusedFiles.name]: recordRefusedFiles,
   [retireRenderedFiles.name]: retireRenderedFiles,
   [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,
   [expirePackageLabels.name]: expirePackageLabels,
@@ -828,6 +834,7 @@ export const commands = Object.freeze({
   [receiveDocumentIntake.name]: receiveDocumentIntake,
   [scanDocumentIntake.name]: scanDocumentIntake,
   [maskDocumentIntake.name]: maskDocumentIntake,
+  [reserveIntakeCopy.name]: reserveIntakeCopy,
   [classifyDocument.name]: classifyDocument,
   [setDocumentTrial.name]: setDocumentTrial,
   [fileDocumentIntake.name]: fileDocumentIntake,
@@ -1034,6 +1041,7 @@ export const commands = Object.freeze({
   // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
   [issueSalarySheet.name]: issueSalarySheet,
   [recordSalarySheetFile.name]: recordSalarySheetFile,
+  [reserveSalarySheetFile.name]: reserveSalarySheetFile,
   [downloadSalarySheet.name]: downloadSalarySheet,
 } as const satisfies Record<string, AnyCommand>);
 

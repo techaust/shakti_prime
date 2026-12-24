@@ -32,7 +32,8 @@ async function lockInCompany(
 ): Promise<FileRow> {
   assertEntityInScope(ctx.entityIds, input.entityId);
   const row = await lockFile(ctx, input.fileId);
-  if (row.entityId !== input.entityId) {
+  // Deleted while it was in its checks (an erasure): nothing of it is kept any more.
+  if (row.entityId !== input.entityId || row.deletedAt !== null) {
     throw new DomainError('not_found', `file ${input.fileId} is not in the company`, {
       reason: 'file_missing',
     });
@@ -130,6 +131,8 @@ export const markFileReady = defineCommand({
       contentType: input.stored.contentType,
       size: input.stored.size,
       sha256: input.stored.sha256,
+      // The upload the checked copy replaced goes next.
+      ...(input.stored.key === row.key ? {} : { deleteRefusedSince: sql`now()` }),
       scanResult: {
         ...scanResultOf(row),
         sanitising: input.sanitising,
@@ -257,6 +260,8 @@ export const rejectFile = defineCommand({
     const scanStatus = input.scanStatus === undefined ? {} : { scanStatus: input.scanStatus };
     const updated = await writeFile(ctx, row, {
       status: to,
+      // Its bytes go next.
+      deleteRefusedSince: sql`now()`,
       scanResult: {
         ...scanResultOf(row),
         rejectReason: input.reason,

@@ -24,11 +24,13 @@ import {
   listSalarySheetVersions as versionsQuery,
   readSalarySheetContent as contentQuery,
   recordSalarySheetFile as recordCommand,
+  reserveSalarySheetFile as reserveCommand,
   salarySheetKey,
   salarySheetWorkbook,
   SALARY_SHEET_CLAIM_COLUMNS,
   SALARY_SHEET_COLUMNS,
   sha256Hex,
+  storeRowFirst,
   type ExecuteOptions,
   type SalarySheetWorkbookText,
 } from '@shakti/domain';
@@ -158,7 +160,7 @@ async function companyNameOf(entityId: number): Promise<string> {
 
 /**
  * Builds a version's workbook from its frozen lines, puts it in the store under the version's key
- * and records the stored bytes. The store keeps the first bytes put under a key, so a second try
+ * (its row first, `storeRowFirst`) and records the stored bytes. The store keeps the first bytes put under a key, so a second try
  * records those. Answers false, with the failure logged, when the file could not be stored: the
  * version stands, and the month page offers to make the file again.
  */
@@ -177,22 +179,39 @@ async function storeWorkbook(
     );
     const bytes = await salarySheetWorkbook(content, text);
     const key = salarySheetKey(content.sheet.entityId, content.sheet.id);
-    await store.put(key, bytes, SALARY_SHEET_CONTENT_TYPE);
-    const stored = (await store.get(key)) ?? bytes;
-    await executeCommand(
-      principal,
-      scope,
-      recordCommand,
-      {
-        entityId: content.sheet.entityId,
-        sheetId: content.sheet.id,
-        bucket: store.bucket,
-        name: fileName,
-        size: stored.length,
-        sha256: sha256Hex(stored),
+    const file = {
+      entityId: content.sheet.entityId,
+      sheetId: content.sheet.id,
+      bucket: store.bucket,
+      name: fileName,
+    };
+    // The row first, then the bytes: a try that stops half way leaves a row the hourly files sweep
+    // finds the bytes by. Nobody here may delete a file, so nothing is dropped when recording fails.
+    const result = await storeRowFirst({
+      store,
+      key,
+      bytes,
+      contentType: SALARY_SHEET_CONTENT_TYPE,
+      reserve: async () => {
+        const reserved = await executeCommand(
+          principal,
+          scope,
+          reserveCommand,
+          { ...file, size: bytes.length, sha256: sha256Hex(bytes) },
+          options,
+        );
+        return reserved.reservation;
       },
-      options,
-    );
+      record: (stored) =>
+        executeCommand(
+          principal,
+          scope,
+          recordCommand,
+          { ...file, size: stored.length, sha256: sha256Hex(stored) },
+          { ...options, fileStore: store },
+        ),
+    });
+    if (result.outcome === 'refused') return false;
     return true;
   } catch (e) {
     reportUnexpected('hr.salary_sheet.file_failed', e, { sheetId: content.sheet.id });

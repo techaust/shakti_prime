@@ -6,7 +6,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
 import { scanResultOf, toFileDto, type FileRow } from '../../commands/files/shared';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
@@ -196,4 +196,61 @@ export async function packageLabelsDue(
       from app.package_labels_due(${bucket}::text, ${before.toISOString()}::timestamptz,
                                   ${limit}::integer)`);
   return rows.map((row) => RetiredFileDueDto.parse(row));
+}
+
+/**
+ * How the customer of a quote stands with erasure, before the quote is read for its PDF: `none`, or
+ * when one last reached them (`app.quote_erasure_mark()`, `files.process`). Kept with the PDF, so an
+ * erasure in between is seen when the PDF is attached.
+ */
+export async function quoteErasureMark(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  quoteId: string,
+): Promise<string> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.quote_erasure_mark(${entityId}::smallint, ${quoteId}::uuid) as mark`,
+  )) as unknown as { mark: string }[];
+  return row?.mark ?? 'none';
+}
+
+/**
+ * At most `limit` files of the company in `bucket` whose bytes the store refused to delete before and
+ * that no sweep of their own covers, longest waiting first: a file the checks or the sweep of
+ * abandoned uploads refused, and one whose upload was left behind by its checked copy. Read as the
+ * worker, which `files.process` lets see its company's files.
+ */
+export async function refusedLeftOvers(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  bucket: string,
+  limit: number,
+): Promise<string[]> {
+  const f = schema.files;
+  const rows = await ctx.tx
+    .select({ id: f.id })
+    .from(f)
+    .where(
+      and(
+        eq(f.entityId, entityId),
+        eq(f.bucket, bucket),
+        isNotNull(f.deleteRefusedSince),
+        isNull(f.deletedAt),
+        or(
+          eq(f.status, 'pending'),
+          and(
+            eq(f.status, 'rejected'),
+            sql`${f.scanResult} ->> 'rejectReason' is distinct from 'file_replaced'`,
+          ),
+          and(
+            eq(f.status, 'ready'),
+            sql`${f.scanResult} ->> 'originalKey' is distinct from ${f.key}`,
+            sql`${f.scanResult} ->> 'originalKey' is not null`,
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(f.deleteRefusedSince), asc(f.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
 }

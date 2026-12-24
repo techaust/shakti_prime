@@ -30,7 +30,9 @@ import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
+import { assertBytesStored } from '../../files/row-first';
 import { requireEntity } from '../crm/opportunity-shared';
+import { writeFile } from '../files/shared';
 import { isoOf, maskMessageText, threadOptedOut } from './shared';
 
 // The platform's WhatsApp commands (docs/03-roadmap-appendix/phase2.md §6.1): run as
@@ -497,7 +499,8 @@ export const recordWhatsAppSend = defineCommand({
 /**
  * `messaging.media.attach`: a file a customer sent on WhatsApp, which the handler downloaded from
  * Meta with the system key and stored under its purpose's key, is recorded as a `whatsapp_media`
- * file waiting for its checks (`scanning`; `files.file.uploaded` starts them: malware scan,
+ * file waiting for its checks (its row, reserved before the bytes, made
+ * `scanning`; `files.file.uploaded` starts them: malware scan,
  * re-encoding, masking) and attached to the inbound message it came on through
  * `app.whatsapp_attach_media()`, which takes only a file of the message's company that no other
  * message holds. A delivery that runs again finds the file it recorded and attaches nothing twice;
@@ -529,7 +532,12 @@ export const attachWhatsAppMedia = defineCommand({
       });
     }
     const f = schema.files;
-    const [existing] = await ctx.tx.select().from(f).where(eq(f.id, input.fileId)).limit(1);
+    const [existing] = await ctx.tx
+      .select()
+      .from(f)
+      .where(eq(f.id, input.fileId))
+      .limit(1)
+      .for('update');
     if (existing === undefined) {
       await ctx.tx.insert(f).values({
         id: input.fileId,
@@ -548,12 +556,14 @@ export const attachWhatsAppMedia = defineCommand({
     } else if (
       existing.entityId !== input.entityId ||
       existing.purpose !== 'whatsapp_media' ||
-      existing.key !== input.key
+      existing.key !== input.key ||
+      existing.deletedAt !== null
     ) {
       throw new DomainError('conflict', `file ${input.fileId} is another file`, {
         reason: 'file_upload_mismatch',
       });
     }
+    const starts = existing === undefined || existing.status === 'pending';
     const rows = (await ctx.tx.execute(
       sql`select app.whatsapp_attach_media(${input.messageId}::uuid, ${input.fileId}::uuid) as attached`,
     )) as unknown as { attached: boolean }[];
@@ -563,7 +573,17 @@ export const attachWhatsAppMedia = defineCommand({
         reason: 'whatsapp_media_taken',
       });
     }
-    if (existing === undefined) {
+    if (starts) {
+      // The row reserved before the bytes goes to its checks, once the store is found to hold them.
+      if (existing !== undefined) {
+        await writeFile(ctx, existing, {
+          status: 'scanning',
+          size: input.size,
+          sha256: input.sha256,
+          scanResult: input.sticker ? { sticker: true } : {},
+        });
+      }
+      await assertBytesStored(ctx, input);
       ctx.emit({
         type: 'files.file.uploaded',
         entityId: input.entityId,

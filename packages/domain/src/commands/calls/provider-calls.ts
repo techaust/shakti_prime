@@ -16,6 +16,7 @@ import {
 import { type schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { assertBytesStored } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
 
 // What the platform records of a provider call (docs/03-roadmap-appendix/phase2.md §6.3): its
@@ -135,13 +136,20 @@ export function callRecordingKey(
   return `${String(entityId)}/call_recording/${fileId}.${contentType === 'audio/mpeg' ? 'mp3' : 'wav'}`;
 }
 
+/** What a recording's file is called: nothing of the call or the person. */
+export function callRecordingName(contentType: 'audio/mpeg' | 'audio/wav'): string {
+  return contentType === 'audio/mpeg' ? 'call-recording.mp3' : 'call-recording.wav';
+}
+
 /**
  * `calls.recording.attach` (`calls.process`): the recording the platform copied from the provider
  * into the file store (never keeping the provider's link), recorded as the ended call's
  * `call_recording` file, ready, through `app.attach_call_recording()`. The platform picks the
  * file's id, so a delivery that runs again finds the file it recorded (`already`); a call with
  * another recording (`other_file`), one not ended (`not_ended`) or none of the company
- * (`missing`) changes nothing.
+ * (`missing`) changes nothing; nor does one whose lead or person was erased since the dial
+ * (`erased`). The file's row stands already, reserved before its bytes (`files.file.reserve`), and
+ * is made ready once the store is found to hold exactly these.
  */
 export const attachCallRecording = defineCommand({
   name: 'calls.recording.attach',
@@ -162,7 +170,7 @@ export const attachCallRecording = defineCommand({
         reason: 'file_upload_mismatch',
       });
     }
-    const name = input.contentType === 'audio/mpeg' ? 'call-recording.mp3' : 'call-recording.wav';
+    const name = callRecordingName(input.contentType);
     const rows = (await ctx.tx.execute(sql`
       select outcome, file_id
         from app.attach_call_recording(${input.entityId}::smallint, ${input.providerCallId}::uuid,
@@ -179,6 +187,7 @@ export const attachCallRecording = defineCommand({
       throw new DomainError('internal', 'the recording attach answered no outcome');
     }
     if (outcome === 'attached') {
+      await assertBytesStored(ctx, input);
       ctx.audit({
         aggregateType: 'file',
         aggregateId: input.fileId,
