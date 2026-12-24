@@ -262,6 +262,18 @@ Slice builder, Opus 5.6 at high, seat 4 (lane 931), in the same worktree, Postgr
 
 **Not run:** the whole domain suite again after the one test was mended; the secret scan (it needs docker), for the prep; journeys, since no screen or word of the app changed here; anything against #487.
 
+### 24-12-2026, the lead: the review by data
+
+A review that searched every column of every table, and found the one thing nobody asked: is a paper that came today contact? **All in one round,** R1 and R2 first:
+
+1. **R1 and R2:** whatever a customer or somebody of ours did about them counts as contact: a paper sent, uploaded, filed or passed on (`files`, `documents`, `document_intake`), the consumer number and bill, a call placed or missed, a message received or sent, an assistant's action that names them. One list of the sources, in one place, and a test that names every table with a customer and a date and says of each whether it counts, so that a new table cannot be forgotten.
+2. **R3:** the guard `refuse_anonymised` on `files` and `documents` too, with its sentence.
+3. **R4:** the last four digits leave the file's row with its bytes, and once for those gone before.
+4. **R5:** the drafts and assistants' texts that name the customer go. **The texts of messages we sent to the person go too** at 24 months, as what the person wrote does: the kind of message, its day and its state stay. That follows the owner's decision of 24-12-2026 that nothing of the chat outlives the customer. The erasure takes the same functions: say it on `fix/fu-erase-own`'s run file.
+5. **R6** with the fixes; **R7** stays, noted in DATABASE; **R8** goes to the list for the first real WhatsApp number.
+
+Then `report: fu-joined-retention fixes`; seat 7 looks again.
+
 ## Review
 ### Review by data (seat 7)
 24-12-2026 (UTC), lane 932, by data and not by eye. **One high finding, which blocks the merge. Four medium and three low.** The code tested is `dac653551`; `1777aeab8` above it is this lane's start.
