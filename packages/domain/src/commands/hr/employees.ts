@@ -3,11 +3,13 @@ import {
   DeactivateEmployeeInput,
   DomainError,
   EmployeeDto,
+  EmployeeFormFacts,
   newId,
   UpdateEmployeeInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { type EmployeeRow, toEmployeeDto } from '../../hr/rows';
@@ -54,10 +56,11 @@ async function lockManagerChain(ctx: CommandContext, entityId: number): Promise<
 
 /**
  * What the audit row keeps of an employee's input: whether a phone was given, never its digits
- * (the brief's "no phone digits in values").
+ * (the brief's "no phone digits in values"). What the form was opened with (`seen`) holds the
+ * number too, so it is left out whole.
  */
 function auditedInput<I extends { phone: string | null }>({ phone, ...rest }: I) {
-  return { ...rest, phoneOnRecord: phone !== null };
+  return { ...rest, phoneOnRecord: phone !== null, seen: undefined };
 }
 
 /** The employee, locked for a change, or `employee_missing`. */
@@ -200,7 +203,8 @@ export const createEmployee = defineCommand({
 });
 
 /**
- * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
+ * `hr.employee.update`: every field HR keeps, of a person still on the staff, held to what the
+ * form was opened with, since it writes them all. A sign-in linked,
  * corrected or taken away moves the person's approved leave on the visit schedule
  * (`hr.employee.sign_in_changed`).
  */
@@ -221,6 +225,13 @@ export const updateEmployee = defineCommand({
         reason: 'employee_inactive',
       });
     }
+    // Every fact is of this one row, whose lock is taken: no second read is needed.
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: before,
+      dto: EmployeeFormFacts,
+      by: lastChangeOf([before]),
+    });
     // Unlinking one's own sign-in would make one's own leave look like that of staff with no
     // sign-in, which one could then approve oneself (review finding 4).
     if (input.userId !== before.userId && before.userId === ctx.principal.id) {

@@ -879,6 +879,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     shiftId: null,
     office: null,
     joinedOn: '2030-01-01',
+    seen: {
+      userId: null,
+      name: 'Staff member',
+      phone: null,
+      managerId: null,
+      shiftId: null,
+      office: null,
+      joinedOn: '2030-01-01',
+    },
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
   'hr.shift.set': {

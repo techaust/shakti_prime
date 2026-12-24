@@ -11754,7 +11754,10 @@
       "added": "{name} is on the staff list.",
       "saved": "Details saved.",
       "choicesFailed": "The managers, shifts and offices of this company did not load.",
-      "shiftHelperChange": "The hours their days are counted against. With another shift, days of a month whose salary sheet is not made yet are counted anew."
+      "shiftHelperChange": "The hours their days are counted against. With another shift, days of a month whose salary sheet is not made yet are counted anew.",
+      "phoneFact": "Phone number",
+      "signInThen": "The sign-in they had",
+      "addedSince": "Added since you opened this"
     }
   },
   "holds": {

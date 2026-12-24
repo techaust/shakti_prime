@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  EmployeeFormFacts,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type EmployeeDto,
@@ -969,6 +970,7 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
       managerId: employee.managerId,
       shiftId: employee.shiftId,
       joinedOn: employee.joinedOn,
+      seen: EmployeeFormFacts.parse(employee),
       ...more,
     });
   const signInEvents = (employeeId: string) => eventsOf('hr.employee.sign_in_changed', employeeId);

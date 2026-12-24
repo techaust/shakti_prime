@@ -1,7 +1,8 @@
 'use client';
 
-import type { EmployeeDto } from '@shakti/contracts';
+import type { EmployeeDto, EmployeeFormFacts } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -9,8 +10,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type SyntheticEvent } from 'react';
 import { createEmployee, updateEmployee } from '../../actions/hr';
 import { personHref, STAFF_HREF, type PersonFormPlace } from '../../screens/staff';
+import { formatDate } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
 import { FormPage } from '../shell/form-page';
@@ -43,7 +46,28 @@ const NEW_PERSON: PersonFields = {
   joinedOn: undefined,
 };
 
-const fieldsOf = (employee: EmployeeDto): PersonFields => ({
+/** The facts a save rests on, as the page read them. */
+const factsOf = (employee: EmployeeDto): EmployeeFormFacts => ({
+  userId: employee.userId,
+  name: employee.name,
+  phone: employee.phone,
+  managerId: employee.managerId,
+  shiftId: employee.shiftId,
+  office: employee.office,
+  joinedOn: employee.joinedOn,
+});
+/** A new person has no record that anybody could have changed. */
+const NO_FACTS: EmployeeFormFacts = {
+  userId: null,
+  name: '',
+  phone: null,
+  managerId: null,
+  shiftId: null,
+  office: null,
+  joinedOn: '',
+};
+
+const fieldsOf = (employee: EmployeeFormFacts): PersonFields => ({
   name: employee.name,
   phone: employee.phone ?? '',
   managerId: employee.managerId ?? NONE,
@@ -52,6 +76,21 @@ const fieldsOf = (employee: EmployeeDto): PersonFields => ({
   userId: employee.userId ?? NONE,
   joinedOn: employee.joinedOn,
 });
+
+/** The page's lists with what is new since: a choice made from the first stays in its list. */
+function bothChoices(before: PersonChoices, now: PersonChoices): PersonChoices {
+  const both = <T extends { id: string }>(first: readonly T[], then: readonly T[]) => [
+    ...first,
+    ...then.filter((one) => !first.some((f) => f.id === one.id)),
+  ];
+  return {
+    ...now,
+    managers: both(before.managers, now.managers),
+    shifts: both(before.shifts, now.shifts),
+    people: both(before.people, now.people),
+    offices: [...new Set([...before.offices, ...now.offices])],
+  };
+}
 
 /** What must be right before anything is sent, in the order of the boxes, with each box's id. */
 const NEEDED = {
@@ -67,7 +106,9 @@ type Needed = keyof typeof NEEDED;
  * company (`hr.employee.create`), or every detail of one already there (`hr.employee.update`). Who
  * they work under and their shift are asked, and may be answered with nobody and none yet. A shift
  * since archived, a manager who has left and an office written before the places were kept stay
- * until HR chooses another.
+ * until HR chooses another. A box nobody typed in holds what the record holds: when somebody else
+ * changed the record meanwhile, the save is refused, the form says what changed and by whom, and
+ * those boxes take it.
  */
 export function PersonForm({
   employee,
@@ -98,20 +139,54 @@ export function PersonForm({
   const [entityId, setEntityId] = useState(first);
   const [choices, setChoices] = useState<PersonChoices | undefined>(given);
   const { load, failure: unread } = useQuery<PersonChoices>();
-  const [start] = useState(() => (employee === undefined ? NEW_PERSON : fieldsOf(employee)));
-  const [fields, setFields] = useState(() => {
+  // What the reader typed or chose; the other boxes hold the record.
+  const [typed, setTyped] = useState<Partial<PersonFields>>(() => {
     const linked = given.people.find((p) => p.id === signIn);
-    if (linked === undefined) return start;
-    return { ...start, userId: linked.id, ...(start.name === '' ? { name: linked.name } : {}) };
+    if (linked === undefined) return {};
+    return { userId: linked.id, ...(employee === undefined ? { name: linked.name } : {}) };
   });
   const [tried, setTried] = useState(false);
   const create = useCommand(createEmployee);
   const update = useCommand(updateEmployee);
-  const { pending, failure } = employee === undefined ? create : update;
-  const { fieldError, formFailure } = useFieldFailure(failure, Object.keys(start));
-  const names = Object.keys(start) as (keyof PersonFields)[];
+  const { pending } = employee === undefined ? create : update;
+  // The facts the form was opened with, kept as they were when the page is read again under it.
+  const [opened] = useState(() => (employee === undefined ? NO_FACTS : factsOf(employee)));
+  const nameIn = (list: readonly { id: string; name: string }[], id: string) =>
+    list.find((one) => one.id === id)?.name ?? t('addedSince');
+  const known = <T extends { id: string; name: string }>(
+    list: readonly T[],
+    id: string | null | undefined,
+    name: string | null | undefined,
+  ) => (id == null || name == null ? list : [...list, { id, name }]);
+  const { seen, changed, otherFailure } = useAsRead(opened, update.failure, {
+    name: { label: t('name'), show: (name) => name },
+    phone: { label: t('phoneFact'), show: (phone) => phone !== null && formatPhone(phone) },
+    managerId: {
+      label: t('manager'),
+      show: (id) =>
+        nameIn(known(choices?.managers ?? [], opened.managerId, saved?.managerName), id ?? ''),
+    },
+    shiftId: {
+      label: t('shift'),
+      show: (id) =>
+        nameIn(known(choices?.shifts ?? [], opened.shiftId, saved?.shiftName), id ?? ''),
+    },
+    office: { label: t('office'), show: (office) => office },
+    userId: {
+      label: t('signIn'),
+      show: (id) => nameIn(known(choices?.people ?? [], opened.userId, t('signInThen')), id ?? ''),
+    },
+    joinedOn: { label: t('joinedOn'), show: formatDate },
+  });
+  const base = employee === undefined ? NEW_PERSON : fieldsOf(seen);
+  const fields: PersonFields = { ...base, ...typed };
+  const names = Object.keys(NEW_PERSON) as (keyof PersonFields)[];
+  const { fieldError, formFailure } = useFieldFailure(
+    employee === undefined ? create.failure : otherFailure,
+    names,
+  );
   const changes =
-    names.filter((name) => fields[name] !== start[name]).length + (entityId === first ? 0 : 1);
+    names.filter((name) => fields[name] !== base[name]).length + (entityId === first ? 0 : 1);
   const guard = useLeaveGuard(changes > 0);
 
   useEffect(() => {
@@ -119,7 +194,7 @@ export function PersonForm({
   }, [place]);
 
   const set = (change: Partial<PersonFields>) => {
-    setFields((before) => ({ ...before, ...change }));
+    setTyped((before) => ({ ...before, ...change }));
   };
   /** A box's value and what writes it. */
   const box = (name: Exclude<keyof PersonFields, 'joinedOn'>) => ({
@@ -144,6 +219,17 @@ export function PersonForm({
     joinedOn: fields.joinedOn === undefined ? t('joinedOnMissing') : undefined,
   };
   const wrong = (name: Needed) => (tried ? missing[name] : undefined) ?? fieldError(name);
+
+  /** Who or what the record names now may be newer than the lists of this page. */
+  function readChoicesAgain(failure: CommandFailure) {
+    if (failure.asRead === undefined) return;
+    load(
+      () => readPersonChoices(entityId),
+      (now) => {
+        setChoices((before) => (before === undefined ? now : bothChoices(before, now)));
+      },
+    );
+  }
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -170,7 +256,7 @@ export function PersonForm({
       router.refresh();
     };
     if (employee === undefined) create.run({ ...details, entityId }, done);
-    else update.run({ ...details, id: employee.id }, done);
+    else update.run({ ...details, id: employee.id, seen }, done, { onFailed: readChoicesAgain });
   }
 
   const back: { href: Route; label: string } =
@@ -180,10 +266,23 @@ export function PersonForm({
   const managers = (choices?.managers ?? []).filter((m) => m.id !== employee?.id);
   const shifts = choices?.shifts ?? [];
   const offices = choices?.offices ?? [];
-  const oldManager =
-    employee?.managerId != null && !managers.some((m) => m.id === employee.managerId);
-  const oldShift = employee?.shiftId != null && !shifts.some((s) => s.id === employee.shiftId);
-  const oldOffice = employee?.office != null && !offices.includes(employee.office);
+  // What the record held as the form opened, or holds since, and the lists do not.
+  const kept = (
+    list: readonly { id: string }[],
+    was: string | null,
+    now: string | null,
+    old: string,
+  ) =>
+    [...new Set([was, now])]
+      .filter((id) => id !== null && !list.some((one) => one.id === id))
+      .map((id) => (
+        <option key={id} value={id ?? NONE}>
+          {id === was ? old : t('addedSince')}
+        </option>
+      ));
+  const oldOffices = [...new Set([opened.office, seen.office])].filter(
+    (office) => office !== null && !offices.includes(office),
+  );
   return (
     <FormPage
       title={employee === undefined ? t('addTitle') : t('editTitle', { name: employee.name })}
@@ -245,11 +344,12 @@ export function PersonForm({
         >
           <Select name="managerId" {...box('managerId')}>
             {fields.managerId === ASK ? <option value={ASK}>{t('chooseManager')}</option> : null}
-            {oldManager ? (
-              <option value={employee.managerId ?? NONE}>
-                {t('leftManager', { name: saved?.managerName ?? '' })}
-              </option>
-            ) : null}
+            {kept(
+              managers,
+              opened.managerId,
+              seen.managerId,
+              t('leftManager', { name: saved?.managerName ?? '' }),
+            )}
             {managers.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -266,11 +366,12 @@ export function PersonForm({
         >
           <Select name="shiftId" {...box('shiftId')}>
             {fields.shiftId === ASK ? <option value={ASK}>{t('chooseShift')}</option> : null}
-            {oldShift ? (
-              <option value={employee.shiftId ?? NONE}>
-                {t('archivedShift', { name: saved?.shiftName ?? '' })}
-              </option>
-            ) : null}
+            {kept(
+              shifts,
+              opened.shiftId,
+              seen.shiftId,
+              t('archivedShift', { name: saved?.shiftName ?? '' }),
+            )}
             {shifts.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -287,11 +388,11 @@ export function PersonForm({
         >
           <Select name="office" {...box('office')}>
             <option value={NONE}>{t('noOffice')}</option>
-            {oldOffice ? (
-              <option value={employee.office ?? NONE}>
-                {t('oldOffice', { name: employee.office ?? '' })}
+            {oldOffices.map((office) => (
+              <option key={office} value={office ?? NONE}>
+                {t('oldOffice', { name: office ?? '' })}
               </option>
-            ) : null}
+            ))}
             {offices.map((office) => (
               <option key={office} value={office}>
                 {office}
@@ -307,9 +408,7 @@ export function PersonForm({
         >
           <Select name="userId" {...box('userId')}>
             <option value={NONE}>{t('noSignIn')}</option>
-            {employee?.userId == null ? null : (
-              <option value={employee.userId}>{t('currentSignIn')}</option>
-            )}
+            {kept(choices?.people ?? [], opened.userId, seen.userId, t('currentSignIn'))}
             {(choices?.people ?? []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -324,13 +423,15 @@ export function PersonForm({
           error={wrong('joinedOn')}
         >
           <DateInput
-            {...(start.joinedOn === undefined ? {} : { defaultValue: start.joinedOn })}
+            key={base.joinedOn}
+            {...(fields.joinedOn === undefined ? {} : { defaultValue: fields.joinedOn })}
             onValueChange={(joinedOn) => {
               set({ joinedOn });
             }}
           />
         </Field>
         <FailureMessage failure={formFailure} />
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
       </form>
       {guard.question}
     </FormPage>

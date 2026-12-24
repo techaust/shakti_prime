@@ -607,7 +607,10 @@ test.describe('as HR, holidays', () => {
 test.describe('as HR, somebody new on the staff', () => {
   test.use(signedInAs('hrAdmin'));
 
-  test('is added, given a manager from what is missing, and recorded as left', async ({ page }) => {
+  test('is added, given a manager from what is missing, and recorded as left', async ({
+    page,
+    browser,
+  }) => {
     const name = `Journey joiner ${String(Date.now()).slice(-8)}`;
     // RCREF's own staff: the seed gives it one person, and no leave journey asks there.
     const { company, person: manager } = SALARY_SHEET_JOURNEY.phone;
@@ -656,6 +659,28 @@ test.describe('as HR, somebody new on the staff', () => {
     await expect(page.getByText('Details saved.')).toBeVisible();
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await expect(page.getByText(`Nobody is set as ${name}'s manager`)).toHaveCount(0);
+
+    // The Executive saves a phone number on a form of their own while HR's is open: HR's save says
+    // so, and undoes nothing.
+    await page.getByRole('link', { name: 'Change their details' }).click();
+    await hydrated(page.getByLabel('Name', { exact: true }));
+    const other = await asRole(browser, 'executive');
+    await other.goto(page.url());
+    await (await hydrated(other.getByLabel(/^Phone number/))).fill('98290 11223');
+    await other.getByRole('button', { name: 'Save the details' }).click();
+    await expect(other.getByText('Details saved.')).toBeVisible();
+    await other.context().close();
+    await page.getByLabel('Name', { exact: true }).fill(`${name} Vyas`);
+    await page.getByRole('button', { name: 'Save the details' }).click();
+    const news = page.getByRole('group', { name: 'This changed while it was open on your screen' });
+    await expect(news).toBeFocused();
+    await expect(news).toContainText('+91 98290 11223');
+    await expect(page.getByLabel(/^Phone number/)).toHaveValue(/9829011223/);
+    await expectNoAxeViolations(page);
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Save the details' }).click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.getByText('+91 98290 11223')).toBeVisible();
 
     // Their last day is asked for, and they stand under Left from then on.
     await fromMore(page, name, 'Has left');
