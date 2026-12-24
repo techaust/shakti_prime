@@ -2985,10 +2985,29 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     });
 
     it('stays when the lockfile cannot be read and taking main in left it as main has it', () => {
-      const kept = taking({ ours: UNKNOWN, theirs: UNKNOWN, pushed: UNKNOWN });
-      expect(look(kept).calls).toEqual(MERGED);
+      // Another checks file still needs the label; main has brought the same lockfile meanwhile.
+      const kept = (after: string): Look => ({
+        scene: {
+          before: [LOCKFILE, BUDGET],
+          after: after === UNKNOWN ? [BUDGET] : [LOCKFILE, BUDGET],
+          later: true,
+          files: {
+            [LOCKFILE]: { base: LOCK, ours: UNKNOWN, theirs: UNKNOWN, pushed: after },
+            [BUDGET]: {
+              base: budget(ROUTES),
+              ours: budget(OWN),
+              theirs: budget(ROUTES),
+              pushed: budget(OWN),
+            },
+          },
+        },
+      });
+      const result = look(kept(UNKNOWN));
+      expect(result.calls).toEqual(MERGED);
+      // The push was judged, the lockfile with it.
+      expect(result.reads).toContain(`contents/${LOCKFILE}?ref=${SHAS.ours}`);
       const linked = UNKNOWN.replace(RUNNER_VERSION, `        version: ${FAKE_LINK}\n`);
-      refuses(taking({ ours: UNKNOWN, theirs: UNKNOWN, pushed: linked }), AT(SHAS.ours));
+      refuses(kept(linked), AT(SHAS.ours));
     });
   });
 });
