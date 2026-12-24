@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 24-12-2026 16:44 UTC
+updated: 24-12-2026 16:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 909
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-projects.md
 wait_for: none
 done_when: review: vs-projects check
 note: Moved here from seat 2: start now, the review it follows stands in the run file. S1 to S17 by the ways you found them, D1 to D6 of seat 7 with two people at once, then what the fixes brought with them, and your scores. An excellent review.
+
+lane: 1012
+role: review
+branch: fix/fu-two-tabs
+run_file: docs/runs/phase7/fu-two-tabs.md
+wait_for: report: fu-two-tabs done
+done_when: review: fu-two-tabs done
+note: One person, two tabs, two companies: is anything ever saved, sent or shown for the company of the other tab; a form half filled as the other tab changes company; Back, a reload, a link opened in a new tab, signing out in one; and the weight every page now carries.

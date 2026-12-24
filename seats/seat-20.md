@@ -1,6 +1,6 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 16:49 UTC
+updated: 24-12-2026 16:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 949
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/fu-early-press.md
 wait_for: report: fu-early-press fixes
 done_when: review: fu-early-press check
 note: Your findings by the ways you found them, then ten minutes of your own on a slow line with one thumb.
+
+lane: 1010
+role: review
+branch: fix/fu-told-whatsapp
+run_file: docs/runs/phase7/fu-told-whatsapp.md
+wait_for: none
+done_when: review: fu-told-whatsapp done
+note: Start now: all six points are built and every suite passed on GitHub; only docs/data is still being written. As the customer who gets the messages: is one ever told twice, too late, of a day they never heard of, about somebody else's visit, or not at all while the office believes they were? Then as the office: two people cancelling, a message that fails an hour later, a number changed meanwhile, WhatsApp down for a day. Findings ranked, under Review.

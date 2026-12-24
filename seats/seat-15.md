@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 16:48 UTC
+updated: 24-12-2026 16:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 974
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/fu-files-certain.md
 wait_for: none
 done_when: report: fu-files-certain done
 note: Start now. A paper stored without its row is found by no erasure and no sweep, and it names a customer. Tests first, with two real runs beside each other.
+
+lane: 1011
+role: review
+branch: fix/fu-field-server
+run_file: docs/runs/phase7/fu-field-server.md
+wait_for: report: fu-field-server done
+done_when: review: fu-field-server done
+note: The office's side of the phone's true words, against the real push and pull on Postgres: two phones, answers lost at each place, an engineer taken off the job on the road, a claim changed on both sides in the same second; what a colleague, another company or a stranger can send in somebody's name.
