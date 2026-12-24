@@ -118,6 +118,7 @@ function lead(who: Who): CallLeadDto {
     contactName: null,
     askedBy: null,
     anotherAsked: null,
+    canSayWhoAsked: false,
     language: 'en',
     segment: 'residential_rooftop',
     pipelineName: 'Residential Rooftop',

@@ -205,7 +205,7 @@ describe('who asked, said by whoever works the lead', () => {
     await expect(set(f.lead, named(f.son.id), elsewhere)).rejects.toMatchObject({
       code: 'forbidden',
     });
-    const agent = principalFor('agent:qualifier', [ENTITY]);
+    const agent = principalFor('agent:copilot', [ENTITY]);
     await expect(set(f.lead, named(f.son.id), agent)).rejects.toMatchObject({ code: 'forbidden' });
     const reader: Principal = {
       ...colleague,
@@ -266,7 +266,7 @@ describe('the people a lead can name', () => {
     const f = await family();
     expect(await reasonOf(read(colleague, f.lead))).toBe('lead_missing');
     await expect(read(elsewhere, f.lead)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(read(principalFor('agent:qualifier', [ENTITY]), f.lead)).rejects.toMatchObject({
+    await expect(read(principalFor('agent:copilot', [ENTITY]), f.lead)).rejects.toMatchObject({
       code: 'forbidden',
     });
   });

@@ -121,7 +121,7 @@ test.describe('calling as a tele-caller', () => {
     const who = page.getByRole('dialog', { name: 'Who asked?' });
     await who.getByLabel('Someone else').check();
     await who.getByLabel('Their name').fill(son);
-    await who.getByLabel('Mobile number').fill(testPhone());
+    await who.getByLabel('Mobile number').fill(freshMobile());
     await who.getByLabel('How do you know?').fill('The customer said so on the phone');
     await expectNoAxeViolations(page);
     await who.getByRole('button', { name: 'Save' }).click();

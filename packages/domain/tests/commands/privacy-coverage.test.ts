@@ -324,7 +324,9 @@ async function copyOf(subject: {
   const records = await asPrincipal(workers, ({ tx }) =>
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
-  return records ?? {};
+  // The parts alone: whether others asked is said beside them.
+  const { askedByOthers: _asked, ...parts } = records ?? {};
+  return parts;
 }
 
 /** The parts the register lists for a side. */

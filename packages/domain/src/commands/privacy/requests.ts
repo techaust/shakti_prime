@@ -92,6 +92,8 @@ interface RequestRow {
   entityId: number;
   kind: PrivacyRequestKind;
   state: PrivacyRequestState;
+  /** The lead a case is about, null for a case about a person. */
+  opportunityId: string | null;
   exportFileId: string | null;
   erasedAt: Date | null;
   /** Some of what was asked to be erased waits for an order under way (`erasure_json.waiting`). */
@@ -112,6 +114,7 @@ export async function lockPrivacyRequest(
       entityId: r.entityId,
       kind: r.kind,
       state: r.state,
+      opportunityId: r.opportunityId,
       exportFileId: r.exportFileId,
       erasedAt: r.erasedAt,
       waiting: sql<boolean>`jsonb_array_length(coalesce(${r.erasureJson} -> 'waiting', '[]'::jsonb)) > 0`,
