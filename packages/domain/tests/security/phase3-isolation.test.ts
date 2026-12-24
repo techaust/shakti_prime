@@ -636,8 +636,10 @@ describe('the sentinels (G3)', () => {
   });
 });
 
-/** Today's date and month in India. */
-const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+/** The date in India, some days from today. */
+const dayIst = (days: number) =>
+  new Date(Date.now() + 330 * 60_000 + days * 86_400_000).toISOString().slice(0, 10);
+const todayIst = () => dayIst(0);
 
 /**
  * Every Phase 3 query a caller can reach, with the run's own records. A function a Phase 3 query
@@ -672,7 +674,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     home.readInventoryHome(ctx, { entityId: E, figures: [...INVENTORY_HOME_FIGURES] }),
   readStockOnHand: (ctx) => reports.readStockOnHand(ctx, { entityId: E, hubId: w.s.hub }),
   readMovements: (ctx) =>
-    reports.readMovements(ctx, { entityId: E, from: todayIst(), to: todayIst() }, new Date()),
+    // From the day before: the run's stock may have moved on the other side of a midnight.
+    reports.readMovements(ctx, { entityId: E, from: dayIst(-1), to: dayIst(0) }, new Date()),
   readStockAgeing: (ctx) => reports.readStockAgeing(ctx, { entityId: E }, new Date()),
   readBackorders: (ctx) => reports.readBackorders(ctx, { entityId: E }),
   readPurchaseOrderReport: async (ctx) =>

@@ -299,14 +299,18 @@ describe('the purchase order’s PDF at /procurement/orders/{id}/pdf (G3)', () =
 });
 
 describe('the Phase 3 downloads carry no cost or rate to a caller without the grant (G3)', () => {
-  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  /** The date in India, some days from today. */
+  const dayIst = (days: number) =>
+    new Date(Date.now() + 330 * 60_000 + days * 86_400_000).toISOString().slice(0, 10);
+  // The fixture's stock moves after this list is made, on the other side of a midnight perhaps.
+  const around = { from: dayIst(0), to: dayIst(1) };
   const inventoryExports: ExportInventoryReportInput[] = INVENTORY_REPORTS.flatMap(
     (report): ExportInventoryReportInput[] => {
       switch (report) {
         case 'stock_on_hand':
           return [{ report, entityId: E, filters: { hubId: f.hub } }];
         case 'movements':
-          return [{ report, entityId: E, filters: { from: today, to: today } }];
+          return [{ report, entityId: E, filters: around }];
         case 'ageing':
           return [{ report, entityId: E, filters: {} }];
         case 'backorders':
@@ -315,7 +319,7 @@ describe('the Phase 3 downloads carry no cost or rate to a caller without the gr
           return PURCHASE_ORDER_REPORT_VIEWS.map((view) => ({
             report,
             entityId: E,
-            filters: view === 'vendors' ? { view, from: today, to: today } : { view },
+            filters: view === 'vendors' ? { view, ...around } : { view },
           }));
       }
     },
@@ -334,7 +338,7 @@ describe('the Phase 3 downloads carry no cost or rate to a caller without the gr
         [
           'stock_valuation',
           exportReport,
-          { report: 'stock_valuation', entityId: E, filters: { asOf: today } },
+          { report: 'stock_valuation', entityId: E, filters: { asOf: dayIst(0) } },
         ],
       ];
       for (const [name, command, input] of downloads) {

@@ -293,8 +293,8 @@ describe('homeAgents', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
-        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
-                 values (${runId}, ${E}, 'agent:copilot', ${copilot}, 'record', ${facts}, 'proposed', 'rp1a')`;
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id, created_at)
+                 values (${runId}, ${E}, 'agent:copilot', ${copilot}, 'record', ${facts}, 'proposed', 'rp1a', ${NOW})`;
         for (const [n, state, edited] of [
           [3, 'approved', false],
           [1, 'approved', true],

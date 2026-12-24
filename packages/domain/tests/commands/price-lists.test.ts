@@ -26,7 +26,9 @@ import { listPriceLists } from '../../src/queries/pricing/list-prices';
 const tag = testTag(8);
 const tier = { id: newId(), code: `t_${tag}` };
 const ids = { item: newId(), kit: newId(), archivedItem: newId() };
-const today = istCalendarDate(new Date());
+/** The one moment every command here runs at, so "today" stays today past a midnight. */
+const NOW = new Date();
+const today = istCalendarDate(NOW);
 const day = (n: number) =>
   new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -67,10 +69,10 @@ function run<T = ListOut>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-  now?: Date,
+  now = NOW,
 ): Promise<T> {
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now ? { now } : {}) }, input),
+    runCommand(command, { context, audit, outbox, now }, input),
   ) as Promise<T>;
 }
 

@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  databaseNow,
   principalFor,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
@@ -37,6 +38,7 @@ import {
 } from '../../src/commands/inventory/warranty';
 import { addCostLine, reverseCostLine } from '../../src/commands/projects/cost-lines';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   getJobCost,
@@ -252,7 +254,11 @@ async function sourcesOf(
   );
 }
 
+/** The database's time when the file began. */
+let begun: Date;
+
 beforeAll(async () => {
+  begun = await databaseNow();
   exec = await createTestPrincipal('executive');
   manager = await createTestPrincipal('inventory_manager', [E]);
   lc = await createTestPrincipal('tele_caller_lc', [E]);
@@ -591,12 +597,22 @@ describe('the job sheet', () => {
     // 2,001 × ₹1.25.
     expect(sheet.rollup.costs.other).toBe('2501.25');
     expect(sheet.rollup.totalCost).toBe('2501.25');
-    // The list's row for the job has the same figures.
+    // The list's row for the job, in the period of the day it was confirmed, has the same figures.
+    const [confirmed] = await asMigrator(
+      (m) => m<{ at: Date }[]>`select confirmed_at as at from sales_orders where id = ${orderId}`,
+    );
+    const day = istCalendarDate(confirmed?.at ?? new Date(0));
     let cursor: string | undefined;
     let row: JobCostPageDto['items'][number] | undefined;
     do {
       const page = await asPrincipal(accounts, (ctx) =>
-        listJobCosts(ctx, { entityId: E, state: 'confirmed', ...(cursor ? { cursor } : {}) }),
+        listJobCosts(ctx, {
+          entityId: E,
+          state: 'confirmed',
+          from: day,
+          to: day,
+          ...(cursor ? { cursor } : {}),
+        }),
       );
       row = page.items.find((i) => i.orderId === orderId);
       cursor = page.nextCursor ?? undefined;
@@ -866,9 +882,9 @@ describe('the writers', () => {
     ).toEqual(fromSources.sort((a, b) => (a.refType + a.refId).localeCompare(b.refType + b.refId)));
     // Each source once.
     expect(new Set(entries.map((e) => `${e.refType}:${e.refId}`)).size).toBe(entries.length);
-    // Dated by the source's day in India.
-    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-    expect(entries.every((e) => e.incurredOn === today)).toBe(true);
+    // Dated by the source's day in India: the day these were made, or the two a midnight parted.
+    const days = [istCalendarDate(begun), istCalendarDate(await databaseNow())];
+    expect(entries.filter((e) => !days.includes(e.incurredOn))).toEqual([]);
   });
 
   describe('the revenue', () => {
