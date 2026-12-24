@@ -342,6 +342,8 @@ test.describe('the monthly payment', () => {
     ).toBeVisible();
     await expect(page.getByText('This month is paid')).toBeVisible();
     await expectNoAxeViolations(page);
+    // The messages go first: how many still stand depends on how fast the journey went.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'expense-payments', {
       // The months move with the clock, and the desktop journey pays one more.
       mask: [
