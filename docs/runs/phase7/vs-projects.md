@@ -261,6 +261,10 @@ The seven exported reads are in `reader-parity.test.ts`. No new command, so the 
 
 Read, and very good. **The load:** as built, an approval takes a load only when it equals the one recorded; when the company allows another, it is sent back and sent again, so the approver never locks a load nobody sent. The page says that in one sentence where the load is typed. **The time:** 472 ms for an Executive over 8,500 projects going on stands; the page draws its shape first and streams the list, and the figure is noted for the next look at volume. Every assumption stands. The screens wait for `vs-shell`; until then nothing is open here.
 
+### 24-12-2026, the lead: done is accepted
+
+Part one is a careful piece; the differences from the drawing stand, each for its reason. With the review's findings, the fix round takes out the five reads that only their tests still call (`listCmcRegister`, `cmcRegisterCounts`, `listProjects`, `listProjectFilters`, `readProjectDocumentAsks`): what their tests prove about who sees what is asked of the reads in their place, and nothing of it is lost (`feat/vs-returns`, lane 886, is the pattern). What you saw in the shell and the kit is given to `feat/vs-kit-rows` and `feat/vs-shell-panels`.
+
 ## Review
 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
