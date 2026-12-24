@@ -346,7 +346,7 @@ test.describe('a caller one part of whose Home cannot be read', () => {
     const main = page.getByRole('main');
     await expect(main.getByText('We couldn’t load what waits for you.')).toBeVisible();
     // The office can find the failure by its code; nothing is called zero or empty.
-    await expect(main.getByText('Everything else on this page is up to date.')).toBeVisible();
+    await expect(main.getByText('What you can see on this page is up to date.')).toBeVisible();
     await expect(main.getByText('Nothing waits for you right now.')).toHaveCount(0);
     await expect(main.getByText(/\b0 (chats|callbacks)/)).toHaveCount(0);
     await expect(

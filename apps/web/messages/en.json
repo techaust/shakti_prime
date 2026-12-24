@@ -1957,7 +1957,7 @@
     "part": {
       "loading": "Loading {part}",
       "failed": "We couldn’t load {part}.",
-      "rest": "Everything else on this page is up to date.",
+      "rest": "What you can see on this page is up to date.",
       "again": "Try again",
       "names": {
         "day": "your day",
