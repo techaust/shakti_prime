@@ -4,8 +4,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  holding,
   inLetters,
   principalFor,
+  waitUntilBlockedBy,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +18,6 @@ import { archiveBin, archiveHub } from '../../src/commands/inventory/hubs';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { seededGenerator } from '../../src/seeded-generator';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
-import { holding, waitUntilBlockedBy } from '../fixtures/held-transaction';
 import { onHand, removeHubAtEnd, serialOf, stockFixture, type StockFixture } from './stock-fixture';
 
 afterAll(closeDb);

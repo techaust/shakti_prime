@@ -19,6 +19,8 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
+// Two writers at once: one transaction held open until another waits on it.
+export { holding, waitUntilBlockedBy, type Held } from './held-transaction';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
 export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';

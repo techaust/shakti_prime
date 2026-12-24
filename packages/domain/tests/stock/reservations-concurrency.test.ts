@@ -10,8 +10,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  holding,
   inLetters,
   principalFor,
+  waitUntilBlockedBy,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -23,7 +25,6 @@ import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { reserveOrder } from '../../src/stock/reserve';
-import { holding, waitUntilBlockedBy } from '../fixtures/held-transaction';
 import {
   backordersOf,
   balanceOf,

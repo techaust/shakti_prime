@@ -18,6 +18,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  waitUntilBlockedBy,
 } from '@shakti/db/testing';
 import {
   commitImportJob as commitImportJobCommand,
@@ -1045,16 +1046,20 @@ describe('POST /api/v1/workers/imports/commit', () => {
 
   it('fails the job on the queue’s last retry rather than leaving it committing', async () => {
     const job = await committingJob(['Last try one', 'Last try two']);
-    // Another run holds the job's row a little past the lock wait, so the commit gives up waiting;
-    // by the time the route fails the job, the row is free again.
-    let taken: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
+    // Another run holds the job's row a little past the lock wait (ten seconds), counted from the
+    // moment the commit waits on it, so the commit gives up waiting; by the time the route fails
+    // the job, the row is free again, or soon is.
+    let taken!: (pid: number) => void;
+    const held = new Promise<number>((resolve) => {
       taken = resolve;
     });
     const holder = asMigrator((m) =>
       m.begin(async (tx) => {
-        await tx`select id from import_jobs where id = ${job.id} for update`;
-        taken();
+        const [row] = await tx<{ pid: number }[]>`
+          select pg_backend_pid() as pid from import_jobs where id = ${job.id} for update`;
+        const pid = row?.pid ?? 0;
+        taken(pid);
+        await waitUntilBlockedBy(pid);
         await new Promise((resolve) => setTimeout(resolve, 11_000));
       }),
     );

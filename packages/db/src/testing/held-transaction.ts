@@ -1,7 +1,8 @@
 import type { Principal } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
-import { asMigrator, asPrincipal } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
+import type { RequestContext } from '../context';
+// The index re-exports this module; both are read only when a test calls them.
+import { asMigrator, asPrincipal } from './index';
 
 // Two writers at once, in an order that never rests on a timer: the first keeps its transaction
 // open, its locks taken, until the database shows the second waiting on it.
