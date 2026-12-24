@@ -1,5 +1,5 @@
 import type { AgentSettingDto, AgentSettingsDto, AgentSpendSummaryDto } from '@shakti/contracts';
-import { StatusBadge, type StatusTone } from '@shakti/ui';
+import { Button, StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { Fold } from '@shakti/ui/fold';
@@ -11,20 +11,15 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { actionTypeName, formatShare, moneyFromPaise } from '../../screens/agents';
-import { assistantHref, decisionsOf, standingOf } from '../../screens/assistants';
+import { assistantHref, AUTONOMY_TONE, decisionsOf, standingOf } from '../../screens/assistants';
 import { AGENT_AUTONOMY_LEVELS, agentNameKey } from '../../screens/contract-values';
 import { formatCount, formatRupees } from '../../screens/format';
 import { firstFailure } from '../../screens/result';
 import { FailedRead } from '../integrations/failed-read';
 import { VoiceSpendSection } from './voice-spend-section';
 
-/** The colour of each level: a person's word is needed, or it is not. */
-const LEVEL_TONE = {
-  shadow: 'neutral',
-  suggest: 'info',
-  needs_approval: 'success',
-  automatic: 'accent',
-} as const satisfies Record<(typeof AGENT_AUTONOMY_LEVELS)[number], StatusTone>;
+/** How many earned rights stand as bands of their own; the others are under a fold. */
+const EARNED_SHOWN = 2;
 
 /**
  * The assistants at a glance: whether they are stopped, what has earned the right to act on its
@@ -72,6 +67,30 @@ export async function AssistantsOverview({
     settings.allEnabled &&
     settings.agents.every((a) => a.enabled && a.stopped);
   const allCompanies = settings.entityId === null && !settings.coversGroup;
+  const earned = (e: AgentSettingsDto['earned'][number], place: number) => (
+    <WaitBand
+      key={`${String(e.entityId)} ${e.agent} ${e.actionType}`}
+      tone={canSignOff ? 'you' : 'others'}
+      title={t('earned', { agent: name(e.agent), action: kind(e.actionType) })}
+      detail={t('earnedDetail', {
+        company: companies[e.entityId] ?? '',
+        unedited: formatCount(e.unedited),
+        decided: formatCount(e.decided),
+        days: formatCount(rule.windowDays),
+      })}
+      {...(canSignOff
+        ? {
+            action: (
+              <Button asChild variant={place === 0 ? 'primary' : 'secondary'}>
+                <Link href={assistantHref(e.agent, { view: 'record', company: e.entityId })}>
+                  {t('seeRecord')}
+                </Link>
+              </Button>
+            ),
+          }
+        : { who: t('executiveDecides') })}
+    />
+  );
   return (
     <div className="flex flex-col gap-6">
       {connected ? null : <NoticeBand tone="plain" title={t('notConnected')} />}
@@ -91,31 +110,14 @@ export async function AssistantsOverview({
           who={t(canChooseAll ? 'chooseAll' : 'askExecutive')}
         />
       ) : null}
-      {settings.earned.map((e) => (
-        <WaitBand
-          key={`${String(e.entityId)} ${e.agent} ${e.actionType}`}
-          tone={canSignOff ? 'you' : 'others'}
-          title={t('earned', { agent: name(e.agent), action: kind(e.actionType) })}
-          detail={t('earnedDetail', {
-            company: companies[e.entityId] ?? '',
-            unedited: formatCount(e.unedited),
-            decided: formatCount(e.decided),
-            days: formatCount(rule.windowDays),
-          })}
-          {...(canSignOff
-            ? {
-                action: (
-                  <Link
-                    className="text-accent-text font-medium underline underline-offset-4"
-                    href={assistantHref(e.agent, { view: 'record', company: e.entityId })}
-                  >
-                    {t('seeRecord')}
-                  </Link>
-                ),
-              }
-            : { who: t('executiveDecides') })}
-        />
-      ))}
+      {settings.earned.slice(0, EARNED_SHOWN).map(earned)}
+      {settings.earned.length <= EARNED_SHOWN ? null : (
+        <Fold title={t('earnedMore', { count: settings.earned.length - EARNED_SHOWN })}>
+          <div className="flex flex-col gap-3">
+            {settings.earned.slice(EARNED_SHOWN).map((e) => earned(e, 1))}
+          </div>
+        </Fold>
+      )}
       {spend.ok ? (
         <SpendFigures spend={spend.data} />
       ) : (
@@ -233,9 +235,14 @@ async function Standing({ setting }: { setting: AgentSettingDto }) {
   if (standing.state === 'no_limit') {
     return <StatusBadge tone="warning">{t('offNoLimit')}</StatusBadge>;
   }
+  if (standing.state === 'some_companies') {
+    return (
+      <StatusBadge tone="success">{t('inCompanies', { count: standing.companies })}</StatusBadge>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <StatusBadge tone={LEVEL_TONE[standing.level]}>
+      <StatusBadge tone={AUTONOMY_TONE[standing.level]}>
         {agents(`autonomy.${standing.level}`)}
       </StatusBadge>
       {standing.below === 0 ? null : (

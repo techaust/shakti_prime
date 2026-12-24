@@ -35,6 +35,7 @@ import {
   assistantOf,
   assistantView,
   levelOf,
+  standingOf,
   type AssistantView,
 } from '../../../../../screens/assistants';
 import { agentNameKey } from '../../../../../screens/contract-values';
@@ -228,7 +229,7 @@ export default async function AssistantPage({ params, searchParams }: Props) {
             : t('limitRead', { limit: formatRupees(moneyFromPaise(setting.dailySpendCapPaise)) })}
         </p>
         <p className="text-text-muted">
-          <LimitNote setting={setting} company={companyName} />
+          <LimitNote setting={setting} company={companyName} canSet={false} />
         </p>
       </Section>
       <p className="text-text-muted">{(await getTranslations('assistants'))('readOnly')}</p>
@@ -249,8 +250,14 @@ async function Working({
   if (setting.stopped || !settings.allEnabled) {
     return <StatusBadge tone="danger">{page('stopped')}</StatusBadge>;
   }
-  if (setting.dailySpendCapPaise === null && setting.groupCapPaise === null) {
+  const standing = standingOf(setting);
+  if (standing.state === 'no_limit') {
     return <StatusBadge tone="warning">{page('offNoLimit')}</StatusBadge>;
+  }
+  if (standing.state === 'some_companies') {
+    return (
+      <StatusBadge tone="success">{page('inCompanies', { count: standing.companies })}</StatusBadge>
+    );
   }
   const practises =
     setting.actionTypes.length > 0 && setting.actionTypes.every((k) => levelOf(k) === 'shadow');

@@ -9,7 +9,7 @@ import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { actionTypeName, formatShare, moneyFromPaise } from '../../screens/agents';
-import { levelOf } from '../../screens/assistants';
+import { AUTONOMY_TONE, levelOf } from '../../screens/assistants';
 import { AGENT_AUTONOMY_LEVELS, agentNameKey } from '../../screens/contract-values';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
 import { SignOff } from './sign-off';
@@ -85,7 +85,9 @@ export function WorkList({
             {kind.shadowOnly ? (
               <span className="text-text-muted">{t('practisesOnly')}</span>
             ) : box === undefined ? (
-              <StatusBadge tone="info">{agents(`autonomy.${levelOf(kind)}`)}</StatusBadge>
+              <StatusBadge tone={AUTONOMY_TONE[levelOf(kind)]}>
+                {agents(`autonomy.${levelOf(kind)}`)}
+              </StatusBadge>
             ) : (
               box(kind)
             )}
@@ -114,7 +116,7 @@ function Line({
           <p className="font-semibold">{name}</p>
           <div className="text-text-muted">{detail}</div>
         </div>
-        <div className="w-full shrink-0 md:w-auto md:max-w-sm">{children}</div>
+        <div className="w-full shrink-0 md:w-80">{children}</div>
       </div>
       {below}
     </li>
@@ -265,9 +267,12 @@ export function LevelBox({
 export function LimitNote({
   setting,
   company,
+  canSet,
 }: {
   setting: AgentSettingDto;
   company: string | undefined;
+  /** The limit stands in a box, so what an empty one means is said. */
+  canSet: boolean;
 }) {
   const t = useTranslations('systems.assistant');
   const { groupCapPaise: group } = setting;
@@ -276,9 +281,9 @@ export function LimitNote({
     <>
       <span className="block">
         {company === undefined
-          ? t('limitGroup')
+          ? t(canSet ? 'limitGroup' : 'limitGroupRead')
           : group === null
-            ? t('limitCompany', { company })
+            ? t(canSet ? 'limitCompany' : 'limitCompanyRead', { company })
             : t('limitBoth', { company, amount: money(group) })}
       </span>
       {/* data-dynamic: today's spend changes with every run, so screenshots mask it. */}

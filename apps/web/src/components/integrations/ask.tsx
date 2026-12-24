@@ -96,18 +96,20 @@ export function AskButton<T, I>({
   label,
   size,
   variant = 'secondary',
+  className,
   ...ask
 }: Ask<T, I> & {
   children: ReactNode;
   /** The button's whole name where several stand on one page; it holds the words on it. */
   label?: string;
-} & Pick<ButtonProps, 'size' | 'variant'>) {
+} & Pick<ButtonProps, 'size' | 'variant' | 'className'>) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         size={size}
         variant={variant}
+        className={className}
         aria-label={label}
         onClick={() => {
           setOpen(true);

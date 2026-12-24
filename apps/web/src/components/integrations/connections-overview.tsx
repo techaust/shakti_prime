@@ -4,7 +4,7 @@ import { LeadsIcon, MessagesIcon, TallyIcon, WentWrongIcon } from '@shakti/ui/ic
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
@@ -18,7 +18,7 @@ import {
   type ConnectionsVerdict,
 } from '../../observability/connections';
 import { formatCount } from '../../screens/format';
-import { DateTime } from '../date-time';
+import { DateTime, momentValues } from '../date-time';
 import { ProcessAgain, SendHeldAgain } from './connection-acts';
 
 const STATE_TONE = {
@@ -72,20 +72,32 @@ export async function ConnectionsOverview({
   companies: Record<number, string>;
 }) {
   const t = await getTranslations('systems.connections');
+  const format = await getFormatter();
   return (
     <>
       {verdict.tasks.length === 0 ? null : (
         <Section title={t('todo')} note={formatCount(verdict.tasks.length)}>
           <TodoList label={t('todo')}>
-            {verdict.tasks.map((task) => (
+            {verdict.tasks.map((task, place) => (
               <TodoItem
                 key={[task.connection, task.problem, task.entityId, task.computer?.id].join(' ')}
                 icon={ICONS[task.connection] ?? <WentWrongIcon aria-hidden />}
                 title={t(`problem.${task.problem}`, wordsOf(task, companies))}
+                {...(task.since === null
+                  ? {}
+                  : {
+                      lateText: (
+                        <span data-dynamic>{t.rich('silentSince', momentValues(task.since))}</span>
+                      ),
+                    })}
                 detail={t(`detail.${task.problem}`, {
                   connection: t(`names.${task.connection}`),
+                  companies: format.list(
+                    task.companies.map((id) => companies[id] ?? t('otherCompany')),
+                    { type: 'conjunction' },
+                  ),
                 })}
-                action={<Act task={task} health={health} />}
+                action={<Act task={task} health={health} first={place === 0} />}
               />
             ))}
           </TodoList>
@@ -147,9 +159,12 @@ const wordsOf = (task: ConnectionTask, companies: Record<number, string>) => ({
 async function Act({
   task,
   health,
+  first,
 }: {
   task: ConnectionTask;
   health: IntegrationHealthResponse | null;
+  /** The first thing to do is the page's main button. */
+  first: boolean;
 }) {
   const t = await getTranslations('systems.connections');
   if (task.problem === 'deliveries_failed') {
@@ -157,6 +172,7 @@ async function Act({
     const from = PROVIDERS_OF[task.connection] ?? [];
     return (
       <ProcessAgain
+        first={first}
         label={t('processAgainLabel', { connection: t(`names.${task.connection}`) })}
         ids={(health?.webhooks.failed.items ?? [])
           .filter(
@@ -168,11 +184,13 @@ async function Act({
     );
   }
   if (task.problem === 'updates_held') {
-    return <SendHeldAgain ids={(health?.deadLetters.items ?? []).map((e) => e.eventId)} />;
+    return (
+      <SendHeldAgain first={first} ids={(health?.deadLetters.items ?? []).map((e) => e.eventId)} />
+    );
   }
   const { href, label } = LEADS_TO[task.problem];
   return (
-    <Button asChild variant="secondary">
+    <Button asChild variant={first ? 'primary' : 'secondary'}>
       <Link href={href}>{t(`open.${label}`)}</Link>
     </Button>
   );

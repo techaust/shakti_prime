@@ -1,5 +1,5 @@
 import type { IntegrationHealthResponse } from '@shakti/contracts';
-import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { createFormatter, createTranslator, NextIntlClientProvider } from 'next-intl';
 import { PassThrough } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import type { ReactNode } from 'react';
@@ -11,6 +11,7 @@ import { HEALTHY, minutesAgo } from '../../../../observability/connections.fixtu
 
 // The server's translator reads the request's catalogue; here it is the English one.
 vi.mock('next-intl/server', () => ({
+  getFormatter: () => Promise.resolve(createFormatter({ locale: 'en', timeZone: 'Asia/Kolkata' })),
   getTranslations: (namespace: string) =>
     Promise.resolve(
       createTranslator({
@@ -90,6 +91,8 @@ describe('Is everything working?', () => {
     expect(page).toContain('No. 1 of 8 connections needs a person.');
     expect(page).not.toContain('Yes.');
     expect(page).toContain('Accounts computer sends nothing from Tally');
+    expect(page).toContain('Silent since ');
+    expect(page).toContain('Records of Shakti Supreme are not coming in.');
     expect(page).toMatch(/href="\/admin\/integrations\/tally"[^>]*>See the computer</);
   });
 

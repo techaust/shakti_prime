@@ -203,6 +203,20 @@ describe('connectionsVerdict', () => {
       'budget_nearly_full',
       'messages_failed',
     ]);
+    // For whom: every company the silent computer reads, and since when.
+    expect(v.tasks[0]).toMatchObject({ companies: [1, 2, 3], since: one.lastHeartbeatAt });
+  });
+
+  it('puts a computer that went silent before one that never answered', () => {
+    const [one] = HEALTHY.connectors;
+    if (one === undefined) throw new Error('no computer');
+    const v = verdict({
+      connectors: [
+        { ...one, connectorId: 'new', health: 'never_seen', lastHeartbeatAt: null },
+        { ...one, health: 'silent' },
+      ],
+    });
+    expect(v.tasks.map((t) => t.problem)).toEqual(['computer_silent', 'computer_never_heard']);
   });
 
   it('is never a yes when a read failed: the part’s connections could not be checked', () => {

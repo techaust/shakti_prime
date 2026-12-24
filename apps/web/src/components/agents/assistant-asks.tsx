@@ -22,7 +22,8 @@ export function StopAllAssistants({ entityId, company }: Level) {
   const at = { where: company === undefined ? 'group' : 'company', company: company ?? '' };
   return (
     <AskButton
-      variant="danger"
+      // A stop is no everyday act: its words are in the danger colour, and the question is red.
+      className="text-danger"
       serious
       title={t('stopAllTitle', at)}
       detail={t('stopAllDetail', at)}

@@ -40,6 +40,7 @@ const setting = (given: Partial<AgentSettingDto> = {}): AgentSettingDto =>
     inherited: { autonomy: 'suggest', source: 'default', automaticHeld: false },
     dailySpendCapPaise: 100_00,
     groupCapPaise: null,
+    companiesWithCap: 0,
     stopped: false,
     actionTypes: [kind()],
     ...given,
@@ -88,6 +89,17 @@ describe('what a row says an assistant may do', () => {
     });
     expect(standingOf(setting({ dailySpendCapPaise: null }))).toEqual({ state: 'no_limit' });
     expect(standingOf(setting({ dailySpendCapPaise: null, groupCapPaise: 50_00 })).state).toBe(
+      'works',
+    );
+  });
+
+  it('says it works in the companies with a limit of their own when they share none', () => {
+    expect(standingOf(setting({ dailySpendCapPaise: null, companiesWithCap: 3 }))).toEqual({
+      state: 'some_companies',
+      companies: 3,
+    });
+    // A limit for all of them together is the one that counts.
+    expect(standingOf(setting({ dailySpendCapPaise: 50_00, companiesWithCap: 3 })).state).toBe(
       'works',
     );
   });

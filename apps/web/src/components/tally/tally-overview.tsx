@@ -21,6 +21,9 @@ const HEALTH_TONE = {
   never_seen: 'neutral',
 } as const satisfies Record<Computer['health'], StatusTone>;
 
+/** How many computers with one trouble have a band each; more share one, and their cards say which. */
+const BANDS_SHOWN = 2;
+
 /**
  * The office computers that read Tally: the ones that went silent first, with what to say to the
  * office; a card for each; and the companies they read. A computer is changed only while every
@@ -44,24 +47,36 @@ export async function TallyOverview({
   const nameOf = (entityId: number) => names[entityId] ?? t('otherCompany');
   return (
     <>
-      {live
-        .filter((c) => c.health === 'silent' || c.health === 'never_seen')
-        .map(({ connector, health }) => (
+      {(['silent', 'never_seen'] as const).map((health) => {
+        const these = live.filter((c) => c.health === health);
+        const of = health === 'silent' ? 'silent' : 'never';
+        return these.length > BANDS_SHOWN ? (
           <WaitBand
-            key={connector.id}
+            key={health}
             tone="others"
-            title={
-              connector.lastHeartbeatAt === null
-                ? t('band.never', { name: connector.name })
-                : t.rich('band.silent', {
-                    name: connector.name,
-                    ...momentValues(connector.lastHeartbeatAt),
-                  })
-            }
-            detail={t(health === 'silent' ? 'band.silentDetail' : 'band.neverDetail')}
-            who={t('band.office')}
+            title={t(`band.${of}Many`, { count: these.length })}
+            detail={t(`band.${of}ManyDetail`)}
+            who={t('band.offices')}
           />
-        ))}
+        ) : (
+          these.map(({ connector }) => (
+            <WaitBand
+              key={connector.id}
+              tone="others"
+              title={
+                connector.lastHeartbeatAt === null
+                  ? t('band.never', { name: connector.name })
+                  : t.rich('band.silent', {
+                      name: connector.name,
+                      ...momentValues(connector.lastHeartbeatAt),
+                    })
+              }
+              detail={t(`band.${of}Detail`)}
+              who={t('band.office')}
+            />
+          ))
+        );
+      })}
       {note === undefined ? null : <p className="text-text-muted">{note}</p>}
       {live.length === 0 ? (
         <EmptyState

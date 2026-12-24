@@ -173,7 +173,7 @@ export function AssistantForm({
           <Field
             id={limitId}
             label={t('limitLabel')}
-            helper={<LimitNote setting={setting} company={company} />}
+            helper={<LimitNote setting={setting} company={company} canSet />}
             error={invalid ? t('limitInvalid') : undefined}
           >
             <span className="relative flex w-40">

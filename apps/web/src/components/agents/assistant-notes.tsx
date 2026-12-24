@@ -4,6 +4,7 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { agentNameKey } from '../../screens/contract-values';
+import { standingOf } from '../../screens/assistants';
 import { StartAssistant } from './assistant-asks';
 
 /**
@@ -82,12 +83,14 @@ export async function AssistantNotes({
       />
     );
   }
-  if (setting.dailySpendCapPaise === null && setting.groupCapPaise === null) {
+  if (standingOf(setting).state === 'no_limit') {
     return (
       <WaitBand
         tone={canSetAutonomy ? 'you' : 'others'}
         title={t('noLimit')}
-        {...(canSetAutonomy ? { detail: t('noLimitDetail') } : { who: t('noLimitAsk') })}
+        {...(canSetAutonomy
+          ? { detail: t(company === undefined ? 'noLimitDetailGroup' : 'noLimitDetail') }
+          : { who: t('noLimitAsk') })}
       />
     );
   }

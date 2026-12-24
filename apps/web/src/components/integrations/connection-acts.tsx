@@ -47,12 +47,15 @@ function EachAgain({
   ids,
   act,
   label,
+  first,
   children,
   done,
 }: {
   ids: readonly string[];
   act: (id: string, key: string) => Promise<ActionResult<unknown>>;
   label?: string;
+  /** The page's main button: the first thing to do. */
+  first: boolean;
   children: string;
   done: string;
 }) {
@@ -71,7 +74,7 @@ function EachAgain({
   return (
     <span className="flex flex-col items-end gap-1">
       <Button
-        variant="secondary"
+        variant={first ? 'primary' : 'secondary'}
         aria-label={label}
         pending={each.pending}
         onClick={() => {
@@ -97,12 +100,21 @@ function EachAgain({
 }
 
 /** Handles the messages another system sent, which failed, again. */
-export function ProcessAgain({ ids, label }: { ids: readonly string[]; label: string }) {
+export function ProcessAgain({
+  ids,
+  label,
+  first,
+}: {
+  ids: readonly string[];
+  label: string;
+  first: boolean;
+}) {
   const t = useTranslations('integrations.webhooks');
   return (
     <EachAgain
       ids={ids}
       label={label}
+      first={first}
       done={t('processing')}
       act={(inboxId, key) => processWebhookAgain({ inboxId }, key)}
     >
@@ -112,11 +124,12 @@ export function ProcessAgain({ ids, label }: { ids: readonly string[]; label: st
 }
 
 /** Sends the updates that were held back again. */
-export function SendHeldAgain({ ids }: { ids: readonly string[] }) {
+export function SendHeldAgain({ ids, first }: { ids: readonly string[]; first: boolean }) {
   const t = useTranslations('integrations.held');
   return (
     <EachAgain
       ids={ids}
+      first={first}
       done={t('sent')}
       act={(eventId, key) => replayDeadLetter({ eventId }, key)}
     >

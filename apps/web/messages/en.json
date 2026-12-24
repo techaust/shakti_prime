@@ -12766,7 +12766,12 @@
       "never": "{name} has not answered yet",
       "silentDetail": "Ask someone there to switch the computer on and open Tally. Records that waited come in by themselves.",
       "neverDetail": "Finish its setup at the office computer. If its key is lost, make a new one under More.",
-      "office": "The office acts"
+      "silentMany": "{count} office computers send nothing",
+      "silentManyDetail": "The ones marked Silent below. Ask each office to switch the computer on and open Tally. Records that waited come in by themselves.",
+      "neverMany": "{count} office computers have not answered yet",
+      "neverManyDetail": "The ones marked Not heard yet below. Finish their setup at the office computer. If a key is lost, make a new one under More.",
+      "office": "The office acts",
+      "offices": "The offices act"
     },
     "setup": {
       "back": "Tally",
@@ -15598,7 +15603,9 @@
       "limitLabel": "It stops for the day when it has spent",
       "limitInvalid": "Enter the amount in rupees, with at most two digits after the point.",
       "limitGroup": "For all companies together. Empty means it works only where a company has a limit of its own.",
+      "limitGroupRead": "For all companies together.",
       "limitCompany": "For {company} only. Empty means it does no work here.",
+      "limitCompanyRead": "For {company} only.",
       "limitBoth": "For {company} only. The limit of {amount} for all companies together holds as well.",
       "noLimitSet": "No limit set",
       "limitRead": "{limit} a day",
@@ -15614,6 +15621,7 @@
       "stoppedGroupDetail": "Whoever works in every company can start it again, after choosing All companies at the top.",
       "noLimit": "It does no work until it has a daily limit",
       "noLimitDetail": "Give it one below, or for all companies together.",
+      "noLimitDetailGroup": "Give it one below.",
       "noLimitAsk": "An Executive sets it.",
       "groupChoice": "To change what holds in every company, choose All companies.",
       "groupElse": "Only someone who works in every company changes what holds for all of them. Choose one company to change it there.",
@@ -15672,6 +15680,7 @@
       },
       "kinds": {
         "title": "By kind of work",
+        "nothing": "It suggested nothing in this period.",
         "kind": "Kind of work",
         "suggested": "Suggested",
         "answers": "People decided",
@@ -15731,6 +15740,8 @@
         "checked": "Checked at <time>{when}</time>."
       },
       "todo": "What to do",
+      "silentSince": "Silent since <time>{when}</time>",
+      "otherCompany": "another company",
       "all": "All connections",
       "columns": {
         "connection": "Connection",
@@ -15786,7 +15797,7 @@
         "number_quality_low": "Customers block or report its messages. Send fewer until it goes up, or WhatsApp may stop the number.",
         "budget_nearly_full": "When they run out, no new chat can be started until tomorrow. Answers to customers still go out.",
         "messages_failed": "{connection}, in the last 24 hours. Open the chats to see which, and write again.",
-        "computer_silent": "Ask the office to switch the computer on and open Tally. Records that waited come in by themselves.",
+        "computer_silent": "Records of {companies} are not coming in. Ask the office to switch the computer on and open Tally.",
         "computer_never_heard": "Finish its setup at the office computer.",
         "company_problem": "It answers, but one Tally company is not read. The Tally page says why.",
         "update_failed": "It goes on with the version it has. The Tally page says why.",
@@ -15825,6 +15836,7 @@
     "chooseOne": "Choose one company at the top to stop its assistants or change what they may do.",
     "earned": "{agent} may now do this on its own: {action}",
     "earnedDetail": "At {company} people approved {unedited} of its last {decided} suggestions as they were, in {days} days.",
+    "earnedMore": "{count, plural, one {# more has earned this} other {# more have earned this}}",
     "seeRecord": "See its record",
     "executiveDecides": "An Executive decides",
     "spendFailed": "What they spent could not be read",
@@ -15854,6 +15866,7 @@
     },
     "stopped": "Stopped",
     "offNoLimit": "Off, no daily limit",
+    "inCompanies": "Works in {count, plural, one {# company} other {# companies}}",
     "below": "{count, plural, one {less in # kind of work} other {less in # kinds of work}}",
     "ofDay": "of {limit}",
     "agreedOf": "{unedited} of {decided}",

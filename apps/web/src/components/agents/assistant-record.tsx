@@ -262,7 +262,7 @@ async function Period({
         method="get"
         action={`/admin/agents/${slug}`}
         noValidate
-        className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,16rem))]"
+        className="grid gap-3 sm:grid-cols-[12rem_17rem]"
       >
         <input type="hidden" name="company" value={company} />
         <input type="hidden" name="view" value="record" />
@@ -464,7 +464,9 @@ async function Details({
       </span>
     );
   };
-  const answered = report.rows.some((r) => r.answers !== undefined);
+  // A kind of work it did nothing of says nothing: no line of zeros.
+  const rows = report.rows.filter((r) => r.suggested > 0 || r.refused.length > 0);
+  const answered = rows.some((r) => r.answers !== undefined);
   const refused = report.concierge?.filtered ?? report.copilot?.filtered;
   const different = report.rows.reduce((sum, r) => sum + r.beside.different, 0);
   const sample = agent === 'agent:triage' ? undefined : SAMPLES[agent];
@@ -472,71 +474,75 @@ async function Details({
     <>
       <Section title={t('kinds.title')}>
         {report.compared ? null : <p className="text-text-muted">{pack('notCompared')}</p>}
-        <PlainTable
-          caption={t('kinds.title')}
-          rows={report.rows}
-          rowKey={(r) => r.actionType}
-          columns={[
-            {
-              id: 'kind',
-              header: t('kinds.kind'),
-              primary: true,
-              cell: (r) => <span className="font-semibold">{name(r.actionType)}</span>,
-            },
-            {
-              id: 'suggested',
-              header: t('kinds.suggested'),
-              align: 'end',
-              numeric: true,
-              cell: (r) => formatCount(r.suggested),
-            },
-            ...(answered
-              ? [
-                  {
-                    id: 'answers',
-                    header: t('kinds.answers'),
-                    cell: (r: KindRow) =>
-                      parts([
-                        ['approved', r.answers?.approved ?? 0],
-                        ['rejected', r.answers?.rejected ?? 0],
-                        ['waiting', r.answers?.waiting ?? 0],
-                        ['executed', r.answers?.executed ?? 0],
-                      ]),
-                  },
-                ]
-              : []),
-            {
-              id: 'beside',
-              header: t('kinds.beside'),
-              cell: (r) =>
-                parts([
-                  ['same', r.beside.same],
-                  ['edited', r.beside.edited],
-                  ['different', r.beside.different],
-                  ['open', r.beside.open],
-                ]),
-            },
-            {
-              id: 'refused',
-              header: t('kinds.refused'),
-              cell: (r) =>
-                r.refused.length === 0 ? (
-                  <span className="text-text-muted">{t('none')}</span>
-                ) : (
-                  <span className="flex flex-col">
-                    {r.refused.map((f) => (
-                      <span key={f.reason}>
-                        {t('kinds.reason', {
-                          reason: agents(`filterReason.${f.reason}`),
-                          count: f.runs,
-                        })}
-                      </span>
-                    ))}
-                  </span>
-                ),
-            },
-          ]}
-        />
+        {rows.length === 0 ? (
+          <p className="text-text-muted">{t('kinds.nothing')}</p>
+        ) : (
+          <PlainTable
+            caption={t('kinds.title')}
+            rows={rows}
+            rowKey={(r) => r.actionType}
+            columns={[
+              {
+                id: 'kind',
+                header: t('kinds.kind'),
+                primary: true,
+                cell: (r) => <span className="font-semibold">{name(r.actionType)}</span>,
+              },
+              {
+                id: 'suggested',
+                header: t('kinds.suggested'),
+                align: 'end',
+                numeric: true,
+                cell: (r) => formatCount(r.suggested),
+              },
+              ...(answered
+                ? [
+                    {
+                      id: 'answers',
+                      header: t('kinds.answers'),
+                      cell: (r: KindRow) =>
+                        parts([
+                          ['approved', r.answers?.approved ?? 0],
+                          ['rejected', r.answers?.rejected ?? 0],
+                          ['waiting', r.answers?.waiting ?? 0],
+                          ['executed', r.answers?.executed ?? 0],
+                        ]),
+                    },
+                  ]
+                : []),
+              {
+                id: 'beside',
+                header: t('kinds.beside'),
+                cell: (r) =>
+                  parts([
+                    ['same', r.beside.same],
+                    ['edited', r.beside.edited],
+                    ['different', r.beside.different],
+                    ['open', r.beside.open],
+                  ]),
+              },
+              {
+                id: 'refused',
+                header: t('kinds.refused'),
+                cell: (r) =>
+                  r.refused.length === 0 ? (
+                    <span className="text-text-muted">{t('none')}</span>
+                  ) : (
+                    <span className="flex flex-col">
+                      {r.refused.map((f) => (
+                        <span key={f.reason}>
+                          {t('kinds.reason', {
+                            reason: agents(`filterReason.${f.reason}`),
+                            count: f.runs,
+                          })}
+                        </span>
+                      ))}
+                    </span>
+                  ),
+              },
+            ]}
+          />
+        )}
         {agent === 'agent:orchestrator' ? (
           <p className="text-text-muted">{agents('phase6Report.alertsOpen')}</p>
         ) : null}

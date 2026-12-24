@@ -78,6 +78,10 @@ export interface ConnectionTask {
   entityId: number | null;
   /** The Tally computer it is about. */
   computer: { id: string; name: string } | null;
+  /** The companies a silent computer reads, whose records do not come in. */
+  companies: number[];
+  /** When a silent computer was last heard from. */
+  since: string | null;
   /** False when this request may not act on any of them (`canProcessAgain`): the note stands there. */
   canAct: boolean;
 }
@@ -128,6 +132,8 @@ const task = (
   count: null,
   entityId: null,
   computer: null,
+  companies: [],
+  since: null,
   canAct: true,
   ...more,
 });
@@ -192,7 +198,17 @@ function tallyTasks(health: Health): ConnectionTask[] {
     const computer = { id: c.connectorId, name: c.name };
     const first = !seen.has(c.connectorId);
     seen.add(c.connectorId);
-    if (c.health === 'silent') return first ? [task('tally', 'computer_silent', { computer })] : [];
+    if (c.health === 'silent') {
+      if (!first) return [];
+      const read = health.connectors.filter((other) => other.connectorId === c.connectorId);
+      return [
+        task('tally', 'computer_silent', {
+          computer,
+          companies: [...new Set(read.map((r) => r.entityId))],
+          since: c.lastHeartbeatAt,
+        }),
+      ];
+    }
     if (c.health === 'never_seen') {
       return first ? [task('tally', 'computer_never_heard', { computer })] : [];
     }
@@ -212,8 +228,12 @@ function tasksOf(health: Health): ConnectionTask[] {
   const held = health.deadLetters.total;
   // The states the hourly jobs check tells the owner of (`runJobsCheck`).
   const jobs = health.jobs.filter((j) => !['ok', 'running', 'waiting'].includes(j.state)).length;
+  // What has stopped comes before what was never set to work.
+  const tally = tallyTasks(health);
+  const silent = (t: ConnectionTask) => t.problem === 'computer_silent';
   return [
-    ...tallyTasks(health),
+    ...tally.filter(silent),
+    ...tally.filter((t) => !silent(t)),
     ...CONNECTIONS.flatMap((c) => deliveryTasks(health, c)),
     ...whatsappTasks(health),
     ...(held > 0 ? [task('updates', 'updates_held', { count: held })] : []),

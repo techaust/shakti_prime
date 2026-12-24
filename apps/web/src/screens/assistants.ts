@@ -61,18 +61,30 @@ export function levelOf(type: AgentSettingDto['actionTypes'][number]): AgentAuto
   return type.shadowOnly ? 'shadow' : type.effective.autonomy;
 }
 
+/** The colour of each level: how far it goes without a person's word. */
+export const AUTONOMY_TONE = {
+  shadow: 'neutral',
+  suggest: 'info',
+  needs_approval: 'success',
+  automatic: 'accent',
+} as const satisfies Record<AgentAutonomy, string>;
+
 /** How a row of the assistants' table says what one may do. */
 export type AssistantStanding =
   | { state: 'stopped' }
   /** With no daily limit, here or for the group, it makes no call at all. */
   | { state: 'no_limit' }
+  /** Viewing every company, which set no limit together: it works in this many that have one. */
+  | { state: 'some_companies'; companies: number }
   /** The furthest any of its kinds of work may go, and how many of them stay below that. */
   | { state: 'works'; level: AgentAutonomy; below: number };
 
 export function standingOf(setting: AgentSettingDto): AssistantStanding {
   if (setting.stopped) return { state: 'stopped' };
   if (setting.dailySpendCapPaise === null && setting.groupCapPaise === null) {
-    return { state: 'no_limit' };
+    return setting.companiesWithCap > 0
+      ? { state: 'some_companies', companies: setting.companiesWithCap }
+      : { state: 'no_limit' };
   }
   const levels = setting.actionTypes.map(levelOf);
   const far = (level: AgentAutonomy) => AGENT_AUTONOMY_LEVELS.indexOf(level);

@@ -177,6 +177,16 @@ export async function loadAgentSettings(
         ...applied(agent, null),
         dailySpendCapPaise: own?.dailySpendCapPaise ?? null,
         groupCapPaise: group?.dailySpendCapPaise ?? null,
+        companiesWithCap:
+          level !== null
+            ? 0
+            : every.filter(
+                (r) =>
+                  r.agent === agent &&
+                  r.actionType === null &&
+                  r.entityId !== null &&
+                  r.dailySpendCapPaise !== null,
+              ).length,
         spentTodayPaise: Number(spent?.paise ?? 0),
         runsToday: spent?.runs ?? 0,
         actionTypes: actionTypesOf(agent).map((t) => {

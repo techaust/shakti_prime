@@ -240,6 +240,7 @@ describe('loadAgentSettings', () => {
         inherited: { autonomy: 'suggest', source: 'agent_group' },
         dailySpendCapPaise: 9000,
         groupCapPaise: 50_000,
+        companiesWithCap: 0,
       });
       expect(copilot?.spentTodayPaise).toBeGreaterThanOrEqual(40);
       // Each of the Co-pilot's action types (its follow-ups, and with A2 the facts it heard and
@@ -279,6 +280,22 @@ describe('loadAgentSettings', () => {
       await drop(group);
       await drop(company);
     }
+  });
+
+  it('tells who views every company how many of them hold an assistant to a limit of their own', async () => {
+    const executive = principalFor('executive', [1, 2, 3, 4]);
+    const limited = async () => {
+      const settings = await asPrincipal(executive, (ctx) => loadAgentSettings(ctx));
+      expect(settings.entityId).toBeNull();
+      return settings.agents.find((a) => a.agent === 'agent:copilot')?.companiesWithCap ?? -1;
+    };
+    // The company's own row without a limit is not counted; with one it is, and only once.
+    await setting({ entityId: ENTITY, autonomy: 'suggest' });
+    const before = await limited();
+    await setting({ entityId: ENTITY, autonomy: 'suggest', cap: 9000 });
+    expect(await limited()).toBe(before + 1);
+    await setting({ entityId: ENTITY, autonomy: 'suggest' });
+    expect(await limited()).toBe(before);
   });
 
   it('reports a stored Automatic as Needs approval where only the sign-off could set it, with its note', async () => {

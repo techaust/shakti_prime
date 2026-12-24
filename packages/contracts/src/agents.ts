@@ -615,6 +615,8 @@ export const AgentSettingDto = z
     dailySpendCapPaise: PaiseSchema.nullable(),
     /** At a company, the group's cap, which applies as well: a call passes neither. */
     groupCapPaise: PaiseSchema.nullable(),
+    /** Viewing every company: how many of them hold it to a limit of their own; 0 at a company. */
+    companiesWithCap: z.number().int().min(0),
     spentTodayPaise: PaiseSchema,
     runsToday: z.number().int().min(0),
     actionTypes: z.array(AgentActionTypeSettingDto),
