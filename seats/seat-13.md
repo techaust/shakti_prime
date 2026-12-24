@@ -1,7 +1,15 @@
 seat: 13
 max_agents: 2
-updated: 24-12-2026 14:25 UTC
+updated: 24-12-2026 15:06 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 981
+role: fix
+branch: feat/vs-field-2
+run_file: docs/runs/phase7/vs-field-2.md
+wait_for: none
+done_when: report: vs-field-2 last mends
+note: First in line, by the agent of the phone's saved work, since both change the same files: N1 and N2 of the check, short. Then take this branch into fu-phone-keeps again.
 
 lane: 838
 role: build
