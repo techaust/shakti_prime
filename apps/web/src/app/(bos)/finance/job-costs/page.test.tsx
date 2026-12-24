@@ -192,6 +192,42 @@ describe('job costs', () => {
     expect(text).toContain('No business line');
   });
 
+  it('calls a job credited in full that, never not billed yet, in its row and in the totals', async () => {
+    const credited = {
+      ...rollup,
+      revenue: '-1000.00',
+      margin: '-231350.00',
+      marginShareBp: null,
+      noRevenue: true,
+      credited: true,
+    };
+    costs.listJobCosts.mockReturnValue(page([{ ...job, rollup: credited }]));
+    const jobs = await list({ view: 'jobs' });
+    expect(jobs).toContain('Credited in full');
+    expect(jobs).toContain('Nothing is billed now');
+    expect(jobs).not.toContain('Not billed yet');
+    expect(jobs).not.toContain('₹1,000.00');
+    // Of eight jobs in a line one is not billed yet and two were credited; in another line all were.
+    costs.readJobCostSummary.mockReturnValue(
+      summary([
+        group({ noRevenueJobs: 3, creditedJobs: 2 }),
+        group({ key: 'none', jobs: 1, noRevenueJobs: 1, creditedJobs: 1, marginShareBp: null }),
+      ]),
+    );
+    const lines = await list({ view: 'segment' });
+    expect(lines).toContain('1 not billed yet');
+    expect(lines).toContain('2 credited in full');
+    expect(lines).toContain('1 credited in full');
+    expect(lines).toContain('Nothing is billed now');
+    // A period whose every bill was credited says so, in place of "not billed yet".
+    const { ok: done, data } = await summary([]);
+    costs.readJobCostSummary.mockResolvedValue({
+      ok: done,
+      data: { ...data, total: group({ key: 'total', noRevenueJobs: 8, creditedJobs: 1 }) },
+    });
+    expect(await list()).toContain('8 jobs, with nothing billed on them now.');
+  });
+
   it('applies the period and the filters, and keeps them on the tabs and in Load more', async () => {
     costs.listJobCosts.mockReturnValue(page([job], { nextCursor: 'next' }));
     const text = await list({ view: 'jobs', period: '2025-01', state: 'dispatched' });
@@ -362,6 +398,25 @@ describe('one job', () => {
     expect(text).not.toContain('Over budget');
     expect(text).not.toContain('Open the project');
     expect(text).toContain('No engineer has visited this job yet.');
+  });
+
+  it('says that a job was credited in full, with no margin on it', async () => {
+    costs.getJobCost.mockReturnValue(
+      ok({
+        ...sheet,
+        rollup: {
+          ...rollup,
+          revenue: '0.00',
+          marginShareBp: null,
+          noRevenue: true,
+          credited: true,
+        },
+      }),
+    );
+    const text = await one();
+    expect(text).toContain('Credited in full');
+    expect(text).toContain('Nothing is billed on it now');
+    expect(text).not.toContain('It shows once Tally has the invoice');
   });
 
   it('shows the newest fifty costs, and all of them on a press', async () => {

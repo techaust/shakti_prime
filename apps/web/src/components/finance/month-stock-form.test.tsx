@@ -120,6 +120,7 @@ describe('recording a month', () => {
     expect(page()).toContain('₹11,500.00');
     await click(button(words.record));
     expect(held.action.mock.calls[0]?.[0]).toMatchObject({ shownValue: VALUE });
+    await held.answer(0, { ok: true, data: {} });
   });
 
   it('says when our value could not be added up, and asks for it again', async () => {
@@ -189,6 +190,7 @@ describe('correcting a month', () => {
       version: 2,
       reason: 'Figure retyped',
     });
+    await held.answer(0, { ok: true, data: {} });
   });
 });
 
@@ -230,6 +232,7 @@ describe('a month a colleague changed meanwhile', () => {
       note: theirs.note,
       reason: 'Figure retyped',
     });
+    await held.answer(1, { ok: true, data: {} });
   });
 
   it('turns recording into a correction once a colleague recorded it, and asks why', async () => {
@@ -256,5 +259,6 @@ describe('a month a colleague changed meanwhile', () => {
       tallyValue: '4850900.00',
       reason: 'Counted again',
     });
+    await held.answer(1, { ok: true, data: {} });
   });
 });

@@ -357,6 +357,7 @@ describe('the reason a claim is turned down for', () => {
     expect(field().value).toBe(words);
     await click(button(box.confirmButton, asked() ?? document));
     expect(held.action.mock.calls[1]?.[0]).toMatchObject({ reason: words });
+    await held.answer(1, { ok: true, data: {} });
   });
 
   it('is asked for when it is missing or says nothing, and nothing is sent', async () => {

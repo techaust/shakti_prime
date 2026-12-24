@@ -134,6 +134,19 @@ describe('varianceTable', () => {
     expect(table.columns.find((c) => c.id === 'notes')?.numeric).toBe(false);
   });
 
+  it('tells a job credited in full from one not invoiced yet', () => {
+    const notesOf = (rollup: Partial<JobCostRowDto['rollup']>) => {
+      const base = report('job');
+      const rows = [{ ...row, rollup: { ...row.rollup, budgetIncomplete: false, ...rollup } }];
+      return varianceTable({ ...base, rows }, words).rows[0]?.cells.at(-1);
+    };
+    expect(notesOf({ noRevenue: true })).toEqual({ kind: 'text', value: '!noRevenue' });
+    expect(notesOf({ noRevenue: true, credited: true })).toEqual({
+      kind: 'text',
+      value: '!credited',
+    });
+  });
+
   it('names the groups: a business line by its words, an engineer by name, none as none', () => {
     const lines = varianceTable(report('segment'), words).rows.map((r) => r.cells[0]);
     expect(lines).toEqual([

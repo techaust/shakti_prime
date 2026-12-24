@@ -180,6 +180,20 @@ describe('the records to match', () => {
     expect(tally.listLinkedVouchers).toHaveBeenCalledWith(expect.objectContaining({ q: 'zzz' }));
   });
 
+  it('counts what a search finds on both tabs of records, and keeps it from one to the other', async () => {
+    const page = await records({ q: ' asha\u0000 ' });
+    expect(tally.readTallyWorkCounts).toHaveBeenLastCalledWith({ entityId: 1, q: 'asha' });
+    expect(tally.listReconQueue).toHaveBeenCalledWith(expect.objectContaining({ q: 'asha' }));
+    expect(page).toContain('href="/finance/reconciliation?view=matched&q=asha"');
+    tally.listLinkedVouchers.mockReturnValue(ok({ items: [], nextCursor: null }));
+    const matched = await records({ view: 'matched', q: 'asha' });
+    expect(matched).toContain('href="/finance/reconciliation?q=asha"');
+    // Without a search the counts are of every record, and the way has none.
+    const all = await records();
+    expect(tally.readTallyWorkCounts).toHaveBeenLastCalledWith({ entityId: 1 });
+    expect(all).toContain('href="/finance/reconciliation?view=matched"');
+  });
+
   it('lets a person choose where several orders fit, and find one where none does', async () => {
     queue({ ...record, candidates: [candidate('36500.00'), candidate('9000.00', 'SO-1190')] });
     const several = await records();
