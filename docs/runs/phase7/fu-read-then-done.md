@@ -426,3 +426,14 @@ Exactly the shape it needs: facts through the reader's own DTO, so nobody learns
 **The command side of the 75 now,** the high ones first, without the six of the prices: on this branch, in commits by area, each with its two-connection test, and the list in the tests of the screens that do not send it yet. `report: fu-read-then-done commands` when the high ones stand (they merge then), and `done` for the rest. Seat 15 reviews the helper meanwhile.
 
 ## Review
+
+### 24-12-2026, review, the helper (seat 15, lane 977)
+
+Judged at 3d0ad48d4 (the helper's files are the same on today's branch). `main` has none of this, so every finding is the helper's or its recipe's. *Confirmed* means run by me: the helper on 54331 with the app's own roles and real second connections, or the hook mounted.
+
+#### High
+
+**H1. A press after a refusal agrees to facts that nobody was shown.** *Confirmed.* `apps/web/src/components/screens/use-as-read.ts:48-54`; AGENTS §5, "What the page showed", steps 4 and 6, and its last line.
+- **What happens:** `seen` takes every value of `asRead.now`, also of a fact the notice only names (no `show`: a `markOf()`, `ExpectedUpdatedAtSchema`). The notice says "Prices" and "Read what is new, then press the button again", there is nothing to read, and the next press passes.
+- **Tried:** an approval of a price list held by `markOf(prices)`. A colleague sets one price from 100.00 to 1.00. Press 1 is refused with `changed: ['prices']`; press 2, sent as the hook sends it, approves the list. The price stood on no screen. The same with a form that sends the time alone, as the recipe allows: the second *Save* writes the whole form over the colleague's change, and the person was told only that there was one.
+- **Smallest mend:** the hook takes `words` as its third argument and moves `seen` on only for facts with a `show`; one without keeps the page's value, so the press stays refused until the page is read again. The notice then ends with another sentence ("Open this page again to read it, then decide."), and its test covers a refusal of a mark alone. Until then no command should go by a mark or by the time alone.
