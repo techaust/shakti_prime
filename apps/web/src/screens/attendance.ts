@@ -73,11 +73,6 @@ export function dateParam(value: string | string[] | undefined): string | undefi
     : undefined;
 }
 
-/** A list's `?…cursor=` of the address, or null. */
-export function attendanceCursor(value: string | string[] | undefined): string | null {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,400}$/.test(value) ? value : null;
-}
-
 /** `HH:MM` in India of an instant, or empty. */
 export function istTime(value: string | null): string {
   if (value === null) return '';

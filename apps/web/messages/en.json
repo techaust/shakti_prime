@@ -1219,7 +1219,7 @@
     "projectsDocuments": "Documents to check",
     "adminPrivacy": "Privacy",
     "hrAttendance": "My attendance",
-    "hrAttendanceTeam": "Team attendance",
+    "hrAttendanceTeam": "Attendance",
     "hrOffices": "Offices",
     "hrIncentives": "Incentives",
     "hrIncentiveRules": "Incentive rules",
@@ -1454,7 +1454,7 @@
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "adminPrivacy": "Privacy cases, incidents and the grievance officer",
       "hrAttendance": "Your days this month, and asking to correct one.",
-      "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
+      "hrAttendanceTeam": "What waits for you, who came in, and each person's month.",
       "hrOffices": "The offices and hubs people check in at.",
       "hrIncentives": "What each person and partner earned in a month, and confirming it.",
       "hrIncentiveRules": "What each role earns against its monthly target.",
@@ -15839,8 +15839,7 @@
     "yourClaims": "Your claims",
     "company": "Company",
     "days": "{count, plural, one {# day} other {# days}}",
-    "loadingPage": "Your work is loading.",
-    "loadingList": "Your list is loading.",
+    "loadingList": "The list is loading.",
     "loadingForm": "The form is loading.",
     "notOnStaff": {
       "title": "You are not on the staff list yet",
@@ -16125,7 +16124,8 @@
       "nothing": "You earned no incentive in this month.",
       "emptyTitle": "No month has been worked out yet",
       "emptyNote": "A month's incentives show here the day after it ends."
-    }
+    },
+    "loadingRecord": "The page is loading."
   },
   "teamAttendance": {
     "title": "Attendance",
@@ -16138,8 +16138,6 @@
     "urgent": "some wait for you",
     "company": "Company",
     "filters": "Choose the company",
-    "loadingList": "Attendance is loading.",
-    "loadingRecord": "The day is loading.",
     "failed": {
       "decide": "What waits for you did not load",
       "day": "The day did not load",
@@ -16284,8 +16282,6 @@
     "title": "Leave to decide",
     "waiting": "{count, plural, =0 {Nobody waits for an answer.} one {# person waits for an answer.} other {# people wait for an answer.}}",
     "failed": "The leave to decide did not load",
-    "loadingList": "Leave to decide is loading.",
-    "loadingRecord": "The leave is loading.",
     "caption": "Leave that waits for an answer, by its first day",
     "person": "Person",
     "dates": "Dates",

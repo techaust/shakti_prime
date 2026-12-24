@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ExpenseClaimDto, MyExpensesDto } from '@shakti/contracts';
+import type { ExpenseClaimDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
@@ -19,7 +19,11 @@ vi.mock('../../actions/expenses', () => actions);
 vi.mock('../../actions/files', () => ({}));
 const sendFile = vi.hoisted(() => vi.fn());
 vi.mock('../files/send-file', () => ({ sendFile }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/my-work/claims/new',
+}));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const spend = (n: number) => id(0x10 + n);
@@ -41,16 +45,18 @@ const copy: Editing = {
     projectId: JOB,
   })),
 };
-const screen: MyExpensesDto = {
-  claims: [],
-  companies: [1],
+const screen = {
   projects: [{ id: JOB, entityId: 1, projectNo: 'PRJ/0001' }],
   claimedProjects: [],
-  progress: [],
 };
 
+const saved = {
+  id: copy.id,
+  entityId: 1,
+  updatedAt: '2026-12-22T05:50:00.000Z',
+} as ExpenseClaimDto;
+
 let create: ReturnType<typeof heldAction>;
-const onSaved = vi.fn();
 
 beforeEach(async () => {
   create = heldAction();
@@ -61,8 +67,6 @@ beforeEach(async () => {
       screen={screen}
       companies={[{ id: 1, name: 'Shakti Supreme' }]}
       receiptLimit={{ contentTypes: ['image/png'], maxBytes: 1024 }}
-      onSaved={onSaved}
-      onClose={vi.fn()}
     />,
   );
 });
@@ -243,10 +247,65 @@ describe('a claim that cannot be saved', () => {
     expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, true, true]);
   });
 
-  it('saves as before when nothing is refused', async () => {
+  it('takes the address of the claim once saved, and changes it from then on', async () => {
     await save();
-    await create.answer(0, { ok: true, data: { id: copy.id, entityId: 1 } as ExpenseClaimDto });
+    await create.answer(0, { ok: true, data: saved });
     await settled();
-    expect(onSaved).toHaveBeenCalledExactlyOnceWith({ ...copy, known: true });
+    expect(window.location.pathname).toBe(`/my-work/claims/${copy.id}`);
+    expect(router.push).not.toHaveBeenCalled();
+    await save();
+    expect(actions.updateExpenseClaim).toHaveBeenCalledOnce();
+    expect(create.action).toHaveBeenCalledOnce();
+  });
+
+  it('sends what it saved, and goes back to the list', async () => {
+    actions.submitExpenseClaim.mockResolvedValue({ ok: true, data: saved });
+    await click(button(en.expenses.send));
+    await create.answer(0, { ok: true, data: saved });
+    await settled();
+    expect(actions.submitExpenseClaim.mock.calls[0]?.[0]).toEqual({ id: copy.id, entityId: 1 });
+    expect(router.push).toHaveBeenCalledExactlyOnceWith('/my-work/claims');
+  });
+});
+
+describe('a claim that still lacks something', () => {
+  const type = async (id: string, value: string) => {
+    const box = document.getElementById(id) as HTMLInputElement;
+    await acted(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      set?.call(box, value);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  const P = en.expenses.problems;
+
+  it('says everything at once, each at its own spend, and goes to the first', async () => {
+    await type(`${spend(1)}-amount`, '');
+    await type(`${spend(2)}-amount`, 'about 90');
+    await type(`${spend(2)}-description`, '');
+    await click(button(en.expenses.send));
+    expect(create.action).not.toHaveBeenCalled();
+    expect([1, 2, 3].map((n) => says(n, P.amount))).toEqual([true, true, false]);
+    expect([1, 2, 3].map((n) => says(n, P.description))).toEqual([false, true, false]);
+    expect(document.activeElement?.id).toBe(`${spend(1)}-amount`);
+    expect(document.body.textContent).toContain('3 things are missing.');
+    // What is put right is no longer said, while the rest is.
+    await type(`${spend(1)}-amount`, '90');
+    expect([1, 2].map((n) => says(n, P.amount))).toEqual([false, true]);
+    expect(document.body.textContent).toContain('2 things are missing.');
+  });
+
+  it('is not sent without a spend', async () => {
+    for (const n of [1, 2, 3]) await click(button(en.expenses.removeSpend, at(n)));
+    await click(button(en.expenses.send));
+    expect(create.action).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(P.spends);
+    expect(document.activeElement?.textContent).toBe(en.expenses.addSpend);
+  });
+
+  it('sums the spends as they are typed', async () => {
+    expect(document.body.textContent).toContain('3 spends₹300.00');
+    await type(`${spend(1)}-amount`, '1,240.50');
+    expect(document.body.textContent).toContain('3 spends₹1,440.50');
   });
 });

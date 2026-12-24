@@ -69,7 +69,7 @@ export async function AwayStrip({
                   day === today ? 'border-accent text-accent-text border-b-2 font-semibold' : ''
                 }
               >
-                <span className="block">{WEEKDAYS[i % 7]?.charAt(0)}</span>
+                <span className="block">{WEEKDAYS[i % 7]?.short.charAt(0)}</span>
                 <span className="block tabular-nums">{Number(day.slice(8))}</span>
               </span>
             ))}

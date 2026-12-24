@@ -38,10 +38,9 @@ const list = async (place: ClaimsPlace, items: ExpenseApprovalRowDto[]) =>
   );
 
 describe('the words for an expense claim', () => {
-  const own = en.expenses.states;
+  const own = en.finance.expenses.states;
 
   it('are the same for its person, its approvers and the Activity log', () => {
-    expect(en.finance.expenses.states).toEqual(own);
     expect(en.activity.values.expenseClaimState).toEqual(own);
     expect(own.draft).toBe('Not sent yet');
   });
