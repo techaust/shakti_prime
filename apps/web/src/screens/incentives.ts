@@ -32,25 +32,26 @@ export function payeeParam(
 export const kindParam = (value: string | string[] | undefined): IncentivePayeeKind =>
   value === 'partner' ? 'partner' : 'person';
 
-/** The screen's address for a company, a month and, when given, a payee or how much of a list. */
-export function incentivesHref(
-  entityId: number,
-  month: string,
-  more: {
-    payee?: { kind: IncentivePayeeKind; id: string };
-    kind?: IncentivePayeeKind;
-    q?: string | undefined;
-    show?: string;
-  } = {},
-): Route {
-  const { payee, kind, q, show } = more;
+/**
+ * The screen's address: a month and a company other than the ones it shows by itself, a payee, or
+ * how much of which list.
+ */
+export function incentivesHref({
+  payee,
+  kind,
+  ...place
+}: {
+  company?: string | undefined;
+  month?: string | undefined;
+  payee?: { kind: IncentivePayeeKind; id: string };
+  kind?: IncentivePayeeKind;
+  q?: string | undefined;
+  show?: string;
+}): Route {
   return withQuery('/hr/incentives', {
-    company: String(entityId),
-    month,
+    ...place,
     kind: kind === 'partner' ? kind : undefined,
     payee: payee === undefined ? undefined : `${payee.kind}:${payee.id}`,
-    q,
-    show,
   });
 }
 

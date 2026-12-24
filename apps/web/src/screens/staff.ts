@@ -8,6 +8,9 @@ import { withQuery } from './grown-list';
 
 export const STAFF_HREF: Route = '/hr/people';
 export const NEW_PERSON_HREF: Route = '/hr/people/new';
+/** The form for somebody new, in the company as the address names it. */
+export const newPersonHref = (company: string | undefined): Route =>
+  withQuery(NEW_PERSON_HREF, { company });
 export const personHref = (id: string): Route => `${STAFF_HREF}/${id}` as Route;
 
 /** What the person's form can be opened on: the box the reader came to fill in. */

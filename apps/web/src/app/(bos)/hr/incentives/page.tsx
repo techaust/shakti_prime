@@ -1,7 +1,7 @@
 import type { IncentivePayeeWaitDto, IncentiveStatementDto } from '@shakti/contracts';
 import { EmptyState } from '@shakti/ui';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -90,8 +90,18 @@ export default async function IncentivesPage({
       </Page>
     );
   }
+  /** What the address holds for the month and the company: nothing for those shown unasked. */
+  const place = { company: company.param, month: month === months[0] ? undefined : month };
   if (payee !== undefined) {
-    return <StatementPage company={company} month={month} payee={payee} confirms={confirms} />;
+    return (
+      <StatementPage
+        company={company}
+        month={month}
+        payee={payee}
+        confirms={confirms}
+        back={incentivesHref({ ...place, kind: payee.kind })}
+      />
+    );
   }
 
   const { entityId } = company;
@@ -152,7 +162,7 @@ export default async function IncentivesPage({
               current={name === kind}
               {...(summary.ok ? { count: formatCount(summary.data.payees[name]) } : {})}
             >
-              <Link href={incentivesHref(entityId, month, { kind: name, q })} scroll={false}>
+              <Link href={incentivesHref({ ...place, kind: name, q })} scroll={false}>
                 {t(`tabs.${name}`)}
               </Link>
             </PageTab>
@@ -181,22 +191,18 @@ export default async function IncentivesPage({
       ) : (
         <>
           <MonthPayees
-            entityId={entityId}
             month={month}
             kind={kind}
             rows={payees.data.items}
             whole={q === undefined && payees.data.nextCursor === null}
             confirms={confirms}
+            hrefOf={(id) => incentivesHref({ ...place, payee: { kind, id } })}
           />
           <GrowList
             shown={payees.data.items.length}
             steps={steps}
             more={payees.data.nextCursor !== null}
-            href={incentivesHref(entityId, month, {
-              kind,
-              q,
-              show: String(steps + 1),
-            })}
+            href={incentivesHref({ ...place, kind, q, show: String(steps + 1) })}
           />
         </>
       )}
@@ -297,21 +303,20 @@ async function StatementPage({
   month,
   payee: asked,
   confirms,
+  back: backTo,
 }: {
   company: MoneyCompany;
   month: string;
   payee: NonNullable<ReturnType<typeof payeeParam>>;
   confirms: boolean;
+  back: Route;
 }) {
   const [t, words, read] = await Promise.all([
     getTranslations('incentiveMonth.one'),
     getTranslations('incentiveMonth'),
     readIncentiveStatement({ entityId, month, payeeKind: asked.kind, payeeId: asked.id }),
   ]);
-  const back = {
-    href: incentivesHref(entityId, month, { kind: asked.kind }),
-    label: words('title'),
-  };
+  const back = { href: backTo, label: words('title') };
   if (!read.ok) {
     const failure = firstFailure(read);
     return (

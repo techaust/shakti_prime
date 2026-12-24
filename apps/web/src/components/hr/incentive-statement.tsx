@@ -44,7 +44,8 @@ export async function IncentiveStatement({
   );
   const waitsFor = [
     forMonth && words(confirms ? 'forYou' : 'forHr'),
-    waiting.length > 0 && t('waitingOrders', { count: new Set(waiting.map((l) => l.orderId)).size }),
+    waiting.length > 0 &&
+      t('waitingOrders', { count: new Set(waiting.map((l) => l.orderId)).size }),
     stuck.length > 0 && words('forSettled', { count: stuck.length }),
   ].filter((part) => part !== false);
   return (

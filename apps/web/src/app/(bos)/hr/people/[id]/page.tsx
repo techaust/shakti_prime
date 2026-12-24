@@ -153,6 +153,6 @@ function figureHrefs(
     incentives:
       month === undefined || userId === null || !readsAll
         ? undefined
-        : incentivesHref(entityId, month, { payee: { kind: 'person', id: userId } }),
+        : incentivesHref({ company, month, payee: { kind: 'person', id: userId } }),
   };
 }

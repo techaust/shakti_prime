@@ -19,10 +19,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(REQUIRED, (await getTranslations('hr.staffForm'))('addTitle'));
 }
 
-/** Somebody new on the staff, as a page of its own (docs/runs/phase7/vs-people.md point 18). */
-export default async function NewPersonPage() {
+/** Somebody new on the staff of `?company=`, as a page of its own (docs/runs/phase7/vs-people.md point 18). */
+export default async function NewPersonPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const screen = await screenAccess(REQUIRED);
-  const { entityId } = moneyCompany(screen, undefined);
+  const { entityId } = moneyCompany(screen, (await searchParams).company);
   const [t, choices] = await Promise.all([
     getTranslations('hr.staffForm'),
     readPersonChoices(entityId),

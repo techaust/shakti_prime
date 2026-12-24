@@ -6,16 +6,12 @@ import type {
 import { Figure, Figures } from '@shakti/ui/figure';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { WaitBand } from '@shakti/ui/wait-band';
+import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { monthName } from '../../screens/calendar-days';
 import { formatDate, formatRupees } from '../../screens/format';
-import {
-  incentivesHref,
-  isNothing,
-  rupeesApart,
-  rupeesTogether,
-} from '../../screens/incentives';
+import { isNothing, rupeesApart, rupeesTogether } from '../../screens/incentives';
 
 // A month's incentives of a company (docs/runs/phase7/vs-people.md point 19): what waits, what it
 // came to, and who earned it.
@@ -105,20 +101,20 @@ export async function MonthFigures({ summary }: { summary: IncentiveMonthSummary
 
 /** Who earned in the month, by name, and what each one's waiting money waits for. */
 export async function MonthPayees({
-  entityId,
   month,
   kind,
   rows,
   whole,
   confirms,
+  hrefOf,
 }: {
-  entityId: number;
   month: string;
   kind: IncentivePayeeKind;
   rows: readonly IncentivePayeeWaitDto[];
   /** Everybody of the month stands in the list, so that it can be added up. */
   whole: boolean;
   confirms: boolean;
+  hrefOf: (id: string) => Route;
 }) {
   const t = await getTranslations('incentiveMonth');
   const nothing = <span className="text-text-muted">{t('nothing')}</span>;
@@ -142,10 +138,7 @@ export async function MonthPayees({
           primary: true,
           cell: (r) => (
             <>
-              <Link
-                href={incentivesHref(entityId, month, { payee: { kind, id: r.id } })}
-                className="font-medium"
-              >
+              <Link href={hrefOf(r.id)} className="font-medium">
                 {r.name}
               </Link>
               {r.leftOn === null ? null : (
