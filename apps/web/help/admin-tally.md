@@ -13,6 +13,7 @@ The office computers that read Tally and send its records here. They only read; 
 ## Good to know
 
 - A key is shown once. If it is lost, make a new one.
+- **Tally is not open there** means the computer answers and nothing new is read until someone opens Tally on it.
 - A computer that is stopped cannot be started again. Set up a new one instead.
 - A computer serves every company, so choose All companies at the top to change one. From one company you can change only its own links.
 - Records reach the system within a few minutes while the office computer is on.

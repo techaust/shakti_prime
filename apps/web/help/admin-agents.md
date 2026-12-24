@@ -12,6 +12,7 @@ What each assistant may do, its daily limit and its record, and how to stop them
 ## Good to know
 
 - Suggestions and work that needs approval wait in the [Inbox](/inbox). While all assistants are stopped, nothing there can be approved.
+- Under All companies, each assistant says where it does not work and why: who stopped it and when, a limit spent for today, or an AI service that does not answer.
 - An assistant without a daily limit makes no call. Set a limit to let it work.
 - An assistant that acts on its own goes back to asking when people change too much of its work.
 - An assistant never sees costs or supplier rates.
