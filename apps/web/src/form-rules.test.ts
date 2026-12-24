@@ -73,7 +73,7 @@ const STILL_DYNAMIC: Readonly<Record<string, string>> = {
   'components/privacy/privacy-register-screen.tsx': 'feat/vs-settings-systems',
   'components/procurement/receive-screen.tsx': 'feat/vs-buying',
   'components/procurement/vendors-screen.tsx': 'feat/vs-buying',
-  'components/profile/sign-ins-panel.tsx': 'feat/vs-shell-panels',
+  'components/profile/sign-ins-panel.tsx': 'feat/vs-settings',
   'components/quotes/quote-screen.tsx': 'feat/vs-sales',
   'components/roles/role-editor.tsx': 'feat/vs-settings',
   'components/schedule/schedule-screen.tsx': 'feat/vs-visits',
