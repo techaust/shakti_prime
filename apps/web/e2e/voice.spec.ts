@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { answerRecording } from './support/talk';
 
 // Talk to Shakti (docs/03-roadmap-appendix/phase2.md §7.5, PRD AI-03) on a fake room: the page
 // reaches its room through a port, and takes the room installed at `window.shaktiVoiceRoom` in
@@ -139,7 +140,7 @@ test.describe('as an Executive', () => {
     await snap(page, 'voice-start');
 
     await page.getByRole('radio', { name: 'Teach Shakti how we work' }).check();
-    await page.getByRole('radio', { name: 'No recording' }).check();
+    await answerRecording(page, 'No recording');
     await expect(start).toBeEnabled();
     await start.click();
 
@@ -300,7 +301,7 @@ test.describe('as an Executive', () => {
     await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
     await expect(page.getByRole('radio', { name: 'Yes, keep it' })).not.toBeChecked();
     await expect(start).toBeDisabled();
-    await page.getByRole('radio', { name: 'No recording' }).check();
+    await answerRecording(page, 'No recording');
     await expect(start).toBeEnabled();
 
     // Another talk, whose connection is lost for good: the page leaves the room and says so.
@@ -316,7 +317,7 @@ test.describe('as an Executive', () => {
 
     // A start the BOS refuses: the reason, and the recording question asked again.
     session.refuseNext('voice_cap_reached');
-    await page.getByRole('radio', { name: 'Yes, keep it' }).check();
+    await answerRecording(page, 'Yes, keep it');
     await start.click();
     await expect(page.getByText("You have used today's time for talking to Shakti.")).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Yes, keep it' })).not.toBeChecked();
@@ -346,7 +347,7 @@ test.describe('as a General Manager', () => {
 
     session.refuseNext('voice_unavailable');
     await page.getByRole('radio', { name: 'Tell Shakti what to set up' }).check();
-    await page.getByRole('radio', { name: 'No recording' }).check();
+    await answerRecording(page, 'No recording');
     await start.click();
     await expect(
       page.getByText('Talking to Shakti is not working right now.', { exact: false }),
@@ -369,7 +370,7 @@ test.describe('as a General Manager', () => {
     await expectNoAxeViolations(page);
 
     // A talk that starts takes the page again.
-    await page.getByRole('radio', { name: 'No recording' }).check();
+    await answerRecording(page, 'No recording');
     await start.click();
     await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
     await expect(typed).toHaveCount(0);

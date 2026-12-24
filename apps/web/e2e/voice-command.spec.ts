@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { answerRecording } from './support/talk';
 import { seededUsers, VOICE_COMMAND_JOURNEY } from './support/users';
 
 // VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5, PRD AI-03): a spoken request
@@ -78,7 +79,7 @@ async function startCommand(page: Page): Promise<void> {
   const start = await openVoice(page);
   await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: 'Tell Shakti what to set up' }).check();
-  await page.getByRole('radio', { name: 'No recording' }).check();
+  await answerRecording(page, 'No recording');
   await start.click();
   await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
 }
