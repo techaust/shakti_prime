@@ -393,7 +393,7 @@ Part one, points 2 to 9, is built: the frame of every staff page. The brief name
 - **The phone:** a bar at the foot with Home, up to three daily screens and Menu, which opens the whole menu as a sheet.
 - **The person's menu:** taking new leads for each company in view, My work, Notification settings, Password and devices, light or dark, stronger contrast, Sign out.
 - **The page's header:** places for the way back, a badge, one main button, one other and More; on a phone they stand in a bar above the phone's. An entry of several screens shows them as tabs. Leads and its board carry Add lead and Walk-in customer.
-- **The settings:** `/settings` in one to three columns; from 1280 px the same list stands beside each setting, and below that the header leads back to it.
+- **The settings:** `/settings` in one to three columns; from 1536 px (1280 until lane 809) the same list stands beside each setting, and below that the header leads back to it.
 - **The filter row** (`list-filters.tsx`) is shown on `/design?view=parts`; no list uses it yet.
 - **Unsaved work:** the company list, a choice in the search box and Sign out ask first (`components/shell/leave-page.ts` over fu-settings-safety's `askBeforeLeaving()`). The phone's sheet closes for the question. If the server does not answer, the page and its changes stay and are asked about again. Voice leaves its own page by a full load, which the guard's question to the browser covers.
 
@@ -433,6 +433,7 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | The phone bar's names are 12 px, at most 3.75 % of the screen's width | with doubled text they stay whole at 320 px |
 | The bar's current place has a line at its top | the colour alone would say it |
 | A count stands at the icon's corner in the top bar | the brief's F20: beside the icon's edge, not over it |
+| The settings list stands beside a page from 1536 px, and not on a laptop of 1280 | the lead's answer to M3: three tables did not fit beside it |
 | The page keeps its own title beside the settings list | the lead's answer 6, until vs-settings |
 | Hubs and bins, and Who takes leads, are not in the settings | no such screens yet; each line comes with its slice (the lead's answer 2). Teams' line comes with fu-teams |
 | At 320 px with doubled text the company shows as its icon | its name is in the button's words and in the list |
