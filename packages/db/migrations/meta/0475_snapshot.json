@@ -1,6 +1,6 @@
 {
-  "id": "21f18c25-52c7-473f-a9f2-ccbb85586871",
-  "prevId": "a3dda291-defd-40a9-bc70-308046b9f9b4",
+  "id": "1fc37fdf-1b9a-4d75-be70-4e1de153abc0",
+  "prevId": "23a00478-8ab2-4026-ab19-f5febdd57b5a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -25785,6 +25785,207 @@
         "privacy_incidents_steps_check": {
           "name": "privacy_incidents_steps_check",
           "value": "jsonb_typeof(\"privacy_incidents\".\"steps_json\") = 'array' and jsonb_array_length(\"privacy_incidents\".\"steps_json\") <= 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.privacy_request_items": {
+      "name": "privacy_request_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "choice": {
+          "name": "choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "said": {
+          "name": "said",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "done_at": {
+          "name": "done_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "privacy_request_items_order_idx": {
+          "name": "privacy_request_items_order_idx",
+          "columns": [
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"privacy_request_items\".\"order_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "privacy_request_items_entity_id_entities_id_fk": {
+          "name": "privacy_request_items_entity_id_entities_id_fk",
+          "tableFrom": "privacy_request_items",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "privacy_request_items_order_id_sales_orders_id_fk": {
+          "name": "privacy_request_items_order_id_sales_orders_id_fk",
+          "tableFrom": "privacy_request_items",
+          "tableTo": "sales_orders",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "privacy_request_items_created_by_principals_id_fk": {
+          "name": "privacy_request_items_created_by_principals_id_fk",
+          "tableFrom": "privacy_request_items",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "privacy_request_items_updated_by_principals_id_fk": {
+          "name": "privacy_request_items_updated_by_principals_id_fk",
+          "tableFrom": "privacy_request_items",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "privacy_request_items_request_fk": {
+          "name": "privacy_request_items_request_fk",
+          "tableFrom": "privacy_request_items",
+          "tableTo": "privacy_requests",
+          "columnsFrom": [
+            "request_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "privacy_request_items_record_unique": {
+          "name": "privacy_request_items_record_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "request_id",
+            "kind",
+            "record_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "privacy_request_items_kind_check": {
+          "name": "privacy_request_items_kind_check",
+          "value": "\"privacy_request_items\".\"kind\" in ('customer', 'lead', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')"
+        },
+        "privacy_request_items_choice_check": {
+          "name": "privacy_request_items_choice_check",
+          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
+        },
+        "privacy_request_items_why_check": {
+          "name": "privacy_request_items_why_check",
+          "value": "(\"privacy_request_items\".\"choice\" is not null or \"privacy_request_items\".\"order_id\" is not null)\n          and (\"privacy_request_items\".\"done_at\" is null or \"privacy_request_items\".\"order_id\" is not null)"
         }
       },
       "isRLSEnabled": false

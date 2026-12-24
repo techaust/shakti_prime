@@ -10,7 +10,7 @@ vi.mock('../../actions/privacy', () => ({}));
 function points(joined: PrivacyJoinedCustomers | null): string[] {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <ErasePoints joined={joined} />
+      <ErasePoints joined={joined} page={{ own: [], people: 1, orders: [] }} />
     </NextIntlClientProvider>,
   );
   return [...html.matchAll(/<li>(.*?)<\/li>/g)].map((m) => (m[1] ?? '').replaceAll('&#x27;', "'"));

@@ -58,6 +58,7 @@ function Row({
   choice,
   entityId,
   companies,
+  others,
   first,
   failure,
   onChoose,
@@ -66,6 +67,7 @@ function Row({
   choice: PrivacyItemChoice | null;
   entityId: number;
   companies: Readonly<Record<number, string>>;
+  others: boolean;
   /** Counts the times the erasure was asked for with this the first record without a choice. */
   first: number;
   /** Why the last choice about it was not saved. */
@@ -120,6 +122,10 @@ function Row({
         {item.order === null ? null : (
           <p className="text-sm">{t('waitsFor', { order: item.order.no })}</p>
         )}
+        {/* Of their own accord the others never see it before the erasure: their copy leaves it out. */}
+        {item.namesAsker && others && item.kind !== 'customer' ? (
+          <p className="text-sm">{t('keepNamed')}</p>
+        ) : null}
         <FailureMessage failure={paper.failure} />
       </div>
       {mayChoose(item) ? (
@@ -165,12 +171,18 @@ export function ErasureChoices({
   entityId,
   items,
   companies,
+  others,
+  left: again,
   onErase,
 }: {
   requestId: string;
   entityId: number;
   items: readonly PrivacyItemDto[];
   companies: Readonly<Record<number, string>>;
+  /** Somebody else is on the customer, whose own copy a record that is kept may enter. */
+  others: boolean;
+  /** Of what was written while an order was waited for, after the rest was erased. */
+  left: boolean;
   onErase: (
     chosen: Chosen,
     choices: PrivacySeen['choices'],
@@ -282,7 +294,7 @@ export function ErasureChoices({
       {items.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           <h3 className="font-medium">{t('choices.title')}</h3>
-          <p className="text-sm">{t('choices.intro')}</p>
+          <p className="text-sm">{t(again ? 'choices.introLeft' : 'choices.intro')}</p>
           <p className="text-sm">{t('choices.keepSays')}</p>
           {groups.map((g) => {
             const upTo = shown[g.kind] ?? SHOWN_ROWS;
@@ -305,6 +317,7 @@ export function ErasureChoices({
                       choice={choiceOf(item)}
                       entityId={entityId}
                       companies={companies}
+                      others={others}
                       first={privacyItemKey(item) === unready.key ? unready.times : 0}
                       failure={privacyItemKey(item) === failed ? failure : undefined}
                       onChoose={(choice) => {
@@ -357,13 +370,13 @@ export function ErasureChoices({
       )}
       <Button
         ref={button}
-        variant="danger"
+        variant={again && items.length === 0 ? 'secondary' : 'danger'}
         className="self-start"
         // The last question names what was chosen, so it waits until each choice is saved.
         pending={left === 0 && pending}
         onClick={erase}
       >
-        {t('erasure.eraseRecords')}
+        {t(again ? 'erasure.eraseLeft' : 'erasure.eraseRecords')}
       </Button>
     </>
   );

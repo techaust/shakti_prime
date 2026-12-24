@@ -324,7 +324,7 @@ async function copyOf(subject: {
   const records = await asPrincipal(workers, ({ tx }) =>
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
-  // The parts alone: whether others asked is said beside them.
+  // The parts alone: whether something was left out, or others asked, is said in its note.
   return Object.fromEntries(
     Object.entries(records ?? {}).flatMap(([part, rows]) =>
       Array.isArray(rows) ? [[part, rows]] : [],

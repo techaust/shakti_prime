@@ -319,6 +319,8 @@ export const PrivacyExportRecordsSchema = z.partialRecord(
   z.array(z.record(z.string(), z.unknown())),
 );
 export type PrivacyExportRecords = z.infer<typeof PrivacyExportRecordsSchema> & {
+  /** Something that may be the person's was left out, since it may be another's: the note says so. */
+  leftOut?: boolean;
   /** Enquiries somebody else made, or somebody nobody can name, are not in it. */
   askedByOthers?: boolean;
 };
@@ -333,7 +335,7 @@ export interface PrivacyExportCopy {
   no: string;
   /** The note's file name, and its text, given the rows of each part written. */
   noteName: string;
-  note(counts: PrivacyExportCounts, askedByOthers: boolean): string;
+  note(counts: PrivacyExportCounts, not: { leftOut: boolean; askedByOthers: boolean }): string;
 }
 
 const STAR = '*';
@@ -462,7 +464,13 @@ export function buildPrivacyExport(
   }
   const note = {
     name: copy.noteName,
-    data: Buffer.from(copy.note(counts, records.askedByOthers === true), 'utf8'),
+    data: Buffer.from(
+      copy.note(counts, {
+        leftOut: records.leftOut === true,
+        askedByOthers: records.askedByOthers === true,
+      }),
+      'utf8',
+    ),
   };
   return { bytes: zipArchive([note, ...files, ...attachments]), counts, rows };
 }

@@ -9,7 +9,7 @@ import { EntityIdSchema, IdSchema } from '../ids';
 
 /** What such a record is; equal to `privacy_request_items_kind_check`. */
 export const PRIVACY_ITEM_KINDS = [
-  /** The customer's own name and GSTIN, when the name is the asker's. */
+  /** The customer's own name and GSTIN: when the name has the asker's in it, or it has a GSTIN. */
   'customer',
   'lead',
   'site',
@@ -128,7 +128,7 @@ export const PrivacyItemDto = z
     uploadedBy: z.string().nullable(),
     /** Its own words: a note, a task's title, an address, a file's name, the last message. */
     text: z.string().nullable(),
-    /** What kind of paper, call or enquiry it is, as a code the screen has a word for. */
+    /** What kind of paper, call or enquiry it is, or that a customer has a GSTIN, as a code. */
     detail: z.string().nullable(),
     /** The customer it is on, or is joined into, to open it there. */
     customer: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),

@@ -245,7 +245,7 @@ export const privacyContacts = pgTable(
  * (docs/runs/phase7/fu-erase-own.md): on a customer several people share, what nothing shows to be
  * the asker's or another's, with the choice to erase or keep it (`PRIVACY_ITEM_KINDS`); and what
  * an order under way still stands on, erased or kept when that order closes. Ids only. Written by
- * `app.choose_privacy_items()`, `app.erase_privacy_subject()` and `app.erase_privacy_left()` alone.
+ * `app.choose_privacy_items()` and `app.erase_privacy_subject()` alone.
  */
 export const privacyRequestItems = pgTable(
   'privacy_request_items',
@@ -259,6 +259,11 @@ export const privacyRequestItems = pgTable(
     /** The record of that kind; no key, since what is erased may be gone. */
     recordId: uuid('record_id').notNull(),
     choice: text('choice'),
+    /**
+     * What the record said when the choice was made, as one word (`app.privacy_item_said()`): one
+     * that says something else since is asked about again. Gone once the erasure is done.
+     */
+    said: text('said'),
     /** The order under way the record waits for, in whichever company; done when it is settled. */
     orderId: uuid('order_id').references(() => salesOrders.id),
     doneAt: timestamp('done_at', { withTimezone: true }),

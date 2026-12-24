@@ -555,7 +555,7 @@ const CLOSED: Readonly<Record<string, string>> = {
     'J10: a gate’s records, for the pack’s printer and its preview, which check their callers',
   'app.erase_privacy_people(smallint,uuid,uuid,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
-  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
+  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.goes_on_visits(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
@@ -696,15 +696,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /a request takes the list as its one value/ },
     },
   },
-  'app.erase_privacy_left(smallint,uuid)': {
-    of: 'DP1, what an erasure left waiting for an order',
-    control: {
-      by: 'owner:executive',
-      refused: { code: 'P0002', message: /privacy request .* not found/ },
-    },
-  },
   'app.erase_privacy_subject(smallint,uuid)': {
-    of: 'DP1',
+    of: 'DP1, and what an erasure left waiting for an order',
     control: {
       by: 'owner:executive',
       refused: { code: 'P0002', message: /privacy request .* not found/ },

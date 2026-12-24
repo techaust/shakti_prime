@@ -34,6 +34,7 @@ export function PrivacyCaseScreen({
   request,
   facts,
   before,
+  waits,
   told,
   companies,
   canWrite,
@@ -43,6 +44,8 @@ export function PrivacyCaseScreen({
   facts: ReactNode;
   /** What an erasure in hand shows first; undefined for any other case, or when it could not be read. */
   before: PrivacyItemsDto | undefined;
+  /** What waits for an order and what was written since, drawn on the server. */
+  waits: ReactNode;
   /** What the case tells of its erasure, or of what its copy leaves out, drawn on the server. */
   told: ReactNode;
   /** The viewer's companies by name. */
@@ -248,6 +251,7 @@ export function PrivacyCaseScreen({
         <ErasureSection
           request={request}
           before={before}
+          waits={waits}
           told={told}
           companies={companies}
           canWrite={canWrite}

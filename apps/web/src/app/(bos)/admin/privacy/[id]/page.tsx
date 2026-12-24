@@ -8,7 +8,11 @@ import {
   listPrivacyLeftOut,
 } from '../../../../../actions/privacy';
 import { CaseFacts } from '../../../../../components/privacy/case-facts';
-import { ErasureAfter, ErasureBefore } from '../../../../../components/privacy/erasure-told';
+import {
+  ErasureAfter,
+  ErasureBefore,
+  ErasureWaits,
+} from '../../../../../components/privacy/erasure-told';
 import { CopyLeftOut } from '../../../../../components/privacy/left-out';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -57,8 +61,12 @@ export default async function PrivacyCasePage({
   }
   const { data } = request;
   const canWrite = hasGrant(principal.permissions, 'privacy.write', 'entity');
+  // Before the erasure, and again while something waits for an order: then of what came since.
   const chooses =
-    canWrite && data.kind === 'erasure' && data.state === 'in_progress' && data.erasedAt === null;
+    canWrite &&
+    data.kind === 'erasure' &&
+    data.state === 'in_progress' &&
+    (data.erasedAt === null || (data.erasure?.waiting.length ?? 0) > 0);
   const read = chooses
     ? await listPrivacyItems({ entityId, requestId: id, theirs: query.theirs === 'all' })
     : undefined;
@@ -74,10 +82,9 @@ export default async function PrivacyCasePage({
       request={data}
       facts={<CaseFacts request={data} />}
       before={before}
+      waits={<ErasureWaits request={data} before={before} companies={companies} />}
       told={
-        before !== undefined ? (
-          <ErasureBefore request={data} before={before} companies={companies} />
-        ) : copied !== undefined ? (
+        copied !== undefined ? (
           copied.ok ? (
             <CopyLeftOut request={data} items={copied.data.items} companies={companies} />
           ) : (
@@ -85,6 +92,8 @@ export default async function PrivacyCasePage({
           )
         ) : data.erasure !== null ? (
           <ErasureAfter request={data} />
+        ) : before !== undefined ? (
+          <ErasureBefore request={data} before={before} companies={companies} />
         ) : null
       }
       companies={companies}

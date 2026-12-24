@@ -1,6 +1,6 @@
 import { newId, type PermissionGrant, type PrivacyRequestDto } from '@shakti/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ErasureBefore } from '../../../../components/privacy/erasure-told';
+import { ErasureAfter, ErasureBefore } from '../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../components/privacy/privacy-case-screen';
 
 // What a case's page hands to its screen when the records of an erasure can, and cannot, be read.
@@ -80,6 +80,19 @@ describe('a case of an erasure', () => {
       [{ entityId: 1, requestId: id, theirs: false }],
       [{ entityId: 1, requestId: id, theirs: true }],
     ]);
+  });
+
+  it.each([
+    [1, 1],
+    [0, 0],
+  ])('reads the records again after the erasure while %i of it waits', async (waits, times) => {
+    const erasure = { erased: {}, kept: [], waiting: Array.from({ length: waits }, () => ({})) };
+    const data = { ...request, erasedAt: '2026-11-26T05:00:00.000Z', erasure };
+    reads.getPrivacyRequest.mockResolvedValue({ ok: true, data });
+    const props = await page();
+    expect(reads.listPrivacyItems).toHaveBeenCalledTimes(times);
+    expect(props.before).toBe(waits === 0 ? undefined : read);
+    expect(props.told).toMatchObject({ type: ErasureAfter });
   });
 
   it('reads no record for who may only read the case', async () => {

@@ -341,6 +341,11 @@ export const PRIVACY_ERASED_RECORDS = [
   // The person's name and GSTIN on a customer that stays for its other people.
   'customer_names',
   'leads',
+  // fu-erase-own: what an erasure asks about by kind is counted by kind.
+  'tasks',
+  'chats',
+  'calls',
+  'enquiry_notes',
   'qualifications',
   'sizings',
   // DP1b: the papers of a customer erased whole, the papers sent that were never filed, the
@@ -355,8 +360,9 @@ export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;
 
 /**
  * `privacy.request.erase`: the person's records erased, once the Executive confirmed on screen
- * that it cannot be undone (`confirm`), with what the question showed (`seen`). Null for someone
- * on the staff, and for what is left of an erasure done before: neither question shows any.
+ * that it cannot be undone (`confirm`), with what the question showed (`seen`): null only for
+ * someone on the staff, whose records are all kept. Asked again once an order closed that some of
+ * it waited for, it erases what waited and what was written about the person since.
  */
 export const ErasePrivacyRequestInput = z
   .object({

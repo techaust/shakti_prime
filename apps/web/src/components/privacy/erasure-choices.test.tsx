@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { CaseFacts } from './case-facts';
 import { ErasureSection } from './erasure-section';
-import { ErasureAfter, ErasureBefore } from './erasure-told';
+import { ErasureAfter, ErasureBefore, ErasureWaits } from './erasure-told';
 import { ErasePoints } from './privacy-dialogs';
 import { useAnswerDraft } from './use-answer-draft';
 
@@ -124,6 +124,7 @@ const section = (
     <ErasureSection
       request={request}
       before={before}
+      waits={<ErasureWaits request={request} before={before} companies={COMPANIES} />}
       told={
         request.erasure === null && before !== undefined ? (
           <ErasureBefore request={request} before={before} companies={COMPANIES} />
@@ -198,6 +199,24 @@ describe('the records an erasure asks about', () => {
     expect(text).toContain('45 of 45 records still need a choice.');
     const long = section([item({ text: 'word '.repeat(100) })]);
     expect(long.text).toContain(en.privacy.choices.readAll);
+  });
+
+  it('say, of a record that names the person, whose copy it enters when it is kept', () => {
+    const named = [item({ text: 'Has two fields', namesAsker: true })];
+    const shared = section(named, {}, true, { others: ['Ravi'] });
+    expect(shared.text).toContain(en.privacy.choices.keepNamed);
+    // Nobody else is on the customer, the record names nobody, or it is the customer itself.
+    expect(section(named).text).not.toContain(en.privacy.choices.keepNamed);
+    const others = section([item({}), item({ kind: 'customer', namesAsker: true })], {}, true, {
+      others: ['Ravi'],
+    });
+    expect(others.text).not.toContain(en.privacy.choices.keepNamed);
+  });
+
+  it('say that a customer has a GSTIN, which is asked about even when no one is named', () => {
+    const { text } = section([item({ kind: 'customer', text: 'Rao farm', detail: 'gstin' })]);
+    expect(text).toContain("Customer's name and GSTIN");
+    expect(text).toContain(en.privacy.choices.hasGstin);
   });
 
   it('are none on a customer of the person’s own, and nothing is erased when they could not be read', () => {
@@ -335,6 +354,49 @@ describe('once erased', () => {
     expect(text).toContain(en.privacy.erasure.eraseLeft);
   });
 
+  const waiting = [{ record: 'documents' as const, count: 1, orderId: ORDER, orderNo: 'SE/12' }];
+
+  it('asks about what was written while the order was open, before the rest is erased', () => {
+    const { html, text } = section(
+      [item({ text: 'Rang about the pump', namesAsker: true })],
+      { ...done, erasure: { ...ERASURE, waiting } },
+      true,
+      { others: ['Ravi'], own: [{ kind: 'note', count: 2 }] },
+    );
+    expect(text).toContain(en.privacy.choices.introLeft);
+    expect(text).not.toContain(en.privacy.choices.intro);
+    expect(text).toContain('Rang about the pump');
+    expect(html.match(/type="radio"/g)).toHaveLength(2);
+    expect(text).toContain('Written since then, and theirs as well: 2 notes.');
+    expect(text).toContain('Other people on the same customer: Ravi.');
+    // What went the first time is still told, and the button that erased it does not come back.
+    expect(text).toContain(en.privacy.erasure.erasedTitle);
+    expect(text).toContain(en.privacy.erasure.eraseLeft);
+    expect(html).not.toContain(`>${en.privacy.erasure.eraseRecords}<`);
+  });
+
+  it('erases nothing of what is left when the page could not read it', () => {
+    const { html, text } = section(undefined, { ...done, erasure: { ...ERASURE, waiting } });
+    expect(text).toContain(en.privacy.erasure.choicesFailed);
+    expect(text).toContain('SE/12');
+    expect(html).not.toContain('<button');
+  });
+
+  it('names what else went the first time, each in words', () => {
+    const { text } = section([], {
+      ...done,
+      erasure: { ...ERASURE, erased: { tasks: 1, chats: 2, calls: 1, enquiry_notes: 3 } },
+    });
+    for (const words of [
+      "1 task's words",
+      "2 WhatsApp chats' numbers",
+      "1 call's recording and notes",
+      '3 notes on enquiries passed to a colleague',
+    ]) {
+      expect(text).toContain(words);
+    }
+  });
+
   it('says nothing of an order when none is waited for', () => {
     const { text } = section([], { ...done, erasure: ERASURE });
     expect(text).not.toContain(en.privacy.erasure.waitTitle);
@@ -347,6 +409,7 @@ describe('the last question before an erasure', () => {
     const { text } = drawn(
       <ErasePoints
         joined={null}
+        page={page([])}
         chosen={{
           erase: [
             { kind: 'note', count: 2 },
@@ -378,8 +441,22 @@ describe('the last question before an erasure', () => {
     expect(text).toContain(en.privacy.dialogs.eraseWriteFirst);
   });
 
+  it('tells, once an order has closed, only of what was written since', () => {
+    const { text } = drawn(
+      <ErasePoints
+        joined={{ erased: 1, reached: 1 }}
+        page={page([], { own: [{ kind: 'note', count: 1 }] })}
+        chosen={{ erase: [{ kind: 'task', count: 1 }], keep: [{ kind: 'chat', count: 2 }] }}
+        left
+      />,
+    );
+    expect(text).toBe(
+      "Written since then, and theirs, so erased too: 1 note. You chose to erase: 1 task. You chose to keep: 2 WhatsApp chats. The answer to this person says so. This can't be undone.",
+    );
+  });
+
   it('says of someone on the staff only that nothing is erased', () => {
-    const { text } = drawn(<ErasePoints joined={null} staff />);
+    const { text } = drawn(<ErasePoints joined={null} page={page([])} staff />);
     expect(text).toBe(en.privacy.dialogs.eraseStaff);
   });
 });

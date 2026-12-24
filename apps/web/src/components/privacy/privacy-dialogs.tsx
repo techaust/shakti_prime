@@ -415,23 +415,35 @@ export function RefuseDialog(props: DialogProps & { entityId: number; requestId:
 export function ErasePoints({
   joined,
   chosen,
-  page = null,
+  page,
   staff = false,
+  left = false,
 }: {
   joined: PrivacyJoinedCustomers | null;
   chosen?: Chosen | undefined;
   /** What the case told: what goes unasked, how often they were typed in, their open orders. */
-  page?: Pick<PrivacyItemsDto, 'own' | 'people' | 'orders'> | null;
+  page: Pick<PrivacyItemsDto, 'own' | 'people' | 'orders'>;
   /** Someone on the staff, whose records are all kept. */
   staff?: boolean;
+  /** What waited for an order and came since: the person is erased already. */
+  left?: boolean;
 }) {
   const t = useTranslations('privacy.dialogs');
   const items = useTranslations('privacy.items');
   const format = useFormatter();
   const list = (counts: Chosen['erase']) =>
     format.list(counts.map((c) => items(c.kind, { count: c.count })));
-  const { own = [], people = 0, orders = [] } = page ?? {};
+  const { own, people, orders } = page;
   if (staff) return <p className="text-sm">{t('eraseStaff')}</p>;
+  if (left) {
+    return (
+      <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+        {own.length === 0 ? null : <li>{t('eraseOwnSince', { list: list(own) })}</li>}
+        <Choices chosen={chosen} list={list} />
+        <li>{t('eraseFinal')}</li>
+      </ul>
+    );
+  }
   return (
     <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
       <li>{t('eraseRemoves')}</li>
@@ -441,12 +453,7 @@ export function ErasePoints({
         <li>{t('eraseJoined', { count: joined.erased })}</li>
       ) : null}
       {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
-      {chosen !== undefined && chosen.erase.length > 0 ? (
-        <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>
-      ) : null}
-      {chosen !== undefined && chosen.keep.length > 0 ? (
-        <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
-      ) : null}
+      <Choices chosen={chosen} list={list} />
       {orders.length === 0 ? null : (
         <li>
           {t('eraseOrders', { count: orders.length, orders: format.list(orders.map((o) => o.no)) })}
@@ -456,6 +463,26 @@ export function ErasePoints({
       <li>{t('eraseWriteFirst')}</li>
       <li>{t('eraseFinal')}</li>
     </ul>
+  );
+}
+
+/** What was chosen to go and to stay, by kind. */
+function Choices({
+  chosen,
+  list,
+}: {
+  chosen: Chosen | undefined;
+  list: (counts: Chosen['erase']) => string;
+}) {
+  const t = useTranslations('privacy.dialogs');
+  if (chosen === undefined) return null;
+  return (
+    <>
+      {chosen.erase.length === 0 ? null : <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>}
+      {chosen.keep.length === 0 ? null : (
+        <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
+      )}
+    </>
   );
 }
 
@@ -529,16 +556,13 @@ export function EraseDialog({
                 : t('eraseIntroKnown', { person, known })}
           </DialogDescription>
         </DialogHeader>
-        {left ? (
-          <p className="text-sm">{t('eraseFinal')}</p>
-        ) : (
-          <ErasePoints
-            joined={request.joinedCustomers}
-            chosen={chosen}
-            page={page}
-            staff={request.subject.kind === 'employee'}
-          />
-        )}
+        <ErasePoints
+          joined={request.joinedCustomers}
+          chosen={chosen}
+          page={page}
+          staff={request.subject.kind === 'employee'}
+          left={left}
+        />
         <Field
           id="erase-understood"
           label={t('eraseConfirmLabel')}
