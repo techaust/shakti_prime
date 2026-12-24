@@ -316,7 +316,7 @@ Before the last merges (`ba9d2569c` and the commits just before it), on a databa
 - [phase4](../../03-roadmap-appendix/phase4.md) §7.1's outline still says "the project page's Subsidy tab".
 
 ### 24-12-2026, seat 7 (lane 824): desktop light beside the drawing
-On `4ffc9a4b4` and a new database the seven specs ran together for the first time: **45 passed, 2 skipped** (the two that are the phone's own). Then every picture was opened beside the drawing. The committed pictures are **not made**: they must come from the Linux image, and `e2e:snap` starts it with `docker`, which this lane may not run. What was looked at came from this machine's own browser and is not committed.
+On `4ffc9a4b4` and a new database the seven specs ran together for the first time: **45 passed, 2 skipped** (the two that are the phone's own). Then every picture was opened beside the drawing. That look was with this machine's own browser. The committed pictures were then made in the Linux image with `e2e:snap`, on the coordinator's word, on `01f703562` and a new database: the seven specs passed whole, **45 passed, 2 skipped**, `visits` with them. They show what the local ones did, and nothing on a screen had to change. Three of them held a day that moves with the run (the free times in `schedule-book-clash`, the hand-in day in `project-answer` and `project-answer-returned`): the two specs mask it now. `schedule` and `subsidy` ran again, 28 passed, 1 skipped, and only those three pictures changed.
 
 #### Mended from the pictures
 | Screen | It differed | Now |
@@ -325,7 +325,7 @@ On `4ffc9a4b4` and a new database the seven specs ran together for the first tim
 | Record time away | it offered *Leave*, while its own sentence says leave comes by itself once HR approves it | *Training* and *Other* |
 | One visit | "Who chose it: The customer chose this time on WhatsApp." | "Chosen by: The customer, on WhatsApp", as drawn |
 
-The journeys' pictures showed too little: the day's was an empty board. There are now pictures of the day with its clash (`schedule-day-clash`, in place of `schedule-day`), the week, the free times, a line of time away and what waits for others. After these changes `schedule` and `document-collection` pass whole, 29 with 2 skipped. **`visits` has not passed since:** its first part does, with the new picture, and its second failed on records already used; it needs a new database.
+The journeys' pictures showed too little: the day's was an empty board. There are now pictures of the day with its clash (`schedule-day-clash`, in place of `schedule-day`), the week, the free times, a line of time away and what waits for others. After these changes `schedule` and `document-collection` pass whole, 29 with 2 skipped. `visits` passed whole in the Linux image, above.
 
 #### Scores against the 10/10 checklist, desktop light alone
 Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthouse was not run. Point 6: axe is clean in the journeys, the keyboard's way and the phone's pass. Point 8 waits for dark and phone. Point 10 is by the audit's questions, since the design skill is not in this session, and by the builder's own eyes, so the reviewer's count for more.
@@ -344,8 +344,8 @@ Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthou
 **The two at 8 do not pass point 10, and neither can be mended here:** the kit and the shell are not this slice's.
 
 #### Missing in the kit and the shell
-- `RadioField` (kit): a look with cards, the chosen one marked.
-- `ListFilters` (shell): the search is 240 px and a choice at most 208 px; the drawing has 300 and 248.
+- **Book and move a visit, 8, needs of the kit:** `RadioField` with a look of cards, each choice in a border and the chosen one marked, as `schedule-book` draws the free times; *Check a paper* would use it too.
+- **Papers and approvals, 8, needs of the shell:** `ListFilters` with a wider look, the search about 300 px and a choice about 248 px where now it is 240 and at most 208, so that neither text is cut.
 - The shared snapshot styles fix a table's columns when one of its cells is masked, so the queue's picture shows its row buttons cut. On the page they are whole.
 
 #### Every difference from the drawing, with its reason
@@ -361,7 +361,8 @@ Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthou
 - *See the whole day* and "This visit" on one visit's page are added.
 
 #### Seen in others' pictures and left
-- `subsidy-tab.png` and `subsidy-return-dialog.png`, in all three projects, are made by no journey any more (seat 15).
+- `subsidy-tab.png` and `subsidy-return-dialog.png` are removed in all three projects: vs-projects dropped their snaps on purpose (`3142cccda`), when the *Subsidy* tab and the return's dialog became *Steps* and the page *Record the answer*; `subsidy-steps`, `subsidy-sent-back` and `project-answer-returned` stand in their place.
+- `field-notice-visit` and `orchestrator-late-notice` differ from their old pictures only in the width of the masked time. vs-shell has mended that in `snap.ts` (`9daacbcf0`) with new pictures of both, so the old ones are kept here and its own come with the last merge.
 - The project's *Papers* says twice, one under the other, that papers wait to be checked (seat 15).
 - The assistant's card that asks for papers has two lines named *Step* (the assistants' area).
 
