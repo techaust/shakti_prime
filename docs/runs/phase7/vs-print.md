@@ -359,3 +359,16 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 1. The first stands: a paper that was sent is never printed again with other figures. 2. Read: it stays as it is. 3 and 4. Yes, the day: "Cancelled on 24-12-2026", on the challan and on the purchase order, from what the record already holds; it goes with the fixes of the review. No reason on either, since the driver and the vendor read them. 5. Wanted: the bank account and the UPI ID stand on every proforma, under words that ask for nothing when nothing is due.
 
 ## Review
+
+### Part A, the papers: in progress (24-12-2026)
+
+Printed by the built app on this VM, each through its own button as the role that has it, and every page looked at as a picture. Not finished: the checks that the tests fail without the change, two database test files, and the print journeys.
+
+| # | Severity | Where | What is wrong, and when | Fix | Certainty |
+|---|---|---|---|---|---|
+| 1 | medium | `apps/web/src/print/paper.ts:102` (`footWords`) and `:403` (`cancelledBox`); the purchase order, challan and proforma templates | A cancelled paper of more than one page says so on its first page only. A 60-line order cancelled in the app printed 4 pages: page 4, with the total and the place to sign, has no word of it. The same on a 40-line proforma (page 3) and a 7-line challan (page 2). Before this slice the order's "Cancelled" was fixed, so it stood on every page. A vendor who holds the last sheet has a valid-looking order. | "Cancelled" in the foot of every page, which already names the paper so that a loose sheet is known; a test that reads each page of a long cancelled paper | confirmed |
+| 2 | low | `packages/domain/src/finance/proforma-ask.ts`, `apps/web/src/print/proforma-template.ts:120` | A payment that waits for the customer's loan prints "Nothing to pay now", "Next, payment 1 of 2: ₹175", "On confirmation", though the order is confirmed: the paper contradicts itself and does not name the loan. | Read `loan_gate` in `app.proforma_for_print()` and say that the payment waits for the loan | confirmed |
+| 3 | low | `apps/web/src/print/proforma-template.ts` (the payments' table) | When a payment was waived, the payments listed come to ₹26,307 under a total of ₹52,615, with no word about the rest. | One line that says the rest is not asked for, or the lead's word that it stays | confirmed |
+| 4 | low | `apps/web/src/print/purchase-order-template.ts:151` | On a cancelled order the row of three answers squeezes its sides: "Place of / supply", "Rajasthan / (08)", and "GSTIN:" parted from its number, while the middle has room to spare. | Give the outer two a least width | confirmed |
+
+Nothing critical or high so far.
