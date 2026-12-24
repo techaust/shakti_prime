@@ -441,6 +441,70 @@ GitHub's run showed nothing else but pictures. Then `report: vs-home fixes` with
 
 `homeVisits()` counts visits confirmed and done, while the schedule it opens also shows the times kept and not confirmed, so the General Manager's and the Executive's line says fewer than the page. It counts what the schedule shows (`homeSchedule()` on `feat/vs-home-work` is the read). And Home's two lines of purchase orders open Buying's list (`/procurement/orders?view=attention&only=late`, `&only=approve`) once `feat/vs-buying` is on `main`.
 
+### 24-12-2026, the fix round (seat of lane 922, in the cloud)
+
+All nineteen findings of the review and the lead's point about the visits are in. Each mend was undone for a moment to see its test fail, but for those the last column names.
+
+| # | What was done | Test |
+|---|---|---|
+| H1 | Every period with a target shows, the role's own first; "No target" only when no period has one | `home.test.ts`; `home.spec.ts` (the caller has a target of the day and of the month) |
+| H2 | The page and the lists ask only the companies whose section names the kind (`homeList()`, `companiesOf()`) | `tests/home-day.test.ts` walks every link of the page for people of two roles in two companies; `home-waiting.test.ts` |
+| H3 | At most six callers, the most late first, then whose call comes next. A caller's late calls are one mark, with at most two calls to come beside it, the second only where it fits. "and n more" opens the queue. On a phone *Needs you* stands before the day | `home-day.test.ts`, the domain's `home-day.test.ts`, `home.spec.ts` (the order on each screen) |
+| M1 | A price list of the whole group is counted and listed once (`shared` in the answer) | `home-waiting.test.ts`, the domain's |
+| M2 | A new read, `homeTeamCallsLate`: late callbacks at any stage and late first calls, by person, so the converters' are told too. A caller's line opens the queue only where the queue shows as many, else a list of its own | the domain's `home-day.test.ts`, `home.spec.ts` |
+| M3 | "Open all leads" leads to `/leads` | `home.spec.ts` |
+| M4 | Every column of Home goes by the room its container has, in rem | `home.spec.ts` with the text at twice its size, GM and quiet; not undone |
+| M5 | The morning card's checks keep only what no line above says, and each opens the right list | `home-briefing.test.ts`, `home.spec.ts` |
+| L1 | Nobody is told their own name | `home.spec.ts`; not undone |
+| L2 | The main button opens the caller with the most late calls of both kinds | `home-waiting.test.ts` |
+| L3 | Late first, then oldest first | `home-waiting.test.ts`, `home.spec.ts` |
+| L4 | "More than n next steps" where Converting did not read every lead | `home-day.test.ts` |
+| L5 | "Cannot leave" on the day line and in the list | `home.spec.ts`; not undone |
+| L6 | Links of the parts are 44 px high on a phone | `home.spec.ts` (GM); not undone |
+| L7 | The number beside a title counts things, not lines | `home-waiting.test.ts`, `home.spec.ts` |
+| L8 | A list that is not the person's says so, with a way to Home and no "Try again" | `home.spec.ts`; not undone |
+| L9 | The button of a quiet Home wraps | `home.spec.ts`; not undone |
+| L10 | No chart of two flat lines, no "0 of 0", "nothing waits" once | `home-day.test.ts` for "0 of 0"; the chart and the sentence were looked at only |
+| L11 | [phase1](../../03-roadmap-appendix/phase1.md) tells today's Home | |
+| The lead's point | `homeVisits()` counts what `scheduleBoard()` shows of the day: every visit not cancelled that touches it. A time not confirmed says "Not confirmed yet" on the line | the domain's `home-day.test.ts`, held against the schedule's own read |
+
+**H3, measured** (top of *Needs you* in px, screen 1360 × 900 and 390 × 844; page in kB)
+
+| Day | Computer, before | now | Phone, before | now | Page, before | now |
+|---|---|---|---|---|---|---|
+| The journeys' day | 495 | 371 | | 143 | 201 | 193 |
+| One company, 8 callers more | 1,871 | 603 | 7,561 | 143 | | 288 |
+| Four companies, 8 each | 6,281 | 603 | 24,121 | 143 | 1,600 | 531 |
+
+"Before" is the reviewer's figure, but the first row, which is this round's first mend. The highest line it can draw (six callers, two of them on two rows) would put it at about 680 px, reckoned and not measured.
+
+**M4, measured** with the browser's own text at twice its size: at 1,280 px every part of the GM's, the Executive's and the team lead's Home is 703 px wide in one column and the GM's page is 4,852 px high (28,080 before). At 400 px a quiet Home does not scroll sideways (93 px too wide before).
+
+**Differences from the drawing, and choices of mine**
+- Late callbacks of one's own are one line ("3 callbacks are late") where the drawing names the next customer; the day line above names them.
+- The lead's "at most three marks" is one mark for all late calls and two for what comes next, since marks side by side in one hour took a row each and were most of the height.
+- On a phone the reading order of a screen reader stays the computer's (the day, then *Needs you*); only what is seen changes place.
+- `/leads` takes no filter from its address, so "31 open leads" opens all leads, not exactly those. The filter is the leads screen's to add.
+- The morning's written summary is the assistant's text of 08:00 and can name what a line says too; only its checks are filtered.
+- `ProgressMeter` had no user left and is gone, as [vs-kit-more](vs-kit-more.md) leaves to Home.
+
+**Not in this round**
+- **The callers' short form on a phone:** `feat/vs-kit-rows` (`9f667ae9a`) is not reported and not on `main`, so the cards of six figures stay.
+- **The two purchase-order lines to Buying's list:** `feat/vs-buying` is not on `main`. Two addresses in `home-waiting.ts` change once it is.
+- **`main` is not taken in.** The branch stands on `main` `bbf2ef661` and `feat/vs-shell` `5935aa194`; `main` is at `f5185a817` with vs-shell in it, and a trial merge conflicts in `en.json`, `components/home/sections.tsx`, `screens/home.test.ts`, `e2e/support/users.ts`, `e2e/targets.spec.ts`, `docs/09-testing.md` and `phase1.md`.
+
+@@CHECKS@@
+
+**Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, and all the pictures of Home the report of `done` names, since the parts and links moved.
+
+**My scores** (the checklist's points 1 to 9 are met on each, but the Linux pictures)
+
+| | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 critique | 9 | 9 | 9 on the computer, 8 on a phone | 9 | 9 | 9 | 9 | 9 |
+
+What keeps each from 10: the **caller** and the **converter**, on a phone the day still stands before the first thing to do. The **team lead**, the cards of six figures a caller make a long phone page; with the kit's short form I would give 9. The **GM**, the week's figures open the reports, not their rows. The **Executive**, the same for the month's orders, and four companies make a long morning card. The **list** says "Late" for a callback, not how late. The **quiet** Home and the **failed part** are plain, with one more button than they need.
+
 ## Review
 
 ### 24-12-2026, seat 17
