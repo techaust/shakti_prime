@@ -434,3 +434,5 @@ The database on 54333 now holds the made-up people, leave and claims of these tr
 
 ### Check of the fixes, 24-12-2026, seat 19 (lane 934)
 In work: the fifteen findings tried again the way they were found, on real Postgres and in the built app. First result, on 41,185 made-up days with no approved correction or one, today and past: status, marks, times, minutes and the sheet's figures are the same as before the fixes, every one.
+
+Proven so far: 1, 2, 3, 9, 10, 11 and 14 on real Postgres, 4, 5, 6, 7, 13 and 15 in the built app. New, still to be written up: somebody at work in one company counts as absent in the other and is told so on the Overview every day; a check-in that waits on a day off is said nowhere but in the queue; a second correction asked while the first is being accepted can turn the day's times round.
