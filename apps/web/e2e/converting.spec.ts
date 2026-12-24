@@ -31,6 +31,7 @@ import {
 } from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor } from './support/users';
+import { historyOf } from './support/customers';
 
 // The Lead Converter workspace (PRD TEL-03, docs/03-roadmap-appendix/phase1.md §9). The seed gives each project
 // a converter of its own, not a handover target, with three rooftop leads at Qualified
@@ -367,9 +368,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     });
     try {
       const own = await executive.newPage();
-      await own.goto(customer ?? '/customers');
+      await own.goto(historyOf(customer));
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
-      await own.goto(otherCustomer ?? '/customers');
+      await own.goto(historyOf(otherCustomer));
       await expect(own.getByText('Outcome: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
@@ -519,7 +520,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
         [firstCustomer, 2],
         [secondCustomer, 1],
       ] as const) {
-        await own.goto(href ?? '/customers');
+        await own.goto(historyOf(href));
         await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(recordings);
       }
     } finally {

@@ -11,6 +11,7 @@ import {
   test,
 } from './support/fixtures';
 import { STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from './support/users';
+import { openCustomer } from './support/customers';
 
 // R3's warranty claims (docs/03-roadmap-appendix/phase3.md §7.5). The seed gives each project a
 // customer of company 1 with two delivered serials of a pump (one in warranty, one whose warranty
@@ -20,15 +21,6 @@ import { STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from './support/us
 // gives the replacement and takes the faulty one into quarantine, sends it to the supplier and
 // closes the claim by the credit, never seeing a cost; and rejects a claim that is not a fault.
 // The General Manager opens the closed claim and sees no cost; Accounts sees both.
-
-async function openCustomer(page: Page, name: string): Promise<void> {
-  await page.goto('/customers');
-  await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
-  await page.getByRole('searchbox', { name: 'Find a customer' }).fill(name);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await dataGrid(page, 'Customers').getByRole('link', { name }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-}
 
 async function openClaim(page: Page, claimNo: string | RegExp): Promise<void> {
   await page.goto(`/inventory/warranty?company=${String(WARRANTY_JOURNEY.entityId)}`);

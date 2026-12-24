@@ -63,8 +63,8 @@ test.describe('the menus of a grid', () => {
   test('Columns opens from the keyboard on its first item and gives the focus back', async ({
     page,
   }) => {
-    await page.goto('/customers');
-    await expect(dataGrid(page, 'Customers')).toBeVisible();
+    await page.goto('/catalogue');
+    await expect(dataGrid(page, 'Items in the catalogue')).toBeVisible();
     const columns = await hydrated(page.getByRole('button', { name: 'Columns' }));
     await expect(columns).toHaveAttribute('aria-haspopup', 'menu');
     await expect(columns).toHaveAttribute('aria-expanded', 'false');
@@ -83,7 +83,7 @@ test.describe('the menus of a grid', () => {
   test('Columns says so when its menu cannot be fetched, and opens on the next press', async ({
     page,
   }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const menu = await failsThenOpens(page, page.getByRole('button', { name: 'Columns' }));
     await expect(menu.getByRole('menuitemradio', { name: 'Comfortable' })).toBeVisible();
   });
@@ -91,7 +91,7 @@ test.describe('the menus of a grid', () => {
   test('Views says so when its menu cannot be fetched, and opens on the next press', async ({
     page,
   }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const menu = await failsThenOpens(page, page.getByRole('button', { name: 'Views' }));
     await expect(menu.getByRole('menuitem', { name: 'Save as a new view' })).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="menu"]' });
@@ -100,7 +100,7 @@ test.describe('the menus of a grid', () => {
   test('a Views dialog says so when it cannot be fetched, then opens and gives the focus back', async ({
     page,
   }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const views = await hydrated(page.getByRole('button', { name: 'Views' }));
     // Reaching the button fetches the menu, so only the dialogs' code is still to come.
     await views.focus();
@@ -138,7 +138,7 @@ test.describe('the menus of a grid', () => {
   test('a menu on its way shows on its button, and opens once for several presses', async ({
     page,
   }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const views = await hydrated(page.getByRole('button', { name: 'Views' }));
     const asked: string[] = [];
     page.on('request', (request) => {
@@ -162,7 +162,7 @@ test.describe('the menus of a grid', () => {
   });
 
   test('presses without a connection say so once', async ({ page }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const columns = await hydrated(page.getByRole('button', { name: 'Columns' }));
     await page.waitForLoadState('networkidle');
     let fail: () => void = () => undefined;
@@ -181,7 +181,7 @@ test.describe('the menus of a grid', () => {
   });
 
   test('a menu that arrives after the person went elsewhere stays shut', async ({ page }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const columns = await hydrated(page.getByRole('button', { name: 'Columns' }));
     const search = await hydrated(page.getByRole('searchbox').first());
     const arrive = await holdDownloads(page);
@@ -203,7 +203,7 @@ test.describe('the menus of a grid', () => {
   test('a Views dialog on its way shows on the button, and stays shut once the person has left', async ({
     page,
   }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const views = await hydrated(page.getByRole('button', { name: 'Views' }));
     const search = await hydrated(page.getByRole('searchbox').first());
     // Reaching the button fetches the menu, so only the dialogs' code is still to come.
@@ -228,7 +228,7 @@ test.describe('the menus of a grid', () => {
   });
 
   test('a Views dialog that arrives late opens for a person who waited', async ({ page }) => {
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const views = await hydrated(page.getByRole('button', { name: 'Views' }));
     await views.focus();
     const arrive = await holdDownloads(page);
@@ -245,7 +245,7 @@ test.describe('the menus of a grid', () => {
     isMobile,
   }) => {
     test.skip(isMobile, 'a phone has no mouse');
-    await page.goto('/customers');
+    await page.goto('/catalogue');
     const columns = await hydrated(page.getByRole('button', { name: 'Columns' }));
     const menu = page.getByRole('menu', { name: 'Columns' });
     await columns.press('Enter');

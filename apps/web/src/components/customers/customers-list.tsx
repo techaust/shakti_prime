@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { listCustomers } from '../../actions/crm';
 import { listCustomersWithWork } from '../../actions/customers';
 import { customerHref } from '../../screens/customers';
-import type { customersAddress } from '../../screens/customers-list';
+import { CUSTOMERS_PAGE, type customersAddress } from '../../screens/customers-list';
 import { formatCount } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
 import { ShortTime } from '../calling/near-time';
@@ -42,11 +42,11 @@ export function CustomersList({
   const work = useTranslations('customerWork');
   const kinds = useTranslations('leads.accountType');
   const leads = useTranslations('leadsList');
-  const pages = usePages(initial, (cursor) =>
-    view === 'with_work'
-      ? listCustomersWithWork({ ...filters, cursor })
-      : listCustomers({ ...filters, ...(view === 'dealers' ? { type: 'dealer' } : {}), cursor }),
-  );
+  const pages = usePages(initial, (cursor) => {
+    const input = { ...filters, limit: CUSTOMERS_PAGE, cursor };
+    if (view === 'with_work') return listCustomersWithWork(input);
+    return listCustomers(view === 'dealers' ? { ...input, type: 'dealer' } : input);
+  });
 
   const open = (row: CustomerRowDto) =>
     row.open === null ? (

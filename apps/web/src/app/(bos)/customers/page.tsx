@@ -20,7 +20,12 @@ import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { ACCOUNT_TYPES, CUSTOMER_SEARCH_MIN_CHARS } from '../../../screens/contract-values';
-import { CUSTOMERS_PARAMS, customersAddress, customersHref } from '../../../screens/customers-list';
+import {
+  CUSTOMERS_PAGE,
+  CUSTOMERS_PARAMS,
+  customersAddress,
+  customersHref,
+} from '../../../screens/customers-list';
 import { formatCount } from '../../../screens/format';
 import { firstFailure } from '../../../screens/result';
 
@@ -96,10 +101,11 @@ async function Customers({
 }) {
   const t = await getTranslations('customersList');
   const kinds = await getTranslations('leads.accountType');
+  const input = { ...filters, limit: CUSTOMERS_PAGE };
   const [page, holders] = await Promise.all([
     view === 'with_work'
-      ? listCustomersWithWork(filters)
-      : listCustomers({ ...filters, ...(view === 'dealers' ? { type: 'dealer' } : {}) }),
+      ? listCustomersWithWork(input)
+      : listCustomers(view === 'dealers' ? { ...input, type: 'dealer' } : input),
     listLeadHolders(),
   ]);
   const people = holders.ok ? holders.data : [];

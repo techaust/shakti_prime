@@ -2,34 +2,21 @@ import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
 import { leadHeading, searchFor } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
+import { saveNewLead } from './support/new-lead';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2): an Executive records a
 // company's numbers on Settings › Companies, and the screen says plainly when a calling number is
 // not of its series; the Cold Caller workspace says how a call would go out and every rule it
 // would break. The numbers are synthetic DLT ones; company 1's are seeded (seed.ts).
 
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
-
 /** A lead of the caller's own, added through the lead form; answers the customer's name. */
 async function addLead(page: Page, first: string, company?: string): Promise<string> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
-  await page.goto('/leads/new');
-  if (company !== undefined) {
-    // A choice made before the page's scripts are there leaves the lines of business as they were.
-    await (
-      await hydrated(page.getByLabel('Company', { exact: true }))
-    ).selectOption({ label: company });
-  }
-  await page.getByLabel('Customer name').fill(name);
-  await page.getByLabel('Mobile number').fill(freshMobile());
-  await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await saveNewLead(page, {
+    name,
+    wants: 'Farmer Pumps',
+    ...(company === undefined ? {} : { company }),
+  });
   return name;
 }
 

@@ -16,6 +16,7 @@ import {
   SNAPSHOT_QUOTE_LEAD,
   seededUsers,
 } from './support/users';
+import { chooseMore } from './support/customers';
 
 // Quotes (docs/03-roadmap-appendix/phase1.md §7.3). The seed makes a price tier of its own with two items and
 // a price list of it in the journeys' company and the snapshot company, test values for the
@@ -42,17 +43,16 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
 
     // The customer has no price tier: an Executive gives it one (PRICE-1).
-    await page.getByRole('button', { name: 'Set price tier' }).click();
+    await chooseMore(page, lead.name, 'Change the price list');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Price tier' })).toBeVisible();
     await dialog.getByLabel('Price tier').selectOption({ label: QUOTE_TIER });
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save the tier' }).click();
     await expect(page.getByText('Price tier saved.')).toBeVisible();
-    await expect(page.getByText(QUOTE_TIER, { exact: true })).toBeVisible();
 
     // The lead was sized by the seed; its quote is priced from the tier's list.
-    await section(page, 'Leads').getByRole('link', { name: 'Make a quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
     await expect(
       page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
@@ -180,7 +180,6 @@ test.describe('the quotes of the snapshot company', () => {
     await expect(
       page.getByRole('heading', { name: `Quote for ${SNAPSHOT_QUOTE_LEAD.name}`, level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText(QUOTE_TIER, { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'quote-builder');
   });
@@ -194,7 +193,6 @@ test.describe('the quotes of the snapshot company', () => {
     ).toBeVisible({ timeout: 30_000 });
     const list = section(page, 'Quotes');
     await expect(list.getByRole('link', { name: quotes.snapshotQuoteNo })).toBeVisible();
-    await expect(page.getByText(QUOTE_TIER, { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

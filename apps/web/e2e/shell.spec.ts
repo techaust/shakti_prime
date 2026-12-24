@@ -779,7 +779,7 @@ test.describe("the bar at a phone's foot", () => {
     test('ends every page above it, and keeps the keyboard in sight', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 640 });
       await page.goto('/leads');
-      await hydrated(page.getByRole('link', { name: 'Add lead' }));
+      await hydrated(page.getByRole('link', { name: 'New lead' }));
       const top = await page
         .locator('[data-action-bar]')
         .evaluate((bar) => bar.getBoundingClientRect().top);
@@ -1108,7 +1108,7 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     });
     await expect(frame.locator('[aria-current="page"]')).toHaveText('Leads');
     expect(await lined(frame)).toEqual(['Leads']);
-    expect(await lined(page.getByRole('navigation', { name: 'Pages of Leads' }))).toEqual([
+    expect(await lined(page.getByRole('navigation', { name: 'Views of the leads' }))).toEqual([
       'Leads',
     ]);
     if (isPhone()) return;
@@ -1202,21 +1202,24 @@ test.describe("a page's header", () => {
   test.describe('of the leads', () => {
     test.use(signedInAs('executive'));
 
-    test('holds the tabs of the entry and both ways to add a lead', async ({ page }) => {
+    test('holds the views of the page and both ways to add a lead', async ({ page }) => {
       await page.goto('/leads');
+      // The views of the leads stand where the pages of the entry would, and end with the one of
+      // them that is no list of leads.
+      const views = page.getByRole('navigation', { name: 'Views of the leads' });
+      await expect(views.locator('[aria-current="page"]')).toHaveText(/^Needs attention/);
+      await expect(views.getByRole('link').last()).toHaveText('Lead converters');
       const tabs = page.getByRole('navigation', { name: 'Pages of Leads' });
-      await expect(tabs.getByRole('link')).toHaveText(['Leads', 'Duplicates', 'Lead converters']);
-      await expect(tabs.getByRole('link', { name: 'Leads', exact: true })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(page.getByRole('main').getByRole('link', { name: 'Add lead' })).toBeVisible();
-      await page.getByRole('main').getByRole('link', { name: 'Walk-in customer' }).click();
-      await expect(page.getByRole('heading', { name: 'Walk-in customer', level: 1 })).toBeVisible();
+      await expect(tabs).toHaveCount(0);
+      await expect(page.getByRole('main').getByRole('link', { name: 'New lead' })).toBeVisible();
+      await page.getByRole('main').getByRole('link', { name: 'At the counter' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'New lead at the counter', level: 1 }),
+      ).toBeVisible();
       // Below a screen of the entry there are no tabs.
       await expect(tabs).toHaveCount(0);
-      await page.goto('/duplicates');
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Duplicates');
+      await page.goto('/converters');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Lead converters');
     });
   });
 

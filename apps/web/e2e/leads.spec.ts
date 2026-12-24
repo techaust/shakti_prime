@@ -2,18 +2,16 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { expectDocumentWithinBudget } from './support/document-weight';
-import { FULL_LEADS, SNAPSHOT_LEADS } from './support/users';
-
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
+import { FULL_LEADS, SNAPSHOT_LEADS, UNOWNED_LEADS } from './support/users';
+import { chooseWants, fillLead, saveButton } from './support/new-lead';
 
 const ROLES = [
   { role: 'teleCaller', title: 'a tele-caller' },
@@ -25,7 +23,7 @@ for (const { role, title } of ROLES) {
     test.use(signedInAs(role));
 
     test('opens the leads list', async ({ page }) => {
-      await page.goto('/leads');
+      await page.goto('/leads?view=open');
       await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
       // The journeys add leads on every run, so the seeded one may be past the first page; the
       // snapshot company's list below checks named rows.
@@ -43,19 +41,16 @@ for (const { role, title } of ROLES) {
 
     test('adds a lead', async ({ page }) => {
       await page.goto('/leads/new');
-      await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
       await expectNoAxeViolations(page);
       await snap(page, `leads-new-${role}`);
       const name = `Mohan Lal ${String(Date.now()).slice(-5)}`;
-      await page.getByLabel('Customer name').fill(name);
-      await page.getByLabel('Mobile number').fill(freshMobile());
-      // A person in more than one company chooses it first; its lines of business follow.
-      const company = page.getByLabel('Company', { exact: true });
-      if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
-      await page.getByLabel('Line of business').selectOption({ index: 1 });
-      await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-      await page.getByRole('button', { name: 'Save lead' }).click();
+      await fillLead(page, { name });
+      await saveButton(page).click();
       await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible();
+      // The lead opens, ready for its first call.
+      await expect(page).toHaveURL(/\/leads\/\d+\/[0-9a-f-]+/);
+      await expect(page.getByRole('heading', { name: new RegExp(name), level: 1 })).toBeVisible();
     });
   });
 }
@@ -69,7 +64,7 @@ test.describe('a full page of leads', () => {
     await page.goto('/leads');
     const grid = dataGrid(page, 'Leads');
     await expect(grid.getByRole('link', { name: /^Weighed / })).toHaveCount(FULL_LEADS.perPage);
-    await expect(page.getByRole('button', { name: 'Load more' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
     await expectDocumentWithinBudget(page, '/leads');
   });
 });
@@ -77,27 +72,69 @@ test.describe('a full page of leads', () => {
 test.describe('the lead screens as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('a mobile number the server refuses is read out and focused (WEB-2)', async ({ page }) => {
+  test('every wrong box says so at once, and the first of them has the keyboard (WEB-2)', async ({
+    page,
+  }) => {
     await page.goto('/leads/new');
-    await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
-    await page.getByLabel('Customer name').fill(`Mohan Lal ${String(Date.now()).slice(-5)}`);
-    // Too short for a mobile number: the form sends it as typed and the server refuses it.
-    await page.getByLabel('Mobile number').fill('12345');
-    const company = page.getByLabel('Company', { exact: true });
-    if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
-    await page.getByLabel('Line of business').selectOption({ index: 1 });
-    await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-    const save = page.getByRole('button', { name: 'Save lead' });
+    const mobile = await hydrated(page.getByLabel('Mobile number'));
+    await mobile.fill('12345');
+    const save = saveButton(page);
     await save.click();
-    const mobile = page.getByLabel('Mobile number');
-    await expect(mobile).toBeFocused();
+    await expect(page.getByText("Write the customer's name.")).toBeVisible();
+    await expect(page.getByText('A mobile number has 10 digits. This one has 5.')).toBeVisible();
+    await expect(page.getByText('Choose what they want.')).toBeVisible();
+    await expect(page.getByLabel('Customer name')).toBeFocused();
     await expect(mobile).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
     await expectNoAxeViolations(page);
-    // A further try with the same mistake is read out and focused again.
+    // With the others mended, the one that is left is focused, again on a further try.
+    await page.getByLabel('Customer name').fill('Mohan Lal');
+    await chooseWants(page);
+    await save.click();
+    await expect(mobile).toBeFocused();
     await save.focus();
     await save.click();
     await expect(mobile).toBeFocused();
+  });
+
+  test('a list kept to one filter is there again on the way back from a lead', async ({ page }) => {
+    await page.goto('/leads?view=open');
+    await (
+      await hydrated(page.getByRole('combobox', { name: 'Kind of work' }))
+    ).selectOption({
+      index: 1,
+    });
+    await expect(page).toHaveURL(/[?&]view=open&work=/);
+    const address = page.url();
+    await dataGrid(page, 'Leads').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/leads\/\d+\//);
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(page.getByRole('combobox', { name: 'Kind of work' })).not.toHaveValue('');
+  });
+
+  test('the board opens on a kind of work that has leads', async ({ page }) => {
+    await page.goto('/leads/board');
+    const kinds = page.getByRole('navigation', { name: 'Kinds of work' });
+    await expect(kinds.locator('[aria-current="page"]')).not.toHaveText(/(^|\D)0$/);
+  });
+});
+
+test.describe('a lead nobody has, as a General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('is given out from its row, and leaves the list', async ({ page }) => {
+    const name = UNOWNED_LEADS.leads[projectName()].customer;
+    await page.goto('/leads?view=unowned');
+    const list = dataGrid(page, 'Leads');
+    await (
+      await hydrated(rowOf(list, name).getByRole('button', { name: `Give out ${name}` }))
+    ).click();
+    const question = page.getByRole('dialog', { name: `Give ${name} to someone else` });
+    await question.getByLabel('Person').selectOption({ index: 1 });
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await question.getByRole('button', { name: 'Give the lead' }).click();
+    await expect(page.getByText(new RegExp(`^${name} is now with `))).toBeVisible();
+    await expect(rowOf(list, name)).toHaveCount(0);
   });
 });
 
@@ -107,7 +144,7 @@ test.describe('the leads of the snapshot company', () => {
   test.use(signedInAs('snapshotCaller'));
 
   test('the list shows every lead with its details', async ({ page }) => {
-    await page.goto('/leads');
+    await page.goto('/leads?view=open');
     const grid = dataGrid(page, 'Leads');
     for (const lead of SNAPSHOT_LEADS)
       await expect(grid.getByText(lead.name).first()).toBeVisible();

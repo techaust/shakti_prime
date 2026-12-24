@@ -1,18 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
 import { snap } from './support/snap';
+import { saveNewLead } from './support/new-lead';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
 // Executive connects a company's website and matches its questions on Settings › Lead sources,
 // makes a website key (shown once) and turns it off; a tele-caller records a lead's details on the
 // qualification card from the leads board; Integration health lists the leads from other systems
 // that nobody owns. Company 4's sources and keys are this journey's alone.
-
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
 
 async function openLeadSources(page: Page): Promise<void> {
   await page.goto('/settings/lead-sources');
@@ -162,13 +157,7 @@ test.describe('the qualification card as a tele-caller', () => {
 
   test('records a lead’s details from the leads board', async ({ page }) => {
     const name = `Bhanwar Lal ${String(Date.now()).slice(-6)}`;
-    await page.goto('/leads/new');
-    await page.getByLabel('Customer name').fill(name);
-    await page.getByLabel('Mobile number').fill(freshMobile());
-    await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
-    await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-    await page.getByRole('button', { name: 'Save lead' }).click();
-    await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
+    await saveNewLead(page, { name, wants: 'Farmer Pumps' });
 
     await page.goto('/leads/board?pipeline=farmer_pumps');
     await (await hydrated(page.getByRole('button', { name: `Actions for ${name}` }))).click();

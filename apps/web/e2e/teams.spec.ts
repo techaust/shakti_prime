@@ -17,6 +17,7 @@ import { runLetters } from './support/run-letters';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
 import { E2E_PASSWORD, SNAPSHOT_COMPANY, SNAPSHOT_TEAM } from './support/users';
+import { saveNewLead } from './support/new-lead';
 
 // Admin › Teams and the first set-up of a company (docs/07-security.md §3.1). The
 // team, its people and their leads are made through the screens alone, as on the first day of a
@@ -79,16 +80,6 @@ async function firstSignIn(browser: Browser, name: string): Promise<Page> {
   await expect(page.getByRole('heading', { name: 'Your password is saved' })).toBeVisible();
   await signInThroughScreens(page, emailOf(name));
   return page;
-}
-
-async function addLead(page: Page, name: string): Promise<void> {
-  await page.goto('/leads/new');
-  await page.getByLabel('Customer name').fill(name);
-  await page.getByLabel('Mobile number').fill(freshMobile());
-  await page.getByLabel('Line of business').selectOption({ index: 1 });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible();
 }
 
 test.describe('a company’s first team, made through the screens alone', () => {
@@ -170,7 +161,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     // The caller adds a lead; the team lead sees it and sets the caller's target.
     const customer = mine('Kheti');
     const caller = await firstSignIn(browser, run.caller);
-    await addLead(caller, customer);
+    await saveNewLead(caller, { name: customer });
     await caller.context().close();
     const lead = await firstSignIn(browser, run.lead);
     await lead.goto('/leads');
@@ -195,7 +186,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await invite(page, run.later, 'Tele-Caller (Cold Calling)');
     const customer = `Early ${run.later}`;
     const caller = await firstSignIn(browser, run.later);
-    await addLead(caller, customer);
+    await saveNewLead(caller, { name: customer });
     await caller.context().close();
 
     // Out of the team lead's sight, and the Executive is told why a target cannot be set.

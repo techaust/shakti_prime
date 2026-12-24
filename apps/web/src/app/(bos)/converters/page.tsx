@@ -44,13 +44,8 @@ export default async function ConvertersPage({
   const held = counted.ok
     ? Object.fromEntries(counted.data.map((person) => [person.id, person.openLeads]))
     : {};
-  const nav = await getTranslations('nav');
   return (
-    <Page
-      title={t('title')}
-      description={t('intro')}
-      back={{ href: '/leads', label: nav('leads') }}
-    >
+    <Page title={t('title')} description={t('intro')}>
       {people.ok ? (
         <ConvertersScreen
           key={entityId}

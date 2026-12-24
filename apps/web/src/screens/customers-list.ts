@@ -23,6 +23,9 @@ const one = (value: string | string[] | undefined): string | undefined => {
   return text === undefined || text === '' ? undefined : text;
 };
 
+/** The customers the list reads at a time: a page a phone gets quickly. */
+export const CUSTOMERS_PAGE = 25;
+
 /** The names the list's address uses, in the order it is written. */
 export const CUSTOMERS_PARAMS = ['view', 'q', 'with', 'kind'] as const;
 

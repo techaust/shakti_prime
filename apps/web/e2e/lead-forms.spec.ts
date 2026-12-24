@@ -27,8 +27,8 @@ async function keep(page: Page, box: Locator, words: string): Promise<void> {
 }
 
 for (const form of [
-  { path: '/leads/new', title: 'Add a lead' },
-  { path: '/leads/walk-in', title: 'Walk-in customer' },
+  { path: '/leads/new', title: 'New lead' },
+  { path: '/leads/walk-in', title: 'New lead at the counter' },
 ]) {
   test.describe(`${form.title}, half filled`, () => {
     // An Executive of the four companies, who has the choice of company in the top bar.
@@ -102,8 +102,8 @@ async function holdScripts(page: Page): Promise<() => void> {
 }
 
 for (const form of [
-  { path: '/leads/new', title: 'Add a lead', business: 'Line of business' },
-  { path: '/leads/walk-in', title: 'Walk-in customer', business: 'Interested in' },
+  { path: '/leads/new', title: 'New lead' },
+  { path: '/leads/walk-in', title: 'New lead at the counter' },
 ]) {
   test.describe(`${form.title}, on a slow line`, () => {
     test.use(signedInAs('executive'));
@@ -119,8 +119,8 @@ for (const form of [
       letThrough();
 
       await hydrated(company);
-      const business = page.getByLabel(form.business);
-      await expect(business.locator('option', { hasText: 'Residential Rooftop' })).toHaveCount(1);
+      const wants = page.getByRole('group', { name: 'What do they want?' });
+      await expect(wants.getByRole('radio', { name: 'Residential Rooftop' })).toHaveCount(1);
       await expect(company.locator('option:checked')).toHaveText('Shakti Motor Pumps');
       await expect(name).toHaveValue('Kamla Devi Meena');
       // The person is left where they were typing, and what they typed is asked about.

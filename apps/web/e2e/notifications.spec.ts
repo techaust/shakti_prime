@@ -9,6 +9,7 @@ import {
   test,
 } from './support/fixtures';
 import { SNAPSHOT_LEADS, storageStatePath, type ProjectName } from './support/users';
+import { freshMobile, saveNewLead } from './support/new-lead';
 
 /** The one project that marks all of the shared tele-caller's notices read. */
 const MARK_ALL_PROJECT: ProjectName = 'desktop-light';
@@ -17,28 +18,6 @@ const MARK_ALL_PROJECT: ProjectName = 'desktop-light';
 // reaches her bell and opens from the notification centre; a possible duplicate of her own
 // customer does the same; and she sets her notifications. Without a queue the app delivers each
 // update to the notify worker in its own process right after the change is saved.
-
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
-
-async function addLead(
-  page: Page,
-  lead: { name: string; mobile: string; line: string },
-): Promise<void> {
-  await page.goto('/leads/new');
-  await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
-  await page.getByLabel('Customer name').fill(lead.name);
-  await page.getByLabel('Mobile number').fill(lead.mobile);
-  const company = page.getByLabel('Company', { exact: true });
-  if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
-  await page.getByLabel('Line of business').selectOption({ label: lead.line });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${lead.name}.`)).toBeVisible({ timeout: 30_000 });
-}
 
 /** The bell, once it counts at least one unread notice; the page is read again until it does. */
 async function bellWithUnread(page: Page) {
@@ -73,7 +52,7 @@ test.describe('a lead given to a tele-caller', () => {
   }) => {
     test.slow();
     const name = `Bhagirath Meena ${String(Date.now()).slice(-6)}`;
-    await addLead(page, { name, mobile: freshMobile(), line: 'Farmer Pumps' });
+    await saveNewLead(page, { name, mobile: freshMobile(), wants: 'Farmer Pumps' });
 
     // The team lead hands the new lead to the tele-caller from the board.
     await page.goto('/leads/board?pipeline=farmer_pumps');
@@ -111,9 +90,9 @@ test.describe('notices as a tele-caller', () => {
     test.slow();
     const name = `Sohan Lal Gurjar ${String(Date.now()).slice(-6)}`;
     const mobile = freshMobile();
-    await addLead(page, { name, mobile, line: 'Farmer Pumps' });
+    await saveNewLead(page, { name, mobile, wants: 'Farmer Pumps' });
     // The same number for another line of business: a second customer, put forward as a duplicate.
-    await addLead(page, { name, mobile, line: 'Residential Rooftop' });
+    await saveNewLead(page, { name, mobile, wants: 'Residential Rooftop' });
 
     const centre = await openCentre(page);
     const notice = centre
@@ -197,8 +176,8 @@ test.describe('all notices read at once, as a store manager', () => {
     test.slow();
     const name = `Mangal Singh ${String(Date.now()).slice(-6)}`;
     const mobile = freshMobile();
-    await addLead(page, { name, mobile, line: 'Farmer Pumps' });
-    await addLead(page, { name, mobile, line: 'Residential Rooftop' });
+    await saveNewLead(page, { name, mobile, wants: 'Farmer Pumps' });
+    await saveNewLead(page, { name, mobile, wants: 'Residential Rooftop' });
 
     const centre = await openCentre(page);
     await expect(centre.getByText('Not read yet').first()).toBeVisible();

@@ -56,6 +56,7 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureFullLeads } from './full-leads';
+import { ensureUnownedLeads } from './unowned-leads';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
 // HR3 incentives
@@ -967,6 +968,9 @@ await ensureLead(
 
 progress('a full page of leads');
 await ensureFullLeads(ids.fullListCaller ?? '');
+
+progress('the leads nobody has');
+await ensureUnownedLeads(ids.executive ?? '');
 
 progress('the tele-caller’s calls today');
 // Two calls the tele-caller logged today on her lead: the home page's progress counts them

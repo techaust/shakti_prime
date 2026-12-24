@@ -1,25 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, hydrated } from './fixtures';
+import { saveNewLead } from './new-lead';
+
+export { freshMobile } from './new-lead';
 
 // What the journeys of Calling, Converting and a lead's page do alike
 // (docs/runs/phase7/vs-leads.md): add a lead, open it, and let an outcome go.
 
-/** A mobile number no earlier run used, typed the way a caller types it. */
-export function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
-
 /** A lead of the signed-in person's own, added through the lead form; answers the customer's name. */
 export async function addLead(page: Page, first: string): Promise<string> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
-  await page.goto('/leads/new');
-  await page.getByLabel('Customer name').fill(name);
-  await page.getByLabel('Mobile number').fill(freshMobile());
-  await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  await page.getByRole('button', { name: 'Save lead' }).click();
-  await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
+  await saveNewLead(page, { name, wants: 'Farmer Pumps' });
   return name;
 }
 
