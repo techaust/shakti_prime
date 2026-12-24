@@ -49,7 +49,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'feat/vs-buying': {
     'procurement.po.update': 'A purchase order: Edit',
     'procurement.po.cancel': 'A purchase order: Cancel',
-    'procurement.po.send': 'A purchase order: Send',
     'procurement.vendor.contact.set': 'A vendor: People',
     'procurement.vendor.update': 'A vendor: Edit',
     'procurement.item_vendor.set': "An item's vendors",
@@ -57,7 +56,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'procurement.reorder_rule.set': 'An item: Reorder level',
     'imports.job.commit': 'An import: Add the rows',
     'imports.job.map': 'An import: Match the columns',
-    'imports.job.rollback': 'An import: Undo',
   },
   'feat/vs-stock': {
     'inventory.count.post': "A stock count's review: Post",
@@ -82,6 +80,8 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
     'finance.stock_valuation.record': 'Stock value: Record',
+  },
+  'fix/fu-field-server': {
     'finance.expense.claim.update': "One's own claim: Edit",
   },
   'feat/vs-settings-people': {
@@ -253,7 +253,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.subsidy.material.deliver projects.subsidy.installation.complete
     projects.subsidy.qc.signoff projects.subsidy.gate.submit projects.subsidy.gate.resubmit
     projects.subsidy.gate.reject projects.survey.submit projects.handover.sign
-    inventory.dispatch.arrive hr.incentive.cancel`,
+    inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback`,
 };
 
 /** Started by no person: these leave `seen` out for good, for the reason given. */

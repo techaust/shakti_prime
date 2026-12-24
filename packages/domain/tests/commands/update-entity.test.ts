@@ -11,6 +11,10 @@ import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox
 import { runCommand } from '../../src/command/run-command';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import { listEntities } from '../../src/queries/org/list-entities';
+import { executeCommand } from '../../src/command/execute';
+import { expectHeldToPage } from '../held-to-page';
+import { archiveEntityChannel, setEntityChannel } from '../../src/commands/org/channels';
+import { listEntityChannels } from '../../src/queries/org/list-channels';
 
 afterAll(closeDb);
 
@@ -349,5 +353,56 @@ describe('listEntities', () => {
         'upiId',
         'website',
       ]);
+  });
+});
+
+describe('org.channel.set: what the form of a number showed (AGENTS.md §5)', () => {
+  it('a number a colleague put in its place is waited for, found and told', async () => {
+    const [mine, other] = [
+      await createTestPrincipal('executive'),
+      await createTestPrincipal('executive'),
+    ];
+    const channel = { entityId: 3, channel: 'ivr' as const };
+    const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const [one, two, three] = [`+9180${digits()}`, `+9180${digits()}`, `+9180${digits()}`];
+    const page = async (ctx: Parameters<typeof listEntityChannels>[0]) => {
+      const row = (await listEntityChannels(ctx, { entityId: 3 })).find((c) => c.channel === 'ivr');
+      return {
+        numberE164: row?.numberE164 ?? null,
+        providerRef: row?.providerRef ?? null,
+        dltHeader: row?.dltHeader ?? null,
+        verified: (row?.verifiedAt ?? null) !== null,
+      };
+    };
+    const put = (number: string) => ({
+      by: other,
+      command: setEntityChannel,
+      // A long number, as a provider's reference may be.
+      input: { ...channel, number, providerRef: '234567890124', verified: true },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: mine,
+      page,
+      first: put(one),
+      second: put(two),
+      press: (seen) =>
+        executeCommand(mine, {}, setEntityChannel, {
+          ...channel,
+          number: three,
+          verified: false,
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) =>
+            m`select * from entity_channels where entity_id = 3 and channel = 'ivr' order by id`,
+        ),
+    });
+    expect(told).toMatchObject({
+      now: { numberE164: one, providerRef: '234567890124', verified: true },
+      by: { kind: 'person' },
+    });
+    expect(answer).toMatchObject({ numberE164: three, isActive: true });
+    await executeCommand(mine, {}, archiveEntityChannel, { entityId: 3, channelId: answer.id });
   });
 });

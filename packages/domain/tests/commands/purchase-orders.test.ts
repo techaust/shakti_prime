@@ -11,7 +11,7 @@ import {
   principalFor,
   withoutIds,
 } from '@shakti/db/testing';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -56,6 +56,8 @@ import {
   stockFixture,
   type StockFixture,
 } from '../stock/stock-fixture';
+import { expectHeldToPage } from '../held-to-page';
+import { schema } from '@shakti/db';
 
 let f: StockFixture;
 let manager: Principal; // Inventory Manager of every company: drafts
@@ -1720,5 +1722,65 @@ describe('the order and receipt reads', () => {
     expect(purchaseOrderOverdue('received', '2026-01-01', now)).toBe(false);
     expect(purchaseOrderOverdue('draft', '2026-01-01', now)).toBe(false);
     expect(purchaseOrderOverdue('sent', null, now)).toBe(false);
+  });
+});
+
+describe('what the forms of an order’s mail and of a reorder level showed (AGENTS.md §5)', () => {
+  it('a person the vendor’s list no longer has is said to be gone, not without an address', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
+    const send = (vendorContactId: string) =>
+      run(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'email', vendorContactId });
+    await expect(send(newId())).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'purchase_order_contact_gone' },
+    });
+    const silent = newId();
+    await asMigrator(
+      (m) => m`insert into vendor_contacts (id, vendor_id, name, position, created_by)
+                 values (${silent}, ${vendor}, 'Has no address', 9, ${manager.id})`,
+    );
+    await expect(send(silent)).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'purchase_order_contact_email_missing' },
+    });
+    await expect(send(contact)).resolves.toMatchObject({ state: 'sent' });
+  });
+
+  it('a reorder level a colleague set is not replaced unread', async () => {
+    const key = { entityId: 1, itemId: f.cable, warehouseId: f.hub };
+    const { reorderRules: r } = schema;
+    const rule = (reorderLevel: string, reorderQty: string) => ({
+      by: checker,
+      command: setReorderRule,
+      input: { ...key, reorderLevel, reorderQty },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const [row] = await ctx.tx
+          .select({ reorderLevel: r.reorderLevel, reorderQty: r.reorderQty })
+          .from(r)
+          .where(and(eq(r.itemId, f.cable), eq(r.warehouseId, f.hub), eq(r.entityId, 1)));
+        return row ?? { reorderLevel: null, reorderQty: null };
+      },
+      first: rule('50', '200'),
+      second: rule('60', '200'),
+      press: (shown) =>
+        executeCommand(manager, {}, setReorderRule, {
+          ...key,
+          reorderLevel: '20',
+          reorderQty: '100',
+          seen: shown,
+        }),
+      record: () => asMigrator((m) => m`select * from reorder_rules where item_id = ${f.cable}`),
+    });
+    expect(seen).toEqual({ reorderLevel: null, reorderQty: null });
+    expect(told).toMatchObject({
+      now: { reorderLevel: '50.000', reorderQty: '200.000' },
+      by: { kind: 'person' },
+    });
+    expect(answer.reorderLevel).toBe('20.000');
+    await run(manager, removeReorderRule, { ruleId: answer.id });
   });
 });

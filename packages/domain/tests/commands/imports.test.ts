@@ -12,7 +12,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { Command } from '../../src/command/define-command';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
@@ -24,8 +24,11 @@ import { createReferralPartner, setReferralPartner } from '../../src/commands/cr
 import { parseImportFile } from '../../src/imports/parse';
 import { importRowKey } from '../../src/imports/row-key';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { listImportRows } from '../../src/queries/imports/import-queries';
+import { getImportJob, listImportRows } from '../../src/queries/imports/import-queries';
 import type { z } from 'zod';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
 
 afterAll(closeDb);
 // Each commit runs a lead command per row; a loaded CI machine needs more than the default.
@@ -890,5 +893,68 @@ describe('imports: commit and rollback', () => {
     expect((await run(executive, rollbackImportJob, { entityId: 2, jobId: job.id })).state).toBe(
       'rolled_back',
     );
+  });
+});
+
+describe('what the page of an import showed (AGENTS.md §5)', () => {
+  const bare = { ...mapping, columns: { contactName: 'Name', phone: 'Mobile' } };
+  const swapped = { ...mapping, columns: { contactName: 'Village', phone: 'Mobile' } };
+  const page = (jobId: string) => async (ctx: Parameters<typeof getImportJob>[0]) => {
+    const job = await getImportJob(ctx, { entityId: 1, jobId });
+    return { readyRows: job.validRows - job.committedRows, mapping: job.mapping };
+  };
+  type Shown = Awaited<ReturnType<ReturnType<typeof page>>>;
+
+  it('columns matched another way meanwhile are not matched over, nor the rows added so', async () => {
+    const other = await createTestPrincipal('general_manager', [1]);
+    const job = await previewedJob(gm, [`Asha,${phone()},Bassi`, `Balu,${phone()},Bassi`]);
+    const map = (to: object) => ({
+      by: other,
+      command: mapImportJob,
+      input: { entityId: 1, jobId: job.id, mapping: to },
+    });
+    const add = (seen: Shown) =>
+      executeCommand(gm, {}, commitImportJob, { entityId: 1, jobId: job.id, seen });
+    const read = (await executeQuery(gm, {}, page(job.id))) as Shown;
+    expect(read.readyRows).toBe(2);
+
+    const { told } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => ({ mapping: (await page(job.id)(ctx)).mapping }),
+      first: map(bare),
+      second: map(swapped),
+      press: (seen) =>
+        executeCommand(gm, {}, mapImportJob, { entityId: 1, jobId: job.id, mapping: bare, seen }),
+      record: () => asMigrator((m) => m`select mapping_json from import_jobs where id = ${job.id}`),
+    });
+    expect(told).toMatchObject({ changed: ['mapping'], by: { kind: 'person' } });
+
+    // The colleague checks the rows again, matched as they are now.
+    const checking = await heldCommand(other, previewImportJob, { entityId: 1, jobId: job.id });
+    const met = await meets(checking, () => toldOf(add(read)));
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect(met.other).toMatchObject({ changed: ['mapping'], now: { readyRows: 2 } });
+    expect(await jobStateOf(job.id)).toBe('previewed');
+    expect((await add(met.other?.now as Shown)).state).toBe('committing');
+    // Asked again while the rows go in, by whoever read whichever check: nothing changes.
+    expect((await add(read)).state).toBe('committing');
+  });
+
+  it('an undo that meets a record out of reach is refused as changed, and undoes nothing', async () => {
+    const job = await previewedJob(gm, [`Chand,${phone()},Bassi`]);
+    await run(gm, commitImportJob, { entityId: 1, jobId: job.id });
+    await run(gm, commitImportBatch, { entityId: 1, jobId: job.id, batchNo: 1 });
+    expect(await jobStateOf(job.id)).toBe('committed');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update import_rows set created_id = ${newId()} where job_id = ${job.id}`;
+      }),
+    );
+    await expect(run(gm, rollbackImportJob, { entityId: 1, jobId: job.id })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'import_rollback_blocked' },
+    });
+    expect(await jobStateOf(job.id)).toBe('committed');
   });
 });
