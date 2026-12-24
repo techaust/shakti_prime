@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): shared parts of the screen, no data |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reports of ten areas; built by seat 12, Opus 5.6 at high |
-| State | built, first round of journeys running |
+| State | built; the last round runs on fresh seeds, the phone first |
 | Next step | the last round of journeys on a fresh seed, then the report `done` |
 
 ## Brief
