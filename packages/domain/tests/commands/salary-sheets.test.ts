@@ -725,10 +725,14 @@ describe("the days equal HR2's", () => {
            ${worker.userId}, ${hr.id}, now()),
           (${newId()}, ${E}, ${worker.employeeId}, ${unpaidType}, ${unpaid}, ${unpaid}, 1, 'approved',
            ${worker.userId}, ${hr.id}, now())`;
+        // Put right in two steps, the check-in and then the check-out: the sheet takes both.
         await tx`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, check_out_at,
                    reason, state, requested_by, decided_by, decided_at) values
           (${newId()}, ${E}, ${worker.employeeId}, ${corrected}, ${`${corrected}T09:30:00+05:30`},
-           ${`${corrected}T18:00:00+05:30`}, 'Forgot to check in', 'approved', ${worker.userId},
+           null, 'Forgot to check in', 'approved', ${worker.userId}, ${hr.id},
+           now() - interval '1 minute'),
+          (${newId()}, ${E}, ${worker.employeeId}, ${corrected}, null,
+           ${`${corrected}T18:00:00+05:30`}, 'Forgot to check out', 'approved', ${worker.userId},
            ${hr.id}, now())`;
       }),
     );

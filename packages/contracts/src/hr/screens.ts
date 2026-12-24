@@ -126,6 +126,8 @@ export const LeaveToDecideDto = LeaveRequestRowDto.extend({
   balance: z.number(),
   /** What is left once it is approved. */
   leftAfter: z.number(),
+  /** The person's other requests of its type still waiting, in days, which `leftAfter` leaves out. */
+  otherWaitingDays: z.number().min(0),
   /**
    * The others on approved leave on some of its days, of the people the caller reads in the
    * request's company: how many, and the first few names. Never the kind of leave or a note.

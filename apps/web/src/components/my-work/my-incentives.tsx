@@ -6,7 +6,7 @@ import { monthName } from '../../screens/calendar-days';
 import { formatRupees } from '../../screens/format';
 import { IncentiveLines } from '../hr/incentive-lines';
 
-/** A closed month of the person's own incentives: what they earned, what was paid out, and how. */
+/** A closed month of the person's own incentives: what they earned, what of it was released, and how. */
 export async function MyIncentives({ statement }: { statement: IncentiveStatementDto }) {
   const t = await getTranslations('myWork.incentives');
   const { totals, lines, confirmed } = statement;
@@ -21,12 +21,9 @@ export async function MyIncentives({ statement }: { statement: IncentiveStatemen
           comparison={{ text: t('in', { month: monthName(statement.month) }), sense: 'same' }}
         />
         <Figure
-          label={t('paidOut')}
+          label={t('released')}
           value={formatRupees(totals.released)}
-          comparison={{
-            text: t(confirmed ? 'confirmed' : 'notConfirmed'),
-            sense: 'same',
-          }}
+          comparison={{ text: t('releasedNote'), sense: 'same' }}
         />
         {still(totals.waiting) ? (
           <Figure
@@ -43,7 +40,7 @@ export async function MyIncentives({ statement }: { statement: IncentiveStatemen
           />
         ) : null}
       </Figures>
-      <Section title={t('how')}>
+      <Section title={t('how')} note={t(confirmed ? 'confirmed' : 'notConfirmed')}>
         <IncentiveLines
           statement={statement}
           caption={t('caption', { month: monthName(statement.month) })}

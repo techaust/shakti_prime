@@ -6,7 +6,7 @@ import { unitsText } from '../../screens/incentives';
 
 /**
  * How a month's incentive was worked out: each result with what was done against the target, what
- * one of it paid, what it earned and what was paid out. The amounts are the ledger's own.
+ * one of it paid, what it earned and what of it was released to be paid. The amounts are the ledger's own.
  */
 export async function IncentiveLines({
   statement: { lines, totals },
@@ -88,8 +88,8 @@ export async function IncentiveLines({
       cell: (l) => <span className="font-medium">{formatRupees(l.amount)}</span>,
     },
     {
-      id: 'paidOut',
-      header: t('paidOut'),
+      id: 'released',
+      header: t('released'),
       align: 'end',
       numeric: true,
       cell: (l) =>
@@ -104,7 +104,7 @@ export async function IncentiveLines({
       rowKey={(l) => l.accrualId}
       foot={{
         label: t('total'),
-        values: { earned: formatRupees(totals.earned), paidOut: formatRupees(totals.released) },
+        values: { earned: formatRupees(totals.earned), released: formatRupees(totals.released) },
       }}
     />
   );

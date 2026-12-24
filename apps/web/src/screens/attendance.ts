@@ -4,6 +4,7 @@
 // decided from the server (`classifyAttendanceDay()`).
 
 import type {
+  AttendanceDayDto,
   AttendanceDayStatus,
   AttendanceDecisionKind,
   RegularisationState,
@@ -38,6 +39,13 @@ export const REGULARISATION_STATE_TONE: Readonly<Record<RegularisationState, Sta
   cancelled: 'neutral',
 };
 
+/**
+ * How a day stands: its status, or before it is over, today and to come, the leave, the holiday or
+ * the day off already known of it.
+ */
+export const standsAs = (day: Pick<AttendanceDayDto, 'status' | 'dayOff'>): AttendanceDayStatus =>
+  day.status === 'not_due' ? (day.dayOff ?? 'not_due') : day.status;
+
 /** The statuses of a day there is something to correct on. */
 const CORRECTABLE: ReadonlySet<AttendanceDayStatus> = new Set([
   'absent',
@@ -49,13 +57,13 @@ const CORRECTABLE: ReadonlySet<AttendanceDayStatus> = new Set([
 
 /** Whether a day may be asked to be corrected: a working day up to today, none waiting. */
 export function canAskToCorrect(
-  day: { date: string; status: AttendanceDayStatus; waitingRegularisationId: string | null },
+  day: Pick<AttendanceDayDto, 'date' | 'status' | 'dayOff' | 'waitingRegularisationId'>,
   today: string,
 ): boolean {
   return (
     day.date <= today &&
     day.waitingRegularisationId === null &&
-    (CORRECTABLE.has(day.status) || (day.status === 'not_due' && day.date === today))
+    (CORRECTABLE.has(day.status) || (standsAs(day) === 'not_due' && day.date === today))
   );
 }
 

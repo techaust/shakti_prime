@@ -74,7 +74,7 @@ test.describe('as the Lead Converter, her own statement', () => {
     const lines = dataGrid(page, `What each result earned in ${label}`);
     await expect(rowOf(lines, seed.waitingSoNo)).toContainText('Not yet');
     await expect(rowOf(lines, seed.waitingSoNo)).toContainText(
-      'Paid out once the order is paid in full.',
+      'Released once the order is paid in full.',
     );
     await expect(rowOf(lines, seed.paidSoNo).getByText('₹500.00')).toHaveCount(3);
     await expect(page.getByText('Referral commission')).toHaveCount(0);

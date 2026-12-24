@@ -432,6 +432,25 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   });
 }
 
+/** The days these people asked for that nobody has answered, by person and type of leave. */
+async function waitingDaysOf(
+  tx: RequestTx,
+  employeeIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  if (employeeIds.length === 0) return new Map();
+  const r = schema.leaveRequests;
+  const rows = await tx
+    .select({
+      employeeId: r.employeeId,
+      leaveTypeId: r.leaveTypeId,
+      days: sql<string>`sum(${r.days})`,
+    })
+    .from(r)
+    .where(and(inArray(r.employeeId, [...employeeIds]), eq(r.state, 'requested')))
+    .groupBy(r.employeeId, r.leaveTypeId);
+  return new Map(rows.map((row) => [`${row.employeeId}/${row.leaveTypeId}`, Number(row.days)]));
+}
+
 /** What an approver weighs beside each request: the balance, what is then left, who is away. */
 async function decisionFacts(
   ctx: QueryContext,
@@ -442,17 +461,20 @@ async function decisionFacts(
     waiting.map((w) => w.id),
   );
   const balances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
+  const asked = await waitingDaysOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   const away = await awayBeside(ctx, waiting);
   return waiting.map((w) => {
     const balance =
       balances.find((b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId)
         ?.days ?? 0;
     const others = othersAway(w, away);
+    const allWaiting = asked.get(`${w.employeeId}/${w.leaveTypeId}`) ?? 0;
     return {
       ...w,
       canApprove: !needSecond.has(w.id),
       balance,
       leftAfter: balance - w.days,
+      otherWaitingDays: w.state === 'requested' ? allWaiting - w.days : allWaiting,
       othersAway: { count: others.length, names: others.slice(0, LEAVE_AWAY_NAMES) },
     };
   });

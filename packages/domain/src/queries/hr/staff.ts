@@ -13,13 +13,13 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { attendancePresence } from '../../hr/attendance-day';
+import { attendancePresence, attendanceTotals, workingDaysIn } from '../../hr/attendance-day';
 import { attendancePerson, loadAttendanceDays } from '../../hr/attendance-load';
 import { peopleOf } from '../../hr/attendance-people';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
-import { attendanceMonthTotals } from './attendance';
+import { monthSpan } from './attendance';
 import { newestIncentives } from './incentives';
 
 /**
@@ -198,14 +198,12 @@ async function presenceToday(
     ctx.tx,
     rows.map((r) => r.id),
   );
-  const onStaff = [...covered.values()].filter(
-    (p) => p.joinedOn <= date && (p.leftOn === null || p.leftOn >= date),
-  );
-  const { days } = await loadAttendanceDays(ctx.tx, onStaff, date, date, at);
+  const { days } = await loadAttendanceDays(ctx.tx, [...covered.values()], date, date, at);
   return new Map(
-    [...days].flatMap(([id, [day]]) =>
-      day === undefined ? [] : [[id, attendancePresence(day)] as const],
-    ),
+    [...days].flatMap(([id, [day]]) => {
+      const presence = day === undefined ? null : attendancePresence(day);
+      return presence === null ? [] : [[id, presence] as const];
+    }),
   );
 }
 
@@ -239,17 +237,20 @@ export async function readPersonFigures(
   const month = input.month ?? istCalendarDate(at).slice(0, 7);
   // Answers only a person the caller's attendance grant covers, or the caller themselves.
   const atWork = await attendancePerson(ctx.tx, input.employeeId);
-  const totals =
+  const { from, to } = monthSpan(month);
+  const days =
     atWork === undefined
       ? undefined
-      : (await attendanceMonthTotals(ctx.tx, [atWork], month, at)).get(atWork.id);
+      : (await loadAttendanceDays(ctx.tx, [atWork], from, to, at)).days.get(atWork.id);
   const readsStatement =
     hasGrant(grants, 'hr.incentive.manage', 'all') ||
     hasGrant(grants, 'hr.incentive.read', 'all') ||
     (own && hasGrant(grants, 'hr.incentive.read', 'own'));
   return PersonFiguresDto.parse({
     ...(settlesStaff(ctx) && person.missing !== null ? { missing: person.missing } : {}),
-    ...(totals === undefined ? {} : { attendance: { month, totals } }),
+    ...(days === undefined
+      ? {}
+      : { attendance: { month, totals: attendanceTotals(days), ...workingDaysIn(days) } }),
     ...(readsStatement
       ? {
           incentives:

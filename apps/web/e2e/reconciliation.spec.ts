@@ -122,8 +122,9 @@ test.describe('as Accounts, Tally work', () => {
     await savedMessagesGone(page);
     await snap(page, 'tally-to-match', {
       mask: [
-        // What waits and what is matched moves with the other projects' journeys.
-        page.getByRole('navigation', { name: 'Parts of Tally work' }).locator('span'),
+        // What waits and what is matched moves with the other projects' journeys. The tabs whole,
+        // since a count of one figure more moves the tabs after it.
+        page.getByRole('navigation', { name: 'Parts of Tally work' }),
         page.getByText(/^Read from Tally|^Nothing has been read/),
         dataGrid(page, TO_MATCH).locator('tbody tr, li').filter({ hasNotText: receipt.voucherNo }),
       ],
@@ -237,6 +238,8 @@ test.describe('as Accounts, Tally work', () => {
     const { receipt, toMatch, matched } = mine();
     await matchIt(page);
     await page.goto(matched);
+    await expect(recordRow(page, MATCHED, receipt.voucherNo)).toBeVisible();
+    const askedAbout = await recordRow(page, MATCHED, receipt.voucherNo).elementHandle();
     await askToUndo(page);
 
     // Somebody else undoes it meanwhile and matches it again: another match than the one asked about.
@@ -254,6 +257,9 @@ test.describe('as Accounts, Tally work', () => {
     await expectNoAxeViolations(page);
     await question(page).getByRole('button', { name: 'Not now' }).click();
     await expect(question(page)).toHaveCount(0);
+    // The list is read again then, and the row of the new match takes the place of the old one, with
+    // any menu opened on it meanwhile.
+    await askedAbout.waitForElementState('hidden');
     await expect(recordRow(page, MATCHED, receipt.voucherNo)).toBeVisible();
 
     // Asked again, it names the match there is now, with no word of the refusal, and is undone.

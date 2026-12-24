@@ -1,4 +1,4 @@
-import type { AttendanceDayStatus } from '@shakti/contracts';
+import type { AttendanceDayDto, AttendanceDayStatus } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   ATTENDANCE_MONTHS,
@@ -10,6 +10,7 @@ import {
   typedTime,
   offeredMonths,
   officesHref,
+  standsAs,
   decisionHref,
   decisionKind,
   teamAttendanceHref,
@@ -22,10 +23,23 @@ import {
 const TODAY = '2026-12-02';
 const RECORD = '01990000-0000-7000-8000-000000000001';
 
-const day = (date: string, status: AttendanceDayStatus, waiting: string | null = null) => ({
-  date,
-  status,
-  waitingRegularisationId: waiting,
+const day = (
+  date: string,
+  status: AttendanceDayStatus,
+  waiting: string | null = null,
+  dayOff: AttendanceDayDto['dayOff'] = null,
+) => ({ date, status, dayOff, waitingRegularisationId: waiting });
+
+describe('standsAs', () => {
+  it('says what is known of a day before it is over, and its status once it is', () => {
+    expect(standsAs(day(TODAY, 'not_due'))).toBe('not_due');
+    for (const dayOff of ['on_leave', 'holiday', 'weekly_off'] as const) {
+      expect(standsAs(day(TODAY, 'not_due', null, dayOff))).toBe(dayOff);
+      expect(standsAs(day('2026-12-09', 'not_due', null, dayOff))).toBe(dayOff);
+      // Somebody who came in on a day off is in.
+      expect(standsAs(day('2026-11-30', 'present', null, dayOff))).toBe('present');
+    }
+  });
 });
 
 describe('canAskToCorrect', () => {
@@ -44,6 +58,10 @@ describe('canAskToCorrect', () => {
   it('offers today, even before its window ends, but never a day to come', () => {
     expect(canAskToCorrect(day(TODAY, 'not_due'), TODAY)).toBe(true);
     expect(canAskToCorrect(day(TODAY, 'late'), TODAY)).toBe(true);
+    // Nobody is asked about a day they need not come, on the day itself either.
+    for (const dayOff of ['on_leave', 'holiday', 'weekly_off'] as const) {
+      expect(canAskToCorrect(day(TODAY, 'not_due', null, dayOff), TODAY)).toBe(false);
+    }
     expect(canAskToCorrect(day('2026-12-03', 'not_due'), TODAY)).toBe(false);
     expect(canAskToCorrect(day('2026-12-03', 'absent'), TODAY)).toBe(false);
   });

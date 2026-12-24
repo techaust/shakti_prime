@@ -26,9 +26,9 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 /** The table of each kind, and the columns of the record's id and of when it was made. */
 const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = {
   agentRun: ['agent_runs'],
-  checkIn: ['attendance_events'],
+  attendanceCheckIn: ['attendance_events'],
+  attendanceCorrection: ['regularisations'],
   customer: ['account_entities', 'account_id'],
-  dayCorrection: ['regularisations'],
   dispatch: ['dispatches'],
   employee: ['employees'],
   expenseClaim: ['expense_claims'],

@@ -2530,9 +2530,7 @@
   "recordPlace": {
     "title": {
       "agentRun": "This agent run belongs to {company}",
-      "checkIn": "This check-in belongs to {company}",
       "customer": "This customer belongs to {company}",
-      "dayCorrection": "This correction belongs to {company}",
       "dispatch": "This dispatch belongs to {company}",
       "employee": "This person works for {company}",
       "expenseClaim": "This expense claim belongs to {company}",
@@ -2551,7 +2549,9 @@
       "stockReturn": "This return belongs to {company}",
       "tallyCheck": "This daily check belongs to {company}",
       "tallyRecord": "This record from Tally belongs to {company}",
-      "warrantyClaim": "This warranty claim belongs to {company}"
+      "warrantyClaim": "This warranty claim belongs to {company}",
+      "attendanceCheckIn": "This check-in belongs to {company}",
+      "attendanceCorrection": "This correction belongs to {company}"
     },
     "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
     "bodyNoList": "You are now viewing {chosen}. Go back to {company} to see it.",
@@ -14857,7 +14857,6 @@
       "done": "Done",
       "each": "Each",
       "earned": "Earned",
-      "paidOut": "Paid out",
       "total": "Total",
       "notYet": "Not yet",
       "commission": "Referral commission",
@@ -14871,13 +14870,14 @@
         "below_slab": "Too little was done for the target to pay."
       },
       "waits": {
-        "order_paid": "Paid out once the order is paid in full.",
-        "month_confirmed": "Paid out once HR confirms the month."
+        "order_paid": "Released once the order is paid in full.",
+        "month_confirmed": "Released once HR confirms the month."
       },
       "state": {
         "withdrawn": "Taken back, as the order is no longer paid in full.",
         "cancelled": "Cancelled by HR."
-      }
+      },
+      "released": "Released"
     }
   },
   "fieldPhotos": {
@@ -16164,15 +16164,16 @@
       "note": "Ask HR to add you. Your days and your leave then show here."
     },
     "today": {
-      "cameIn": "{day}. You came in at {time}.",
-      "cameInAt": "{day}. You came in at {time}, at {place}.",
-      "cameInAtSite": "{day}. You came in at {time}, at a site.",
-      "waiting": "{day}. Your check-in waits to be accepted.",
-      "notIn": "{day}. You have not checked in yet.",
-      "holiday": "{day}. Today is a holiday.",
-      "dayOff": "{day}. Today is your day off.",
-      "onLeave": "{day}. You are on leave today.",
-      "plain": "{day}."
+      "cameIn": "You came in at {time}.",
+      "cameInAt": "You came in at {time}, at {place}.",
+      "cameInAtSite": "You came in at {time}, at a site.",
+      "waiting": "Your check-in waits to be accepted.",
+      "notIn": "You have not checked in yet.",
+      "holiday": "Today is a holiday.",
+      "dayOff": "Today is your day off.",
+      "onLeave": "You are on leave today.",
+      "plain": "{day}.",
+      "later": "Your shift starts later today."
     },
     "overview": {
       "toDo": "For you to do",
@@ -16206,7 +16207,11 @@
       "money": "Money to you",
       "moneyFailed": "Your claims did not load",
       "toPay": "{count, plural, one {A claim approved, to be paid} other {# claims approved, to be paid}}",
-      "noMoney": "No claim of yours waits to be paid."
+      "noMoney": "No claim of yours waits to be paid.",
+      "missed": "{day} counts as absent",
+      "missedNote": "There is no check-in and no leave.",
+      "missedMore": "{count, plural, one {<a>One other day</a> is like this.} other {<a># other days</a> are like this.}}",
+      "monthIn": "{month} so far, {company}"
     },
     "attendance": {
       "calendar": "Your days in {month}",
@@ -16293,14 +16298,15 @@
         "question": "Take back the correction of {day}?",
         "detail": "The day stays as it counts now. You can ask again.",
         "keep": "Keep it",
-        "done": "Your correction was taken back."
+        "done": "Your correction was taken back.",
+        "titleIn": "Your corrections, {company}"
       }
     },
     "correct": {
       "open": "Correct the day",
       "openLabel": "Correct the day, {day}",
       "title": "Correct {day}",
-      "intro": "Give the time you came in, the time you left, or both, and say why. Your manager or HR decides.",
+      "intro": "Give the time you came in, the time you left, or both, and say why. A time you leave empty stays as it is. Your manager or HR decides.",
       "now": "You came in at {time}.",
       "nowBoth": "You came in at {in} and left at {out}.",
       "checkIn": "Came in at",
@@ -16313,7 +16319,8 @@
       "reasonHelper": "Your manager reads it.",
       "reasonMissing": "Say why, in at least 3 characters.",
       "submit": "Ask to correct",
-      "saved": "Your correction was sent for an answer."
+      "saved": "Your correction was sent for an answer.",
+      "nowOut": "You left at {time}."
     },
     "leave": {
       "failed": "Your leave did not load",
@@ -16387,7 +16394,8 @@
         "saved": "{days, plural, one {You asked for # day of leave.} other {You asked for # days of leave.}}",
         "noKindsTitle": "There is no leave to ask for yet",
         "noKindsNote": "HR has not set up any leave for this company.",
-        "span": "{from} to {to}"
+        "span": "{from} to {to}",
+        "overlaps": "{state, select, approved {You already have approved leave on some of these days: {span}. Choose other days.} other {You already asked for leave on some of these days: {span}. Choose other days, or take that one back first.}}"
       }
     },
     "claims": {
@@ -16428,7 +16436,6 @@
       "failed": "Your incentives did not load",
       "earned": "Earned",
       "in": "in {month}",
-      "paidOut": "Paid out",
       "confirmed": "HR has confirmed the month",
       "notConfirmed": "HR has not confirmed the month yet",
       "waiting": "Waits",
@@ -16439,9 +16446,12 @@
       "caption": "What each result earned in {month}",
       "nothing": "You earned no incentive in this month.",
       "emptyTitle": "No month has been worked out yet",
-      "emptyNote": "A month's incentives show here the day after it ends."
+      "emptyNote": "A month's incentives show here the day after it ends.",
+      "released": "Released",
+      "releasedNote": "It is paid with your salary."
     },
-    "loadingRecord": "The page is loading."
+    "loadingRecord": "The page is loading.",
+    "inCompany": "{company}: {said}"
   },
   "teamAttendance": {
     "title": "Attendance",
@@ -16481,7 +16491,9 @@
       "askIn": "Asks to count {time} as the time they came in",
       "askOut": "Asks to count {time} as the time they left",
       "askBoth": "Asks to count {in} to {out}",
-      "quote": "“{reason}”"
+      "quote": "“{reason}”",
+      "replaces": "In place of {times}, accepted before",
+      "keeps": "{times}, accepted before, stays"
     },
     "cause": {
       "no_place": "The phone sent no place.",
@@ -16576,12 +16588,16 @@
         "waiting": "Waits for a decision",
         "away": "On leave",
         "day_off": "Day off",
-        "not_in": "No check-in yet"
+        "not_in": "No check-in yet",
+        "later": "Starts later",
+        "no_shift": "No shift yet"
       },
       "absent": "No check-in",
       "notJoined": "Joins later",
       "emptyTitle": "Nobody to show on this day",
-      "emptyNote": "You see the people you manage, or the whole company if you are HR or lead it."
+      "emptyNote": "You see the people you manage, or the whole company if you are HR or lead it.",
+      "later": "{count, plural, =0 {} one {# starts later.} other {# start later.}}",
+      "noShift": "{count, plural, =0 {} one {# has no shift yet.} other {# have no shift yet.}}"
     },
     "month": {
       "caption": "Each person in {month}",
@@ -16649,7 +16665,8 @@
       "saidApproved": "{person}, approved leave, {span}",
       "saidWaits": "{person}, waits for an answer, {span}",
       "company": "Company",
-      "filters": "Choose the company"
+      "filters": "Choose the company",
+      "more": "{count, plural, one {# more person is away.} other {# more people are away.}}"
     },
     "one": {
       "failed": "This leave did not load",
@@ -16674,6 +16691,7 @@
       },
       "answered": "On {day}."
     },
-    "dayCount": "{count, plural, one {# day} other {# days}}"
+    "dayCount": "{count, plural, one {# day} other {# days}}",
+    "otherWaiting": "{count, plural, one {# other day they asked for still waits for an answer.} other {# other days they asked for still wait for an answer.}}"
   }
 }
