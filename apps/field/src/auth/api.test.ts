@@ -51,6 +51,26 @@ describe('the API client', () => {
     expect(await down.me('t')).toEqual({ ok: false, reason: 'offline' });
   });
 
+  it('asks whether the phone is to empty itself, and takes nothing but a whole answer for it', async () => {
+    let answer: unknown = { ended: true, empty: true };
+    const fetchImpl = jest.fn(() => Promise.resolve(Response.json(answer)));
+    const api = createApi(fetchImpl as unknown as typeof fetch);
+    const from = tokenPair(1).refreshToken;
+    const phone = '6f1c2a4e-8b3d-4c5a-9e7f-0a1b2c3d4e5f';
+    expect(await api.check(from, phone)).toEqual({ ok: true, data: { ended: true, empty: true } });
+    await api.check(from, phone, { changes: 3, photos: 1 });
+    const calls = fetchImpl.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0]?.[0]).toBe('https://bos.test/api/v1/auth/mobile/check');
+    const body = (n: number) => JSON.parse(calls[n]?.[1].body as string) as unknown;
+    const asked = { refreshToken: from, deviceId: phone, appVersion: '1.0.0' };
+    expect(body(0)).toEqual(asked);
+    expect(body(1)).toEqual({ ...asked, emptied: { changes: 3, photos: 1 } });
+    for (const doubtful of [{ empty: true }, { ended: true, empty: 'yes' }, 'empty', null]) {
+      answer = doubtful;
+      expect(await api.check(from, phone)).toMatchObject({ ok: false });
+    }
+  });
+
   it('sends the phone’s alert token with the bearer, and null to forget it (F5)', async () => {
     const fetchImpl = jest.fn(() => Promise.resolve(Response.json({ registered: true })));
     const api = createApi(fetchImpl as unknown as typeof fetch);

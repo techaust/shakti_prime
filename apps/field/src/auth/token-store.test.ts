@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
-import { tokenStore } from './token-store';
+import { createTokenStore, tokenStore } from './token-store';
 
 const values = (SecureStore as unknown as { __values: Map<string, string> }).__values;
 
@@ -58,5 +58,49 @@ describe('the token store', () => {
     expect(await tokenStore.pinTries()).toBe(3);
     await tokenStore.savePin('1357');
     expect(await tokenStore.pinTries()).toBe(0);
+  });
+
+  it('keeps nothing while the phone empties itself but how far it is, and then again', async () => {
+    const store = createTokenStore();
+    await store.saveUserId('a person');
+    await store.saveEndedSignIn({ refreshToken: 'r'.repeat(43), until: 1, told: true });
+    const begun = {
+      refreshToken: 'r'.repeat(43),
+      deviceId: await store.deviceId(),
+      changes: 2,
+      photos: 1,
+      empty: false,
+    };
+    // One already on its way lands, and is found; one asked for later never does.
+    const late = store.saveRefreshToken('s'.repeat(43), 5);
+    await store.beginEmptying(begun);
+    await late;
+    await store.savePin('2468');
+    expect(await store.empty()).toBe(true);
+    expect([...values.keys()]).toEqual(['shakti.emptying']);
+    // As a new start of the app reads it.
+    expect(await createTokenStore().emptying()).toEqual(begun);
+    await store.emptied(begun);
+    expect(await store.emptying()).toEqual({ ...begun, empty: true });
+    await store.saveUserId('another person');
+    await store.clear();
+    expect(await store.emptying()).toEqual({ ...begun, empty: true });
+    await store.forgetEmptying();
+    expect(values.size).toBe(0);
+  });
+
+  it('is not empty while the phone’s alerts at Firebase are still to be dropped', async () => {
+    const store = createTokenStore();
+    await store.saveAlertTokenOf('a person');
+    await store.beginEmptying({
+      refreshToken: null,
+      deviceId: await store.deviceId(),
+      changes: 0,
+      photos: 0,
+      empty: false,
+    });
+    expect(await store.empty()).toBe(false);
+    await store.forgetAlertTokenOf();
+    expect(await store.empty()).toBe(true);
   });
 });
