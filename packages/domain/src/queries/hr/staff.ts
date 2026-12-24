@@ -159,10 +159,18 @@ export async function listStaff(
       left,
       ...(any === null ? {} : { missing: { any, shift, manager, leave } }),
     },
-    rows: page.map(({ sortName: _, missing, ...row }) => {
+    rows: page.map(({ missing, ...row }) => {
       const presence = today.get(row.id);
       return {
-        ...row,
+        id: row.id,
+        entityId: row.entityId,
+        name: row.name,
+        office: row.office,
+        managerName: row.managerName,
+        shiftName: row.shiftName,
+        joinedOn: row.joinedOn,
+        leftOn: row.leftOn,
+        signsIn: row.signsIn,
         ...(missing === null ? {} : { missing }),
         ...(presence === undefined ? {} : { today: presence }),
       };

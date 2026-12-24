@@ -1,5 +1,6 @@
 import {
   newId,
+  SALARY_SHEET_WARNING_NAMES,
   type Principal,
   type RoleKey,
   type SalarySheetContentDto,
@@ -419,6 +420,50 @@ describe('each employee once (PRD HR-04)', () => {
     expect(text).not.toContain('400');
     expect(text).not.toContain('hr4 paid after leaving');
     expect(text).not.toContain('9811112222');
+  });
+});
+
+describe('who the check’s warnings are about', () => {
+  const M = 11;
+
+  it('names the people each count is of, in the pass that works the sheet out', async () => {
+    const unsure = await staff('hr4 undecided', dayOf(M, 1), { leftOn: dayOf(M, 27) });
+    const shiftless = await staff('hr4 shiftless', dayOf(M, 1), {
+      leftOn: dayOf(M, 27),
+      noShift: true,
+    });
+    const gone = await staff('hr4 gone before', dayOf(1, 1), { leftOn: dayOf(M - 1, 5) });
+    const weekday = [6, 7, 8].map((d) => dayOf(M, d)).find((d) => isoWeekday(d) !== 7) ?? '';
+    await checkIn(unsure, `${weekday}T09:30:00`, 'office_in', true);
+    await asMigrator(async (m) => {
+      for (const d of [9, 10]) {
+        await m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                             requested_by)
+                values (${newId()}, ${E}, ${shiftless.employeeId}, ${dayOf(M, d)},
+                        ${`${dayOf(M, d)}T09:30:00+05:30`}, 'hr4 forgot', ${shiftless.userId})`;
+      }
+    });
+    const { warnings, lines } = await asPrincipal(accounts, (ctx) =>
+      checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
+    );
+    const ids = (people: { employeeId: string }[]) => people.map((p) => p.employeeId);
+    expect(warnings.undecided).toContainEqual({
+      employeeId: unsure.employeeId,
+      name: 'hr4 undecided',
+    });
+    expect(ids(warnings.noShift)).toContain(shiftless.employeeId);
+    // Two requests of one person: counted twice, named once.
+    expect(ids(warnings.waiting).filter((id) => id === shiftless.employeeId)).toHaveLength(1);
+    expect(warnings.waitingRegularisations).toBeGreaterThanOrEqual(2);
+    for (const people of [warnings.undecided, warnings.noShift, warnings.waiting]) {
+      expect(ids(people)).not.toContain(gone.employeeId);
+      expect(people.every((p) => Object.keys(p).sort().join() === 'employeeId,name')).toBe(true);
+    }
+    // Each list is of the people its count counts, up to the most named.
+    const most = (n: number) => Math.min(n, SALARY_SHEET_WARNING_NAMES);
+    expect(warnings.undecided).toHaveLength(most(warnings.undecidedPeople));
+    expect(warnings.noShift).toHaveLength(most(warnings.noShiftPeople));
+    expect(lines.find((l) => l.employeeId === unsure.employeeId)?.undecidedDays).toBe(1);
   });
 });
 

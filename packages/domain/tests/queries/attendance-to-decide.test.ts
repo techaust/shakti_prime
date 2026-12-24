@@ -157,7 +157,7 @@ const page = (
 async function pages(
   who: Principal,
   limit?: number,
-  between: (after: number) => Promise<void> = async () => {},
+  between: (after: number) => Promise<void> = () => Promise.resolve(),
 ): Promise<AttendanceToDecideDto[]> {
   const all: AttendanceToDecideDto[] = [];
   let cursor: string | null = null;

@@ -44,6 +44,7 @@ import {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
@@ -767,6 +768,22 @@ describe("the statements, under each reader's own rights", () => {
       totals: { earned: '100.00', released: '50.00', waiting: '50.00', withdrawn: '0.00' },
     });
     expect(rows.filter((r) => r.kind === 'partner').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('says a person waits for no payment of an order a credit note settled', async () => {
+    const page = await read(hr, (ctx) =>
+      listIncentivePayees(ctx, {
+        entityId: E,
+        month: '1996-04',
+        kind: 'person',
+        q: 'Incentive person',
+        limit: 50,
+      }),
+    );
+    expect(page.rows.find((r) => r.id === person.id)).toMatchObject({
+      totals: { earned: '100.00', released: '50.00', waiting: '50.00', withdrawn: '0.00' },
+      waitsFor: { month: false, orders: 0, settled: 1 },
+    });
   });
 
   it('a person reads only their own month and statement', async () => {
