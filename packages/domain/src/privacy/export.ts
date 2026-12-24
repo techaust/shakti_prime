@@ -460,6 +460,9 @@ export function buildPrivacyExport(
       data: Buffer.from(`${BOM}${exportCsv(section, sectionRows, copy)}`, 'utf8'),
     });
   }
-  const note = { name: copy.noteName, data: Buffer.from(copy.note(counts, records.leftOut === true), 'utf8') };
+  const note = {
+    name: copy.noteName,
+    data: Buffer.from(copy.note(counts, records.leftOut === true), 'utf8'),
+  };
   return { bytes: zipArchive([note, ...files, ...attachments]), counts, rows };
 }
