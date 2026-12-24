@@ -379,6 +379,7 @@ Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shel
 | 11 | Low, confirmed | `packages/domain/src/queries/calls/calling-team.ts:50` | "The person who is most behind comes first", but people who are away stand above those at work when nobody is late, and a person with 14 calls today is "Away" where no presence was recorded | Team lead's Calling: three away people first, then the one on time with 19 to call | Put those away after those present at equal places |
 | 12 | Low, confirmed | `docs/05-database.md:785`, and this file's table of part 1 | The index is said to be in 0447, which is another slice's migration; it is `0459_vs_leads_chats_index` | The migrations folder | One number, twice |
 | 13 | Low, confirmed | `components/calling/use-call-logging.ts` (`heldInput`) | An outcome with no call placed now carries the computer's own time as the call's start. A clock two hours slow stores the call two hours early; before 9 AM by that clock it would be refused (read) | Clock 120 minutes slow: `started_at` 120 minutes before `created_at` | Send how long ago it was pressed, or leave the start out when the outcome goes at once |
+| 14 | Low, confirmed | `packages/domain/tests/queries/chats.test.ts`, `components/calling/workspaces.test.tsx` | Two rules have no test of their own: Waiting for us leaves out a chat the person may read and not answer, and the keys rest while a person types | The first taken out: `chats` and `team-lead-across` pass (61 tests). The second taken out: the 58 unit tests of `components/calling` pass; the journeys were not run on it | One case for each |
 
 **In others' work, not this slice's:** the leads list gives each number as a `tel:` link, which asks neither the hours, nor consent, nor the do-not-disturb list (`leads-screen.tsx:123`, `main`'s; the list is vs-customers's). A call left on the line by `N` is named nowhere afterwards, so its outcome is easily forgotten (`main`'s behaviour too). `docs/runs/phase7/fu-label-files.md` names a branch that the link check reads as a missing file.
 
@@ -399,7 +400,19 @@ Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shel
 
 ### Checks
 
-Lint, the format, the copy lint, the budgets and the planted changes are still running; their results follow.
+| Check | Result |
+|---|---|
+| Domain, 13 security files of the slice's reads and of the calls' commands | 221 passed |
+| Web security: `team-lead-across`, `actions`, `no-order-amounts` | 86 passed |
+| Web unit tests, whole | 3,216 passed, 1 skipped |
+| Journeys on the computer's size, 17 names of spec files (no pictures compared) | 105 passed |
+| Typecheck, whole and uncached | 12 of 12 |
+| Lint of the touched folders of `apps/web`, `packages/domain` and `packages/contracts`; copy lint; format | clean |
+| `js-budget` | 140 pages within; a lead's page 195.8 of 205 kB, Calling 198.6 of 199 |
+| `db:generate` | no change |
+| `check-doc-links.py` | one line, `fu-label-files.md`, not this slice's |
+
+**Planted changes, each taken out again:** Make a quote offered without the right (3 tests fail), the team's order turned round (1 fails), a lead's page off the quiet list (1 fails). Two were noticed by no test that was run, finding 14.
 
 ### Scores beside the drawing
 
