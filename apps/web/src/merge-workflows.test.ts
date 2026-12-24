@@ -2057,6 +2057,11 @@ const ADDED: [string, string][] = [
 ];
 /** It has been there all along, so its commands are no news. */
 const WITH_FAKE = relocked(...ADDED);
+/** What its entry says of its commands. */
+const FAKE_SAYS = (value: string): [string, string] => [
+  `${sha512('n')}}\n    hasBin: true\n`,
+  `${sha512('n')}}\n    hasBin: ${value}\n`,
+];
 /** The runner names it as a peer, and its snapshot holds it, in either of the two places. */
 const AS_PEER: [string, string] = [RUNNER_PEERS, `${RUNNER_PEERS}      fake: '*'\n`];
 const PEER_HELD: [string, string] = [HELPER, `${HELPER}      fake: 1.0.0\n`];
@@ -2493,6 +2498,12 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
         [HELPER, `${HELPER}      fake: 2.0.0\n`],
         OWN_FAKE('1.0.0'),
       ),
+      names: 'vitest brings fake (new)',
+    },
+    {
+      what: 'a peer brought along that says it has commands in another way',
+      base: relocked(...ADDED, FAKE_SAYS("'true'")),
+      pushed: relocked(...ADDED, FAKE_SAYS("'true'"), AS_PEER, PEER_HELD),
       names: 'vitest brings fake (new)',
     },
     {
