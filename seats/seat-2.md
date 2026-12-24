@@ -1,15 +1,7 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 07:38 UTC
+updated: 24-12-2026 09:25 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 885
-role: review
-branch: feat/vs-returns
-run_file: docs/runs/phase7/vs-returns.md
-wait_for: none
-done_when: review: vs-returns done
-note: Beside the lost phone. Tier A in its two commands. By data: a claim ended with the product that came (another vendor's, one already used, one received before the claim, one since returned or scrapped, twice at once, a receipt taken back afterwards), a claim started on a product out of warranty, the leftovers' bin hidden from whoever counts it, by every read; every role and company. Then in the browser as each role that opens returns, leftovers and claims: beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, by keyboard, with no signal, with your own scores; every figure against the list it counts.
 
 lane: 887
 role: build
@@ -18,3 +10,19 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: none
 done_when: report: fu-phone-empty done
 note: Continue: the lead's answers stand at the end of the report.
+
+lane: 904
+role: review
+branch: feat/vs-returns
+run_file: docs/runs/phase7/vs-returns.md
+wait_for: report: vs-returns fixes
+done_when: review: vs-returns check
+note: Your fifteen findings by the ways you found them, the search over the lists, the product's place under the lock with two people at once, two roles in two companies, and the owner's 15 days. Then what the fixes brought with them. A fine review; the same eye again.
+
+lane: 905
+role: review
+branch: feat/vs-projects
+run_file: docs/runs/phase7/vs-projects.md
+wait_for: report: vs-projects done
+done_when: review: vs-projects done
+note: Opens when Projects is reported done. As a Project Manager with thirty projects, a Field Engineer who sees their own, an Executive, Accounts and a Team Lead, of one company and two: a step done out of order, a paper missing, a customer who cannot sign, a loan that waits, a project on hold and cancelled, two people on one project. Is every date, step and paper on the screen what is stored; who sees a price, a cost, an identity paper, in every answer the browser gets. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
