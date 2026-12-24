@@ -10,6 +10,55 @@
   --animate-sheet-in-left: ui-sheet-in-left var(--motion-panel) ease-out;
 }
 
+/* A phone's row (`phone-rows.tsx`). What is pressed in it is 44 px high (docs/08-design-system.md §9):
+   the name's link reaches into the space of the row above and below it, and one among the values
+   makes its line that high. The kit's own buttons, which are `inline-flex`, have the height. */
+@utility phone-name {
+  & :is(a, button):not(.inline-flex) {
+    display: inline-block;
+    max-width: 100%;
+    margin-block: calc(--spacing(3) * -1);
+    padding-block: --spacing(3);
+    text-align: left;
+  }
+  /* Two things to press never share a place. */
+  li:has(dl :is(a, button)) & {
+    margin-bottom: --spacing(3);
+  }
+}
+
+@utility phone-value {
+  & :is(a, button):not(.inline-flex) {
+    display: inline-block;
+    max-width: 100%;
+    padding-block: --spacing(3);
+  }
+  /* A box to fill in has the line to itself. */
+  &:has(select, textarea, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    width: 100%;
+    & > dd {
+      flex-grow: 1;
+    }
+  }
+}
+
+/* The buttons share the line they have; several may stand in one box of the caller's. A sign alone,
+   such as More, stands at the right of a figure too. */
+@utility phone-actions {
+  & > *,
+  & > div > * {
+    flex-grow: 1;
+  }
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: --spacing(2);
+  }
+  &:has(.size-control:only-child) {
+    flex: 0 1 auto;
+  }
+}
+
 @keyframes ui-fade-in {
   from {
     opacity: 0;

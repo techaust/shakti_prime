@@ -887,7 +887,9 @@ test('a list draws its table or its rows, and both once the screen has been both
   await page.setViewportSize({ width: 400, height: 860 });
   await openRows(page);
   const name = 'Orders on their way, Light';
-  const table = page.locator('table', { has: page.locator('caption', { hasText: name }) });
+  const table = page
+    .getByRole('region', { name, exact: true, includeHidden: true })
+    .locator('table');
   const rows = page.locator(`ul[aria-label="${name}"]`);
   await expect(rows).toBeVisible();
   await expect(table).toHaveCount(0);
@@ -997,9 +999,10 @@ test('the rows hold on every phone, with large text too, and break no amount', a
 });
 
 test('a picture keeps the room of the button in the last column', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1200, height: 800 });
   await openParts(page);
-  const table = light(page).getByRole('table').filter({ hasText: 'Decide' });
+  // The column's heading is as narrow as may be, and its button is the widest thing in it.
+  const table = light(page).getByRole('table', { name: 'Orders by village' });
   // As `snap()` does for a value that changes from run to run.
   await markFixedWidths([table.locator('tbody td').first()]);
   await table.evaluate((el) => {

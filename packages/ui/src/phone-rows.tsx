@@ -69,25 +69,13 @@ export function endField(fields: readonly CardField[]): CardField | undefined {
   );
 }
 
-/**
- * What is pressed is 44 px high (docs/08-design-system.md §9): the name's link reaches into the
- * space of the row above and below it, and one among the values makes its line that high. The
- * kit's own buttons, which are `inline-flex`, have the height already.
- */
-const nameRoom =
-  '[&_:is(a,button):not(.inline-flex)]:-my-3 [&_:is(a,button):not(.inline-flex)]:inline-block [&_:is(a,button):not(.inline-flex)]:max-w-full [&_:is(a,button):not(.inline-flex)]:py-3 [&_:is(a,button):not(.inline-flex)]:text-left';
-const valueRoom =
-  '[&_:is(a,button):not(.inline-flex)]:inline-block [&_:is(a,button):not(.inline-flex)]:max-w-full [&_:is(a,button):not(.inline-flex)]:py-3 [&_:is(a,button):not(.inline-flex)]:text-left';
-
 /** A name and its value in the line under the row's own name; under each other where they do not fit. */
 function Value({ field }: { field: CardField }) {
   return (
     <div
       className={join(
         // In the line as a word is, so that the values flow beside the figure's name.
-        'mr-3 inline-flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 align-baseline has-[dd:empty]:hidden',
-        // A box to fill in has the line to itself.
-        'has-[select,textarea,input:not([type=checkbox],[type=radio],[type=hidden])]:w-full',
+        'phone-value mr-3 inline-flex max-w-full min-w-0 flex-wrap items-baseline gap-x-1.5 align-baseline has-[dd:empty]:hidden',
         field.place === 'own' && 'w-full',
       )}
     >
@@ -95,10 +83,8 @@ function Value({ field }: { field: CardField }) {
       <dd
         className={join(
           'max-w-full min-w-0 break-words',
-          'has-[select,textarea,input:not([type=checkbox],[type=radio],[type=hidden])]:grow',
           field.numeric === true && 'tabular-nums',
           field.labelHidden === true && 'text-text-muted',
-          valueRoom,
         )}
       >
         {field.value}
@@ -111,7 +97,9 @@ function Value({ field }: { field: CardField }) {
  * A table's row on a phone, as drawn (docs/08-design-system.md §6): the name, a line under it, the
  * figure or the state at the right, and the row's button at its right, or under it at full width
  * where there is a figure or the button does not fit. With large text what does not fit beside
- * something stands under it.
+ * something stands under it. What it does to the links, the boxes and the buttons the caller puts
+ * in it stands in `styles.css` (`phone-name`, `phone-value`, `phone-actions`), so that no page
+ * downloads it with its script.
  */
 export function PhoneRow({
   title,
@@ -133,7 +121,7 @@ export function PhoneRow({
   return (
     <li
       className={join(
-        '@container border-border group flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3',
+        '@container border-border flex flex-wrap items-start gap-x-3 gap-y-2.5 border-b py-3',
         // The tint reaches past the words, which keep their place.
         chosen && 'bg-accent-soft -mx-2 px-2',
         total && 'font-semibold',
@@ -144,27 +132,16 @@ export function PhoneRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start gap-x-3">
             {nothing(title) ? null : (
-              <div
-                className={join(
-                  'min-w-0 grow basis-32 font-semibold break-words',
-                  nameRoom,
-                  // Two things to press never share a place.
-                  'group-has-[dl_:is(a,button)]:mb-3',
-                )}
-              >
+              <div className="phone-name min-w-0 grow basis-32 font-semibold break-words">
                 {title}
               </div>
             )}
             {end === undefined ? null : (
-              <dl className="ml-auto max-w-full min-w-0 text-right">
+              <dl className="phone-value ml-auto max-w-full min-w-0 text-right">
                 <dt className="sr-only">{end.label}</dt>
                 {/* An amount broken between its digits reads as another one, so it gets smaller. */}
                 <dd
-                  className={join(
-                    'max-w-full break-words',
-                    end.numeric === true && 'tabular-nums',
-                    valueRoom,
-                  )}
+                  className={join('max-w-full break-words', end.numeric === true && 'tabular-nums')}
                   style={{ fontSize: 'min(var(--font-body-size), 10cqi)' }}
                 >
                   {end.value}
@@ -192,11 +169,8 @@ export function PhoneRow({
       {nothing(actions) ? null : (
         <div
           className={join(
-            'flex max-w-full grow flex-wrap gap-2 empty:hidden',
-            '[&>*]:grow [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2 [&>div>*]:grow',
+            'phone-actions flex max-w-full grow flex-wrap gap-2 empty:hidden',
             end !== undefined && 'basis-full',
-            // A sign alone, such as More, stands at the right all the same.
-            'has-[.size-control:only-child]:grow-0 has-[.size-control:only-child]:basis-auto',
             roomForButtons,
           )}
         >

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CardList } from './card-list';
@@ -100,9 +102,11 @@ describe('a row', () => {
         fields={[field('phone', <a href="tel:1">Call</a>)]}
       />,
     );
+    expect(row).toMatch(/<div class="phone-name[^>]*><a href="\/chomu">/);
+    expect(row).toMatch(/<div class="phone-value[^>]*><dt.*<a href="tel:1">/);
     // A line of 22 px with 12 px over and under it; the kit's own buttons are high enough.
-    expect(row.match(/\[&amp;_:is\(a,button\):not\(\.inline-flex\)\]:py-3/g)).toHaveLength(2);
-    expect(row).toContain('group-has-[dl_:is(a,button)]:mb-3');
+    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    expect(styles.match(/padding-block: --spacing\(3\);/g)).toHaveLength(2);
   });
 });
 

@@ -6,14 +6,12 @@ import { Button } from './button';
 import { cn } from './cn';
 import { useScrolls } from './scroll-region';
 import {
-  canHideColumn,
   columnLabel,
   isSortable,
   nextSort,
   primaryColumn,
   selectionState,
   toggleAllSelection,
-  toggleColumn,
   toggleRowSelection,
   visibleColumns,
   type GridColumnShape,
@@ -186,6 +184,8 @@ function ChooserMenu<T>({
   return (
     <DeferredMenu
       failed={failed}
+      // Beside the menu's own code, so that a list downloads neither before it is asked for.
+      load={() => import('./chooser-items')}
       trigger={
         <Button variant="secondary" size="sm">
           <Columns3 aria-hidden />
@@ -193,54 +193,14 @@ function ChooserMenu<T>({
         </Button>
       }
     >
-      {(menu) => (
-        <>
-          {chooser === undefined ? null : (
-            <>
-              <menu.DropdownMenuLabel>{chooser.label}</menu.DropdownMenuLabel>
-              {columns.map((c) => {
-                const name = columnLabel(c);
-                if (name === undefined) return null;
-                const hideable = canHideColumn(c, columns);
-                return (
-                  <menu.DropdownMenuCheckboxItem
-                    key={c.id}
-                    checked={!hideable || !chooser.hidden.includes(c.id)}
-                    disabled={!hideable}
-                    // Stays open, so several columns can be changed in one go.
-                    onSelect={(e) => {
-                      e.preventDefault();
-                    }}
-                    onCheckedChange={() => {
-                      chooser.onHiddenChange(toggleColumn(columns, chooser.hidden, c.id));
-                    }}
-                  >
-                    {name}
-                  </menu.DropdownMenuCheckboxItem>
-                );
-              })}
-            </>
-          )}
-          {densityChoice === undefined ? null : (
-            <>
-              {chooser === undefined ? null : <menu.DropdownMenuSeparator />}
-              <menu.DropdownMenuLabel>{densityChoice.label}</menu.DropdownMenuLabel>
-              <menu.DropdownMenuRadioGroup
-                value={density}
-                onValueChange={(value) => {
-                  densityChoice.onChange(value === 'compact' ? 'compact' : 'comfortable');
-                }}
-              >
-                <menu.DropdownMenuRadioItem value="comfortable">
-                  {densityChoice.comfortable}
-                </menu.DropdownMenuRadioItem>
-                <menu.DropdownMenuRadioItem value="compact">
-                  {densityChoice.compact}
-                </menu.DropdownMenuRadioItem>
-              </menu.DropdownMenuRadioGroup>
-            </>
-          )}
-        </>
+      {(menu, { ChooserItems }) => (
+        <ChooserItems
+          menu={menu}
+          columns={columns}
+          chooser={chooser}
+          density={density}
+          densityChoice={densityChoice}
+        />
       )}
     </DeferredMenu>
   );
