@@ -77,4 +77,8 @@ The voice worker, the Tally connector and the scripts reach no file store. `apps
 
 **Red first:** `store-writes.test.ts` (nine places), `print-two-runs.test.ts` (all three), `s3-limits.test.ts` (four of seven without the limit), and the attendance answer.
 
+### 25-12-2026, the lead: the early check, read and approved
+
+The row held while its bytes go, and the bytes proved before a row is ready: that is the shape. Go straight on. Three things to show in `done`: the first round on a new environment counts and deletes nothing, seen in a test; a page of the listing that cannot be read ends the round with nothing deleted from it; and in one line whether the role of `infra/aws` may list the bucket as the round needs, read from the file, since the owner sees that one. #490 (with `LeaveDecidedDto`) is on `main` now: take it in at the end.
+
 ## Review
