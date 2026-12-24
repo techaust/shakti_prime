@@ -100,4 +100,8 @@ From the review of the stock area: at 320 px "Customers" and "Converting" touch 
 
 `ListFilters`: a long choice is cut off ("Commercial solar projects", at 1280 px), and the search box is too narrow for its hint. Both are mended for every list.
 
+### 24-12-2026, the lead: the filter row, once more
+
+From Projects: with five filters at 1280 and 1440 px, *Clear them* stands alone on a second line, and the search box's hint is cut there too. At 320 px and with large text the row of tabs scrolls without showing that there is more.
+
 ## Review
