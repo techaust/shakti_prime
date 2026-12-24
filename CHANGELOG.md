@@ -17,6 +17,9 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#490** (25-12-2026) Two slices:
+  - vs-kit-rows: a list on a phone is a row in place of a card (the name, one line under it, the figure or the state at its right with its own name beneath, buttons a thumb can press), with the shared parts the areas build on: units, steps, switches, choices as cards, a list beside a record, a form's page;
+  - fu-small-ones: small points left by earlier reviews; an approver's note on a leave is out of the answers that need not carry it, and the notice after moving leads tells whoever cannot see every lead that some may be left.
 - **#489** (24-12-2026) The papers in their new layout (vs-print): the quotation, proforma, delivery challan, purchase order, count sheet, handover kit and salary sheet say what they are, whom they are for and what to pay or do, with each page numbered; a cancelled paper says so on every page; a payment the customer's loan holds back is not asked for; a print that ends late never replaces a newer one. Migrations 0474 to 0476.
 - **#488** (24-12-2026) Two slices:
   - fu-visit-cancelled: the customer of a cancelled visit is told on WhatsApp, by the day they were last told, and where that fails somebody in the office gets a notice to call, once. Migrations 0472 and 0473;
