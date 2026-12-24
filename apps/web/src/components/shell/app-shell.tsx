@@ -27,7 +27,7 @@ import { preload, useShellPart } from './shell-part';
 import { SideMenu } from './side-menu';
 import { SideNames } from './side-names';
 import { rememberSidebar } from './sidebar-state';
-import type { ShellSettings, StaffMenu } from './staff-menu';
+import { markedEntry, type ShellSettings, type StaffMenu } from './staff-menu';
 
 const noSubscribe = () => () => undefined;
 
@@ -58,7 +58,8 @@ function Brand({ collapsed, iconSprite }: { collapsed: boolean; iconSprite: stri
     <Link
       href="/home"
       className={cn(
-        'h-topbar mb-1 flex shrink-0 items-center px-4.5',
+        // It reaches the edges of the screen, so the focus ring stands inside it.
+        'h-topbar mb-1 flex shrink-0 items-center px-4.5 focus-visible:-outline-offset-2',
         collapsed && 'justify-center px-0',
       )}
     >
@@ -67,14 +68,23 @@ function Brand({ collapsed, iconSprite }: { collapsed: boolean; iconSprite: stri
   );
 }
 
+/** A way of the shell's that is open, marked as the menu marks its lines. */
+const barLink =
+  'aria-[current=page]:bg-surface aria-[current=page]:border aria-[current=page]:border-border-strong aria-[current=page]:[&_svg]:text-accent-text';
+
 /** The Agent Inbox in the top bar, with how many items wait (99+ beyond 99). */
-function InboxLink({ count }: { count: number | null }) {
+function InboxLink({ count, current }: { count: number | null; current: boolean }) {
   const t = useTranslations('shell');
   const label =
     count === null ? t('inbox') : count >= 100 ? t('inboxMoreLabel') : t('inboxWaiting', { count });
   return (
-    <Button asChild variant="ghost" size="icon" className="relative">
-      <Link href="/inbox" aria-label={label} title={label}>
+    <Button asChild variant="ghost" size="icon" className={cn('relative', barLink)}>
+      <Link
+        href="/inbox"
+        aria-current={current ? 'page' : undefined}
+        aria-label={label}
+        title={label}
+      >
         <InboxIcon aria-hidden />
         {count === null || count === 0 ? null : (
           <CountBadge>{count >= 100 ? t('inboxMore') : String(count)}</CountBadge>
@@ -85,12 +95,20 @@ function InboxLink({ count }: { count: number | null }) {
 }
 
 /** Talk to Shakti, for whoever may use the voice; in the phone's sheet it stands with its words. */
-function TalkLink({ href, onNavigate }: { href: Route; onNavigate?: () => void }) {
+function TalkLink({
+  href,
+  current,
+  onNavigate,
+}: {
+  href: Route;
+  current: boolean;
+  onNavigate?: () => void;
+}) {
   const t = useTranslations('shell');
   if (onNavigate !== undefined) {
     return (
-      <Button asChild variant="ghost" className={sheetRow}>
-        <Link href={href} onClick={onNavigate}>
+      <Button asChild variant="ghost" className={cn(sheetRow, barLink)}>
+        <Link href={href} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
           <TalkIcon aria-hidden />
           {t('talk')}
         </Link>
@@ -98,8 +116,13 @@ function TalkLink({ href, onNavigate }: { href: Route; onNavigate?: () => void }
     );
   }
   return (
-    <Button asChild variant="ghost" size="icon" className="max-md:hidden">
-      <Link href={href} aria-label={t('talk')} title={t('talk')}>
+    <Button asChild variant="ghost" size="icon" className={cn('max-md:hidden', barLink)}>
+      <Link
+        href={href}
+        aria-current={current ? 'page' : undefined}
+        aria-label={t('talk')}
+        title={t('talk')}
+      >
         <TalkIcon aria-hidden />
       </Link>
     </Button>
@@ -182,6 +205,13 @@ export function AppShell({
     (c) => activeCompany === undefined || c.entityId === activeCompany,
   );
 
+  const at = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  // The person's own screens hang on their button, where no line of the menu holds them.
+  const own =
+    markedEntry(pathname, menu) === 'myWork' ||
+    at('/settings/profile') ||
+    at('/settings/notifications');
+
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
     setMenuPath(pathname);
@@ -242,12 +272,17 @@ export function AppShell({
             {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
             {collapsed ? null : t('collapse')}
           </Button>
-          <DeferredProfileMenu person={person} companies={inView} collapsed={collapsed} />
+          <DeferredProfileMenu
+            person={person}
+            companies={inView}
+            current={own}
+            collapsed={collapsed}
+          />
         </div>
       </SideNames>
 
       <div className="max-md:pb-phone-bar flex min-w-0 flex-1 flex-col">
-        <header className="bg-ground h-topbar sticky top-0 z-30 flex shrink-0 items-center gap-2 pr-4 pl-1 max-md:gap-0.5 max-md:px-2">
+        <header className="bg-ground h-topbar @container sticky top-0 z-30 flex shrink-0 items-center gap-2 pr-4 pl-1 max-md:gap-0.5 max-md:px-2">
           <DeferredCompanySwitcher companies={companies} active={activeCompany} />
 
           <Button
@@ -256,23 +291,28 @@ export function AppShell({
             onClick={togglePalette}
             onPointerEnter={preloadPalette}
             onFocus={preloadPalette}
-            className="text-text-muted border-border max-md:size-control-phone h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
+            className="text-text-muted border-border max-md:size-control-phone @container h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
           >
             <SearchIcon aria-hidden />
-            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone. */}
-            <span className="flex-1 truncate text-left max-md:sr-only">{t('search')}</span>
+            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
+                and where the box has no room for a word of them. */}
+            <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
+              {t('search')}
+            </span>
             {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
             <kbd
               aria-hidden
-              className="border-border text-text-muted text-caption rounded-sm border px-1.5 font-sans max-md:hidden"
+              className="border-border text-text-muted text-caption hidden rounded-sm border px-1.5 font-sans @3xs:block max-md:hidden"
             >
               {isMac ? t('shortcutMac') : t('shortcutOther')}
             </kbd>
           </Button>
 
           <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
-            {talk === undefined ? null : <TalkLink href={talk} />}
-            {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
+            {talk === undefined ? null : <TalkLink href={talk} current={at(talk)} />}
+            {inboxCount === undefined ? null : (
+              <InboxLink count={inboxCount} current={at('/inbox')} />
+            )}
             <NotificationBell initial={noticeCount} pushKey={pushKey} />
             {/* HP1: the help of this screen, its feedback form and the role's guide. */}
             <HelpButton />
@@ -307,19 +347,26 @@ export function AppShell({
           <>
             <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
             <div className="border-border mx-2.5 mt-1 flex flex-col gap-0.5 border-t pt-2">
-              {talk === undefined ? null : <TalkLink href={talk} onNavigate={closeSheet} />}
+              {talk === undefined ? null : (
+                <TalkLink href={talk} current={at(talk)} onNavigate={closeSheet} />
+              )}
               <Button
                 variant="ghost"
                 className={sheetRow}
                 onClick={() => {
                   closeSheet();
-                  openHelp();
+                  openHelp(menuButton);
                 }}
               >
                 <HelpIcon aria-hidden />
                 {t('helpForScreen')}
               </Button>
-              <DeferredProfileMenu person={person} companies={inView} onNavigate={closeSheet} />
+              <DeferredProfileMenu
+                person={person}
+                companies={inView}
+                current={own}
+                onNavigate={closeSheet}
+              />
             </div>
           </>
         ),
