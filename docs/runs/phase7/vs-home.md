@@ -583,6 +583,13 @@ The shared rows, with their review's mends, are on `main` (`feat/vs-kit-rows` is
 
 The pictures are in (8a7834f2a); name those that change. `report: vs-home ready`. Seat 20 looks at N1 to N4 alone.
 
+### 25-12-2026, the lead: what the browser part adds, into the same round
+
+- **N1b, with N1.** A screen's name is not enough: `opens()` is true only where the scope held in every company viewed is as wide as the one held in that company, for each grant the screen asks. Then a record read at *team* or *all* in one company is no dead link behind an *own* of the other. The walk over the 20 pairs follows the rows of Home's lists too, all 506 links.
+- **N5.** For a General Manager and an Executive *Needs you* stands before the day, on a computer too, and a lane of the day draws three rows at most, then "and n more" (a link where the area's list opens). What waits then begins on the first screen with four companies.
+- **N10.** The page itself holds the parts in the order they are read: the keyboard never goes back up. What stands elsewhere on a computer is moved by the layout there.
+- **N6** here too: the figure is a link only where its list holds just these. **N7:** the quote's number and amount. **N9:** the place first. **N8** goes with N4. **N11** is the kit's, for `feat/vs-shell-panels`.
+
 ## Review
 
 ### 24-12-2026, seat 17
@@ -654,19 +661,64 @@ Beside the drawing, also not named by the builder: late callbacks are one line (
 **Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.
 
 ### 24-12-2026, seat 20 (lane 1057): the check after the fix round
-Opus 5.6 at high, on the code of `9a8c88322` (`acfa13d01` after it changes journeys and pictures alone). **Under way: everything that needs no browser is done; what needs Chromium waits for the machine's one browser. So far: no, not to integration yet (N1).**
+Opus 5.6 at high, on the code of `9a8c88322` (`acfa13d01` after it changes journeys and pictures alone). **Verdict: no, not to integration yet. N1 with its remainder N1b blocks it** (buttons of Home that end in "not found" for people of two roles). Lane 1063 is mending N1 to N4 and the rest of H1; with N1b in the same rule nothing high is left. The lead's bar of 9 is met by the caller alone: the converter and the team lead reach it with N3, N4 and H1's rest, the General Manager and the Executive only with N5. **Judged is the code of `2cce0f467`;** of lane 1063's commits I read `cf922a51f` and ran none.
 
 **What it ran on.** The production build of this worktree (`/home` 183.6 of 185 kB), on a database with a world of my own beside the journeys': 94 people, among them all 20 pairs of two different day roles in two companies; four companies with 8 callers and 2 converters each.
 
 **Figures.** By the queries, every read for every person against plain SQL of my own: 4,232 comparisons agree and none differs, at 11:00, at 23:59:30 and 00:00:30 in India around 26-12-2026 and around 01-01-2027; with a first-call limit set, 4,412 agree and none differs. Over HTTP, every link of 66 people's Home followed and the rows counted: every list holds as many as its line says, for one role in one company, for one role in four, and for each pair. The day's visits are the schedule's (6, 6, 8), one over midnight and those not confirmed among them.
 
-**New findings so far**
+**New findings**
 
 | # | Severity | Where | What goes wrong, for whom | How confirmed | On `main` | Smallest fix |
 |---|---|---|---|---|---|---|
 | N1 | high | `screens/menu-access.ts`, `homeReach().opens`; used by `components/home/waiting.tsx`, `day.tsx`, `executive.tsx`, `manager.tsx`, `screens/home-briefing.ts` | A person with two different roles in two companies, viewing both, gets "not found" behind most buttons of Home: 19 of the 20 pairs of day roles have dead links, 26 to 34 of them for a General Manager or an Executive who is a caller, converter or team lead elsewhere (projects, dispatches, orders, purchase orders, people not in, reports). A caller who is a converter elsewhere: "All 17 in Converting". A team lead who is Accounts elsewhere: the main button and every queue. `opens` asks each company's own grants; the pages' `screenAccess()` asks what is held in every company viewed. With one company chosen above, no link is dead | run, every link | no, but for a team lead's queue and targets links | `opens` also asks `visibleNav(principal.permissions)`; the line then keeps its list on Home, and says which company to choose for more |
 | N2 | medium | `components/home/waits.tsx:195`; `actions/agents.ts`, `inboxCount` | An Executive who is HR Admin or Field Engineer in another company reads "We couldn’t load the assistants’ suggestions" at every load; "Try again" never helps | run | no | the same `opens` as N1 |
 | N3 | medium | `screens/home-day.ts:197`, `stepsOf` | A converter of several companies: the boards are put one after another, so the first five steps are the first company's. With two callbacks late since 20-12 and 24-12 in other companies, *Next up* shows "Needs a sizing" of the first company and names neither; Converting itself starts with those two | run, beside `/converting` | no | order the steps by Converting's rule, then by time, over the companies |
-| N4 | medium | `components/home/day.tsx`, `LANES.callbacks` | "and 2 more" of a caller's callbacks opens the queue, which holds only calls due now: none of the two is there. For a converter it opens `/calling`, which never holds their customers | run | no | words without a link, or `/converting` for a converter |
+| N4 | medium | `components/home/day.tsx`, `LANES.callbacks` | "and 2 more" of a caller's callbacks opens the queue, which holds only calls due now: none of the two is there. For a converter it opens `/calling`: "and 13 more" leads to "No leads to call", and none of their 19 later callbacks is there | run | no | words without a link, or `/converting` for a converter |
+| N1b | high | `screens/menu-access.ts`, `homeReach().opens`, as `cf922a51f` has it | The rule "own grants and those held in every company viewed" leaves dead links to records. The menu asks `customers`, `orders` and `projects` at the scope *own*, so `opens()` stays true, while the record is read at the narrower scope of the two companies. Of 506 links of the 20 pairs, the rows of Home's lists among them, 194 are dead, and that rule still offers 94 of them, for 16 pairs: a late call's customer for a team lead who is a caller or converter elsewhere; an unowned lead, a held order, a customer past due, a late project for a General Manager or an Executive who is a caller, converter or team lead elsewhere | the 506 links run on `2cce0f467`; the rule worked out over the same links by a script, not run in the app | no | for `customers`, `orders`, `projects` and `quotes`, `opens()` also asks, for each grant of the company whose key stands in that menu item's `requires` or `anyOf`, `hasGrant(held, key, scope === 'all' ? 'entity' : scope)`. By the same script: no dead link offered, no living one taken away. The test that walks must follow the lists' rows too |
+| N5 | medium | `components/home/day.tsx`, lanes `left` and `to_leave`; `app/(bos)/home/page.tsx:359`, `waitsFirst` | H3 for the General Manager and the Executive: what waits begins, with four companies, at 1,145 px on a computer of 1360 × 900, below the first screen, and at 2,858 px on a phone; with one company at 597 to 681 px and 1,314 to 1,684 px. Their one main button is in it. The day draws every dispatch by itself, up to 12 a lane | seen, measured | no | one mark for what has left and one for what is packed, as drawn ("2 dispatches", "3 are packed"), those that cannot leave as one red mark; `waitsFirst` for these two roles too |
+| N6 | medium | `components/home/sections.tsx:145` | Somebody who is Accounts in one company and has another role elsewhere, viewing both: "Orders held for credit 7" opens a list of none (team lead elsewhere), "1" opens 8 (General Manager elsewhere). The figure is of the companies where they are Accounts, the list of all viewed | run | **yes**, the same code; not this slice's, a follow-up | the link only when the figure's companies are all those viewed |
+| N7 | low | `components/home/waits.tsx`, the converter's lines | A quote's line says when it ends, not its number or amount, as drawn; not named among the differences. One customer can stand on three lines | seen | no | the number and the amount in the second line |
+| N8 | low | `components/home/day.tsx` | "and 2 more" on the day line looks like plain text though it is a link; "and 6 more callers" beside it is coloured | seen | no | the same style (moot where N4 takes the link away) |
+| N9 | low | `components/home/day.tsx` | At 1280 px a visit reads "Installation, C…": the place, which tells visits apart, is cut off. The whole text is in the title and for screen readers | seen | no | the place first |
+| N10 | low | `app/(bos)/home/page.tsx`, `waitsFirst` | In one column (a phone, or a computer at 200 %) the Tab key goes through the team's day, at 589 px and below, and then back up to *Needs you* at 198 px. The builder names it as a difference | run | no | put *Needs you* first in the page itself and move the day up on the computer |
+| N11 | low | the kit: `ActionBar`, `PlainTable` | On a phone with the text doubled "Set targets" runs 3 px past its button; a caller's row with a late call is taller; the sort icons stand away from headings of two lines | seen | the kit's | with the kit |
 
-**H1 is half mended:** the caller and the converter see every period; a team with a target of the month alone still reads "Team target today. No target is set for the team yet." (`components/home/lead.tsx`, `TeamTargets`).
+**The nineteen, each by the way it was found**
+
+| # | Now | What I saw |
+|---|---|---|
+| H1 | **partly** | The caller and the converter see every period with a target, the role's own first. A team with a target of the month alone still reads "Team target today. No target is set for the team yet." (`components/home/lead.tsx`, `TeamTargets`). In lane 1063 |
+| H2 | mended | 21 kinds by 11 roles, companies of others and unknown kinds in the address: only the companies whose section names the kind |
+| H3 | mended for the team lead | 8 callers: *Needs you* begins at 603 px on the computer (1360 × 900) and at 143 px on a phone of 390, 400 and 320 px, with four companies too. The page is 2,132 px high, 4,319 on a phone (four companies 6,444 and 12,726). For two other roles see N5 |
+| M1 | mended | Lists counted once each |
+| M2 | mended | "Kiran Joshi has 1 late call" for a converter of the team, in the title, on the line and in the table. With a first-call limit of 30 minutes: "3 late calls, 2 of them first calls", and a caller with a first call alone is named too |
+| M3 | mended | Opens `/leads` |
+| M4 | mended | Text doubled at 1280: one column, nothing sideways, no part narrower than half the page |
+| M5 | mended | No line repeated |
+| L1 | mended | No "has it" to oneself |
+| L2 | mended | The caller with 3 late calls and no first call stands before the one with 2, of which 1 is a first call |
+| L3 | mended | Projects 529 days late stand above purchase orders 254 days late |
+| L4 | read only | not run at the volume of 2,046 leads |
+| L5 | mended | "Cannot leave" in both places |
+| L6 | mended | No link or button under 43.5 px on any phone page of the sweep |
+| L7 | mended | 27 is 17 projects and 10 purchase orders |
+| L8 | mended | Says it is not for them |
+| L9 | mended | The button wraps, nothing sideways |
+| L10 | mended | "No order has been confirmed this month or last.", no "0 of 0" |
+| L11 | read only | the Built record tells the new Home |
+
+**Scores** (beside the drawings of the General Manager, team lead, converter and quiet day at 1280 and 400, of the Executive at 1280; the caller without its drawing)
+
+| | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
+|---|---|---|---|---|---|---|---|---|
+| At `2cce0f467` | 9 | 8 | 8 | 8 | 8 | 9 | 9 | 9 |
+| What brings it to 9 | | N3, N4 | the rest of H1 | N5 | N5 | | | |
+
+N1 is not in the scores: it is a fault of rights, in every home of somebody with two roles.
+
+**Sound.** The rights: no figure, list or line of a company or role that is not the person's; the other six homes keep their cards. The two purchase-order lines: one company opens the report with that company and view, several open Home's list, and the counts agree; both follow Buying once it is on `main`. A part whose table is locked says so after about 10 seconds and the others stand. Twenty pages in seven forms (1280 and 400 light and dark, 320, text doubled at 1280 and 400): nothing sideways, and axe finds nothing in the main part. Each "Open" is named with its line; every stop of the Tab key on the team lead's and the Executive's page shows a ring. Speed over 25 runs in this small world: the slowest 309 ms (p50) for a General Manager of four companies, 199 for a team lead of four; the heaviest page 784 kB unpacked, 54 packed.
+
+**Not checked.** The volume of the speed spike (L4 with it), Lighthouse, a real screen reader, the whole suites and journeys (GitHub's), lane 1063's code by running it. N1's fix was not built: its trial was stopped before the build began and taken out. The Linux pictures of `8a7834f2a` I looked at for the team lead (computer, phone), the converter (dark), the list and the quiet day (phone); there is none of the General Manager or the Executive in `home.spec.ts`, so N5 would not show there.
+
+**For the last look (lane 1064).** On this machine the scripts are in `/tmp/claude-0/s/287815129794/scratchpad/vs-home/`, and the people are in the database on 54331 as long as nobody makes it anew. Build, then from that folder, with `JSD` naming the jsdom folder under `node_modules/.pnpm`: `serve.sh` (port 3031); `pairs.mjs <people> <file>` follows every link of Home and of its lists' rows for the 20 pairs and counts the dead (`2cce0f467`: 194 of 506; wanted: 0, and no living one gone); `show.mjs <person> <page> <clock>` prints a page: `LALL` for N3 and N4, `T1` for H1, `PXH` for N2; `figures2.ts` the figures; `h3.mjs` the heights. If it is gone: in each of four companies one team of 8 callers, 2 converters and a team lead, a General Manager and an Executive, and one person for each ordered pair of the five day roles, the first role in company 1, the second in company 2; in each company late and coming callbacks, leads without owner, held orders, late projects and purchase orders, packed and sent dispatches and visits; a session row and its signed cookie for each; the clock by the journeys' own cookie.
