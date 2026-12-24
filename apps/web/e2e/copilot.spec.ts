@@ -16,7 +16,6 @@ import {
 import { heldSends } from './support/held-sends';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor, QUOTE_JOURNEY_COMPANY, type ProjectName } from './support/users';
-import { serverAnswer } from './support/server-answer';
 
 // A2 Caller Co-pilot (docs/03-roadmap-appendix/phase2.md §7.3, PRD TEL-03 and AI-04): the
 // tele-caller opens the project's seeded lead in the Cold Caller workspace (`e2e/setup/copilot.ts`)
@@ -195,7 +194,7 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
       const body = route.request().method() === 'POST' ? (route.request().postData() ?? '') : '';
       if (body.includes(item.id)) return route.abort();
       if (!body.includes('"opportunityId"')) return route.fallback();
-      const response = await serverAnswer(route);
+      const response = await route.fetch();
       const answer = await response.text();
       return route.fulfill({
         response,

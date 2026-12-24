@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
-import { serverAnswer } from './support/server-answer';
 import {
   dataGrid,
   expect,
@@ -72,16 +71,17 @@ async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answer[]> 
     async (route) => {
       const request = route.request();
       try {
-        const response = await serverAnswer(route, { maxRedirects: 0 });
+        const response = await route.fetch({ maxRedirects: 0 });
         seen.push({
           kind: request.method() === 'POST' ? 'action' : request.resourceType(),
           text: await response.text(),
         });
         await route.fulfill({ response });
-      } catch {
-        // No answer came, or the page has closed: the part never reaches the browser. The route is
-        // still ended, since `unrouteAll` waits without a limit for one that is not.
+      } catch (e) {
+        // Ended all the same, since `unrouteAll` waits without a limit for a request that is not;
+        // and thrown, so the journey fails there and then with the address that gave no answer.
         await route.abort().catch(() => undefined);
+        throw new Error(`${request.method()} ${request.url()} gave no answer`, { cause: e });
       }
     },
   );

@@ -8,7 +8,6 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
-import { serverAnswer } from './support/server-answer';
 
 // Leaving a page with changes nobody has saved (docs/runs/phase7/fu-settings-safety.md, the review
 // of 23-12-2026): every way out inside the app asks, however often Back is pressed, with no signal
@@ -214,7 +213,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     let lost = true;
     let stopped = 0;
     await page.route('**/_next/static/chunks/*.js', async (route) => {
-      const answer = await serverAnswer(route);
+      const answer = await route.fetch();
       // The question's words are read from the catalogue under this name, by its code alone.
       if (lost && (await answer.text()).includes('("unsaved")')) {
         stopped += 1;

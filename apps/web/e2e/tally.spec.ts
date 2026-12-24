@@ -13,7 +13,6 @@ import { screenReads } from './support/reads';
 import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
 import { TALLY_CHECK_JOURNEY as J } from './support/tally-checks';
-import { serverAnswer } from './support/server-answer';
 
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): an Executive sets up a Tally
 // connector on Admin › Integrations › Tally (its number and key shown once), links a Tally
@@ -270,7 +269,7 @@ test.describe('a held Tally check as an Executive', () => {
     // a payment linked by hand, in the office's answer as Confirm is pressed.
     await page.route('**/tally-checks', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
-      const response = await serverAnswer(route);
+      const response = await route.fetch();
       const answer = (await response.text())
         .replace(`"recordsMarked":${String(J.records)}`, `"recordsMarked":${String(J.records - 1)}`)
         .replace('"paymentsUndone":0', '"paymentsUndone":1');
