@@ -209,7 +209,7 @@ Run 3 ended `INTEGRATION PARTIAL`, security and dbverify rc=0. Runs 2 and 3 ran 
 - **Run 2:** `apps/web/tests/actions.test.ts:939`, "search the palette for a stock reader". It expects no customer for its own random tag but searched with six of its letters, and the search takes near spellings (0.4). It met "Farm …" of `erasure-support.ts` and "Ramesh …", which has the form of a name from this slice's `nameOf()`. Order and time play no part. Measured on run 3's own names with 2,500 random tags: 1,218 customers of company 1, a match 10.1 % of the time, 8.5 % without the 54 customers of this slice's tests. So `main` can fail the same way, this slice's test rows make it a little likelier, and its feature has no part in it. The test now asks with all twelve letters (no match in 2,500); every assertion is unchanged.
 
 **Other checks**
-- Typecheck of db, domain and web: passed. Contracts has no run of its own after the last merge.
+- Typecheck of contracts, db, domain and web: passed.
 - Unit tests: contracts 382, db 242, domain 4440 passed. `web`'s were not run; only a file of its security suite changed.
 - `pnpm format:check`, `pnpm copy-lint`: passed. `pnpm db:generate`: nothing to migrate. `pnpm db:docs`: run and committed.
 - **`pnpm lint` fails:** `packages/domain/src/commands/privacy/requests.ts:467`, and by folder also `shared-erasure.test.ts:1350`. Both are seat 8's lines, put right in its `7b6582548`, which is not in here. The whole-repository run stops at the first, so the parts after it did not run; the folders touched here have no other error.
