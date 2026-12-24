@@ -62,12 +62,18 @@ afterAll(async () => {
 const here = (who: Principal, kind: RecordKind, id: string) =>
   asPrincipal(who, (ctx) => recordIsHere(ctx, { kind, id }));
 
-/** The fixture's record of a kind in a company. */
+/**
+ * The fixture's record of a kind in a company, and in that company alone: it makes its customers at
+ * one instant, one of them shared with another company, so the newest is any of them.
+ */
 async function recordIn(kind: RecordKind, entityId: number): Promise<string> {
   const [table, column = 'id', made = 'created_at'] = TABLES[kind];
   const rows = await asMigrator(
-    (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)}
-      where entity_id = ${entityId} order by ${m(made)} desc limit 1`,
+    (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)} r
+      where entity_id = ${entityId}
+        and not exists (select 1 from ${m(table)} o
+                         where o.${m(column)} = r.${m(column)} and o.entity_id <> ${entityId})
+      order by ${m(made)} desc limit 1`,
   );
   const [row] = rows;
   if (row === undefined) throw new Error(`no ${kind} in company ${String(entityId)}`);

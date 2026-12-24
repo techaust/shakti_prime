@@ -543,11 +543,7 @@ describe('who the check’s warnings are about', () => {
 describe('what may still change the sheet is all said (a check before it is made)', () => {
   const M = 11;
   /** The nth day of the month from the 9th that is (or is not) a Sunday, the shift's day off. */
-  const days = Array.from({ length: 14 }, (_, i) => dayOf(M, 9 + i));
-  const sunday = days.find((d) => isoWeekday(d) === 7) ?? '';
-  const [aDay = '', leaveDay = '', holiday = '', asked = ''] = days.filter(
-    (d) => isoWeekday(d) !== 7,
-  );
+  let [sunday, aDay, leaveDay, holiday, asked] = ['', '', '', '', ''];
   const holidayId = newId();
 
   const here = (name: string) => staff(`hr4 ${name}`, dayOf(M, 1), { leftOn: dayOf(M, 27) });
@@ -565,6 +561,10 @@ describe('what may still change the sheet is all said (a check before it is made
     (await checkOf(accounts)).warnings.undecided.find((p) => p.employeeId === who.employeeId);
 
   beforeAll(async () => {
+    // The year is chosen in the file's own set-up, so no day is known before it.
+    const days = Array.from({ length: 14 }, (_, i) => dayOf(M, 9 + i));
+    sunday = days.find((d) => isoWeekday(d) === 7) ?? '';
+    [aDay = '', leaveDay = '', holiday = '', asked = ''] = days.filter((d) => isoWeekday(d) !== 7);
     await asMigrator(
       (m) => m`insert into holidays (id, entity_id, on_date, name, created_by)
                values (${holidayId}, ${E}, ${holiday}, 'hr4 holiday', ${hr.id})`,
