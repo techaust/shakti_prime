@@ -7,7 +7,6 @@ import type {
 } from '@shakti/contracts';
 import { Button, DataGrid, EmptyState, StatusBadge, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -17,10 +16,8 @@ import { daysUntilDue, PRIVACY_STATE_TONE, privacyCaseHref } from '../../screens
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
+import { usePrivacyDialogs } from './use-privacy-dialogs';
 import { usePrivacyText } from './use-privacy-text';
-
-// The dialog loads on first use, so the register ships only what it shows.
-const LogCaseDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.LogCaseDialog));
 
 const PAGE_SIZE = 50;
 
@@ -30,18 +27,22 @@ export function LogCase({ entityId }: { entityId: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const { dialogs, opening, ask } = usePrivacyDialogs();
   return (
     <>
       <Button
         ref={button}
-        onClick={() => {
-          setOpen(true);
+        pending={opening}
+        onClick={(event) => {
+          ask(event.currentTarget, () => {
+            setOpen(true);
+          });
         }}
       >
         {t('logCase')}
       </Button>
-      {open ? (
-        <LogCaseDialog
+      {open && dialogs !== undefined ? (
+        <dialogs.LogCaseDialog
           entityId={entityId}
           returnFocusTo={() => [button.current]}
           onClose={() => {

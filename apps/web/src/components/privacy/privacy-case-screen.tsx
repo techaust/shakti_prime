@@ -6,7 +6,6 @@ import { Facts } from '@shakti/ui/facts';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -26,12 +25,8 @@ import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
+import { usePrivacyDialogs } from './use-privacy-dialogs';
 import { usePrivacyText } from './use-privacy-text';
-
-// The dialogs load on first use, so the page ships only what it shows.
-const AnswerDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.AnswerDialog));
-const RefuseDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.RefuseDialog));
-const EraseDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.EraseDialog));
 
 type Open = { kind: 'answer' | 'refuse' | 'erase'; returnFocusTo: ReturnFocusTo } | undefined;
 
@@ -60,8 +55,9 @@ export function PrivacyCaseScreen({
   const answerButton = useRef<HTMLButtonElement>(null);
   const refuseButton = useRef<HTMLButtonElement>(null);
   const eraseButton = useRef<HTMLButtonElement>(null);
+  const { dialogs, opening, ask } = usePrivacyDialogs();
   const start = useCommand(startPrivacyRequest);
-  const ask = useCommand(exportPrivacyRequest);
+  const copy = useCommand(exportPrivacyRequest);
   const download = useQuery<{ url: string }>();
   const ref = { entityId: request.entityId, requestId: request.id };
   const inHand = request.state === 'in_progress';
@@ -97,8 +93,11 @@ export function PrivacyCaseScreen({
         !canWrite || closed ? undefined : inHand ? (
           <Button
             ref={answerButton}
-            onClick={() => {
-              setOpen({ kind: 'answer', returnFocusTo: () => [answerButton.current] });
+            pending={opening}
+            onClick={(event) => {
+              ask(event.currentTarget, () => {
+                setOpen({ kind: 'answer', returnFocusTo: () => [answerButton.current] });
+              });
             }}
           >
             {t('case.markAnswered')}
@@ -121,9 +120,12 @@ export function PrivacyCaseScreen({
         !canWrite || closed ? undefined : (
           <Button
             ref={refuseButton}
+            pending={opening}
             variant="secondary"
-            onClick={() => {
-              setOpen({ kind: 'refuse', returnFocusTo: () => [refuseButton.current] });
+            onClick={(event) => {
+              ask(event.currentTarget, () => {
+                setOpen({ kind: 'refuse', returnFocusTo: () => [refuseButton.current] });
+              });
             }}
           >
             {t('case.refuseCase')}
@@ -218,7 +220,7 @@ export function PrivacyCaseScreen({
               </ul>
             </>
           )}
-          <FailureMessage failure={ask.failure ?? download.failure} />
+          <FailureMessage failure={copy.failure ?? download.failure} />
           <div className="flex flex-wrap gap-2">
             {exported?.fileId === null || exported?.fileId === undefined ? null : (
               <Button
@@ -253,9 +255,9 @@ export function PrivacyCaseScreen({
             (exported === null || exported.expired || exported.fileId !== null) ? (
               <Button
                 variant="secondary"
-                pending={ask.pending}
+                pending={copy.pending}
                 onClick={() => {
-                  ask.run(ref, () => {
+                  copy.run(ref, () => {
                     toast.success(t('copy.asked'));
                     router.refresh();
                   });
@@ -275,10 +277,13 @@ export function PrivacyCaseScreen({
               {canWrite && inHand ? (
                 <Button
                   ref={eraseButton}
+                  pending={opening}
                   variant="danger"
                   className="self-start"
-                  onClick={() => {
-                    setOpen({ kind: 'erase', returnFocusTo: () => [eraseButton.current] });
+                  onClick={(event) => {
+                    ask(event.currentTarget, () => {
+                      setOpen({ kind: 'erase', returnFocusTo: () => [eraseButton.current] });
+                    });
                   }}
                 >
                   {t('erasure.eraseRecords')}
@@ -320,8 +325,8 @@ export function PrivacyCaseScreen({
           )}
         </Section>
       ) : null}
-      {open?.kind === 'answer' ? (
-        <AnswerDialog
+      {open?.kind === 'answer' && dialogs !== undefined ? (
+        <dialogs.AnswerDialog
           {...ref}
           returnFocusTo={open.returnFocusTo}
           onClose={() => {
@@ -330,8 +335,8 @@ export function PrivacyCaseScreen({
           onSaved={saved}
         />
       ) : null}
-      {open?.kind === 'refuse' ? (
-        <RefuseDialog
+      {open?.kind === 'refuse' && dialogs !== undefined ? (
+        <dialogs.RefuseDialog
           {...ref}
           returnFocusTo={open.returnFocusTo}
           onClose={() => {
@@ -340,8 +345,8 @@ export function PrivacyCaseScreen({
           onSaved={saved}
         />
       ) : null}
-      {open?.kind === 'erase' ? (
-        <EraseDialog
+      {open?.kind === 'erase' && dialogs !== undefined ? (
+        <dialogs.EraseDialog
           {...ref}
           person={person}
           joined={request.joinedCustomers}

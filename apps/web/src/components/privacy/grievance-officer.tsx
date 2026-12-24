@@ -5,12 +5,10 @@ import { Button } from '@shakti/ui';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatPhone } from '../../screens/format';
-
-const ContactDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.ContactDialog));
+import { usePrivacyDialogs } from './use-privacy-dialogs';
 
 /**
  * The company's grievance officer, whom its privacy notice names: who it is, or a band while the
@@ -31,12 +29,16 @@ export function GrievanceOfficer({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const { dialogs, opening, ask } = usePrivacyDialogs();
   const change = canWrite ? (
     <Button
       ref={button}
       variant="secondary"
-      onClick={() => {
-        setOpen(true);
+      pending={opening}
+      onClick={(event) => {
+        ask(event.currentTarget, () => {
+          setOpen(true);
+        });
       }}
     >
       {contact === null ? t('addOfficer') : t('editOfficer')}
@@ -63,8 +65,8 @@ export function GrievanceOfficer({
           {change === undefined ? null : <div>{change}</div>}
         </Section>
       )}
-      {open ? (
-        <ContactDialog
+      {open && dialogs !== undefined ? (
+        <dialogs.ContactDialog
           entityId={entityId}
           company={company}
           contact={contact}

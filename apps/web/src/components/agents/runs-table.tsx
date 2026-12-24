@@ -1,36 +1,26 @@
-'use client';
-
-import type { AgentRunPageDto, AgentRunRowDto, ListAgentRunsInput } from '@shakti/contracts';
-import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
+import type { AgentRunRowDto } from '@shakti/contracts';
+import { StatusBadge, type StatusTone } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
-import { useTranslations } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { useState } from 'react';
-import { agentRuns } from '../../actions/agent-runs';
 import { RUN_TONE, subjectName, traceHref } from '../../screens/agent-runs';
 import { actionTypeName } from '../../screens/agents';
 import { agentNameKey } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
 
 /** One company's runs, newest first, with what each was about and how it ended. */
-export function RunsTable({
-  initial,
-  asked,
+export async function RunsTable({
+  rows,
+  entityId,
   named,
 }: {
-  initial: AgentRunPageDto;
-  /** What the first page was asked for; the next ones go on from it. */
-  asked: Pick<ListAgentRunsInput, 'entityId' | 'agent' | 'outcome'>;
+  rows: readonly AgentRunRowDto[];
+  entityId: number;
   /** Names the assistant on each row: the list holds more than one's runs. */
   named: boolean;
 }) {
-  const t = useTranslations('agents.runs');
-  const agents = useTranslations('agents');
-  const [rows, setRows] = useState<readonly AgentRunRowDto[]>(initial.items);
-  const [cursor, setCursor] = useState(initial.nextCursor);
-  const more = useQuery<AgentRunPageDto>();
+  const t = await getTranslations('agents.runs');
+  const agents = await getTranslations('agents');
   const kind = (run: AgentRunRowDto) => {
     const key = actionTypeName(run.actionType);
     return key === undefined ? agents('copilot.suggestion') : agents(`actionTypes.${key}`);
@@ -50,7 +40,7 @@ export function RunsTable({
             cell: (r) => (
               <Link
                 className="hover:text-accent-text font-semibold"
-                href={traceHref(asked.entityId, r.runId)}
+                href={traceHref(entityId, r.runId)}
               >
                 {r.subject === null ? t('noSubject') : subjectName(r.subject)}
               </Link>
@@ -79,33 +69,13 @@ export function RunsTable({
           },
         ]}
       />
-      <FailureMessage failure={more.failure} />
-      {cursor === null ? null : (
-        <div className="self-center">
-          <Button
-            variant="secondary"
-            pending={more.pending}
-            onClick={() => {
-              more.load(
-                () => agentRuns({ ...asked, cursor }),
-                (page) => {
-                  setRows((all) => [...all, ...page.items]);
-                  setCursor(page.nextCursor);
-                },
-              );
-            }}
-          >
-            {t('showMore')}
-          </Button>
-        </div>
-      )}
       <p className="text-text-muted">{t('kept')}</p>
     </>
   );
 }
 
-function Ending({ run }: { run: AgentRunRowDto }) {
-  const agents = useTranslations('agents');
+async function Ending({ run }: { run: AgentRunRowDto }) {
+  const agents = await getTranslations('agents');
   const tone: StatusTone = RUN_TONE[run.outcome];
   return (
     <>

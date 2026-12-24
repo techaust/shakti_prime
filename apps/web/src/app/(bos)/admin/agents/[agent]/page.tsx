@@ -167,7 +167,13 @@ export default async function AssistantPage({ params, searchParams }: Props) {
   if (view === 'runs') {
     return (
       <Page {...header} width="detail">
-        <AssistantRuns agent={agent} entityId={company ?? 0} box={box} query={query} />
+        <AssistantRuns
+          agent={agent}
+          entityId={company ?? 0}
+          href={assistantHref(agent, { view, company })}
+          box={box}
+          query={query}
+        />
       </Page>
     );
   }

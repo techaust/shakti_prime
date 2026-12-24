@@ -44,8 +44,6 @@ export function assistantHref(
     company?: number | undefined;
     from?: string | undefined;
     to?: string | undefined;
-    outcome?: string | undefined;
-    cursor?: string | undefined;
   } = {},
 ): Route {
   const query = new URLSearchParams();

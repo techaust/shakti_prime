@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPrivacyIncident } from '../../../../../../actions/privacy';
-import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incidents-screen';
+import { PrivacyIncidentScreen } from '../../../../../../components/privacy/privacy-incident-screen';
 import { FailedRead } from '../../../../../../components/integrations/failed-read';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';

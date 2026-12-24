@@ -44,6 +44,7 @@ export default async function AssistantRunsPage({
     >
       <AssistantRuns
         entityId={entityId}
+        href={`/admin/agents/runs?company=${String(entityId)}` as Route}
         query={query}
         box={
           principal.entityIds.length > 1 ? (
