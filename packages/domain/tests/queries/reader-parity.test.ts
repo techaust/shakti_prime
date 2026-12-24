@@ -47,7 +47,8 @@ import {
   loadSizingSample,
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
-import { readAgentSpend } from '../../src/queries/agents/spend';
+import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
+import { loadAgentSpendSummary, readAgentSpend } from '../../src/queries/agents/spend';
 import { readVoiceSpend } from '../../src/queries/voice/spend';
 import { readVoiceStopped } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';

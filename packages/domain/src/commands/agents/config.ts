@@ -121,7 +121,7 @@ async function assertAgentSettings(
   ctx: CommandContext,
   agent: AgentRoleKey,
   entityId: number | null,
-  wanted: readonly { actionType: string | null; autonomy?: AgentAutonomy | null }[],
+  wanted: readonly { actionType: string | null; autonomy?: AgentAutonomy | null | undefined }[],
 ): Promise<void> {
   await assertScope(ctx, entityId);
   for (const { actionType, autonomy } of wanted) {

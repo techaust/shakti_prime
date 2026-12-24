@@ -78,7 +78,7 @@ describe('agents.record.weeks: approvals', () => {
     await decided(`${day(14)}T01:00:00+05:30`, { state: 'rejected' });
     // Never counted: overtaken, filed under Suggests, another company's, the day after the period.
     await decided(`${day(15)}T12:00:00+05:30`, { state: 'rejected', overtaken: 'project_end' });
-    await decided(`${day(15)}T12:00:00+05:30`, { autonomy: 'suggest' });
+    await decided(`${day(15)}T12:00:00+05:30`, { autonomy: 'suggest', state: 'dismissed' });
     await decided(`${day(15)}T12:00:00+05:30`, {}, OTHER);
     await decided(`${day(21)}T00:10:00+05:30`);
   });
