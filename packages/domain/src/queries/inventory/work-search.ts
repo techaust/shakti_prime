@@ -32,11 +32,17 @@ export function workSearch(q: string | undefined, word: string): WorkSearch | un
 export const holds = (column: SQL, find: WorkSearch): SQL =>
   find.name === '' ? sql`false` : sql`${column} ilike ${containsPattern(find.name)}`;
 
-/** Whether one of the serials with these ids has the number that is looked for. */
+/**
+ * Whether one of the serials with these ids has the number that is looked for. Each is looked up by
+ * its key: read the other way round, a person who counts stock is asked of every serial of the
+ * companies whether a count hides it.
+ */
 export const serialHolds = (ids: SQL, find: WorkSearch): SQL =>
   find.serial === undefined
     ? sql`false`
-    : sql`exists (select 1 from serials f where f.id in (${ids}) and f.serial_no ilike ${find.serial})`;
+    : sql`exists (select 1 from unnest(array[${ids}]::uuid[]) as k(id)
+                   cross join lateral (select s.serial_no from serials s where s.id = k.id offset 0) f
+                   where f.serial_no ilike ${find.serial})`;
 
 /** The dispatches or the orders whose customer the text names, as the rows of a list name them. */
 export const fromCustomer = (kind: 'dispatch' | 'order', id: SQL, find: WorkSearch): SQL =>
