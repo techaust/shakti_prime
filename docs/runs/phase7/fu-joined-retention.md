@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026 |
-| State | done, 24-12-2026 |
-| Next step | the review; `fix/fu-erase-own` takes #486 into `app.privacy_export_records()` and merges first |
+| State | the review's fixes under way, 24-12-2026 (lane 959) |
+| Next step | `report: fu-joined-retention fixes`, then seat 7 looks again |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -277,6 +277,17 @@ Then `report: fu-joined-retention fixes`; seat 7 looks again.
 ### 24-12-2026, the lead: R5 has a slice of its own
 
 `fix/fu-erase-assistants` (briefed) clears what assistants wrote and the words of the messages we sent, for the erasure and for the clean-up alike, by one function. So here, of R5, only the untrue comment is corrected; the drafts and the sent texts are left to it, and the report says so. It opens on this branch as soon as `report: fu-joined-retention fixes` stands.
+
+### 24-12-2026, the builder: the review's fixes
+
+Slice builder, Opus 5.6 at high, seat 4 (lane 959), in the same worktree, Postgres 54332 new and empty for the final runs. The checks are still running; what they answer comes here.
+
+**Built**
+- **R1, R2.** `app.retention_contact(customers, leads, since)` is the one list of what counts as contact, asked by `customer_idle()` for the whole group and by `lead_idle()` for a lead. Its answer is the name of the first source found.
+- **R3.** `app.refuse_anonymised_customer()` stands on `files` (a customer's paper) and `documents` too, with a sentence of its own (`errors.customer_paper_anonymised`).
+- **R4.** `app.erased_files_gone()` takes `lastFour` out of `scan_result` with the bytes, and the migration does so once for files gone before.
+- **R5** has a slice of its own; here the untrue comment alone is corrected.
+- **R7, R8.** Noted in DATABASE; on the list for the first real WhatsApp number in the exit-gate checklist.
 
 ## Review
 ### Review by data (seat 7)
