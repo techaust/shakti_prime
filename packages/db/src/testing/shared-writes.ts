@@ -164,6 +164,11 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
     rule: 'group_or_company',
     reason: 'A delivery belongs to no company until its handler names one.',
   },
+  ingest_source_release: {
+    rule: 'company',
+    reason:
+      'Messages that name a form of a company of the request, never one filed under another company.',
+  },
   // One company's setting, though the table also holds the group's.
   agent_note_reversal: { rule: 'company', reason: "Demotes the company's own agent setting only." },
   // People.

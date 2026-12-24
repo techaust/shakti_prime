@@ -292,6 +292,40 @@ describe('agent_configs', () => {
     ).toMatch(/permission denied|keeps its agent/);
   });
 
+  it('who stopped an agent and when is the database’s to say, whatever the writer sends', async () => {
+    const id = newId();
+    made.configs.push(id);
+    await runAs(
+      gm,
+      sql`insert into agent_configs (id, agent, entity_id, enabled, created_by, stopped_at, stopped_by)
+          values (${id}, 'agent:concierge', 1, false, ${gm.id}, '2020-01-01', ${executive.id})`,
+    );
+    const stop = async () => {
+      const [r] = await asMigrator(
+        (m) => m<{ at: Date | null; by: string | null }[]>`
+          select stopped_at as at, stopped_by as by from agent_configs where id = ${id}`,
+      );
+      return { by: r?.by, now: r?.at == null ? null : Date.now() - r.at.getTime() < 60_000 };
+    };
+    expect(await stop()).toEqual({ by: gm.id, now: true });
+    expect(
+      await failure(
+        runAs(
+          executive,
+          sql`update agent_configs set stopped_by = ${executive.id} where id = ${id}`,
+        ),
+      ),
+    ).toMatch(/permission denied/);
+    // Another change keeps the stop's maker; starting it again forgets it.
+    await runAs(
+      executive,
+      sql`update agent_configs set daily_spend_cap_paise = 100 where id = ${id}`,
+    );
+    expect(await stop()).toEqual({ by: gm.id, now: true });
+    await runAs(gm, sql`update agent_configs set enabled = true where id = ${id}`);
+    expect(await stop()).toEqual({ by: null, now: null });
+  });
+
   it('a setting for the group needs a request for every company', async () => {
     const narrowed = principalFor('executive', [1], { id: executive.id });
     expect(

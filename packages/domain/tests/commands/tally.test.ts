@@ -37,7 +37,9 @@ import { publishTallyRelease } from '../../src/commands/tally/releases';
 import {
   findTallyConnector,
   listHeldTallyVouchers,
+  readTallyConnectorHealth,
   readTallyCursor,
+  readUnlinkedTallyConnectors,
 } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey, openConnectorKeys } from '../../src/tally/connector-key';
@@ -451,8 +453,12 @@ describe('Admin › Integrations › Tally', () => {
       );
       expect(rows).toEqual([
         {
-          before_json: { keyHint: now.keyHint, nextKeyHint: now.nextKeyHint },
-          after_json: { keyHint: now.nextKeyHint, nextKeyHint: null },
+          before_json: {
+            computer: connector.name,
+            keyHint: now.keyHint,
+            nextKeyHint: now.nextKeyHint,
+          },
+          after_json: { computer: connector.name, keyHint: now.nextKeyHint, nextKeyHint: null },
         },
       ]);
     });
@@ -993,6 +999,67 @@ describe('tally.connector.unmap', () => {
   });
 });
 
+describe('what Is everything working? reads of the computers', () => {
+  const NOW = new Date();
+  const standing = async () =>
+    (
+      await withRequestContext(exec, { entityIds: [1] }, (ctx) =>
+        readTallyConnectorHealth(ctx, NOW),
+      )
+    ).find((c) => c.connectorId === connector.id && c.company === NEXT_YEAR);
+  /** What a computer's sign says of whether Tally is open there, as `app.tally_heartbeat()` stores it. */
+  const says = (reachable: boolean | null) =>
+    asMigrator(
+      (m) => m`update tally_connector_companies set reachable = ${reachable}, reported_at = now()
+                where connector_id = ${connector.id} and tally_company = ${NEXT_YEAR}`,
+    );
+
+  it('keeps since when Tally is closed, from the first sign that said so', async () => {
+    await says(true);
+    expect(await standing()).toMatchObject({ reachable: true, unreachableSince: null });
+    await says(false);
+    const first = await standing();
+    expect(first?.reachable).toBe(false);
+    expect(first?.unreachableSince).not.toBeNull();
+    await says(false);
+    expect((await standing())?.unreachableSince).toBe(first?.unreachableSince);
+    await says(true);
+    expect((await standing())?.unreachableSince).toBeNull();
+  });
+
+  it('names a computer linked to no company to whoever views them all, and to nobody else', async () => {
+    const key = newConnectorKey();
+    const ALL = { entityIds: [1, 2, 3, 4] };
+    const spare = await executeCommand(
+      exec,
+      ALL,
+      registerTallyConnector,
+      { name: `TC2 spare ${RUN}`, key: key.key },
+      sealing,
+    );
+    const unlinked = async (who: Principal, entityIds: number[]) =>
+      (
+        await withRequestContext(who, { entityIds }, (ctx) => readUnlinkedTallyConnectors(ctx, NOW))
+      ).filter((c) => [spare.id, connector.id].includes(c.connectorId));
+    try {
+      expect(await unlinked(exec, [1, 2, 3, 4])).toEqual([
+        {
+          connectorId: spare.id,
+          name: spare.name,
+          lastHeartbeatAt: null,
+          health: 'never_connected',
+        },
+      ]);
+      // To a request for one company the linked ones of the others would look unlinked too.
+      expect(await unlinked(exec, [1])).toEqual([]);
+      expect(await unlinked(principalFor('accounts', [1, 2, 3, 4]), [1, 2, 3, 4])).toEqual([]);
+    } finally {
+      await executeCommand(exec, ALL, revokeTallyConnector, { connectorId: spare.id });
+    }
+    expect(await unlinked(exec, [1, 2, 3, 4])).toEqual([]);
+  });
+});
+
 describe('unmap and revoke', () => {
   it('unmaps one Tally company, then revokes the connector, whose keys stop working', async () => {
     // The group company's other Tally company (its next year) stays linked.
@@ -1007,7 +1074,7 @@ describe('unmap and revoke', () => {
         where aggregate_id = ${connector.id} and command = 'tally.connector.unmap'
           and outcome = 'ok' order by created_at desc limit 1`,
     );
-    expect(audit?.before).toEqual({ tallyCompany: COMPANY });
+    expect(audit?.before).toEqual({ computer: connector.name, tallyCompany: COMPANY });
     expect(
       await failure(
         executeCommand(exec, { entityIds: [1] }, unmapTallyCompany, {
@@ -1027,6 +1094,17 @@ describe('unmap and revoke', () => {
       connectorId: connector.id,
     });
     expect(connector.revokedAt).not.toBeNull();
+    // The trail names the computer that was stopped, and when.
+    const [stopped] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where aggregate_id = ${connector.id} and command = 'tally.connector.revoke'
+           and outcome = 'ok'`,
+    );
+    expect(stopped).toEqual({
+      before: { computer: connector.name, stoppedAt: null },
+      after: { computer: connector.name, stoppedAt: connector.revokedAt },
+    });
     expect(
       await withRequestContext(connectorPrincipal([]), { entityIds: [] }, (ctx) =>
         findTallyConnector(ctx, connector.id),

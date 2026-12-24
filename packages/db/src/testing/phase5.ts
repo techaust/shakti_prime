@@ -1720,8 +1720,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC2',
     fields: words(`company connectorId connectorVersion entityId health heldRows lag lastBatchAt
       lastHeartbeatAt latestVersion name problem queueDepth reachable reportedAt silent
-      updateAvailable updateFailed version`),
+      unreachableSince updateAvailable updateFailed version`),
   },
+  UnlinkedConnector: { slice: 'TC2', fields: words('connectorId health lastHeartbeatAt name') },
   // TC4: the releases an Executive lists, and the latest a connector reads.
   TallyReleaseDto: {
     slice: 'TC4',

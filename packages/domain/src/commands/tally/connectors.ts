@@ -134,20 +134,21 @@ export const mapTallyCompany = defineCommand({
   peopleOnly: true,
   input: MapTallyCompanyInput,
   output: TallyConnectorDto,
-  auditFields: ['tallyCompany'],
+  auditFields: ['computer', 'tallyCompany'],
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     await ctx.tx.execute(sql`
       select app.tally_connector_map(${input.connectorId}::uuid, ${input.tallyCompany}::text,
                                      ${input.entityId}::smallint)`);
+    const after = await readTallyConnector(ctx, input.connectorId);
     ctx.audit({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
       entityId: input.entityId,
-      after: { tallyCompany: input.tallyCompany },
+      after: { computer: after.name, tallyCompany: input.tallyCompany },
     });
-    return readTallyConnector(ctx, input.connectorId);
+    return after;
   },
 });
 
@@ -162,7 +163,7 @@ export const unmapTallyCompany = defineCommand({
   peopleOnly: true,
   input: UnmapTallyCompanyInput,
   output: TallyConnectorDto,
-  auditFields: ['tallyCompany'],
+  auditFields: ['computer', 'tallyCompany'],
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const before = await readTallyConnector(ctx, input.connectorId);
@@ -181,8 +182,8 @@ export const unmapTallyCompany = defineCommand({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
       entityId: input.entityId,
-      before: { tallyCompany: input.tallyCompany },
-      after: { tallyCompany: null },
+      before: { computer: before.name, tallyCompany: input.tallyCompany },
+      after: { computer: before.name, tallyCompany: null },
     });
     return readTallyConnector(ctx, input.connectorId);
   },
@@ -196,7 +197,7 @@ export const rotateTallyConnectorKey = defineCommand({
   peopleOnly: true,
   input: RotateTallyConnectorInput,
   output: TallyConnectorDto,
-  auditFields: ['nextKeyHint'],
+  auditFields: ['computer', 'nextKeyHint'],
   unmaskedFields: [
     // The connector's key, sealed whole; masking would break it.
     'key',
@@ -215,8 +216,8 @@ export const rotateTallyConnectorKey = defineCommand({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
       entityId: null,
-      before: { nextKeyHint: before.nextKeyHint },
-      after: { nextKeyHint: keyHint },
+      before: { computer: before.name, nextKeyHint: before.nextKeyHint },
+      after: { computer: before.name, nextKeyHint: keyHint },
     });
     return readTallyConnector(ctx, input.connectorId);
   },
@@ -234,7 +235,7 @@ export const retireTallyConnectorKey = defineCommand({
   peopleOnly: true,
   input: RetireTallyConnectorKeyInput,
   output: TallyConnectorDto,
-  auditFields: ['keyHint', 'nextKeyHint'],
+  auditFields: ['computer', 'keyHint', 'nextKeyHint'],
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
     await assertTallyGroupScope(ctx);
@@ -252,8 +253,12 @@ export const retireTallyConnectorKey = defineCommand({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
       entityId: null,
-      before: { keyHint: before.keyHint, nextKeyHint: before.nextKeyHint },
-      after: { keyHint: after.keyHint, nextKeyHint: null },
+      before: {
+        computer: before.name,
+        keyHint: before.keyHint,
+        nextKeyHint: before.nextKeyHint,
+      },
+      after: { computer: before.name, keyHint: after.keyHint, nextKeyHint: null },
     });
     return after;
   },
@@ -267,7 +272,8 @@ export const revokeTallyConnector = defineCommand({
   peopleOnly: true,
   input: TallyConnectorIdInput,
   output: TallyConnectorDto,
-  auditFields: ['revokedAt'],
+  // Which computer, so the trail says it without its page.
+  auditFields: ['computer', 'stoppedAt'],
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
     await assertTallyGroupScope(ctx);
@@ -277,8 +283,8 @@ export const revokeTallyConnector = defineCommand({
       aggregateType: 'tally_connector',
       aggregateId: input.connectorId,
       entityId: null,
-      before: { revokedAt: null },
-      after: { revokedAt: after.revokedAt },
+      before: { computer: after.name, stoppedAt: null },
+      after: { computer: after.name, stoppedAt: after.revokedAt },
     });
     return after;
   },

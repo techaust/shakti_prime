@@ -760,6 +760,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
+      // What became of the leads that waited for a form, for the page that connected it.
+      'app.ingest_source_outcomes(uuid,uuid[])',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.

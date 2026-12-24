@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   newId,
   PLATFORM_ONLY_PERMISSIONS,
@@ -470,5 +471,126 @@ describe('the ingest definers', () => {
       sql`select app.role_may_hold('executive', 'crm.ingest.run') as exec`,
     );
     expect(may?.exec).toBe(false);
+  });
+});
+
+describe('the messages that wait for a form (crm.sources.write:all)', () => {
+  const RUN = Date.now().toString().slice(-9);
+  const form = { mine: `7${RUN}1`, other: `7${RUN}2`, nobody: `7${RUN}3` };
+  const mine = newId();
+  const all = principalFor('executive');
+
+  /** A message of Facebook's with a lead of each form, failed as its handler leaves it. */
+  async function failed(forms: string[], code: string, entityId: number | null = null) {
+    const id = newId();
+    await asMigrator(async (m) => {
+      const payload = {
+        object: 'page',
+        entry: [{ changes: forms.map((f) => ({ value: { form_id: f, leadgen_id: newId() } })) }],
+      };
+      await m`insert into webhook_inbox (id, provider, provider_event_id, payload_json,
+                                         payload_sha256, signature_ok, attempts, failed_at,
+                                         error_code, entity_id)
+              values (${id}, 'meta_leadgen', ${id}, ${m.json(payload)},
+                      ${createHash('sha256').update(id).digest('hex')}, true, 1, now(), ${code},
+                      ${entityId})`;
+    });
+    return id;
+  }
+  const release = (who: Principal, id: string, causes: string[]) =>
+    rows<{ inbox_id: string }>(
+      who,
+      sql`select inbox_id from app.ingest_source_release(${id}::uuid, ${`{${causes.join(',')}}`}::text[])`,
+    ).then((r) => r.map((x) => x.inbox_id));
+  const outcomes = (who: Principal, id: string, ids: string[]) =>
+    rows(
+      who,
+      sql`select * from app.ingest_source_outcomes(${id}::uuid, ${`{${ids.join(',')}}`}::uuid[])`,
+    ).then((r) => r[0]);
+  const NOTHING = { came_in: 0, tests: 0, set_aside: 0, causes: [], waiting: 0 };
+
+  beforeAll(async () => {
+    await asMigrator(async (m) => {
+      await m`insert into ingest_sources (id, entity_id, provider, external_id, name, pipeline_id, created_by)
+              values (${mine}, 1, 'meta_leadgen', ${form.mine}, 'Waiting form', ${PUMPS.id}, ${exec1.id}),
+                     (${newId()}, 2, 'meta_leadgen', ${form.other}, 'Another form', ${PUMPS.id}, ${exec2.id})`;
+    });
+  });
+
+  it('refuses everyone but an Executive, and puts nothing back for another company’s request', async () => {
+    const id = await failed([form.mine], 'form_unmapped');
+    for (const who of [fx.principals.gm, fx.principals.a, workers([1])]) {
+      expect(await failure(release(who, mine, ['form_unmapped']))).toMatch(/crm\.sources\.write/);
+      expect(await failure(outcomes(who, mine, [id]))).toMatch(/crm\.sources\.write/);
+    }
+    const none = sql`select * from app.ingest_source_release(${mine}::uuid, '{form_unmapped}')`;
+    expect(await failure(withoutContext(none))).toMatch(/crm\.sources\.write|denied/);
+    expect(await release(exec2, mine, ['form_unmapped'])).toEqual([]);
+    expect(await outcomes(exec2, mine, [id])).toEqual(NOTHING);
+    // Its own company's request puts it back, once.
+    expect(await release(exec1, mine, ['form_unmapped'])).toEqual([id]);
+    expect(await release(exec1, mine, ['form_unmapped'])).toEqual([]);
+    expect(await outcomes(exec1, mine, [id])).toEqual({ ...NOTHING, waiting: 1 });
+  });
+
+  it('puts back only what names this form, for the causes asked and a form’s own causes', async () => {
+    const here = await failed([form.mine], 'form_map_incomplete');
+    const kept = [
+      await failed([form.nobody], 'form_map_incomplete'),
+      // Read already for another company, though it names this form.
+      await failed([form.mine], 'form_map_incomplete', 2),
+      await failed([form.mine], 'payload_unreadable'),
+      await failed([form.mine], 'page_token_refused'),
+    ];
+    expect(await release(exec1, mine, ['form_map_incomplete', 'payload_unreadable'])).toEqual([
+      here,
+    ]);
+    expect(
+      await asMigrator(
+        (m) => m<{ n: number }[]>`select count(*)::int as n from webhook_inbox
+                                   where id = any (${kept}) and failed_at is not null`,
+      ),
+    ).toEqual([{ n: 4 }]);
+    // Only this form's messages are counted, whatever ids are sent.
+    expect(await outcomes(exec1, mine, [here, kept[0] ?? ''])).toEqual({ ...NOTHING, waiting: 1 });
+  });
+
+  it('are counted lead by lead, and a form connected since is no longer unconnected', async () => {
+    const read = async () => {
+      const [r] = await rows<{
+        h: {
+          providers: {
+            provider: string;
+            forms: number | null;
+            failures: { cause: string; count: number; again: string[] }[];
+          }[];
+        };
+      }>(all, sql`select app.webhook_health(50) as h`);
+      const found = r?.h.providers.find((p) => p.provider === 'meta_leadgen');
+      const of = (cause: string) => found?.failures.find((f) => f.cause === cause);
+      return {
+        forms: found?.forms ?? 0,
+        unconnected: of('form_not_connected')?.count ?? 0,
+        unmatched: of('form_not_matched')?.count ?? 0,
+        again: of('form_not_connected')?.again ?? [],
+      };
+    };
+    const before = await read();
+    const id = await failed([form.nobody, form.nobody, form.mine], 'form_unmapped');
+    await failed([form.mine, form.mine], 'form_map_incomplete');
+    const now = await read();
+    expect(now.unconnected - before.unconnected).toBe(2);
+    expect(now.unmatched - before.unmatched).toBe(2);
+    expect(now.again).toContain(id);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into ingest_sources (id, entity_id, provider, external_id, name, pipeline_id, created_by)
+               values (${newId()}, 1, 'meta_leadgen', ${form.nobody}, 'Connected since', ${PUMPS.id}, ${exec1.id})`,
+    );
+    const since = await read();
+    expect(since.forms).toBe(now.forms + 1);
+    expect(since.unconnected).toBe(before.unconnected);
+    expect(since.again).not.toContain(id);
   });
 });

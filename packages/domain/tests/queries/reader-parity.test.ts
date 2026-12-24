@@ -23,6 +23,7 @@ import {
   listTallyConnectors,
   readTallyConnectorAlerts,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
 import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
@@ -943,6 +944,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyConnector: (ctx) => readTallyConnector(ctx, newId()),
   readTallyConnectorAlerts: (ctx) => readTallyConnectorAlerts(ctx),
   readTallyConnectorHealth: (ctx) => readTallyConnectorHealth(ctx, QUOTES_AT),
+  readUnlinkedTallyConnectors: (ctx) => readUnlinkedTallyConnectors(ctx, QUOTES_AT),
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),

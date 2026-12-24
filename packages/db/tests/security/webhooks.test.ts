@@ -568,7 +568,13 @@ describe('Integration Health and Process again', () => {
     const health = await asPrincipal(executive, async ({ tx }) => {
       const [r] = (await tx.execute(sql`select app.webhook_health(50) as h`)) as unknown as {
         h: {
-          providers: { provider: string; failed24h: number }[];
+          providers: {
+            provider: string;
+            failed24h: number;
+            lastReceivedAt: string | null;
+            forms: number | null;
+            failures: { cause: string; again: string[] }[];
+          }[];
           failed: { total: number; items: { inboxId: string; errorCode: string }[] };
         };
       }[];
@@ -583,6 +589,19 @@ describe('Integration Health and Process again', () => {
       'livekit',
     ]);
     expect(health?.providers[2]?.failed24h).toBeGreaterThanOrEqual(1);
+    // A failure is counted by its cause and can be put back; a message that failed shows no more
+    // than that one came.
+    const google = health?.providers[2];
+    expect(google?.failures.find((f) => f.cause === 'other')?.again).toContain(id);
+    expect(google?.lastReceivedAt).toEqual(expect.any(String));
+    expect(health?.providers.map((p) => p.forms === null)).toEqual([
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
     expect(health?.failed.items[0]).toMatchObject({ inboxId: id, errorCode: 'payload_unreadable' });
     expect(JSON.stringify(health)).not.toContain('payload_json');
     for (const role of ['general_manager', 'accounts', 'system:workers', 'agent:triage'] as const) {

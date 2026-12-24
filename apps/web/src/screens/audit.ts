@@ -1088,6 +1088,9 @@ const FIELD_KINDS = [
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
+  // An office computer that reads Tally: which one, and when it was stopped.
+  ['computer', 'text'],
+  ['stoppedAt', 'time'],
   ['revokedReason', 'endReason'],
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
@@ -1476,6 +1479,7 @@ const FIELD_KINDS = [
   ['externalId', 'text'],
   ['fieldMap', 'recorded'],
   ['pageTokenSet', 'yesNo'],
+  ['messagesReadAgain', 'number'],
   ['keyHint', 'text'],
   ['pumpDepthFt', 'number'],
   ['requiredHp', 'number'],
