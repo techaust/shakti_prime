@@ -342,6 +342,18 @@ describe('the end of the run', () => {
     expect((await bench.state()).signIn).toEqual([true, true]);
   });
 
+  it('does not start the migrations once its session is lost', async () => {
+    const clear = bench.tools.work.clear;
+    bench.tools.work.clear = async (transaction) => {
+      await clear(transaction);
+      await bench.admin`select pg_terminate_backend(pid) from pg_stat_activity
+         where datname = current_database() and application_name = 'shakti-clean-start'`;
+      await new Promise((done) => setTimeout(done, 200));
+    };
+    expect(['connection-changed', 'database-unreadable']).toContain((await refused()).code);
+    expect(bench.steps).toEqual(['empty', 'clear']);
+  });
+
   it('says that nothing is left to do when another run took the note off', async () => {
     const worked = bench.hooks.worked;
     bench.hooks.worked = async (step) => {

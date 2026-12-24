@@ -74,7 +74,10 @@ describe('making room for the copy', () => {
     };
     await refused('records-came-back');
     bench.hooks.answer = answer;
+    bench.questions.length = 0;
     await refused('records-came-back');
+    // Before it asks for more than the project.
+    expect(bench.questions).toHaveLength(1);
     expect(bench.steps).toEqual([]);
     expect((await bench.state()).signIn).toEqual([true, true]);
   });
