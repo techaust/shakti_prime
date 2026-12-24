@@ -51,6 +51,7 @@ const product = (n: number, over: Partial<CustomerProductDto> = {}): CustomerPro
   ...over,
 });
 const has = (count: number, more = false): CustomerProductsDto => ({
+  accountId: 'a1',
   products: Array.from({ length: count }, (_, n) => product(n + 1)),
   more,
   entityIds: [1],
@@ -160,16 +161,14 @@ describe('Start a warranty claim', () => {
     await start();
     expect(page()).toContain('These are the first 20');
     reads.listCustomerProducts.mockResolvedValueOnce(
-      ok({ products: [product(77)], more: false, entityIds: [1] }),
+      ok({ ...has(0), products: [product(77)] }),
     );
     await type(field<HTMLInputElement>('claim-product-search'), 'PMP-77');
     await rest();
     expect(reads.listCustomerProducts).toHaveBeenLastCalledWith({ accountId: 'a1', q: 'PMP-77' });
     await click(radio('PMP-77'));
 
-    reads.listCustomerProducts.mockResolvedValueOnce(
-      ok({ products: [], more: false, entityIds: [1] }),
-    );
+    reads.listCustomerProducts.mockResolvedValueOnce(ok(has(0)));
     await type(field<HTMLInputElement>('claim-product-search'), 'nothing like it');
     await rest();
     expect(radio('PMP-77').checked).toBe(true);
@@ -290,7 +289,7 @@ describe('a form that is fetched when it is asked for', () => {
       <AskedForm load={load} coming="Send it" failed="It did not open." onClose={onClose}>
         {(form) => <p>{form}</p>}
       </AskedForm>
-      <Toaster closeLabel="Close" label="Notices" />
+      <Toaster label="Notices" />
     </>
   );
 

@@ -5,9 +5,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { listHubs } from '../../../../../actions/inventory';
-import { listVendors } from '../../../../../actions/procurement';
-import { listCustomerProducts, readClaimLog } from '../../../../../actions/return-work';
 import { getWarrantyClaim, readWarrantyClaimCosts } from '../../../../../actions/warranty';
 import {
   ClaimAside,
