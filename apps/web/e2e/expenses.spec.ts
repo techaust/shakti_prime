@@ -4,7 +4,6 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
-  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -110,13 +109,10 @@ test.describe('My expenses', () => {
   });
 
   test('leaving a claim with something unsaved asks first', async ({ page }) => {
-    // A phone's entries are in its menu, which closes as one is pressed.
+    // From Home by its list of screens; to Home by the menu, or the bar at a phone's foot.
     const goTo = async (href: '/home' | '/expenses') => {
-      if (projectName() === 'phone') {
-        await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
-      }
-      const entry = page.locator(`nav a[href="${href}"]`).filter({ visible: true });
-      await (await hydrated(entry)).click();
+      const entry = page.locator(`${href === '/home' ? 'nav' : 'main'} a[href="${href}"]`);
+      await (await hydrated(entry.filter({ visible: true }))).click();
     };
     // Reached inside the app, so Back has a page of the app to go to.
     await page.goto('/home');

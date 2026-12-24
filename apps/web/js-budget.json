@@ -117,6 +117,10 @@
       "maxKb": 188,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the steps of each business line with their editor (J1). Measured 179.0 kB on 22-12-2026, plus 5 %."
     },
+    "/settings": {
+      "maxKb": 183,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and nothing more: the list of the settings is drawn on the server. Measured 174.0 kB on 23-12-2026, plus 5 %."
+    },
     "/settings/checklists": {
       "maxKb": 189,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and each business line's steps with their quality checklist and its item editor (J6). Measured 179.7 kB on 22-12-2026, plus 5 %."

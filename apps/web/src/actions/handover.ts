@@ -18,10 +18,12 @@ import {
   executeQuery,
   listCallerProfiles as listQuery,
   loadOwnPresence as presenceQuery,
+  loadOwnPresences as presencesQuery,
   reassignAllLeads as reassignCommand,
   setCallerProfile as setProfileCommand,
   setPresence as setPresenceCommand,
   type AnyCommand,
+  type OwnPresence,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
@@ -75,6 +77,20 @@ export async function ownPresence(rawInput: unknown): Promise<ActionResult<Calle
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => presenceQuery(context, input), {
       name: 'ownPresence',
+    });
+  });
+}
+
+/**
+ * The caller's own presence in each company in view: read when the person opens their menu, never
+ * with a page.
+ */
+export async function ownPresences(): Promise<ActionResult<OwnPresence[]>> {
+  return toResult('ownPresences', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (context) => presencesQuery(context), {
+      name: 'ownPresences',
     });
   });
 }
