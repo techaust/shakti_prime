@@ -15726,6 +15726,15 @@
     "amountIs": "Amount",
     "noAmount": "–",
     "noPrice": "No price",
+    "each": {
+      "nos": "a piece",
+      "set": "a set",
+      "metre": "a metre",
+      "kg": "a kg",
+      "litre": "a litre",
+      "kw": "a kW",
+      "hour": "an hour"
+    },
     "unit": {
       "nos": "pieces",
       "set": "sets",

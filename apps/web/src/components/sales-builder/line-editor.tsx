@@ -125,7 +125,14 @@ export function LineEditor({
       </div>
       <p className="hidden text-right tabular-nums md:block">
         <span className="sr-only">{t('rateIs')} </span>
-        {choice.price === null ? t('noPrice') : formatRupees(choice.price)}
+        {choice.price === null ? (
+          t('noPrice')
+        ) : (
+          <>
+            {formatRupees(choice.price)}
+            <span className="text-text-muted text-caption block">{t(`each.${choice.unit}`)}</span>
+          </>
+        )}
       </p>
       <p
         className={`self-center text-right font-semibold tabular-nums max-md:order-4 ${old ? 'text-text-muted' : ''}`}
