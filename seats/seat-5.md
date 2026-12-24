@@ -1,6 +1,6 @@
 seat: 5
 max_agents: 2
-updated: 24-12-2026 11:09 UTC
+updated: 24-12-2026 11:28 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 914
@@ -18,11 +18,3 @@ run_file: docs/runs/phase7/vs-money.md
 wait_for: report: vs-money fixes
 done_when: review: vs-money check
 note: Your sixteen findings by the ways you found them, your 719 sums again, then every command of the area with something changed between the page and the press, the three searches by each role, and your scores. An outstanding review.
-
-lane: 937
-role: review
-branch: feat/vs-print
-run_file: docs/runs/phase7/vs-print.md
-wait_for: none
-done_when: review: vs-print check
-note: Beside the tests that fail by chance, short, and soon: it merges right behind the menu. The six findings by the ways the review found them: a paper cancelled before, while and after it is printed, by two people, with the event delivered twice; the challan's second version and who may open which; a proforma with a payment held by a loan, waived, part paid, cancelled, each sum held against the rows; what a driver and a vendor read on a cancelled one. The two definers' bodies against main's latest.
