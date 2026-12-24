@@ -308,8 +308,9 @@ Ran in the lead's cloud VM, worktree `vs-print`, Postgres on 54332, on the branc
 4. A date in the kit's maintenance sentence broke over two lines ("28-11-" and "2026"). `datesUnbroken()` in `paper.ts` keeps it whole.
 5. A PIN code on a challan could stand alone on a line; it is tied to the word before it, as in the head.
 6. A count with no lines said "0 of 0"; it says "None".
+7. A database suite, `apps/web/tests/purchase-order-render.test.ts`, still looked for the old cancelled mark by its style name (`class="cancelled"`), which no paper has now, so it failed on this branch. It asks for the paper's sentence instead, "Please do not send goods against this order.", absent from version 1 and present on version 2, so it holds as much as before. A search of the suites, the unit tests and the journeys for the other 13 style names that are gone found no further one.
 
-Each has a test. Seen to fail without its guard: 1, 2 and 4, the cancelled proforma's box in the template, and the cancelled state in `proformaPrintOf()` (which the figures' test catches too, by the bank account).
+Each of 1 to 6 has a test. Seen to fail without its guard: 1, 2 and 4, the cancelled proforma's box in the template, and the cancelled state in `proformaPrintOf()` (which the figures' test catches too, by the bank account).
 
 **The figures.** `figures-before.json` was made again by this seat from the old templates (the tree at `6595a94ca`, where no template differs from the base): it is equal to the one kept, for all 54 papers. Old and new totals, lines and words are equal on every quotation, proforma, purchase order and challan, for example quotation of seven lines ₹3,35,331.00 and ₹3,35,331.00, forty lines ₹26,92,306.00 and ₹26,92,306.00, the largest ₹88,96,99,999.00 and ₹88,96,99,999.00. The count sheet's net value was not set as a total before; it is the same sum.
 
