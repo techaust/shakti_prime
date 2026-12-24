@@ -110,6 +110,7 @@ const REVIEW: CustomerTaskDto = {
 function open(
   lead: Partial<CustomerOpenDto['leads'][number]> = {},
   tasks: CustomerTaskDto[] = [],
+  change: Partial<CustomerHeaderDto> = {},
 ): ReactNode {
   const view = CustomerOpenDto.parse({
     work: [work],
@@ -131,7 +132,9 @@ function open(
       },
     ],
   });
-  return <OpenView header={header()} view={view} history={[]} now="2026-12-24T04:30:00.000Z" />;
+  return (
+    <OpenView header={header(change)} view={view} history={[]} now="2026-12-24T04:30:00.000Z" />
+  );
 }
 
 describe('the header of a customer', () => {
@@ -144,7 +147,8 @@ describe('the header of a customer', () => {
   });
 
   it('offers no call for a number that may not be called, and says why', () => {
-    const html = page(open(), { callBlock: 'consent_withdrawn' });
+    const blocked = { callBlock: 'consent_withdrawn' } as const;
+    const html = page(open({}, [], blocked), blocked);
     expect(html).toContain('Asked us not to call');
     expect(html).not.toContain('>Call<');
   });

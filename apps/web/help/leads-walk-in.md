@@ -1,4 +1,4 @@
-# New lead at the counter
+# Walk-in customer
 
 Add a customer who is with you at the counter as a new lead.
 

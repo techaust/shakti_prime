@@ -148,7 +148,6 @@ export const CLIENT_SCOPES = {
     'loans',
     'messaging',
     'pinLookup',
-    'qualification',
     // The price list of a customer (PRICE-1).
     'quotes.tier',
     'sizing',
