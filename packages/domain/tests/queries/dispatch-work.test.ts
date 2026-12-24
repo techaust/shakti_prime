@@ -59,6 +59,8 @@ import { everyPage } from '../stock/work-fixture';
 
 const [ONE, TWO, THREE] = [1, 2, 3];
 const HOUR = 3_600_000;
+/** What tells of money, an amount of this file by itself: an id may hold its digits by chance. */
+const MONEY = /value|amount|cost|lender|\b(?:60000|75000)\b/i;
 
 let exec: Principal;
 let lenderId: string;
@@ -679,7 +681,7 @@ describe('who opens it', () => {
       const own = await asPrincipalOn(manager, 'app_user', query);
       expect(own.items, name).not.toEqual([]);
       expect(await asPrincipalOn(manager, 'app_reader', query), name).toEqual(own);
-      expect(JSON.stringify(own), name).not.toMatch(/value|amount|cost|lender|60000|75000/i);
+      expect(JSON.stringify(own), name).not.toMatch(MONEY);
     }
   });
 });

@@ -116,7 +116,7 @@ const CLAIMS: FigureList = {
 /** Each figure on the home, then the list it opens. */
 const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Dispatches to pick$/, { ...DISPATCHES, caption: 'To do' }],
-  [/Ready to leave$/, { ...DISPATCHES, caption: 'To do' }],
+  [/Marked ready$/, { ...DISPATCHES, caption: 'To do' }],
   [/E-way bills running out$/, { ...DISPATCHES, caption: 'On the road' }],
   [/Reorder alerts$/, ORDERS],
   [/Orders waiting for approval$/, ORDERS],

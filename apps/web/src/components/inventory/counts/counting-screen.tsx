@@ -142,6 +142,8 @@ export function CountingScreen({
     <Button
       ref={addButton}
       variant={rows.length === 0 ? 'secondary' : 'ghost'}
+      // With large text its words go on in a second line.
+      className="max-md:min-h-control-phone min-h-control h-auto max-w-full py-1 whitespace-normal max-md:h-auto"
       onClick={() => {
         setAdding(true);
       }}

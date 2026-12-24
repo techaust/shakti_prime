@@ -26,6 +26,7 @@ import {
   istDate,
   rupeesOfRate,
   serialHref,
+  setApart,
   stockCardHref,
 } from '../../screens/inventory';
 import { orderHref } from '../../screens/orders';
@@ -128,6 +129,7 @@ export async function ItemFigures({
   const free = sum(stock.map((row) => row.free ?? '0'));
   const onHand = sum(stock.map((row) => row.onHand));
   const held = sum(stock.map((row) => row.reserved));
+  const other = setApart(onHand, held, free);
   const { supply, waiting } = orders;
   return (
     <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-5 gap-y-6">
@@ -142,7 +144,9 @@ export async function ItemFigures({
                 ? t('noneOnHand')
                 : held === onHand
                   ? t('allHeld', { onHand: plain(onHand) })
-                  : t('onHand', { onHand: plain(onHand), held: plain(held) }),
+                  : other === undefined
+                    ? t('onHand', { onHand: plain(onHand), held: plain(held) })
+                    : t('onHandOther', { onHand: plain(onHand), held: plain(held), other }),
             sense: free === 0 && !hidden ? 'worse' : 'same',
           }}
         />
@@ -505,7 +509,7 @@ export async function ItemPlaces({
             const [first] = bins;
             const held = sum(bins.map((bin) => bin.reserved));
             const free = sum(bins.map((bin) => bin.free ?? '0'));
-            const other = sum(bins.map((bin) => bin.onHand)) - held - free;
+            const other = setApart(sum(bins.map((bin) => bin.onHand)), held, free);
             const hub = first?.hubName ?? '';
             return {
               id: first?.hubId ?? '',
@@ -515,13 +519,9 @@ export async function ItemPlaces({
                   : t('bins', { hub, count: bins.length }),
               numeric: true,
               value:
-                other > 0
-                  ? t('heldFreeOther', {
-                      held: plain(held),
-                      free: plain(free),
-                      other: plain(other),
-                    })
-                  : t('heldFree', { held: plain(held), free: plain(free) }),
+                other === undefined
+                  ? t('heldFree', { held: plain(held), free: plain(free) })
+                  : t('heldFreeOther', { held: plain(held), free: plain(free), other }),
             };
           }),
           {

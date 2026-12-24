@@ -97,3 +97,24 @@ describe('an item whose stock is being counted', () => {
     for (const words of EMPTY) expect(all).toContain(words);
   });
 });
+
+describe('the figures of an item', () => {
+  const inBin = (binCode: string, onHand: string, reserved: string, free: string | null) =>
+    ({ hubId: ID, hubName: 'Sikar', binCode, onHand, reserved, free }) as StockBalanceRowDto;
+
+  it('add up in one line, with what is set apart', async () => {
+    const all = await page(false, [
+      inBin('A1', '120.000', '0.000', '120.000'),
+      inBin('DISPATCH', '27.000', '0.000', null),
+    ]);
+    expect(all).toContain('147 on hand, 0 held, 27 set apart');
+    // The hub's own line says the same.
+    expect(all).toContain('0 held, 120 free, 27 set apart');
+  });
+
+  it('say nothing of it where there is none', async () => {
+    const all = await page(false, [inBin('A1', '4.000', '1.000', '3.000')]);
+    expect(all).toContain('4 on hand, 1 held');
+    expect(all).not.toContain('set apart');
+  });
+});

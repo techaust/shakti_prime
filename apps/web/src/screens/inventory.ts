@@ -14,6 +14,16 @@ export function formatQty(qty: string): string {
   return kept === '' ? grouped : `${grouped}.${kept}`;
 }
 
+/**
+ * What is on hand and neither held for orders nor free, as people read it: picked and waiting to
+ * leave, or in quarantine. Undefined when there is none, and the other two make up the whole.
+ */
+export function setApart(onHand: number, held: number, free: number): string | undefined {
+  // To the ledger's three decimals, without the stray digits of binary fractions.
+  const rest = (onHand - held - free).toFixed(3);
+  return Number(rest) > 0 ? formatQty(rest) : undefined;
+}
+
 /** A typed quantity as the commands take it: above zero, up to three decimals; else undefined. */
 export function quantityFromTyped(typed: string): string | undefined {
   const text = withoutCommas(typed) ?? '';

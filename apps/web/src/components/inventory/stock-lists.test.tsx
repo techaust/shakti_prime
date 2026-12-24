@@ -1,9 +1,9 @@
-import type { RunningLowRowDto } from '@shakti/contracts';
+import type { RunningLowRowDto, StockItemRowDto } from '@shakti/contracts';
 import { createTranslator } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { RunningLowList } from './stock-lists';
+import { RunningLowList, StockItemsList } from './stock-lists';
 
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: string) =>
@@ -55,5 +55,36 @@ describe('what runs low', () => {
 
   it('opens an item with the way back to this list, as it was searched', async () => {
     expect(await drawn([row({})])).toContain(`?list=${encodeURIComponent(LIST)}"`);
+  });
+});
+
+describe('all items', () => {
+  const shown = async (figures: Pick<StockItemRowDto, 'onHand' | 'held' | 'free'>) => {
+    const item: StockItemRowDto = {
+      entityId: 1,
+      itemId: row({}).itemId,
+      sku: 'CABLE-4',
+      itemName: 'Cable 4 mm',
+      unit: 'metre',
+      category: 'cable',
+      places: [{ hubId: HUB, hubName: 'Jaipur', onHand: figures.onHand }],
+      runningLow: false,
+      ...figures,
+    };
+    const list = StockItemsList({ rows: [item], companies: undefined, list: LIST });
+    return renderToStaticMarkup(await list);
+  };
+
+  it('gives figures that add up: what is picked or in quarantine is said to be set apart', async () => {
+    const text = await shown({ onHand: '147.000', held: '0.000', free: '120.000' });
+    expect(text).toContain('147 on hand, 0 held, 120 free, 27 set apart');
+    // Beside the columns of the table too, which leave it over.
+    expect(text).toMatch(/<span class="[^"]*@md:inline[^"]*">27 set apart<\/span>/);
+  });
+
+  it('says nothing of it where there is none, binary fractions included', async () => {
+    const text = await shown({ onHand: '0.300', held: '0.100', free: '0.200' });
+    expect(text).toContain('0.3 on hand, 0.1 held, 0.2 free<');
+    expect(text).not.toContain('set apart');
   });
 });

@@ -73,10 +73,14 @@ test.describe('a quality check, submitted by the Project Manager and signed off 
     // The checks run in the app itself on this machine (no queue), then the uploader says so.
     await expect(form.getByText('Photo added.')).toBeVisible({ timeout: 45_000 });
     await form.getByRole('button', { name: 'Submit for sign-off' }).click();
-    await expect(form.getByText('Enter a number in the range shown.')).toBeVisible();
+    await expect(
+      form.getByText('Enter a number in the range shown, with a point before any decimals.'),
+    ).toBeVisible();
     await form.getByLabel(QC_JOURNEY.items.voltage).fill('231');
     // A changed answer clears its error, so no sentence stays beside a value it no longer describes.
-    await expect(form.getByText('Enter a number in the range shown.')).toHaveCount(0);
+    await expect(
+      form.getByText('Enter a number in the range shown, with a point before any decimals.'),
+    ).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'qc-form', { element: form });
     await form.getByRole('button', { name: 'Submit for sign-off' }).click();
@@ -138,14 +142,10 @@ test.describe('as Accounts, a project’s costs', () => {
     const form = page.getByRole('form', { name: 'Add a charge to this project' });
     await form.getByLabel('Quantity').fill('0');
     await form.getByRole('button', { name: 'Add charge' }).click();
-    await expect(
-      form.getByText('Enter a quantity above zero, with at most three decimals.'),
-    ).toBeVisible();
+    await expect(form.getByText('Enter a quantity above zero, such as 3 or 2.5.')).toBeVisible();
     await form.getByLabel('Kind of charge').selectOption({ label: 'Labour' });
     await form.getByLabel('Quantity').fill('2.5');
-    await expect(
-      form.getByText('Enter a quantity above zero, with at most three decimals.'),
-    ).toHaveCount(0);
+    await expect(form.getByText('Enter a quantity above zero, such as 3 or 2.5.')).toHaveCount(0);
     await form.getByLabel('Rate in rupees').fill('1200');
     await form.getByLabel('Note').fill('Two and a half days of fitters');
     await expectNoAxeViolations(page);

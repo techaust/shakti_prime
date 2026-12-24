@@ -343,7 +343,13 @@ async function movementRows(
   const period = reportPeriod(filters, now);
   const inPeriod = sql`m.entity_id = ${entityId}
     and m.moved_at >= ${period.start}::timestamptz and m.moved_at < ${period.end}::timestamptz`;
-  const base = { report: 'movements' as const, entityId, from: period.from, to: period.to };
+  const base = {
+    report: 'movements' as const,
+    entityId,
+    from: period.from,
+    to: period.to,
+    hiddenByCount: await hiddenByCount(ctx, entityId),
+  };
   const valued = readsCosts(ctx.principal);
   if (filters.reason === undefined) {
     const rows = (await ctx.tx.execute(

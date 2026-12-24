@@ -2,39 +2,42 @@ import { describe, expect, it } from 'vitest';
 import { boxText, commaProblem, typedNumber, typedValue, withoutCommas } from './number-value';
 
 /** What is typed, the number it is (undefined where it is none), and how it is asked for again. */
-const TYPED: readonly (readonly [string, number | undefined, { withPoint?: string } | undefined])[] =
-  [
-    // Commas that group thousands, as people here write them.
-    ['1,200', 1200, undefined],
-    ['12,500', 12500, undefined],
-    ['1,25,000', 125000, undefined],
-    ['12,34,56,789', 123456789, undefined],
-    ['1,200.5', 1200.5, undefined],
-    ['-1,200', -1200, undefined],
-    [' 1,200 ', 1200, undefined],
-    // One comma that can only have been meant for a point.
-    ['1,2', undefined, { withPoint: '1.2' }],
-    ['1,5', undefined, { withPoint: '1.5' }],
-    ['12,5', undefined, { withPoint: '12.5' }],
-    ['12,50', undefined, { withPoint: '12.50' }],
-    [',5', undefined, { withPoint: '0.5' }],
-    ['0,125', undefined, { withPoint: '0.125' }],
-    ['-1,5', undefined, { withPoint: '-1.5' }],
-    // Commas nobody can tell the meaning of.
-    ['1,20,00', undefined, {}],
-    ['1,2,3', undefined, {}],
-    ['1.200,5', undefined, {}],
-    ['1,2000', undefined, {}],
-    ['1234,500', undefined, {}],
-    ['123,456', undefined, {}],
-    ['1,,200', undefined, {}],
-    ['1,', undefined, {}],
-    // No number, and not for a comma.
-    ['five, or six', undefined, undefined],
-    ['12.5', 12.5, undefined],
-    ['1 200', undefined, undefined],
-    [',', undefined, undefined],
-  ];
+const TYPED: readonly (readonly [
+  string,
+  number | undefined,
+  { withPoint?: string } | undefined,
+])[] = [
+  // Commas that group thousands, as people here write them.
+  ['1,200', 1200, undefined],
+  ['12,500', 12500, undefined],
+  ['1,25,000', 125000, undefined],
+  ['12,34,56,789', 123456789, undefined],
+  ['1,200.5', 1200.5, undefined],
+  ['-1,200', -1200, undefined],
+  [' 1,200 ', 1200, undefined],
+  // One comma that can only have been meant for a point.
+  ['1,2', undefined, { withPoint: '1.2' }],
+  ['1,5', undefined, { withPoint: '1.5' }],
+  ['12,5', undefined, { withPoint: '12.5' }],
+  ['12,50', undefined, { withPoint: '12.50' }],
+  [',5', undefined, { withPoint: '0.5' }],
+  ['0,125', undefined, { withPoint: '0.125' }],
+  ['-1,5', undefined, { withPoint: '-1.5' }],
+  // Commas nobody can tell the meaning of.
+  ['1,20,00', undefined, {}],
+  ['1,2,3', undefined, {}],
+  ['1.200,5', undefined, {}],
+  ['1,2000', undefined, {}],
+  ['1234,500', undefined, {}],
+  ['123,456', undefined, {}],
+  ['1,,200', undefined, {}],
+  ['1,', undefined, {}],
+  // No number, and not for a comma.
+  ['five, or six', undefined, undefined],
+  ['12.5', 12.5, undefined],
+  ['1 200', undefined, undefined],
+  [',', undefined, undefined],
+];
 
 describe('a comma in a typed number', () => {
   it.each(TYPED)('%s', (text, value, problem) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import en from '../../messages/en.json';
 import { paiseFromRupees } from './agents';
 import { curveNumber, specNumber } from './catalogue';
 import { twoDecimals } from './finance';
@@ -42,5 +43,32 @@ describe.each(Object.entries(READERS))('%s', (_name, read) => {
   it('never reads a comma typed for a point as nothing', () => {
     for (const typed of ['1,5', '12,5', ',5', '1,20,00', '1,2,3', '1.200,5'])
       expect(read(typed) ?? undefined, typed).toBeUndefined();
+  });
+});
+
+describe('what a box says of a number it cannot take', () => {
+  it.each([
+    en.agents.admin.capInvalid,
+    en.catalogue.curveForm.pointWrong,
+    en.catalogue.itemForm.factorWrong,
+    en.catalogue.itemForm.numberWrong,
+    en.checklists.boundsWrong,
+    en.dealerCredit.outstanding.amountInvalid,
+    en.dealerCredit.terms.limitInvalid,
+    en.expenses.problems.amount,
+    en.finance.terms.stepsInvalid,
+    en.incentives.rules.slabsInvalid,
+    en.loans.create.amountInvalid,
+    en.priceMaster.dialog.priceWrong,
+    en.procurement.quoteForm.moqWrong,
+    en.procurement.quoteForm.rateWrong,
+    en.projects.costs.quantityWrong,
+    en.projects.costs.rateWrong,
+    en.projects.qc.numberWrong,
+    en.stockValuation.record.valueInvalid,
+    en.targets.form.valueInvalid,
+    en.warranty.dialogs.creditInvalid,
+  ])('shows where the point goes: %s', (sentence) => {
+    expect(sentence).toMatch(/\d\.\d|(?:after|with) (?:a|the) point/);
   });
 });
