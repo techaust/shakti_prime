@@ -5,6 +5,7 @@ import {
   projectName,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
 import { pdfOf } from './support/pdf';
@@ -28,8 +29,9 @@ test.describe('a customer’s documents, for the Project Manager', () => {
   }) => {
     await page.goto(customerPage(filed.accountId));
     const section = page.getByRole('region', { name: 'Papers' });
-    await expect(section.getByText('Identity or bank paper')).toBeVisible();
-    await expect(section.getByText(`Aadhaar number ending ${filed.lastFour}`)).toBeVisible();
+    const papers = tableOrCards(page, 'Papers');
+    await expect(papers.getByText('Identity or bank paper')).toBeVisible();
+    await expect(papers.getByText(`Aadhaar number ending ${filed.lastFour}`)).toBeVisible();
     await expect(section.getByRole('button', { name: 'Open the Identity proof' })).toBeVisible();
     // The survey asks for site photos too, which the customer has not given yet.
     const needed = page.getByRole('region', { name: 'Still needed' });
@@ -96,7 +98,9 @@ test.describe('a customer’s documents, for the Project Manager', () => {
     ).toBeVisible();
     // The identity paper's number shows only as its last four digits.
     await expect(
-      section.getByText(`Aadhaar number ending ${uploadedAadhaar.slice(-4)}`).first(),
+      tableOrCards(page, 'Papers')
+        .getByText(`Aadhaar number ending ${uploadedAadhaar.slice(-4)}`)
+        .first(),
     ).toBeVisible();
     await expect(page.getByText(uploadedAadhaar.slice(0, 9))).toHaveCount(0);
     await expect(page.getByText(uploadedAadhaar.replaceAll(' ', '').slice(0, 8))).toHaveCount(0);

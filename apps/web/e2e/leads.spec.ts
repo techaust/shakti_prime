@@ -129,9 +129,9 @@ test.describe('a lead nobody has, as a General Manager', () => {
     await (
       await hydrated(rowOf(list, name).getByRole('button', { name: `Give out ${name}` }))
     ).click();
-    const question = page.getByRole('dialog', { name: `Give ${name} to someone else` });
+    const question = page.getByRole('alertdialog', { name: `Give ${name} to someone else` });
     await question.getByLabel('Person').selectOption({ index: 1 });
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await question.getByRole('button', { name: 'Give the lead' }).click();
     await expect(page.getByText(new RegExp(`^${name} is now with `))).toBeVisible();
     await expect(rowOf(list, name)).toHaveCount(0);

@@ -23,6 +23,8 @@ export async function fillLead(
   page: Page,
   lead: { name: string; mobile?: string; wants?: string; company?: string },
 ): Promise<void> {
+  // The form is there as a whole: whether it asks for the company is only known then.
+  await page.getByRole('group', { name: 'What do they want?' }).waitFor();
   const company = page.getByLabel('Company', { exact: true });
   if (await company.isVisible()) {
     await company.selectOption({ label: lead.company ?? 'Shakti Supreme' });

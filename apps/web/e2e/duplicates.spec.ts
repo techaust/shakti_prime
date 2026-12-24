@@ -109,9 +109,9 @@ test.describe('two records that may be one, as a sales team lead', () => {
     await expect(question).toHaveCount(0);
     await page.getByRole('button', { name: 'Not the same' }).click();
     await question.getByRole('button', { name: 'They are different' }).click();
-    await expect(
-      page.getByText('We do not ask about this pair again.', { exact: false }),
-    ).toBeVisible();
+    // The question speaks of the same, so the answer is told by the question's going.
+    await expect(question).toHaveCount(0);
+    await expect(page.getByText(/^We do not ask about this pair again\./)).toBeVisible();
     await page.goto('/customers?view=may_be_same');
     await expect(page.getByText(`${name} and ${name}`)).toHaveCount(0);
   });

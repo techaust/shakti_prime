@@ -55,7 +55,9 @@ test.describe('customers as an Executive', () => {
       page.getByRole('searchbox', { name: 'Name, village or last digits' }),
     );
     await search.fill('Ra');
-    await expect(page.getByRole('status').filter({ hasText: 'at least 3' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Type 3 letters or more' }),
+    ).toBeVisible();
     await expect(page).not.toHaveURL(/[?&]q=/);
     await expectNoAxeViolations(page);
   });
