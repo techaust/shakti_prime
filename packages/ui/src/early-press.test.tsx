@@ -53,7 +53,9 @@ beforeAll(() => {
     },
     addEventListener: window.addEventListener.bind(window),
     queueMicrotask,
-    setTimeout,
+    get setTimeout() {
+      return setTimeout;
+    },
     Event,
   });
   window.addEventListener('submit', (event) => {

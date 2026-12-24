@@ -13,7 +13,7 @@ const kit = join(web, '..', '..', '..', 'packages', 'ui', 'src');
 /** The forms that put their choices in the address on purpose, so that a page can be kept or sent. */
 const IN_THE_ADDRESS: Readonly<Record<string, string>> = {
   'app/(bos)/inventory/reports/[report]/page.tsx': "a stock report's company, hub and dates",
-  'app/(bos)/inventory/surplus/page.tsx': 'a company and a dispatch's number',
+  'app/(bos)/inventory/surplus/page.tsx': "a company and a dispatch's number",
   'components/agents/agent-shadow-report-page.tsx': "an assistant's company and days",
 };
 

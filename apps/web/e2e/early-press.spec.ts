@@ -399,7 +399,7 @@ test.describe('a press that waits when the person goes elsewhere', () => {
     {
       how: 'by Cancel',
       next: '/leads',
-      go: (page) => page.getByRole('link', { name: 'Cancel' }).click({ noWaitAfter: true }),
+      go: (page) => page.getByRole('link', { name: 'Cancel' }).click(),
     },
     {
       how: 'by the menu',
@@ -409,28 +409,20 @@ test.describe('a press that waits when the person goes elsewhere', () => {
           .locator('nav a[href="/orders"], nav a[href="/home"]')
           .filter({ visible: true })
           .last()
-          .click({ noWaitAfter: true }),
+          .click(),
     },
     {
       how: 'to another address',
       next: '/targets',
       go: async (page) => {
-        await page.evaluate(() => {
-          setTimeout(() => {
-            window.location.href = '/targets';
-          });
-        });
+        await page.goto('/targets');
       },
     },
     {
       how: 'by Back',
       next: '/customers',
       go: async (page) => {
-        await page.evaluate(() => {
-          setTimeout(() => {
-            window.history.back();
-          });
-        });
+        await page.goBack();
       },
     },
   ];
@@ -465,13 +457,14 @@ test.describe('a press that waits when the person goes elsewhere', () => {
           await route.continue();
         },
       );
-      await go(page);
+      const gone = go(page);
       await asked;
       await expect(save).not.toHaveAttribute('data-pressed-early');
       letThrough();
       await hydrated(save);
       await page.waitForTimeout(500);
       arrive();
+      await gone;
       await expect(page).not.toHaveURL(/\/leads\/new$/);
       expect(sent).toHaveLength(0);
       expect(await customersNamed(page, who.name)).toBe(0);
