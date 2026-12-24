@@ -52,6 +52,7 @@ import {
   searchOrderItems,
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
+import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -739,6 +740,52 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     const second = await dealerOrder(dealer, 1);
     const outcomes = await Promise.all([confirm(first.id), confirm(second.id)]);
     expect(outcomes.map((o) => o.outcome).sort()).toEqual(['confirmed', 'held']);
+  });
+
+  it('confirms by the terms and the dues Accounts are entering, or before they count', async () => {
+    const dealer = await newDealer();
+    const terms = (creditLimit: string) => ({
+      entityId: E,
+      accountId: dealer,
+      creditLimit,
+      creditDays: 30,
+    });
+    await run(accounts, setDealerTerms, terms('100000.00'));
+    const [first, second, third] = [
+      await dealerOrder(dealer, 1), // 13,440.00 each
+      await dealerOrder(dealer, 1),
+      await dealerOrder(dealer, 1),
+    ];
+
+    // The confirmation is first: the lower limit waits, and counts from the next order.
+    const confirming = await heldCommand<{ outcome: string }>(lc, confirmSalesOrder, {
+      entityId: E,
+      orderId: first.id,
+    });
+    const lowered = await meets(confirming, () => run(accounts, setDealerTerms, terms('14000.00')));
+    expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
+
+    // The new terms are first: the order waits for them and passes by them.
+    const raising = await heldCommand(accounts, setDealerTerms, terms('30000.00'));
+    expect(await meets(raising, () => confirm(second.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'confirmed' },
+    });
+
+    // The dues too.
+    await run(accounts, setDealerTerms, terms('50000.00'));
+    const owing = await heldCommand(accounts, recordDealerOutstanding, {
+      entityId: E,
+      accountId: dealer,
+      outstanding: '40000.00',
+      oldestUnpaidInvoiceDate: null,
+      oldestUnpaidInvoiceNo: null,
+      asOf: yesterday(),
+    });
+    expect(await meets(owing, () => confirm(third.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'held' },
+    });
   });
 
   it('holds on the age of the oldest unpaid invoice today, not on its age on the day it was entered', async () => {

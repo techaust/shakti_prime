@@ -99,6 +99,17 @@ export const createKit = defineCommand({
   },
 });
 
+/** Whether a kit's own row or lines are not as its form showed them. */
+function ownFactsMoved(seen: KitAsRead, now: KitAsRead): boolean {
+  const own = ({ sku, name, components }: KitAsRead) =>
+    JSON.stringify([
+      sku,
+      name,
+      components.map((c) => `${c.itemId} ${String(Number(c.qty))}`).toSorted(),
+    ]);
+  return own(seen) !== own(now);
+}
+
 /**
  * `catalogue.kit.update`: the kit's code, name and components, the components replaced as a set.
  * Quotes already made keep the lines they recorded. The form sends the kit it opened with (`seen`):
@@ -144,7 +155,10 @@ export const updateKit = defineCommand({
         seen: input.seen,
         now: { sku: before.sku, name: before.name, components: previous },
         dto: KitAsRead,
-        by: { id: before.updatedBy, at: before.updatedAt },
+        // The names of its items are changed on the items, by whoever does.
+        by: ownFactsMoved(input.seen, { ...before, components: previous })
+          ? { id: before.updatedBy, at: before.updatedAt }
+          : {},
       });
     }
     await assertLiveItems(ctx, input.components);

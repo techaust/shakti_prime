@@ -304,6 +304,36 @@ describe('a price list a colleague changed while its question was open', () => {
     expect(inputs()[1]).toEqual({ priceListId: 'list', seen: now });
   });
 
+  it('approving: more prices than it can show have to be read on the page first', async () => {
+    const screen = (setByOthers: ReturnType<typeof theirs>[]) => (
+      <ApproveList {...list} from="1 January 2027" setByOthers={setByOthers} />
+    );
+    const opened = [theirs('a', '100.00')];
+    const five = ['g', 'f', 'e', 'd', 'c'].map((id) => theirs(id, '90.00'));
+    const now = { notPriced: 0, setByOthers: five };
+    await mount(screen(opened));
+    await press(en.priceMaster.sheet.approve);
+    changedMeanwhile(now, ['setByOthers']);
+    await answer(approve.confirm);
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(router.refresh).toHaveBeenCalledOnce();
+    // Pressed again before the page was read again, it still says what the page showed.
+    changedMeanwhile(now, ['setByOthers']);
+    await press(en.priceMaster.sheet.approve);
+    await answer(approve.confirm);
+    // Read again, it goes by that.
+    await unmount();
+    await mount(screen(five));
+    sent.mockResolvedValueOnce({ ok: true, data: {} });
+    await press(en.priceMaster.sheet.approve);
+    await answer(approve.confirm);
+    expect(inputs().map(({ seen }) => seen)).toEqual([
+      { notPriced: 0, setByOthers: opened },
+      { notPriced: 0, setByOthers: opened },
+      now,
+    ]);
+  });
+
   it('approving: asked again later, it says nothing of the last time', async () => {
     await mount(<ApproveList {...list} from="1 January 2027" setByOthers={[]} />);
     await press(en.priceMaster.sheet.approve);

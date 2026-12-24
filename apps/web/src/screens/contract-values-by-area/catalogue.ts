@@ -57,3 +57,6 @@ export const PRICED_SORT_COLUMNS = [
   'code',
   'updated',
 ] as const satisfies readonly PricedSort['column'][];
+
+/** How many of the prices others set last a draft's approval shows (`PRICES_BY_OTHERS_SHOWN`). */
+export const PRICES_BY_OTHERS_SHOWN = 5;

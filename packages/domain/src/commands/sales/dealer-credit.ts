@@ -13,6 +13,7 @@ import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { lockDealerCredit } from './order-shared';
 
 /**
  * The dealer in the company, as the caller reads it: a live customer of type dealer related to
@@ -64,9 +65,7 @@ export const setDealerTerms = defineCommand({
   auditFields: ['creditLimit', 'creditDays'],
   async handler(ctx, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
-    // There is no row to lock before the first entry, so entries for one dealer take turns by name.
-    const turn = `dealer_terms:${String(input.entityId)}:${input.accountId}`;
-    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`);
+    await lockDealerCredit(ctx, input.entityId, input.accountId);
     if (input.seen !== undefined) {
       const dt = schema.dealerTerms;
       const [last] = await ctx.tx
@@ -147,6 +146,7 @@ export const recordDealerOutstanding = defineCommand({
         reason: 'outstanding_date_future',
       });
     }
+    await lockDealerCredit(ctx, input.entityId, input.accountId);
     const id = newId();
     await ctx.tx.insert(schema.dealerOutstanding).values({
       id,

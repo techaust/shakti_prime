@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { approvePriceList, archivePriceList, readPriceSheet } from '../../actions/pricing';
 import { useSayError } from '../../i18n/use-error-words';
+import { PRICES_BY_OTHERS_SHOWN } from '../../screens/contract-values';
 import { formatRupees } from '../../screens/format';
 import { PRICE_LISTS } from '../../screens/prices';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
@@ -21,6 +22,16 @@ interface Named {
   priceListId: string;
   listName: string;
 }
+
+type SetByOthers = DraftAsRead['setByOthers'];
+
+/** The prices others set last, as a refusal gives them. */
+const setByOthersIn = ({ asRead }: CommandFailure) =>
+  (asRead?.now.setByOthers ?? []) as SetByOthers;
+
+/** Whether these few hold each price set since `asked`: else more were set than they show. */
+const showsEach = (now: SetByOthers, asked: DraftAsRead | undefined): boolean =>
+  now.length < PRICES_BY_OTHERS_SHOWN || now.some(({ id }) => id === asked?.setByOthers[0]?.id);
 
 /** A refusal of the question as it stands now, not of the last time it was asked. */
 const failureSince = (failure: CommandFailure | undefined, attempt: number) =>
@@ -39,7 +50,7 @@ export function ApproveList({
 }: Named & {
   from: string;
   /** The prices others set last, as this page was opened: one set since is asked about first. */
-  setByOthers: DraftAsRead['setByOthers'];
+  setByOthers: SetByOthers;
 }) {
   const t = useTranslations('priceMaster.sheet');
   const sayError = useSayError();
@@ -51,7 +62,12 @@ export function ApproveList({
   const [asked, setAsked] = useState<DraftAsRead>();
   const [before, setBefore] = useState(0);
   const failure = failureSince(last, before);
-  const { seen, changed } = useAsRead(asked ?? { notPriced: 0, setByOthers }, failure);
+  // More prices than the question can show are read on the page: until then no press agrees to them.
+  const toldAll = failure?.asRead === undefined || showsEach(setByOthersIn(failure), asked);
+  const { seen, changed } = useAsRead(
+    asked ?? { notPriced: 0, setByOthers },
+    toldAll ? failure : undefined,
+  );
   const { notPriced } = seen;
   const told = changed({
     notPriced: { label: t('views.not_priced'), show: String },
@@ -106,7 +122,11 @@ export function ApproveList({
         subject: JSON.stringify(seen),
         onFailed: (refused) => {
           // The rows behind the question show what it tells of.
-          if (refused.asRead !== undefined) router.refresh();
+          if (refused.asRead === undefined) return;
+          router.refresh();
+          if (showsEach(setByOthersIn(refused), asked)) return;
+          setAsked(undefined);
+          toast.error(t('approveQuestion.readAgain'));
         },
       },
     );

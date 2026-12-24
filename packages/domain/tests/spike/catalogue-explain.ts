@@ -29,7 +29,11 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { itemsQuery } from '../../src/queries/catalogue/list-items';
 import { priceChangesQuery } from '../../src/queries/pricing/price-history';
 import { pricesOnListsQuery, priceListsQuery } from '../../src/queries/pricing/price-overview';
-import { priceSheetCountsQuery, priceSheetQuery } from '../../src/queries/pricing/price-sheet';
+import {
+  pricesSetByOthers,
+  priceSheetCountsQuery,
+  priceSheetQuery,
+} from '../../src/queries/pricing/price-sheet';
 import { pagePricesQuery, pricedItemsQuery } from '../../src/queries/pricing/priced-items';
 import { itemSearchQuery, kitSearchQuery } from '../../src/queries/sales/price-choices';
 
@@ -191,6 +195,14 @@ async function main(): Promise<void> {
         todayId: listId,
       }),
     );
+    for (const [name, id] of [
+      ['a draft', draftId],
+      ['a list changed forty times', listId],
+    ] as const) {
+      await explain(`the prices others set last on ${name}, ${who}`, principal, (ctx) =>
+        pricesSetByOthers(ctx, id, principal.id),
+      );
+    }
     await explainSql(
       `the price lists with how many are not priced, ${who}`,
       principal,

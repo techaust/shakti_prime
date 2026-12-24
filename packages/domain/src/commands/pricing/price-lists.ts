@@ -407,8 +407,7 @@ export const archivePriceList = defineCommand({
         effectiveTo: pl.effectiveTo,
         approvedAt: pl.approvedAt,
         archivedAt: pl.archivedAt,
-        updatedBy: pl.updatedBy,
-        updatedAt: pl.updatedAt,
+        approvedBy: pl.approvedBy,
       })
       .from(pl)
       .where(eq(pl.id, input.priceListId))
@@ -433,7 +432,8 @@ export const archivePriceList = defineCommand({
         seen: input.seen,
         now: { state: priceListState(list, today) },
         dto: PriceListAsRead,
-        by: { id: list.updatedBy, at: list.updatedAt },
+        // Only an approval changes the state of a list that may still be withdrawn.
+        by: { id: list.approvedBy, at: list.approvedAt },
       });
     }
 

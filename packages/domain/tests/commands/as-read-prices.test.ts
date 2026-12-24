@@ -238,6 +238,13 @@ describe('pricing.list.archive', () => {
     await act(other, approvePriceList, { priceListId: list.id });
     const told = await refused(act(reader, archivePriceList, { priceListId: list.id, seen }));
     expect(told).toMatchObject({ changed: ['state'], by: byOther, now: { state: 'scheduled' } });
+    // Another list of the tier moves this one's last day: that is not who changed its state.
+    await asMigrator(
+      (m) => m`update price_lists set updated_by = ${reader.id} where id = ${list.id}`,
+    );
+    expect(
+      await refused(act(reader, archivePriceList, { priceListId: list.id, seen })),
+    ).toMatchObject({ by: byOther });
     await toldNothing(
       act(await createTestPrincipal('accounts'), archivePriceList, { priceListId: list.id, seen }),
     );
@@ -447,6 +454,24 @@ describe('catalogue.kit.update', () => {
     const turned = { ...now, components: now.components.toReversed() };
     await act(reader, updateKit, { ...press, components: holds(now), seen: turned });
     expect((await read(kit.id)).name).toBe(press.name);
+  });
+
+  it('names nobody for an item that only bears another name, and the kit’s editor for its lines', async () => {
+    const part = await newItem('cable');
+    const kit = await kitOf();
+    const base = { kitId: kit.id, sku: kit.sku, name: kit.name };
+    await act(reader, updateKit, { ...base, components: [{ itemId: part.id, qty: '1' }] });
+    const seen = asForm(await read(kit.id));
+    await asMigrator((m) => m`update items set name = 'Named anew' where id = ${part.id}`);
+    const press = { ...base, components: holds(seen), seen };
+    expect(await refused(act(reader, updateKit, press))).toMatchObject({
+      changed: ['components'],
+      by: null,
+      at: null,
+      now: { components: [{ name: 'Named anew' }] },
+    });
+    await act(other, updateKit, { ...base, components: [{ itemId: part.id, qty: '2' }] });
+    expect(await refused(act(reader, updateKit, press))).toMatchObject({ by: byOther });
   });
 
   it('tells of the change before an item that left the catalogue with it', async () => {

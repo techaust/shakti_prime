@@ -118,11 +118,7 @@ export function priceSheetCountsQuery(input: Filter, lists: Lists): SQL {
  * The prices other people than `principalId` set last on a list, the newest first, each with who
  * set it and when. What the list copied from the one before it as it was made is no one's price.
  */
-export async function pricesSetByOthers(
-  ctx: Pick<Ctx, 'tx'>,
-  priceListId: string,
-  principalId: string,
-) {
+export function pricesSetByOthers(ctx: Pick<Ctx, 'tx'>, priceListId: string, principalId: string) {
   const log = schema.priceChangeLog;
   const pli = schema.priceListItems;
   const pl = schema.priceLists;

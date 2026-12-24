@@ -169,6 +169,7 @@ export {
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
   PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
   PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
