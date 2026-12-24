@@ -45,6 +45,7 @@ export function ChecklistForm({
   step,
   title,
   items,
+  version,
   back,
 }: {
   entityId: number;
@@ -55,11 +56,14 @@ export function ChecklistForm({
   step: string;
   title: string;
   items: readonly ChecklistItem[];
+  /** The version these items are, an empty one too; 0 where the step never had a checklist. */
+  version: number;
   back: Route;
 }) {
   const t = useTranslations('checklists');
   const shared = useTranslations('settingsWork');
   const [opened] = useState(() => itemDrafts(items));
+  const [shown, setShown] = useState(version);
   const { form, change, changes, question, saved } = useSettingForm<ItemDraft[]>({
     opened,
     changesOf: rowsChanged,
@@ -80,9 +84,10 @@ export function ChecklistForm({
     if (save.pending) return;
     const sent = withKeys(form);
     save.run(
-      { entityId, segment, stepKey, items: itemsOf(sent) },
-      () => {
+      { entityId, segment, stepKey, openedVersion: shown, items: itemsOf(sent) },
+      (published) => {
         setAsking(false);
+        setShown(published.version);
         saved(form, sent, t(form.length === 0 ? 'takenOff' : 'published'), {
           onto: (typed) => keysOnto(typed, sent),
         });
@@ -153,7 +158,7 @@ export function ChecklistForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={save.failure} />
+        <FormFailure failure={save.failure} setting="checklist" />
         {form.length === 0 ? (
           <EmptyState
             title={t('none')}

@@ -50,7 +50,7 @@ export default async function PipelineEditPage({ params }: { params: Promise<{ k
       </Page>
     );
   }
-  const { pipelines, leads, coversAll } = read.data;
+  const { pipelines, leads, openLeads, coversAll } = read.data;
   const names = companyNames(screen.access);
   const view = pipelines.find((p) => p.pipeline.key === key);
   const label = pipelineLabels(
@@ -78,6 +78,7 @@ export default async function PipelineEditPage({ params }: { params: Promise<{ k
           : t('ownBy', { company: names[entityId] ?? String(entityId) })
       }
       leads={leads}
+      openLeads={openLeads}
       back={back}
     />
   );

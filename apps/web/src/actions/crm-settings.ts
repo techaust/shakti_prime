@@ -61,6 +61,11 @@ export interface PipelinesView {
   coversAll: boolean;
 }
 
+export interface PipelinesToChange extends PipelinesView {
+  /** The open leads alone, which the callers' queue holds; `leads` has the later ones too. */
+  openLeads: Record<string, number> | null;
+}
+
 /** The pipelines with the leads each stage holds, of the companies in view. */
 async function readPipelines(
   context: Parameters<typeof openLeadsByStage>[0],
@@ -97,14 +102,22 @@ export async function pipelineSettings(): Promise<ActionResult<PipelinesView>> {
  * The same for the page that changes a pipeline. It counts the leads to follow up later too, since
  * a stage that holds one cannot be removed either.
  */
-export async function pipelinesToChange(): Promise<ActionResult<PipelinesView>> {
+export async function pipelinesToChange(): Promise<ActionResult<PipelinesToChange>> {
   return toResult('pipelinesToChange', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { requestId },
-      (context) => readPipelines(context, ['open', 'nurture']),
+      async (context) => {
+        const open = await readPipelines(context, ['open']);
+        const { leads: later } = await readPipelines(context, ['nurture']);
+        const all = { ...open.leads };
+        for (const [stage, count] of Object.entries(later ?? {})) {
+          all[stage] = (all[stage] ?? 0) + count;
+        }
+        return { ...open, openLeads: open.leads, leads: open.leads === null ? null : all };
+      },
       { name: 'pipelinesToChange' },
     );
   });

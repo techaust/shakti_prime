@@ -61,7 +61,7 @@ export default async function ProjectStepsEditPage({
           requires: [],
         }))
       }
-      isNew={current === null}
+      version={current?.version ?? 0}
       back={back}
     />
   );

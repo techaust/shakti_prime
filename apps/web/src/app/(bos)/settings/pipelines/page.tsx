@@ -67,6 +67,13 @@ export default async function PipelineSettingsPage({
   if (open === undefined || view === undefined) notFound();
   const { entityId, key } = open.pipeline;
   const mayChange = entityId !== null || coversAll;
+  // A pipeline every company shares holds the leads of all of them; the counts are of those in view.
+  const only =
+    entityId !== null || coversAll || leads === null
+      ? undefined
+      : screen.activeEntityId === undefined
+        ? t('yourCompanies')
+        : names[screen.activeEntityId];
   const openLeads = (id: string) =>
     pipelines
       .find((p) => p.pipeline.id === id)
@@ -78,7 +85,7 @@ export default async function PipelineSettingsPage({
         entityId === null
           ? t('sharedBy')
           : t('ownBy', { company: names[entityId] ?? String(entityId) })
-      }`}
+      }${only === undefined ? '' : ` ${t('leadsOf', { company: only })}`}`}
       width="detail"
       primary={
         mayChange ? (
@@ -103,7 +110,7 @@ export default async function PipelineSettingsPage({
       }
     >
       {mayChange ? null : <SharedNote canChooseAll={canChooseAllCompanies(screen)} />}
-      <PipelineView view={view} label={open.label} leads={leads} />
+      <PipelineView view={view} label={open.label} leads={leads} only={only} />
     </Page>
   );
 }

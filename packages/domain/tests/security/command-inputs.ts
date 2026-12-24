@@ -182,6 +182,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
   ...PIPELINE_SAVE_INPUTS,
@@ -193,7 +194,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     code: 'AGENT124',
   },
   'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
@@ -841,9 +842,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -974,6 +975,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -989,6 +991,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {

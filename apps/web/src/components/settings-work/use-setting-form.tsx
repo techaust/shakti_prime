@@ -4,6 +4,7 @@ import { toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
+import type { LeaveWords } from '../screens/leave-question';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
 interface SavedMore<F> {
@@ -23,12 +24,18 @@ export function useSettingForm<F>({
   opened,
   changesOf,
   back,
+  held,
 }: {
   opened: F;
   /** How many changes stand between two states of the form. */
   changesOf: (saved: F, now: F) => number;
   /** Where the setting is read. */
   back: Route;
+  /**
+   * What else on the page is lost by leaving it, such as a key shown once: it is asked about in the
+   * same question, and the page stays after a save until it is let go.
+   */
+  held?: LeaveWords | undefined;
 }): {
   form: F;
   change: (next: (form: F) => F) => void;
@@ -43,7 +50,7 @@ export function useSettingForm<F>({
   /** What stands in the form now, for an answer that comes back to an older drawing of it. */
   const now = useRef(opened);
   const changes = state.form === state.saved ? 0 : changesOf(state.saved, state.form);
-  const guard = useLeaveGuard(changes > 0);
+  const guard = useLeaveGuard(changes > 0 || held !== undefined, held);
   return {
     form: state.form,
     change: (next) => {
@@ -59,7 +66,7 @@ export function useSettingForm<F>({
       now.current = form;
       setState({ form, saved: stored });
       toast.success(message);
-      if (same) router.push(to);
+      if (same && held === undefined) router.push(to);
     },
   };
 }

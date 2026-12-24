@@ -375,10 +375,13 @@ export function withCodes(
 /** The `crm.disposition.set` input for a scope and its rows as on screen. */
 export function dispositionsInput(
   scope: { entityId: number | null; segment: Segment | null },
+  /** The rows of the list the form was opened on, or last saved as. */
+  opened: readonly string[],
   drafts: readonly OutcomeDraft[],
 ) {
   return {
     ...scope,
+    opened: [...opened],
     dispositions: drafts.map((d) => ({
       key: d.key,
       ...(d.code === undefined ? {} : { code: d.code }),
@@ -491,7 +494,9 @@ export function ruleInput(d: RuleDraft): { factor: ScoreFactor; match: object; p
 /** The whole `crm.score_rule.set` input for a scope. */
 export function scoreRulesInput(
   scope: { entityId: number | null; segment: Segment | null },
+  /** The lines the form was opened on, or last saved as. */
+  opened: readonly string[],
   drafts: readonly RuleDraft[],
 ) {
-  return { ...scope, rules: drafts.map(ruleInput) };
+  return { ...scope, opened: [...opened], rules: drafts.map(ruleInput) };
 }

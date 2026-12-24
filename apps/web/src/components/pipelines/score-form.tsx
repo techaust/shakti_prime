@@ -61,6 +61,7 @@ export function ScoreForm({
   const t = useTranslations('pipelineSettings');
   const shared = useTranslations('settingsWork');
   const [opened] = useState(() => initial.map(ruleDraft));
+  const [shown, setShown] = useState(() => initial.map((r) => r.id));
   const { form, change, changes, question, saved } = useSettingForm<RuleDraft[]>({
     opened,
     changesOf: rowsChanged,
@@ -82,7 +83,8 @@ export function ScoreForm({
       return;
     }
     setSentRows(form.map((d) => d.rowId));
-    save.run(scoreRulesInput(scope, form), ({ rescored }) => {
+    save.run(scoreRulesInput(scope, shown, form), ({ rules, rescored }) => {
+      setShown(rules.map((r) => r.id));
       saved(form, form, t('rulesSaved', { count: rescored }));
     });
   }
@@ -120,7 +122,12 @@ export function ScoreForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={formFailure} />
+        <FormFailure
+          failure={formFailure}
+          setting="score"
+          fieldName={(field) => t(`factor.${field as ScoreFactor}`)}
+        />
+        <p className="text-text-muted">{t('scoreAtOnce')}</p>
         {form.length === 0 ? (
           <EmptyState title={t('rulesNone')} message={t('rulesEmpty')} action={addButton} />
         ) : (

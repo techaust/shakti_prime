@@ -1,6 +1,6 @@
 'use client';
 
-import type { DocumentRequirementDto } from '@shakti/contracts';
+import type { DocumentRequirementDto, DocumentRequirementKey } from '@shakti/contracts';
 import { toast } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { ChangeIcon } from '@shakti/ui/icons';
@@ -12,14 +12,15 @@ import { useRouter } from 'next/navigation';
 import { useTransition, type ComponentProps } from 'react';
 import { setDocumentRequirement } from '../../actions/documents';
 import { useSayError } from '../../i18n/use-error-words';
-import { placesAfterMove } from '../../screens/papers';
 import { settle } from '../screens/settle';
 import { leaveIfSignedOut } from '../screens/use-command';
+import { useChangedWords } from '../settings-work/changed-words';
 
 /**
- * What a paper's row offers: its change, and its place in the step. A move writes the new place of
- * each paper that changes one (`documents.requirement.set`); when one of the writes fails the page
- * says so and shows the order as it then stands.
+ * What a paper's row offers: its change, and its place in the step. A move sends the order this
+ * page shows and no rule (`documents.requirement.set`), so it never puts back a rule another person
+ * changed; in an order another person changed nothing moves, and the page says who did and shows
+ * the order as it stands.
  */
 export function PaperMore({
   papers,
@@ -35,35 +36,35 @@ export function PaperMore({
 }) {
   const t = useTranslations('documents.settings');
   const common = useTranslations('common');
+  const docs = useTranslations('documents');
+  const changedWords = useChangedWords((field) =>
+    docs(`requirement.${field as DocumentRequirementKey}`),
+  );
   const sayError = useSayError();
   const router = useRouter();
   const [pending, start] = useTransition();
 
-  function move(by: -1 | 1) {
-    if (pending) return;
+  function move(by: 'up' | 'down') {
+    const paper = papers[index];
+    if (pending || paper === undefined) return;
     start(async () => {
-      for (const { paper, position } of placesAfterMove(papers, index, by)) {
-        const { entityId, flow, stepKey, requirementKey, mandatory, acceptedKinds, active } = paper;
-        const change = {
-          entityId,
-          flow,
-          stepKey,
-          requirementKey,
-          mandatory,
-          acceptedKinds,
-          active,
-        };
-        const answer = await settle(() =>
-          setDocumentRequirement({ ...change, mode: 'change', position }, crypto.randomUUID()),
+      const { entityId, flow, stepKey, requirementKey } = paper;
+      const opened = papers.map((p) => p.requirementKey);
+      const answer = await settle(() =>
+        setDocumentRequirement(
+          { mode: 'move', entityId, flow, stepKey, requirementKey, opened, by },
+          crypto.randomUUID(),
+        ),
+      );
+      if (answer.ok) toast.success(t('moved', { requirement: name }));
+      else {
+        leaveIfSignedOut(answer.error);
+        toast.error(
+          answer.changed === undefined
+            ? sayError(answer.error, answer.reference)
+            : changedWords(answer.changed, 'paperOrder'),
         );
-        if (!answer.ok) {
-          leaveIfSignedOut(answer.error);
-          toast.error(sayError(answer.error, answer.reference));
-          router.refresh();
-          return;
-        }
       }
-      toast.success(t('moved', { requirement: name }));
       router.refresh();
     });
   }
@@ -77,7 +78,7 @@ export function PaperMore({
       label: t('moveUp'),
       icon: <ArrowUp aria-hidden />,
       onSelect: () => {
-        move(-1);
+        move('up');
       },
     });
   }
@@ -87,7 +88,7 @@ export function PaperMore({
       label: t('moveDown'),
       icon: <ArrowDown aria-hidden />,
       onSelect: () => {
-        move(1);
+        move('down');
       },
     });
   }

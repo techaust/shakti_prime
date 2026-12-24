@@ -139,7 +139,7 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
     await expect(page.getByRole('heading', { name: 'Papers to collect', level: 1 })).toBeVisible();
     // The page's title streams in after its content; axe needs it (document-title).
     await expect(page).toHaveTitle(/^Papers to collect · /);
-    const survey = tableOrCards(page, 'Papers of Survey');
+    const survey = tableOrCards(page, 'Papers of Site survey');
     await expect(rowOf(survey, 'Electricity bill').first()).toContainText('Must have');
     await expectNoAxeViolations(page);
     await snap(page, 'document-requirements');

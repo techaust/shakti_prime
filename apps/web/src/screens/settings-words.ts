@@ -13,3 +13,8 @@ export function listed(
   const text = new Intl.ListFormat('en-GB', { type }).format(names.map(inSentence));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** Names people gave things or have themselves, as they wrote them: "Site survey, Installation and Handover". */
+export function namesOf(names: readonly string[]): string {
+  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names);
+}

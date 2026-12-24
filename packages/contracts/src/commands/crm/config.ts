@@ -203,10 +203,22 @@ export const DispositionInput = z
   .strict();
 export type DispositionInput = z.infer<typeof DispositionInput>;
 
-/** `crm.disposition.set`: the scope's list, replaced as a set. An empty list clears the scope. */
+/** The rows of a list as its form showed them when it was opened, in their order. */
+const OpenedRows = (max: number) =>
+  z
+    .array(IdSchema)
+    .max(max)
+    .refine((v) => new Set(v).size === v.length, { error: 'each row once' });
+
+/**
+ * `crm.disposition.set`: the scope's list, replaced as a set. An empty list clears the scope.
+ * `opened` is the list the person was looking at (none where the scope had none), so one that
+ * somebody else changed meanwhile is refused and never overwritten.
+ */
 export const SetDispositionsInput = z
   .object({
     ...ScopeFields,
+    opened: OpenedRows(9),
     dispositions: z
       .array(DispositionInput)
       .max(9)
@@ -300,9 +312,12 @@ export const ScoreRuleInput = z.discriminatedUnion('factor', [
 ]);
 export type ScoreRuleInput = z.infer<typeof ScoreRuleInput>;
 
-/** `crm.score_rule.set`: the scope's rules, replaced as a set; the scope's open leads rescored. */
+/**
+ * `crm.score_rule.set`: the scope's rules, replaced as a set; the scope's open leads rescored.
+ * `opened` holds the rules the person was looking at, as in `SetDispositionsInput`.
+ */
 export const SetScoreRulesInput = z
-  .object({ ...ScopeFields, rules: z.array(ScoreRuleInput).max(50) })
+  .object({ ...ScopeFields, opened: OpenedRows(50), rules: z.array(ScoreRuleInput).max(50) })
   .strict();
 export type SetScoreRulesInput = z.infer<typeof SetScoreRulesInput>;
 

@@ -21,6 +21,8 @@ import { FormPage } from '../shell/form-page';
 /** The most steps a project follows (`PROJECT_STEPS_MAX`). */
 const STEPS_MAX = 30;
 const FORM = 'steps-form';
+/** The step the customer signs in (`handover-sign.ts`), whatever it is called. */
+const HANDOVER = 'handover';
 const ADD = 'step-add';
 
 /**
@@ -34,7 +36,7 @@ export function StepsForm({
   segment,
   title,
   steps,
-  isNew,
+  version,
   back,
 }: {
   entityId: number;
@@ -42,13 +44,17 @@ export function StepsForm({
   segment: ProjectSegment;
   title: string;
   steps: readonly ProjectStep[];
-  /** Nobody has set this line's steps yet, so the standard ones can be used as they stand. */
-  isNew: boolean;
+  /**
+   * The version these steps are; 0 where nobody has set them, so the standard ones can be used as
+   * they stand.
+   */
+  version: number;
   back: Route;
 }) {
   const t = useTranslations('projectSteps');
   const shared = useTranslations('settingsWork');
   const [opened] = useState(() => stepDrafts(steps));
+  const [shown, setShown] = useState(version);
   const { form, change, changes, question, saved } = useSettingForm<StepDraft[]>({
     opened,
     changesOf: rowsChanged,
@@ -64,7 +70,7 @@ export function StepsForm({
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (save.pending) return;
-    if (changes === 0 && !isNew) {
+    if (changes === 0 && shown > 0) {
       toast(shared('nothingToSave'));
       return;
     }
@@ -83,10 +89,12 @@ export function StepsForm({
       {
         entityId,
         segment,
+        openedVersion: shown,
         steps: sent.map((r) => ({ key: r.key, title: r.name.trim(), requires: r.requires })),
       },
-      () => {
+      (published) => {
         setAsking(false);
+        setShown(published.version);
         saved(form, sent, t('published'), { onto: (typed) => keysOnto(typed, sent) });
       },
       {
@@ -115,7 +123,7 @@ export function StepsForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={save.failure} />
+        <FormFailure failure={save.failure} setting="steps" />
         {tooFew ? (
           <p role="alert" className="text-danger">
             {t('tooFew')}
@@ -177,7 +185,10 @@ export function StepsForm({
         open={asking}
         onOpenChange={setAsking}
         title={t('askTitle')}
-        detail={t('askBody')}
+        detail={[
+          t('askBody'),
+          ...(withKeys(form).some((r) => r.key === HANDOVER) ? [] : [t('noHandover')]),
+        ].join(' ')}
         confirmLabel={t('publish')}
         keepLabel={shared('keepEditing')}
         pending={save.pending}

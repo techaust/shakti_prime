@@ -415,12 +415,8 @@ export {
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
-export {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from './commands/documents/documents';
+export { fileDocument, unfileDocument, viewDocument } from './commands/documents/documents';
+export { setDocumentRequirement } from './commands/documents/requirements';
 export {
   CUSTOMER_DOCUMENTS_LIMIT,
   listCustomerDocuments,

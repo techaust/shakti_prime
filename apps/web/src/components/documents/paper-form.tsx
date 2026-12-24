@@ -5,6 +5,7 @@ import type {
   DocumentKind,
   DocumentRequirementDto,
   DocumentRequirementKey,
+  SetDocumentRequirementInput,
 } from '@shakti/contracts';
 import { Button, Field, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
@@ -43,6 +44,13 @@ interface PaperDraft {
 const changesOf = (saved: PaperDraft, now: PaperDraft) =>
   (['stepKey', 'paper', 'mandatory', 'active'] as const).filter((k) => saved[k] !== now[k]).length +
   (saved.kinds.join() === now.kinds.join() ? 0 : 1);
+
+/** What a paper asks, as the form holds it: never its place, which is changed on the list alone. */
+const ruleOf = ({ mandatory, kinds, active }: PaperDraft) => ({
+  mandatory,
+  acceptedKinds: [...kinds],
+  active,
+});
 
 /** The kinds in the order they are offered, so that a tick put back is no change. */
 const ordered = (kinds: ReadonlySet<DocumentKind>) => DOCUMENT_KINDS.filter((k) => kinds.has(k));
@@ -97,6 +105,8 @@ export function PaperForm({
     changesOf,
     back,
   });
+  // The rule the form was opened on, or last saved: one another person changed since is refused.
+  const [shown, setShown] = useState(() => ruleOf(opened));
   const save = useCommand(setDocumentRequirement);
   const { fieldError, formFailure } = useFieldFailure(save.failure, ERRORS);
   const [noKind, setNoKind] = useState(false);
@@ -115,29 +125,22 @@ export function PaperForm({
     }
     setNoKind(form.kinds.length === 0);
     if (form.kinds.length === 0) return;
-    save.run(
-      {
-        entityId,
-        mode: paper === undefined ? 'add' : 'change',
-        flow,
-        stepKey: form.stepKey,
-        requirementKey: form.paper,
-        mandatory: form.mandatory,
-        acceptedKinds: [...form.kinds],
-        // A new one goes last; its place is changed on the list.
-        position: paper?.position ?? Math.min(99, (listed.at(-1)?.position ?? 0) + 1),
-        active: form.active,
-      },
-      (answer) => {
-        saved(
-          form,
-          form,
-          t(paper === undefined ? 'addedToast' : 'savedToast', {
-            requirement: docs(`requirement.${answer.requirementKey}`),
-          }),
-        );
-      },
-    );
+    const place = { entityId, flow, stepKey: form.stepKey, requirementKey: form.paper };
+    const rule = ruleOf(form);
+    const input: SetDocumentRequirementInput =
+      paper === undefined
+        ? { mode: 'add', ...place, ...rule }
+        : { mode: 'change', ...place, opened: shown, ...rule };
+    save.run(input, (answer) => {
+      setShown(rule);
+      saved(
+        form,
+        form,
+        t(paper === undefined ? 'addedToast' : 'savedToast', {
+          requirement: docs(`requirement.${answer.requirementKey}`),
+        }),
+      );
+    });
   }
 
   const kindsError = noKind ? (
@@ -174,7 +177,11 @@ export function PaperForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <FormFailure failure={formFailure} />
+        <FormFailure
+          failure={formFailure}
+          setting="paper"
+          fieldName={(field) => t(`ruleField.${field as 'mandatory' | 'acceptedKinds' | 'active'}`)}
+        />
         {paper === undefined ? (
           <>
             <Field id={`${id}-step`} label={t('step')} error={fieldError('stepKey')}>

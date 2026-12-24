@@ -325,12 +325,8 @@ import { archiveVendor, createVendor, updateVendor } from '../commands/procureme
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
+import { setDocumentRequirement } from '../commands/documents/requirements';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {

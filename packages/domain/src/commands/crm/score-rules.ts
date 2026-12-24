@@ -9,10 +9,12 @@ import {
   ScoreRuleDto,
   ScoreRuleListDto,
   SetScoreRulesInput,
+  type ChangedThing,
   type Segment,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { changedMeanwhile, lockSetting } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
@@ -58,6 +60,64 @@ function toRuleDto(row: RuleRow): ScoreRuleDto {
  */
 function signature(rule: { factor: string; match: unknown; points: number }): string {
   return canonicalJson([rule.factor, rule.match, rule.points]);
+}
+
+const rowSignature = (row: RuleRow) =>
+  signature({ factor: row.factor, match: row.matchJson, points: row.points });
+
+/**
+ * What differs between the rules a form was opened on and the rules as they are. A save writes the
+ * whole list afresh, so rows are compared by what they say; one of the same kind that went while
+ * another came is a change of it.
+ */
+export function changedRules(opened: readonly RuleRow[], live: readonly RuleRow[]): ChangedThing[] {
+  const came = [...live];
+  const went = opened.filter((row) => {
+    const at = came.findIndex((other) => rowSignature(other) === rowSignature(row));
+    if (at !== -1) came.splice(at, 1);
+    return at === -1;
+  });
+  if (went.length === 0 && came.length === 0) {
+    const moved = opened.some((row, i) => {
+      const other = live[i];
+      return other === undefined || rowSignature(other) !== rowSignature(row);
+    });
+    return moved ? [{ how: 'order' }] : [];
+  }
+  const gone = new Set(went.map((row) => row.factor));
+  const here = new Set(came.map((row) => row.factor));
+  return [...new Set([...gone, ...here])].map((field) => ({
+    how: !here.has(field) ? 'removed' : gone.has(field) ? 'changed' : 'added',
+    field,
+  }));
+}
+
+/**
+ * The scope's live rules, held for this save, which are what its form was opened on: a rule another
+ * person set meanwhile is never undone. The lock is on the scope, not its rows: two people who save
+ * at the same moment would each wait for the other's old rows and then add their own set.
+ */
+async function rulesAsOpened(
+  ctx: CommandContext,
+  { entityId, segment, opened }: SetScoreRulesInput,
+): Promise<RuleRow[]> {
+  await lockSetting(ctx, 'crm.score_rule', entityId, segment);
+  const live = await ctx.tx
+    .select()
+    .from(r)
+    .where(and(ruleScope(entityId, segment), isNull(r.archivedAt)))
+    .orderBy(asc(r.position))
+    .for('update');
+  if (opened.length === live.length && live.every((row, i) => row.id === opened[i])) return live;
+
+  const rows = await ctx.tx.select().from(r).where(ruleScope(entityId, segment));
+  const shown = opened.flatMap((id) => rows.filter((row) => row.id === id));
+  const things = changedRules(shown, live);
+  if (things.length > 0 || shown.length !== opened.length) {
+    const by = [...shown.map((row) => row.updatedBy), ...live.map((row) => row.createdBy)];
+    throw await changedMeanwhile(ctx, 'score_rules_changed_meanwhile', by, things);
+  }
+  return live;
 }
 
 /**
@@ -119,6 +179,9 @@ export async function rescoreScope(
  * rather than in a worker so the calling queue never orders by a mix of old and new rules: the
  * Executive changes rules rarely, the leads are written a thousand to a statement, and a change
  * either lands with every score it implies or not at all.
+ *
+ * Rules somebody else changed since the form was opened are refused, with who changed what
+ * (`score_rules_changed_meanwhile`), and nothing is written.
  */
 export const setScoreRules = defineCommand({
   name: 'crm.score_rule.set',
@@ -130,18 +193,12 @@ export const setScoreRules = defineCommand({
   auditFields: ['factor', 'scorePoints', 'segment', 'archivedAt', 'batch', 'rows'],
   async handler(ctx, input) {
     await assertConfigScope(ctx, input.entityId);
-    const current = await ctx.tx
-      .select()
-      .from(r)
-      .where(and(ruleScope(input.entityId, input.segment), isNull(r.archivedAt)))
-      .orderBy(asc(r.position))
-      .for('update');
+    const current = await rulesAsOpened(ctx, input);
     const unchanged =
       current.length === input.rules.length &&
       current.every(
         (row, i) =>
-          signature({ factor: row.factor, match: row.matchJson, points: row.points }) ===
-          signature(input.rules[i] ?? { factor: '', match: null, points: 0 }),
+          rowSignature(row) === signature(input.rules[i] ?? { factor: '', match: null, points: 0 }),
       );
     if (unchanged) {
       return ScoreRuleListDto.parse({

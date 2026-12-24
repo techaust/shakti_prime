@@ -1,4 +1,4 @@
-import { newId, WORKSHOP_DISPOSITIONS, type Principal } from '@shakti/contracts';
+import { newId, WORKSHOP_DISPOSITIONS, type Principal, type Segment } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -28,6 +28,7 @@ import {
 import { setDispositions } from '../../src/commands/crm/set-dispositions';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
+import { withOpened } from '../fixtures/opened';
 import { pipelineMaker, stagesOf } from '../fixtures/pipelines';
 
 // Pipelines and call outcomes are shared set-up the other suites read, so every test works on
@@ -36,6 +37,9 @@ import { pipelineMaker, stagesOf } from '../fixtures/pipelines';
 
 const pipelines = pipelineMaker();
 const testPipeline = pipelines.make;
+/** A save from a page opened at this moment. */
+const opened = <I extends { entityId: number | null; segment: Segment | null }>(input: I) =>
+  withOpened('call_dispositions', input);
 
 let exec: Principal;
 let execOne: Principal;
@@ -642,14 +646,14 @@ describe('the seed keeps what an Executive set (DATABASE §9)', () => {
     expect(seeded).toEqual(
       WORKSHOP_DISPOSITIONS.map((d) => ({ key: d.key, code: d.code, next_action: d.nextAction })),
     );
-    await run(exec, setDispositions, {
+    await run(exec, setDispositions, await opened({
       entityId: null,
       segment: null,
       dispositions: [
         { key: 1, label: 'Interested', nextAction: 'callback' },
         { key: 2, label: 'Busy, call later', nextAction: 'callback' },
       ],
-    });
+    }));
     await prepareDatabase();
     const after = await asMigrator(
       (m) => m<{ key: number; label: string }[]>`
@@ -676,6 +680,7 @@ describe('crm.disposition.set', () => {
     const input = {
       entityId: 1,
       segment: 'commercial_epc',
+      opened: [],
       dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
     };
     for (const principal of [gm, principalFor('agent:copilot', [1])]) {
@@ -692,7 +697,12 @@ describe('crm.disposition.set', () => {
     ).toMatchObject({ details: { reason: 'config_group_scope' } });
     expect(
       await refusal(
-        run(exec, setDispositions, { entityId: null, segment: null, dispositions: [] }),
+        run(exec, setDispositions, await opened({
+          entityId: null,
+          segment: null,
+          opened: [],
+          dispositions: [],
+        }),
       ),
     ).toMatchObject({ details: { reason: 'dispositions_group_empty' } });
   });
@@ -706,7 +716,7 @@ describe('crm.disposition.set', () => {
         { key: 2, label: 'Sample order', nextAction: 'qualified' },
         { key: 3, label: 'No stock needed', nextAction: 'not_interested' },
       ],
-    })) as { dispositions: { id: string; key: number; code: string }[] };
+    }))) as { dispositions: { id: string; key: number; code: string }[] };
     expect(first.dispositions.map((d) => [d.key, d.code])).toEqual([
       [1, 'interested'],
       [2, 'sample_order'],
@@ -718,13 +728,13 @@ describe('crm.disposition.set', () => {
       runCommand(
         setDispositions,
         { context, audit: recorded, outbox },
-        {
+        await opened({
           ...scope,
           dispositions: [
             { key: 1, label: 'Interested', nextAction: 'callback' },
             { key: 2, label: 'Sample order', nextAction: 'nurture' },
           ],
-        },
+        }),
       ),
     );
     expect(second.dispositions[0]?.id).toBe(first.dispositions[0]?.id);
@@ -741,16 +751,16 @@ describe('crm.disposition.set', () => {
     );
     expect(archived[0]?.n).toBe(2);
 
-    const cleared = await run(execOne, setDispositions, { ...scope, dispositions: [] });
+    const cleared = await run(execOne, setDispositions, await opened({ ...scope, dispositions: [] }));
     expect(cleared).toMatchObject({ dispositions: [] });
   });
 
   it('is read by staff of the company: the group list and their own company list, never another company', async () => {
-    await run(execTwo, setDispositions, {
+    await run(execTwo, setDispositions, await opened({
       entityId: 2,
       segment: 'residential_rooftop',
       dispositions: [{ key: 4, label: 'Roof too small', nextAction: 'not_interested' }],
-    });
+    }));
     const seen = async (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
         const rows = (await tx.execute(
@@ -760,11 +770,11 @@ describe('crm.disposition.set', () => {
       });
     expect(await seen(caller)).toEqual([null]);
     expect(await seen(principalFor('tele_caller_cc', [2]))).toEqual([2, null]);
-    await run(execTwo, setDispositions, {
+    await run(execTwo, setDispositions, await opened({
       entityId: 2,
       segment: 'residential_rooftop',
       dispositions: [],
-    });
+    }));
   });
 });
 
@@ -778,19 +788,19 @@ describe('effectiveDispositions', () => {
     expect(group).toMatchObject({ entityId: null, segment: null });
     expect(group.dispositions.length).toBeGreaterThan(0);
 
-    await run(execThree, setDispositions, {
+    await run(execThree, setDispositions, await opened({
       entityId: 3,
       segment: null,
       dispositions: [{ key: 1, label: 'Company wide', nextAction: 'callback' }],
-    });
-    await run(execThree, setDispositions, {
+    }));
+    await run(execThree, setDispositions, await opened({
       entityId: 3,
       segment: 'dealer_wholesale',
       dispositions: [
         { key: 2, label: 'Dealer order', nextAction: 'qualified' },
         { key: 3, label: 'Dealer later', nextAction: 'callback' },
       ],
-    });
+    }));
     try {
       const dealer = await read(3, 'dealer_wholesale');
       expect(dealer).toMatchObject({ entityId: 3, segment: 'dealer_wholesale' });
@@ -810,7 +820,11 @@ describe('effectiveDispositions', () => {
       expect(shared.dispositions).toEqual(group.dispositions);
     } finally {
       for (const segment of [null, 'dealer_wholesale'] as const) {
-        await run(execThree, setDispositions, { entityId: 3, segment, dispositions: [] });
+        await run(
+          execThree,
+          setDispositions,
+          await opened({ entityId: 3, segment, dispositions: [] }),
+        );
       }
     }
   });

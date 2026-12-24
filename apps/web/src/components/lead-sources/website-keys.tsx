@@ -7,13 +7,16 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { useFormatter, useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import { createIngestKey, revokeIngestKey } from '../../actions/lead-sources';
+import { useId, useRef, useState, useTransition, type SyntheticEvent } from 'react';
+import { createIngestKey, listIngestSources, revokeIngestKey } from '../../actions/lead-sources';
 import { momentValues } from '../date-time';
 import type { ConfirmCommand as ConfirmCommandType } from '../screens/confirm-dialog';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { answerLost, settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useTellUncopied } from './uncopied-key';
 
 /** The question before a key is turned off, fetched when it is first asked. */
 const ConfirmCommand = dynamic(
@@ -23,7 +26,9 @@ const ConfirmCommand = dynamic(
 
 /**
  * The keys one website sends its enquiries with, or the ones that are for no website: made here
- * (each is shown once) and turned off, which says what stops and asks first.
+ * (each is shown once) and turned off, which says what stops and asks first. A key on the page that
+ * has not been copied holds the page. When the answer to a new key is lost the list is read again,
+ * and a key that was made meanwhile is named in it as one nobody has.
  */
 export function WebsiteKeys({
   entityId,
@@ -44,20 +49,68 @@ export function WebsiteKeys({
   const gone = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const buttons = useFocusTargets<string>();
-  const [shown, setShown] = useState<{ label: string; secret: string } | undefined>();
-  const on = keys.filter((k) => k.revokedAt === null);
-  const off = keys.filter((k) => k.revokedAt !== null);
+  /** The keys made here and not copied yet, the newest last. */
+  const [shown, setShown] = useState<readonly { id: string; label: string; secret: string }[]>([]);
+  const inForm = useTellUncopied(shown.length > 0);
+  const guard = useLeaveGuard(shown.length > 0 && !inForm, {
+    title: t('keyLeaveTitle'),
+    body: t('keyLeaveBody'),
+  });
+  // Each lost answer: the name that was sent, and the keys there were before it.
+  const [lost, setLost] = useState<readonly { label: string; before: ReadonlySet<string> }[]>([]);
+  // The list read after a lost answer, until the page brings its own again.
+  const [read, setRead] = useState<{ over: typeof keys; keys: typeof keys }>();
+  const [reading, startReading] = useTransition();
+  const all = read?.over === keys ? read.keys : keys;
+  const answered = useRef(new Set<string>());
+  const on = all.filter((k) => k.revokedAt === null);
+  const off = all.filter((k) => k.revokedAt !== null);
+  const nobodyHas = (k: IngestKeyDto) =>
+    lost.some(({ label, before }) => k.label === label && !before.has(k.id)) &&
+    !answered.current.has(k.id);
+
+  const copied = (id: string) => {
+    setShown((waiting) => waiting.filter((key) => key.id !== id));
+  };
+
+  function readAgain() {
+    startReading(async () => {
+      const answer = await settle(() => listIngestSources({ entityId }));
+      if (!answer.ok) return;
+      const mine = new Set(answer.data.sources.flatMap((s) => (s.archivedAt === null ? [s.id] : [])));
+      setRead({
+        over: keys,
+        keys: answer.data.keys.filter((k) =>
+          siteId === null ? k.sourceId === null || !mine.has(k.sourceId) : k.sourceId === siteId,
+        ),
+      });
+    });
+  }
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (make.pending) return;
     const form = e.currentTarget;
+    const label = formText(new FormData(form), 'label').trim();
     make.run(
-      { entityId, label: formText(new FormData(form), 'label'), sourceId: siteId },
+      { entityId, label, sourceId: siteId },
       (made) => {
-        setShown({ label: made.key.label, secret: made.secret });
+        answered.current.add(made.key.id);
+        setShown((waiting) => [
+          ...waiting,
+          { id: made.key.id, label: made.key.label, secret: made.secret },
+        ]);
         form.reset();
         router.refresh();
+      },
+      {
+        // A key is made afresh for each press, so a press after a lost answer is one of its own.
+        subject: String(lost.length),
+        onFailed: (failure) => {
+          if (!answerLost(failure)) return;
+          setLost((every) => [...every, { label, before: new Set(all.map((k) => k.id)) }]);
+          readAgain();
+        },
       },
     );
   }
@@ -74,7 +127,7 @@ export function WebsiteKeys({
           {k.revokedAt !== null
             ? t.rich('turnedOff', momentValues(k.revokedAt))
             : k.lastUsedAt === null
-              ? t('neverUsed')
+              ? t.rich(nobodyHas(k) ? 'neverCopied' : 'neverUsed', momentValues(k.createdAt))
               : t.rich('lastUsed', momentValues(k.lastUsedAt))}
         </span>
         {siteId === null && k.sourceId !== null ? (
@@ -110,32 +163,31 @@ export function WebsiteKeys({
           {siteId === null ? t('otherKeysIntro') : t('keysIntro')}
         </p>
       </div>
-      {shown === undefined ? null : (
-        <div>
-          <NoticeBand
-            tone="done"
-            title={t('keyMade', { label: shown.label })}
-            detail={
-              <>
-                <code data-dynamic className="text-text block py-1 font-mono break-all">
-                  {shown.secret}
-                </code>
-                {t('keyOnce')}
-              </>
-            }
-            action={
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setShown(undefined);
-                }}
-              >
-                {t('keyCopied')}
-              </Button>
-            }
-          />
-        </div>
-      )}
+      {shown.map((key) => (
+        <NoticeBand
+          key={key.id}
+          tone="done"
+          title={t('keyMade', { label: key.label })}
+          detail={
+            <>
+              <code data-dynamic className="text-text block py-1 font-mono break-all">
+                {key.secret}
+              </code>
+              {t('keyOnce')}
+            </>
+          }
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                copied(key.id);
+              }}
+            >
+              {t('keyCopied')}
+            </Button>
+          }
+        />
+      ))}
       {on.length === 0 ? (
         <p className="text-text-muted">{siteId === null ? t('noOtherKeys') : t('noKeys')}</p>
       ) : (
@@ -163,7 +215,18 @@ export function WebsiteKeys({
         >
           <Input name="label" required maxLength={80} autoComplete="off" />
         </Field>
-        <FailureMessage failure={make.failure} />
+        {make.failure !== undefined && answerLost(make.failure) ? (
+          <div className="flex flex-col items-start gap-1">
+            <p key={make.failure.attempt} role="alert" className="text-danger">
+              {t('keyLost')}
+            </p>
+            <Button variant="link" pending={reading} onClick={readAgain}>
+              {t('readKeys')}
+            </Button>
+          </div>
+        ) : (
+          <FailureMessage failure={make.failure} />
+        )}
       </form>
       {asking === undefined ? null : (
         <ConfirmCommand
@@ -178,6 +241,7 @@ export function WebsiteKeys({
           ]}
           onDone={() => {
             gone.current = asking.id;
+            copied(asking.id);
             setAsking(undefined);
             toast.success(t('keyTurnedOff', { label: asking.label }));
             router.refresh();
@@ -187,6 +251,7 @@ export function WebsiteKeys({
           }}
         />
       )}
+      {guard.question}
     </section>
   );
 }

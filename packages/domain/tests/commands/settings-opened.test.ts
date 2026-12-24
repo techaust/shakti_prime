@@ -1,0 +1,507 @@
+import type {
+  ChangedMeanwhile,
+  ChecklistDto,
+  DispositionListDto,
+  DocumentRequirementDto,
+  Principal,
+  ProjectTemplateDto,
+  ScoreRuleListDto,
+} from '@shakti/contracts';
+import { DOCUMENT_STEP_KEYS, DomainError } from '@shakti/contracts';
+import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
+import { runCommand } from '../../src/command/run-command';
+import { setScoreRules } from '../../src/commands/crm/score-rules';
+import { setDispositions } from '../../src/commands/crm/set-dispositions';
+import { setDocumentRequirement } from '../../src/commands/documents/requirements';
+import { publishProjectTemplate } from '../../src/commands/projects/publish-template';
+import { publishChecklist } from '../../src/commands/projects/qc-checklist';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { openedVersion } from '../fixtures/opened';
+import { heldCommand, meets } from '../held-command';
+
+// What a person read is what is saved (docs/runs/phase7/vs-settings-work.md, the review's findings
+// 1, 13 and 14): a form or a move sends what it was opened on, and is refused when another person
+// changed that meanwhile, with who changed what and nothing written. Every test works in company 4
+// on lists no other suite uses, and leaves them as they were.
+
+const E = 4;
+const SCOPE = { entityId: E, segment: 'commercial_epc' as const };
+const OTHER = 'The other Executive';
+const THIRD = 'The third Executive';
+
+let me: Principal;
+let other: Principal;
+let third: Principal;
+
+beforeAll(async () => {
+  me = await createTestPrincipal('executive');
+  other = await createTestPrincipal('executive');
+  third = await createTestPrincipal('executive');
+  await asMigrator(async (m) => {
+    await m`update principals set display_name = ${OTHER} where id = ${other.id}`;
+    await m`update principals set display_name = ${THIRD} where id = ${third.id}`;
+  });
+});
+
+const mine = () => [me.id, other.id, third.id];
+
+async function clean(): Promise<void> {
+  await asMigrator(async (m) => {
+    await m`delete from call_dispositions where created_by = any(${mine()}::uuid[])`;
+    await m`delete from lead_score_rules where created_by = any(${mine()}::uuid[])`;
+    await m`delete from project_flow_templates where published_by = any(${mine()}::uuid[])`;
+    await m`delete from checklists where published_by = any(${mine()}::uuid[])`;
+    await m`delete from document_requirements where created_by = any(${mine()}::uuid[])`;
+  });
+}
+beforeEach(clean);
+afterAll(async () => {
+  await clean();
+  await closeDb();
+});
+
+function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ) as Promise<T>;
+}
+
+/** The refusal of a save made from a page that is no longer true. */
+async function refused(
+  save: Promise<unknown>,
+): Promise<{ reason: unknown; changed: ChangedMeanwhile }> {
+  const error: unknown = await save.then(
+    () => new Error('it was saved'),
+    (e: unknown) => e,
+  );
+  if (!(error instanceof DomainError)) throw error;
+  expect(error.code).toBe('conflict');
+  const { reason, changed } = error.details as { reason: unknown; changed: ChangedMeanwhile };
+  return { reason, changed };
+}
+
+const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id);
+
+describe('crm.disposition.set', () => {
+  const interested = { key: 1, label: 'Interested', nextAction: 'callback' };
+  const later = { key: 2, label: 'Call later', nextAction: 'callback' };
+  const wrong = { key: 3, label: 'Wrong number', nextAction: 'not_interested' };
+  const save = (who: Principal, opened: readonly string[], dispositions: unknown[]) =>
+    run<DispositionListDto>(who, setDispositions, { ...SCOPE, opened, dispositions });
+  const live = () =>
+    asMigrator(
+      (m) => m<{ label: string; key: number }[]>`
+        select label, key from call_dispositions
+         where entity_id = ${E} and segment = ${SCOPE.segment} and archived_at is null
+         order by position`,
+    ).then((rows) => rows.map((r) => ({ ...r })));
+
+  it('refuses a list another person changed, says who changed what, and writes nothing', async () => {
+    const opened = ids((await save(me, [], [interested, later])).dispositions);
+    await save(other, opened, [{ ...interested, nextAction: 'qualified' }, wrong]);
+    const before = await live();
+    expect(await refused(save(me, opened, [interested, later, { ...wrong, key: 4 }]))).toEqual({
+      reason: 'dispositions_changed_meanwhile',
+      changed: {
+        by: [OTHER],
+        self: false,
+        things: [
+          { how: 'changed', name: 'Interested' },
+          { how: 'removed', name: 'Call later' },
+          { how: 'added', name: 'Wrong number' },
+        ],
+      },
+    });
+    expect(await live()).toEqual(before);
+  });
+
+  it('refuses a list that another person only put in another order', async () => {
+    const opened = ids((await save(me, [], [interested, later])).dispositions);
+    await save(other, opened, [later, interested]);
+    expect((await refused(save(me, opened, [interested]))).changed).toEqual({
+      by: [OTHER],
+      self: false,
+      things: [{ how: 'order' }],
+    });
+  });
+
+  it('names everybody who changed it, and the person’s own other page', async () => {
+    const opened = ids((await save(me, [], [interested, later])).dispositions);
+    const second = ids(
+      (await save(other, opened, [{ ...interested, label: 'Keen' }, later])).dispositions,
+    );
+    const last = ids((await save(third, second, [{ ...interested, label: 'Keen' }])).dispositions);
+    await save(me, last, [{ ...interested, label: 'Keen' }, wrong]);
+    expect((await refused(save(me, opened, [later]))).changed).toMatchObject({
+      by: [OTHER, THIRD],
+      self: true,
+    });
+  });
+
+  it('refuses a list from a page that showed none, and rows that are not the list’s', async () => {
+    const { dispositions } = await save(other, [], [interested]);
+    expect((await refused(save(me, [], [later]))).changed.things).toEqual([
+      { how: 'added', name: 'Interested' },
+    ]);
+    const elsewhere = await run<DispositionListDto>(me, setDispositions, {
+      entityId: 3,
+      segment: SCOPE.segment,
+      opened: [],
+      dispositions: [later],
+    });
+    const mixed = [...ids(dispositions), ...ids(elsewhere.dispositions)];
+    // Nothing of the other company's list is told.
+    expect((await refused(save(me, mixed, [later]))).changed.things).toEqual([]);
+  });
+
+  it('takes a save when what another person changed was changed back', async () => {
+    const opened = ids((await save(me, [], [interested])).dispositions);
+    const moved = await save(other, opened, [{ ...interested, key: 5 }]);
+    await save(other, ids(moved.dispositions), [interested]);
+    await save(me, opened, [interested, later]);
+    expect((await live()).map((d) => d.label)).toEqual(['Interested', 'Call later']);
+  });
+
+  it('two at the same moment: the second waits, then is told', async () => {
+    const opened = ids((await save(me, [], [interested])).dispositions);
+    const first = await heldCommand(other, setDispositions, {
+      ...SCOPE,
+      opened,
+      dispositions: [interested, later],
+    });
+    const met = await meets(first, () => save(me, opened, [interested, wrong]));
+    expect(met).toMatchObject({ waited: true, refused: 'dispositions_changed_meanwhile' });
+    expect((await live()).map((d) => d.label)).toEqual(['Interested', 'Call later']);
+  });
+
+  it('gives a new result a free code when a renamed one still holds the code of its name', async () => {
+    const { dispositions } = await save(me, [], [interested]);
+    const saved = await save(me, ids(dispositions), [
+      { key: 1, code: 'interested', label: 'Call later', nextAction: 'callback' },
+      { key: 2, label: 'Interested', nextAction: 'qualified' },
+      { key: 3, label: 'Interested two', nextAction: 'qualified' },
+    ]);
+    expect(saved.dispositions.map((d) => [d.label, d.code])).toEqual([
+      ['Call later', 'interested'],
+      ['Interested', 'interested_2'],
+      ['Interested two', 'interested_two'],
+    ]);
+  });
+});
+
+describe('crm.score_rule.set', () => {
+  const old = (points: number) => ({ factor: 'age_days', match: { min: 9000 }, points });
+  const dealers = { factor: 'segment', match: { segments: ['dealer_wholesale'] }, points: 5 };
+  const save = (who: Principal, opened: readonly string[], rules: unknown[]) =>
+    run<ScoreRuleListDto>(who, setScoreRules, { ...SCOPE, opened, rules });
+  const live = () =>
+    asMigrator(
+      (m) => m<{ points: number }[]>`
+        select points from lead_score_rules
+         where entity_id = ${E} and segment = ${SCOPE.segment} and archived_at is null
+         order by position`,
+    ).then((rows) => rows.map((r) => r.points));
+
+  it('refuses rules another person changed, says who changed what, and writes nothing', async () => {
+    const opened = ids((await save(me, [], [old(10)])).rules);
+    await save(other, opened, [old(20), dealers]);
+    expect(await refused(save(me, opened, [old(30)]))).toEqual({
+      reason: 'score_rules_changed_meanwhile',
+      changed: {
+        by: [OTHER],
+        self: false,
+        things: [
+          { how: 'changed', field: 'age_days' },
+          { how: 'added', field: 'segment' },
+        ],
+      },
+    });
+    expect(await live()).toEqual([20, 5]);
+  });
+
+  it('two people who save at the same moment never both succeed, 25 tries of 25', async () => {
+    for (let n = 1; n <= 25; n += 1) {
+      const opened = await asMigrator(
+        (m) => m<{ id: string }[]>`
+          select id from lead_score_rules
+           where entity_id = ${E} and segment = ${SCOPE.segment} and archived_at is null`,
+      ).then(ids);
+      const answers = await Promise.allSettled([
+        save(me, opened, [old(n)]),
+        save(other, opened, [old(-n)]),
+      ]);
+      const saved = answers.filter((a) => a.status === 'fulfilled');
+      const told = answers.filter((a) => a.status === 'rejected');
+      expect({ n, saved: saved.length, live: (await live()).length }).toEqual({
+        n,
+        saved: 1,
+        live: 1,
+      });
+      expect(told[0]?.reason).toMatchObject({
+        code: 'conflict',
+        details: { reason: 'score_rules_changed_meanwhile' },
+      });
+    }
+  }, 60_000);
+
+  it('two at the same moment, on a scope that has no rule yet: the second waits, then is told', async () => {
+    const input = { ...SCOPE, opened: [], rules: [old(10)] };
+    const met = await meets(await heldCommand(other, setScoreRules, input), () =>
+      save(me, [], [old(20)]),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'score_rules_changed_meanwhile' });
+    expect(await live()).toEqual([10]);
+  });
+});
+
+describe('projects.template.publish', () => {
+  const segment = 'commercial_epc';
+  const step = (key: string, title = `Step ${key}`) => ({ key, title, requires: [] });
+  const save = (who: Principal, version: number, steps: unknown[]) =>
+    run<ProjectTemplateDto>(who, publishProjectTemplate, {
+      entityId: E,
+      segment,
+      openedVersion: version,
+      steps,
+    });
+  const newest = () => openedVersion({ entityId: E, segment });
+
+  it('refuses steps another person published, says who changed what, and writes nothing', async () => {
+    const { version } = await save(me, await newest(), [step('survey'), step('install')]);
+    await save(other, version, [step('survey', 'Site visit'), step('net_meter')]);
+    expect(await refused(save(me, version, [step('install'), step('survey')]))).toEqual({
+      reason: 'project_template_changed',
+      changed: {
+        by: [OTHER],
+        self: false,
+        things: [
+          { how: 'changed', name: 'Step survey' },
+          { how: 'removed', name: 'Step install' },
+          { how: 'added', name: 'Step net_meter' },
+        ],
+      },
+    });
+    expect(await newest()).toBe(version + 1);
+  });
+
+  it('refuses the standard steps once somebody has published, and a version nobody published', async () => {
+    const first = await newest();
+    const { version } = await save(other, first, [step('survey')]);
+    if (first === 0) {
+      expect((await refused(save(me, 0, [step('install')]))).changed).toEqual({
+        by: [OTHER],
+        self: false,
+        things: [],
+      });
+    }
+    expect((await refused(save(me, version + 7, [step('install')]))).reason).toBe(
+      'project_template_changed',
+    );
+    expect(await newest()).toBe(version);
+  });
+
+  it('two at the same moment: the second waits, then is told', async () => {
+    const version = await newest();
+    const input = { entityId: E, segment, openedVersion: version, steps: [step('survey')] };
+    const met = await meets(await heldCommand(other, publishProjectTemplate, input), () =>
+      save(me, version, [step('install')]),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'project_template_changed' });
+    expect(await newest()).toBe(version + 1);
+  });
+});
+
+describe('projects.checklist.publish', () => {
+  const of = { entityId: E, segment: 'commercial_epc', stepKey: 'opened_suite' };
+  const item = (key: string, label = `Item ${key}`) => ({ key, label, kind: 'yes_no' });
+  const save = (who: Principal, version: number, items: unknown[]) =>
+    run<ChecklistDto>(who, publishChecklist, { ...of, openedVersion: version, items });
+
+  it('refuses a checklist another person published, says who changed what, and writes nothing', async () => {
+    const { version } = await save(me, await openedVersion(of), [item('earthing'), item('tidy')]);
+    await save(other, version, [item('earthing', 'Earth wire'), item('tidy'), item('photo')]);
+    expect(await refused(save(me, version, [item('tidy')]))).toEqual({
+      reason: 'checklist_changed',
+      changed: {
+        by: [OTHER],
+        self: false,
+        things: [
+          { how: 'changed', name: 'Item earthing' },
+          { how: 'added', name: 'Item photo' },
+        ],
+      },
+    });
+    expect(await openedVersion(of)).toBe(version + 1);
+  });
+
+  it('refuses a first checklist where somebody has just made one', async () => {
+    await save(other, 0, [item('earthing')]);
+    expect((await refused(save(me, 0, [item('tidy')]))).changed.things).toEqual([
+      { how: 'added', name: 'Item earthing' },
+    ]);
+  });
+});
+
+describe('documents.requirement.set', () => {
+  // The step of the company's PM Surya Ghar papers this suite fills by itself.
+  const step = { entityId: E, flow: 'surya_ghar' };
+  const asked = { mandatory: true, active: true };
+  const rule = (kind: string, over: object = {}) => ({ ...asked, acceptedKinds: [kind], ...over });
+  let stepKey: string;
+
+  type Stored = Pick<DocumentRequirementDto, 'mandatory' | 'active' | 'position'> & {
+    key: string;
+  };
+  const stored = () =>
+    asMigrator(
+      (m) => m<Stored[]>`
+        select requirement_key as key, mandatory, active, position from document_requirements
+         where entity_id = ${E} and flow = 'surya_ghar' and step_key = ${stepKey}
+         order by position, requirement_key`,
+    ).then((rows) => rows.map((r) => ({ ...r })));
+  const set = (who: Principal, mode: string, requirementKey: string, more: object) =>
+    run<DocumentRequirementDto>(who, setDocumentRequirement, {
+      ...step,
+      stepKey,
+      mode,
+      requirementKey,
+      ...more,
+    });
+  const order = async () => (await stored()).map((r) => r.key);
+
+  beforeAll(async () => {
+    // A step of the flow with no paper of the seed, so that nothing of it needs putting back.
+    const [free] = await asMigrator(
+      (m) => m<{ key: string }[]>`
+        select s.key from unnest(${[...DOCUMENT_STEP_KEYS.surya_ghar]}::text[]) as s(key)
+         where not exists (select 1 from document_requirements r
+                            where r.entity_id = ${E} and r.flow = 'surya_ghar'
+                              and r.step_key = s.key)
+         limit 1`,
+    );
+    if (free === undefined) throw new Error('every step has papers of the seed');
+    stepKey = free.key;
+  });
+  beforeEach(async () => {
+    await set(me, 'add', 'agreement', rule('agreement'));
+    await set(me, 'add', 'bank_proof', rule('bank_proof'));
+    await set(me, 'add', 'property_papers', rule('property_papers'));
+  });
+
+  it('adds last, and a move writes the places alone', async () => {
+    expect((await stored()).map((r) => [r.key, r.position])).toEqual([
+      ['agreement', 1],
+      ['bank_proof', 2],
+      ['property_papers', 3],
+    ]);
+    const opened = await order();
+    const moved = await set(me, 'move', 'property_papers', { opened, by: 'up' });
+    expect(moved.position).toBe(2);
+    expect((await stored()).map((r) => [r.key, r.position])).toEqual([
+      ['agreement', 1],
+      ['property_papers', 2],
+      ['bank_proof', 3],
+    ]);
+    const [last] = await asMigrator(
+      (m) => m<{ after: Record<string, unknown> }[]>`
+        select after_json as after from audit_logs
+         where aggregate_type = 'document_requirement' and aggregate_id = ${moved.id}
+         order by created_at desc, id desc limit 1`,
+    );
+    expect(last?.after).toEqual({
+      flow: 'surya_ghar',
+      stepKey,
+      requirementKey: 'property_papers',
+      position: 2,
+    });
+  });
+
+  it('a move from a page read before another person’s change leaves the new rule as it is', async () => {
+    // Two pages: this one is read, then the other person makes the paper good to have.
+    const opened = await order();
+    await set(other, 'change', 'property_papers', {
+      opened: rule('property_papers'),
+      ...rule('property_papers', { mandatory: false }),
+    });
+    await set(other, 'change', 'bank_proof', {
+      opened: rule('bank_proof'),
+      ...rule('bank_proof', { active: false }),
+    });
+    await set(me, 'move', 'property_papers', { opened, by: 'up' });
+    expect(await stored()).toEqual([
+      { key: 'agreement', mandatory: true, active: true, position: 1 },
+      { key: 'property_papers', mandatory: false, active: true, position: 2 },
+      { key: 'bank_proof', mandatory: true, active: false, position: 3 },
+    ]);
+  });
+
+  it('a rule saved from a page read before another person’s move leaves the new place', async () => {
+    await set(other, 'move', 'property_papers', { opened: await order(), by: 'up' });
+    await set(me, 'change', 'property_papers', {
+      opened: rule('property_papers'),
+      ...rule('property_papers', { mandatory: false }),
+    });
+    expect((await stored())[1]).toEqual({
+      key: 'property_papers',
+      mandatory: false,
+      active: true,
+      position: 2,
+    });
+  });
+
+  it('refuses a rule another person changed, and names them, not who moved it since', async () => {
+    const opened = rule('agreement');
+    await set(other, 'change', 'agreement', { opened, ...rule('agreement', { mandatory: false }) });
+    await set(third, 'move', 'agreement', { opened: await order(), by: 'down' });
+    const before = await stored();
+    const mine = { opened, ...rule('agreement', { acceptedKinds: ['agreement', 'bank_proof'] }) };
+    expect(await refused(set(me, 'change', 'agreement', mine))).toEqual({
+      reason: 'document_requirement_changed',
+      changed: { by: [OTHER], self: false, things: [{ how: 'changed', field: 'mandatory' }] },
+    });
+    expect(await stored()).toEqual(before);
+  });
+
+  it('refuses a move in an order another person changed, and says who', async () => {
+    const opened = await order();
+    await set(third, 'move', 'agreement', { opened, by: 'down' });
+    const before = await stored();
+    expect(await refused(set(me, 'move', 'property_papers', { opened, by: 'up' }))).toEqual({
+      reason: 'document_requirements_changed',
+      changed: { by: [THIRD], self: false, things: [{ how: 'order' }] },
+    });
+    expect(await stored()).toEqual(before);
+  });
+
+  it('two at the same moment: the second waits, then is told', async () => {
+    const opened = await order();
+    const first = await heldCommand(other, setDocumentRequirement, {
+      ...step,
+      stepKey,
+      mode: 'move',
+      requirementKey: 'agreement',
+      opened,
+      by: 'down',
+    });
+    const met = await meets(first, () => set(me, 'move', 'agreement', { opened, by: 'down' }));
+    expect(met).toMatchObject({ waited: true, refused: 'document_requirements_changed' });
+    expect(await order()).toEqual(['bank_proof', 'agreement', 'property_papers']);
+  });
+
+  it('numbers two papers with the same place afresh, in the order the page shows them', async () => {
+    await asMigrator(
+      (m) => m`update document_requirements set position = 1
+                where entity_id = ${E} and flow = 'surya_ghar' and step_key = ${stepKey}`,
+    );
+    const opened = ['agreement', 'bank_proof', 'property_papers'];
+    await set(me, 'move', 'property_papers', { opened, by: 'up' });
+    expect((await stored()).map((r) => [r.key, r.position])).toEqual([
+      ['agreement', 1],
+      ['property_papers', 2],
+      ['bank_proof', 3],
+    ]);
+  });
+});

@@ -329,6 +329,8 @@
     "file_replaced": "A newer copy replaced this file, so it was removed. Open the newest one.",
     "config_company_scope": "This company is not in the companies you are viewing. Switch to it and try again.",
     "config_group_scope": "This setting is shared by all companies. Switch to all companies to change it.",
+    "dispositions_changed_meanwhile": "Someone else changed these call results while you were editing them. Reload the page to see their changes, then make yours again.",
+    "score_rules_changed_meanwhile": "Someone else changed this score while you were editing it. Reload the page to see their changes, then make yours again.",
     "pipeline_changed_meanwhile": "Someone else changed this pipeline while you were editing it. Reload the page to see their changes, then make yours again.",
     "pipeline_missing": "We couldn't find this pipeline. Refresh the page to see the current pipelines.",
     "stage_unavailable": "This stage has been removed. Refresh the page to see the stages as they are now.",
@@ -338,9 +340,9 @@
     "stage_first_open": "New leads start in the first stage, so it can't be removed. Move another stage to the top first.",
     "stage_has_open_leads": "Some leads are still in this stage. Move them to another stage, then remove it.",
     "stage_order_mismatch": "The stages changed while you were working. Refresh the page and put them in order again.",
-    "disposition_key_taken": "Two call outcomes share a number key. Give each outcome its own key.",
-    "disposition_code_taken": "Two call outcomes have the same name. Give each outcome its own name.",
-    "dispositions_group_empty": "Callers need at least one call outcome. Add an outcome before you save.",
+    "disposition_key_taken": "Two call results share a number key. Give each one its own key.",
+    "disposition_code_taken": "Two call results have the same name. Give each one its own name.",
+    "dispositions_group_empty": "Callers need at least one call result. Add one before you save.",
     "referral_code_unknown": "No active referral partner has this code. Check the code with the customer, or leave it empty.",
     "referral_code_taken": "Another referral partner already has this code. Choose a different code.",
     "referral_partner_phone_known": "This number already belongs to a customer. Open that customer and change their type to Referral partner instead.",
@@ -355,7 +357,7 @@
     "outside_calling_hours": "Calls can be made only between 9 AM and 9 PM. Try again during calling hours.",
     "call_consent_withdrawn": "This customer has asked not to be called. Do not call them.",
     "call_lead_closed": "This lead is closed, so calls can no longer be saved on it.",
-    "disposition_not_offered": "This outcome is no longer on the list. Refresh the page and choose again.",
+    "disposition_not_offered": "The list of call results has changed, so this call is not saved yet. Choose from the new list.",
     "callback_time_missing": "Choose when to call back.",
     "callback_in_past": "Choose a call back time later than now.",
     "callback_too_far": "Choose a call back time within the next 90 days.",
@@ -507,7 +509,7 @@
     "call_recording_gone": "This call's recording is no longer kept, so it cannot be turned into text.",
     "call_summary_in_progress": "This call is already being turned into text. Refresh the page in a minute to see it.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
-    "disposition_missing": "This call outcome is no longer in use. Refresh the page and choose another.",
+    "disposition_missing": "This call result is no longer in use. Refresh the page and choose another.",
     "whatsapp_quote_no_chat": "This customer has no WhatsApp chat with this company yet. Send the quote by hand and record it, or wait until they write to you.",
     "whatsapp_quote_no_consent": "This customer has not agreed to get WhatsApp messages. Record their agreement first, or send the quote by hand.",
     "whatsapp_quote_template_missing": "This company has no approved WhatsApp template for quotes yet. Send the quote by hand and record it.",
@@ -608,7 +610,7 @@
     "project_subsidy_flow": "This project follows the PM Surya Ghar subsidy steps, so it can't be changed here.",
     "milestone_missing": "We couldn't find this step on the project. Refresh the page to see its steps.",
     "project_person_outside": "Everyone on a project must work for its company. Choose people from this company.",
-    "project_template_changed": "Someone published these steps a moment ago. Refresh the page and try again.",
+    "project_template_changed": "Someone else changed these steps while you were editing them. Reload the page to see their changes, then make yours again.",
     "employee_missing": "This person is no longer on the staff list. Refresh the page to see the current list.",
     "employee_inactive": "This person has left, so their details and leave can no longer be changed.",
     "employee_user_not_in_company": "This sign-in has no role in this company. Give the person a role here first, then link them.",
@@ -768,6 +770,8 @@
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
     "document_requirement_taken": "This step already lists that document, so nothing was changed. Refresh the page, then use Edit beside it.",
+    "document_requirement_changed": "Someone else changed this paper while you were editing it. Reload the page to see their changes, then make yours again.",
+    "document_requirements_changed": "Someone else changed the order of these papers. Refresh the page to see it, then move the paper again.",
     "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
@@ -841,7 +845,7 @@
     "qc_already_submitted": "This step already has a quality check waiting for sign-off, or one signed off.",
     "qc_inspection_missing": "We couldn't find this quality check. Refresh the page to see the project's checks.",
     "qc_inspection_transition_not_allowed": "This quality check has already been decided. Refresh the page to see where it stands.",
-    "checklist_changed": "Someone published this checklist a moment ago. Refresh the page and try again.",
+    "checklist_changed": "Someone else changed this checklist while you were editing it. Reload the page to see their changes, then make yours again.",
     "cost_vendor_not_contractor": "Choose a contractor from the list. A supplier's charges are not recorded here.",
     "cost_line_reversed": "This charge has already been reversed.",
     "cost_line_is_reversal": "A reversal can't itself be reversed. Add the charge again instead.",
@@ -3261,7 +3265,7 @@
       "stageUpdate": "Stage changed",
       "stageReorder": "Stages put in a new order",
       "stageArchive": "Stage archived",
-      "dispositionsSet": "Call outcomes changed",
+      "dispositionsSet": "Call results changed",
       "scoreRulesSet": "Lead score rules changed",
       "leadRescore": "Lead scored again",
       "leadScoreRefresh": "Lead scores brought up to date overnight",
@@ -3945,7 +3949,7 @@
       "position": "Place in the list",
       "requiredFields": "Details needed to move on",
       "key": "Number key",
-      "label": "Call outcome",
+      "label": "Call result",
       "nextAction": "What happens next",
       "factor": "What the rule looks at",
       "score": "Score",
@@ -3960,7 +3964,7 @@
       "inBounds": "Within limits",
       "sizingReasons": "Why it is outside limits",
       "engineVersion": "Calculation version",
-      "callOutcome": "Call outcome",
+      "callOutcome": "Call result",
       "outcome": "How it ended",
       "attemptNo": "Try number",
       "durationSeconds": "Call length (seconds)",
@@ -5848,6 +5852,9 @@
       "village": "Village",
       "owner": "Looked after by",
       "openLeads": "Open leads",
+    "openLeadsOf": "Open leads of {company}",
+    "leadsOf": "The open leads shown are those of {company}.",
+    "yourCompanies": "the companies you work in",
       "company": "Company"
     },
     "account": {
@@ -5934,7 +5941,7 @@
         "leads_merged": "Another lead merged into this one"
       },
       "tagDetail": "Tag: {name}",
-      "callDetail": "Outcome: {outcome}",
+      "callDetail": "Call result: {outcome}",
       "sizingInBounds": "{kind} sizing, within limits",
       "sizingOutOfBounds": "{kind} sizing, outside limits",
       "play": "Play recording",
@@ -6834,7 +6841,7 @@
       "crm_account_read": "See customers",
       "crm_account_write": "Add and update customers",
       "calls_dial": "Make calls from the app",
-      "calls_log": "Log calls and their outcomes",
+      "calls_log": "Log calls and their results",
       "calls_recording_listen": "Listen to call recordings",
       "sales_quote_create": "Create quotes",
       "sales_quote_send": "Send quotes to customers",
@@ -6899,7 +6906,7 @@
       "integrations_dlq_replay": "Send failed messages to other systems again",
       "files_process": "Check uploaded files before they are used",
       "imports_process": "Stop an import that could not finish",
-      "crm_config_write": "Set up pipelines, call outcomes, lead scores and referral codes",
+      "crm_config_write": "Set up pipelines, call results, lead scores and referral codes",
       "crm_score_refresh": "Bring lead scores up to date each night",
       "crm_duplicates_scan": "Look for duplicate customers and leads each night",
       "sales_quote_expire": "Mark quotes past their validity as expired each day",
@@ -7007,9 +7014,9 @@
     },
     "name": "Name on the lead screens",
     "lockHours": "Hours a lead stays with its caller",
-    "lockHoursHelper": "From 1 to 720.",
+    "lockHoursHelper": "From 1 to 720. It counts for a lead given to a caller from now on.",
     "sla": "Minutes until a new lead is called",
-    "slaHelper": "Leave it empty for no limit.",
+    "slaHelper": "Leave it empty for no limit. It counts at once, for every new lead not yet called.",
     "savePipeline": "Save changes",
     "pipelineSaved": "{name} is saved.",
     "nothingToSave": "Nothing has changed, so there is nothing to save.",
@@ -7131,6 +7138,16 @@
       "first": "New leads start in the first stage, so it stays.",
       "leads": "{count, plural, one {# lead is still in it} other {# leads are still in it}}, with those to follow up later. Move them to another stage before you remove it."
     },
+    "queue": {
+      "rule": "Callers get the leads in the stages above it.",
+      "title": "Change which leads callers get?",
+      "leaves": "{count, plural, =0 {Leads in {stages} no longer come to callers. No open lead is there now.} one {# open lead in {stages} leaves the callers' queue.} other {# open leads in {stages} leave the callers' queue.}}",
+      "leavesUnknown": "Leads in {stages} leave the callers' queue.",
+      "joins": "{count, plural, =0 {Leads in {stages} now come to callers. No open lead is there now.} one {# open lead in {stages} comes into the callers' queue.} other {# open leads in {stages} come into the callers' queue.}}",
+      "joinsUnknown": "Leads in {stages} come into the callers' queue.",
+      "lost": "New leads no longer come into the callers' queue.",
+      "back": "New leads come into the callers' queue again."
+    },
     "goes": "Removed when you save",
     "keep": "Keep it",
     "keepStage": "Keep {name}",
@@ -7145,6 +7162,7 @@
     "resultsTitle": "Call results and scores",
     "resultsIntro": "What a caller records after a call, and what makes a lead worth calling first.",
     "changeOutcomes": "Change call results",
+    "outcomesAtOnce": "Callers get the new list at once. A caller who has a lead open and chooses a result you changed is shown the new list, and chooses again.",
     "keySpoken": "Key",
     "outcomesNone": "No list of its own",
     "listShared": "Callers in every company use this list. A company or a business line can have a list of its own, which takes its place whole.",
@@ -7161,6 +7179,7 @@
     "keyTwice": "Another call result has this key. Choose a free one.",
     "leadThat": "A lead that",
     "changeScore": "Change the score",
+    "scoreAtOnce": "Once you save, every open lead these lines are for gets its new score.",
     "setScore": "Set the score",
     "rulesNone": "No lines here",
     "rulesEmpty": "Nothing here changes a lead's score yet.",
@@ -7381,10 +7400,10 @@
     },
     "outcomes": {
       "title": "How did the call go?",
-      "hint": "Press the number of the outcome, or choose it here.",
-      "none": "No call outcomes are set up. Ask an Executive to add them on the pipelines settings page.",
+      "hint": "Press the number of the call result, or choose it here.",
+      "none": "No call results are set up. Ask an Executive to add them in Settings, under Call results and scores.",
       "keyed": "{key}. {label}",
-      "suggested": "The highlighted outcome is the one the Co-pilot suggests. You choose."
+      "suggested": "The highlighted call result is the one the Co-pilot suggests. You choose."
     },
     "script": {
       "title": "Call script",
@@ -7488,12 +7507,12 @@
         "failed": "Call did not go through",
         "canceled": "Call stopped"
       },
-      "logNow": "The call has ended. Choose its outcome to save it.",
+      "logNow": "The call has ended. Choose its result to save it.",
       "refused": "This call cannot be placed now:",
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
       "addOwnPhone": "Add it on your profile",
       "turnedOff": "Calling from the screen is turned off for this company.",
-      "dialByHand": "Press Show number, dial it on your own phone, then choose the outcome to save the call."
+      "dialByHand": "Press Show number, dial it on your own phone, then choose the call result to save the call."
     },
     "viewingIn": "{name}'s queue in {company}",
     "unsaved": {
@@ -8013,7 +8032,7 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered",
+      "unknown_outcome": "It named a call result that was not offered",
       "choice_not_offered": "It named an item or kit that was not offered",
       "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
       "line_out_of_sizing_bounds": "Its lines did not match the sizing",
@@ -8100,7 +8119,7 @@
       "summary": "Last call",
       "noSummary": "No summary of a recorded call yet.",
       "written": "Written <time>{when}</time>",
-      "suggestedOutcome": "Suggested outcome: {outcome}. It is marked in the outcomes, and you choose.",
+      "suggestedOutcome": "Suggested call result: {outcome}. It is marked in the list, and you choose.",
       "suggestions": "Suggestions",
       "noSuggestions": "No suggestions are waiting.",
       "suggestion": "Suggestion",
@@ -8111,17 +8130,17 @@
     },
     "copilotReport": {
       "title": "What the Co-pilot suggested",
-      "intro": "Each call summary the Co-pilot wrote while callers could not see its suggestions, beside the outcome the caller saved and the details the lead now holds.",
+      "intro": "Each call summary the Co-pilot wrote while callers could not see its suggestions, beside the call result the caller saved and the details the lead now holds.",
       "open": "Co-pilot report",
       "summaryHeading": "How often callers agreed",
       "summaries": "{count, plural, =0 {No call summaries} one {# call summary} other {# call summaries}}",
       "shownLeftOut": "{count, plural, one {# summary whose suggestions the caller saw is not counted here} other {# summaries whose suggestions callers saw are not counted here}}",
-      "outcomes": "Outcomes",
+      "outcomes": "Call results",
       "facts": "Details heard",
       "agreed": "{agreed} of {decided} agreed",
       "noneDecided": "Nothing decided yet",
       "waiting": "{count, plural, =0 {None waiting for the caller} one {# waiting for the caller} other {# waiting for the caller}}",
-      "noOutcome": "{count, plural, =0 {Every summary suggested an outcome} one {# summary suggested no outcome} other {# summaries suggested no outcome}}",
+      "noOutcome": "{count, plural, =0 {Every summary suggested a call result} one {# summary suggested none} other {# summaries suggested none}}",
       "refusedHeading": "Refused by the checks",
       "noneRefused": "Nothing was refused in this period.",
       "proposalsHeading": "Suggestions by kind",
@@ -8131,8 +8150,8 @@
       "columns": {
         "when": "When",
         "customer": "Customer",
-        "suggested": "Suggested outcome",
-        "logged": "Outcome saved",
+        "suggested": "Suggested call result",
+        "logged": "Call result saved",
         "facts": "Details heard",
         "agreement": "Agreed"
       },
@@ -8145,7 +8164,7 @@
         "agree": "Agreed",
         "disagree": "Differed",
         "pending": "Not known yet",
-        "none": "No outcome suggested"
+        "none": "No call result suggested"
       }
     },
     "conciergeReport": {
@@ -9223,7 +9242,7 @@
         "sizing": "Open the sizing",
         "quote": "Open the quote",
         "dial": "Show the number to dial",
-        "outcome": "Save the call with that outcome",
+        "outcome": "Save the call with that result",
         "help": "Show or hide this list"
       }
     },
@@ -9450,7 +9469,12 @@
     "keyCopied": "I have copied it",
     "noKeys": "This website has no key that is on, so its enquiries are not taken in.",
     "endsWith": "Ends with {hint}",
-    "neverUsed": "Not used yet.",
+    "neverUsed": "Made on <time>{when}</time>, not used yet.",
+    "neverCopied": "Made on <time>{when}</time>, never copied.",
+    "keyLost": "The answer did not arrive, so a key may have been made that nobody has. If it is in the list, turn it off and make another.",
+    "readKeys": "Check the list again",
+    "keyLeaveTitle": "Leave without copying the key?",
+    "keyLeaveBody": "The new key is not shown again. If you leave now, turn it off and make another. Anything else you changed here and did not save is lost too.",
     "lastUsed": "Last used on <time>{when}</time>.",
     "turnedOff": "Turned off on <time>{when}</time>.",
     "turnOff": "Turn off",
@@ -11405,7 +11429,8 @@
     "noPapers": "No papers",
     "asksNotShown": "What each step asks for did not load. Refresh the page to see it.",
     "askTitle": "Use these steps for new projects?",
-    "askBody": "Every new project of this business line follows them from now on. Projects already running keep the steps they have."
+    "askBody": "Every new project of this business line follows them from now on. Projects already running keep the steps they have.",
+    "noHandover": "Handover is not among them, so the customer cannot sign for the handover in these projects."
   },
   "hr": {
     "none": "None",
@@ -13024,8 +13049,8 @@
       "surya_ghar": "PM Surya Ghar"
     },
     "step": {
-      "survey": "Survey",
-      "dispatch": "Dispatch",
+      "survey": "Site survey",
+      "dispatch": "Material dispatched",
       "install": "Installation",
       "commission": "Commissioning",
       "handover": "Handover",
@@ -13113,6 +13138,11 @@
       "papersOf": "Papers of {step}",
       "paper": "Paper",
       "rule": "Rule",
+      "ruleField": {
+        "mandatory": "Must have or Good to have",
+        "acceptedKinds": "Accepted as",
+        "active": "Asked for or not"
+      },
       "more": "More",
       "moveUp": "Move up",
       "moveDown": "Move down",
@@ -14211,7 +14241,7 @@
       },
       "calls": {
         "direction": "Call",
-        "outcome": "Outcome",
+        "outcome": "Call result",
         "startedAt": "When",
         "seconds": "Length in seconds"
       },
@@ -15611,6 +15641,27 @@
     "nothingToSave": "Nothing has changed, so there is nothing to save.",
     "cancel": "Cancel",
     "keepEditing": "Keep editing",
-    "questionFailed": "The question did not open. Check your internet connection and try again."
+    "questionFailed": "The question did not open. Check your internet connection and try again.",
+    "changed": {
+      "you": "You",
+      "andYou": "you",
+      "someone": "Someone else",
+      "setting": {
+        "pipeline": "{who} changed this pipeline after you opened it on this page.",
+        "callResults": "{who} changed this list of call results after you opened it on this page.",
+        "score": "{who} changed this score after you opened it on this page.",
+        "steps": "{who} changed these steps after you opened them on this page.",
+        "checklist": "{who} changed this checklist after you opened it on this page.",
+        "paper": "{who} changed this paper after you opened it on this page.",
+        "paperOrder": "{who} changed the order of these papers after you opened this page, so nothing was moved."
+      },
+      "changed": "Changed: {names}.",
+      "added": "Added: {names}.",
+      "removed": "Removed: {names}.",
+      "order": "The order is different.",
+      "more": "{count, plural, one {# more} other {# more}}",
+      "next": "Your own changes are still here and are not saved. Note them, refresh the page to see the new version, then make them again.",
+      "moveNext": "The page now shows the new order. Move the paper again if it still needs it."
+    }
   }
 }

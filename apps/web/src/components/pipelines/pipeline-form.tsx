@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { savePipeline } from '../../actions/crm-settings';
+import { isQualified, queueChange } from '../../screens/caller-queue';
 import {
   moveItem,
   pipelineForm,
@@ -25,7 +26,7 @@ import {
   type PipelineProblem,
   type StageDraft,
 } from '../../screens/pipeline-settings';
-import { listed } from '../../screens/settings-words';
+import { listed, namesOf } from '../../screens/settings-words';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
@@ -34,6 +35,7 @@ import { PageLink } from '../settings-work/page-link';
 import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
+import { useQueueWords } from './queue-words';
 
 /** The tick boxes of a stage's needs, fetched when they are first opened. */
 const NeedsDialog = dynamic(() => import('./needs-dialog').then((m) => m.NeedsDialog), {
@@ -43,6 +45,7 @@ const NeedsDialog = dynamic(() => import('./needs-dialog').then((m) => m.NeedsDi
 const FORM = 'pipeline-form';
 const ADD = 'stage-add';
 const BOXES = ['name', 'lockHours', 'firstContactSlaMinutes'] as const;
+const BOX_LABEL = { name: 'name', lockHours: 'lockHours', firstContactSlaMinutes: 'sla' } as const;
 const NONE: ReadonlyMap<string, PipelineProblem> = new Map();
 
 /**
@@ -55,6 +58,7 @@ export function PipelineForm({
   label,
   who,
   leads,
+  openLeads,
   back,
 }: {
   initial: PipelineSettingsViewDto;
@@ -64,6 +68,8 @@ export function PipelineForm({
   who: string;
   /** Leads by stage id, the ones to follow up later too; null when they cannot be read. */
   leads: Readonly<Record<string, number>> | null;
+  /** The open ones alone, which are the ones that enter and leave the callers' queue. */
+  openLeads: Readonly<Record<string, number>> | null;
   /** The page the pipeline is read on. */
   back: Route;
 }) {
@@ -89,6 +95,11 @@ export function PipelineForm({
   const [needsOf, setNeedsOf] = useState<StageDraft>();
   const buttons = useFocusTargets<string>();
   const newRows = useRef(0);
+
+  const queueWords = useQueueWords();
+  // Against the pipeline as it is stored, whatever was saved from this page since it was opened.
+  const queue = queueChange(pipelineForm(view), form, openLeads);
+  const queueSays = queue === undefined ? [] : queueWords(queue);
 
   const wrong = (name: string): ReactNode => {
     const problem = problems.get(name);
@@ -138,7 +149,7 @@ export function PipelineForm({
       focusNext(isBox(first) ? boxId(first) : rowPlace('stage', first, 'box'));
       return;
     }
-    if (form.removed.length > 0) setAsking(true);
+    if (form.removed.length > 0 || queue !== undefined) setAsking(true);
     else send();
   }
 
@@ -179,7 +190,11 @@ export function PipelineForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-8">
-        <FormFailure failure={formFailure} />
+        <FormFailure
+          failure={formFailure}
+          setting="pipeline"
+          fieldName={(field) => t(BOX_LABEL[field as (typeof BOXES)[number]])}
+        />
         <Section title={t('stages')} note={t('closingNote')}>
           <MovableRows
             prefix="stage"
@@ -213,9 +228,19 @@ export function PipelineForm({
             note={(stage, index) => {
               const stays = stageStays(stage, index, leads);
               if (stays === undefined) return null;
-              return stays.because === 'leads'
-                ? t('stays.leads', { count: stays.count })
-                : t(`stays.${stays.because}`);
+              const reason =
+                stays.because === 'leads'
+                  ? t('stays.leads', { count: stays.count })
+                  : t(`stays.${stays.because}`);
+              if (!isQualified(stage)) return reason;
+              return (
+                <>
+                  {reason} {t('queue.rule')}
+                  <span role="status" className="text-warning block font-medium empty:hidden">
+                    {queueSays.join(' ')}
+                  </span>
+                </>
+              );
             }}
             onMove={(index, by) => {
               change((f) => ({ ...f, stages: moveItem(f.stages, index, by) }));
@@ -367,17 +392,19 @@ export function PipelineForm({
       <Question
         open={asking}
         onOpenChange={setAsking}
-        title={t('removeTitle', { count: removedNames.length, name: removedNames[0] ?? '' })}
-        detail={
-          <>
-            {t('removeBody', {
-              count: removedNames.length,
-              names: new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(removedNames),
-            })}
-            {changes > removedNames.length ? ` ${t('removeAlso')}` : null}
-          </>
+        title={
+          removedNames.length === 0
+            ? t('queue.title')
+            : t('removeTitle', { count: removedNames.length, name: removedNames[0] ?? '' })
         }
-        confirmLabel={t('removeConfirm')}
+        detail={[
+          ...(removedNames.length === 0
+            ? []
+            : [t('removeBody', { count: removedNames.length, names: namesOf(removedNames) })]),
+          ...queueSays,
+          ...(removedNames.length > 0 && changes > removedNames.length ? [t('removeAlso')] : []),
+        ].join(' ')}
+        confirmLabel={removedNames.length === 0 ? t('savePipeline') : t('removeConfirm')}
         keepLabel={shared('keepEditing')}
         serious
         pending={save.pending}

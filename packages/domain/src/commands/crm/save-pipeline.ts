@@ -2,8 +2,10 @@ import {
   DomainError,
   PipelineSettingsViewDto,
   SavePipelineInput,
+  type ChangedThing,
   type SavedStageInput,
 } from '@shakti/contracts';
+import { changedMeanwhile, changedRows, lastChangers } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
@@ -44,31 +46,52 @@ async function at<T>(path: string, check: () => T | Promise<T>): Promise<T> {
   }
 }
 
-/** The pipeline and its live stages must be what the person's form showed when it was opened. */
-function assertAsOpened(
+/**
+ * The pipeline and its live stages must be what the person's form showed when it was opened; if
+ * not, the refusal says who changed what, as far as the audit trail tells the caller.
+ */
+async function assertAsOpened(
+  ctx: CommandContext,
   opened: SavePipelineInput['opened'],
   pipeline: PipelineRow,
   live: readonly StageRow[],
-): void {
-  const { name, lockHours, firstContactSlaMinutes } = toPipelineDto(pipeline);
-  const same =
-    opened.name === name &&
-    opened.lockHours === lockHours &&
-    opened.firstContactSlaMinutes === firstContactSlaMinutes &&
-    opened.stages.length === live.length &&
-    opened.stages.every((shown, i) => {
-      const stage = live[i];
-      return (
-        stage?.id === shown.id &&
-        stage.name === shown.name &&
-        requiredFieldsOf(stage).join(',') === shown.requiredFields.join(',')
-      );
-    });
-  if (!same) {
-    throw new DomainError('conflict', 'the pipeline changed since the form was opened', {
-      reason: 'pipeline_changed_meanwhile',
-    });
-  }
+): Promise<void> {
+  const now = toPipelineDto(pipeline);
+  const fields = (['name', 'lockHours', 'firstContactSlaMinutes'] as const).filter(
+    (field) => opened[field] !== now[field],
+  );
+  const stages = live.map((s) => ({ id: s.id, name: s.name, requiredFields: requiredFieldsOf(s) }));
+  const things: ChangedThing[] = [
+    ...fields.map((field) => ({ how: 'changed' as const, field })),
+    ...changedRows(opened.stages, stages, {
+      id: (s) => s.id,
+      same: (a, b) => a.name === b.name && a.requiredFields.join() === b.requiredFields.join(),
+      called: (s) => ({ name: s.name }),
+    }),
+  ];
+  if (things.length === 0) return;
+  const shown = new Map(opened.stages.map((s) => [s.id, s]));
+  const moved = things.some((thing) => thing.how === 'order');
+  const ofStages = [...new Set([...shown.keys(), ...stages.map((s) => s.id)])].map((id) => {
+    const then = shown.get(id);
+    const stage = stages.find((s) => s.id === id);
+    return {
+      id,
+      fields: [
+        ...(then === undefined || (stage && stage.name !== then.name) ? ['name'] : []),
+        ...(then && stage && then.requiredFields.join() !== stage.requiredFields.join()
+          ? ['requiredFields']
+          : []),
+        ...(stage === undefined ? ['archivedAt'] : []),
+        ...(moved ? ['position'] : []),
+      ],
+    };
+  });
+  const by = [
+    ...(await lastChangers(ctx, 'pipeline', [{ id: pipeline.id, fields }])),
+    ...(await lastChangers(ctx, 'pipeline_stage', ofStages)),
+  ];
+  throw await changedMeanwhile(ctx, 'pipeline_changed_meanwhile', by, things);
 }
 
 /** Every live stage once, the open and the new ones first, then Won and Lost where they stood. */
@@ -255,7 +278,7 @@ export const savePipeline = defineCommand({
     const pipeline = await lockPipeline(ctx, input.pipelineId);
     const stages = await lockStages(ctx, pipeline.id);
     const live = stages.filter((s) => s.archivedAt === null);
-    assertAsOpened(input.opened, pipeline, live);
+    await assertAsOpened(ctx, input.opened, pipeline, live);
     const plan = await planStages(input.stages, live);
 
     // Compared with what the form showed: a pipeline without lock hours of its own shows the

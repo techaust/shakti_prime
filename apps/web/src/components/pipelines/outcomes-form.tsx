@@ -52,6 +52,7 @@ export function OutcomesForm({
   const t = useTranslations('pipelineSettings');
   const shared = useTranslations('settingsWork');
   const [opened] = useState(() => outcomeDrafts(initial));
+  const [shown, setShown] = useState(() => initial.map((d) => d.id));
   const { form, change, changes, question, saved } = useSettingForm<OutcomeDraft[]>({
     opened,
     changesOf: rowsChanged,
@@ -86,7 +87,8 @@ export function OutcomesForm({
       return;
     }
     setSentRows(form.map((d) => d.rowId));
-    save.run(dispositionsInput(scope, form), ({ dispositions }) => {
+    save.run(dispositionsInput(scope, shown, form), ({ dispositions }) => {
+      setShown(dispositions.map((d) => d.id));
       const codes = (rows: OutcomeDraft[]) => withCodes(rows, form, dispositions);
       saved(form, codes(form), t('outcomesSaved'), { onto: codes });
     });
@@ -127,11 +129,12 @@ export function OutcomesForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={formFailure} />
+        <FormFailure failure={formFailure} setting="callResults" />
+        <p className="text-text-muted">{t('outcomesAtOnce')}</p>
         {form.length === 0 ? (
           <EmptyState title={t('outcomesNone')} message={t('outcomesEmpty')} action={addButton} />
         ) : (
-          <ul aria-label={t('outcomes')} className="flex flex-col">
+          <ul aria-label={t('outcomes')} className="@container flex flex-col">
             {form.map((d, i) => {
               const problem = problems.get(d.rowId);
               const said =
@@ -142,7 +145,8 @@ export function OutcomesForm({
               return (
                 <li
                   key={d.rowId}
-                  className="border-border grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-3 border-b py-3.5 sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.3fr)]"
+                  // By the room there is for the words, so large text has a line for each box.
+                  className="border-border grid items-start gap-3 border-b py-3.5 @3xs:grid-cols-[4.5rem_minmax(0,1fr)] @lg:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.3fr)]"
                 >
                   <Field
                     id={place(d.rowId, 'key')}
@@ -179,7 +183,7 @@ export function OutcomesForm({
                   <Field
                     id={place(d.rowId, 'next')}
                     label={t('outcomeNext')}
-                    className="max-sm:col-span-2"
+                    className="@3xs:max-@lg:col-span-2"
                     actions={
                       <Button
                         variant="ghost"

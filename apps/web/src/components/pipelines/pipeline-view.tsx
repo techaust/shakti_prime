@@ -23,11 +23,14 @@ export function PipelineView({
   view: { pipeline, stages },
   label,
   leads,
+  only,
 }: {
   view: PipelineSettingsViewDto;
   label: string;
   /** Open leads by stage id; null for a person who may not read leads. */
   leads: Readonly<Record<string, number>> | null;
+  /** Whose leads they are, when it is not every company that uses the pipeline. */
+  only: string | undefined;
 }) {
   const t = useTranslations('pipelineSettings');
   const fieldName = useTranslations('pipelineSettings.stageField');
@@ -74,7 +77,14 @@ export function PipelineView({
             : [
                 {
                   id: 'leads',
-                  header: t('openLeads'),
+                  header:
+                    only === undefined ? (
+                      t('openLeads')
+                    ) : (
+                      <ColumnName short={t('openLeads')}>
+                        {t('openLeadsOf', { company: only })}
+                      </ColumnName>
+                    ),
                   align: 'end' as const,
                   numeric: true,
                   // A closing stage holds none, which is a dash for the eye and the words aloud.

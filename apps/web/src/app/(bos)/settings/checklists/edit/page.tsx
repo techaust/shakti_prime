@@ -69,6 +69,7 @@ export default async function ChecklistEditPage({
         segment: inSentence(projects(`segments.${segment}`)),
       })}
       items={step.current?.items ?? []}
+      version={step.versions}
       back={back}
     />
   );

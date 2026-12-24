@@ -49,10 +49,10 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
       offered.filter({ hasText: 'Electricity bill (already asked for)' }),
     ).toBeDisabled();
     // Another step has papers of its own, so what is offered follows the step.
-    await step.selectOption({ label: 'Dispatch' });
+    await step.selectOption({ label: 'Material dispatched' });
     await expect(offered.filter({ hasText: /^Electricity bill$/ })).toBeEnabled();
     await expectNoAxeViolations(page);
-    await step.selectOption({ label: 'Survey' });
+    await step.selectOption({ label: 'Site survey' });
     await snap(page, 'document-requirements-new');
     await page.getByRole('main').getByRole('link', { name: 'Electricity bill' }).click();
     // A step chosen and put back is no change, so nothing is asked.
@@ -63,7 +63,7 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
     // Each project moves the papers of a company of its own, and puts them back.
     const company = { 'desktop-light': 2, 'desktop-dark': 3, phone: 4 }[projectName()];
     await page.goto(`/settings/document-requirements?company=${String(company)}`);
-    const survey = tableOrCards(page, 'Papers of Survey');
+    const survey = tableOrCards(page, 'Papers of Site survey');
     const papers = () => survey.getByRole('link').allTextContents();
     await hydrated(survey.getByRole('link').first());
     const before = await papers();
@@ -82,7 +82,7 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
   test('with no signal the page stays, and says so', async ({ page, context }) => {
     await page.goto('/settings/document-requirements');
     const companies = page.getByRole('navigation', { name: 'Companies' });
-    const survey = tableOrCards(page, 'Papers of Survey');
+    const survey = tableOrCards(page, 'Papers of Site survey');
     await hydrated(companies.getByRole('link', { name: 'Shakti Motor Pumps' }));
     await context.setOffline(true);
     await companies.getByRole('link', { name: 'Shakti Motor Pumps' }).click();

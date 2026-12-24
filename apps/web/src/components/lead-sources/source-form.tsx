@@ -41,6 +41,7 @@ import { PageLink } from '../settings-work/page-link';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 import { PageMore } from '../shell/page-more';
+import { UncopiedKey } from './uncopied-key';
 
 /** The question before a form is disconnected, fetched when it is first asked. */
 const ConfirmCommand = dynamic(
@@ -92,10 +93,13 @@ export function SourceForm({
   const shared = useTranslations('settingsWork');
   const router = useRouter();
   const [opened] = useState(() => sourceDraft(source, lines[0]?.id ?? ''));
+  // A key of this website that was made and not copied: it is never shown again.
+  const [uncopied, setUncopied] = useState(false);
   const { form, change, changes, question, saved } = useSettingForm<SourceDraft>({
     opened,
     changesOf: sourceChanges,
     back,
+    held: uncopied ? { title: t('keyLeaveTitle'), body: t('keyLeaveBody') } : undefined,
   });
   const save = useCommand(setIngestSource);
   const { fieldError, formFailure } = useFieldFailure(save.failure, BOXES);
@@ -402,7 +406,7 @@ export function SourceForm({
           </Section>
         ) : null}
       </form>
-      {children}
+      <UncopiedKey value={setUncopied}>{children}</UncopiedKey>
       {asking && source !== undefined ? (
         <ConfirmCommand
           title={t('disconnectTitle', { name: source.name })}
