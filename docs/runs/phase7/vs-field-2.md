@@ -238,3 +238,7 @@ Found so far, with the real app, router, lock, sync and store, and the office in
 - A spend, or a receipt's photo, is lost without a word when a claim the office already has is sent a second time as a new one.
 - A claim kept as the app went to the background hides the office's later one, and the next change writes over it.
 - The field app's whole suite failed once in one run: 658 passed, 1 failed (`capture-screens.test.tsx`, the first test of Check in).
+- A check-in the office took leaves the page until the next answer brings it: the page says "You are not checked in yet today", and a second one is sent.
+- Changes to check shows the office's answer as it was when the change was sent, not as the office holds it now.
+- The pull, on Postgres: each of the eleven roles gets its own days, claims and jobs only (14 of 14 tests of this review).
+- Seven of the eight cameras, questions and sheets by fifteen ways are run: nothing went to another job, claim or place, but for a check-out at a job the office had taken away, which is recorded at the office.
