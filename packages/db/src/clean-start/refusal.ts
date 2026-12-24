@@ -87,8 +87,8 @@ const REFUSALS = {
     todo: 'Look for the other window, or speak to them. Start again only once that one has ended',
   },
   'release-running': {
-    is: 'A release is changing this database now',
-    todo: 'Wait until the release has ended, then start again',
+    is: 'A release, or a run that was cut off a moment ago, is still changing this database',
+    todo: 'Wait a minute, or until the release has ended, then start again',
   },
   'connection-changed': {
     is: 'The connection to the database was lost and made again, so somebody else may have worked in it in between',

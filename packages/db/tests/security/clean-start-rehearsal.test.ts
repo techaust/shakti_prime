@@ -1,3 +1,6 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { APP_SCHEMAS } from '../../src/app-schemas';
@@ -9,6 +12,7 @@ import {
   closeAppDatabase,
   openAppDatabase,
   rehearsalMigrations,
+  rehearsalTools,
   rehearse,
   useMigrationsFolder,
   type AppDatabase,
@@ -29,12 +33,21 @@ const database = async () => {
   open.push(made);
   return made;
 };
-/** Everything but the times, which no two databases share, and the numbers a sequence gave out. */
+/** Everything but what no two databases share: their names, the times and random numbers. */
 const lines = async (of: AppDatabase) =>
-  (await databaseSnapshot(of.sql, [...APP_SCHEMAS, 'cron'], 'dateless')).filter(
+  (await databaseSnapshot(of.sql, APP_SCHEMAS, 'dateless'))
     // The day of the clean start stands where a first day has nothing; it is looked at by itself.
-    (line) => !line.startsWith('schema: public |') && !line.startsWith('database: '),
-  );
+    .filter((line) => !line.startsWith('schema: public |') && !line.startsWith('database: '))
+    .map((line) => line.replaceAll(of.name, '<this database>'))
+    .map((line) => line.replace(/^(rows: public\.retention_runs \| \d+) .*/, '$1'));
+const differences = (a: readonly string[], b: readonly string[]) => {
+  const [inA, inB] = [new Set(a), new Set(b)];
+  return {
+    gone: a.filter((line) => !inB.has(line)),
+    come: b.filter((line) => !inA.has(line)),
+  };
+};
+const SAME = { gone: [], come: [] };
 
 /** The suites' own rows in every table that belongs to a company, written into this database. */
 async function fill(into: AppDatabase): Promise<void> {
@@ -50,6 +63,8 @@ async function fill(into: AppDatabase): Promise<void> {
 beforeAll(async () => {
   useMigrationsFolder(migrations.folder);
   firstDay = await lines(await database());
+  // Two first days differ in nothing that is compared, so any difference below is the tool's.
+  expect(differences(firstDay, await lines(await database()))).toEqual(SAME);
 }, 120_000);
 afterEach(async () => {
   for (const run of runs.splice(0)) await run.standIns.close();
@@ -60,6 +75,58 @@ afterAll(async () => {
   migrations.remove();
   await closeDb();
 }, 60_000);
+
+/** Where the run is cut: after a line it says, or inside a part of its work. */
+const CUTS = [
+  'emptied',
+  'signed-out',
+  'inside clear',
+  'cleared',
+  'inside migrate',
+  'migrated',
+  'seeded',
+  'files',
+  'last',
+] as const;
+
+/** The server ends the statement of a run that was cut off by itself; until then a run is refused. */
+async function untilQuiet(on: AppDatabase): Promise<void> {
+  for (let i = 0; i < 300; i += 1) {
+    const [row] = await on.sql<{ n: number }[]>`
+      select count(*)::int as n from pg_locks l
+       where l.locktype = 'advisory'
+         and l.database = (select oid from pg_database where datname = current_database())`;
+    if (row?.n === 0) return;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  throw new Error('a run that was cut off still holds the database');
+}
+
+/** A run in a process of its own that ends there by SIGKILL, so nothing on the way out tidies up. */
+async function cutAt(point: string, run: Rehearsal, on: AppDatabase): Promise<void> {
+  await untilQuiet(on);
+  const here = dirname(fileURLToPath(import.meta.url));
+  const child = spawn(
+    process.execPath,
+    ['--import', 'tsx', join(here, 'support/clean-start-rehearsal-child.ts')],
+    {
+      cwd: join(here, '../..'),
+      stdio: ['ignore', 'inherit', 'pipe'],
+      env: {
+        ...process.env,
+        REHEARSAL: JSON.stringify({ spec: run.spec, point, folder: migrations.folder }),
+      },
+    },
+  );
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
+  const signal = await new Promise((done) =>
+    child.on('close', (_code, by) => {
+      done(by);
+    }),
+  );
+  expect({ point, signal, stderr }).toEqual({ point, signal: 'SIGKILL', stderr: '' });
+}
 
 const start = async (on: AppDatabase) => {
   const run = await rehearse(on);
@@ -79,8 +146,9 @@ describe('the rehearsal', () => {
     await cleanStart(run.tools);
     const after = await lines(full);
     expect(after.length).toBeGreaterThan(5000);
-    expect(after.filter((line) => !firstDay.includes(line))).toEqual([]);
-    expect(firstDay.filter((line) => !after.includes(line))).toEqual([]);
+    expect(differences(firstDay, after)).toEqual(SAME);
+    // The comparison sees one: the rows it was full of.
+    expect(differences(firstDay, filled).come.length).toBeGreaterThan(150);
 
     const [left] = await full.sql<{ mark: string | null; day: string }[]>`
       select shobj_description(oid, 'pg_database') as mark,
@@ -92,6 +160,59 @@ describe('the rehearsal', () => {
       select count(*)::int as n from pg_roles
        where rolname = any (${[...LOGIN_ROLES]}) and rolcanlogin`;
     expect(logins[0]?.n).toBe(LOGIN_ROLES.length);
+  }, 180_000);
+
+  it('is ended by the next run wherever it is cut, between any two steps and inside them', async () => {
+    const full = await database();
+    await fill(full);
+    const run = await start(full);
+    const barred = async () => {
+      const [row] = await full.sql<{ n: number; note: string | null }[]>`
+        select (select count(*)::int from pg_roles
+                 where rolname = any (${[...LOGIN_ROLES]}) and not rolcanlogin) as n,
+               shobj_description(oid, 'pg_database') as note
+          from pg_database where datname = current_database()`;
+      return { logins: row?.n, noted: row?.note?.startsWith('shakti clean start under way: ') };
+    };
+    for (const point of CUTS) {
+      await cutAt(point, run, full);
+      expect({ point, ...(await barred()) }).toEqual({
+        point,
+        logins: LOGIN_ROLES.length,
+        noted: true,
+      });
+    }
+    await untilQuiet(full);
+    await cleanStart(run.tools);
+    expect(differences(firstDay, await lines(full))).toEqual(SAME);
+    expect(await barred()).toEqual({ logins: 0, noted: undefined });
+  }, 420_000);
+
+  it('opens a real copy, made by PostgreSQL’s own tool as the backup makes it', async (context) => {
+    const full = await database();
+    await fill(full);
+    const run = await start(full);
+    const tools = process.env.PG_TOOLS ?? '';
+    const program = (name: string) => (tools === '' ? name : join(tools, name));
+    const copy = spawnSync(
+      program('pg_dump'),
+      [
+        `--dbname=${full.url}`,
+        '--format=custom',
+        '--compress=9',
+        ...APP_SCHEMAS.map((schema) => `--schema=${schema}`),
+      ],
+      { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, TZ: 'UTC0' } },
+    );
+    if (copy.status !== 0) {
+      context.skip(
+        `NOT PROVED HERE: PostgreSQL 17's pg_dump is not on this computer (${String(copy.error ?? copy.stderr).slice(0, 120)}). Name its folder in PG_TOOLS.`,
+      );
+    }
+    const line = run.standIns.keep(copy.stdout);
+    const real = rehearsalTools({ ...run.spec, copyLine: line, pgTools: tools });
+    await cleanStart(real);
+    expect(differences(firstDay, await lines(full))).toEqual(SAME);
   }, 180_000);
 
   it('takes no more locks in its one transaction than it says it needs, and few while it drops', async () => {

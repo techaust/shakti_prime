@@ -244,7 +244,8 @@ export async function assertRights(
       union all
       select 'pg_type'::regclass, t.oid, t.typowner, app.nspname || '.' || t.typname
         from pg_type t join app on app.oid = t.typnamespace
-       where t.typrelid = 0 and t.typelem = 0
+       where t.typelem = 0 and (t.typrelid = 0
+              or exists (select 1 from pg_class c where c.oid = t.typrelid and c.relkind = 'c'))
     )
     select distinct name from standing s
      where not pg_has_role(s.owner, 'usage')
@@ -423,8 +424,9 @@ export class CleanStartDatabase {
     }
   }
 
+  /** Read before anything can refuse, so that every refusal can say what stands here. */
   phase(): Promise<Phase> {
-    return this.transaction(phaseIn);
+    return this.look(phaseIn);
   }
 
   /** Refuses when something unknown stands here, or this login may not do all that the run needs. */

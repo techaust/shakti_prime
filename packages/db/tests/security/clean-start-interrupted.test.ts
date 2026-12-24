@@ -153,6 +153,15 @@ describe('stopped after it', () => {
     expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
   });
 
+  it('says that a run is still open when a release, or the last statement of a dead run, holds it', async () => {
+    await runAndKill('migrate');
+    await bench.admin`select pg_advisory_lock(hashtext('shakti.migrate'))`;
+    const error = await refused();
+    await bench.admin`select pg_advisory_unlock(hashtext('shakti.migrate'))`;
+    expect(error.code).toBe('release-running');
+    expect(error.message).toContain('An earlier clean start is still to be ended');
+  });
+
   it('refuses the second run for any work at all, in a table that is not shown by name', async () => {
     await runAndKill('seed');
     await bench.admin`insert into stock_movements values (9, 1, 'x')`;

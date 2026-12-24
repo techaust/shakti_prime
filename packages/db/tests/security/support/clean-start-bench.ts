@@ -217,6 +217,8 @@ export interface StandIns {
   files: string;
   pgTools: string;
   makeCopy(options?: CopyOptions): Promise<{ line: string; file: string }>;
+  /** Keeps the bytes of a copy that was just made, and answers the line its build would print. */
+  keep(bytes: Uint8Array): string;
   close(): Promise<void>;
 }
 
@@ -255,6 +257,19 @@ esac
       .end(body);
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const keep = (bytes: Uint8Array, kept: Date): { line: string; file: string } => {
+    const compact = stamp(kept).replace(/[-:]/g, '');
+    const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
+    const key = `backups/local/${day}/${compact}-7.dump`;
+    const file = join(copies, keptKey(key));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    return {
+      file,
+      line: `Kept ${key}, version none (SHA-256 ${sha}), the data of 229 tables, 4.0K.`,
+    };
+  };
   const makeCopy = async ({
     startedAgo = 120,
     keptAgo = 60,
@@ -263,14 +278,7 @@ esac
   }: CopyOptions = {}): Promise<{ line: string; file: string }> => {
     const kept = new Date(Date.now() - keptAgo * 1000);
     const started = new Date(Date.now() - startedAgo * 1000);
-    const compact = stamp(kept).replace(/[-:]/g, '');
-    const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
-    const key = `backups/local/${day}/${compact}-7.dump`;
-    const bytes = randomBytes(64);
-    const file = join(copies, keptKey(key));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, bytes);
-    const sha = createHash('sha256').update(bytes).digest('hex');
+    const { file, line } = keep(randomBytes(64), kept);
     const tables = await admin<{ schema: string; name: string }[]>`
         select n.nspname as schema, c.relname as name
           from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -314,7 +322,6 @@ esac
       }
     });
     writeFileSync(join(pgTools, 'data'), data.join('\n'));
-    const line = `Kept ${key}, version none (SHA-256 ${sha}), the data of ${tables.length} tables, 4.0K.`;
     return { line, file };
   };
   return {
@@ -324,6 +331,7 @@ esac
     files,
     pgTools,
     makeCopy,
+    keep: (bytes) => keep(bytes, new Date()).line,
     async close() {
       await new Promise((done) => server.close(done));
       rmSync(folder, { recursive: true, force: true });

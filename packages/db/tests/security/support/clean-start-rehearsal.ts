@@ -100,8 +100,8 @@ export async function closeAppDatabase(database: AppDatabase): Promise<void> {
 
 export interface Rehearsal {
   standIns: StandIns;
+  spec: RehearsalSpec;
   lines: string[];
-  copyLine: string;
   tools: CleanStartTools;
 }
 
@@ -117,7 +117,7 @@ export interface RehearsalSpec {
 /** The real tools of a run on this computer, with a terminal that answers by itself. */
 export function rehearsalTools(
   spec: RehearsalSpec,
-  hooks: { said?: (line: string) => void } = {},
+  hooks: { said?: (line: string) => void; asked?: (question: string) => Promise<void> } = {},
 ): CleanStartTools {
   const { host, pathname } = new URL(spec.url);
   return cleanStartTools(
@@ -132,11 +132,12 @@ export function rehearsalTools(
     {
       isPerson: true,
       say: (line) => hooks.said?.(line),
-      ask: (question) => {
-        if (question.includes('project')) return Promise.resolve(`${host}${pathname}`);
-        if (question.includes('copy')) return Promise.resolve(spec.copyLine);
+      ask: async (question) => {
+        await hooks.asked?.(question);
+        if (question.includes('project')) return `${host}${pathname}`;
+        if (question.includes('copy')) return spec.copyLine;
         if (question.includes('files are gone')) emptyFolder(spec.files);
-        return Promise.resolve(agree(question));
+        return agree(question);
       },
     },
   );
@@ -149,11 +150,13 @@ export async function rehearse(database: AppDatabase): Promise<Rehearsal> {
   const { line } = await standIns.makeCopy();
   const lines: string[] = [];
   const { address: site, copies, files, pgTools } = standIns;
-  const tools = rehearsalTools(
-    { url: database.url, site, copies, files, pgTools, copyLine: line },
-    { said: (said) => lines.push(said) },
-  );
-  return { standIns, lines, copyLine: line, tools };
+  const spec = { url: database.url, site, copies, files, pgTools, copyLine: line };
+  return {
+    standIns,
+    spec,
+    lines,
+    tools: rehearsalTools(spec, { said: (said) => lines.push(said) }),
+  };
 }
 
 export { useMigrationsFolder };
