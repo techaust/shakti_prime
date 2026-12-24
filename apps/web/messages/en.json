@@ -2426,7 +2426,8 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     },
-    "openFailed": "This did not open. Check your connection, then try again or refresh the page."
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "findTheRest": "The list ends here. Search to find the rest."
   },
   "companies": {
     "title": "Companies",
@@ -15260,5 +15261,110 @@
   },
   "formPage": {
     "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
+  },
+  "buying": {
+    "work": {
+      "title": "Purchase orders",
+      "newOrder": "New purchase order",
+      "views": "Views of the purchase orders",
+      "urgent": "need somebody",
+      "failed": "The purchase orders did not load",
+      "tabs": {
+        "attention": "Needs attention",
+        "due": "Due in",
+        "received": "Received"
+      },
+      "filters": {
+        "label": "Find purchase orders",
+        "search": "Vendor, item or number",
+        "company": "Company",
+        "anyCompany": "Any company",
+        "hub": "Hub",
+        "anyHub": "Any hub",
+        "vendor": "Vendor",
+        "anyVendor": "Any vendor",
+        "only": "What it waits for",
+        "anyKind": "Anything to do",
+        "cancelled": "Only cancelled",
+        "kinds": {
+          "approve": "To approve",
+          "reorder": "Drafted for low stock",
+          "send": "To send",
+          "late": "Late"
+        }
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "waitsFor": "What it waits for",
+        "standing": "Where it stands",
+        "items": "Items",
+        "due": "Due",
+        "invoice": "Vendor’s invoice",
+        "received": "Received",
+        "total": "Total with GST",
+        "actions": "What you can do"
+      },
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "callPerson": "Call {name}",
+      "askVendor": "Ask the vendor for a new date",
+      "receive": "Receive",
+      "toApprove": "To approve",
+      "waitsForYou": "It waits for you",
+      "youDrafted": "You drafted it, so somebody else approves it",
+      "someoneApproves": "An Executive or the store approves it",
+      "review": "Review",
+      "ranLow": "Drafted because stock runs low",
+      "ratesMissing": "Rates missing",
+      "addedLater": "It can be approved once every item has its rate",
+      "addRates": "Add rates",
+      "toSend": "To send",
+      "approved": "Approved",
+      "approvedOn": "Approved on {date}",
+      "send": "Send",
+      "partly": "Partly received",
+      "restToCome": "The rest is still to come",
+      "lastCame": "Goods last came on {date}",
+      "onItsWay": "On its way",
+      "sent": "Sent to the vendor",
+      "sentOn": "Sent on {date}",
+      "ended": {
+        "received": "Received",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "receipt": "Receipt {number}",
+      "nothingCame": "Nothing came in",
+      "noInvoice": "Not recorded",
+      "never": "Nothing came in",
+      "noDay": "No day set",
+      "noTotal": "No total yet",
+      "moreItems": "{count, plural, one {and # more} other {and # more}}",
+      "actionOf": "{action}: {number}, {vendor}",
+      "empty": {
+        "attention": {
+          "title": "Nothing needs attention",
+          "note": "Orders to approve, orders to send and orders past their day show here."
+        },
+        "due": {
+          "title": "Nothing is due in",
+          "note": "An order shows here once it is sent to its vendor."
+        },
+        "received": {
+          "title": "Nothing has come in yet",
+          "note": "An order shows here once all its goods are received."
+        },
+        "noMatch": "No order matches these filters",
+        "noMatchNote": "Choose something else, or show the whole list.",
+        "notFound": "“{text}” is not in {tab}",
+        "notFoundNote": "Check the spelling, or search for the vendor, an item or the order’s number.",
+        "elsewhere": "It is in {tab}.",
+        "openTab": "Open that list",
+        "showAll": "Show them all"
+      },
+      "dueOn": "Due {date}",
+      "totalOf": "{amount} with GST"
+    },
+    "loadingList": "Loading the list",
+    "loadingRecord": "Loading the page"
   }
 }

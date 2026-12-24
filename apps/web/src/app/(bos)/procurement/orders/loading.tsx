@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../components/screens/screen';
+import { BuyingListLoading } from '../../../../components/procurement/buying-loading';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <BuyingListLoading />;
 }

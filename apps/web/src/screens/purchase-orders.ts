@@ -4,7 +4,14 @@
 
 import type { StatusTone } from '@shakti/ui';
 import type { PurchaseOrderApprovalHold, PurchaseOrderState } from '@shakti/contracts';
+import type { Route } from 'next';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
+
+/** An order's page; `edit` and `receive` are pages under it, `send` its question already open. */
+export function purchaseHref(id: string, to?: 'edit' | 'receive' | 'send'): Route {
+  const page = `/procurement/orders/${id}`;
+  return (to === undefined ? page : to === 'send' ? `${page}?ask=send` : `${page}/${to}`) as Route;
+}
 
 /** The badge tone of each state. */
 export const ORDER_STATE_TONE: Record<PurchaseOrderState, StatusTone> = {

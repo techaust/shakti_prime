@@ -1,6 +1,7 @@
 import { EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { compareQuotes } from '../../../../actions/procurement';
 import { CompareScreen } from '../../../../components/procurement/compare-screen';
 import { ProcurementTabs } from '../../../../components/procurement/procurement-tabs';
@@ -29,7 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * grants do not open, and the query refuses them as well.
  */
 export default async function ComparePage() {
-  const { principal, access, can } = await screenAccess(COMPARE_REQUIRES);
+  const { principal, access, can } = await screenAccess(navRequires('procurement'));
+  if (!can('procurement.rate.read', 'entity')) notFound();
   const t = await getTranslations('procurement');
   const companies = rateCompanies(principal, access.entities);
   const first = companies[0];
