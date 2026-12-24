@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 3, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed, and the review's six points mended; the full suite waits for a new database |
-| Next step | a new database and the full suite |
+| State | built, reviewed, and the review's six points mended, the journeys and the full suite run |
+| Next step | the lead's look, then the merge line |
 
 ## Brief
 Each stands in a review and is too small for a slice of its own. A point that turns out larger is reported and left.
@@ -199,7 +199,20 @@ On the merge with `main`, before the six points, on Postgres: the guard's test, 
 
 **Journeys** on a new database, on the build of `94abb99c2`, computer light, computer dark and phone, pictures not compared: schedule, teams, mail, hr and handover, 107 passed (20 of them the sign-ins before the journeys), 54 skipped (emails are light only), none failed and none needed a second try. `handover.spec.ts` finds both new sentences of the notice.
 
-**The full suite** runs in three parts, on one new database, in the order of `pnpm test:security`: db 3,963 passed (122 files); domain 3,633 passed and 1 failed (213 files; explained with the end of the suite); web follows.
+**The full suite in three parts, on one database.** `pnpm test:security` runs the suites of db, domain and web one after the other, each preparing the database itself, with one build of the design tokens before web. The parts were the same Turbo task, filtered to one package at a time in that order, so the order, the build and the environment are those of the whole; nothing else wrote to the database before or between them. On the code of `94abb99c2`:
+
+| Part | Result |
+|---|---|
+| db | 3,963 passed (122 files) |
+| domain | 3,633 passed, **1 failed** (213 files) |
+| web | 908 passed, 3 skipped (78 files; the three need real text recognition) |
+
+**The one failure is chance, in a test, a query and a fixture that are as on `main`:** `search-phone-plan.test.ts`, "finds the phones through the index on the reversed number" ("tele_caller_cc 4821: expected 0 to be greater than 0").
+
+- The case types `4821` as a caller who has no lead, and counts the scans of the index on phones. The search looks for `4821` in customers' names before it looks in phones. For a caller with no lead Postgres stops at the first name found, since there is no lead to join it to.
+- The privacy fixture had made a customer with random digits in the name, "Privacy subject pbdokigg 648219", which holds `4821`. No other customer, person or village did.
+- The search's plan, read afterwards without writing: the phone index is "never executed" for such a caller, and is scanned for a General Manager. The search's answer is not touched by it.
+- The test, `lead_search_scored`, `search-leads.ts` and `privacy-subjects.ts` have no difference from `main`. The case was not run on `main`'s own code. Run again on this database it would fail again, for the row stays.
 
 **Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`), as before.
 
@@ -207,6 +220,8 @@ On the merge with `main`, before the six points, on Postgres: the guard's test, 
 
 1. **The review's point 6 is mended the other way round from its fix.** The review asked for a customer with the tag, "then expect no customer". With one there, the Inventory Manager finds the customer: the role holds `crm.account.read` for the company, and SECURITY names it among those who read customers. That is the product as designed, so the case now expects it, and the product is unchanged. What must stay hidden is looked for where it is hidden: from an Inventory Manager of another company, from an HR Admin, and, for the person of that name, from everybody but an Executive.
 2. The note on a correction of attendance (`hr.regularisation.approve` and `.reject`) stands in its kept answer (`idempotency_keys`) as the leave's did, by reading. It belongs with the other notes named under "seat 3: done", and is not built.
+3. `search-phone-plan.test.ts` fails whenever a random name holds its digits. It wants a caller who has a lead, or digits that no fixture writes into a name. Not mended here: it is outside this slice.
+4. `main` has moved since (#487 and #488), and is not in the branch.
 
 ## Review
 
