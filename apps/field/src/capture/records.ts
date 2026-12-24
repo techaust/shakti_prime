@@ -82,7 +82,7 @@ async function readAll(
     claims: await rows<SyncExpenseClaimRecord>(SYNC_TABLES.expenseClaims),
     waitingClaims: waiting
       .filter((c) => c.name.startsWith('finance.expense.claim.'))
-      .map(({ name, input, photos }) => ({ name, input, photos })),
+      .map(({ name, input, photos, status }) => ({ name, input, photos, sent: status === 'sent' })),
     events: await rows<SyncAttendanceEventRecord>(SYNC_TABLES.attendanceEvents),
     waitingCheckIns: waiting.filter((c) => c.name === 'hr.attendance.check_in').map((c) => c.input),
   };

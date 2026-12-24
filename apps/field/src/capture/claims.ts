@@ -36,6 +36,8 @@ export interface WaitingClaim {
   name: string;
   input: Record<string, unknown>;
   photos: readonly string[];
+  /** Whether the office has taken it, and only its record is not here yet. */
+  sent: boolean;
 }
 
 /**
@@ -211,7 +213,9 @@ async function readHandedOver(
   const waiting = await engine.unseenCommands();
   const records = await engine.database.get(SYNC_TABLES.expenseClaims).query().fetch();
   return {
-    waiting: waiting.filter((c) => isClaimCommand(c.name)),
+    waiting: waiting
+      .filter((c) => isClaimCommand(c.name))
+      .map(({ name, input, photos, status }) => ({ name, input, photos, sent: status === 'sent' })),
     office: records.map((r) => ({
       ...(JSON.parse(String(r._getRaw('record'))) as SyncExpenseClaimRecord),
       id: r.id,
@@ -340,22 +344,24 @@ export function refusedClaim(
   const last = [item, ...waiting.filter((w) => w.input.id === id)]
     .filter((change) => SAVES.has(change.name))
     .at(-1);
-  // What the person began their change from, so that one the website made since is still seen.
-  const began = SAVES.has(item.name) ? item.server?.lines : undefined;
+  // What the person began their change from, so that one the website made since is still seen: that
+  // of the change itself, else the last one the office took, whose record may not be here yet.
+  const taken = waiting.filter((w) => w.sent && w.input.id === id && SAVES.has(w.name)).at(-1);
+  const began = SAVES.has(item.name) ? item.server?.lines : (taken?.input.lines ?? record?.lines);
   const saved: OpenClaim | null =
-    record === undefined
+    record === undefined && taken === undefined
       ? null
       : {
           id,
-          entityId: record.entityId,
+          entityId: Number(item.input.entityId),
           known: true,
-          lines: typedLines((began as DraftLine[] | undefined) ?? record.lines),
+          lines: typedLines((began ?? record?.lines ?? []) as DraftLine[]),
         };
   if (last === undefined && saved === null) return undefined;
   const lines =
     last === undefined ? (saved?.lines ?? []) : typedLines(last.input.lines as DraftLine[]);
   const known =
-    record !== undefined ||
+    saved !== null ||
     (item.name !== 'finance.expense.claim.create' && !NOT_AT_OFFICE.has(item.reason ?? ''));
   return {
     claim: { id, entityId: Number(item.input.entityId), known, lines },

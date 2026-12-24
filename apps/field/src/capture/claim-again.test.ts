@@ -39,8 +39,12 @@ function phone() {
     );
     const refused = commands[at];
     const refusal = refused === undefined ? undefined : refusals.shift();
+    signal.pushed = true;
     if (refused === undefined || refusal === undefined) return real.push(key, commands);
-    const others = commands.filter((c) => c.id !== refused.id);
+    // What went before it of the same claim is the office's; what comes after it waits.
+    const behind = (c: (typeof commands)[number]) =>
+      c.id === refused.id && commands.indexOf(c) >= at;
+    const others = commands.filter((c) => !behind(c));
     const answer = others.length === 0 ? undefined : await real.push(key, others);
     if (answer !== undefined && !answer.ok) return answer;
     return {
@@ -49,30 +53,34 @@ function phone() {
         serverTime: new Date(office.now()).toISOString(),
         results: [
           ...(answer?.data.results ?? []),
-          ...commands
-            .filter((c) => c.id === refused.id)
-            .map((c) =>
-              c === refused
-                ? {
-                    id: c.id,
-                    idempotencyKey: c.idempotencyKey,
-                    status: 'rejected' as const,
-                    error: { code: 'validation_failed' as const, reason: refusal.reason },
-                  }
-                : {
-                    id: c.id,
-                    idempotencyKey: c.idempotencyKey,
-                    status: 'held' as const,
-                    blockedBy: refused.idempotencyKey,
-                  },
-            ),
+          ...commands.filter(behind).map((c) =>
+            c === refused
+              ? {
+                  id: c.id,
+                  idempotencyKey: c.idempotencyKey,
+                  status: 'rejected' as const,
+                  error: { code: 'validation_failed' as const, reason: refusal.reason },
+                }
+              : {
+                  id: c.id,
+                  idempotencyKey: c.idempotencyKey,
+                  status: 'held' as const,
+                  blockedBy: refused.idempotencyKey,
+                },
+          ),
         ],
       },
     };
   };
+  /** While set, the office is out of reach for a pull made after something was sent. */
+  const signal = { pullsAfterPush: true, pushed: false };
+  const pull: SyncTransport['pull'] = (...args) =>
+    signal.pushed && !signal.pullsAfterPush
+      ? Promise.resolve({ ok: false, reason: 'offline' })
+      : real.pull(...args);
   const database = memoryDatabase(`claim-again-${String(n)}`);
   const engine = withUploads(
-    createSyncEngine(database, { ...real, push }, { owner: PERSON, now: office.now }),
+    createSyncEngine(database, { ...real, push, pull }, { owner: PERSON, now: office.now }),
     real.photos,
     { now: office.now },
   );
@@ -108,10 +116,11 @@ function phone() {
     office: (await database.get(SYNC_TABLES.expenseClaims).query().fetch()).map(
       (r) => ({ ...(r as unknown as { record: object }).record, id: r.id }) as OfficeClaim,
     ),
-    waiting: (await engine.unseenCommands()).map(({ name, input, photos }) => ({
+    waiting: (await engine.unseenCommands()).map(({ name, input, photos, status }) => ({
       name,
       input,
       photos,
+      sent: status === 'sent',
     })),
     drafts: (await keptDrafts(engine)).map((d) => d.value as ClaimWork),
   });
@@ -129,6 +138,7 @@ function phone() {
     engine,
     database,
     refusals,
+    signal,
     line,
     typed,
     sources,
@@ -299,6 +309,38 @@ describe('a refused claim opened again', () => {
     expect(await p.workOf(id)).toMatchObject({
       claim: { known: true, lines: [{ amount: '640', description: 'Diesel' }] },
       refused: { name: 'finance.expense.claim.submit' },
+    });
+  });
+
+  it('is put right and sent when the pull that would show the office’s draft was lost', async () => {
+    const p = phone();
+    const work = await p.typed(await p.line('640', 'Diesel'));
+    await sendClaim(p.engine, work);
+    p.refusals.push({ name: 'submit', reason: 'expense_receipts_missing' });
+    p.signal.pullsAfterPush = false;
+    await p.engine.syncOnce();
+    const id = await p.openAgain();
+    const open = await p.workOf(id);
+    if (open?.claim === null || open?.claim === undefined) throw new Error('no claim');
+    // The office has the claim as it was sent: a change of it is a change, never another claim.
+    expect(open).toMatchObject({ claim: { known: true }, saved: { lines: [{ amount: '640' }] } });
+    changeClaim(p.engine, open, (now) => ({
+      ...now,
+      claim:
+        now.claim === null
+          ? null
+          : { ...now.claim, lines: now.claim.lines.map((l) => ({ ...l, amount: '650' })) },
+    }));
+    const right = await p.workOf(id);
+    if (right === undefined) throw new Error('no claim');
+    await sendClaim(p.engine, right);
+    p.signal.pullsAfterPush = true;
+    await p.engine.syncOnce();
+    expect(await p.engine.toCheck()).toEqual([]);
+    expect(sentClaims(p)).toHaveLength(1);
+    expect(sentClaims(p)[0]?.record).toMatchObject({
+      state: 'submitted',
+      lines: [{ amount: '650.00' }],
     });
   });
 

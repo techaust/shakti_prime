@@ -134,7 +134,9 @@ export function ConflictsScreen({
         // The office changed one as the button was pressed: the page asks again.
         if (sides.some(([, side]) => side === undefined)) continue;
         const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
-        await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        // The office's claim kept, the receipts of the other that nothing names leave the phone.
+        if (mine.length === 0 && isClaim(item)) await giveUpClaimChange(engine, item);
+        else await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
       }
