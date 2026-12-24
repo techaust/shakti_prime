@@ -225,30 +225,35 @@ export interface JudgedDealer {
   confirmedUnpaid: string;
   oldestUnpaidInvoiceDate: string | null;
   oldestUnpaidInvoiceNo: string | null;
+  /** The figure is Tally's; otherwise it is entered by hand. */
+  fromTally: boolean;
   standing: CreditStanding;
 }
 
 /**
- * Each live dealer's credit position in each company (`app.dealer_credit_position()`), unexecuted
- * so that the plan can be read (`tests/spike/orders-explain.ts`, `targets-explain.ts`).
+ * Each live dealer's credit position in each company, in one read (`app.dealer_credit_positions()`,
+ * which answers what `app.dealer_credit_position()` answers for one), unexecuted so that the plan
+ * can be read (`tests/spike/orders-explain.ts`, `targets-explain.ts`).
  */
 export function dealerPositionsSql({ entityIds, accountId, name }: DealerScope) {
+  const accounts =
+    accountId !== undefined
+      ? sql`array[${accountId}::uuid]`
+      : name !== undefined
+        ? sql`array(select a.id from accounts a where a.type = 'dealer' and a.name ilike ${name})`
+        : sql`null::uuid[]`;
   return sql`
-    select e.id as "entityId", a.id as "accountId", a.name,
+    select p.entity_id as "entityId", a.id as "accountId", a.name,
            p.credit_limit::numeric(14, 2)::text as "creditLimit", p.credit_days as "creditDays",
            case when p.as_of is null then null else p.outstanding::numeric(14, 2)::text end
              as "outstanding",
            p.as_of::text as "asOf",
            p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid",
            p.oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
-           p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo"
-      from unnest(${`{${entityIds.join(',')}}`}::int[]) as e(id)
-      join account_entities ae on ae.entity_id = e.id
-      join accounts a on a.id = ae.account_id
-      cross join lateral app.dealer_credit_position(e.id::smallint, a.id, null) p
-     where a.type = 'dealer' and a.archived_at is null
-       ${accountId === undefined ? sql`` : sql`and a.id = ${accountId}::uuid`}
-       ${name === undefined ? sql`` : sql`and a.name ilike ${name}`}`;
+           p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo",
+           p.from_tally as "fromTally"
+      from app.dealer_credit_positions(${`{${entityIds.join(',')}}`}::int[], ${accounts}) p
+      join accounts a on a.id = p.account_id`;
 }
 
 /**

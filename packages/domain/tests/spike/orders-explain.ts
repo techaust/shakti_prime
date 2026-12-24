@@ -28,7 +28,6 @@ import {
   heldByDealerSql,
   heldOrdersOfSql,
   listDealerStandings,
-  tallyDealersSql,
 } from '../../src/queries/sales/dealer-standings';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
 import {
@@ -151,6 +150,8 @@ async function emptyTally(): Promise<void> {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const connectors = tx`select id from tally_connectors where name = 'EXPLO connector'`;
+      await tx`delete from reconciliation_links where tally_voucher_id in
+                 (select id from tally_vouchers where connector_id in (${connectors}))`;
       await tx`delete from tally_vouchers where connector_id in (${connectors})`;
       await tx`delete from tally_ledgers where connector_id in (${connectors})`;
       await tx`delete from tally_cursors where connector_id in (${connectors})`;
@@ -254,18 +255,31 @@ async function fillTally(by: string): Promise<void> {
                values (${connector}, 'EXPLO connector', '{}'::jsonb, 'ab12', ${by})`;
       await tx`insert into tally_cursors (id, entity_id, tally_company, last_alter_id, connector_id)
                values (${newId()}, ${ENTITY}, 'EXPLO books', 9, ${connector})`;
+      // Half the dealers are known by their GSTIN, half by name.
+      await tx`update accounts set gstin = '08EXPLO' || right(name, 4) || 'F1Z5'
+                where name like 'EXPLO dealer %' and right(name, 1)::int % 2 = 0`;
       await tx`insert into tally_ledgers (id, entity_id, tally_company, connector_id, guid, alter_id, name,
-                 parent, opening_balance, closing_balance, as_of, received_at, updated_at)
+                 gstin, parent, opening_balance, closing_balance, as_of, received_at, updated_at)
                select app.uuid_v7(), ${ENTITY}, 'EXPLO books', ${connector}, 'EXPLO ' || a.id, 1, a.name,
-                      'Sundry Debtors', 0, -5000, current_date, now(), now()
+                      a.gstin, 'Sundry Debtors', 0, -5000, current_date, now(), now()
                  from accounts a where a.name like 'EXPLO dealer %'`;
       await tx`insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type,
-                 type_name, voucher_no, voucher_date, party_name, amount, is_cancelled, is_optional,
+                 type_name, voucher_no, voucher_date, party_name, party_gstin, amount, is_cancelled, is_optional,
                  payload_json, state, state_changed_at, received_at, updated_at)
                select app.uuid_v7(), ${ENTITY}, 'EXPLO books', ${connector}, 'EXPLO ' || a.id || g, 1, 'sales',
-                      'Sales', 'EXPLO/' || right(a.name, 4) || '/' || g, current_date - 5 * g, a.name, 1180,
+                      'Sales', 'EXPLO/' || right(a.name, 4) || '/' || g, current_date - 5 * g, a.name, a.gstin, 1180,
                       false, false, '{}'::jsonb, 'received', now(), now(), now()
                  from accounts a, generate_series(1, 10) g where a.name like 'EXPLO dealer %'`;
+      // One confirmed order of each dealer is linked to its newest sale.
+      await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+                 sales_order_id, ref_type, ref_id, method, applied, created_by)
+               select app.uuid_v7(), ${ENTITY}, v.id, 1, o.id, 'sales_order', o.id, 'manual', 0, ${by}
+                 from accounts a
+                 join tally_vouchers v on v.guid = 'EXPLO ' || a.id || 1
+                 join lateral (select so.id from sales_orders so
+                                where so.account_id = a.id and so.state = 'confirmed' limit 1) o on true
+                where a.name like 'EXPLO dealer %'`;
+      await tx`analyze reconciliation_links`;
       await tx`analyze tally_ledgers`;
       await tx`analyze tally_vouchers`;
     }),
@@ -283,22 +297,13 @@ async function withinLimit(label: string, measure: () => Promise<void>): Promise
   }
 }
 
-/** `/dealer-credit` by how the dealers stand: its three reads, and the whole answer by the clock. */
+/** `/dealer-credit` by how the dealers stand: its two reads, and the whole answer by the clock. */
 async function explainStandings(what: string, principal: Principal): Promise<void> {
   const scope = { entityIds: [ENTITY] };
   await withinLimit(`the dealers' positions, ${what}`, () =>
     explainSql(`the dealers' positions, ${what}`, principal, () => dealerPositionsSql(scope)),
   );
   await explainSql(`their held orders, ${what}`, principal, () => heldByDealerSql(scope));
-  const ids = await asMigrator(
-    (m) => m<{ id: string }[]>`select id from accounts where name like 'EXPLO dealer %'`,
-  );
-  await explainSql(`whose figure is Tally's, ${what}`, principal, () =>
-    tallyDealersSql(
-      [ENTITY],
-      ids.map((r) => r.id),
-    ),
-  );
   for (const [label, input] of [
     ['who needs a call', {}],
     ['all, by name', { view: 'all', sort: { column: 'name', direction: 'asc' } }],
@@ -315,7 +320,10 @@ async function explainStandings(what: string, principal: Principal): Promise<voi
       );
     });
   }
-  const accountId = ids[0]?.id ?? '';
+  const [dealer] = await asMigrator(
+    (m) => m<{ id: string }[]>`select id from accounts where name = 'EXPLO dealer 0042'`,
+  );
+  const accountId = dealer?.id ?? '';
   await explainSql(`one dealer's position, ${what}`, principal, () =>
     dealerPositionsSql({ ...scope, accountId }),
   );

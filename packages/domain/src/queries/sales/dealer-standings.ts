@@ -27,7 +27,6 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 /** A judged dealer with what the views, the order and the row add to its position. */
 interface Dealer extends JudgedDealer {
   heldOrders: number;
-  fromTally: boolean;
   /** The exposure less the limit, in paise; null with no limit. */
   over: bigint | null;
   lateDays: number | null;
@@ -53,14 +52,6 @@ export const heldByDealerSql = ({ entityIds, accountId }: DealerScope): SQL => s
      ${accountId === undefined ? sql`` : sql`and so.account_id = ${accountId}::uuid`}
    group by so.entity_id, so.account_id`;
 
-/** The dealers whose figure is Tally's; only a company that has synced is asked, dealer by dealer. */
-export const tallyDealersSql = (entityIds: readonly number[], accountIds: readonly string[]) => sql`
-  select e.id as "entityId", a.id as "accountId"
-    from (select id from unnest(${`{${entityIds.join(',')}}`}::int[]) as c(id)
-           where app.tally_company_synced(c.id::smallint)) e
-    cross join unnest(${uuidList(accountIds)}) as a(id)
-   where app.dealer_outstanding_from_tally(e.id::smallint, a.id)`;
-
 /**
  * Why a dealer needs a call. Late is the oldest unpaid invoice's age beyond the credit days, both
  * as `creditStanding()` judged them.
@@ -75,28 +66,22 @@ function reasonsOf(dealer: JudgedDealer, heldOrders: number): DealerAttentionRea
   return DEALER_ATTENTION_REASONS.filter((reason) => holds[reason]);
 }
 
-/** Every dealer of the scope once, in one read each of positions, held orders and source. */
+/** Every dealer of the scope once, in one read of positions and one of held orders. */
 async function dealersOf(ctx: Ctx, scope: DealerScope, now: Date): Promise<Dealer[]> {
   const judged = await judgedDealers(ctx, scope, now);
   if (judged.length === 0) return [];
-  type Key = Pick<JudgedDealer, 'entityId' | 'accountId'>;
-  const held = (await ctx.tx.execute(heldByDealerSql(scope))) as unknown as (Key & {
+  const held = (await ctx.tx.execute(heldByDealerSql(scope))) as unknown as {
+    entityId: number;
+    accountId: string;
     held: number;
-  })[];
-  const accountIds = [...new Set(judged.map((d) => d.accountId))];
-  const tally = (await ctx.tx.execute(
-    tallyDealersSql(scope.entityIds, accountIds),
-  )) as unknown as Key[];
+  }[];
   const heldOf = new Map(held.map((h) => [keyOf(h.entityId, h.accountId), h.held]));
-  const ofTally = new Set(tally.map((t) => keyOf(t.entityId, t.accountId)));
   return judged.map((d) => {
-    const key = keyOf(d.entityId, d.accountId);
-    const heldOrders = heldOf.get(key) ?? 0;
+    const heldOrders = heldOf.get(keyOf(d.entityId, d.accountId)) ?? 0;
     const { overdue, oldestUnpaidAgeDays, exposure } = d.standing;
     return {
       ...d,
       heldOrders,
-      fromTally: ofTally.has(key),
       over: d.creditLimit === null ? null : toPaise(exposure) - toPaise(d.creditLimit),
       lateDays:
         overdue && oldestUnpaidAgeDays !== null && d.creditDays !== null
