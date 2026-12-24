@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026 |
-| State | the screens are built, with their journeys; the last checks wait for a fresh database |
-| Next step | a fresh database on 54331: the full security suite on it, then the seed and the last journeys |
+| State | done: the screens, their journeys and all checks |
+| Next step | the first review; the prep makes the pictures; the owner's `checks-ok` for eleven lines of `js-budget.json` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -322,7 +322,7 @@ Lead sources and Referral partners are not drawn; they follow the others' layout
 - **`tests/settings-page.test.ts` failed before this slice:** the line of Teams, which `vs-shell` brought, was missing from it (22 lines against 21 on `2a5832b0d`). Added.
 - **`tax.test.ts` failed once, in my first full run,** on a price list that a quote of `reservations.test.ts` still used. It passes on a fresh database, so it was the rows of the runs before, not this slice.
 
-#### Checks so far, on the tip before this report
+#### Checks
 | Check | Result |
 |---|---|
 | Typecheck, whole lint, `format:check`, copy lint | clean |
@@ -331,9 +331,39 @@ Lead sources and Referral partners are not drawn; they follow the others' layout
 | Full security suite on `091fc57b5`, run by the seat session, each part on a fresh database of its own | all pass: db 3,906, domain 3,486, web 891 (3 skipped) |
 | `tests/settings-work.test.ts`, new, on Postgres | 9 pass |
 | Journeys on one fresh seed, the three projects, without a retry: pipelines, settings-pipeline-save, lead-sources, settings-safety, documents, document-collection, projects, qc-costs, leave-guard, shell, help | 400 passed, 36 skipped (other projects' own), none failed |
+| The five files whose pages have tabs or forms, again on the last code, three projects | 161 passed, 2 skipped, 3 failed: the journey that adds a partner met the partner of its run before, which the seed archives. After the seed `pipelines.spec.ts` passed whole, 52 |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
 
-#### Still to do
-The build and the journeys of the pages with tabs once more, for one last change: a pressed tab shows that its page is on the way.
+After the suite only one file of the app changed, the tabs of these pages (`setting-tabs.tsx`: a pressed tab shows that its page is on the way), with its journey. Typecheck, the whole lint, format, web's unit tests, the build and the weights were run again on it.
+
+**Plans:** no query is new. `openLeadsByStage()` and the list of pipelines have theirs in the early check. The read of the call results is the one callers already use, over a table of a few dozen rows.
+
+**Not run:** Lighthouse, a screen reader, a real phone.
+
+#### Scores against the 10/10 checklist
+By the builder's own eyes, from opened pictures beside the drawing: each page in light and dark at 1440 and 400 px, and in light at 1600, 1280, 820 and 320 px, with double text, as an Executive of one company, with nothing on it, loading, failed and with no signal. Not every page was opened in every one of these.
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Pipelines and stages | 9 | on a phone the kit's table is cards with a border, where the drawing has lines |
+| Change a pipeline | 9 | the reason under each kept stage makes the list longer than the drawing's |
+| Call results and scores, with its forms | 9 | the cards; five chips take three rows on a phone |
+| Referral partners | 9 | not drawn; the cards |
+| Lead sources, with its form | 8.5 | not drawn; the keys without a website take much room where a company has none |
+| Project steps, with its form | 9 | the cards |
+| Checklists, with its form | 9 | the cards |
+| Papers to collect, with its forms | 9 | More has a row of its own in each card |
+
+#### Pictures for the prep
+- **To make:** `settings-call-results`, `settings-call-results-edit` and `settings-referrals` (`pipelines.spec.ts`), `settings-pipeline-edit` (`settings-pipeline-save.spec.ts`), `project-steps-edit` (`projects.spec.ts`), `checklists-edit` (`qc-costs.spec.ts`), `lead-source-new` (`lead-sources.spec.ts`), `document-requirements-new` (`settings-safety.spec.ts`).
+- **To remake:** `settings-pipelines`, `lead-sources`, `project-steps`, `checklists`, `document-requirements`, and any picture that shows "Dealers and wholesale", now "Dealers".
+- **To remove:** none.
+- None of these was compared here: the journeys ran with `--ignore-snapshots`.
+
+#### For the lead
+1. The owner's `checks-ok` for eleven new lines in `js-budget.json`, five more than the brief counts.
+2. "Dealers" stands on other areas' pages too.
+3. The design system's line on icons allows Move up, Move down and Remove without their word in rows ordered by hand.
+4. The parts missing in the frame and the kit, above. The first two would bring most of these screens closer to the drawing.
 
 ## Review
