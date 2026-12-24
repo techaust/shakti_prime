@@ -13,7 +13,7 @@ import {
   projectHref,
   type ProjectTab,
 } from '../../screens/projects';
-import { bookVisitHref, visitDayHref } from '../../screens/schedule';
+import { bookVisitHref, visitDayHref } from '../../screens/visit-links';
 import { AskPapers } from './ask-papers';
 import { ResumeProject } from './resume-project';
 import { StepAct } from './step-act';

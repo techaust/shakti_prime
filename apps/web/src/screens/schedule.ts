@@ -11,6 +11,25 @@ import type {
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import { IST_OFFSET_MS, istDay } from './ist';
+import {
+  addressOf,
+  istTime,
+  visitHref,
+  type ScheduleAddress,
+  type ScheduleWho,
+  type VisitPlace,
+} from './visit-links';
+
+export {
+  bookVisitHref,
+  istTime,
+  scheduleHref,
+  visitDayHref,
+  visitHref,
+  type ScheduleAddress,
+  type ScheduleWho,
+  type VisitPlace,
+} from './visit-links';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -27,19 +46,6 @@ export const SLOT_STATE_TONE: Record<ScheduleSlotState, StatusTone> = {
 /** The views of the schedule, in order: the key that names each in `schedule.tabs`. */
 export const SCHEDULE_TABS = ['day', 'week', 'away', 'crews'] as const;
 export type ScheduleTab = (typeof SCHEDULE_TABS)[number];
-
-/** Whose rows the board shows: one engineer's (`e:` and their id) or the crews'; else every engineer's. */
-export type ScheduleWho = `e:${string}` | 'crews';
-
-/** What the schedule shows, as its address says it. */
-export interface ScheduleAddress {
-  entityId: number;
-  tab: ScheduleTab;
-  day: string;
-  who?: ScheduleWho | undefined;
-  /** The map of the day is open. */
-  map?: boolean | undefined;
-}
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
 
@@ -81,25 +87,6 @@ export function scheduleAddress(query: Query, today: string): Omit<ScheduleAddre
   };
 }
 
-/** The address of a view of the schedule. */
-export function scheduleHref({ entityId, tab, day, who, map }: ScheduleAddress): Route {
-  const q = new URLSearchParams({ company: String(entityId), tab });
-  if (tab === 'day' || tab === 'week') {
-    q.set('day', day);
-    if (who !== undefined) q.set('who', who);
-    if (map === true) q.set('map', '1');
-  }
-  return `/projects/schedule?${q.toString()}` as Route;
-}
-
-/** A place on the board as an address carries it: who goes, and when it starts, in India's time. */
-export interface VisitPlace {
-  /** `e:` or `c:` and the id of the engineer or the crew. */
-  who: string;
-  /** `2026-12-23T14:00`. */
-  at: string;
-}
-
 const PLACE_WHO = new RegExp(`^[ec]:${UUID}$`, 'i');
 
 /** The place in an address, when it names a whole one. */
@@ -120,28 +107,6 @@ export function placeOfMove(
   };
 }
 
-function addressOf(path: string, params: Readonly<Record<string, string | undefined>>): Route {
-  const q = new URLSearchParams();
-  for (const [name, value] of Object.entries(params)) if (value !== undefined) q.set(name, value);
-  const query = q.size === 0 ? '' : `?${q.toString()}`;
-  return `${path}${query}` as Route;
-}
-
-/** Book a visit: for a project when one is named, at a place when one was dropped on. */
-export function bookVisitHref(entityId: number, projectId?: string, place?: VisitPlace): Route {
-  return addressOf('/projects/schedule/new', {
-    company: String(entityId),
-    project: projectId,
-    who: place?.who,
-    at: place?.at,
-  });
-}
-
-/** One visit's own page. */
-export function visitHref(entityId: number, slotId: string): Route {
-  return `/projects/schedule/${String(entityId)}/${slotId}` as Route;
-}
-
 /** The form that moves a visit, at the place it was dropped on or offered. */
 export function moveVisitHref(entityId: number, slotId: string, place?: VisitPlace): Route {
   return addressOf(`${visitHref(entityId, slotId)}/move`, { who: place?.who, at: place?.at });
@@ -154,11 +119,6 @@ export function recordAwayHref(entityId: number): Route {
 /** A crew's form; a new one's when none is named. */
 export function crewHref(entityId: number, crewId?: string): Route {
   return addressOf(`/projects/schedule/crews/${crewId ?? 'new'}`, { company: String(entityId) });
-}
-
-/** The day a visit is on, on the board of its company. */
-export function visitDayHref(entityId: number, startsAt: string): Route {
-  return scheduleHref({ entityId, tab: 'day', day: istDay(new Date(startsAt)) });
 }
 
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
@@ -201,11 +161,6 @@ export function boardDays(day: string, range: 'day' | 'week'): string[] {
 /** An instant from a day and a time typed in IST (`HH:MM`). */
 export function istInstant(day: string, time: string): Date {
   return new Date(Date.parse(`${day}T${time}:00Z`) - IST_OFFSET_MS);
-}
-
-/** The time of day in IST of an instant, `HH:MM`. */
-export function istTime(at: Date | string): string {
-  return new Date(new Date(at).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
 }
 
 /**

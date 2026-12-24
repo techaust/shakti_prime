@@ -4,12 +4,15 @@ import type { ProjectBoardRowDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { ProjectView } from '../../screens/project-list';
 import { documentQueueHref, projectFormHref, projectHref } from '../../screens/projects';
-import { bookVisitHref, visitDayHref } from '../../screens/schedule';
-import { AskPapers } from './ask-papers';
+import { bookVisitHref, visitDayHref } from '../../screens/visit-links';
 import type { WaitingWords } from './use-waiting-words';
+
+// The question and its command come beside the list, not before it is shown.
+const AskPapers = dynamic(() => import('./ask-papers').then((m) => m.AskPapers));
 
 /** Where a line's button leads, for the actions that have a page of their own. */
 function actionHref(row: ProjectBoardRowDto, from: ProjectView): Route | undefined {

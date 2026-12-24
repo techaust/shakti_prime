@@ -14,7 +14,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatDate, formatPhone } from '../../screens/format';
 import { mapHref } from '../../screens/projects';
-import { istTime, visitDayHref } from '../../screens/schedule';
+import { istTime, visitDayHref } from '../../screens/visit-links';
 import { useVisitStepName } from '../schedule/use-visit-step-name';
 
 /**

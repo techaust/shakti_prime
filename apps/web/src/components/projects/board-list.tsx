@@ -4,17 +4,19 @@ import type { ProjectBoardInput, ProjectBoardRowDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { loadProjectBoard } from '../../actions/project-board';
 import { formatDate } from '../../screens/format';
 import { waitTone, type ProjectView } from '../../screens/project-list';
 import { projectHref } from '../../screens/projects';
-import { istTime } from '../../screens/schedule';
-import { LoadMore } from './load-more';
+import { istTime } from '../../screens/visit-links';
 import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName, useProjectName } from './project-name';
 import { RowAction } from './row-action';
 import { useMoreRows } from './use-more-rows';
 import { useWaitingWords, type WaitingWords } from './use-waiting-words';
+
+const LoadMore = dynamic(() => import('./load-more').then((m) => m.LoadMore));
 
 /** What a project waits for: the badge, and the words under it. */
 function WaitsFor({ row, words }: { row: ProjectBoardRowDto; words: WaitingWords }) {

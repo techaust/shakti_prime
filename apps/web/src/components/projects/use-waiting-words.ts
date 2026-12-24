@@ -1,7 +1,7 @@
 import type { ProjectBoardRowDto, WaitingVisitDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { formatDate } from '../../screens/format';
-import { istTime } from '../../screens/schedule';
+import { istTime } from '../../screens/visit-links';
 import { useStepName } from './use-step-name';
 
 type Row = Pick<
