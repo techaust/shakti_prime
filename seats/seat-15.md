@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 17:35 UTC
+updated: 24-12-2026 17:42 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 974
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/vs-money.md
 wait_for: report: vs-money fixes
 done_when: review: vs-money check
 note: Moved here from seat 5. Your sixteen findings by the ways you found them, your 719 sums again, then every command of the area with something changed between the page and the press, the three searches by each role, and your scores. An outstanding review.
+
+lane: 1032
+role: review
+branch: fix/fu-as-read-a
+run_file: docs/runs/phase7/fu-read-then-done.md
+wait_for: report: fu-as-read-a done
+done_when: review: fu-as-read-a done
+note: You know the helper best. Each command by its own row: two people, two connections, the change still open; a person without the rates; is the sentence true and the record as the second person left it; and does any caller that is no screen (a worker, the field app, an assistant) now get refused that should not.
