@@ -611,7 +611,8 @@ describe.each([
     [...host.querySelectorAll(`[aria-label="${en.calling.search.results}"] button`)].map(
       (b) => b.textContent,
     );
-  const header = () => host.querySelector('h1')?.closest('header')?.textContent;
+  /** The open lead's name with the line under it. */
+  const header = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent;
 
   it('names the company on each lead found and on the one that opens', async () => {
     await mount(screen(true));
@@ -688,7 +689,7 @@ describe('Calling, one call after another', () => {
         initialLead={null}
         companies={companies}
         severalCompanies
-        {...(entityId === undefined ? {} : { entityId })}
+        {...(entityId === undefined ? {} : { member: { callerId: id('e001'), entityId } })}
       />,
     );
     expect(row('b').textContent.includes(companies[1])).toBe(named);

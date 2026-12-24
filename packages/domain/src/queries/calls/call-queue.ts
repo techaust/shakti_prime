@@ -596,7 +596,7 @@ async function teamMembers(ctx: Ctx, input: TeamQueuesInput): Promise<TeamMember
     .limit(MAX_TEAM_CALLERS);
 }
 
-/** What waits in the members' queues in some companies, and the calls they made today. */
+/** What waits in the members' queues in some companies, their calls today and whether they are there. */
 async function queueCounts(
   ctx: Ctx,
   members: readonly TeamMember[],
@@ -629,7 +629,7 @@ async function queueCounts(
       ),
     )
     .groupBy(schema.calls.callerId, schema.calls.entityId);
-  return { counts, today };
+  return { counts, today, presences, targets };
 }
 
 /** The members each with their queue; a caller's queue in a company is counted in that company. */
@@ -639,6 +639,8 @@ function teamQueues(
 ): TeamQueue[] {
   const counts = parts.flatMap((p) => p.counts);
   const today = parts.flatMap((p) => p.today);
+  const presences = new Map(parts.flatMap((p) => [...p.presences]));
+  const targets = new Map(parts.flatMap((p) => [...p.targets]));
   return members.map((m) => {
     const c = counts.find((x) => x.owner_id === m.id && x.entity_id === m.entityId);
     const n = today.find((x) => x.callerId === m.id && x.entityId === m.entityId);

@@ -1,5 +1,6 @@
 import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,19 @@ vi.mock('../../actions/agents', () => ({
   approveSuggestion: vi.fn(),
   editSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
+}));
+// A part whose code comes beside the page's is waited for, as the browser waits for it.
+vi.mock('next/dynamic', () => ({
+  default: (load: () => Promise<ComponentType>) => {
+    const Part = lazy(async () => ({ default: await load() }));
+    return function Beside(props: object) {
+      return (
+        <Suspense>
+          <Part {...props} />
+        </Suspense>
+      );
+    };
+  },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../actions/files', () => ({}));

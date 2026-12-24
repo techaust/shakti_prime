@@ -10304,9 +10304,6 @@
       "vendorTitle": "Change the vendor",
       "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
       "vendorConfirm": "Change vendor",
-      "leaveTitle": "Leave without saving",
-      "leaveIntro": "What you entered on this order is not saved yet, and it is lost if you leave.",
-      "leaveConfirm": "Leave",
       "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it."
     },
     "receive": {
