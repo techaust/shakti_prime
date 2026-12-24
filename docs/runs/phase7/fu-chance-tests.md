@@ -47,6 +47,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 **For the lead, before 31-12 and before the first of each month:** rows 17, 18 and 20 are tests that can fail on those dates until this branch is on `main`.
 - Rows 17 and 18: a run whose domain suite stands across 18:30 UTC (India's midnight), about 1 in 60 on any night and 1 in 55 on 31-12. Until then, start no run that would cross it.
 - Row 20: the first run of a month on a used database, every time. CI's new databases are safe.
+- Row 21: every run whose journeys reach `project-visits` between 18:00 and 18:30 UTC, any day. With rows 17 and 18, the hours to keep free are 17:30 to 19:00 UTC.
 - 27-12 itself, a Sunday, brings nothing of its own.
 
 **How it was looked for**
@@ -76,6 +77,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 17 | A day in India worked out when the file is read or its fixture is made, and rows read back by "today" later: `phase3-isolation` (domain, 14 s; web, 2.5 s), `job-costs`, `inventory-home`, `inventory`, `shadow-report`, `price-lists` | The file stands across 18:30 UTC: 25 seconds in all: 3 runs in 10,000 at a random hour. Of the runs whose domain suite (22 minutes) stands across that midnight, any night of the year, about 1 in 60 | Both come from one clock: `databaseNow()` (new in `@shakti/db/testing`), or the time on the row itself |
 | 18 | The same with a month: `home`, `home-reports`, the lists of `job-costs`, `inventory`, `inventory-home` | The file stands across the month's last midnight, the next one on 31-12 at 18:30 UTC. `home` and `home-reports` add 2 seconds to row 17's, so about 1 in 55 of the runs whose domain suite stands across it | The same |
 | 20 | `home-reports`, an agent's decisions counted before and after | On the first of a month the agent has no run yet and is not listed, so "before" reads 0 and "after" holds last month's decisions too: every first run of a month on a used database (210 for 5 in the forced run). Never in CI, whose database is new | Its run is made before the first reading |
+| 21 | `project-visits.spec.ts:69`, "takes a PM Surya Ghar project's visit from the queue to done" | It books a visit for this minute, 30 minutes long, then one for tomorrow, and expects one of the project on tomorrow's board. From 18:00 to 18:30 UTC (the last half hour of a day in India) the first ends tomorrow and stands there too: every run whose journey falls in that half hour, 1 in 48 at a random hour; its second try fails as well, since the project is booked by then. The board is right to show a visit on both of its days | The second visit is booked for the day after tomorrow |
 | 19 | `orders-without-prices.spec.ts:189`: 60 seconds over, no step named | Once in the 1,307 journeys run under load on the desktops. The journey stands between the page and the server. When a request got no answer, its handler returned without ending it, and `page.unrouteAll({ behavior: 'wait' })` waits for such a one without a limit. **Why no answer came is not known:** the trace was lost and the log names no error | The request is always ended, and the journey fails there and then with its address. This mends the wait, not the lost answer: should it come again, the failure now names it |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
@@ -92,6 +94,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 15 | `/` straight after `goto`, plain and with a browser 12 times slower | 6 of 6 fail | 9 of 9 pass, scripts 1.5 s late among them | Yes: a button React never takes over fails `goto` after 30 s, by name |
 | 16 | `shadow-pack`, then the journeys' seed, then `shadow-pack` | 8 of 16 fail | 16 pass | The figures are still compared exactly |
 | 17, 18, 20 | Node's clock on 1 January, 00:10 in India; a day on; and a day later between the file's reading and its tests | 17, 11 and 10 fail | 2, 1 and 1 fail, below | The same checks stand |
+| 21 | The real half hour, no clock moved: 23:48 and 23:49 in India on 24-12 | Fails, 2 for 1 | Passes | The board is still counted, and must be empty after the cancel |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
@@ -104,6 +107,8 @@ Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values
 | 58 suite files that count days | 31-12, 08:00 UTC (the control) | 91 failed: hours and minutes measured between the two clocks, 7 days apart (a voice session's end, a chat's 24 hours, a file's 7 minutes, a stamp that must lie near `now()`), and the day tests of row 17 |
 | The same | 27-12, a Sunday, 06:00 in India | 8 more: `shadow-pack` alone, row 16 |
 | The same | 1 January, 00:10 in India | 20 more, below |
+
+For row 21's half hour every suite and journey was searched for a "now" with a length or an hour added or taken away (about 150 places). No other is read back by its day: the voice and alert suites hold such times to the day's start, and the visit suites book fixed hours of a later day.
 
 The 20 on 1 January, each with its reason:
 | Tests | Reason | With both clocks true on that day |
