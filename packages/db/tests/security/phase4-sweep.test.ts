@@ -1010,6 +1010,18 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The staff record or the person, exactly one of the two.
     args: () => ({ 1: uuid(PHASE5_RECORDS.managedEmployee), 2: sql`null::uuid` }),
   },
+  'app.set_lead_person(smallint,uuid,uuid,text,text,text)': {
+    of: 'who asked on a lead: a message about its project not yet sent stops',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({
+      1: uuid(matrixId(1, 0x08)),
+      2: uuid(matrixId(1, 0x04)),
+      3: sql`null::text`,
+      4: sql`null::text`,
+      5: sql`null::text`,
+    }),
+  },
   'app.settle_leave_unavailability(smallint)': {
     of: "J5, HR1's approved leave",
     control: { by: 'system:workers' },

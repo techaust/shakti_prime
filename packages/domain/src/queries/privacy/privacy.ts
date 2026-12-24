@@ -300,8 +300,9 @@ function backwards(digits: string): string {
 
 /**
  * The people a case can be about, found by the viewer's own row security: a lead of the company
- * by its customer's name, with the person who asked and their number, a customer's person by name or a phone's last digits, or someone on the
- * company's staff by name. At most ten, by name.
+ * by its customer's name, shown with the person who asked and the last digits of their number, a
+ * customer's person by name or a phone's last digits, or someone on the company's staff by name. At
+ * most ten, by name.
  */
 export async function findPrivacySubjects(
   ctx: Ctx,

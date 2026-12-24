@@ -618,9 +618,10 @@ describe('a joined person’s own copy', () => {
     expect(names(copy.customers)).toEqual([asks.name]);
     expect(JSON.stringify(copy)).not.toContain(wife.personName);
     expect(JSON.stringify(copy)).not.toContain(wife.gstin);
-    const ofLead = await copyOf({ kind: 'lead', id: wife.lead });
-    expect(names(ofLead.people)).toEqual([]);
-    expect(names(ofLead.customers)).toEqual([wife.name]);
+    // By a lead that names neither of them there is no copy: the case names the person.
+    expect(await reasonOf(copyOf({ kind: 'lead', id: wife.lead }))).toBe(
+      'privacy_lead_several_people',
+    );
   });
 
   it('never lists a joined customer that was someone else’s, kept for tax when they were erased', async () => {
