@@ -11724,7 +11724,7 @@
       "name": "Name",
       "nameMissing": "Type the person's name.",
       "phone": "Phone number (optional)",
-      "phoneHelper": "A 10-digit mobile number. Only HR sees it.",
+      "phoneHelper": "A 10-digit mobile number. Only HR and the Executive see it.",
       "manager": "Works under",
       "managerHelper": "Answers their leave and their attendance.",
       "chooseManager": "Choose a manager",
