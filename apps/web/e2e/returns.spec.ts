@@ -157,6 +157,9 @@ test.describe('returns and leftover stock', () => {
       await expectNoAxeViolations(page);
       await search.fill(number);
       await search.press('Enter');
+      // The delivery may stand in the list before the search too: the answer is waited for.
+      await expect(page).toHaveURL(new RegExp(`[?&]q=${number}`));
+      await expect(page.getByRole('heading', { name: 'What we found' })).toBeVisible();
       const delivery = rowOf(dataGrid(page, 'Delivered lately'), `dispatch ${number}`);
       await delivery.getByRole('link', { name: RETURNS_JOURNEY.customer }).click();
       await expect(
