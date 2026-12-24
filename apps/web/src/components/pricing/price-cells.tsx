@@ -4,7 +4,7 @@ import type { AvailabilityStatus, OneInStockDto, TierListDto } from '@shakti/con
 import { StatusBadge, type DataGridColumn, type StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { formatCount, formatRupees } from '../../screens/format';
-import { tierNameOf } from '../../screens/price-words';
+import { tierNameOf, tiersInOrder } from '../../screens/price-words';
 
 const STOCK_TONE: Record<AvailabilityStatus, StatusTone> = {
   covered: 'success',
@@ -16,7 +16,7 @@ const STOCK_TONE: Record<AvailabilityStatus, StatusTone> = {
 export function PriceCell({ price }: { price: string | null | undefined }) {
   const t = useTranslations('priceMaster');
   return price === null || price === undefined ? (
-    <span className="text-text-muted font-normal">{t('notPriced')}</span>
+    <span className="text-text-muted font-normal whitespace-nowrap">{t('notPriced')}</span>
   ) : (
     formatRupees(price)
   );
@@ -27,12 +27,12 @@ export function useTierColumns<Row extends { prices: readonly (string | null)[] 
   tiers: readonly TierListDto[],
 ): DataGridColumn<Row>[] {
   const t = useTranslations('priceMaster');
-  return tiers.map((tier, i) => ({
+  return tiersInOrder(tiers).map((tier) => ({
     id: `tier_${tier.tierCode}`,
     header: tierNameOf(t, tier),
     align: 'end',
     numeric: true,
-    cell: (row) => <PriceCell price={row.prices[i]} />,
+    cell: (row) => <PriceCell price={row.prices[tiers.indexOf(tier)]} />,
   }));
 }
 

@@ -2650,7 +2650,8 @@
       "lists": "The price lists did not load",
       "detail": "Check your connection, then try again.",
       "prices": "The prices did not load",
-      "changes": "The price changes did not load"
+      "changes": "The price changes did not load",
+      "sheet": "This price list did not load"
     },
     "newListDialog": {
       "title": "Start a new price list",
@@ -2709,6 +2710,83 @@
       "submit": "Save the price",
       "submitLive": "Use it for new quotes",
       "done": "{item} is now {price}."
+    },
+    "sheet": {
+      "caption": "Prices of {list}",
+      "views": {
+        "label": "Views of this price list",
+        "not_priced": "Not priced",
+        "changed": "Changed",
+        "all": "All"
+      },
+      "from": "From {from}",
+      "fromTo": "From {from} until {to}",
+      "against": "{period}. The prices of today come from the list in use since {since}.",
+      "againstNone": "{period}. No list is in use today for this tier.",
+      "columns": {
+        "name": "Item",
+        "today": "Price today",
+        "price": "Price on this list",
+        "typed": "New price",
+        "change": "Change"
+      },
+      "kit": "Kit",
+      "none": "None",
+      "more": "{amount} more",
+      "less": "{amount} less",
+      "same": "The same",
+      "first": "First price",
+      "box": "New price of {name}",
+      "saving": "Saving",
+      "saved": "Saved",
+      "savedRun": "{count, plural, one {# price saved} other {# prices saved}}",
+      "wrong": "Enter the price in rupees, such as 24750 or 24750.50.",
+      "emptied": "A price cannot be taken away. Type the new one.",
+      "tryAgain": "Try again",
+      "tryAgainFor": "Try the price of {name} again",
+      "lost": "The price of {name} was not saved. {why}",
+      "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",
+      "empty": {
+        "not_priced": "Every item and kit has a price on this list.",
+        "changed": "No price differs from today's.",
+        "all": "There is nothing to price yet. Items and kits appear here once they are added."
+      },
+      "noMatch": "Nothing matches. Change what you search for or the filter.",
+      "find": "Find an item or a kit",
+      "findLabel": "Find on this list",
+      "kits": "Kits",
+      "inUse": {
+        "title": "This list is in use, so its prices are not typed down here",
+        "detail": "New quotes would use a slip at once. Open the item and use Set a price."
+      },
+      "later": {
+        "title": "This list is approved and starts on {from}",
+        "detail": "To change a price on it, open the item and use Set a price."
+      },
+      "passed": {
+        "title": "This draft can no longer be approved",
+        "detail": "Its start day, {from}, has passed. Start a new price list with a later day."
+      },
+      "approve": "Approve the list",
+      "unsavedFirst": "A price on this list is not saved yet. Mend it or press Escape in its box, then approve.",
+      "approveQuestion": {
+        "title": "Approve {list}?",
+        "detail": "From {from}, quotes use its prices. The list in use before it ends the day before.",
+        "missing": "{count, plural, one {# item or kit has no price on it, so it cannot be quoted from it.} other {# items and kits have no price on it, so they cannot be quoted from it.}}",
+        "all": "Every item and kit has a price on it.",
+        "confirm": "Approve the list",
+        "confirmMissing": "Approve with {count} not priced",
+        "keep": "Keep it a draft",
+        "done": "{list} is approved."
+      },
+      "withdraw": "Withdraw the list",
+      "withdrawQuestion": {
+        "title": "Withdraw {list}?",
+        "detail": "The list is set aside and never prices a quote. The list before it keeps its days.",
+        "confirm": "Withdraw the list",
+        "keep": "Keep the list",
+        "done": "{list} is withdrawn."
+      }
     }
   },
   "leads": {
@@ -6491,7 +6569,7 @@
       "specsMissing": "Not filled in yet",
       "curveHeading": "Pump curve",
       "curveIntro": "Water the pump delivers at each head, from the maker's chart. Sizing reads this curve.",
-      "curveEmpty": "No curve yet. Add the points from the maker's chart.",
+      "curveEmpty": "No curve yet.",
       "curveCaption": "Pump curve points",
       "curveChart": "Head falls from {highest} m to {lowest} m as flow rises from {least} to {most} litres an hour.",
       "flow": "Flow in litres an hour",

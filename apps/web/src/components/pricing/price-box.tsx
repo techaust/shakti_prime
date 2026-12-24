@@ -1,0 +1,105 @@
+'use client';
+
+import type { PriceSheetRowDto } from '@shakti/contracts';
+import { Input } from '@shakti/ui';
+import { DoneIcon } from '@shakti/ui/icons';
+import { useTranslations } from 'next-intl';
+import { useId, type KeyboardEvent } from 'react';
+import { editablePrice } from '../../screens/typed-price';
+import type { TypedPrices } from './use-typed-prices';
+
+/** Puts the keyboard in the box under this one, of those in sight; at the last it stays. */
+function toNextBox(box: HTMLInputElement): boolean {
+  const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-price-box]')].filter(
+    (other) => other.offsetParent !== null,
+  );
+  const next = boxes[boxes.indexOf(box) + 1];
+  next?.focus();
+  return next !== undefined;
+}
+
+/**
+ * The box of one price on a draft. It saves when it is left, which Enter does by going to the box
+ * under it; Escape puts back what was there. What came of it stands beside or under the box.
+ */
+export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: TypedPrices }) {
+  const t = useTranslations('priceMaster.sheet');
+  const note = useId();
+  const box = prices.boxes[row.id];
+  const problem =
+    box?.state === 'wrong'
+      ? t('wrong')
+      : box?.state === 'emptied'
+        ? t('emptied')
+        : box?.state === 'failed'
+          ? box.why
+          : undefined;
+  const typed = box === undefined || box.state === 'emptied' ? undefined : box.typed;
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      // Leaving the box saves it; the last one is not left.
+      if (!toNextBox(event.currentTarget)) void prices.save(row);
+    } else if (event.key === 'Escape' && box !== undefined) {
+      event.preventDefault();
+      prices.putBack(row.id);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1 md:items-end">
+      <div className="flex items-center gap-2 md:flex-row-reverse">
+        <Input
+          data-price-box
+          aria-label={t('box', { name: row.name })}
+          aria-invalid={box?.state === 'wrong' || box?.state === 'failed' || undefined}
+          aria-describedby={problem === undefined ? undefined : note}
+          inputMode="decimal"
+          autoComplete="off"
+          enterKeyHint="next"
+          className="w-32 text-right tabular-nums"
+          value={typed ?? editablePrice(row.price)}
+          onFocus={(event) => {
+            event.currentTarget.select();
+          }}
+          onChange={(event) => {
+            prices.type(row, event.currentTarget.value);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={() => {
+            void prices.save(row);
+          }}
+        />
+        {/* Read out once for a run of boxes, by the list; here it is for the eye. */}
+        <span aria-hidden className="text-body-dense w-20 whitespace-nowrap md:text-right">
+          {box?.state === 'saved' ? (
+            <span className="text-success inline-flex items-center gap-1">
+              <DoneIcon className="size-4" />
+              {t('saved')}
+            </span>
+          ) : box?.state === 'saving' ? (
+            <span className="text-text-muted">{t('saving')}</span>
+          ) : null}
+        </span>
+      </div>
+      {problem === undefined ? null : (
+        <p id={note} role="alert" className="text-danger text-body-dense max-w-64 md:text-right">
+          {problem}{' '}
+          {box?.state === 'failed' ? (
+            <button
+              type="button"
+              aria-label={t('tryAgainFor', { name: row.name })}
+              className="max-md:min-h-control-phone font-semibold underline underline-offset-4"
+              onClick={() => {
+                void prices.save(row);
+              }}
+            >
+              {t('tryAgain')}
+            </button>
+          ) : null}
+        </p>
+      )}
+    </div>
+  );
+}

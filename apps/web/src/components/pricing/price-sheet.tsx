@@ -1,0 +1,183 @@
+'use client';
+
+import type { PriceSheetDto, PriceSheetRowDto, ReadPriceSheetInput } from '@shakti/contracts';
+import { EmptyState } from '@shakti/ui';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { useTranslations } from 'next-intl';
+import { createContext, use, type ReactNode } from 'react';
+import { readPriceSheet } from '../../actions/pricing';
+import { formatRupees } from '../../screens/format';
+import { PRICES, recordHref, sheetHref } from '../../screens/prices';
+import { PRICE_SHEET_VIEWS } from '../../screens/contract-values';
+import type { AddressParams } from '../../screens/sales-lists';
+import { RecordLink } from '../catalogue/record-link';
+import { useCatalogueText } from '../catalogue/use-spec-text';
+import { PagedRows } from '../sales-lists/paged-rows';
+import { ViewTabs } from '../sales-lists/view-tabs';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { PriceBox } from './price-box';
+import { PriceCell } from './price-cells';
+import { useTypedPrices, type TypedPrices } from './use-typed-prices';
+
+const Typed = createContext<TypedPrices | undefined>(undefined);
+
+/** The prices being typed on this page, for its header, its views and its rows alike. */
+export function useTyped(): TypedPrices {
+  const typed = use(Typed);
+  if (typed === undefined) throw new Error('outside a price list that is typed down');
+  return typed;
+}
+
+/** Holds what is typed on a list while its views and its search change around it. */
+export function TypedPricesHolder({
+  priceListId,
+  counts,
+  asked,
+  children,
+}: {
+  priceListId: string;
+  counts: PriceSheetDto['counts'];
+  asked: Pick<ReadPriceSheetInput, 'q' | 'category'>;
+  children: ReactNode;
+}) {
+  const typed = useTypedPrices({ priceListId, counts, asked });
+  const guard = useLeaveGuard(typed.unsaved.length > 0);
+  return (
+    <Typed value={typed}>
+      {children}
+      <p role="status" className="sr-only">
+        {typed.said}
+      </p>
+      {guard.question}
+    </Typed>
+  );
+}
+
+/** The views of the list, with how many each holds as the prices are saved. */
+export function SheetTabs({
+  priceListId,
+  open,
+  params,
+}: {
+  priceListId: string;
+  open: (typeof PRICE_SHEET_VIEWS)[number];
+  params: AddressParams;
+}) {
+  const t = useTranslations('priceMaster.sheet.views');
+  const { counts } = useTyped();
+  return (
+    <ViewTabs
+      label={t('label')}
+      open={open}
+      views={PRICE_SHEET_VIEWS.map((view) => ({
+        id: view,
+        name: t(view),
+        href: sheetHref(priceListId, view, params),
+        count: counts?.[view],
+      }))}
+    />
+  );
+}
+
+/** How a price differs from today's: the amount is the server's, never worked out here. */
+function Change({ row }: { row: PriceSheetRowDto }) {
+  const t = useTranslations('priceMaster.sheet');
+  if (row.price === null) return null;
+  if (row.today === null) return t('first');
+  if (row.change === null) return null;
+  if (/^-?0\.00$/.test(row.change)) return <span className="text-text-muted">{t('same')}</span>;
+  const less = row.change.startsWith('-');
+  return t(less ? 'less' : 'more', { amount: formatRupees(row.change.replace(/^-/, '')) });
+}
+
+/**
+ * The rows of one view of a price list: what each item or kit sells for today, its price on this
+ * list and the difference. On a draft the price is a box. A row stays where it is after its price
+ * is saved, until the view is opened again, so nothing moves away under the hand; one that is not
+ * saved stays in sight in every view.
+ */
+export function PriceSheet({
+  first,
+  input,
+  typing,
+  listName,
+}: {
+  first: PriceSheetDto;
+  input: ReadPriceSheetInput;
+  /** The prices are typed here: a draft, by who may change it. */
+  typing: boolean;
+  listName: string;
+}) {
+  const t = useTranslations('priceMaster.sheet');
+  const text = useCatalogueText();
+  const prices = useTyped();
+  const columns: PlainTableColumn<PriceSheetRowDto>[] = [
+    {
+      id: 'name',
+      header: t('columns.name'),
+      primary: true,
+      cell: (row) => (
+        <RecordLink
+          href={recordHref(PRICES, row.kind === 'item' ? 'items' : 'kits', row.id)}
+          name={row.name}
+          under={`${row.sku} · ${row.kind === 'kit' ? t('kit') : text.unit(row.unit)}`}
+        />
+      ),
+    },
+    {
+      id: 'today',
+      header: t('columns.today'),
+      align: 'end',
+      numeric: true,
+      cell: (row) =>
+        row.today === null ? (
+          <span className="text-text-muted font-normal">{t('none')}</span>
+        ) : (
+          formatRupees(row.today)
+        ),
+    },
+    {
+      id: 'price',
+      header: t(typing ? 'columns.typed' : 'columns.price'),
+      align: 'end',
+      numeric: true,
+      cell: (row) =>
+        typing ? <PriceBox row={row} prices={prices} /> : <PriceCell price={row.price} />,
+    },
+    {
+      id: 'change',
+      header: t('columns.change'),
+      align: 'end',
+      numeric: true,
+      cell: (row) => <Change row={row} />,
+    },
+  ];
+  return (
+    <PagedRows<PriceSheetRowDto>
+      first={first}
+      more={(cursor) => readPriceSheet({ ...input, cursor })}
+    >
+      {(read) => {
+        const inView = new Set(read.map((row) => row.id));
+        const kept = prices.unsaved.flatMap((id) => {
+          const row = prices.rows[id];
+          return row === undefined || inView.has(id) ? [] : [row];
+        });
+        const rows = [...kept, ...read.map((row) => prices.rows[row.id] ?? row)];
+        const narrowed = input.q !== undefined || input.category !== undefined;
+        return rows.length === 0 ? (
+          <EmptyState
+            message={narrowed ? t('noMatch') : t(`empty.${input.view ?? 'not_priced'}`)}
+          />
+        ) : (
+          <PlainTable
+            caption={t('caption', { list: listName })}
+            columns={columns}
+            rows={rows}
+            rowKey={(row) => row.id}
+          />
+        );
+      }}
+    </PagedRows>
+  );
+}

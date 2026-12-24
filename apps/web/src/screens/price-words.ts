@@ -10,6 +10,17 @@ export type PriceWords = ReturnType<typeof useTranslations<'priceMaster'>>;
 export const tierNameOf = (t: PriceWords, tier: { tierCode: string; tierName: string }): string =>
   oneOf(PRICE_TIER_CODES, tier.tierCode) ? t(`tiers.${tier.tierCode}`) : tier.tierName;
 
+/** The tiers as staff name them, Retail first; one added later comes after, by its name. */
+export function tiersInOrder<T extends { tierCode: string; tierName: string }>(
+  tiers: readonly T[],
+): T[] {
+  const place = ({ tierCode }: T) =>
+    oneOf(PRICE_TIER_CODES, tierCode)
+      ? PRICE_TIER_CODES.indexOf(tierCode)
+      : PRICE_TIER_CODES.length;
+  return tiers.toSorted((a, b) => place(a) - place(b) || a.tierName.localeCompare(b.tierName));
+}
+
 /** A price list by its tier and whose it is: "Retail, Shakti Supreme". */
 export const listNameOf = (
   t: PriceWords,

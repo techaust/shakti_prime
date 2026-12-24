@@ -3,7 +3,7 @@ import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDate } from '../../screens/format';
-import { ownerOf, tierNameOf } from '../../screens/price-words';
+import { ownerOf, tierNameOf, tiersInOrder } from '../../screens/price-words';
 import { priceListHref } from '../../screens/prices';
 import { PriceCell } from './price-cells';
 
@@ -28,7 +28,7 @@ export async function PriceOnLists({
   return (
     <PlainTable
       caption={t('onLists.caption')}
-      rows={prices.today}
+      rows={tiersInOrder(prices.today)}
       rowKey={(tier) => tier.tierId}
       columns={[
         {
