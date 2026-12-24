@@ -371,13 +371,13 @@ The second review, by data and rights, runs beside this (seat 15): its findings 
 
 ### Fixes, 24-12-2026, seat 11 (lane 924)
 
-All fourteen findings of the first review, the two from outside, and D1, D2, D4, D5 and D6 of the second are mended. D3, the index's number, is the prep's; D7 is `fix/fu-read-then-done`'s. Every new test was seen to fail first: the tests of the screens on the reviewed code (54 of 106 failed there), the domain's with the fault planted. No finding was wrong. No limit rises, `js-budget.json` and `ci.yml` are as they were, and no agent's prompt, tools or eval set changed.
+All fourteen findings of the first review, the two from outside, and D1, D2, D4, D5 and D6 of the second are mended. D3, the index's number, is the prep's; D7 is `fix/fu-read-then-done`'s. Each new unit and database test was seen to fail: those of the screens on the reviewed code (54 of 106 failed there), and those of the domain, and of the rules that came during the round, with the fault planted. The new journeys were seen only green; what they show had been met on the reviewed code by the reviewer, and finding 1 by me (below). No finding was wrong. No limit rises, `js-budget.json` and `ci.yml` are as they were, and no agent's prompt, tools or eval set changed.
 
 **The first review**
 
 | # | What a person meets now | Where | Test |
 |---|---|---|---|
-| 1 | A key that is held does nothing after its first press: outcomes, `N`, `D`, and `A` and `R` of the Co-pilot, which would have approved one proposal after another. Where nobody was called from the page since the lead opened, an outcome asks "You have not called … from here. Save this result anyway?", with Not now under the keyboard. Call, `D` and a number shown ask nothing. A press within half a second of the question leaves it standing | `screens/page-key.ts`, `use-call-logging.ts` (`pick`), `outcomes.tsx` (`NotCalled`) | 10 cases in `workspaces.test.tsx`, `page-key.test.ts`, a journey in `calling.spec.ts` |
+| 1 | A key that is held does nothing after its first press: outcomes, `N`, `D`, and `A` and `R` of the Co-pilot, which would have approved one proposal after another. Where nobody was called from the page since the lead opened, an outcome asks "You have not called … from here. Save this result anyway?", with Not now under the keyboard. Call, `D` and a number shown ask nothing. A press within half a second of the question leaves it standing | `screens/page-key.ts`, `use-call-logging.ts` (`pick`), `outcomes.tsx` (`NotCalled`) | cases in `workspaces.test.tsx`, `page-key.test.ts`, a journey in `calling.spec.ts` |
 | 2 | A customer who rings leaves the page alone while a call, a question, a waiting outcome or typed words stand; the window names them and opens them by one press | `calls/auto-open.ts`, `calls/in-hand.ts` | `auto-open.test.ts`, a journey in `screen-pop.spec.ts` |
 | 3 | What the customer writes next is shown within 15 seconds in Answered today, on a lead's Messages and on the customer's page. The earlier messages a person opened stay | `whatsapp-thread.tsx`, `shown-chat.ts` | `chat-again.test.tsx`, `shown-chat.test.ts`, two journeys in `messages.spec.ts` |
 | 4 | A person's own reply sets aside a draft that came while they wrote, or while the reply was on its way. Nothing typed, spaces too, is replaced by a draft | `reply-box.tsx` | four cases |
@@ -423,7 +423,7 @@ All fourteen findings of the first review, the two from outside, and D1, D2, D4,
 5. The lists of Calling and Converting were read every minute as if by the person, which kept a session alive for ever on a page left open. They and the open lead are now read quietly (WEB-8).
 6. The rows of both lists, and the times in the teams' tables, come beside the page's own code: Calling was over its limit with the rest.
 
-**Scores,** each screen opened at 1280 px light and dark, 400 light and dark, 320, with letters twice their size, and Calling and a lead's page with no signal; axe found nothing on any of the 66 pictures
+**Scores.** Each screen was opened at 1280 px light and dark, 400 light and dark and 320: 91 pictures, on none of which axe found anything. All but New lead, Walk-in customer and the leads list were opened with letters twice their size too. Calling and a lead's page were opened with no signal; Messages with no signal is only in its journey, and an open chat was not photographed again
 
 | Screen | Score | What keeps it from 10 |
 |---|---|---|
@@ -436,9 +436,10 @@ All fourteen findings of the first review, the two from outside, and D1, D2, D4,
 | No signal | 9 | a chat not read before stays a placeholder |
 | New lead, Walk-in customer | 9 | what is typed before the scripts is lost by an early Save |
 
-**Two faults the journeys found, both of the slice and older than this round**
-- On Calling, whether Call is offered is asked as the page opens. Where that answer was lost, the page went on saying "There is no signal" for up to 20 seconds after the signal was back (`no-signal.spec.ts`, met once in three projects). It is now asked again at once, with the rest of the page.
-- `targets.spec.ts` looked for the callers' table on a team lead's Home by its old name, "Team queues"; the screens of 23-12-2026 (`b33d6c2c4`) named it "Your team's calls", and that journey was not among those run then. It looks for the new name now. vs-insight's own copy of the file still has the old one.
+**Three faults the last checks found**
+- Of the slice, older than this round: on Calling, whether Call is offered is asked as the page opens. Where that answer was lost, the page went on saying "There is no signal" for up to 20 seconds after the signal was back (`no-signal.spec.ts`, met once in three projects). It is now asked again at once, with the rest of the page.
+- Of the slice, older than this round: `targets.spec.ts` looked for the callers' table on a team lead's Home by its old name, "Team queues"; the screens of 23-12-2026 (`b33d6c2c4`) named it "Your team's calls", and that journey was not among those run then. It looks for the new name now. vs-insight's own copy of the file still has the old one.
+- One of this round's: Home has the callers' table too, and for the times in it would have been sent all the words of a call. A unit test caught it (`b737c6f91`).
 
 **For others**
 - **The shell:** with letters twice their size, the count on the bell runs 3 to 9 px off a phone's side, on every page; it is all that is left of finding 10's sideways move.
@@ -449,27 +450,31 @@ All fourteen findings of the first review, the two from outside, and D1, D2, D4,
 
 **Checks**
 
-The code of the screens was last changed by `89af05fca`, that of the domain and the database by `c1229cf08`; the commits after them change tests and documents.
+The code of the screens was last changed by `b737c6f91`, that of the domain and the database by `c1229cf08`; the commits after them change tests and documents.
 
 | Check | On | Result |
 |---|---|---|
-| `pnpm lint`, whole | `89af05fca` | clean; on `728c4bb80` it had refused a ref handed to the header, which that commit mends |
-| `pnpm typecheck`, whole | `feb6d8faa` | 12 of 12; web once more in the build below |
-| `pnpm build`; `js-budget` | `89af05fca` | BUILD_RESULT |
-| Unit tests | `ebeb06b0b` | UNIT_RESULT |
+| `pnpm build`; `js-budget` | `b737c6f91` | passes; all 140 pages within: Calling 198.2 of 199 kB, so 0.8 is left (198.6 before the round), Converting 200.7 of 202, a lead's page 197.3 of 205, Messages 189.7 of 195, leads 190.1 of 194 |
+| `pnpm lint`, whole; then the folders changed after it | `89af05fca`; `b737c6f91` | clean |
+| `pnpm typecheck`, whole; then web in the build | `feb6d8faa`; `b737c6f91` | 12 of 12; clean |
+| `format:check`; `copy-lint` | `b737c6f91`; `334f3b903` | clean; no words changed after |
+| Web unit tests, whole | `b737c6f91` | 3,280 passed, 1 skipped; one case made stricter after (`2b97e45fe`), its file 10 passed |
+| The other packages | `ebeb06b0b` | contracts 382, copy-lint 20, tokens 218, voice 51, voice-agent 71, db 242, domain 4,463, ui 253, tally-connector 148 and 1 skipped. The field app's were not run: nothing of it changed |
 | `pnpm test:security`, on 54339, empty before | `e7214516c` | db 3,906 passed; domain 3,531 passed and 1 failed, `several-company-reads.test.ts`: its list names each read by the function round it, and three have a new one since the quiet reads. The suite stops there |
-| The rest of it, on 54339 | `3b907a274` | that file 10 passed; web, whole, 882 passed and 3 skipped |
-| The first journeys on 54332, empty before: 28 spec files in three projects | build of `7fb823b96` | 681 passed, 28 skipped, 4 failed: `no-signal` and `targets` above, 6 of `targets` not run after it |
-| Eight of them again, on the same rows | build of `361cb9c2d` | 168 passed, 1 skipped, 4 failed (below) |
+| The rest of it, on 54339 | `3b907a274` | that file 10 passed; web, whole, 882 passed and 3 skipped. The domain suite was not run whole again: only that list changed |
+| Journeys, 28 spec files in three projects, on 54332, empty before | build of `7fb823b96` | 681 passed, 28 skipped, 4 failed: `no-signal` once and `targets` three times (above), with 6 of `targets` not run after it |
+| Eight of the files again, on the same rows | build of `361cb9c2d` | 168 passed, 1 skipped, 4 failed (below) |
 | `converting`, after `e2e:seed` | the same build | 41 passed |
-| `calling.spec.ts:280` and `:365` on the phone, five times each | `6532adaf4` | 30 passed with the sign-ins |
-| `lead-page`, `converting`, `lead-forms`, `no-signal`, after `e2e:seed` | build of `89af05fca` | J6_RESULT |
-| `format:check` of each changed file, `copy-lint` | `ebeb06b0b` | clean |
-| `check-doc-links.py` | `ebeb06b0b` | one, not of this slice (`fu-label-files.md`) |
+| The two journeys of `calling` that press fast, on the phone, five times each | the same build, `6532adaf4` | 30 passed, the sign-ins among them |
+| `lead-page`, `converting`, `lead-forms`, `no-signal`, after `e2e:seed` | build of `89af05fca` | 74 passed |
+| `targets`, `calling`, `converting`, `team-lead-across`, after `e2e:seed` | build of `b737c6f91` | 124 passed, 1 skipped |
+| `db:generate`; `check-doc-links.py` | `2b97e45fe`; `ebeb06b0b` | no change; one link, not of this slice (`fu-label-files.md`) |
+
+No picture was compared, and Lighthouse was not run.
 
 **The four of the second journey run.** Neither cause is in a screen, and nothing was ever saved on a wrong lead.
 - `converting.spec.ts:62`, in the three projects: it works a lead whose call back is due, and the first run had made that call. The seed sets it again, which I had not run in between; after it, the file passed whole.
-- `calling.spec.ts:280` on the phone: the test saved the second lead's result and opened the list at once, while the next lead was still opening. That folds the list on a phone, so the test looked for its search box until its time was up. The test waits for the next lead now (`6532adaf4`). At the point where it stopped it had held one result, on the lead it meant, and pressed nothing else. That a lead opening folds the list a person has just opened is how the list has worked since it was built; it costs one more press.
+- `calling.spec.ts:280` on the phone, "saves nothing on the lead being left": the test opened the list too early, and the app could not have saved on the wrong lead there. The test gives the second lead its result and, without waiting for the next lead, opens the list to find the third. A lead that opens folds the list on a phone, so the search box was gone, and the test waited for it until its three minutes were over. It pressed no outcome after that one. The rows say the same: of the three customers of that run (15:31 UTC), the second has the one call that was meant, and the first and the third have none; every other call of those minutes is one a journey meant. The only change is that the test waits for the next lead (`6532adaf4`), and it has passed each of the six times it ran on the phone since. A press of an outcome in that moment would have met the rule of finding 1: nothing while a lead is on its way, and the question on the next.
 
 **The weight of the leads list.** An earlier run of mine failed `leads.spec.ts:68` in the three projects. The cause was mine and is gone: I had given that check's caller 220 leads more to press through. On the clean database it passes, and no journey gives that caller a lead, so it does not depend on their order.
 
