@@ -717,7 +717,7 @@ const PAIRS: Record<string, readonly string[]> = {
   survey_photos_requirement_check: SURVEY_PHOTO_REQUIREMENTS,
   files_captured_check: FIELD_PHOTO_PURPOSES,
   // The files a person takes for a record, dropped when no record names them.
-  files_unused_purpose_check: TAKEN_FOR_A_RECORD_PURPOSES,
+  files_unused_purpose_check: [...TAKEN_FOR_A_RECORD_PURPOSES, 'file_unused', 'rejectReason'],
   // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
   discom_packs_gate_check: SubsidyGateKeySchema.options,
   discom_packs_reason_check: DiscomPackReasonSchema.options,

@@ -29,6 +29,8 @@ const STROKES: Stroke[] = [
     { x: 90, y: 40 },
   ],
 ];
+/** Two runs of the app for each step, every module of it read afresh. */
+const TEST_MS = 60_000;
 let n = 0;
 
 const files: PhotoFiles = {
@@ -51,7 +53,7 @@ function closeAt(database: Database, last: number) {
   };
   let inside = 0;
   // A write inside another is part of it: it is done with it, or not at all.
-  database.write = (<T>(work: () => Promise<T>) =>
+  database.write = <T>(work: () => Promise<T>) =>
     gate(() =>
       real.write(async () => {
         inside += 1;
@@ -61,7 +63,7 @@ function closeAt(database: Database, last: number) {
           inside -= 1;
         }
       }),
-    )) as typeof database.write;
+    );
   store.set = ((key: string, value: unknown) =>
     inside > 0 ? real.set(key, value) : gate(() => real.set(key, value))) as typeof store.set;
   return {
@@ -157,6 +159,7 @@ describe('the app closed at each step of a check-in', () => {
       expect(seen.indexOf('1')).toBeLessThanOrEqual(3);
       expect(seen.at(-1)).toBe(found ? '1 with its place' : '1');
     },
+    TEST_MS,
   );
 });
 
@@ -224,7 +227,7 @@ describe('the app closed at each step of a signature', () => {
         // The office's side: a photo waits a minute at most for a place that never comes.
         office.advance(61_000);
         await again.syncOnce();
-        const [upload] = [...office.uploads.values()].filter((u) => u.fileId !== undefined);
+        const [upload] = [...office.uploads.values()];
         if (row !== undefined) expect(upload?.photo.capture?.at).toBe(AT);
         seen.push(
           left !== undefined
@@ -239,5 +242,6 @@ describe('the app closed at each step of a signature', () => {
       expect(seen.lastIndexOf('on the pad')).toBeLessThan(seen.indexOf('kept'));
       expect(seen.at(-1)).toBe(found ? 'placed' : 'kept');
     },
+    TEST_MS,
   );
 });

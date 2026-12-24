@@ -67,11 +67,13 @@ async function seed(): Promise<void> {
           select (jsonb_populate_record(q, jsonb_build_object('id', app.uuid_v7(),
                    'photo_file_ids', to_jsonb(p.ids), 'state', 'rejected', 'reject_reason', 'volume',
                    'decided_at', now(), 'decided_by', q.submitted_by))).*
-            from (select * from qc_inspections where entity_id = ${Number(company)} order by id limit 1) q,
+            from qc_inspections q,
                  (select array_agg(id) as ids
                     from (select id, row_number() over (order by id) as n from files
                            where bucket = ${BUCKET} and entity_id = ${Number(company)}) f
-                   where n % 10 <> 0 group by n / 5) p`;
+                   where n % 10 <> 0 group by n / 5) p
+           where q.id = (select min(id::text)::uuid from qc_inspections
+                          where entity_id = ${Number(company)} and reject_reason is distinct from 'volume')`;
       }
       await tx`
         insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
