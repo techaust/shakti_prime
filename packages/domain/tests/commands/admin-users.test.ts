@@ -294,6 +294,83 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
     ]);
   });
 
+  it('role.set refuses a save chosen from roles that somebody else changed meanwhile', async () => {
+    const first = await createTestPrincipal('executive');
+    const second = await createTestPrincipal('executive');
+    const team = await createTestTeam(1);
+    const user = await createTestUser([
+      { entityId: 1, roleKey: 'tele_caller_cc' },
+      { entityId: 2, roleKey: 'accounts' },
+    ]);
+    const session = await addSession(user.id);
+    // Both Executives open the form on the same roles.
+    const read = [
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: null },
+      { entityId: 2, roleKey: 'accounts', teamId: null },
+    ];
+    const save = (
+      by: typeof first,
+      entityRoles: { entityId: number; roleKey: string; teamId?: string }[],
+      rolesRead: { entityId: number; roleKey: string; teamId: string | null }[],
+    ) =>
+      asPrincipal(by, (context) =>
+        runCommand(
+          setUserRoles,
+          { context, audit, outbox },
+          { userId: user.id, entityRoles, rolesRead },
+        ),
+      );
+    // The order the roles were read in does not matter.
+    const changed = await save(
+      first,
+      [
+        { entityId: 1, roleKey: 'tele_caller_cc', teamId: team },
+        { entityId: 2, roleKey: 'store_manager' },
+      ],
+      [...read].reverse(),
+    );
+    expect(await revokedIds(user.id)).toEqual([session]);
+    const later = await addSession(user.id);
+
+    // The second's save would put the first's changes back without a word.
+    const mine = [
+      { entityId: 1, roleKey: 'sales_team_lead' },
+      { entityId: 2, roleKey: 'accounts' },
+    ];
+    await expect(save(second, mine, read)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'user_roles_changed_meanwhile' },
+    });
+    // Another team alone is a change too, and so is a company more or less.
+    const [inOne, inTwo] = changed.entityRoles;
+    if (inOne === undefined || inTwo === undefined) throw new Error('both roles were saved');
+    for (const other of [[{ ...inOne, teamId: null }, inTwo], [inOne], []]) {
+      await expect(save(second, mine, other)).rejects.toMatchObject({
+        details: { reason: 'user_roles_changed_meanwhile' },
+      });
+    }
+    // Nothing was written, and nobody was signed out.
+    expect(await revokedIds(user.id)).toEqual([session]);
+    const kept = await asMigrator(
+      (m) => m<{ entity_id: number; key: string; team_id: string | null }[]>`
+        select uer.entity_id, r.key, uer.team_id
+          from user_entity_roles uer join roles r on r.id = uer.role_id
+         where uer.user_id = ${user.id} order by uer.entity_id`,
+    );
+    expect(kept).toEqual([
+      { entity_id: 1, key: 'tele_caller_cc', team_id: team },
+      { entity_id: 2, key: 'store_manager', team_id: null },
+    ]);
+
+    // Chosen again from what is there now, it is saved.
+    const saved = await save(second, mine, changed.entityRoles);
+    expect(saved.entityRoles).toEqual([
+      { entityId: 1, roleKey: 'sales_team_lead', teamId: team },
+      { entityId: 2, roleKey: 'accounts', teamId: null },
+    ]);
+    expect(await revokedIds(user.id)).toEqual([session, later].sort());
+  });
+
   it('replaces the roles, revokes every live session and the next resolution sees the new grants', async () => {
     const exec = await createTestPrincipal('executive');
     const user = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);

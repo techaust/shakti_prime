@@ -1,0 +1,101 @@
+import { DomainError, type Principal } from '@shakti/contracts';
+import { readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// A file a person downloads by its address, opened after the sign-in ended (docs/07-security.md
+// §2): the browser shows whatever the address answers, so an answer without a page is an empty tab.
+// It leads to the sign-in page, which brings the person back.
+
+const session = vi.hoisted((): { caller: () => Promise<Principal | undefined> } => ({
+  caller: () => Promise.resolve(undefined),
+}));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+  cookies: () => Promise.resolve({ get: () => undefined }),
+}));
+vi.mock('../../auth/current-principal', () => ({
+  currentPrincipal: () => session.caller(),
+}));
+
+const ID = '0190a0b0-0000-7000-8000-000000000001';
+
+/**
+ * Every address of the staff pages that answers a file, with where the person comes back to: the
+ * screen the file is on, where the way back cannot carry which file it was, else the file.
+ */
+const DOWNLOADS = [
+  {
+    file: 'hr/salary-sheets/[month]/file/route.ts',
+    load: () => import('./hr/salary-sheets/[month]/file/route'),
+    params: { month: '2026-10' },
+    address: `/hr/salary-sheets/2026-10/file?company=1&sheet=${ID}`,
+    back: '/hr/salary-sheets/2026-10',
+  },
+  {
+    file: 'procurement/orders/[id]/pdf/route.ts',
+    load: () => import('./procurement/orders/[id]/pdf/route'),
+    params: { id: ID },
+    address: `/procurement/orders/${ID}/pdf?download=1`,
+    back: `/procurement/orders/${ID}/pdf`,
+  },
+] as const;
+
+/** Where the answer leads: by its own header, or as Next.js reads the redirect a route throws. */
+async function leadsTo(answer: Promise<Response>): Promise<string | null> {
+  try {
+    const response = await answer;
+    return response.headers.get('location') ?? `answered ${String(response.status)}`;
+  } catch (thrown) {
+    const digest = (thrown as { digest?: unknown }).digest;
+    if (typeof digest !== 'string' || !digest.startsWith('NEXT_REDIRECT;')) throw thrown;
+    return digest.split(';').slice(2, -2).join(';');
+  }
+}
+
+const open = async (download: (typeof DOWNLOADS)[number]) => {
+  const { GET } = (await download.load()) as {
+    GET: (request: Request, context: { params: Promise<object> }) => Promise<Response>;
+  };
+  return leadsTo(
+    GET(new Request(`http://localhost:3000${download.address}`), {
+      params: Promise.resolve(download.params),
+    }),
+  );
+};
+
+beforeEach(() => {
+  session.caller = () => Promise.resolve(undefined);
+});
+
+describe('a download opened after the sign-in ended', () => {
+  it('is one of the routes of the staff pages listed here', () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const routes = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return routes(path);
+        return name === 'route.ts' ? [relative(here, path)] : [];
+      });
+    expect(routes(here).sort()).toEqual(DOWNLOADS.map((d) => d.file).sort());
+  });
+
+  it.each(DOWNLOADS)('leads from $file to the sign-in page and back', async (d) => {
+    expect(await open(d)).toBe(
+      `/sign-in?reason=session_ended&returnTo=${encodeURIComponent(d.back)}`,
+    );
+  });
+
+  it.each(DOWNLOADS)('leads from $file to the code screen before the app is set up', async (d) => {
+    session.caller = () =>
+      Promise.reject(new DomainError('unauthorized', 'enrol first', { reason: 'totp_required' }));
+    expect(await open(d)).toBe('/two-factor');
+  });
+
+  it.each(DOWNLOADS)('says from $file when the sign-in could not be looked up', async (d) => {
+    const down = new Error('the database is away');
+    session.caller = () => Promise.reject(down);
+    await expect(open(d)).rejects.toBe(down);
+  });
+});

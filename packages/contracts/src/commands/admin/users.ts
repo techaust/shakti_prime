@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
+import { EntityRoleDto } from '../../dto/user';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { StaffRoleKeySchema } from '../../roles';
 
@@ -45,9 +46,18 @@ export const SetUserRolesInput = z
   .object({
     userId: IdSchema,
     entityRoles: EntityRolesInput,
+    /**
+     * The person's roles and teams as the form read them (`UserDto.entityRoles`). The save is
+     * refused with `user_roles_changed_meanwhile` when they are others by now. Left out only where
+     * nothing was read to choose from (the demonstration data's loader).
+     */
+    rolesRead: z.array(EntityRoleDto).max(20).optional(),
   })
   .strict();
 export type SetUserRolesInput = z.infer<typeof SetUserRolesInput>;
+
+/** `SetUserRolesInput` as the roles form sends it: always with what it read. */
+export const SetUserRolesFormInput = SetUserRolesInput.required({ rolesRead: true });
 
 /** `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. */
 export const SuspendUserInput = z
