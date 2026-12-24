@@ -8,7 +8,6 @@ import {
   ListInboxInput,
   AgentWeeksInput,
   SaveAgentSettingsInput,
-  SetAgentConfigInput,
   SetKillSwitchInput,
   QuoteSuggestionInput,
   ShadowReportInput,

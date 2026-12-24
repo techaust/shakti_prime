@@ -399,13 +399,17 @@ async function Weeks({ weeks }: { weeks: AgentWeeksDto }) {
   const drawn = [approvals, practice].filter((l) => l.points.some((p) => p !== null));
   const goal = line(t('needed'), () => weeks.minUneditedShare);
   const [one = approvals, two] = drawn;
+  const lines =
+    drawn.length === 0
+      ? { lines: [one] as const }
+      : { lines: two === undefined ? ([one, goal] as const) : ([one, two, goal] as const) };
   return (
     <Section title={t('title')}>
       <LineChart
+        {...lines}
         caption={t('caption')}
         summary={t('summary', { share: percent(weeks.minUneditedShare) })}
         steps={weeks.weeks.map((w) => formatDate(w.week).slice(0, 5))}
-        lines={drawn.length === 0 ? [one] : two === undefined ? [one, goal] : [one, two, goal]}
         tickText={(value) => `${String(Math.round(value))}%`}
         stepLabel={t('step')}
         tableLabel={t('table')}

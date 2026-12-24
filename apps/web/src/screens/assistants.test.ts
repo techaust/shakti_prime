@@ -18,8 +18,8 @@ type Kind = AgentSettingDto['actionTypes'][number];
 const kind = (given: Partial<Kind> = {}): Kind => ({
   actionType: 'crm.lead.qualify',
   autonomy: null,
-  effective: { autonomy: 'suggest', source: 'default' },
-  inherited: { autonomy: 'suggest', source: 'default' },
+  effective: { autonomy: 'suggest', source: 'default', automaticHeld: false },
+  inherited: { autonomy: 'suggest', source: 'default', automaticHeld: false },
   shadowOnly: false,
   automaticAvailable: true,
   decided: 0,
@@ -36,8 +36,8 @@ const setting = (given: Partial<AgentSettingDto> = {}): AgentSettingDto =>
   ({
     agent: 'agent:triage',
     autonomy: null,
-    effective: { autonomy: 'suggest', source: 'default' },
-    inherited: { autonomy: 'suggest', source: 'default' },
+    effective: { autonomy: 'suggest', source: 'default', automaticHeld: false },
+    inherited: { autonomy: 'suggest', source: 'default', automaticHeld: false },
     dailySpendCapPaise: 100_00,
     groupCapPaise: null,
     stopped: false,
@@ -93,12 +93,12 @@ describe('what a row says an assistant may do', () => {
   });
 
   it('takes the furthest any kind may go, and counts those that stay below it', () => {
-    const levels = (['shadow', 'propose', 'suggest'] as const).map((autonomy) =>
-      kind({ effective: { autonomy, source: 'company' } }),
+    const levels = (['shadow', 'needs_approval', 'suggest'] as const).map((autonomy) =>
+      kind({ effective: { autonomy, source: 'agent_company', automaticHeld: false } }),
     );
     expect(standingOf(setting({ actionTypes: levels }))).toEqual({
       state: 'works',
-      level: 'propose',
+      level: 'needs_approval',
       below: 2,
     });
     // One that runs nothing only practises, whatever is set for it.
@@ -106,7 +106,7 @@ describe('what a row says an assistant may do', () => {
       standingOf(
         setting({
           actionTypes: [
-            kind({ shadowOnly: true, effective: { autonomy: 'propose', source: 'company' } }),
+            kind({ shadowOnly: true, effective: { autonomy: 'needs_approval', source: 'agent_company', automaticHeld: false } }),
           ],
         }),
       ),

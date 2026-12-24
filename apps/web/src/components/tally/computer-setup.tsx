@@ -240,7 +240,7 @@ function Answer({ connectorId, onHeard }: { connectorId: string; onHeard: () => 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let gone = false;
     const look = async () => {
-      const read = await settle(tallyComputers());
+      const read = await settle(() => tallyComputers());
       if (gone) return;
       const at = read.ok
         ? read.data.computers.find((c) => c.connector.id === connectorId)?.connector.lastHeartbeatAt
