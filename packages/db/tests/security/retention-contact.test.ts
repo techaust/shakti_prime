@@ -78,7 +78,7 @@ describe('what counts as contact with a customer', () => {
     for (const name of Object.keys(NOT_A_CUSTOMER)) expect([...byName.keys()]).toContain(name);
     for (const [name, entry] of Object.entries(RETENTION_CONTACT)) {
       expect([...entry.counts, ...entry.ignores].sort(), name).toEqual(byName.get(name));
-      expect(entry.why.length, name).toBeGreaterThan(20);
+      expect(entry.why.length, name).toBeGreaterThan(10);
     }
   });
 

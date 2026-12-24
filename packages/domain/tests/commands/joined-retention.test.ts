@@ -330,8 +330,8 @@ describe('a customer and the ones joined into it go together', () => {
   it('or not at all: a failure on the joined one takes everything back and is counted once', async () => {
     const [kept, joined] = [await customer(), await customer()];
     await join(kept.account, joined.account);
-    await age(kept.account, joined.account);
     const files = [await paper(kept.account, `Bill ${kept.name}.jpg`, true)];
+    await age(kept.account, joined.account);
     const before = [await everyRow(kept, joined), await fileRows(...files)];
     await asMigrator((m) =>
       m.unsafe(`
@@ -885,7 +885,7 @@ describe('a machine’s touch is no contact', () => {
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`update documents set updated_at = now() where account_id = ${next.joined.account}`;
-        await tx`update provider_calls set transcript_failed_at = now(), updated_at = now()
+        await tx`update provider_calls set updated_at = now()
                   where opportunity_id = ${next.joined.lead}`;
         await tx`update whatsapp_threads set needs_reply = false, updated_by = ${workers.id}
                   where id = ${next.chat.thread}`;
@@ -987,10 +987,10 @@ describe('what goes with them, as in an erasure', () => {
             values (${newId()}, 1, ${thread}, 'outbound', 'template', 'visit_update',
                     ${tx.json([c.personName, c.name])}, 'queued', ${exec.id})`;
           const runId = newId();
-          await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, model, tokens_in,
+          await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, request_id, model, tokens_in,
                                            tokens_out, cost_paise, outcome, duration_ms)
-            values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'claude-sonnet-5-5',
-                    1, 1, 1, 'completed', 1)`;
+            values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'messaging.reply.send', ${newId()}, 'claude-sonnet-5-5',
+                    1, 1, 1, 'proposed', 1)`;
           // One names the customer and the chat, one the chat alone, one the lead with its bill.
           const said = { entityId: 1, threadId: thread, body: `Dear ${c.personName}` };
           for (const input of [
@@ -1055,10 +1055,10 @@ describe('what goes with them, as in an erasure', () => {
         await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked,
                                                 status, sent_by)
           values (${newId()}, 1, ${thread}, 'outbound', 'text', 'Dear customer', 'queued', ${exec.id})`;
-        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, model, tokens_in,
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, request_id, model, tokens_in,
                                          tokens_out, cost_paise, outcome, duration_ms)
-          values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'claude-sonnet-5-5', 1, 1, 1,
-                  'completed', 1)`;
+          values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'messaging.reply.send', ${newId()}, 'claude-sonnet-5-5', 1, 1, 1,
+                  'proposed', 1)`;
         await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json,
                                             autonomy, state, created_by)
           values (${action}, 1, ${runId}, 'agent:concierge', 'messaging.reply.send',
@@ -1266,18 +1266,24 @@ describe('a join, an undo or a write that is running at the same time', () => {
                     sha256: 'b'.repeat(64),
                     accountId: kept.account,
                   })
-                : run(exec, fileDocument, {
-                    entityId: 1,
-                    accountId: kept.account,
-                    fileId: waiting,
-                    kind: 'other',
-                    requirementKey: null,
-                  }),
+                : asPrincipal(exec, (context) =>
+                    runCommand(
+                      fileDocument,
+                      { context, audit, outbox, hosted: false },
+                      {
+                        entityId: 1,
+                        accountId: kept.account,
+                        fileId: waiting,
+                        kind: 'site_photo',
+                        requirementKey: null,
+                      },
+                    ),
+                  ),
             );
             // It waits for this transaction: nothing answers while the customer is held.
             const first = await Promise.race([
               answer,
-              new Promise<string>((done) => setTimeout(() => done('waits'), 700)),
+              new Promise<string>((done) => setTimeout(done, 700, 'waits')),
             ]);
             expect(first).toBe('waits');
             if (end === 'rollback') throw undone;
@@ -1323,7 +1329,7 @@ describe('a join, an undo or a write that is running at the same time', () => {
       `insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                           status, account_id, created_by)
        values ('${newId()}', 1, 'customer_document', 'memory', '1/customer_document/${newId()}.jpg',
-               'Bill.jpg', 'image/jpeg', 10, '${'d'.repeat(64)}', 'uploaded', '${joined.account}', '${exec.id}')`,
+               'Bill.jpg', 'image/jpeg', 10, '${'d'.repeat(64)}', 'pending', '${joined.account}', '${exec.id}')`,
     );
     try {
       expect(await clean(kept.lead)).toEqual([]);

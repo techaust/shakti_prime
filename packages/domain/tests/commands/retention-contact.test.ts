@@ -1,7 +1,6 @@
 import {
   CONCIERGE_ACTION_TYPES,
   newId,
-  type CopilotNoteDto,
   type DocumentDto,
   type InboundCallRecordDto,
   type InboundWhatsAppRecorded,
@@ -35,6 +34,7 @@ import { beginUpload } from '../../src/commands/files/begin-upload';
 import { recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import { sendWhatsAppMessage } from '../../src/commands/messaging/send-message';
 import { handOffWhatsAppThread } from '../../src/commands/messaging/threads';
+import { answerPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   accounts,
@@ -69,6 +69,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const PROMO = '+911400000911';
 const MISSED = '+918047119911';
+const IVR = '+918047119912';
 const SHA = 'b'.repeat(64);
 
 let exec: Principal;
@@ -92,6 +93,7 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [1], { id: user.id });
   await channelOf('call_promo_140', PROMO);
   await channelOf('missed_call', MISSED);
+  await channelOf('ivr', IVR);
   await run(caller, setDialPhone, { entityId: 1, phone: `+91${testPhone()}` });
 });
 
@@ -129,13 +131,13 @@ async function filed(c: Customer): Promise<DocumentDto> {
         lastFour: { aadhaar: [], bankAccount: [] },
       })} where id = ${fileId}`,
   );
-  return run<DocumentDto>(exec, fileDocument, {
-    entityId: 1,
-    accountId: c.account,
-    fileId,
-    kind: 'other',
-    requirementKey: null,
-  });
+  return withRequestContext(exec, {}, (context) =>
+    runCommand(
+      fileDocument,
+      { context, audit, outbox, hosted: false },
+      { entityId: 1, accountId: c.account, fileId, kind: 'site_photo', requirementKey: null },
+    ),
+  );
 }
 
 /** A message from the customer, as the platform records it. */
@@ -229,11 +231,9 @@ const SOURCES: Record<string, Source> = {
     table: 'consents',
     make: (c) =>
       asMigrator(
-        (
-          m,
-        ) => m`insert into consents (id, contact_id, channel, purpose, state, source, text_version,
-                                       captured_by, given_at)
-          values (${newId()}, ${c.person}, 'call', 'service', 'given', 'verbal', 'v1', ${exec.id}, now())`,
+        (m) => m`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                       created_by, given_at)
+          values (${newId()}, ${c.person}, 'call', 'service', 'verbal', 'v1', ${exec.id}, now())`,
       ),
   },
   'a line on the timeline': {
@@ -293,18 +293,18 @@ const SOURCES: Record<string, Source> = {
       );
     },
   },
-  'a missed call that no lead was found for': {
+  'a missed call': {
+    table: 'provider_calls',
+    make: (c) => rang(c, 'missed_call'),
+  },
+  'a call with their number and no lead': {
     table: 'provider_calls',
     make: async (c) => {
-      const call = await run<InboundCallRecordDto>(workers, recordInboundCall, {
-        entityId: 1,
-        series: 'missed_call',
-        callSid: `contact${newId().replaceAll('-', '')}`,
-        from: c.phone,
-      });
+      const { providerCallId } = await rang(c, 'ivr');
+      // The company's line alone writes no number; a call that has one is found by it.
       await written(
-        (tx) =>
-          tx`update provider_calls set opportunity_id = null where id = ${call.providerCallId}`,
+        (tx) => tx`update provider_calls set contact_phone_id = p.id from contact_phones p
+                    where provider_calls.id = ${providerCallId} and p.contact_id = ${c.person}`,
       );
     },
   },
@@ -346,7 +346,7 @@ const SOURCES: Record<string, Source> = {
           { context, audit, outbox },
           { entityId: 1, opportunityId: c.lead, kind: 'brief', body: 'Asked about a pump.' },
         ),
-      ) as Promise<CopilotNoteDto>,
+      ),
   },
   'something said to the voice assistant': {
     table: 'voice_commands',
@@ -368,7 +368,7 @@ const SOURCES: Record<string, Source> = {
         ) => tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng,
                      accuracy_m, distance_m, within_geofence, needs_review, customer_site_id,
                      selfie_file_id, project_id, created_by)
-          values (${newId()}, 1, ${newId()}, 'site_arrive', now(), 28.0229, 73.3119, 10, 5, true, false,
+          values (${newId()}, 1, ${newId()}, 'site_in', now(), 28.0229, 73.3119, 10, 5, true, false,
                   ${c.site}, ${newId()}, ${newId()}, ${exec.id})`,
       ),
   },
@@ -521,6 +521,15 @@ const SOURCES: Record<string, Source> = {
 
 let dialled = 0;
 
+/** A call of the customer's to one of the company's lines, as the platform records it. */
+const rang = (c: Customer, series: 'missed_call' | 'ivr') =>
+  run<InboundCallRecordDto>(workers, recordInboundCall, {
+    entityId: 1,
+    series,
+    callSid: `contact${newId().replaceAll('-', '')}`,
+    from: c.phone,
+  });
+
 const routed = (subjectType: string, subjectId: string) =>
   asMigrator(
     (
@@ -545,11 +554,21 @@ const intake = (c: Customer, options: { createdAt: 'now' | 'long ago' }) =>
   });
 
 async function answered(subject: { kind: string; id: string }): Promise<void> {
-  const id = await inHand('grievance', subject);
-  await written(
-    (tx) => tx`update privacy_requests set state = 'answered', closed_at = now() where id = ${id}`,
-  );
+  const requestId = await inHand('grievance', subject);
+  await run(exec, answerPrivacyRequest, {
+    entityId: 1,
+    requestId,
+    answer: 'Told them by letter',
+  });
 }
+
+const leadsOf = async (accountIds: string[]): Promise<string[]> =>
+  (
+    await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id::text as id from opportunities where account_id = any (${accountIds}::uuid[]) order by id`,
+    )
+  ).map((l) => l.id);
 
 /** Which source of the list the clean-up finds for the customers and leads. */
 async function sourceOf(customers: string[], lead: string): Promise<string | null> {
@@ -582,17 +601,19 @@ describe('whatever they did, or somebody of ours about them, counts as contact',
     await join(kept.account, joined.account);
     for (const group of [[alone], [kept, joined]]) {
       const ids = group.map((c) => c.account);
-      const leads = group.map((c) => c.lead);
+      // With a lead the contact itself made, as a missed call may.
+      const leads = await leadsOf(ids);
       const lead = group.at(-1)?.lead ?? '';
       await ageBut(source.table, ...ids);
       expect(await sourceOf(ids, lead)).toBe(source.table);
-      expect(await windowOf(lead)).toBe('neither');
+      // The window reads the leads by their own last change, so a new one is not in it at all.
+      expect(await windowOf(lead)).toBe(source.table === 'opportunities' ? 'passed by' : 'neither');
       expect(await clean(...leads)).toEqual([]);
       expect((await accounts(...ids)).some((a) => a.anonymised)).toBe(false);
       // It alone kept them: once it is old too, they go.
       await age(...ids);
       expect(await sourceOf(ids, lead)).toBeNull();
-      expect(await clean(leads[0] ?? '')).toEqual([...leads].sort());
+      expect(await clean(lead)).toEqual(leads);
       expect((await accounts(...ids)).every((a) => a.anonymised)).toBe(true);
     }
   });
