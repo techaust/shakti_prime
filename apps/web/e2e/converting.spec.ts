@@ -198,6 +198,9 @@ test.describe('converting as a Lead Converter', () => {
     await expect(page.getByRole('heading', { name: '2 things to do', level: 2 })).toHaveCount(1);
     await expect(group(page, 'Call back')).toHaveCount(0);
 
+    // The quote runs out twelve hours after the seed, so the rest reads the real time.
+    await setClocks(context, 0);
+    await page.goto('/converting');
     // N opens the first thing to do, the quote about to run out, at its calls; each row opens its
     // lead at the part it is about.
     await press(page, 'n', async () => {

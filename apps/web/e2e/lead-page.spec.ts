@@ -66,28 +66,6 @@ test.describe('a lead’s page as the caller who has it', () => {
     await snap(page, 'lead-size', { mask: [page.locator('time')] });
     const address = page.url();
 
-    // Accounts reads the lead: no call, no quote, no question, and the way to its customer.
-    const accounts = await browser.newContext({
-      storageState: signedInAs('accounts').storageState,
-    });
-    try {
-      const reader = await accounts.newPage();
-      await reader.goto(address);
-      await expect(leadHeading(reader, LEAD.name)).toBeVisible();
-      await expect(reader.getByRole('button', { name: /^(Call|Make a quote)/ })).toHaveCount(0);
-      await (await hydrated(more(reader, LEAD.name))).click();
-      await expect(reader.getByRole('menuitem', { name: 'Open the customer' })).toBeVisible();
-      for (const entry of ['Give to someone else', 'Follow up later', 'Close as lost']) {
-        await expect(reader.getByRole('menuitem', { name: entry })).toHaveCount(0);
-      }
-      await reader.keyboard.press('Escape');
-      await (await hydrated(tab(reader, 'Calls'))).click();
-      await expect(reader.getByRole('region', { name: 'How did the call go?' })).toHaveCount(0);
-      await expectNoAxeViolations(reader);
-    } finally {
-      await accounts.close();
-    }
-
     // A caller of another company finds nothing there.
     const stranger = await browser.newContext({
       storageState: signedInAs('teleCaller').storageState,
@@ -104,7 +82,11 @@ test.describe('a lead’s page as the caller who has it', () => {
 });
 
 test.describe('a lead’s page as the converter who has it', () => {
-  test('makes a quote in place, and asks when to call back', async ({ page, context }) => {
+  test('makes a quote in place, asks when to call back, and is only read by Accounts', async ({
+    page,
+    context,
+    browser,
+  }) => {
     test.setTimeout(120_000);
     const { name } = CONVERTING_LEADS.held;
     await signInThroughScreens(page, emailFor(converterKey(projectName())));
@@ -115,6 +97,8 @@ test.describe('a lead’s page as the converter who has it', () => {
     await page.goto((await tab(page, 'Size').getAttribute('href')) ?? '/leads');
     await expect(leadHeading(page, name)).toBeVisible();
     await expect(page.getByText('The order is held for credit')).toBeVisible();
+
+    const address = page.url();
 
     await (await hydrated(page.getByRole('button', { name: /^Make a quote/ }))).click();
     const quote = page.getByRole('region', { name: 'Make a quote' });
@@ -134,5 +118,27 @@ test.describe('a lead’s page as the converter who has it', () => {
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
     await expect(more(page, name)).toBeFocused();
+
+    // Accounts reads the lead: no call, no quote, no question, and the way to its customer.
+    const accounts = await browser.newContext({
+      storageState: signedInAs('journeyAccounts').storageState,
+    });
+    try {
+      const reader = await accounts.newPage();
+      await reader.goto(address);
+      await expect(leadHeading(reader, name)).toBeVisible();
+      await expect(reader.getByRole('button', { name: /^(Call|Make a quote)/ })).toHaveCount(0);
+      await (await hydrated(more(reader, name))).click();
+      await expect(reader.getByRole('menuitem', { name: 'Open the customer' })).toBeVisible();
+      for (const entry of ['Give to someone else', 'Follow up later', 'Close as lost']) {
+        await expect(reader.getByRole('menuitem', { name: entry })).toHaveCount(0);
+      }
+      await reader.keyboard.press('Escape');
+      await (await hydrated(tab(reader, 'Calls'))).click();
+      await expect(reader.getByRole('region', { name: 'How did the call go?' })).toHaveCount(0);
+      await expectNoAxeViolations(reader);
+    } finally {
+      await accounts.close();
+    }
   });
 });
