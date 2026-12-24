@@ -5029,8 +5029,7 @@
       "hub": "Hub",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
-      "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
-      "challan": "Challan number"
+      "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
     },
     "company": {
       "gstin": "GSTIN",
@@ -15324,6 +15323,10 @@
         "name": "Team members",
         "about": "Who can sign in, and in which company"
       },
+      "teams": {
+        "name": "Teams",
+        "about": "Who leads which callers"
+      },
       "roles": {
         "name": "Roles",
         "about": "What each role can see and do"
@@ -15363,10 +15366,6 @@
       "assistants": {
         "name": "Assistants",
         "about": "What each assistant may do, and its cost"
-      },
-      "teams": {
-        "name": "Teams",
-        "about": "Who leads which callers"
       }
     }
   },
