@@ -86,8 +86,9 @@ export function MovableRows<T extends { rowId: string; name: string }>({
                 // On a phone a line of its own for the name, then what fits beside the buttons:
                 // with large text they go under it rather than over it.
                 'border-border items-start gap-x-2 gap-y-1 border-b py-2.5 max-md:flex max-md:flex-wrap md:grid md:gap-x-3',
+                // The buttons come before the line under the name, and stand at its right.
                 beside === undefined
-                  ? 'md:grid-cols-[1.25rem_minmax(0,1fr)_auto]'
+                  ? 'max-md:flex-row-reverse md:grid-cols-[1.25rem_minmax(0,1fr)_auto]'
                   : 'md:grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_auto]',
               )}
             >
@@ -105,27 +106,10 @@ export function MovableRows<T extends { rowId: string; name: string }>({
                   {beside(row, index)}
                 </div>
               )}
-              {under === undefined ? null : (
-                <div
-                  className={cn(
-                    'min-w-0 max-md:pl-7 md:col-start-2 md:row-start-2',
-                    beside === undefined
-                      ? 'max-md:min-h-control-phone max-md:flex max-md:flex-1 max-md:basis-36 max-md:items-center md:col-span-2'
-                      : 'empty:hidden max-md:order-last max-md:basis-full md:col-span-3',
-                  )}
-                >
-                  {under(row, index)}
-                </div>
-              )}
-              {said === undefined || said === null ? null : (
-                <p className="text-text-subtle text-body-dense min-w-0 max-md:order-last max-md:basis-full max-md:pl-7 md:col-span-2 md:col-start-2 md:row-start-3">
-                  {said}
-                </p>
-              )}
               <div
                 role="group"
                 aria-label={t('rowActions', { name })}
-                className="flex items-center max-md:ml-auto md:row-start-1 md:-col-start-2"
+                className={cn('flex items-center', beside !== undefined && 'max-md:ml-auto')}
               >
                 <Button
                   id={rowPlace(prefix, row.rowId, 'up')}
@@ -170,6 +154,23 @@ export function MovableRows<T extends { rowId: string; name: string }>({
                   </Button>
                 )}
               </div>
+              {under === undefined ? null : (
+                <div
+                  className={cn(
+                    'min-w-0 max-md:pl-7 md:col-start-2',
+                    beside === undefined
+                      ? 'max-md:min-h-control-phone max-md:flex max-md:flex-1 max-md:basis-36 max-md:items-center md:col-span-2'
+                      : 'empty:hidden max-md:basis-full md:col-span-3',
+                  )}
+                >
+                  {under(row, index)}
+                </div>
+              )}
+              {said === undefined || said === null ? null : (
+                <p className="text-text-subtle text-body-dense min-w-0 max-md:basis-full max-md:pl-7 md:col-span-2 md:col-start-2">
+                  {said}
+                </p>
+              )}
             </li>
           );
         })}
