@@ -9,8 +9,12 @@ import { defineCommand } from '../../command/define-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
 
-/** How many leads one batch looks at. */
-export const LEAD_RETENTION_BATCH = 500;
+/**
+ * How many leads one batch looks at. A lead takes every customer joined into its own with it, so a
+ * batch of 250 due leads on groups of three customers stays well under 10 seconds, where 500 did
+ * not (docs/runs/phase7/fu-joined-retention.md).
+ */
+export const LEAD_RETENTION_BATCH = 250;
 
 interface WindowRow {
   lead_id: string;
@@ -70,8 +74,8 @@ const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
  * and no `crm.*` permission a person may hold (ADR 0020): it reaches leads and customers only
  * through two definers, `app.stale_leads()`, which answers the batch's leads, which are stale and
  * which are kept, and `app.anonymise_stale_leads()`, which marks the kept ones with their
- * reason, checks each customer again under lock, removes its personal details with those of all
- * its leads in every company and their audit rows, skips a customer that fails (recording it) and
+ * reason, checks each customer, with every one joined into it, again under lock, removes their
+ * personal details with those of all their leads in every company and their audit rows, skips a customer that fails (recording it) and
  * records the batch in `retention_runs`. One audit row per anonymised lead records the time and no personal value; no
  * event is sent, since nothing waits on it.
  */

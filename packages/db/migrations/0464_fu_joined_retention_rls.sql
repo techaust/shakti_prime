@@ -8,6 +8,10 @@
 -- app.retention_kept_lapse_merge() (the clean-up's first migration), app.customer_idle() (the
 -- WhatsApp fix) and app.anonymise_stale_leads() (the Co-pilot's notes).
 
+-- The four that ask of a list of customers plan once (plan_cache_mode = force_generic_plan): with a
+-- list the planner would plan the whole question again for each lead, which costs ten times the
+-- question itself.
+
 -- 1. The customers judged together: this one and every one joined into it, through as many joins as
 --    there are, in id order. Of a customer that is itself joined into another it answers only that
 --    part; app.lead_is_stale() refuses it.
@@ -48,7 +52,8 @@ revoke execute on function app.retention_takes_chat_files() from public, app_use
 --    them with no lead of any of them there, such as a customers file or a dealer (`customer`); the
 --    type of a dealer or referral partner (`dealer`), which lapses when the type changes back.
 create or replace function app.lead_kept_reason(p_lead uuid) returns text
-  language plpgsql stable set search_path = '' as $$
+  language plpgsql stable set search_path = ''
+  set plan_cache_mode = force_generic_plan as $$
 declare
   v_ids uuid[];
 begin
@@ -142,7 +147,8 @@ $$;
 --    joined customer an erasure blanked before holds nothing by its own row.
 create or replace function app.customer_idle(p_account uuid, p_cutoff timestamptz)
   returns boolean
-  language plpgsql stable set search_path = '' as $$
+  language plpgsql stable set search_path = ''
+  set plan_cache_mode = force_generic_plan as $$
 declare
   v_ids uuid[] := app.retention_customers(p_account);
 begin
@@ -210,7 +216,8 @@ $$;
 --    leads of a group are all on the customer at the top: no command leaves one on a customer that is
 --    joined away, so one found there keeps everybody, since nobody can say how it came to be there.
 create or replace function app.lead_is_stale(p_lead uuid, p_cutoff timestamptz) returns boolean
-  language plpgsql stable set search_path = '' as $$
+  language plpgsql stable set search_path = ''
+  set plan_cache_mode = force_generic_plan as $$
 declare
   v_account uuid;
   v_ids uuid[];
@@ -347,7 +354,8 @@ revoke execute on function app.retention_papers(uuid[], uuid[]) from public, app
 create or replace function app.anonymise_stale_leads(p_entity smallint, p_months integer,
                                                      p_leads uuid[], p_kept uuid[])
   returns jsonb
-  language plpgsql volatile security definer set search_path = '' as $$
+  language plpgsql volatile security definer set search_path = ''
+  set plan_cache_mode = force_generic_plan as $$
 declare
   v_cutoff timestamptz;
   v_run uuid := app.uuid_v7();
@@ -366,6 +374,7 @@ declare
   v_files uuid[];
   v_subjects uuid[];
   v_held bigint;
+  v_audit record;
   v_done uuid[] := '{}';
   v_kept integer := 0;
   v_failed integer := 0;
@@ -599,46 +608,60 @@ begin
       -- their input names (a note, a task, a lead made or refused for the known customer, an
       -- agent's run about a lead), each found on its own index; and those about the papers. One an
       -- erasure blanked before is left as it is.
-      update public.audit_logs l
-         set input_json = app.audit_blank(l.input_json),
-             before_json = app.audit_blank(l.before_json),
-             after_json = app.audit_blank(l.after_json)
-       where (l.id, l.created_at) in (
-               select x.id, x.created_at from public.audit_logs x
-                where x.aggregate_type = any (array['opportunity', 'account', 'customer',
-                                                    'contact', 'site', 'account_entity', 'task',
-                                                    'call', 'sizing', 'consent', 'inbox_item'])
-                  and x.aggregate_id = any (array(select s::text from pg_catalog.unnest(v_subjects) s))
-               union
-               select x.id, x.created_at from public.audit_logs x
-                where x.aggregate_type = any (array['survey', 'survey_photo', 'project_signature',
-                                                    'document', 'document_request', 'document_intake',
-                                                    'visit_offer', 'subsidy_application',
-                                                    'subsidy_gate', 'discom_pack'])
-                  and x.aggregate_id = any (v_paper_ids)
-               union
-               select x.id, x.created_at from public.audit_logs x
-                where x.input_json ? 'accountId'
-                  and x.input_json ->> 'accountId'
-                      = any (array(select a::text from pg_catalog.unnest(v_ids) a))
-               union
-               select x.id, x.created_at from public.audit_logs x
-                where x.input_json ? 'opportunityId'
-                  and x.input_json ->> 'opportunityId'
-                      = any (array(select l::text from pg_catalog.unnest(v_all_leads) l))
-               union
-               select x.id, x.created_at from public.audit_logs x
-                where x.input_json ? 'existingAccountId'
-                  and x.input_json ->> 'existingAccountId'
-                      = any (array(select a::text from pg_catalog.unnest(v_ids) a))
-               union
-               select x.id, x.created_at from public.audit_logs x
-                where x.input_json ? 'proposal'
-                  and x.input_json #>> '{proposal,input,opportunityId}'
-                      = any (array(select l::text from pg_catalog.unnest(v_all_leads) l)))
-         and (l.input_json is distinct from app.audit_blank(l.input_json)
-              or l.before_json is distinct from app.audit_blank(l.before_json)
-              or l.after_json is distinct from app.audit_blank(l.after_json));
+      -- Row by row, by its key: joined as sets, the planner reads the whole of audit_logs for a few.
+      -- What each becomes is worked out once.
+      for v_audit in
+        select b.*
+          from (
+            select x.id, x.created_at from public.audit_logs x
+             where x.aggregate_type = any (array['opportunity', 'account', 'customer',
+                                                 'contact', 'site', 'account_entity', 'task',
+                                                 'call', 'sizing', 'consent', 'inbox_item'])
+               and x.aggregate_id = any (array(select s::text from pg_catalog.unnest(v_subjects) s))
+            union
+            select x.id, x.created_at from public.audit_logs x
+             where x.aggregate_type = any (array['survey', 'survey_photo', 'project_signature',
+                                                 'document', 'document_request', 'document_intake',
+                                                 'visit_offer', 'subsidy_application',
+                                                 'subsidy_gate', 'discom_pack'])
+               and x.aggregate_id = any (v_paper_ids)
+            union
+            select x.id, x.created_at from public.audit_logs x
+             where x.input_json ? 'accountId'
+               and x.input_json ->> 'accountId'
+                   = any (array(select a::text from pg_catalog.unnest(v_ids) a))
+            union
+            select x.id, x.created_at from public.audit_logs x
+             where x.input_json ? 'opportunityId'
+               and x.input_json ->> 'opportunityId'
+                   = any (array(select l::text from pg_catalog.unnest(v_all_leads) l))
+            union
+            select x.id, x.created_at from public.audit_logs x
+             where x.input_json ? 'existingAccountId'
+               and x.input_json ->> 'existingAccountId'
+                   = any (array(select a::text from pg_catalog.unnest(v_ids) a))
+            union
+            select x.id, x.created_at from public.audit_logs x
+             where x.input_json ? 'proposal'
+               and x.input_json #>> '{proposal,input,opportunityId}'
+                   = any (array(select l::text from pg_catalog.unnest(v_all_leads) l))) found
+         cross join lateral (
+            select l.id, l.created_at, l.input_json, l.before_json, l.after_json,
+                   app.audit_blank(l.input_json) as input_blank,
+                   app.audit_blank(l.before_json) as before_blank,
+                   app.audit_blank(l.after_json) as after_blank
+              from public.audit_logs l
+             where l.id = found.id and l.created_at = found.created_at
+            offset 0) b
+         where b.input_json is distinct from b.input_blank
+            or b.before_json is distinct from b.before_blank
+            or b.after_json is distinct from b.after_blank
+      loop
+        update public.audit_logs l
+           set input_json = v_audit.input_blank, before_json = v_audit.before_blank,
+               after_json = v_audit.after_blank
+         where l.id = v_audit.id and l.created_at = v_audit.created_at;
+      end loop;
 
       delete from app.lead_anonymise_scope s where s.tx = v_tx;
       v_done := v_done || v_leads;
