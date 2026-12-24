@@ -104,7 +104,7 @@ describe('what More offers once the customer asked for no more calls', () => {
         call: { way: 'none' } as LeadCall,
         keys: true,
         ...(onCalling ? { calling: { first: [], last: [] } } : {}),
-        messages: { href: '/messages' as never },
+        messages: { href: '/messages' },
         ask: () => undefined,
         moreRef: { current: null },
         words: useLeadWords(),

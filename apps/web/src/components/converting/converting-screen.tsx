@@ -103,7 +103,6 @@ export function ConvertingScreen({
   const [view, setView] = useState<View>(initialBoard.actions.length === 0 ? 'all' : 'todo');
   const [tab, setTab] = useState<LeadPageTab>(() => tabOfAction(initialBoard.actions[0]));
   const [quoting, setQuoting] = useState(false);
-  const quoteButton = useRef<HTMLButtonElement>(null);
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -407,7 +406,6 @@ export function ConvertingScreen({
                   keys: keysOn,
                   quote: {
                     making: quoting,
-                    ref: quoteButton,
                     onMake: () => {
                       onQuoting(true);
                     },
@@ -421,6 +419,7 @@ export function ConvertingScreen({
                   askSummary: copilot.askBrief,
                   ask: questions.ask,
                   moreRef: questions.moreRef,
+                  quoteRef: questions.quoteRef,
                   words: actions,
                 })}
                 tabs={<></>}
@@ -432,7 +431,7 @@ export function ConvertingScreen({
                     onTab={onTab}
                     quoting={quoting}
                     onQuoting={onQuoting}
-                    quoteButton={quoteButton}
+                    quoteButton={questions.quoteRef}
                     call={call}
                     copilot={copilot}
                     keys={keys}

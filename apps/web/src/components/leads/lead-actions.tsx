@@ -23,7 +23,8 @@ const OPENS_LATER = [loadQuestion];
 
 /**
  * The questions of a lead on a page: which one is asked, its dialog, and the sentence once it is
- * answered. The focus comes back to More, whose entry opened it.
+ * answered. The focus comes back to More, whose entry opened it; `quoteRef` is Make a quote, which
+ * takes the focus back once the quote is closed.
  */
 export function useLeadQuestions(
   lead: (AskedLead & { stages: readonly LeadStageDto[] }) | null,
@@ -32,6 +33,7 @@ export function useLeadQuestions(
   useLoadedAhead(OPENS_LATER);
   const [asked, setAsked] = useState<{ question: LeadQuestion; opportunityId: string }>();
   const moreRef = useRef<HTMLSpanElement>(null);
+  const quoteRef = useRef<HTMLButtonElement>(null);
   const opportunityId = lead?.opportunityId;
   const ask = useCallback(
     (question: LeadQuestion) => {
@@ -58,7 +60,7 @@ export function useLeadQuestions(
         }}
       />
     );
-  return { ask, dialog, moreRef };
+  return { ask, dialog, moreRef, quoteRef };
 }
 
 /** The words of the buttons and of More. */
@@ -84,14 +86,15 @@ export function leadHeader({
   messages,
   ask,
   moreRef,
+  quoteRef,
   words: t,
 }: {
   lead: LeadPageDto;
   call: LeadCall;
   /** The letter keys are on, and shown. */
   keys: boolean;
-  /** The page makes quotes in place: whether one is being made, how to begin, and its button. */
-  quote?: { making: boolean; onMake: () => void; ref: RefObject<HTMLButtonElement | null> };
+  /** The page makes quotes in place: whether one is being made, and how to begin. */
+  quote?: { making: boolean; onMake: () => void };
   /** Calling's own entries; what an outcome does already is then left out of More. */
   calling?: { first: MoreItem[]; last: MoreItem[] };
   /** Has the assistant write its short summary of the customer; left out while it cannot. */
@@ -99,6 +102,8 @@ export function leadHeader({
   messages: MessagesPlace;
   ask: (question: LeadQuestion) => void;
   moreRef: RefObject<HTMLSpanElement | null>;
+  /** Make a quote, where the page has it. */
+  quoteRef?: RefObject<HTMLButtonElement | null>;
   words: ReturnType<typeof useLeadWords>;
 }): { primary?: ReactNode; secondary?: ReactNode; more: ReactNode } {
   const { can } = lead;
@@ -178,7 +183,7 @@ export function leadHeader({
         : {
             primary: (
               <Button
-                ref={quote.ref}
+                ref={quoteRef}
                 aria-keyshortcuts={keys ? 'Q' : undefined}
                 onClick={quote.onMake}
               >

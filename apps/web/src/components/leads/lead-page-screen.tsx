@@ -3,7 +3,7 @@
 import type { LeadPageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
@@ -45,7 +45,6 @@ export function LeadPageScreen({
   const [lead, setLead] = useState(initial);
   const [tab, setTab] = useState(initialTab);
   const [quoting, setQuoting] = useState(false);
-  const quoteButton = useRef<HTMLButtonElement>(null);
   const keys = useNumberKeys();
   const { load, failure } = useQuery<LeadPageDto>();
   const { entityId, opportunityId } = lead;
@@ -127,7 +126,6 @@ export function LeadPageScreen({
         keys: keys.on,
         quote: {
           making: quoting,
-          ref: quoteButton,
           onMake: () => {
             onQuoting(true);
           },
@@ -141,6 +139,7 @@ export function LeadPageScreen({
         askSummary: copilot.askBrief,
         ask: questions.ask,
         moreRef: questions.moreRef,
+        quoteRef: questions.quoteRef,
         words: actions,
       })}
       tabs={<></>}
@@ -168,7 +167,7 @@ export function LeadPageScreen({
           onTab={onTab}
           quoting={quoting}
           onQuoting={onQuoting}
-          quoteButton={quoteButton}
+          quoteButton={questions.quoteRef}
           call={call}
           copilot={copilot}
           keys={keys}
