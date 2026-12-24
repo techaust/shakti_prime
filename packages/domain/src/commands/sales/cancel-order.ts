@@ -1,12 +1,6 @@
-import {
-  CancelSalesOrderInput,
-  DomainError,
-  SalesOrderAsRead,
-  SalesOrderDto,
-} from '@shakti/contracts';
+import { DomainError, SalesOrderDto, SalesOrderReasonInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
@@ -66,29 +60,18 @@ async function withdrawAcceptedQuote(
  * withdrawn with the reason, so the lead may take another sale (DOM-4); the lead of a confirmed
  * order stays won, since the opportunity machine has no move out of won, and its next confirmed
  * order earns its own commission, the cancelled one's being cancelled. A confirmed order's
- * reservations are released with the reason and nothing of it stays backordered (H2). The page sends
- * the state it showed (`seen`): a draft a colleague confirmed meanwhile is not cancelled as one.
- * People only.
+ * reservations are released with the reason and nothing of it stays backordered (H2). People only.
  */
 export const cancelSalesOrder = defineCommand({
   name: 'sales.order.cancel',
   permission: 'sales.order.cancel',
   minScope: 'entity',
   peopleOnly: true,
-  input: CancelSalesOrderInput,
+  input: SalesOrderReasonInput,
   output: SalesOrderDto,
   auditFields: [...ORDER_AUDIT_FIELDS, 'state', 'withdrawnReason'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { state: row.state },
-        dto: SalesOrderAsRead,
-        // The platform writes an order's row too, and leaves `updated_by` as it was.
-        by: {},
-      });
-    }
     // R2 (cancellation after dispatch, BLUEPRINT §16): an order with a dispatch in draft, ready or
     // in transit, or with anything delivered still with the customer, is not cancelled.
     const [dispatched] = (await ctx.tx.execute(

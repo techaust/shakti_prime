@@ -2,14 +2,13 @@
 
 import {
   AcceptQuoteInput,
-  CancelSalesOrderInput,
   CreateSalesOrderInput,
   DealerCreditHistoryInput,
   ListDealerCreditInput,
   ListSalesOrdersInput,
   RecordDealerOutstandingInput,
-  ReleaseCreditInput,
   SalesOrderBuilderInput,
+  SalesOrderReasonInput,
   SalesOrderRefInput,
   SetDealerTermsInput,
   type ConfirmSalesOrderDto,
@@ -215,7 +214,7 @@ export async function releaseOrderCredit(
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'releaseOrderCredit',
-    ReleaseCreditInput,
+    SalesOrderReasonInput,
     releaseCreditCommand,
     rawInput,
     idempotencyKey,
@@ -229,7 +228,7 @@ export async function cancelOrder(
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'cancelOrder',
-    CancelSalesOrderInput,
+    SalesOrderReasonInput,
     cancelSalesOrderCommand,
     rawInput,
     idempotencyKey,

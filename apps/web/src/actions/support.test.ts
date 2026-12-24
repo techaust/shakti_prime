@@ -1,4 +1,4 @@
-import { CancelSalesOrderInput, DomainError } from '@shakti/contracts';
+import { CancelDispatchInput, DomainError } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted((): { principal: { id: string } | undefined; held: boolean } => ({
@@ -38,13 +38,13 @@ describe('signedInIn', () => {
 describe('parseInput', () => {
   const input = {
     entityId: 1,
-    orderId: '018f0000-0000-7000-8000-000000000001',
+    dispatchId: '018f0000-0000-7000-8000-000000000001',
     reason: 'Made twice',
     seen: { state: 'draft' },
   };
   const refusalOf = (raw: unknown) => {
     try {
-      parseInput(CancelSalesOrderInput, raw);
+      parseInput(CancelDispatchInput, raw);
     } catch (error) {
       return error instanceof DomainError ? { ...error.details, code: error.code } : error;
     }
