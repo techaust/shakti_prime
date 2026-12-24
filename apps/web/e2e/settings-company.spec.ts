@@ -10,7 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { chooseFromMore, openCompany } from './support/settings';
+import { chooseFromMore, companyTab, openCompany } from './support/settings';
 import { SNAPSHOT_COMPANY } from './support/users';
 
 // Settings › Companies (docs/runs/phase7/vs-settings.md, points 1 and 2): the list says which
@@ -110,6 +110,14 @@ test.describe('a company’s own page, as an Executive', () => {
     await expect(page.getByLabel('GSTIN', { exact: true })).toBeFocused();
     await expectNoAxeViolations(page);
     await snap(page, 'company-form-error');
+  });
+
+  test('a company with no lender says what happens until there is one', async ({ page }) => {
+    await page.goto('/settings/lenders');
+    await companyTab(page, SNAPSHOT_COMPANY.name).click();
+    await expect(page.getByText('No lenders yet')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'lenders');
   });
 
   test('with no signal the page and what is typed stay, and it says so', async ({

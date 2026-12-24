@@ -269,12 +269,25 @@ test.describe('the pictures of People, in the snapshot company', () => {
     await people.getByRole('link', { name: 'Geeta Kumari', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Geeta Kumari', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
-    // Her sign-ins are the journeys' own, so the picture ends above them.
-    await snap(page, 'person', { element: page.getByRole('region', { name: 'What they can do' }) });
+    // Her sign-in is this run's own: its address, and the days her phone last did something.
+    const own = [
+      page.getByText(/^Network address /),
+      page
+        .getByRole('region', { name: 'Phones with the field app' })
+        .getByText(/\d{2}-\d{2}-\d{4}/),
+    ];
+    await snap(page, 'person', { mask: own });
     await page.getByRole('link', { name: 'Change roles' }).click();
     await hydrated(page.getByLabel(SNAPSHOT_COMPANY.name, { exact: true }));
     await expectNoAxeViolations(page);
     await snap(page, 'person-roles');
+
+    // Somebody who needs nothing has no band.
+    await page.goto('/admin/users?view=working');
+    await people.getByRole('link', { name: 'Snapshot Team Lead', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Snapshot Team Lead', level: 1 })).toBeVisible();
+    await expect(page.getByText(/needs a team at/)).toHaveCount(0);
+    await snap(page, 'person-fine', { mask: own });
 
     // An invitation with no role says so on the box, and nothing is sent.
     await page.goto('/admin/users?invite=1');

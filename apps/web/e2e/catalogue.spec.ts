@@ -68,7 +68,10 @@ test.describe('as an Executive, acting for every company', () => {
 
     // The split for solar has a tab of its own, with its own button.
     await page.getByRole('link', { name: 'Solar split' }).click();
-    await (await hydrated(page.getByRole('button', { name: 'Add a split' }))).click();
+    const addSplit = await hydrated(page.getByRole('button', { name: 'Add a split' }));
+    await expectNoAxeViolations(page);
+    await snap(page, 'tax-split');
+    await addSplit.click();
     const split = page.getByRole('dialog', { name: 'Add a composite supply split' });
     await split.getByLabel('Goods share in per cent').fill('70');
     await expectNoAxeViolations(page);

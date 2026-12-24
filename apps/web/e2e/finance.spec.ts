@@ -132,6 +132,8 @@ test.describe('as an Executive, Settings › Payment terms', () => {
     const dialog = page.getByRole('main');
     // From whatever the current version holds, down to its first payment.
     await hydrated(dialog.getByLabel('Payment name').first());
+    await expectNoAxeViolations(page);
+    await snap(page, 'finance-payment-terms-form');
     const remove = dialog.getByRole('button', { name: /^Remove payment/ });
     // Each payment has a Remove button while there are two or more.
     for (let rows = await remove.count(); rows > 1; rows -= 1) {
