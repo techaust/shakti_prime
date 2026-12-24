@@ -100,14 +100,15 @@ All are for people: an agent and a voice session are refused. S12 and S15 stand 
 
 | Check | On | Result |
 |---|---|---|
-| The whole security suite and `dbverify`, by `integrate.sh` on its own database, the first time | 93ff2ded4 | **four of my own tests failed**, all because they looked for their rows on a first page that other suites' later deliveries and claims had filled; the web suites did not start. I made the tests page on to their rows (no read changed) and checked them against 120 later deliveries and 130 other claims |
+| The whole security suite and `dbverify`, by `integrate.sh` on its own database, the first time | 93ff2ded4 | **four of my own tests failed**, all because they looked for their rows on a first page that other suites' later deliveries and claims had filled; the web suites did not start. I made the tests page on to their rows (no read changed) and checked them against 120 later deliveries and 130 other claims, which I took out of the database again |
 | The same, a second time | e12f9ce58 | db 3,904 in 120 files and domain 3,413 in 207, all passed; web 877 passed, 3 skipped, **1 failed**: in `actions.test.ts`, the palette's search for a stock reader found a customer of another suite. It looks for six random letters, and customers are matched by likeness, so I take it for chance; the search and that test are as on `main`, and the file passed alone right after (47) |
-| The same, a third time | e12f9ce58 | running |
+| The same, a third time | e12f9ce58 | **INTEGRATION PARTIAL, both steps rc=0**: db 3,904 in 120 files, domain 3,413 in 207, web 878 in 81 (3 skipped, the ones that need the real OCR) |
 | Unit tests of contracts and domain | 7296d5e5a | 382 and 4,423 passed |
 | Unit tests of web | 7296d5e5a | 2,898 passed, 1 skipped, **5 failed, all vs-stock's**: `unused-keys` (1), `dispatch-gates` (3), `page-actions` (1). The same five fail on 54faade6e without my commits |
 | Typecheck of contracts, db, domain and the rest | 93ff2ded4 | clean, 11 of 12 workspaces |
 | Typecheck of web | 93ff2ded4 | **fails, all in vs-stock's unfinished screens**: `components/inventory/counts`, `item-parts.tsx`, `dispatch-list.test.tsx` and their pages; none in a file of mine |
-| Lint of contracts; of domain; of web's `src/actions` and `tests` | 7296d5e5a | clean |
+| Lint of contracts; of web's `src/actions` and `tests` | 7296d5e5a | clean |
+| Lint of domain, whole; its typecheck again | e12f9ce58 | clean |
 | `pnpm format:check` | 93ff2ded4 | **22 files of vs-stock's screens** want Prettier; every file I touched is clean |
 | `pnpm build` | e12f9ce58 | **fails** at the type check, on the same files of vs-stock's screens. So `js-budget` was not run. My part of the app is one actions file that no page imports yet |
 | `check-doc-links.py` | 93ff2ded4 | one bad path, in `fu-label-files.md`, which was there before |
