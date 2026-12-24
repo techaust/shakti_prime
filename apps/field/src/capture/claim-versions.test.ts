@@ -249,7 +249,7 @@ describe('a claim that waits for a choice', () => {
       const item = await toCheck(p);
       const { server } = item;
       await p.engine.resolve(item.id, side === 'mine' ? { mine: ['lines'] } : 'theirs');
-      if (side === 'theirs') buildOnTheirs(p.engine, id, server);
+      if (side === 'theirs') await buildOnTheirs(p.engine, id, server);
       await send(p, id);
       await p.engine.syncOnce();
       expect(await p.engine.toCheck()).toEqual([]);
@@ -271,7 +271,7 @@ describe('a claim that waits for a choice', () => {
     }));
     const { server } = item;
     await p.engine.resolve(item.id, 'theirs');
-    buildOnTheirs(p.engine, id, server);
+    await buildOnTheirs(p.engine, id, server);
     await handOverClaim(p.engine, id, { left: true });
     await p.engine.syncOnce();
     expect(spendsAt(p, id)).toEqual(['Diesel', 'Toll']);
@@ -284,11 +284,16 @@ describe('a claim that waits for a choice', () => {
       const { p, id, item } = await crossed();
       // Kept in the instant the choice came up: it stands on the phone's version.
       const parking = await line(p.engine, '30', 'Parking');
-      const mine = claimWork(id, await sourcesOf(p))?.claim?.lines ?? [];
+      const held = claimWork(id, await sourcesOf(p));
+      const mine = held?.claim?.lines ?? [];
       await saveClaim(
         p.engine,
         { id, entityId: ENTITY, known: true, lines: [...mine, parking] },
-        { submit: false, localPhotos: new Set([parking.receiptFileId ?? '']), from: mine },
+        {
+          submit: false,
+          localPhotos: new Set([...(held?.localPhotos ?? []), parking.receiptFileId ?? '']),
+          from: mine,
+        },
       );
       await p.engine.resolve(item.id, side === 'mine' ? { mine: ['lines'] } : 'theirs');
       await p.engine.syncOnce();

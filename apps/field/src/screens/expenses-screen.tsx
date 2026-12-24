@@ -289,14 +289,14 @@ export function ExpensesScreen({
           const local = await keepReceipt(engine, { entityId, photo, at });
           // An alert may have opened a job meanwhile: the claim is handed over by now, and a spend
           // with nothing in it but this photo was left out of it.
-          let used = true;
+          const removed = { meanwhile: false };
           await reviseClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (held) => {
             if (held.claim === null) return held;
             const { lines } = held.claim;
             const there = lines.some((l) => l.id === id);
             // One with something in it is not there because the person removed it meanwhile.
-            used = there || untouched(spend);
-            if (!used) return held;
+            removed.meanwhile = !there && !untouched(spend);
+            if (removed.meanwhile) return held;
             return {
               ...held,
               localPhotos: [...held.localPhotos.filter((p) => p !== replaces), local],
@@ -308,7 +308,7 @@ export function ExpensesScreen({
               },
             };
           });
-          if (!used) await dropReceipt(engine, local);
+          if (removed.meanwhile) await dropReceipt(engine, local);
           // Taken again: the earlier one goes only once the new one is kept.
           if (replaces !== undefined) await dropReceipt(engine, replaces);
           return local;

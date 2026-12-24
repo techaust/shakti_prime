@@ -553,7 +553,7 @@ describe('a claim the office has', () => {
       await screen.findByRole('header', { name: 'Bhanwar Lal' });
       await tab('expenses');
       await press(/^(Fuel|Tea|Spend 2).*₹90\.00/);
-      await press(t('expenses.more'));
+      await press(t('expenses.moreForSpend'));
       await press(t('expenses.removeLine'));
       await press(t('expenses.removeYes'));
       await act(async () => {

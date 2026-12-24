@@ -129,7 +129,8 @@ export function ConflictsScreen({
         const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
         const { name, recordId, server } = item;
         await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
-        if (mine.length === 0 && isClaimCommand(name)) buildOnTheirs(engine, recordId, server);
+        if (mine.length === 0 && isClaimCommand(name))
+          await buildOnTheirs(engine, recordId, server);
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
       }

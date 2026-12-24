@@ -111,15 +111,24 @@ const typedOf = (id: string, drafts: readonly ClaimWork[]): ClaimWork | undefine
 
 /**
  * A claim to go on with: what is typed of it, or as it was last handed over. A draft with nothing
- * unsaved in it gives way to the outbox's and the office's claim, which may have changed since.
+ * unsaved in it gives way to the outbox's and the office's claim, which may have changed since, but
+ * not to a reading of them from before it was handed over: a spend being typed would leave the page.
  */
 export function claimWork(id: string, sources: ClaimSources): ClaimWork | undefined {
-  const { drafts, before = [] } = sources;
+  const { drafts, before } = sources;
+  const draft = drafts.find((d) => d.claim?.id === id);
+  const then = before?.find((d) => d.claim?.id === id);
+  const later =
+    before !== undefined &&
+    draft !== undefined &&
+    draft.saved !== null &&
+    JSON.stringify(draft.saved) !== JSON.stringify(then?.saved ?? null);
   return (
     typedOf(id, drafts) ??
+    (later ? draft : undefined) ??
     handedOver(id, sources) ??
-    drafts.find((d) => d.claim?.id === id) ??
-    before.find((d) => d.claim?.id === id && d.claim.lines.length > 0)
+    draft ??
+    (then !== undefined && (then.claim?.lines.length ?? 0) > 0 ? then : undefined)
   );
 }
 
@@ -366,14 +375,16 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<boolean>
  * a spend of the version given up was changed, the draft stays as it is, and is set beside the
  * office's again when it is handed over.
  */
-export function buildOnTheirs(
+export async function buildOnTheirs(
   engine: SyncEngine,
   id: string,
   office: Record<string, unknown> | null,
-): void {
+): Promise<void> {
   const lines = office?.lines;
   if (!Array.isArray(lines)) return;
   const theirs = typedLines(lines as DraftLine[]);
+  // Changes to check may be the first page of an app just opened: the drafts are read by then.
+  await keptDrafts(engine);
   changeDraft<ClaimWork>(engine, formOf(id), (now) => {
     if (now === undefined || now.claim === null || now.saved === null) return now;
     if (!claimUnsaved(now)) return undefined;
@@ -393,6 +404,7 @@ export function buildOnTheirs(
 export async function takeOffClaim(engine: SyncEngine, item: OutboxModel): Promise<void> {
   await engine.resolve(item.id, 'theirs');
   if (item.name !== CREATE) return;
+  await keptDrafts(engine);
   changeDraft<ClaimWork>(engine, formOf(item.recordId), (now) =>
     now === undefined || now.claim === null
       ? now
