@@ -96,6 +96,8 @@ export const JobCostRollupDto = z
     /** The margin as a share of revenue in basis points (1 % is 100); null without revenue. */
     marginShareBp: z.number().int().nullable(),
     noRevenue: z.boolean(),
+    /** Without revenue because credit notes took back all that was billed, not for want of a bill. */
+    credited: z.boolean(),
     budgetIncomplete: z.boolean(),
   })
   .strict();
@@ -281,11 +283,14 @@ export const JobCostGroupDto = z
     budget: MoneySchema,
     budgetedMaterial: SignedMoneySchema,
     variance: SignedMoneySchema,
+    /** Of the jobs with revenue alone, as is the margin beside it: one credited in full is in neither. */
     revenue: SignedMoneySchema,
     /** The revenue less the costs of the jobs it came from; `totalCost` counts every job's. */
     margin: SignedMoneySchema,
     marginShareBp: z.number().int().nullable(),
+    /** The jobs without revenue, and of those the ones credited in full. */
     noRevenueJobs: z.number().int().min(0),
+    creditedJobs: z.number().int().min(0),
     budgetIncompleteJobs: z.number().int().min(0),
   })
   .strict();

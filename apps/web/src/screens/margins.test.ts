@@ -56,6 +56,7 @@ const row: JobCostRowDto = {
     margin: '-4000.00',
     marginShareBp: -4000,
     noRevenue: false,
+    credited: false,
     budgetIncomplete: true,
   },
 };
@@ -73,6 +74,7 @@ const group = (key: string, name: string | null): JobCostGroupDto => ({
   margin: '-4000.00',
   marginShareBp: -4000,
   noRevenueJobs: 0,
+  creditedJobs: 0,
   budgetIncompleteJobs: 1,
 });
 

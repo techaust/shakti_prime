@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { MoneyChangeDto } from '@shakti/contracts';
+import { toast } from '@shakti/ui';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -10,7 +11,7 @@ import { MarkRemoved } from '../tally/mark-removed';
 import { TurnDownClaim } from './claim-questions';
 import { ListPlace } from './list-place';
 import { DownloadToPay, PayMonth } from './month-payments';
-import { MatchRecord } from './tally-record-questions';
+import { MatchRecord, UndoMatch } from './tally-record-questions';
 
 // Every act on money is sent what the page showed, and when that is no longer so the question says
 // what changed, in the server's own figures, and cannot send the old ones again.
@@ -24,7 +25,7 @@ const finance = vi.hoisted(() => ({
   accountsApproveExpenseClaim: vi.fn(),
 }));
 const matching = vi.hoisted(() => ({ linkVoucher: vi.fn(), unlinkVoucher: vi.fn() }));
-const tally = vi.hoisted(() => ({ confirmTallySnapshot: vi.fn(), listHeldTallyVouchers: vi.fn() }));
+const tally = vi.hoisted(() => ({ confirmTallySnapshot: vi.fn() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 const saveCsv = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/expense-approval', () => finance);
@@ -32,6 +33,15 @@ vi.mock('../../actions/reconciliation', () => matching);
 vi.mock('../../actions/tally', () => tally);
 vi.mock('./save-csv', () => ({ saveCsv }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
+// The menu's own keys and focus are the kit's tests; here its item is a button.
+vi.mock('@shakti/ui/more-menu', () => ({
+  MoreMenu: ({ items }: { items: { id: string; label: string; onSelect: () => void }[] }) =>
+    items.map((item) => (
+      <button key={item.id} type="button" onClick={item.onSelect}>
+        {item.label}
+      </button>
+    )),
+}));
 
 const words = en.moneyChanged;
 const id = '01990000-0000-7000-8000-000000000001';
@@ -43,6 +53,7 @@ const preview = {
   fingerprint: 'abcdefghijkl',
 };
 const shown = { fingerprint: 'abcdefghijkl', claimCount: 3, total: '4380.00' };
+const told = vi.spyOn(toast, 'error');
 const asked = () => document.querySelector<HTMLElement>('[role="alertdialog"], [role="dialog"]');
 
 let held: ReturnType<typeof heldAction<ActionResult<unknown>>>;
@@ -54,6 +65,7 @@ beforeEach(() => {
     finance.exportExpensesToPay,
     finance.rejectExpenseClaim,
     matching.linkVoucher,
+    matching.unlinkVoucher,
     tally.confirmTallySnapshot,
   ]) {
     action.mockImplementation(held.action);
@@ -142,6 +154,22 @@ describe('the list to pay from', () => {
     await held.answer(0, { ok: false, error: 'expense_month_changed' });
     expect(saveCsv).not.toHaveBeenCalled();
     expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenLastCalledWith(en.errors.expense_month_changed);
+  });
+
+  it('says who paid what of it meanwhile, as the payment does', async () => {
+    await mount(<DownloadToPay preview={preview} />);
+    await click(button(en.finance.expenses.payments.downloadToPay));
+    await held.answer(0, {
+      ok: false,
+      error: 'expense_month_changed',
+      changed: { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' },
+    });
+    expect(told).toHaveBeenLastCalledWith(
+      '1 claim of ₹5,000.50 was paid by Lata Soni. Nothing was paid now.',
+    );
+    expect(saveCsv).not.toHaveBeenCalled();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -163,8 +191,33 @@ describe('matching a record', () => {
   it.each([
     [
       'reconciliation_record_changed',
-      { what: 'record', amount: '40000.00' },
+      { what: 'record', amount: '40000.00', sameSum: false },
       'This record is now ₹40,000.00 in Tally. Nothing was matched.',
+    ],
+    [
+      'reconciliation_record_changed',
+      { what: 'record', amount: '36000.00', sameSum: true },
+      'This record was changed in Tally, and still comes to ₹36,000.00. Nothing was matched.',
+    ],
+    [
+      'reconciliation_record_matched',
+      { what: 'record_matched', order: 'SO-1108', by: 'Lata Soni', automatic: false },
+      'This record is already matched to SO-1108 by Lata Soni. Nothing was matched now.',
+    ],
+    [
+      'reconciliation_record_matched',
+      { what: 'record_matched', order: null, by: null, automatic: false },
+      'This record is already matched to an order by a colleague. Nothing was matched now.',
+    ],
+    [
+      'reconciliation_record_matched',
+      { what: 'record_matched', order: 'SO-1108', by: null, automatic: true },
+      'This record is already matched to SO-1108, by the order number or GSTIN it has in Tally. Nothing was matched now.',
+    ],
+    [
+      'reconciliation_record_gone',
+      { what: 'record_gone' },
+      'This record is gone from Tally. Nothing was matched.',
     ],
     [
       'reconciliation_order_changed',
@@ -180,6 +233,41 @@ describe('matching a record', () => {
     const said = await refused(match, ['Match', 'Yes'], error, changed);
     expect(said).toContain(sentence);
     expect(said).not.toContain('What follows.');
+    await onlySees();
+  });
+});
+
+describe('undoing a match', () => {
+  it.each([
+    [
+      { what: 'match_undone', by: 'Lata Soni', automatic: false },
+      'This match was already undone by Lata Soni. Nothing was undone now.',
+    ],
+    [
+      { what: 'match_undone', by: null, automatic: true },
+      'This match ended when the record changed in Tally. Nothing was undone now.',
+    ],
+    [
+      { what: 'match_moved', order: 'SO-1108', by: 'Lata Soni', automatic: false },
+      'This record is now matched to SO-1108 by Lata Soni. Nothing was undone.',
+    ],
+  ] as const)('says what became of it: %o', async (changed, sentence) => {
+    await mount(
+      <ListPlace label="Here">
+        <UndoMatch
+          input={{ entityId: 1, voucherId: id, linkId: id }}
+          more="More about Receipt RCT-1"
+          open="Undo this match"
+          words={{ title: 'Undo it?', detail: 'What follows.', confirm: 'Yes', done: 'Undone' }}
+        />
+      </ListPlace>,
+    );
+    await click(button('Undo this match'));
+    await settled();
+    await click(button('Yes', asked() ?? document));
+    await held.answer(0, { ok: false, error: 'reconciliation_link_changed', changed });
+    await settled();
+    expect(asked()?.textContent).toContain(sentence);
     await onlySees();
   });
 });
@@ -229,38 +317,133 @@ describe('turning a claim down', () => {
   });
 });
 
-describe('marking a daily check’s records removed', () => {
-  it('is sent the counts the question gives, and says the new ones when they moved', async () => {
-    tally.listHeldTallyVouchers.mockResolvedValue({
-      ok: true,
-      data: { items: [], nextCursor: null, recordsMarked: 4, paymentsUndone: 1 },
+describe('the reason a claim is turned down for', () => {
+  const box = en.finance.expenses.turnDown;
+  const words = 'The bill is of another day';
+  const field = () => {
+    const found = asked()?.querySelector('textarea');
+    if (!found) throw new Error('no reason asked for');
+    return found;
+  };
+  const write = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+        field(),
+        text,
+      );
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+      return Promise.resolve();
     });
-    await mount(
-      <ListPlace label="Here">
-        <MarkRemoved
-          check={{ entityId: 1, snapshotId: id, tallyCompany: 'Books A' }}
-          count={4}
-          back="/tally-checks"
-        />
-      </ListPlace>,
-    );
-    await click(button('Mark 4 as removed'));
+  const claim = { id, entityId: 1, person: 'Harish', total: '1640.00' };
+  const openIt = async () => {
+    await click(button(box.open));
     await settled();
-    await click(button(en.tallyChecks.confirmDialog.submit, asked() ?? document));
+  };
+
+  it('is still written when the question opens again after a refusal', async () => {
+    await mount(<TurnDownClaim claim={claim} step="submitted" />);
+    await openIt();
+    await write(words);
+    await click(button(box.confirmButton, asked() ?? document));
+    await held.answer(0, {
+      ok: false,
+      error: 'expense_claim_moved',
+      changed: { what: 'claim', state: 'manager_approved', by: 'Lata Soni' },
+    });
+    await settled();
+    await click(button(en.moneyChanged.see, asked() ?? document));
+    await settled();
+    await openIt();
+    expect(field().value).toBe(words);
+    await click(button(box.confirmButton, asked() ?? document));
+    expect(held.action.mock.calls[1]?.[0]).toMatchObject({ reason: words });
+  });
+
+  it('is asked for when it is missing or says nothing, and nothing is sent', async () => {
+    await mount(<TurnDownClaim claim={claim} step="submitted" />);
+    await openIt();
+    expect(asked()?.textContent).not.toContain(box.reasonMissing);
+    for (const text of ['', ' a ']) {
+      await write(text);
+      await click(button(box.confirmButton, asked() ?? document));
+      expect(asked()?.querySelector('[role="alert"]')?.textContent).toBe(box.reasonMissing);
+    }
+    expect(held.action).not.toHaveBeenCalled();
+  });
+});
+
+describe('marking a daily check’s records removed', () => {
+  const mark = 'k'.repeat(43);
+  const check = { entityId: 1, snapshotId: id, tallyCompany: 'Books A', wouldRemove: 120 };
+  const remove = (
+    <MarkRemoved
+      check={check}
+      shown={{ recordsMarked: 4, paymentsUndone: 1, mark }}
+      back="/tally-checks"
+    />
+  );
+  const press: [string, string] = ['Mark 4 as removed', en.tallyChecks.confirmDialog.submit];
+
+  it('is sent the records, orders and counts of the page, and says the new counts', async () => {
+    const said = await refused(remove, press, 'tally_snapshot_changed', {
+      what: 'check',
+      records: 3,
+      payments: 2,
+      sameCounts: false,
+    });
     expect(held.action.mock.calls[0]?.[0]).toEqual({
       entityId: 1,
       snapshotId: id,
-      shown: { recordsMarked: 4, paymentsUndone: 1 },
+      shown: { recordsMarked: 4, paymentsUndone: 1, mark },
     });
-    await held.answer(0, {
-      ok: false,
-      error: 'tally_snapshot_changed',
-      changed: { what: 'check', records: 3, payments: 2 },
-    });
-    await settled();
-    expect(asked()?.textContent).toContain(
+    expect(said).toContain(
       'It would now mark 3 records as removed. 2 payments would come off their orders. Nothing was marked.',
     );
     await onlySees();
+  });
+
+  it('says that the orders are others when the counts are as they were', async () => {
+    const said = await refused(remove, press, 'tally_snapshot_changed', {
+      what: 'check',
+      records: 4,
+      payments: 1,
+      sameCounts: true,
+    });
+    expect(said).toContain(words.otherOrders);
+    expect(said).not.toContain('It would now mark');
+    await onlySees();
+  });
+
+  it('says who confirmed it before', async () => {
+    const said = await refused(remove, press, 'tally_snapshot_not_held', {
+      what: 'check_confirmed',
+      by: 'Lata Soni',
+    });
+    expect(said).toContain(
+      'This check was already confirmed by Lata Soni. Nothing was marked now.',
+    );
+    await onlySees();
+  });
+
+  it('says how many of its records the page lists when it does not list them all', async () => {
+    const question = async (listed?: number) => {
+      await mount(
+        <MarkRemoved
+          check={check}
+          shown={{ recordsMarked: 120, paymentsUndone: 0, mark }}
+          {...(listed === undefined ? {} : { listed })}
+          back="/tally-checks"
+        />,
+      );
+      await click(button('Mark 120 as removed'));
+      await settled();
+      const said = asked()?.textContent ?? '';
+      await unmount();
+      return said;
+    };
+    expect(await question(50)).toContain(
+      '120 records will be marked removed. Only 50 of its 120 records are listed on this page.',
+    );
+    expect(await question()).not.toContain('listed on this page');
   });
 });

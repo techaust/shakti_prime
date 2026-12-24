@@ -92,7 +92,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     <TallyWorkPage
       company={company}
       tab={tab}
-      search
+      search={{ q }}
       months={hasGrant(permissions, 'finance.cost.read', 'entity')}
     >
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}

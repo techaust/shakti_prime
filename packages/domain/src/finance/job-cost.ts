@@ -44,6 +44,8 @@ export interface JobCostRollup {
   readonly marginShareBp: number | null;
   /** No revenue yet: nothing invoiced, or credit notes have taken it to zero or below. */
   readonly noRevenue: boolean;
+  /** No revenue because credit notes took back all that was billed. */
+  readonly credited: boolean;
   /** The budget is missing, or some of its items had no cost when it was taken. */
   readonly budgetIncomplete: boolean;
 }
@@ -83,6 +85,7 @@ export function rollupJobCost(input: JobCostInput): JobCostRollup {
     margin,
     marginShareBp: marginShareBp(margin, revenue),
     noRevenue: revenue <= 0n,
+    credited: revenue <= 0n && input.revenue.some((v) => v < 0n),
     budgetIncomplete: input.budget === null || input.budget.uncostedItems > 0,
   };
 }
@@ -110,15 +113,18 @@ export interface JobCostGroup {
   readonly budget: bigint;
   readonly budgetedMaterial: bigint;
   readonly variance: bigint;
-  readonly revenue: bigint;
   /**
-   * The revenue less the costs of the jobs it came from. The costs of a job not billed yet are in
-   * `totalCost` and not in here, where they would make a loss of what was billed.
+   * The revenue of the jobs that have any, and that revenue less the costs of the same jobs. A job
+   * not billed yet, or credited in full, is in neither: its costs, or its credit past its sales,
+   * would make a loss of what the others were billed. Its costs are in `totalCost`.
    */
+  readonly revenue: bigint;
   readonly margin: bigint;
   readonly marginShareBp: number | null;
-  /** How many of the group's jobs have no revenue yet, and how many an incomplete budget. */
+  /** How many of the group's jobs have no revenue, how many of those were credited in full. */
   readonly noRevenueJobs: number;
+  readonly creditedJobs: number;
+  /** How many have an incomplete budget. */
   readonly budgetIncompleteJobs: number;
 }
 
@@ -140,6 +146,7 @@ interface MutableGroup {
   /** What the jobs with revenue cost. */
   billedCost: bigint;
   noRevenueJobs: number;
+  creditedJobs: number;
   budgetIncompleteJobs: number;
 }
 
@@ -158,6 +165,7 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
           revenue: 0n,
           billedCost: 0n,
           noRevenueJobs: 0,
+          creditedJobs: 0,
           budgetIncompleteJobs: 0,
         };
         groups.set(key, g);
@@ -169,10 +177,13 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
         g.budget += r.budget;
         g.budgetedMaterial += r.costs.material;
       }
-      g.revenue += r.revenue;
-      // Credit notes past a job's sales take from the revenue, so that job's costs count too.
-      if (r.revenue !== 0n) g.billedCost += r.totalCost;
-      if (r.noRevenue) g.noRevenueJobs += 1;
+      if (r.noRevenue) {
+        g.noRevenueJobs += 1;
+        if (r.credited) g.creditedJobs += 1;
+      } else {
+        g.revenue += r.revenue;
+        g.billedCost += r.totalCost;
+      }
       if (r.budgetIncomplete) g.budgetIncompleteJobs += 1;
     }
   }
@@ -191,6 +202,7 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
       margin,
       marginShareBp: marginShareBp(margin, g.revenue),
       noRevenueJobs: g.noRevenueJobs,
+      creditedJobs: g.creditedJobs,
       budgetIncompleteJobs: g.budgetIncompleteJobs,
     };
   });

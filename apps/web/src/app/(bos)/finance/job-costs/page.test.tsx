@@ -72,6 +72,7 @@ const rollup: JobCostRowDto['rollup'] = {
   margin: '37650.00',
   marginShareBp: 1405,
   noRevenue: false,
+  credited: false,
   budgetIncomplete: false,
 };
 const job: JobCostRowDto = {
@@ -99,6 +100,7 @@ const group = (over: Partial<JobCostGroupDto>): JobCostGroupDto => ({
   margin: '356000.00',
   marginShareBp: 1740,
   noRevenueJobs: 1,
+  creditedJobs: 0,
   budgetIncompleteJobs: 0,
   ...over,
 });
