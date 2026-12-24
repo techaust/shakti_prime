@@ -25,7 +25,7 @@ import {
   type CountBin,
 } from '../../../screens/stock-counts';
 import { useCatalogueText } from '../../catalogue/use-spec-text';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { FailureWords, SaveFailure, useFieldFailure } from '../../screens/failure';
 import { useCommand } from '../../screens/use-command';
 import { Page } from '../../shell/page';
 import { SerialEntry, WorkCard, WorkLines, WorkProgress } from '../bin-work';
@@ -112,7 +112,7 @@ export function CountingScreen({
       ? t('recount')
       : row.isSerialTracked
         ? t('scanEach')
-        : t('countIn', { unit: catalogue.unit(row.unit) });
+        : t('countIn', { unit: row.unit });
 
   const primary = !live ? undefined : current !== undefined ? (
     <Button type="submit" form={COUNT_FORM} pending={saving}>
@@ -137,6 +137,19 @@ export function CountingScreen({
     </Button>
   ) : undefined;
 
+  const addUnlisted = (
+    <Button
+      ref={addButton}
+      variant={rows.length === 0 ? 'secondary' : 'ghost'}
+      onClick={() => {
+        setAdding(true);
+      }}
+    >
+      <AddIcon aria-hidden />
+      {t('addUnlisted')}
+    </Button>
+  );
+
   return (
     <Page
       width="form"
@@ -145,7 +158,7 @@ export function CountingScreen({
       description={
         live
           ? left === 0
-            ? t('allCounted')
+            ? t(progress.itemsInBins === 0 ? 'noneListed' : 'allCounted')
             : t('progress', { count: left, all: progress.itemsInBins })
           : t('closed')
       }
@@ -171,7 +184,9 @@ export function CountingScreen({
       {live ? null : (
         <NoticeBand
           tone={count.state === 'cancelled' ? 'plain' : 'done'}
-          title={t(`ended.${count.state === 'cancelled' ? 'cancelled' : 'sent'}`)}
+          title={t(
+            `ended.${count.state === 'cancelled' || count.state === 'posted' ? count.state : 'sent'}`,
+          )}
           {...(count.cancelReason === null ? {} : { detail: count.cancelReason })}
         />
       )}
@@ -235,9 +250,12 @@ export function CountingScreen({
         </WorkCard>
       )}
       {live && rows.length === 0 && current === undefined ? (
-        <EmptyState title={t('empty')} message={t('emptyNote')} />
-      ) : null}
-      {live ? (
+        <EmptyState
+          title={t('empty')}
+          message={t('emptyNote')}
+          {...(bins.length === 0 ? {} : { action: addUnlisted })}
+        />
+      ) : live ? (
         <WorkLines
           title={t('next')}
           lines={waiting
@@ -252,20 +270,7 @@ export function CountingScreen({
             setChosen(waiting.find((row) => keyOf(row) === id));
           }}
         >
-          {bins.length === 0 ? null : (
-            <div>
-              <Button
-                ref={addButton}
-                variant="ghost"
-                onClick={() => {
-                  setAdding(true);
-                }}
-              >
-                <AddIcon aria-hidden />
-                {t('addUnlisted')}
-              </Button>
-            </div>
-          )}
+          {bins.length === 0 ? null : <div>{addUnlisted}</div>}
         </WorkLines>
       ) : null}
       <WorkLines
@@ -283,7 +288,7 @@ export function CountingScreen({
                 <Button
                   size="sm"
                   variant="secondary"
-                  aria-label={t('change', { name: line.name, bin: line.bin ?? '' })}
+                  aria-label={t('changeOf', { name: line.name, bin: line.bin ?? '' })}
                   onClick={() => {
                     setChosen(counted.find((row) => keyOf(row) === line.id));
                   }}
@@ -321,7 +326,7 @@ export function CountingScreen({
         pending={submit.pending}
         {...(submit.failure === undefined
           ? {}
-          : { error: <FailureMessage failure={submit.failure} /> })}
+          : { error: <FailureWords failure={submit.failure} /> })}
         failed={t('sendFailed')}
         onConfirm={() => {
           submit.run({ entityId: count.entityId, countId: count.id }, () => {
@@ -384,12 +389,9 @@ function useSaveCount({ entityId, countId, row, onPending, onSaved }: CountFormP
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
-  const catalogue = useCatalogueText();
   const { row } = props;
   const { save, fieldError, formFailure } = useSaveCount(props);
-  const [typed, setTyped] = useState(
-    row.countedQty === null ? '' : String(Number(row.countedQty)),
-  );
+  const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
   const [wrong, setWrong] = useState(false);
   return (
     <form
@@ -405,7 +407,7 @@ function QuantityCount(props: CountFormProps) {
     >
       <Field
         id="count-qty"
-        label={t('qty', { unit: catalogue.unit(row.unit) })}
+        label={t('qty', { unit: row.unit })}
         helper={t('qtyHelper')}
         error={wrong ? t('qtyInvalid') : fieldError('qty')}
       >
@@ -420,7 +422,7 @@ function QuantityCount(props: CountFormProps) {
           enterKeyHint="done"
         />
       </Field>
-      <FailureMessage failure={formFailure} />
+      <SaveFailure failure={formFailure} />
     </form>
   );
 }
@@ -472,7 +474,7 @@ function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemoved: () =
         }}
       >
         <p className="text-text-muted">{t('serialsSoFar', { count: codes.length })}</p>
-        <FailureMessage failure={formFailure} />
+        <SaveFailure failure={formFailure} />
       </form>
       {camera ? (
         <CameraDialog

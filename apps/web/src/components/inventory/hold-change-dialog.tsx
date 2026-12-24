@@ -16,24 +16,17 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
-import {
-  extendReservation,
-  moveReservation,
-  releaseReservation,
-} from '../../actions/reservations';
+import { extendReservation, moveReservation, releaseReservation } from '../../actions/reservations';
 import { formatDateTime } from '../../screens/format';
 import { plainQuantity } from '../../screens/quotes';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
 export type HoldChange = 'extend' | 'release' | 'move';
 
 /** The hold as the form names it. */
-type Hold = Pick<
-  ReservationRowDto,
-  'id' | 'entityId' | 'hubId' | 'itemName' | 'qty' | 'expiresAt'
->;
+type Hold = Pick<ReservationRowDto, 'id' | 'entityId' | 'hubId' | 'itemName' | 'qty' | 'expiresAt'>;
 
 export interface OpenHoldChange {
   change: HoldChange;
@@ -159,7 +152,7 @@ export function ChangeDialog({
               <Textarea name="reason" rows={3} maxLength={300} />
             </Field>
           )}
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

@@ -135,11 +135,7 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
           <TodoItem icon={wait} title={t('ewayLabel')} detail={t(`eway.${ewayHold}`)} />
         )}
         {paymentHolds ? (
-          <TodoItem
-            icon={wait}
-            title={t('payment.waiting')}
-            detail={t('payment.waitsFor')}
-          />
+          <TodoItem icon={wait} title={t('payment.waiting')} detail={t('payment.waitsFor')} />
         ) : null}
         {loan === null || !loanCounts ? null : (
           <TodoItem
@@ -176,10 +172,7 @@ export async function DispatchGates({ dispatch }: { dispatch: DispatchSheetDto }
       </TodoList>
       {dcr === null || !dcr.required || dcr.problems.length === 0 ? null : (
         <>
-          <ul
-            className="text-body-dense flex flex-col gap-1.5"
-            aria-label={t('panels.listLabel')}
-          >
+          <ul className="text-body-dense flex flex-col gap-1.5" aria-label={t('panels.listLabel')}>
             {dcr.problems.map((p) => (
               <li key={`${p.reason}-${p.itemId ?? ''}-${p.serialId ?? ''}`}>
                 {t(`reasons.${p.reason}`, {

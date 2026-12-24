@@ -193,9 +193,7 @@ export function OpenFileButton({ fileId, children }: { fileId: string; children:
 
 /** One line of the dispatch's More: a form, a file or another page. */
 export type DispatchMoreItem = { id: string; label: string; serious?: boolean } & (
-  | { task: Task }
-  | { fileId: string }
-  | { href: string }
+  { task: Task } | { fileId: string } | { href: string }
 );
 
 /** The rest of what a person may do with the dispatch. */

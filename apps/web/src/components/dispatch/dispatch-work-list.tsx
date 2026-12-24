@@ -1,4 +1,4 @@
-import { hasGrant, type DispatchWorkRowDto, type PermissionGrant } from '@shakti/contracts';
+import type { DispatchWorkRowDto } from '@shakti/contracts';
 import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import type { Route } from 'next';
@@ -38,17 +38,20 @@ interface Standing {
   action?: { href: Route; label: string };
 }
 
+/** What the reader does with a company's dispatches: sends goods, and records e-way bills. */
+export interface DispatchRights {
+  sends: boolean;
+  bills: boolean;
+}
+
 /** Where a dispatch stands: what it waits for, who moves it on, and the reader's own button. */
 async function standingOf(
   row: DispatchWorkRowDto,
-  grants: readonly PermissionGrant[],
+  { sends, bills }: DispatchRights,
   now: Date,
 ): Promise<Standing> {
   const t = await getTranslations('dispatch.work');
   const day = await dayWords(now);
-  const can = (key: Parameters<typeof hasGrant>[1]) => hasGrant(grants, key, 'entity');
-  const sends = can('inventory.dispatch.write');
-  const bills = can('inventory.eway.write');
   const act = (name: 'eway' | 'depart' | 'deliver' | 'ready', label: string) => ({
     action: { href: dispatchActHref(row.id, name), label },
   });
@@ -107,9 +110,17 @@ async function standingOf(
       };
     }
     case 'delivered':
-      return { tone: 'success', badge: t('delivered'), detail: t('fromHub', { hub: row.fromHubName }) };
+      return {
+        tone: 'success',
+        badge: t('delivered'),
+        detail: t('fromHub', { hub: row.fromHubName }),
+      };
     case 'cancelled':
-      return { tone: 'neutral', badge: t('cancelled'), detail: t('fromHub', { hub: row.fromHubName }) };
+      return {
+        tone: 'neutral',
+        badge: t('cancelled'),
+        detail: t('fromHub', { hub: row.fromHubName }),
+      };
   }
 }
 
@@ -126,15 +137,15 @@ function dayOf(row: DispatchWorkRowDto): string {
 export async function DispatchWorkList({
   rows,
   tab,
-  grantsOf,
+  rightsOf,
   companies,
   now,
 }: {
   rows: readonly DispatchWorkRowDto[];
   /** The tab shown; left out for a search, whose rows are in any state. */
   tab?: DispatchTab;
-  /** The reader's grants in a company. */
-  grantsOf: (entityId: number) => readonly PermissionGrant[];
+  /** What the reader does in a company. */
+  rightsOf: (entityId: number) => DispatchRights;
   /** The companies' names, while the list covers several. */
   companies: Readonly<Record<number, string>> | undefined;
   now: Date;
@@ -146,7 +157,7 @@ export async function DispatchWorkList({
       rows.map(async (row) => {
         const [name, standing] = await Promise.all([
           goesTo(row, companies?.[row.entityId]),
-          standingOf(row, grantsOf(row.entityId), now),
+          standingOf(row, rightsOf(row.entityId), now),
         ]);
         return [row.id, { name, standing }] as const;
       }),
@@ -190,8 +201,7 @@ export async function DispatchWorkList({
         },
         {
           id: 'day',
-          header:
-            tab === undefined ? t('columns.last') : t(`columns.day.${tab}`),
+          header: tab === undefined ? t('columns.last') : t(`columns.day.${tab}`),
           cell: (row) => (
             <time dateTime={dayOf(row)} className="tabular-nums">
               {day(dayOf(row))}

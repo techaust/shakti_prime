@@ -1,6 +1,6 @@
 'use client';
 
-import type { StockCountState } from '@shakti/contracts';
+import type { StockCountReviewDto, StockCountState } from '@shakti/contracts';
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { getStockCountReview, recountStockCount } from '../../../actions/stock-counts';
-import { FailureMessage } from '../../screens/failure';
+import { SaveFailure } from '../../screens/failure';
 import { useCommand, useQuery } from '../../screens/use-command';
 import type { MissingSerial } from './post-count-dialog';
 
@@ -17,9 +17,7 @@ import type { MissingSerial } from './post-count-dialog';
 const CancelCountDialog = dynamic(() =>
   import('./cancel-count-dialog').then((m) => m.CancelCountDialog),
 );
-const PostCountDialog = dynamic(() =>
-  import('./post-count-dialog').then((m) => m.PostCountDialog),
-);
+const PostCountDialog = dynamic(() => import('./post-count-dialog').then((m) => m.PostCountDialog));
 
 /** The count a page is about. */
 interface CountKey {
@@ -63,7 +61,7 @@ export function CountTasks({
   const t = useTranslations('inventory.counts');
   const router = useRouter();
   const [open, setOpen] = useState<{ task: 'post' | 'cancel'; to: ReturnFocusTo } | undefined>();
-  const { load, failure } = useQuery();
+  const { load, failure } = useQuery<StockCountReviewDto>();
   const close = () => {
     setOpen(undefined);
   };
@@ -95,7 +93,7 @@ export function CountTasks({
           setOpen({ task: 'post', to });
         },
         cancel,
-        failure: failure === undefined ? undefined : <FailureMessage failure={failure} />,
+        failure: failure === undefined ? undefined : <SaveFailure failure={failure} />,
       }}
     >
       {children}
@@ -219,7 +217,7 @@ export function CountAgainButton({
       >
         {t('recount')}
       </Button>
-      {again.failure === undefined ? null : <FailureMessage failure={again.failure} />}
+      {again.failure === undefined ? null : <SaveFailure failure={again.failure} />}
     </span>
   );
 }

@@ -140,11 +140,7 @@ export default async function ItemPage({
     adjust: can('inventory.stock.adjust'),
     move: can('inventory.stock.move') && thing.isActive,
     levels: can('procurement.po.write'),
-    extend: can('inventory.stock.adjust')
-      ? 'stock'
-      : can('sales.order.cancel')
-        ? 'order'
-        : null,
+    extend: can('inventory.stock.adjust') ? 'stock' : can('sales.order.cancel') ? 'order' : null,
   };
   const hubNames = new Map(hubs.data.hubs.map((hub) => [hub.code, hub.name]));
   const lowRow = low.data.items[0];

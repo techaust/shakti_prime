@@ -18,7 +18,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { printLabels, reprintLabels } from '../../actions/labels';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage, SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -32,9 +32,9 @@ type Stage =
  * Print labels, or print them again with why (Q1, docs/03-roadmap-appendix/phase3.md §7.4): the
  * render worker prints the sheet at the label stock's size (in this process when no queue is
  * configured, so it is often ready at once), and the dialog waits for its file, then offers to
- * open it for the hub's label printer. A reprint asks why first; the reason is kept with each
- * label in the Activity log. `either` is for a label that may have been printed before, which only
- * the person knows: with a reason it is a reprint, without one a first label.
+ * open it for the hub's label printer. `either` is for a label that may have been printed before,
+ * which only the person knows: with a reason it is a reprint, whose reason is kept with each label
+ * in the Activity log, and without one a first label.
  */
 export function LabelsDialog({
   mode,
@@ -46,7 +46,7 @@ export function LabelsDialog({
   returnFocusTo,
   onClose,
 }: {
-  mode: 'print' | 'reprint' | 'either';
+  mode: 'print' | 'either';
   entityId: number;
   labelKind: PrintableLabelKind;
   ids: readonly string[];
@@ -85,7 +85,7 @@ export function LabelsDialog({
     e.preventDefault();
     if (pending || stage.kind !== 'ask') return;
     const note = mode === 'print' ? '' : formText(new FormData(e.currentTarget), 'note');
-    if (mode === 'print' || (mode === 'either' && note === '')) {
+    if (mode === 'print' || note === '') {
       setProblem(false);
       print.run({ entityId, labelKind, ids: [...ids] }, printed);
       return;
@@ -123,8 +123,8 @@ export function LabelsDialog({
           {mode === 'print' ? null : (
             <Field
               id="label-note"
-              label={mode === 'either' ? t('noteAgain') : t('note')}
-              helper={mode === 'either' ? t('noteAgainHelper') : t('noteHelper')}
+              label={t('noteAgain')}
+              helper={t('noteAgainHelper')}
               error={problem ? t('noteInvalid') : fieldError('note')}
             >
               <Textarea
@@ -139,7 +139,7 @@ export function LabelsDialog({
           <p className="text-sm" role="status" aria-live="polite">
             {status}
           </p>
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <FailureMessage failure={openFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>

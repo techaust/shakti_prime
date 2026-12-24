@@ -17,7 +17,7 @@ import {
   WorkProgress,
   type WorkLine,
 } from '../inventory/bin-work';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
@@ -129,14 +129,12 @@ export function PickingScreen({
 
   const back = { href: dispatchHref(dispatchId), label: customer };
   const progress = <WorkProgress done={done.length} all={lines.length} />;
-  const picked = done.map(
-    (each): WorkLine => ({
-      id: each.id,
-      bin: each.bins[0],
-      name: each.itemName,
-      detail: t('pickedQty', { qty: plainQty(each.qtyPicked) }),
-    }),
-  );
+  const picked = done.map((each): WorkLine => ({
+    id: each.id,
+    bin: each.bins[0],
+    name: each.itemName,
+    detail: t('pickedQty', { qty: plainQty(each.qtyPicked) }),
+  }));
   if (line === undefined) {
     return (
       <Page
@@ -240,7 +238,7 @@ export function PickingScreen({
             </Button>
           </div>
         ) : null}
-        {pick.failure === undefined ? null : <FailureMessage failure={pick.failure} />}
+        {pick.failure === undefined ? null : <SaveFailure failure={pick.failure} />}
       </WorkCard>
       <WorkLines
         title={t('next')}

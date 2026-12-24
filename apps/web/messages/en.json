@@ -740,7 +740,7 @@
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
     "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
     "content_type_not_json": "This app sent something we can't read. Update the app, then try again.",
-    "session_is_current": "This is the browser you are using. Use Sign out in your profile menu to sign out here.",
+    "session_is_current": "This is the browser you are using. To sign out here, open the menu under your name and choose Sign out.",
     "stock_count_live": "This company already has a stock count under way in this hub. Finish or cancel it before you start another.",
     "stock_count_hub_transit": "Goods in transit can't be counted. Choose a godown or a factory.",
     "stock_count_bin_outside": "That bin isn't part of this count. Choose a bin from the count's list.",
@@ -880,7 +880,7 @@
     "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
     "document_request_nothing_missing": "Every document this step needs is already filed.",
     "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
-    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › Message templates.",
     "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
     "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
     "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
@@ -1037,7 +1037,8 @@
     "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "slot_step_required": "Choose the step this visit is for.",
     "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
-    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements."
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
+    "answer_lost": "The answer did not arrive. Check your connection, then try again. Nothing is saved twice."
   },
   "auth": {
     "signIn": {
@@ -2266,6 +2267,32 @@
       "swapNo": "Keep the item",
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
+    },
+    "viewForm": "A form",
+    "form": {
+      "title": "Opening hours of a hub",
+      "intro": "A form that is saved as a whole. Nothing you change here is kept.",
+      "state": "Open today",
+      "back": "Shared parts",
+      "name": "Name of the hub",
+      "phone": "Phone number of the hub",
+      "nameStart": "Central hub",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "opens": "Opens at",
+      "breakFrom": "Break from",
+      "breakUntil": "Break until",
+      "closes": "Closes at",
+      "cancel": "Undo changes",
+      "save": "Save changes",
+      "saved": "Your changes are saved until you leave this page."
     }
   },
   "errorPage": {
@@ -7498,7 +7525,7 @@
       "pdfHeading": "Quote document",
       "pdfReady": "The quote document is ready.",
       "pdfWaiting": "The quote document is being prepared. This takes a few seconds.",
-      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again from Integration health, then open this quote again.",
+      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again: in Settings, under “Is everything working?”. Then open this quote again.",
       "open": "Open the document",
       "send": "Send the quote",
       "sendIntro": "Send this quote to the customer on WhatsApp, or record that you gave them its document.",
@@ -9162,7 +9189,7 @@
     "company": "Company",
     "noCompany": "You do not work for any company yet.",
     "sourcesHeading": "Forms and websites",
-    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. A form not connected here is kept aside on Integration health until it is.",
+    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, in Settings under “Is everything working?”, until it is connected.",
     "connect": "Connect a form",
     "noSources": "No forms or websites are connected to this company yet.",
     "provider": {
@@ -9265,7 +9292,7 @@
     "forSite": "For {name}",
     "siteGone": "a website no longer connected",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "turnOffTitle": "Turn off {label}?",
     "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one."
@@ -10165,27 +10192,25 @@
     },
     "hubs": {
       "title": "Hubs and bins",
-      "intro": "The group's hubs and the bins in each. Every company's stock is kept in these bins.",
-      "groupNote": "Hubs and bins are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-      "empty": "No hubs are set up yet.",
-      "addHub": "Add hub",
-      "hubTitle": "{name} ({code})",
-      "hubLine": "{kind} · {address}",
-      "editHub": "Edit {name}",
-      "addBin": "Add bin to {name}",
-      "archiveHub": "Archive {name}",
-      "editBin": "Edit {bin}",
-      "archiveBin": "Archive {bin}",
+      "intro": "Every company keeps its stock in these hubs, bin by bin.",
+      "groupNote": "Hubs and bins are shared by every company",
+      "empty": "No hub is set up yet",
+      "addHub": "Add a hub",
+      "editHub": "Change the hub",
+      "addBin": "Add a bin",
+      "archiveHub": "Archive the hub",
+      "editBin": "Change the bin",
+      "archiveBin": "Archive the bin",
       "binsCaption": "Bins of {name}",
-      "noBins": "This hub has no bins yet.",
+      "noBins": "This hub has no bins yet",
       "columns": {
         "bin": "Bin",
         "kind": "Kind",
-        "actions": "Actions"
+        "actions": "More"
       },
-      "archiveHubTitle": "Archive {name}",
+      "archiveHubTitle": "Archive {name}?",
       "archiveHubIntro": "The hub and its bins will no longer be used. A hub that still holds stock can't be archived.",
-      "archiveBinTitle": "Archive bin {bin}",
+      "archiveBinTitle": "Archive bin {bin}?",
       "archiveBinIntro": "The bin will no longer be used. A bin that still holds stock can't be archived.",
       "archived": "Archived.",
       "archiveSubmit": "Archive",
@@ -10222,7 +10247,24 @@
         "codeInvalid": "Enter a code of letters, digits and hyphens, up to 41 characters.",
         "kind": "Kind of bin",
         "submit": "Save bin"
-      }
+      },
+      "groupNoteHow": "To add or change them, choose All companies at the top first. If you do not work in every company, ask an Executive who does.",
+      "failed": "The hubs did not load",
+      "emptyNote": "Stock is kept in a hub's bins, so a hub comes first.",
+      "hub": "Hub",
+      "moreOf": "More about {name}",
+      "aboutHub": "About this hub",
+      "noBinsNote": "Stock is put away in a bin.",
+      "facts": {
+        "kind": "Kind",
+        "code": "Code",
+        "address": "Address",
+        "pinCode": "PIN code",
+        "serves": "Serves first",
+        "pinCodes": "{count, plural, one {1 PIN code} other {{count, number} PIN codes}}"
+      },
+      "archiveKeep": "Keep it",
+      "questionFailed": "The question did not open. Try again."
     },
     "valuation": {
       "title": "Stock valuation",
@@ -10232,10 +10274,8 @@
       "date": "Date",
       "dateHelper": "The value at the close of this day.",
       "dateInvalid": "Enter a date on or before today.",
-      "apply": "Show valuation",
       "caption": "Stock value by hub and category",
-      "empty": "The company held no stock at that date.",
-      "total": "Total value: {value}",
+      "empty": "No stock on that day",
       "columns": {
         "hub": "Hub",
         "category": "Category",
@@ -10247,7 +10287,9 @@
       "download": "Download file",
       "downloaded": "The file is saved in your downloads.",
       "fileName": "Stock value {date}.csv",
-      "allTotal": "Total"
+      "allTotal": "Total",
+      "failed": "The value did not load",
+      "emptyNote": "The company held nothing at the close of it."
     },
     "serial": {
       "title": "Serial number",
@@ -10275,21 +10317,14 @@
       "noMovements": "No movements yet."
     },
     "labels": {
-      "printLabels": "Print labels for {name}",
+      "printLabels": "Print the bin labels",
       "firstLabel": "Print the label",
-      "reprintLabel": "Print the label again",
       "printHubTitle": "Bin labels for {name}",
       "printHubIntro": "{count, plural, one {One label} other {# labels}}, one for each bin of this hub. Open the sheet when it is ready and print it on the hub's label printer.",
       "printBinTitle": "Label for bin {bin}",
       "printBinIntro": "One label for this bin of {hub}. Open it when it is ready and print it on the hub's label printer.",
       "printSerialTitle": "Label for {serial}",
       "printSerialIntro": "One label for this serial number. Open it when it is ready and print it on the hub's label printer.",
-      "reprintBinTitle": "New label for bin {bin}",
-      "reprintBinIntro": "A new label for this bin of {hub}. Say why it needs one; the reason is kept with the bin's history.",
-      "reprintSerialTitle": "New label for {serial}",
-      "reprintSerialIntro": "A new label for this serial number. Say why it needs one; the reason is kept with the serial's history.",
-      "note": "Why it needs a new label",
-      "noteHelper": "Such as a torn, faded or lost label. 3 to 300 characters.",
       "noteInvalid": "Say why in 3 to 300 characters.",
       "printSubmit": "Print labels",
       "printOneSubmit": "Print the label",
@@ -10298,32 +10333,26 @@
       "slow": "The labels are taking longer than usual. Close this and try again in a minute.",
       "openLabels": "Open the labels",
       "packages": "{count, plural, one {Print the label} other {Print labels}}",
-      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
       "printPackagesTitle": "Package labels for dispatch {number}",
       "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
-      "reprintPackagesTitle": "New package labels for dispatch {number}",
-      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
       "noteAgain": "Why it needs a new label",
       "noteAgainHelper": "Leave this empty for its first label. For a torn, faded or lost one, say so in 3 to 300 characters."
     },
     "counts": {
       "title": "Stock counts",
-      "intro": "Count what a hub holds. Counters see the bins and items, never what the records expect; the Inventory Manager reviews what differs and posts it.",
       "company": "Company",
-      "state": "Status",
-      "allStates": "All counts",
-      "apply": "Show counts",
+      "state": "Stage",
+      "allStates": "Any stage",
       "filters": "Choose the counts to show",
-      "caption": "Stock counts, newest first",
-      "empty": "No stock counts match.",
-      "loadMore": "Show more counts",
       "columns": {
         "hub": "Hub",
-        "scope": "What is counted",
-        "state": "Status",
         "started": "Started",
         "startedBy": "Started by",
-        "open": "Open"
+        "standing": "Where it stands",
+        "result": "Result",
+        "counted": "Counted",
+        "finished": "Finished",
+        "actions": "Your next step"
       },
       "scopes": {
         "hub": "The whole hub",
@@ -10333,13 +10362,12 @@
       "states": {
         "open": "Not started",
         "counting": "Counting",
-        "review": "In review",
-        "posted": "Posted",
+        "review": "To review",
+        "posted": "Finished",
         "cancelled": "Cancelled"
       },
       "openCount": "Count",
       "openReview": "Review",
-      "openFor": "Open the count of {hub}",
       "start": {
         "open": "Start a count",
         "title": "Start a stock count",
@@ -10356,7 +10384,8 @@
         "items": "Items to count",
         "itemsMissing": "Add at least one item.",
         "submit": "Start count",
-        "started": "Count started."
+        "started": "Count started.",
+        "binsLoading": "The bins are loading"
       },
       "findItem": {
         "label": "Find an item",
@@ -10372,50 +10401,52 @@
       },
       "sheet": {
         "title": "Stock count",
-        "heading": "Count {hub}",
-        "intro": "Count what you find in each bin, item by item. Enter what you see on the shelf.",
         "chooseBin": "Bin to count",
         "allBins": "All bins",
         "binChoice": "{bin}: {count, plural, =0 {all counted} one {# item left} other {# items left}}",
-        "progress": "{count, plural, =0 {Every item is counted.} one {# item still to count.} other {# items still to count.}}",
-        "recountProgress": "{count, plural, one {# item to count again.} other {# items to count again.}}",
-        "bin": "Bin {bin}",
-        "binList": "Items in bin {bin}",
-        "empty": "Nothing is listed to count here. Add any item you find below.",
-        "toCount": "To count",
+        "progress": "{count, number} of {all, number} items left to count",
+        "empty": "Nothing is listed here",
         "counted": "Counted",
-        "recount": "Count again",
+        "recount": "Count this one again",
         "youEntered": "You entered {qty}",
         "youFound": "{count, plural, =0 {You found no serial numbers} one {You found # serial number} other {You found # serial numbers}}",
         "countItem": "Count {name}",
-        "countButton": "Count",
         "changeButton": "Change",
-        "change": "Change count of {name}",
-        "qty": "Quantity counted",
-        "qtyHelper": "In {unit}. Enter 0 if there is none.",
+        "changeOf": "Change the count of {name} in bin {bin}",
+        "qty": "{unit, select, nos {How many are here?} set {How many sets are here?} metre {How many metres are here?} kg {How many kilograms are here?} litre {How many litres are here?} kw {How many kW are here?} hour {How many hours are here?} other {How much is here?}}",
+        "qtyHelper": "Enter 0 if there is none.",
         "qtyInvalid": "Enter zero or more, with up to three decimals.",
-        "serial": "Serial number",
-        "serialHelper": "Scan or type a serial number, then press Add.",
-        "addSerial": "Add",
-        "serialRepeat": "You have already added this serial number.",
-        "serialPattern": "This doesn't look like a serial number of this item. Check the label.",
-        "serialsFound": "Serial numbers found",
-        "noSerials": "No serial numbers added. Save to record that none are here.",
-        "removeSerial": "Remove {serial}",
-        "remove": "Remove",
-        "save": "Save count",
-        "saved": "Count saved.",
-        "close": "Close",
-        "found": "Found an item that isn't listed?",
-        "foundIntro": "Choose the bin, find the item, then count it.",
+        "save": "Save",
+        "saved": "{item} is saved.",
+        "foundIntro": "For an item that stands in a bin and is not on the list. Choose its bin, then find the item.",
         "foundBin": "Bin",
-        "foundCount": "Count it",
         "submit": "Send for review",
         "submitted": "Sent for review.",
-        "submitHint": "Count every item, and every item asked for again, before you send the count for review.",
-        "closed": "This count is not open for counting. {state}.",
+        "closed": "The counting is over.",
         "reviewLink": "Review this count",
-        "back": "Back to stock counts"
+        "allCounted": "Every item is counted.",
+        "emptyNote": "Add what you find, then count it.",
+        "look": "Count what you see on the shelf.",
+        "scanEach": "Scan each serial number",
+        "countIn": "{unit, select, set {Count in sets} metre {Count in metres} kg {Count in kilograms} litre {Count in litres} kw {Count in kW} hour {Count in hours} other {Count them}}",
+        "serialsSoFar": "{count, plural, =0 {Nothing is scanned yet. Saving now records that none are here.} one {1 serial number so far. Scan every one you find, then save.} other {{count, number} serial numbers so far. Scan every one you find, then save.}}",
+        "scan": "Scan with the camera",
+        "saveNext": "Save and go to the next",
+        "nextBin": "Go to the next bin",
+        "next": "Next",
+        "addUnlisted": "Add an unlisted item",
+        "more": "More about this count",
+        "failed": "The count did not load",
+        "ended": {
+          "sent": "This count is sent for review",
+          "cancelled": "This count was cancelled",
+          "posted": "This count is finished"
+        },
+        "sendTitle": "Send the count of {hub} for review?",
+        "sendDetail": "The Inventory Manager checks it. You can no longer change what is counted, unless one is asked for again.",
+        "sendKeep": "Go on counting",
+        "sendFailed": "The question did not open. Try again.",
+        "noneListed": "The records list nothing to count here."
       },
       "printSheet": {
         "title": "Stock count sheet",
@@ -10425,31 +10456,23 @@
       },
       "review": {
         "title": "Review stock count",
-        "heading": "Review the count of {hub}",
-        "intro": "Each line shows what the records held when it was counted, with what moved in the bin during the count. Ask for anything that looks wrong to be counted again.",
-        "caption": "What was counted, against the records",
-        "noLines": "Nothing was listed or found in this count.",
+        "noLines": "Nothing was listed or found",
         "columns": {
-          "bin": "Bin",
           "item": "Item",
-          "serial": "Serial number",
-          "atStart": "At the start",
-          "moved": "Moved during the count",
-          "expected": "Records when counted",
           "counted": "Counted",
-          "variance": "Difference",
-          "value": "Value",
-          "actions": "Actions"
+          "value": "Worth at cost",
+          "actions": "Count again",
+          "records": "Records",
+          "difference": "Difference"
         },
-        "firstCount": "First count {qty}",
+        "firstCount": "First counted as {qty}.",
         "notCounted": "Not counted yet",
         "recountOpen": "Asked again",
         "recount": "Count again",
         "recountItem": "Count again: {name} in bin {bin}",
         "recountAsked": "Asked for that item to be counted again.",
         "netValue": "Net value of the differences: {value}",
-        "movementsCaption": "Stock moved in the counted bins since the count started",
-        "movementsEmpty": "No stock moved in the counted bins during the count.",
+        "movementsCaption": "Stock moved while it was counted",
         "moreMovements": "Only the latest 200 movements are shown.",
         "movementColumns": {
           "movedAt": "When",
@@ -10459,39 +10482,107 @@
           "to": "To",
           "qty": "Quantity"
         },
-        "notReady": "The count can be posted once it is in review, every item is counted and nothing is waiting to be counted again.",
-        "blocked": "Some lines can't be posted yet, and each says why. Settle them, then post the count.",
-        "print": "Print sheet",
+        "print": "Print to sign",
         "newTab": " (opens in a new tab)",
-        "back": "Back to stock counts",
-        "countLink": "Open the counting screen",
+        "countLink": "Open the counting page",
         "post": {
-          "title": "Post this count",
-          "intro": "Each difference becomes a stock movement, so the records then match what was counted.",
-          "note": "Note for the records",
-          "noteHelper": "Why the stock differs, 3 to 300 characters. It is kept with every movement.",
+          "title": "Post this count?",
+          "intro": "{count, plural, =0 {Nothing changes in stock: what was counted matches the records.} one {The stock of 1 item changes to what was found. This cannot be undone.} other {The stock of {count, number} items changes to what was found. This cannot be undone.}}",
+          "note": "Why the stock differs",
+          "noteHelper": "3 to 300 characters. It is kept with every change.",
           "noteInvalid": "Write 3 to 300 characters.",
           "serialNote": "Why {serial} is missing (optional)",
           "serialNoteInvalid": "Write 3 to 300 characters, or leave it empty.",
-          "submit": "Post count",
-          "posted": "Count posted. The stock now matches what was counted.",
-          "confirmTitle": "Post this count now",
-          "confirmIntro": "{count, plural, =0 {No line changes stock: everything counted matches the records.} one {# line changes stock. This cannot be undone.} other {# lines change stock. This cannot be undone.}}"
+          "submit": "Post the count",
+          "posted": "Count posted. The stock now matches what was counted."
         },
         "cancel": {
-          "open": "Cancel count",
           "title": "Cancel this count",
           "intro": "Nothing will move. Counters can no longer count it, and anything already counted is lost.",
           "reason": "Reason",
           "reasonHelper": "3 to 300 characters.",
           "reasonInvalid": "Write 3 to 300 characters.",
-          "submit": "Cancel count",
+          "submit": "Cancel the count",
           "cancelled": "Count cancelled."
+        },
+        "noLinesNote": "This count has no item in it.",
+        "noDifference": "Nothing differs",
+        "noDifferenceNote": "What was counted matches the records.",
+        "failed": "The review did not load",
+        "about": "{what}, started on {date} by {name}.",
+        "aboutFinished": "{what}, finished on {date}. {name} started it.",
+        "more": "More about this count",
+        "atCost": "Show the value at cost",
+        "sections": "Items of this count",
+        "tabs": {
+          "differences": "Differences",
+          "corrected": "What was corrected",
+          "all": "All items",
+          "value": "Value at cost"
+        },
+        "postedNote": "Note: {note}",
+        "noCost": "No cost known",
+        "inBin": "Bin {bin}.",
+        "missing": "{count, plural, one {Serial number {serials} was not found.} other {Serial numbers {serials} were not found.}}",
+        "extra": "{count, plural, one {Serial number {serials} was not in the records here.} other {Serial numbers {serials} were not in the records here.}}",
+        "moved": "{qty} moved during the count and is allowed for.",
+        "twice": "Counted twice.",
+        "band": {
+          "cancelled": "This count was cancelled",
+          "askedAgain": "{count, plural, one {1 item is being counted again} other {{count, number} items are being counted again}}",
+          "left": "{count, number} of {all, number} items are left to count",
+          "toSend": "Every item is counted",
+          "leftNote": "The count can be posted once it is counted and sent for review.",
+          "storeCounts": "The store counts it.",
+          "storeSends": "The store sends it for review.",
+          "refused": "{count, plural, one {1 item cannot be posted yet} other {{count, number} items cannot be posted yet}}",
+          "refusedNote": "Each says why below. Settle them, then post the count.",
+          "same": "Everything matches the records",
+          "sameNote": "Posting it closes the count. No stock changes.",
+          "differ": "{count, number} of {all, number} items differ from the records",
+          "differNote": "Check them, or have one counted again. Then post the count, and the stock changes to what was found.",
+          "post": "Post the count",
+          "none": "The records list nothing to count here",
+          "noneNote": "The store adds what it finds, then sends the count for review. Or cancel it."
         }
       },
-      "cancelCount": "Cancel count",
-      "cancelFor": "Cancel count: {hub}",
-      "cancelMovedOn": "This count is no longer waiting to start. The list now shows where it stands."
+      "cancelCount": "Cancel the count",
+      "cancelMovedOn": "Someone has started counting. Look at what is counted before you cancel.",
+      "about": "Count a hub's shelves, then set the stock right.",
+      "sections": "Counts by stage",
+      "openUrgent": "waiting to be counted or reviewed",
+      "anyCompany": "Every company",
+      "failed": "The counts did not load",
+      "hiddenNote": "Stock in a hub that is being counted does not show in Stock to whoever counts it, until its count ends.",
+      "tabs": {
+        "open": "Open",
+        "finished": "Finished"
+      },
+      "captions": {
+        "open": "Open counts",
+        "finished": "Finished counts"
+      },
+      "storeCounts": "The store counts it",
+      "storeSends": "The store sends it for review",
+      "managerReviews": "The Inventory Manager reviews it",
+      "left": "{count, plural, =0 {Every item is counted} one {1 item left to count} other {{count, number} items left to count}}",
+      "differ": "{count, plural, =0 {Nothing differs} one {1 item differs} other {{count, number} items differ}}",
+      "corrected": "{count, plural, =0 {Everything matched} one {1 item corrected} other {{count, number} items corrected}}",
+      "countedOf": "{done, number} of {all, number}",
+      "actionOf": "{action}, {hub}",
+      "empty": {
+        "open": {
+          "title": "No count is open",
+          "note": "A count shows here from its start until it is posted."
+        },
+        "finished": {
+          "title": "No count is finished yet",
+          "note": "A count shows here once it is posted or cancelled."
+        },
+        "noMatch": "No count matches",
+        "noMatchNote": "Take the filters off to see the others.",
+        "showAll": "Show all"
+      }
     },
     "stockTabs": {
       "label": "Stock and its screens",
@@ -10595,7 +10686,8 @@
       "removeIntro": "No purchase order is drafted for this item when it runs low at {hub}. Orders already drafted stay.",
       "removeConfirm": "Remove the level",
       "keep": "Keep the level",
-      "removed": "Reorder level removed."
+      "removed": "Reorder level removed.",
+      "questionFailed": "The question did not open. Try again."
     },
     "itemPage": {
       "screen": "Item in stock",
@@ -12565,7 +12657,8 @@
     "cameraDenied": "The camera could not be opened. Allow the camera for this site, or use a handheld scanner.",
     "cameraNone": "This device has no camera the browser can use. Use a handheld scanner, or type the code.",
     "closeCamera": "Done",
-    "unchecked": "{code} was not checked. Check the signal, then scan it again."
+    "unchecked": "{code} was not checked. Check the signal, then scan it again.",
+    "cameraNotOpened": "The camera did not open. Check your connection, then try again."
   },
   "schedule": {
     "title": "Visit schedule",
@@ -15568,5 +15661,8 @@
         "about": "What each assistant may do, and its cost"
       }
     }
+  },
+  "formPage": {
+    "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   }
 }

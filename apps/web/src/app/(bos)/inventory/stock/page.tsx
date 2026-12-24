@@ -1,7 +1,7 @@
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -117,11 +117,7 @@ export default async function StockPage({
         ? {
             primary: (
               <Button asChild>
-                <Link
-                  href={
-                    withQuery('/procurement/orders/new', { company: kept.company }) as Route
-                  }
-                >
+                <Link href={withQuery('/procurement/orders/new', { company: kept.company })}>
                   <AddIcon aria-hidden />
                   {t('newOrder')}
                 </Link>
@@ -129,7 +125,9 @@ export default async function StockPage({
             ),
           }
         : {})}
-      more={<PageMore label={t('more')} items={await moreItems(view, asked ?? soleOf(principal))} />}
+      more={
+        <PageMore label={t('more')} items={await moreItems(view, asked ?? soleOf(principal))} />
+      }
       tabs={
         <StockTabs
           current={view}
@@ -149,7 +147,9 @@ export default async function StockPage({
           companies: several ? principal.entityIds.map((id) => [id, names[id]] as const) : [],
         })}
       />
-      {answer?.ok === true ? <HiddenHubs hubs={answer.data.hiddenHubs} companies={companies} /> : null}
+      {answer?.ok === true ? (
+        <HiddenHubs hubs={answer.data.hiddenHubs} companies={companies} />
+      ) : null}
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {low?.ok === true && low.data.items.length > 0 ? (
         <RunningLowList rows={low.data.items} companies={companies} />
@@ -255,7 +255,7 @@ async function Nothing({
         message={t('noMatchNote')}
         action={
           <Button asChild variant="secondary">
-            <Link href={withQuery(PATH, { view, company }) as Route}>{t('showAll')}</Link>
+            <Link href={withQuery(PATH, { view, company })}>{t('showAll')}</Link>
           </Button>
         }
       />

@@ -16,7 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { cancelStockCount } from '../../../actions/stock-counts';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { SaveFailure, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 
@@ -81,7 +81,7 @@ export function CancelCountDialog({
           >
             <Textarea name="cancelReason" rows={3} maxLength={300} />
           </Field>
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

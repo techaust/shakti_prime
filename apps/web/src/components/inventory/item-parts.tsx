@@ -21,7 +21,13 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
-import { formatQty, istDate, rupeesOfRate, serialHref, stockCardHref } from '../../screens/inventory';
+import {
+  formatQty,
+  istDate,
+  rupeesOfRate,
+  serialHref,
+  stockCardHref,
+} from '../../screens/inventory';
 import { orderHref } from '../../screens/orders';
 import { STOCK_REASONS } from '../../screens/contract-values';
 import { oneOf, wordsOf } from '../../screens/words';
@@ -84,7 +90,9 @@ export async function ItemBand({
       tone={door === undefined ? 'others' : 'you'}
       title={title}
       detail={[
-        ...(low.need === 'order_waiting' && first !== null ? [t('first', { customer: first })] : []),
+        ...(low.need === 'order_waiting' && first !== null
+          ? [t('first', { customer: first })]
+          : []),
         t('sentence', { text: words.forNeed({ ...low, supply }) }),
       ].join(' ')}
       {...(door === undefined
@@ -92,7 +100,7 @@ export async function ItemBand({
         : {
             action: (
               <Button asChild variant="secondary">
-                <Link href={door.href as Route}>{door.label}</Link>
+                <Link href={door.href}>{door.label}</Link>
               </Button>
             ),
           })}
@@ -429,13 +437,11 @@ export async function ItemVendors({
                 cell: (row: Supplier) => (
                   <Button asChild size="sm" variant="secondary">
                     <Link
-                      href={
-                        withQuery('/procurement/orders/new', {
-                          company: String(entityId),
-                          vendor: row.vendorId,
-                          item: suppliers.itemId,
-                        }) as Route
-                      }
+                      href={withQuery('/procurement/orders/new', {
+                        company: String(entityId),
+                        vendor: row.vendorId,
+                        item: suppliers.itemId,
+                      })}
                       aria-label={t('orderFrom', { vendor: row.vendorName })}
                     >
                       {t('order')}
@@ -460,7 +466,8 @@ export async function ItemPlaces({ stock }: { stock: readonly StockBalanceRowDto
       </Section>
     );
   }
-  const hubs = Map.groupBy(stock, (row) => row.hubId);
+  const hubs = new Map<string, StockBalanceRowDto[]>();
+  for (const row of stock) hubs.set(row.hubId, [...(hubs.get(row.hubId) ?? []), row]);
   return (
     <Section title={t('title')}>
       <Facts
@@ -649,7 +656,7 @@ export async function LastMovements({
           </ul>
           <div>
             <Button asChild variant="secondary" size="sm">
-              <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all' }) as Route}>
+              <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all' })}>
                 {t('all')}
               </Link>
             </Button>

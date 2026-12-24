@@ -12,7 +12,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 
 /**
@@ -70,7 +70,7 @@ export function FormDialog({
             <DialogDescription>{intro}</DialogDescription>
           </DialogHeader>
           {children}
-          {failure === undefined ? null : <FailureMessage failure={failure} />}
+          {failure === undefined ? null : <SaveFailure failure={failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

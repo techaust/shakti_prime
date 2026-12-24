@@ -82,7 +82,7 @@ async function extrasOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string, E
                                           and l.state in (${liveStates}))`
                  : sql``
              }
-             then (select count(distinct m.item_id)::int from stock_movements m
+             then (select count(distinct (m.item_id, coalesce(m.from_bin_id, m.to_bin_id)))::int from stock_movements m
                     where m.ref_type = 'stock_count' and m.ref_id = c.id
                       and m.entity_id = c.entity_id) end`;
   const progress = !readsProgress
@@ -157,9 +157,9 @@ export async function readCountTabs(ctx: Ctx, rawInput: unknown): Promise<CountT
 
 /**
  * How many items differ in each of these counts while it waits for review, for a holder of
- * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`). A
- * count in another state (one with an item asked for again is being counted), or of a company
- * outside the request, is left out.
+ * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`). An
+ * item counted in two bins is two, as everywhere in a count. A count in another state (one with an
+ * item asked for again is being counted), or of a company outside the request, is left out.
  */
 export async function readCountDifferences(
   ctx: Ctx,
@@ -177,7 +177,10 @@ export async function readCountDifferences(
     const lines = await readReviewLines(ctx.tx, id);
     // A line nobody counted has no variance.
     const differ = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0);
-    counts.push({ countId: id, itemsDiffer: new Set(differ.map((l) => l.itemId)).size });
+    counts.push({
+      countId: id,
+      itemsDiffer: new Set(differ.map((l) => `${l.binId}/${l.itemId}`)).size,
+    });
   }
   return CountDifferencesDto.parse({ counts });
 }

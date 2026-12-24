@@ -21,7 +21,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { removeReorderRule, setReorderRule } from '../../actions/purchase-orders';
 import { formatQty, quantityFromTyped } from '../../screens/inventory';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureWords, SaveFailure, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import type { HubChoice } from './stock-dialogs';
@@ -137,7 +137,7 @@ export function LevelDialog({
               defaultValue={rule === undefined ? '' : formatQty(rule.reorderQty)}
             />
           </Field>
-          <FailureMessage failure={formFailure} />
+          <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}
@@ -160,7 +160,6 @@ export function RemoveLevelQuestion({
   onSaved,
 }: LevelProps & { rule: ReorderRuleRowDto }) {
   const t = useTranslations('inventory.level');
-  const shell = useTranslations('shell');
   const { run, pending, failure } = useCommand(removeReorderRule);
   return (
     <Question
@@ -174,8 +173,8 @@ export function RemoveLevelQuestion({
       keepLabel={t('keep')}
       serious
       pending={pending}
-      {...(failure === undefined ? {} : { error: <FailureMessage failure={failure} /> })}
-      failed={shell('moreFailed')}
+      {...(failure === undefined ? {} : { error: <FailureWords failure={failure} /> })}
+      failed={t('questionFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
         run({ ruleId: rule.id }, () => {

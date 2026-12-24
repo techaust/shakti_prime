@@ -29,19 +29,33 @@ export interface DispatchListAsk {
   kind?: 'to_pick' | 'ready';
 }
 
-/**
- * The list's tab and kind of work from its address. The four sections the list had before
- * (`to_pick`, `ready`, `in_transit`, `delivered_today`) still open what they named, since notices,
- * bookmarks and the overview's figures link to them.
- */
+/** The list's tab and kind of work from its address. */
 export function dispatchAsk(
   view: string | string[] | undefined,
   kind: string | string[] | undefined,
 ): DispatchListAsk {
-  if (view === 'to_pick' || view === 'ready') return { view: 'to_do', kind: view };
-  if (view === 'in_transit' || view === 'on_the_road') return { view: 'on_the_road' };
-  if (view === 'delivered_today' || view === 'delivered') return { view: 'delivered' };
+  if (view === 'on_the_road' || view === 'delivered') return { view };
   return kind === 'to_pick' || kind === 'ready' ? { view: 'to_do', kind } : { view: 'to_do' };
+}
+
+/**
+ * What the four sections the list had before are today, for notices, bookmarks and the overview's
+ * figures, which link to them: each opens exactly what it named. Undefined for any other address.
+ */
+export function formerSection(
+  view: string | string[] | undefined,
+): { view: DispatchTab; kind?: 'to_pick' | 'ready'; since?: DeliveredSince } | undefined {
+  switch (view) {
+    case 'to_pick':
+    case 'ready':
+      return { view: 'to_do', kind: view };
+    case 'in_transit':
+      return { view: 'on_the_road' };
+    case 'delivered_today':
+      return { view: 'delivered', since: 'today' };
+    default:
+      return undefined;
+  }
 }
 
 /** How far back *Delivered* looks, by the choices of its filter. */

@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { HoldChange } from './hold-change-dialog';
+import { useKeptPlace } from '../dispatch/use-kept-place';
 import type { BinStock } from './stock-dialogs';
 
 // The forms are loaded only when someone opens one.
@@ -75,7 +76,11 @@ export function ItemTasks({
   const close = () => {
     setOpen(undefined);
   };
+  // Undoing a movement or extending a hold takes its own button away: the keyboard then goes to
+  // the page's first control, never to the top of the window.
+  const { bar: place, acted } = useKeptPlace(stock);
   const saved = () => {
+    acted();
     setOpen(undefined);
     router.refresh();
   };
@@ -88,7 +93,9 @@ export function ItemTasks({
         setOpen({ task: next, returnFocusTo });
       }}
     >
-      {children}
+      <div ref={place} className="contents">
+        {children}
+      </div>
       {task?.kind === 'adjust' ? (
         <AdjustDialog
           {...common}
@@ -163,14 +170,11 @@ export function AdjustButton({ label }: { label: string }) {
   );
 }
 
-/** A More menu whose items open a form, which gives the focus back to the menu's button. */
-function TaskMenu({
-  label,
-  items,
-}: {
-  label: string;
-  items: (open: (task: Task) => void) => readonly MoreItem[];
-}) {
+/** A line of a More menu: one that opens a form, or a link. */
+type Line = MoreItem | { id: string; label: string; serious?: boolean; task: Task };
+
+/** A More menu whose forms give the focus back to the menu's button. */
+function TaskMenu({ label, lines }: { label: string; lines: readonly Line[] }) {
   const open = use(OpenTask);
   const t = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
@@ -180,8 +184,15 @@ function TaskMenu({
       failed={t('moreFailed')}
       linkAs={Link as NonNullable<ComponentProps<typeof MoreMenu>['linkAs']>}
       buttonRef={button}
-      items={items((task) => {
-        open(task, () => [button.current]);
+      items={lines.map((line): MoreItem => {
+        if (!('task' in line)) return line;
+        const { task, ...item } = line;
+        return {
+          ...item,
+          onSelect: () => {
+            open(task, () => [button.current]);
+          },
+        };
       })}
     />
   );
@@ -200,44 +211,24 @@ export function ItemMore({
   links: readonly MoreItem[];
 }) {
   const t = useTranslations('inventory.itemPage');
-  return (
-    <TaskMenu
-      label={label}
-      items={(open) => [
-        ...(rights.move
-          ? [
-              {
-                id: 'move',
-                label: t('moveBins'),
-                onSelect: () => {
-                  open({ kind: 'move' });
-                },
-              },
-            ]
-          : []),
-        ...(rights.levels
-          ? [
-              {
-                id: 'level',
-                label: rules.length === 0 ? t('setLevel') : t('changeLevel'),
-                onSelect: () => {
-                  open({ kind: 'level' });
-                },
-              },
-              ...rules.map((rule) => ({
-                id: `remove-${rule.id}`,
-                label: t('removeLevel', { hub: rule.hubName }),
-                serious: true,
-                onSelect: () => {
-                  open({ kind: 'remove_level', rule });
-                },
-              })),
-            ]
-          : []),
-        ...links,
-      ]}
-    />
-  );
+  const lines: Line[] = [];
+  if (rights.move) lines.push({ id: 'move', label: t('moveBins'), task: { kind: 'move' } });
+  if (rights.levels) {
+    lines.push({
+      id: 'level',
+      label: rules.length === 0 ? t('setLevel') : t('changeLevel'),
+      task: { kind: 'level' },
+    });
+    for (const rule of rules) {
+      lines.push({
+        id: `remove-${rule.id}`,
+        label: t('removeLevel', { hub: rule.hubName }),
+        serious: true,
+        task: { kind: 'remove_level', rule },
+      });
+    }
+  }
+  return <TaskMenu label={label} lines={[...lines, ...links]} />;
 }
 
 /**
@@ -259,6 +250,25 @@ export function HoldActions({
   const button = useRef<HTMLButtonElement>(null);
   const extends_ = rights.extend !== null && !hold.extended;
   const now = extends_ && hold.endsSoon;
+  const lines: Line[] = [];
+  if (extends_ && !now) {
+    lines.push({
+      id: 'extend',
+      label: t('extendHold'),
+      task: { kind: 'hold', change: 'extend', hold },
+    });
+  }
+  if (rights.adjust) {
+    lines.push(
+      { id: 'move', label: t('moveHold'), task: { kind: 'hold', change: 'move', hold } },
+      {
+        id: 'release',
+        label: t('releaseHold'),
+        serious: true,
+        task: { kind: 'hold', change: 'release', hold },
+      },
+    );
+  }
   return (
     <span className="inline-flex items-center gap-2">
       {now ? (
@@ -274,41 +284,7 @@ export function HoldActions({
           {t('extend')}
         </Button>
       ) : null}
-      <TaskMenu
-        label={t('holdMore', { who })}
-        items={(ask) => [
-          ...(extends_ && !now
-            ? [
-                {
-                  id: 'extend',
-                  label: t('extendHold'),
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'extend', hold });
-                  },
-                },
-              ]
-            : []),
-          ...(rights.adjust
-            ? [
-                {
-                  id: 'move',
-                  label: t('moveHold'),
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'move', hold });
-                  },
-                },
-                {
-                  id: 'release',
-                  label: t('releaseHold'),
-                  serious: true,
-                  onSelect: () => {
-                    ask({ kind: 'hold', change: 'release', hold });
-                  },
-                },
-              ]
-            : []),
-        ]}
-      />
+      <TaskMenu label={t('holdMore', { who })} lines={lines} />
     </span>
   );
 }

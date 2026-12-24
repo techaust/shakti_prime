@@ -6,7 +6,7 @@ import { OrdersIcon } from '@shakti/ui/icons';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   findDispatches,
   listDispatchWork,
@@ -14,7 +14,7 @@ import {
   readDispatchTabs,
 } from '../../../../actions/stock-work';
 import { DispatchWorkList } from '../../../../components/dispatch/dispatch-work-list';
-import { tabCount } from '../../../../components/inventory/stock-tabs';
+import { tabCount } from '../../../../screens/tab-count';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { ListFilters, type ListFilter } from '../../../../components/shell/list-filters';
@@ -27,6 +27,7 @@ import {
   deliveredFrom,
   dispatchAsk,
   DISPATCH_TABS,
+  formerSection,
   type DeliveredSince,
   type DispatchTab,
 } from '../../../../screens/dispatch';
@@ -34,6 +35,7 @@ import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list
 import { visibleNav } from '../../../../screens/menu-access';
 import { firstFailure } from '../../../../screens/result';
 import { dispatchCompanies } from './companies';
+import { grantsIn } from './read';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,11 +76,16 @@ export default async function DispatchesPage({
   const entityId = asked ?? (ids.length === 1 ? ids[0] : undefined);
   const scope = entityId === undefined ? {} : { entityId };
 
+  // The filters read the address, so an address of before becomes today's first.
+  const former = formerSection(query.view);
+  if (former !== undefined) {
+    redirect(withQuery(PATH, { company: one(query.company), q: one(query.q), ...former }));
+  }
   const { view, kind } = dispatchAsk(query.view, query.kind);
   const q = one(query.q)?.slice(0, 80);
   const hub = one(query.hub);
   const hubId = hub !== undefined && UUID.test(hub) ? hub : undefined;
-  const chosen = query.view === 'delivered_today' ? 'today' : one(query.since);
+  const chosen = one(query.since);
   const since = view === 'delivered' && isSince(chosen) ? chosen : undefined;
   const steps = stepsParam(query.show);
   const now = new Date();
@@ -129,7 +136,7 @@ export default async function DispatchesPage({
         ? {
             secondary: (
               <Button asChild variant="secondary">
-                <Link href={withQuery('/orders', { company: kept.company }) as Route}>
+                <Link href={withQuery('/orders', { company: kept.company })}>
                   <OrdersIcon aria-hidden />
                   {t('openOrders')}
                 </Link>
@@ -178,10 +185,13 @@ export default async function DispatchesPage({
         <DispatchWorkList
           rows={rows}
           {...(q === undefined ? { tab: view } : {})}
-          grantsOf={(id) =>
-            access.entities.find((entity) => entity.entityId === id)?.grants ??
-            principal.permissions
-          }
+          rightsOf={(id) => {
+            const grants = grantsIn(principal, access, id);
+            return {
+              sends: hasGrant(grants, 'inventory.dispatch.write', 'entity'),
+              bills: hasGrant(grants, 'inventory.eway.write', 'entity'),
+            };
+          }}
           companies={ids.length > 1 && entityId === undefined ? companies : undefined}
           now={now}
         />
@@ -292,7 +302,7 @@ async function Nothing({
       message={q === undefined ? t('noMatchNote') : t('notFoundNote')}
       action={
         <Button asChild variant="secondary">
-          <Link href={withQuery(PATH, { company, view }) as Route}>{t('showAll')}</Link>
+          <Link href={withQuery(PATH, { company, view })}>{t('showAll')}</Link>
         </Button>
       }
     />

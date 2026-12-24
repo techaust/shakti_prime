@@ -83,7 +83,9 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
       bins: binsOf.get(line.id) ?? [],
     }))
     // In the order of the bins, so the store walks its shelves once; a line with no bin comes last.
-    .toSorted((a, b) => (a.bins[0] ?? '\uffff').localeCompare(b.bins[0] ?? '\uffff', 'en', { numeric: true }));
+    .toSorted((a, b) =>
+      (a.bins[0] ?? '\uffff').localeCompare(b.bins[0] ?? '\uffff', 'en', { numeric: true }),
+    );
   const photo = UPLOAD_LIMITS.arrival_photo;
   return (
     <DispatchTasks

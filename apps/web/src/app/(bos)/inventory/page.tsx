@@ -2,6 +2,7 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { InventoryHome } from '../../../components/inventory/home';
+import { StockTabs } from '../../../components/inventory/stock-tabs';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
@@ -25,7 +26,11 @@ export default async function InventoryHomePage() {
   const { principal, access } = await screenAccess(navRequires('inventory-home'));
   const t = await getTranslations('inventoryHome');
   return (
-    <Page title={t('title')} description={t('intro')}>
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      tabs={<StockTabs current="overview" grants={principal.permissions} />}
+    >
       <InventoryHome
         companies={homeCompanies(principal.entityIds, access.entities)}
         noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}

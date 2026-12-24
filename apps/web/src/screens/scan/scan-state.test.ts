@@ -39,6 +39,11 @@ describe('the scan field’s rules', () => {
     expect((await scanOnce([], '   ', any)).outcome).toEqual({ kind: 'empty' });
   });
 
+  it('keeps out a code it could not look up, and does not call it unknown', async () => {
+    const out = await scanOnce(['A'], 'B', () => ({ verdict: 'unchecked' }));
+    expect(out).toEqual({ codes: ['A'], outcome: { kind: 'unchecked', code: 'B' } });
+  });
+
   it('takes what the screen names a known code, under the value it gives', async () => {
     const out = await scanOnce([], 'SP1:S:abc', () => ({
       verdict: 'known',

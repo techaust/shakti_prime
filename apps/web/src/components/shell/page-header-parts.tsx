@@ -46,7 +46,7 @@ function BackToSettings({ shell }: { shell: ShellMenu }) {
   const pathname = usePathname();
   const line = settingsLineAt(pathname, shell.settings);
   if (line?.screens.some((screen) => screen.href === pathname) !== true) return null;
-  return <BackLink href="/settings" label={t('settings')} className="xl:hidden" />;
+  return <BackLink href="/settings" label={t('settings')} className="2xl:hidden" />;
 }
 
 /** The screens beside this one, for an entry or a setting that holds two or more. */

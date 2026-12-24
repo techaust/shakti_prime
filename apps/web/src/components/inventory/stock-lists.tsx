@@ -1,8 +1,4 @@
-import type {
-  HiddenHubDto,
-  RunningLowRowDto,
-  StockItemRowDto,
-} from '@shakti/contracts';
+import type { HiddenHubDto, RunningLowRowDto, StockItemRowDto } from '@shakti/contracts';
 import { StatusBadge, type StatusTone } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { PlainTable } from '@shakti/ui/plain-table';
@@ -20,13 +16,17 @@ async function itemCell(row: RunningLowRowDto | StockItemRowDto, companies: Comp
   const company = companies?.[row.entityId];
   return (
     <span className="flex min-w-0 flex-col">
-      <Link href={stockCardHref(row.entityId, row.itemId)} className="font-semibold hover:underline">
+      <Link
+        href={stockCardHref(row.entityId, row.itemId)}
+        className="font-semibold hover:underline"
+      >
         {row.itemName}
       </Link>
       <span className="text-text-muted text-body-dense">
-        {[t(`codeIn.${row.unit}`, { sku: row.sku }), ...(company === undefined ? [] : [company])].join(
-          ', ',
-        )}
+        {[
+          t(`codeIn.${row.unit}`, { sku: row.sku }),
+          ...(company === undefined ? [] : [company]),
+        ].join(', ')}
       </span>
     </span>
   );
@@ -60,13 +60,18 @@ async function needCell(row: RunningLowRowDto) {
 }
 
 /** Cells that read their words first: a table takes a row's cell without waiting for it. */
-async function drawn<T, C>(rows: readonly T[], keyOf: (row: T) => string, draw: (row: T) => Promise<C>) {
+async function drawn<T, C>(
+  rows: readonly T[],
+  keyOf: (row: T) => string,
+  draw: (row: T) => Promise<C>,
+) {
   const cells = await Promise.all(rows.map(async (row) => [keyOf(row), await draw(row)] as const));
   const byKey = new Map(cells);
   return (row: T) => byKey.get(keyOf(row));
 }
 
-const keyOf = (row: { entityId: number; itemId: string }) => `${String(row.entityId)}/${row.itemId}`;
+const keyOf = (row: { entityId: number; itemId: string }) =>
+  `${String(row.entityId)}/${row.itemId}`;
 
 /** What runs low, the most pressing first (`listRunningLow`), with what each item needs. */
 export async function RunningLowList({
@@ -143,9 +148,7 @@ export async function StockItemsList({
                   .map((place) => t('place', { hub: place.hubName, qty: formatQty(place.onHand) }))
                   .join(', ')}
               </span>
-              {row.runningLow ? (
-                <StatusBadge tone="warning">{t('runningLow')}</StatusBadge>
-              ) : null}
+              {row.runningLow ? <StatusBadge tone="warning">{t('runningLow')}</StatusBadge> : null}
             </span>
           ),
         },
@@ -187,9 +190,7 @@ export async function HiddenHubs({
   const t = await getTranslations('inventory.stockList');
   const names = hubs.map((hub) => {
     const company = companies?.[hub.entityId];
-    return company === undefined
-      ? hub.hubName
-      : t('hubOf', { hub: hub.hubName, company });
+    return company === undefined ? hub.hubName : t('hubOf', { hub: hub.hubName, company });
   });
   return (
     <NoticeBand

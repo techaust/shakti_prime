@@ -23,6 +23,40 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
 }
 
 /**
+ * A save whose answer never arrived (`settle()`'s `internal`, which carries no reference): the
+ * phone lost its signal, so the sentence says that, not that something is wrong here. Every try of
+ * a form carries its key, so trying again never saves twice.
+ */
+function savedOrLost(failure: CommandFailure): CommandFailure {
+  return failure.error === 'internal' && failure.reference === undefined
+    ? { ...failure, error: 'answer_lost' }
+    : failure;
+}
+
+/** `FailureMessage` for a save, which tells a lost connection apart. */
+export function SaveFailure({ failure }: { failure: CommandFailure | undefined }) {
+  return <FailureMessage failure={failure === undefined ? undefined : savedOrLost(failure)} />;
+}
+
+/**
+ * The same sentence for a place that announces its own failure, such as a question (`Question`'s
+ * `error`): an alert inside an alert is read out twice.
+ */
+export function FailureWords({ failure: answer }: { failure: CommandFailure }) {
+  const failure = savedOrLost(answer);
+  const t = useTranslations('errors');
+  const app = useTranslations('app');
+  return (
+    <span key={failure.attempt}>
+      {t(t.has(failure.error as ErrorKey) ? (failure.error as ErrorKey) : 'internal')}
+      {failure.reference === undefined ? null : (
+        <span className="block">{app('reference', { reference: failure.reference })}</span>
+      )}
+    </span>
+  );
+}
+
+/**
  * A failure the server gives a field, as that field shows it (WEB-2, WCAG 3.3.1 and 4.1.3): read
  * out as an alert, and focus moved to the field's control, so a person who pressed Save hears what
  * is wrong and lands where the fix goes. Rendered afresh for each failed try (`attempt`), so a

@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../../../components/screens/screen';
+import { RecordPageSkeleton } from '../../../../../../components/inventory/page-skeletons';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <RecordPageSkeleton />;
 }

@@ -20,7 +20,9 @@ export function ReadFailed({ title, failure }: { title: string; failure: Command
   return (
     <FailedState
       title={title}
-      detail={errors(errors.has(failure.error as ErrorKey) ? (failure.error as ErrorKey) : 'internal')}
+      detail={errors(
+        errors.has(failure.error as ErrorKey) ? (failure.error as ErrorKey) : 'internal',
+      )}
       {...(failure.reference === undefined
         ? {}
         : { reference: app('reference', { reference: failure.reference }) })}

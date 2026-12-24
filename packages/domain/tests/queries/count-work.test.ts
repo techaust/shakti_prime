@@ -266,11 +266,18 @@ describe('the count stays blind', () => {
     const row = async () =>
       (await list(store, { view: 'open' })).items.find((r) => r.id === ids.review);
     expect(await row()).toMatchObject({ state: 'counting', progress: { recountOpen: 1 } });
-    // Counted again as the ledger has it, one item differs.
+    // Counted again as the ledger has it, only the other item differs; and it is found in a second
+    // bin, where it is an item of its own, as in the count's progress.
     await count('review', 3, items.indexOf(differ[0]?.itemId ?? ''), '47');
+    await act(store, recordStockCount, {
+      countId: ids.review,
+      binId: hub(3).binB,
+      itemId: differ[1]?.itemId,
+      qty: '2',
+    });
     await act(store, submitStockCount, { countId: ids.review });
     expect((await differences([ids.review])).counts).toEqual([
-      { countId: ids.review, itemsDiffer: 1 },
+      { countId: ids.review, itemsDiffer: 2 },
     ]);
   });
 

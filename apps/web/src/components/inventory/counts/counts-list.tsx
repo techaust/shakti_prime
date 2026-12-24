@@ -69,8 +69,7 @@ export async function CountsList({
       case 'posted':
         return {
           badge: t('states.posted'),
-          detail:
-            row.itemsCorrected === null ? '' : t('corrected', { count: row.itemsCorrected }),
+          detail: row.itemsCorrected === null ? '' : t('corrected', { count: row.itemsCorrected }),
         };
       case 'cancelled':
         return { badge: t('states.cancelled'), detail: row.cancelReason ?? '' };
