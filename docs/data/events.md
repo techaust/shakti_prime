@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-141 types, 64 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+143 types, 64 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -158,6 +158,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`admin.user.two_factor_reset`](#adminusertwo_factor_reset) | A person's lost authenticator app was removed and they were signed out everywhere. | `admin.user.two_factor.reset` | none |
 | [`admin.user.reactivated`](#adminuserreactivated) | A suspended person may sign in again. | `admin.user.reactivate` | none |
 | [`admin.user.roles_changed`](#adminuserroles_changed) | A person's roles in the request's companies were replaced and they were signed out everywhere. | `admin.user.role.set` | none |
+| [`admin.team.created`](#adminteamcreated) | A team was made in a company, with nobody in it yet. | `admin.team.create` | none |
+| [`admin.team.renamed`](#adminteamrenamed) | A team was given another name, which everything that names it shows at once. | `admin.team.rename` | none |
+| [`admin.team.archived`](#adminteamarchived) | A team with nobody in it was taken off the lists; its past targets keep its name. | `admin.team.archive` | none |
 | [`admin.role.permissions_changed`](#adminrolepermissions_changed) | A staff role's grants were replaced and its holders signed out, apart from the caller's own session. | `admin.role.permissions.set` | none |
 
 ### Imports
@@ -678,6 +681,18 @@ No fields apart from `v`.
 |---|---|
 | `roleId` | id |
 | `revokedSessions` | whole number from 0 |
+
+### admin.team.created
+
+No fields apart from `v`.
+
+### admin.team.renamed
+
+No fields apart from `v`.
+
+### admin.team.archived
+
+No fields apart from `v`.
 
 ### admin.role.permissions_changed
 

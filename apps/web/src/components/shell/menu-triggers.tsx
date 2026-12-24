@@ -1,8 +1,8 @@
 'use client';
 
 import { Avatar, Button, cn, type ButtonProps } from '@shakti/ui';
-import { CompanyIcon, OpenDownIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
+import { ShellIcon } from './shell-icon';
 
 export interface CompanyOption {
   entityId: number;
@@ -26,10 +26,10 @@ export function CompanyTriggerButton({
       className="max-w-64 min-w-10 shrink-99 justify-start overflow-hidden px-2.5 max-md:px-1.5 [&>span]:min-w-0 [&>span]:justify-start"
       {...props}
     >
-      <CompanyIcon aria-hidden />
+      <ShellIcon name="company" />
       <span className="truncate">{current?.label ?? t('allCompanies')}</span>
       {/* Left out where the bar has no room for it: a small phone, or text at twice its size. */}
-      <OpenDownIcon aria-hidden className="hidden @min-[22rem]:block" />
+      <ShellIcon name="openDown" className="hidden @min-[22rem]:block" />
     </Button>
   );
 }

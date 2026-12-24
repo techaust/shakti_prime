@@ -49,6 +49,31 @@ export const editLine = (line: ExpenseLineDto, id: string): EditLine => ({
   receiptFileId: line.receiptFileId,
 });
 
+/** What a refusal may name of a spend: its receipt or its job. */
+export type SpendPart = 'receiptFileId' | 'projectId';
+const REFUSED_PART = /^lines\.(\d+)\.(receiptFileId|projectId)$/;
+
+/**
+ * The spend a refusal is about: its `field` counts the spends in the order they were sent, which
+ * the form may have changed since.
+ */
+export function refusedSpend(
+  field: string | undefined,
+  sent: readonly EditLine[],
+): { line: EditLine; part: SpendPart } | undefined {
+  const [, place, part] = REFUSED_PART.exec(field ?? '') ?? [];
+  const line = sent[Number(place)];
+  return line === undefined ? undefined : { line, part: part as SpendPart };
+}
+
+/** A spend's receipt or job as it is now: another value is another name, and so is another spend. */
+export const partName = (line: EditLine, part: SpendPart): string =>
+  `spend.${line.id}.${part}.${line[part] ?? ''}`;
+
+/** Whether a failure's field is a spend's, named by `partName`. */
+export const namesSpend = (field: string | undefined): boolean =>
+  field?.startsWith('spend.') === true;
+
 /**
  * The other claim of the person's that holds a receipt of `claim` now, if one does: a claim not
  * turned down keeps its receipts, so the spends of `claim` are asked for there already.

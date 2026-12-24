@@ -51,6 +51,7 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    'teams',
     // The question before a role's changes are left unsaved.
     'unsaved',
     'users',
@@ -198,7 +199,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['targets'],
+  '/targets': ['common', 'targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;

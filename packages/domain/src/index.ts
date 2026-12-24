@@ -218,6 +218,7 @@ export {
   dialNumber,
   listCallQueue,
   listTeamQueues,
+  listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
@@ -480,6 +481,8 @@ export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
+export { archiveTeam, createTeam, renameTeam } from './commands/admin/teams';
+export { needsTeam } from './auth/needs-team';
 export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
@@ -678,6 +681,7 @@ export {
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
 export { customerScope, readAcrossCompanies } from './queries/across-companies';
+export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
@@ -688,7 +692,7 @@ export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
-export { searchLeads } from './queries/crm/search-leads';
+export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
 export { searchRecords, searchRecordsAcross } from './queries/search/records';
 export { recordIsHere } from './queries/shell/record-place';
 export {
@@ -729,8 +733,24 @@ export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
 export { shownQuoteState } from './queries/sales/quote-dto';
 export { priceQuote } from './sales/quote-pricing';
-export { listCustomers, listTimeline, loadAccount360, listMyTasks } from './queries/crm/customers';
-export { listAccountDuplicates, listDuplicates, countMergeMoves } from './queries/crm/duplicates';
+export {
+  listCustomers,
+  listCustomersAcross,
+  listTimeline,
+  loadAccount360,
+  listMyTasks,
+  listMyTasksAcross,
+} from './queries/crm/customers';
+export {
+  countMergeMoves,
+  customerPairScope,
+  dismissScope,
+  leadPairScope,
+  listAccountDuplicates,
+  listAccountDuplicatesAcross,
+  listDuplicates,
+  listDuplicatesAcross,
+} from './queries/crm/duplicates';
 export { searchPeople } from './queries/admin/search-people';
 export { toLeadDto } from './queries/crm/lead-dto';
 export { listItems, listItemsWithCost } from './queries/catalogue/list-items';
@@ -739,6 +759,12 @@ export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
 export { listUsers, listUserSessions } from './queries/admin/list-users';
+export {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from './queries/admin/teams';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {
@@ -953,6 +979,7 @@ export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
+  getStoredFileAcross,
   listCompanyFiles,
   packageLabelsDue,
   retiredFilesDue,
@@ -1137,7 +1164,7 @@ export {
   subscribePush,
   unsubscribePush,
 } from './commands/notifications/own';
-export { countNotices, listNotices } from './queries/notifications/notices';
+export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
 export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
 export {
   choiceFor,
@@ -1148,7 +1175,7 @@ export {
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
-export { countInbox, listInbox } from './queries/agents/inbox';
+export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1243,14 +1270,17 @@ export { deleteAskConversation, recordAsk } from './commands/knowledge/ask';
 export {
   askConversationListQuery,
   askSourceLabels,
+  askSourceLabelsAcross,
   listAskConversations,
   loadAskConversation,
   readAskConversation,
+  readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  listWaitingThreadsAcross,
   activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,

@@ -15,6 +15,7 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { recordVendorQuote } from '../../actions/procurement';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { rateFromTyped } from '../../screens/typed-rate';
+import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -58,7 +59,7 @@ export function QuoteFormDialog({
 }) {
   const t = useTranslations('procurement.quoteForm');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const many = useTranslations('procurement.units');
   const each = useTranslations('procurement.perUnit');
   const { run, pending, failure } = useCommand(recordVendorQuote);
@@ -105,7 +106,7 @@ export function QuoteFormDialog({
           checkingLong: t('checkingLong'),
           ready: t('ready'),
           failed: files('uploader.failed'),
-          error: (key) => errors(key),
+          error: sayError,
         },
         (id) => {
           recorded.current = id;

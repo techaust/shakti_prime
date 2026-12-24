@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { listImportKinds } from '../../../../actions/imports';
 import { ReadyFileButton, UploadForm } from '../../../../components/imports/upload-form';
 import { ReadAgain } from '../../../../components/procurement/read-again';
+import { PageErrorSentences } from '../../../../i18n/client-messages';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
@@ -126,41 +127,47 @@ export default async function NewImportPage({
   const needed = REQUIRED_COLUMNS[kind];
   const helpful = IMPORT_FIELDS_BY_KIND[kind].filter((field) => !needed.includes(field));
   return (
-    <UploadForm
-      key={kind}
-      title={t('from.title', { kind })}
-      description={t(`more.${kind}`)}
-      back={kinds.length === 1 ? back : { href: '/imports/new', label: t('holds.title') }}
-      companies={companies}
-      asksCompany={!isForEveryCompany(kind)}
-      kind={kind}
-      limits={{ maxFileBytes: IMPORT_LIMITS.maxFileBytes, maxRows: IMPORT_LIMITS.maxRows }}
-    >
-      <div className="bg-surface-2 flex flex-col gap-4 rounded-lg p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(
-            [
-              ['needed', needed],
-              ['helpful', helpful],
-            ] as const
-          ).map(([part, list]) => (
-            <section key={part} aria-labelledby={`import-${part}`} className="flex flex-col gap-1">
-              <h2 id={`import-${part}`} className="font-semibold">
-                {t(`from.${part}`)}
-              </h2>
-              <ul className="flex list-disc flex-col gap-0.5 pl-5">
-                {list.map((field) => (
-                  <li key={field}>{fields(field)}</li>
-                ))}
-              </ul>
-            </section>
-          ))}
+    <PageErrorSentences keys={['import_file_type', 'import_file_empty']}>
+      <UploadForm
+        key={kind}
+        title={t('from.title', { kind })}
+        description={t(`more.${kind}`)}
+        back={kinds.length === 1 ? back : { href: '/imports/new', label: t('holds.title') }}
+        companies={companies}
+        asksCompany={!isForEveryCompany(kind)}
+        kind={kind}
+        limits={{ maxFileBytes: IMPORT_LIMITS.maxFileBytes, maxRows: IMPORT_LIMITS.maxRows }}
+      >
+        <div className="bg-surface-2 flex flex-col gap-4 rounded-lg p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(
+              [
+                ['needed', needed],
+                ['helpful', helpful],
+              ] as const
+            ).map(([part, list]) => (
+              <section
+                key={part}
+                aria-labelledby={`import-${part}`}
+                className="flex flex-col gap-1"
+              >
+                <h2 id={`import-${part}`} className="font-semibold">
+                  {t(`from.${part}`)}
+                </h2>
+                <ul className="flex list-disc flex-col gap-0.5 pl-5">
+                  {list.map((field) => (
+                    <li key={field}>{fields(field)}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <p className="text-text-muted min-w-0 flex-1 basis-56">{t('from.ready')}</p>
+            <ReadyFileButton kind={kind} />
+          </div>
         </div>
-        <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <p className="text-text-muted min-w-0 flex-1 basis-56">{t('from.ready')}</p>
-          <ReadyFileButton kind={kind} />
-        </div>
-      </div>
-    </UploadForm>
+      </UploadForm>
+    </PageErrorSentences>
   );
 }

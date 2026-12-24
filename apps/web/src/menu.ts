@@ -267,6 +267,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     key: 'people',
     lines: [
       { key: 'teamMembers', screens: ['admin-users'] },
+      { key: 'teams', screens: ['admin-teams'] },
       { key: 'roles', screens: ['admin-roles'] },
       {
         key: 'shiftsLeaveAndHolidays',

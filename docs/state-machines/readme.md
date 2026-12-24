@@ -181,3 +181,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `privacy.exportExpiryDays` | 7 |
 | `privacy.incidentBoardHours` | 72 |
 | `privacy.incidentPeopleHours` | 72 |
+| `privacy.noticeInForceOn` | null |

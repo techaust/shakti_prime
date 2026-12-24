@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { browserHistory } from './support/browser-history';
 import {
   expect,
   expectNoAxeViolations,
@@ -162,15 +163,30 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(change).toBeFocused();
     await expect(takeOff).toHaveCount(1);
 
-    // Leaving asks too, by Not now, by any link of the app and by Back.
+    // Leaving asks too: by Not now, by the browser's own Back as often as it is pressed, and by any
+    // link of the app.
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
+    const notNow = page.getByRole('link', { name: 'Not now' }).filter({ visible: true });
+    await notNow.click();
+    await expectNoAxeViolations(page);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toHaveCount(0);
+    await expect(notNow).toBeFocused();
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
-    await page.goBack();
+    const history = await browserHistory(page);
+    for (let i = 0; i < 2; i += 1) {
+      await history.back();
+      await expect(leave).toBeVisible();
+      await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
+      await leave.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(leave).toHaveCount(0);
+      await expect(takeOff).toHaveCount(1);
+    }
+    const away = page.locator('a[href^="/"]:not([href*="#"])').filter({ visible: true }).first();
+    await away.click();
+    await expect(leave).toBeVisible();
+    await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
 
     await change.click();
     await asked.getByRole('button', { name: 'Change the vendor' }).click();
@@ -178,9 +194,17 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByRole('combobox', { name: 'Vendor' })).toBeFocused();
     await chooseVendor(page, SNAPSHOT_VENDORS.solar);
 
-    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
+    await notNow.click();
     await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/procurement\/orders$/);
+    await expect(leave).toHaveCount(0);
+
+    // With nothing typed it goes at once.
+    await page.getByRole('link', { name: 'New purchase order' }).click();
+    await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
+    await notNow.click();
+    await expect(page).toHaveURL(/\/procurement\/orders$/);
+    await expect(leave).toHaveCount(0);
   });
 
   test('sends an approved order by email to the supplier’s person', async ({ page }) => {

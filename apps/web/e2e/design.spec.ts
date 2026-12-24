@@ -814,6 +814,7 @@ test('the further parts hold on every phone, with large text too', async ({ page
   await panel.getByRole('button', { name: 'All replies' }).press('Enter');
   await holdsOnEveryPhone(page);
 });
+
 /** Whether what holds the focus is in sight: neither its top nor its foot is under another part. */
 const focusInSight = (page: Page) =>
   page.evaluate(() => {

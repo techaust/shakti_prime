@@ -231,9 +231,18 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
-    await expect(
-      page.getByText(`${contactCompany.name}: ${officer.name}, ${officer.email}, +91 98765 43210`),
-    ).toBeVisible();
+    const shown = page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(contactCompany.name, { exact: true }) });
+    await expect(shown.getByText(officer.name)).toBeVisible();
+    await expect(shown.getByRole('link', { name: officer.email })).toHaveAttribute(
+      'href',
+      `mailto:${officer.email}`,
+    );
+    await expect(shown.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
   });
 });
 
@@ -275,7 +284,9 @@ test.describe('the privacy notice', () => {
       'How long we keep it',
       'Your rights',
     ]) {
-      await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, level: 2, exact: true }),
+      ).toBeVisible();
     }
     await expectNoAxeViolations(page);
     // The seed's officer of RCREF is always the one shown, so nothing is masked.
