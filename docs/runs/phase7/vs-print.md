@@ -461,7 +461,52 @@ The six findings of the review, as the lead answered them, then `main` (#478, an
 
 ### The check of the fixes (24-12-2026, seat 5, lane 937)
 
-In progress. Proved so far on the lane's own database, with Chromium and the real commands and worker:
-- **Challan, cancelled before, while and after its print, by two people, events twice and out of order:** no unmarked challan is offered for a cancelled dispatch in any order. One gap: a dispatch made ready while another person's cancel waits is cancelled with a numbered challan, and no marked one is ever asked for (`dispatch.ts:508` tests what was read before the lock).
-- **Proforma, twenty states of its payments:** each sum and each code agree with the rows. One race, as on `main`: a first print that is still running when the proforma is cancelled can replace the marked one with the unmarked, its code to pay included (`app.attach_proforma_pdf()`, 0266).
-- **Definers:** `main` (last migration 0471) has redefined none of the five since the base.
+**Verdict: it may merge: the six findings are mended, and of the three new ones none is critical or high; the first is one small change in the command this slice wrote, and the second is as old as the proforma's PDF on `main`.**
+
+Checked at `0bc92f735`, on the lane's own database, with the real commands, worker and Chromium, from scripts outside the repository.
+
+**The six findings**
+| # | Now | Proof |
+|---|---|---|
+| 1 | Mended | A challan of 3 pages with 40 serials and an order of 4 pages, cancelled in the app: every page opened as a picture and read as text says "Cancelled on" and the day, in red over the foot, the first page in its box too (`paper.ts:152`). A challan cancelled at 01:10 on 22-12 in India, still the 21st in UTC, says 22-12-2026. With the foot's words taken out 4 tests failed |
+| 2 | Mended, but for new finding A | The orders of events below. Both files are kept, and the sheet opens the marked one (`dispatch/[id]/page.tsx:124`) |
+| 3 | Mended | Five held states: no amount to pay, no code, and what the payment waits for (`proforma-ask.ts:66`). A payment due without the loan is asked for alone |
+| 4 | Mended | "The rest of the total is not asked for." stands with one payment waived, and not on a cancelled proforma; the test fails without that rule |
+| 5 | Mended | The order's own print and its picture: "Rajasthan (08)" and the GSTIN whole (`purchase-order-template.ts:36`) |
+| 6 | Mended | The four lines come to ₹3,07,442.00, the total printed, which the fixture now adds up itself |
+
+**The lead's answers:** 1, held: no paper is printed again but on a cancel. 2, nothing to do. 3 and 4, done, with no reason on either. 5, done but for new finding C.
+
+**New findings**
+| | Severity | Where | What is wrong, and when | Mend | Certainty |
+|---|---|---|---|---|---|
+| A | low | `packages/domain/src/commands/inventory/dispatch.ts:508` (`cancelDispatch`) | It decides on `d.challanId`, read before `app.dispatch_cancel()` takes the lock, and that definer cancels a draft and a ready dispatch alike. One person marks ready while another cancels: both succeed, the dispatch is cancelled with a numbered challan, and only version 1 was asked for, which the worker rightly leaves. No marked challan is ever printed, and the sheet says for good "is being printed again, marked cancelled. Refresh the page in a moment". No unmarked paper is offered. The window is milliseconds | Read the challan after the definer has answered, as `changed()` does, and ask for version 2 when there is one; a test with the two transactions held side by side | confirmed, twice in two |
+| B | medium, on `main` too | `app.attach_proforma_pdf()`, last written in `0268_fn1_fix_round_rls.sql:290`, not changed here | On a cancelled proforma it takes any file recorded after the cancel, and is not told the version. The first print is still running when the proforma is cancelled, and the marked one is done first: the first then replaces it. The cancelled proforma opens a paper with no word of it, "Pay now" and a working UPI code. It stays so, since nothing asks for the marked one again. It needs an issue and a cancel within the seconds of one print. Beside it, the first event delivered again after the cancel ends in `proforma_pdf_mismatch`, so the queue tries it again for nothing | Give the definer the version, as the challan's has: version 1 only while no file is attached or it is the same file, version 2 only when cancelled. A follow-up, or with A | confirmed |
+| C | low | `apps/web/src/print/proforma-template.ts:174` | A company with a UPI ID and no bank account: beside "Nothing to pay now" stands the heading "Pay by UPI", which asks. The lead's fifth answer wants words that ask for nothing | Another heading when nothing is due, in the lead's words | confirmed |
+
+**A paper cancelled, in every order tried** (what "Open challan" opens on the cancelled dispatch)
+| Order of events | Versions stored | It opens |
+|---|---|---|
+| Cancelled before the worker prints; the events in order, out of order, and each twice | marked only | marked |
+| Cancelled between the worker's read and its attach, the marked one printed after it or before it | both | marked |
+| Cancelled between the worker's two reads (the state set by SQL) | version 1, itself marked; the second is still to come | nothing yet |
+| Cancelled after the print; each job run twice at the same time, then once more | both, one file each | nothing until the marked one is stored, then marked |
+| Two people cancel | both; the second person is told `dispatch_transition_not_allowed`, one print asked for | marked |
+| Cancel first, ready behind it | none; ready is refused, no number drawn | no button |
+| Ready first, cancel waiting behind it | none | nothing, for good (A) |
+
+No unmarked challan is offered for a cancelled dispatch in any of them. The purchase order, cancelled while its first print ran: both versions stored, and Download offers version 2 from the cancel on; version 1 stays unmarked, as ruled. The proforma: marked in every order but B's.
+
+**Who may open which challan,** both versions alike, through the app's own `openFile`, 14 roles and signed out: the Executive, GM, Inventory Manager, Store Manager, Project Manager and Accounts of the company. Refused: the Sales Team Lead, both tele-callers, the Field Engineer, HR and three agents; every role of another company (the Executive holds all four); a guessed id; signed out. Someone who may open the marked one may still open the first by its id, which no screen gives. The order's PDF: the Executive, Inventory Manager and Accounts of the company alone, of nine roles.
+
+**The proforma's sums.** Twenty states, each sum worked out from the rows as the tables' owner: due, part paid (₹17,283.25 after ₹10,000.35), two due, paid early, held by a loan (applied, sanctioned, turned down, let through), a gate with no loan, waived, waived and held, all waived, all paid, none due, no plan, cancelled, cancelled with one waived. All agree to the paisa. `jsqr` read a code on the eight that ask for a payment due, each with that same sum, and none on the other twelve.
+
+**What a driver and a vendor read.** The reason of the cancel, the item's cost, the reason of a waiver and the lender's name are in none of the texts. The order's note is printed, and its field is "Note to the vendor".
+
+**The definers.** Compared with `origin/main` today, last migration 0471, by a search of all its migrations. Last written there: `proforma_for_print` 0266, `handover_kit_for_print` 0428, `challan_for_print` 0426, `purchase_order_for_print` 0427, `attach_challan_pdf` 0310. **`main` has redefined none of the five since this branch's base (#483), so the merge drops nothing of its.** The four readers differ by their new fields alone; guard, company filter, empty `search_path`, revokes and grants stand, and the live grants agree. `attach_challan_pdf` gained the version, and the old one of three arguments is dropped. The new column has its foreign key with the company and its index.
+
+**For the prep:** `main` now has its own 0461 to 0471, so both migrations move behind its last one. A trial merge conflicts in the two snapshots, the journal and `erd.md`; make them again.
+
+**Run:** `src/print` and `src/workers/pdf` passed; domain `src/finance` 54; `challan-render` and `purchase-order-render` 12. Two breaks were tried and undone (1 and 4 in the table).
+
+**Not checked:** the dispatch sheet in a browser (its rule was read, and its query run); a bank account on a proforma of this run, only the UPI ID; the event through the real queue (the worker was called with the events' own ids and contents); the other suites, lint, typecheck, build and journeys; the pictures against their baselines; real paper and a phone.
