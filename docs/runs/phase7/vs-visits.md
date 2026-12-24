@@ -492,6 +492,12 @@ In the Linux image, a new database, on the code of `b90eef78e`. **By my mistake 
 
 **Scores in light:** *Book and move a visit* **9**, up from 8: the hour's box is the browser's own and may say AM and PM. *Papers and approvals* stays **8**: `ListFilters` still cuts "Papers, approvals and checks", the shell's. The others stand at 9. No other project is finished yet, so these mends call for no further verify run.
 
+### 24-12-2026, seat 7 (lane 824): desktop light, the seven specs on a new database
+Update mode, in the Linux image, on the code of `627e75dd2` (only journeys, pictures and this file changed since): **45 passed, 2 skipped, none failed.** The run wrote two pictures:
+
+- `visit-book-free-times`: committed. The free times stand one under the other with the chosen one marked, as drawn, in a narrower column than the drawing's. The score of *Book and move a visit* stays 9.
+- `orchestrator-late-notice`: **put back to `main`'s picture, not committed.** Its words, order and boxes are the same; the edges of its letters differ by a fraction of a pixel, more than the 300 pixels allowed. The run before, on the same notice, left the picture as it was, so it is not this slice's change. What moves the letters was not found: the verify run compares it with `main`'s picture, and may fail on it.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
