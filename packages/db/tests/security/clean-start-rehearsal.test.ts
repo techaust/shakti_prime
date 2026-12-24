@@ -205,6 +205,7 @@ describe('the rehearsal', () => {
       { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, TZ: 'UTC0' } },
     );
     if (copy.status !== 0) {
+      console.warn('NOT PROVED HERE: a real copy needs PostgreSQL 17’s pg_dump and pg_restore.');
       context.skip(
         `NOT PROVED HERE: PostgreSQL 17's pg_dump is not on this computer (${String(copy.error ?? copy.stderr).slice(0, 120)}). Name its folder in PG_TOOLS.`,
       );

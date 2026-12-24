@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -160,19 +160,37 @@ describe('the clean start', () => {
 
   const names = 'clean-start|cleanStart|clean_start|CLEAN_START';
 
-  it('is named by no workflow, action, script, seed, migration, setting or app', () => {
+  it('is named by no workflow, action, seed, migration, setting, package script or app', () => {
     const files = filesWith(names).filter((f) => !ownTest(f) && !inFolder(TOOL)(f));
     expect(files).toEqual([
       // Where its copy is kept for 30 days, and the test of that.
       'apps/web/src/backups-template.test.ts',
       ...DOCUMENTS,
       'infra/aws/backups.yaml',
+      // What the owner starts it with.
+      'tools/secrets/clean-start.ps1',
     ]);
   });
 
-  it('has a switch for its rehearsal that only the tests set', () => {
+  it('is started by the owner’s script alone, which answers nothing for them and hides the password', () => {
+    expect(filesWith('clean-start.command').filter((f) => !ownTest(f))).toEqual([
+      'tools/secrets/clean-start.ps1',
+    ]);
+    const script = readFileSync(join(root, 'tools/secrets/clean-start.ps1'), 'utf8');
+    expect(script).toMatch(/Paste the database password[^\n]*-AsSecureString/);
+    // Nothing is piped into it and no answer is given to it.
+    expect(script.match(/& \$node .*/g)?.map((line) => line.trim())).toEqual([
+      '& $node --import tsx src\\clean-start\\command.ts $what',
+    ]);
+    expect(script).not.toMatch(/\| & \$node|remove \d|the files are gone/);
+  });
+
+  it('has a switch and a folder for its rehearsal that only the tests set', () => {
     const files = filesWith('rehearsal: true|rehearsal = true').filter((f) => f.includes('db/'));
     expect(files.filter((f) => !ownTest(f))).toEqual([]);
+    expect(filesWith('useMigrationsFolder').filter((f) => !ownTest(f))).toEqual([
+      'packages/db/src/migrations-folder.ts',
+    ]);
   });
 
   it('is imported by nothing outside its folder and its tests', () => {
@@ -182,38 +200,53 @@ describe('the clean start', () => {
     expect(files).toEqual([]);
   });
 
-  it('has no command yet, and no file that empties: its work is a port the tests fill', () => {
-    const files = filesWith('.').filter(inFolder(TOOL));
-    expect(
-      files.map((f) => f.slice(TOOL.length + 1)).filter((f) => !f.endsWith('.test.ts')),
-    ).toEqual([
-      'address.ts',
-      'commit.ts',
-      'contents.ts',
-      'copy-store.ts',
-      'copy.ts',
-      'database.ts',
-      'files-store.ts',
+  it('drops and empties in one file, reads its word in one, and loads no .env in any', () => {
+    const files = filesWith('.')
+      .filter(inFolder(TOOL))
+      .filter((file) => !file.endsWith('.test.ts'));
+    const having = (pattern: RegExp) =>
+      files
+        .filter((file) => pattern.test(readFileSync(join(root, file), 'utf8')))
+        .map((file) => file.slice(TOOL.length + 1));
+    expect(files.length).toBeGreaterThan(15);
+    // The words of every statement that takes something away: tables emptied, objects and schemas dropped.
+    expect(having(/\b(truncate|delete)\s+(table|from)\b/i)).toEqual(['work.ts']);
+    expect(having(/\bdrop (schema|table|owned|database)\b|'drop '/i)).toEqual([
       'known.ts',
-      'look.ts',
-      'pg-tools.ts',
-      'refusal.ts',
-      'run.ts',
-      'site.ts',
-      'starter.ts',
+      'work.ts',
     ]);
-    for (const file of files.filter((f) => !f.endsWith('.test.ts'))) {
-      const text = readFileSync(join(root, file), 'utf8');
-      expect([file, /\b(drop|truncate|delete)\s+(schema|table|from|owned)\b/i.test(text)]).toEqual([
-        file,
-        false,
-      ]);
-      expect([file, text.includes('process.argv')]).toEqual([file, false]);
-      // It never reads a .env file: `env.ts` loads one when it is imported.
-      expect([file, /from '[^']*(\/env|\/migrate|dotenv|testing)[^']*'/.test(text)]).toEqual([
-        file,
-        false,
-      ]);
+    expect(having(/process\.argv/)).toEqual(['command.ts']);
+    // `env.ts` reads the repository's .env as soon as it is imported.
+    expect(having(/from '[^']*(\/env|\/migrate|dotenv|testing)'/)).toEqual([]);
+  });
+
+  it('reads no .env on its way: a run with nothing set finds no address', () => {
+    const run = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', join(root, TOOL, 'command.ts'), 'look'],
+      { cwd: join(root, 'packages/db'), encoding: 'utf8', env: { PATH: process.env.PATH } },
+    );
+    expect(run.status).toBe(1);
+    expect(run.stderr).toBe('');
+    expect(run.stdout).toContain('This tool runs only for a person who types at a terminal');
+    expect(run.stdout).toContain('No database address is set in DATABASE_URL_MIGRATOR');
+    expect(run.stdout).not.toContain('settings of the app');
+    expect(run.stdout).toContain('This was a look. Nothing was changed.');
+  });
+
+  it('takes one word and nothing beside it, and stops at once without a person', () => {
+    const start = (...words: string[]) =>
+      spawnSync(process.execPath, ['--import', 'tsx', join(root, TOOL, 'command.ts'), ...words], {
+        cwd: join(root, 'packages/db'),
+        encoding: 'utf8',
+        input: 'remove 21 records\n',
+        env: { PATH: process.env.PATH },
+      });
+    for (const words of [[], ['yes'], ['empty', '--yes'], ['look', 'empty']]) {
+      expect(start(...words)).toMatchObject({ status: 2 });
     }
+    const stopped = start('empty');
+    expect(stopped.status).toBe(1);
+    expect(stopped.stdout).toContain('Nothing was changed.');
   });
 });
