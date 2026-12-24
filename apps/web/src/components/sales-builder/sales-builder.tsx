@@ -334,7 +334,12 @@ export function SalesBuilder<P extends Preview>({
         <aside className="flex min-w-0 flex-col gap-6" aria-label={t(`total.${kind}`)}>
           <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
             {answer === undefined ? (
-              <p className="text-text-muted">{total.working ? t('workingOut') : t('noTotal')}</p>
+              // A refusal says by itself why there is no total.
+              total.failure !== undefined ? null : (
+                <p className="text-text-muted">
+                  {t(total.working ? 'workingOut' : lines.length === 0 ? 'noTotal' : 'noQuantity')}
+                </p>
+              )
             ) : (
               <>
                 <div className={old ? 'text-text-muted' : undefined}>

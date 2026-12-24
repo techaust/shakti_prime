@@ -15759,6 +15759,7 @@
     },
     "withGst": "Total with GST",
     "noTotal": "Add an item to see the total.",
+    "noQuantity": "Say how many to see the total.",
     "workingOut": "Working it out",
     "totalOf": "Total of {lines, plural, one {# line} other {# lines}}. {unfilled, plural, one {One line needs a quantity.} other {# lines need a quantity.}}",
     "totalBefore": "This is the total before your last change.",

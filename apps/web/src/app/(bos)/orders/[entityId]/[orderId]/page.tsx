@@ -37,6 +37,7 @@ import type { ActionResult } from '../../../../../actions/result';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
+import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { ItemsToPack } from '../../../../../components/orders/items-to-pack';
 import { LoanLink } from '../../../../../components/orders/loan-link';
 import { OrderAside } from '../../../../../components/orders/order-aside';
@@ -45,7 +46,6 @@ import {
   OrderLoanPanel,
   OrderPapers,
   OrderPaymentsPanel,
-  OrderRemindersPanel,
   ReservationsPanel,
   StartProject,
 } from '../../../../../components/orders/order-parts';

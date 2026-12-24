@@ -401,7 +401,7 @@ function WhatHappened({ quote }: { quote: QuoteDto }) {
     id === null ? null : (
       <Link
         href={quoteHref(quote.entityId, id)}
-        className="text-accent-text tabular-nums underline-offset-4 hover:underline"
+        className="text-accent-text tabular-nums underline underline-offset-4"
       >
         {number}
       </Link>

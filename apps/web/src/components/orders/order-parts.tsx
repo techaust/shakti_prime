@@ -9,9 +9,6 @@ import dynamic from 'next/dynamic';
 export const OrderPaymentsPanel = dynamic(() =>
   import('../finance/order-payments-panel').then((m) => m.OrderPaymentsPanel),
 );
-export const OrderRemindersPanel = dynamic(() =>
-  import('../finance/order-reminders-panel').then((m) => m.OrderRemindersPanel),
-);
 export const OrderLoanPanel = dynamic(() =>
   import('../loans/order-loan-panel').then((m) => m.OrderLoanPanel),
 );

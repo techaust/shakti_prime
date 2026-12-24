@@ -116,7 +116,7 @@ export function OrderScreen({
               {t('page.fromQuote')}{' '}
               <Link
                 href={quoteHref(order.entityId, order.quoteId)}
-                className="text-accent-text tabular-nums underline-offset-4 hover:underline"
+                className="text-accent-text tabular-nums underline underline-offset-4"
               >
                 {order.quoteNo}
               </Link>
