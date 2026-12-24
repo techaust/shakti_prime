@@ -11,14 +11,12 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 type Form = ComponentType<Record<string, unknown>>;
 /** How the form's file arrives: at once, later or not at all. */
-const arrives = vi.hoisted(() => ({ as: undefined as unknown }));
+const arrives = vi.hoisted((): { as?: ((form: unknown) => unknown) | undefined } => ({}));
 vi.mock('./serial-dcr', async (original) => {
   const { CertificateDialog } = await original<{ CertificateDialog: Form }>();
   return {
     get CertificateDialog() {
-      return typeof arrives.as === 'function'
-        ? (arrives.as as (form: Form) => unknown)(CertificateDialog)
-        : CertificateDialog;
+      return arrives.as === undefined ? CertificateDialog : arrives.as(CertificateDialog);
     },
   };
 });
@@ -71,8 +69,8 @@ describe('the form that records a certificate number', () => {
   });
 
   it('waits on the button while it loads, and stays shut for someone who has gone elsewhere', async () => {
-    let arrive = () => undefined as void;
-    arrives.as = (form: Form) =>
+    let arrive: () => void = () => undefined;
+    arrives.as = (form) =>
       new Promise((resolve) => {
         arrive = () => {
           resolve(form);

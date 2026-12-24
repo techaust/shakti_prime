@@ -21,9 +21,8 @@ vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
 // The part of the section that loads beside the page, at once.
 vi.mock('react', async (original) => {
-  const react = await original<typeof import('react')>();
   const { ErasureChoices } = await import('./erasure-choices');
-  return { ...react, lazy: () => ErasureChoices };
+  return { ...(await original<object>()), lazy: () => ErasureChoices };
 });
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
