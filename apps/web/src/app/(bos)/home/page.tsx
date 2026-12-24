@@ -115,24 +115,28 @@ function Columns({
     <div className="@container">
       <div className="grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]">
         <div
-          className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && '@max-[46rem]:order-2')}
+          className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && '@max-[46rem]:[order:2]')}
         >
           {day}
         </div>
         <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:contents')}>
-          <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-1')}>
+          <div
+            className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:[order:1]')}
+          >
             {waits}
           </div>
           <div
             className={cn(
               'flex min-w-0 flex-col gap-8 empty:hidden',
-              waitsFirst && '@max-[46rem]:order-3',
+              waitsFirst && '@max-[46rem]:[order:3]',
             )}
           >
             {main}
           </div>
         </div>
-        <aside className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-4')}>
+        <aside
+          className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:[order:4]')}
+        >
           {side}
         </aside>
       </div>

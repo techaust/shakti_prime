@@ -262,9 +262,10 @@ export async function homeTeamCallbacks(
         place: words.get(r.opportunity_id)?.place ?? null,
         accountId: words.get(r.opportunity_id)?.account_id ?? null,
       }));
-      const caller = { id, name: own[0]?.caller_name ?? '' };
-      const [{ lane_total = 0, lane_late = 0 } = {}] = own;
-      return lane('callbacks', entityId, marks, lane_total, caller, lane_late);
+      const [first] = own;
+      const caller = { id, name: first?.caller_name ?? '' };
+      const late = first?.lane_late ?? 0;
+      return lane('callbacks', entityId, marks, first?.lane_total ?? 0, caller, late);
     }),
     moreLanes: (rows[0]?.lanes ?? 0) - callers.length,
   });
