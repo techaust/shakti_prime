@@ -1,5 +1,5 @@
 {
-  "id": "ca86b7da-25f4-475c-93e9-6b281324b9d0",
+  "id": "86cfb33d-b7da-4ce2-854c-803453aa5973",
   "prevId": "fef221b3-2e4d-4a59-9a17-255e15d99761",
   "version": "7",
   "dialect": "postgresql",
@@ -1363,18 +1363,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "stopped_at": {
-          "name": "stopped_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stopped_by": {
-          "name": "stopped_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1410,19 +1398,6 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "agent_configs_stopped_by_principals_id_fk": {
-          "name": "agent_configs_stopped_by_principals_id_fk",
-          "tableFrom": "agent_configs",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "stopped_by"
           ],
           "columnsTo": [
             "id"
@@ -40456,12 +40431,6 @@
         "reachable": {
           "name": "reachable",
           "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unreachable_since": {
-          "name": "unreachable_since",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -117,8 +117,13 @@ export async function listTeamPeople(rawInput: unknown): Promise<ActionResult<Te
   });
 }
 
-/** How many open leads a person has in each company, for the change of their team. */
-export async function countOpenLeads(rawInput: unknown): Promise<ActionResult<OpenLeadsDto[]>> {
+/**
+ * How many open leads a person has in each company, for the change of their team; null for a reader
+ * who does not see every lead.
+ */
+export async function countOpenLeads(
+  rawInput: unknown,
+): Promise<ActionResult<OpenLeadsDto[] | null>> {
   return toResult('countOpenLeads', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();

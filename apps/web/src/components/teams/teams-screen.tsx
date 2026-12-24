@@ -42,8 +42,9 @@ const peoplePlace = (teamId: string) => `people:${teamId}`;
 /**
  * The Teams page, with the button that adds one in its header: who should be in a team and is not;
  * the teams, each with its company, who leads it, how many are in it and its state; and who may do
- * without one. The people of a team open in a sheet, each leading to their row in Team
- * members, where the team is changed, with the open leads that people who left it have left on it.
+ * without one. The people of a team open in a sheet, each leading to their row in Team members,
+ * where the team is changed, with the open leads that people who left it have left on it; for
+ * whoever does not see every lead the page says so, in place of a number.
  * A change reads the page's data again.
  */
 export function TeamsScreen({
@@ -132,7 +133,7 @@ export function TeamsScreen({
             >
               {t('peopleCount', { count: row.people })}
             </Button>
-            {row.leadsLeft === 0 ? null : (
+            {row.leadsLeft === 0 || row.leadsLeft === null ? null : (
               <StatusBadge tone="warning">{t('leadsLeft', { count: row.leadsLeft })}</StatusBadge>
             )}
           </span>
@@ -214,6 +215,9 @@ export function TeamsScreen({
           setOpen({ kind: 'add', companyId });
         }}
       />
+      {data.teams.some((team) => team.leadsLeft === null) ? (
+        <p className="text-text-muted text-body">{t('leadsNotSeen')}</p>
+      ) : null}
       <DataGrid
         caption={t('caption')}
         columns={columns}
