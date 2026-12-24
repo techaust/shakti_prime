@@ -63,9 +63,11 @@ export async function ChangedLately({ history }: Pick<TargetsGridDto, 'history'>
               header: t('changed.columns.by'),
               cell: (change) => (
                 <span className="text-text-muted">
-                  {t('changed.by', {
+                  {t.rich('changed.by', {
                     name: change.setByName ?? t('changed.noName'),
                     date: formatDate(change.setAt),
+                    // A date is never broken at its hyphens.
+                    day: (words) => <span className="whitespace-nowrap">{words}</span>,
                   })}
                 </span>
               ),

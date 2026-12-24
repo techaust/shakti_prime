@@ -8840,7 +8840,6 @@
     "met": "Met",
     "behind": "Behind",
     "was": "Was {value}",
-    "wasNone": "Had no target",
     "add": "Add a target",
     "addFor": "Add a target for {name}",
     "wrong": "Enter a number with at most two decimals, such as 40 or 12.5.",
@@ -8899,7 +8898,7 @@
       "noName": "Someone no longer here",
       "none": "No target",
       "takenAway": "Taken away",
-      "by": "{name}, {date}"
+      "by": "{name}, <day>{date}</day>"
     }
   },
   "converters": {

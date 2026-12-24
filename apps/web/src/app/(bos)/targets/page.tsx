@@ -54,7 +54,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       ))}
     </PageTabs>
   );
-  const answer = await targetsGrid({ entityId, period, which });
+  const answer = await targetsGrid({ entityId, period, which, historyLimit: 10 });
   if (!answer.ok) {
     return (
       <Page title={t('title')} description={names[entityId] ?? ''} tabs={tabs}>

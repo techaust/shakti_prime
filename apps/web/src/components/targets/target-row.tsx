@@ -116,7 +116,7 @@ function TargetBox({
         inputMode="decimal"
         autoComplete="off"
         aria-label={t('box', { name: row.name, metric: name })}
-        aria-describedby={`${id}-note`}
+        aria-describedby={refused === undefined ? `${id}-note` : `${id}-error ${id}-note`}
         invalid={refused === undefined ? undefined : true}
         value={text ?? boxText(target)}
         onChange={(event) => {
@@ -142,19 +142,20 @@ function TargetBox({
             />
           )}
         </div>
-        {changed || refused !== undefined ? (
-          <div className="max-md:order-2 max-md:col-span-3">
-            {changed ? (
-              <p className="text-text-muted">
-                {target === null ? t('wasNone') : t('was', { value: boxText(target) })}
-              </p>
-            ) : null}
-            {refused === undefined ? null : (
-              <p className="text-danger">{refused === 'wrong' ? t('wrong') : errors(refused)}</p>
-            )}
-          </div>
+        {changed && target !== null ? (
+          <p className="text-text-muted max-md:order-2 max-md:col-span-3">
+            {t('was', { value: boxText(target) })}
+          </p>
         ) : null}
       </div>
+      {refused === undefined ? null : (
+        <p
+          id={`${id}-error`}
+          className="text-danger text-body-dense max-md:order-3 max-md:col-span-3 md:col-span-2"
+        >
+          {refused === 'wrong' ? t('wrong') : errors(refused)}
+        </p>
+      )}
     </div>
   );
 }

@@ -139,6 +139,8 @@ export function TargetsGrid({
     });
   };
 
+  /** A bar is drawn, so its mark is explained. */
+  const drawn = rows.some((row) => row.cells.some((c) => c.target !== null && c.actual !== null));
   const copy = copiedEdits(rows);
   const names = (list: readonly TargetChange[]) =>
     list
@@ -157,7 +159,7 @@ export function TargetsGrid({
     <Page
       title={t('title')}
       description={t('about', { company, days: daysWords(t, data) })}
-      stays={left > 0}
+      stays
       {...(left === 0
         ? {}
         : {
@@ -208,7 +210,7 @@ export function TargetsGrid({
         <EmptyState message={t('empty')} />
       ) : (
         <div className="flex min-w-0 flex-col gap-2">
-          {gone === null ? null : (
+          {gone === null || !drawn ? null : (
             <p className="text-text-muted flex items-center gap-2">
               <span aria-hidden className="bg-text inline-block h-4 w-0.5 shrink-0" />
               {t(`mark.${gone.rule}`)}
