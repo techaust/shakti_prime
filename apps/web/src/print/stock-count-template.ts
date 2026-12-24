@@ -30,6 +30,8 @@ export interface StockCountLinePrint {
   item: string;
   sku: string;
   serial: string | null;
+  /** The other bin the records had the serial in, and whether that bin is counted for it too. */
+  foundFrom: { bin: string; hub: string; inCount: boolean } | null;
   /** Ledger quantities, `12.500`; the moved and expected ones may be below zero. */
   atStart: string;
   moved: string;
@@ -80,6 +82,7 @@ table.lines>*>tr>.num{padding-left:8px;padding-right:2px;}
 .lines tr.group{break-inside:avoid;break-after:avoid;}
 .diff{font-weight:590;}
 .count-note{margin-top:12px;overflow-wrap:anywhere;}
+.found{margin-top:4px;text-align:right;color:var(--text-muted);}
 @media screen{body{padding:15mm;}}
 `;
 
@@ -159,6 +162,13 @@ export function renderStockCountSheet(
             ? ''
             : html`<div class="detail">${t('stockCount.serial')} ${unbroken([line.serial])}</div>`
         }
+        ${
+          line.foundFrom === null
+            ? ''
+            : html`<div class="detail">
+                ${t('stockCount.foundFrom', { bin: line.foundFrom.bin, hub: line.foundFrom.hub })}
+              </div>`
+        }
       </td>
       <td class="num">${qty(line.atStart)}</td>
       <td class="num">${signed(line.moved)}</td>
@@ -192,7 +202,12 @@ export function renderStockCountSheet(
   });
   const ending = html`${
     sheet.showsValues && sheet.netValue !== null && sheet.lines.length > 0
-      ? totalAlone(t('stockCount.netValue'), sheet.netValue)
+      ? html`${totalAlone(t('stockCount.netValue'), sheet.netValue)}
+        ${
+          sheet.lines.some((l) => l.foundFrom?.inCount === false)
+            ? html`<p class="found">${t('stockCount.foundElsewhere')}</p>`
+            : ''
+        }`
       : ''
   }
   ${signingBlock([

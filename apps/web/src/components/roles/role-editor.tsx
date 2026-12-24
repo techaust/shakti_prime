@@ -1,11 +1,12 @@
 'use client';
 
 import type { RoleGrantsDto, RolePermissionDto } from '@shakti/contracts';
-import { Button, Field, Select, toast } from '@shakti/ui';
+import { Button, cn, Field, Select, toast } from '@shakti/ui';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 import type { ModuleNameKey, PermissionNameKey } from '../../i18n/types';
 import {
   byModule,
@@ -25,11 +26,17 @@ import {
 const SaveRoleDialog = dynamic(() => import('./save-role-dialog').then((m) => m.SaveRoleDialog));
 
 /**
+ * Keeps a permission the keyboard reaches clear of the bar at the bottom, at its tallest on a
+ * phone, and of the top bar (WCAG 2.2, 2.4.11): the page scrolls until both are out of the way.
+ */
+const CLEAR_OF_BARS = 'scroll-mt-24 scroll-mb-48';
+
+/**
  * One staff role's permissions (docs/03-roadmap-appendix/phase1.md §6.2): the catalogue grouped by module with
  * a scope picker for each, offering only the scopes the permission honours, a locked line with its
  * reason where the role may not choose, a running summary of what the choices change, and a save
- * that names how many people are signed out before it runs. A request narrowed to some companies
- * sees why it cannot save instead.
+ * that names how many people are signed out before it runs. Leaving with changes not saved asks
+ * first. A request narrowed to some companies sees why it cannot save instead.
  */
 export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; holdsRole: boolean }) {
   const t = useTranslations('adminRoles');
@@ -45,6 +52,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
   const changed = hasChanges(summary);
   const canSave = initial.groupScope && changed;
   const roleName = names(role.key);
+  const guard = useLeaveGuard(changed);
 
   return (
     <div className="flex flex-col gap-8 pb-4">
@@ -98,6 +106,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
           </Button>
         </div>
       </div>
+      {guard.question}
       {confirming ? (
         <SaveRoleDialog
           roleKey={role.key}
@@ -162,7 +171,10 @@ function PermissionChoice({
           tabIndex={0}
           aria-labelledby={`${id}-label ${id}`}
           aria-describedby={`${id}-note`}
-          className="border-border text-text rounded-md border border-dashed px-3 py-2"
+          className={cn(
+            'border-border text-text rounded-md border border-dashed px-3 py-2',
+            CLEAR_OF_BARS,
+          )}
         >
           {t(`scope.${value}`)}
         </p>
@@ -183,6 +195,7 @@ function PermissionChoice({
   return (
     <Field id={id} label={name} helper={helper}>
       <Select
+        className={CLEAR_OF_BARS}
         value={value}
         onChange={(e) => {
           const next = e.currentTarget.value;

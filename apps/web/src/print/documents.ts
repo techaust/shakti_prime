@@ -883,6 +883,7 @@ export function labelPrintsOf(sheet: LabelsForPrintDto): LabelPrint[] {
       kind: 'package',
       qrPayload: labelPayload('package', l.id),
       hubName: l.hubName,
+      hubCode: l.hubCode,
       challanNo: l.challanNo,
       packageNo: l.packageNo,
       packageCount: l.packageCount,

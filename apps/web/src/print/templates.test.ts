@@ -1,5 +1,6 @@
 // Structure tests for the print templates. They run without Chromium; the rendered PDFs,
 // page counts and QR scans are checked by `pnpm spike:print`.
+import { labelColors } from '@shakti/tokens';
 import QRCode from 'qrcode';
 import { SUBSIDY_GATE_KEYS, type SubsidyGateKey } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
@@ -264,7 +265,8 @@ describe('labels', () => {
     expect(page).toContain('@page{size:50mm 25mm;margin:0;}');
     for (const label of labels) {
       expect(page).toContain(label.serialNo);
-      expect(page).toContain(await qrSvg(label.qrPayload, QUIET_ZONE));
+      const ink = { dark: labelColors.ink, light: labelColors.paper };
+      expect(page).toContain(await qrSvg(label.qrPayload, QUIET_ZONE, ink));
     }
     expect(page).toContain(en.print.label.serial);
   });
@@ -424,6 +426,7 @@ describe('the stock count sheet', () => {
         item: 'Cable <4 mm>',
         sku: 'CAB-4',
         serial: null,
+        foundFrom: null,
         atStart: '1250.000',
         moved: '-10.000',
         expected: '1240.000',
@@ -436,6 +439,7 @@ describe('the stock count sheet', () => {
         item: 'Pump',
         sku: 'PMP-1',
         serial: 'SP-003',
+        foundFrom: null,
         atStart: '1.000',
         moved: '0.000',
         expected: '1.000',
@@ -488,6 +492,46 @@ describe('the stock count sheet', () => {
     expect(withValues).toContain(en.print.stockCount.netValue);
     expect(withValues).toContain(formatRupees('-150.00'));
   });
+
+  it('says under a serial which bin the records had it in, and by the net value when that bin was not counted', () => {
+    const found = (showsValues: boolean, inCount: boolean): StockCountPrint => ({
+      ...sheet(showsValues),
+      lines: [
+        {
+          bin: 'CA-01',
+          item: 'Pump',
+          sku: 'PMP-1',
+          serial: 'SP-004',
+          foundFrom: { bin: 'A2', hub: 'Shed <B>', inCount },
+          atStart: '0.000',
+          moved: '0.000',
+          expected: '0.000',
+          counted: '1.000',
+          variance: '1.000',
+          value: showsValues ? '1250.50' : null,
+        },
+      ],
+      netValue: showsValues ? '1250.50' : null,
+    });
+    const sentence = `The records had it in bin A2, ${escapeHtml('Shed <B>')}.`;
+    const moved = escapeHtml(en.print.stockCount.foundElsewhere);
+    const away = renderStockCountSheet(found(true, false)).html;
+    expect(away).toContain(sentence);
+    expect(away).not.toContain('<B>');
+    expect(away).toContain(moved);
+    // The figures stay as they were.
+    expect(away).toContain(formatRupees('1250.50'));
+    const counted = renderStockCountSheet(found(true, true)).html;
+    expect(counted).toContain(sentence);
+    expect(counted).not.toContain(moved);
+    // Without values there is no net value to explain, and the old bin is still named.
+    const without = renderStockCountSheet(found(false, false)).html;
+    expect(without).toContain(sentence);
+    expect(without).not.toContain(moved);
+    const plain = renderStockCountSheet(sheet(true)).html;
+    expect(plain).not.toContain('The records had it in');
+    expect(plain).not.toContain(moved);
+  });
 });
 
 describe('the order of a stock count sheet', () => {
@@ -496,6 +540,7 @@ describe('the order of a stock count sheet', () => {
     item,
     sku: 'CBL-4',
     serial: null,
+    foundFrom: null,
     atStart: '10.000',
     moved: '0.000',
     expected: '10.000',

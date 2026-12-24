@@ -1516,6 +1516,7 @@ describe('package labels (INV-07)', () => {
     });
     const label = {
       hubName: `Hub ${s.tag}`,
+      hubCode: `H${s.tag}`,
       challanNo,
       packageCount: 2,
       toName: `Reservation farm ${f.tag}`,
