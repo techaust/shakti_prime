@@ -487,13 +487,18 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAccounts from '../../src/queries/home/accounts';
 import * as homeAnswers from '../../src/queries/home/answers';
 import * as homeCalls from '../../src/queries/home/calls';
 import * as homeConverter from '../../src/queries/home/converter';
+import { homeJob } from '../../src/queries/home/engineer';
 import * as homeGoods from '../../src/queries/home/goods';
+import * as homeHr from '../../src/queries/home/hr';
+import * as homeInventory from '../../src/queries/home/inventory';
 import * as homeOrders from '../../src/queries/home/orders';
 import { homePastDue } from '../../src/queries/home/past-due';
 import { homePeople } from '../../src/queries/home/people';
+import * as homeManager from '../../src/queries/home/project-manager';
 import * as homeProjects from '../../src/queries/home/projects';
 import { homeWeek } from '../../src/queries/home/week';
 // RP1a the report library.
@@ -1405,6 +1410,28 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     homeGoods.homePurchaseOrdersToApprove(firstCompany(ctx), {}, new Date(NOW)),
   homeWeek: (ctx) => homeWeek(firstCompany(ctx), new Date(NOW)),
   homePeople: (ctx) => homePeople(firstCompany(ctx), {}, new Date(NOW)),
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  homeGoodsIn: (ctx) => homeInventory.homeGoodsIn(firstCompany(ctx), new Date(NOW)),
+  homeDispatchesToSend: (ctx) =>
+    homeInventory.homeDispatchesToSend(firstCompany(ctx), {}, new Date(NOW)),
+  homeCountsToCheck: (ctx) => homeInventory.homeCountsToCheck(firstCompany(ctx)),
+  homeClaimsAtSupplier: (ctx) => homeInventory.homeClaimsAtSupplier(firstCompany(ctx)),
+  homeSchedule: (ctx) => homeManager.homeSchedule(firstCompany(ctx), {}, new Date(NOW)),
+  homeVisitsToBook: (ctx) => homeManager.homeVisitsToBook(firstCompany(ctx), {}, new Date(NOW)),
+  homeChecksToSign: (ctx) => homeManager.homeChecksToSign(firstCompany(ctx)),
+  homeApprovalsToSend: (ctx) => homeManager.homeApprovalsToSend(firstCompany(ctx)),
+  homePapersToFile: (ctx) => homeManager.homePapersToFile(firstCompany(ctx)),
+  homeJob: (ctx) => homeJob(firstCompany(ctx), { projectId: newId() }),
+  homeTallyUnmatched: (ctx) => homeAccounts.homeTallyUnmatched(firstCompany(ctx)),
+  homeTallyHeld: (ctx) => homeAccounts.homeTallyHeld(firstCompany(ctx)),
+  homeClaimsToPay: (ctx) => homeAccounts.homeClaimsToPay(firstCompany(ctx)),
+  homeWhoToAsk: (ctx) => homeAccounts.homeWhoToAsk(firstCompany(ctx), new Date(NOW)),
+  homeMoneyWork: (ctx) => homeAccounts.homeMoneyWork(firstCompany(ctx), new Date(NOW)),
+  homeDealersOverLimit: (ctx) =>
+    homeAccounts.homeDealersOverLimit(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveAsked: (ctx) => homeHr.homeLeaveAsked(firstCompany(ctx)),
+  homeAttendanceToDecide: (ctx) => homeHr.homeAttendanceToDecide(firstCompany(ctx)),
+  homeRolesOf: (ctx) => homeHr.homeRolesOf(firstCompany(ctx), { employeeIds: [newId()] }),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.

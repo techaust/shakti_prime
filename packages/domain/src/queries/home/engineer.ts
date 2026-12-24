@@ -22,6 +22,7 @@ export async function homeJob(ctx: HomeCtx, rawInput: unknown): Promise<HomeJobD
   const { projectId } = parseQueryInput(HomeJobInput, rawInput, 'home.job');
   const entityId = oneCompany(ctx);
   checkPermission(ctx.principal, 'projects.read', 'own');
+  checkPermission(ctx.principal, 'inventory.stock.read', 'own');
   const { steps } = await getProjectQc(ctx, { entityId, projectId });
   const goods = (await ctx.tx.execute(
     jobDispatchesSql([projectId]),
