@@ -173,12 +173,15 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
 
       // The saved ones are there after a new start, among the newest changes with what they replaced.
       await page.reload();
-      await expect(
-        rowOf(
-          tableOrCards(page, 'Targets changed lately, newest first'),
-          new RegExp(`${person}, kW sold.*Each month.*No target.*12\\.5.*Rakesh Choudhary`),
-        ).first(),
-      ).toBeVisible();
+      // On a phone the new target stands at the right of the name, before what it replaced.
+      let changed = rowOf(
+        tableOrCards(page, 'Targets changed lately, newest first'),
+        `${person}, kW sold`,
+      );
+      for (const words of ['Each month', 'No target', '12.5', 'Rakesh Choudhary']) {
+        changed = changed.filter({ hasText: words });
+      }
+      await expect(changed.first()).toBeVisible();
       // An emptied box asks first.
       await expect(await box(page, person, 'kW sold')).toHaveValue('12.5');
       await (await box(page, person, 'kW sold')).fill('');
