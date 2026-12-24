@@ -141,7 +141,8 @@ export function QuoteScreen({
           },
         ]
       : []),
-    ...(quote.canWithdraw
+    // One that ran out is not withdrawn: nobody can accept it any more.
+    ...(quote.canWithdraw && quote.state !== 'expired'
       ? [
           {
             id: 'withdraw',

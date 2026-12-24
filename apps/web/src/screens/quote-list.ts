@@ -35,7 +35,7 @@ export function quoteNeed(
   const { state } = row;
   switch (state) {
     case 'expired':
-      return { tone: 'danger', badge: 'state', line: 'quoteAgain' };
+      return { tone: QUOTE_STATE_TONE[state], badge: 'state', line: 'quoteAgain' };
     case 'accepted':
     case 'superseded':
     case 'withdrawn':

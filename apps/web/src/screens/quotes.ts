@@ -31,7 +31,7 @@ export const QUOTE_STATE_TONE: Record<QuoteState, StatusTone> = {
   draft: 'neutral',
   sent: 'accent',
   accepted: 'success',
-  expired: 'warning',
+  expired: 'danger',
   superseded: 'neutral',
   withdrawn: 'neutral',
 };

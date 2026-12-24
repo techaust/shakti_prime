@@ -5,8 +5,10 @@ import {
   OrderViewPageDto,
   OrderViewPageWithoutPricesDto,
   OrderViewRowDto,
+  SalesOrderRefInput,
   type OrderView,
   type OrderViewCountsDto,
+  type OrderWaitDto,
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
@@ -27,7 +29,7 @@ import {
 } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { customerMatches, SALES_SEARCH_CAP, uuidList } from './customer-matches';
-import { checkDispatcher, checkOrderReader } from './order-readers';
+import { checkDispatcher, checkOrderReader, requireOrder } from './order-readers';
 import {
   addCounts,
   matchesCapped,
@@ -70,6 +72,17 @@ const SENDING = sql`so.state in ('confirmed', 'partially_dispatched')`;
 const NEEDS_ATTENTION = sql`(so.state = 'draft' or (${SENDING}
   and (${STOCK_WAITS} or ${READY_WAITS} or ${PAYMENT_WAITS} or ${LOAN_WAITS})))`;
 
+/** What an order waits for, the first that holds: null while it waits for nothing. */
+const FIRST_WAIT = sql<string | null>`case
+        when so.state = 'draft' then
+          case when so.credit_held_at is not null then 'credit' else 'confirmation' end
+        when ${SENDING} then case
+          when ${PAYMENT_WAITS} then 'payment'
+          when ${LOAN_WAITS} then 'loan'
+          when ${STOCK_WAITS} then 'stock'
+          when ${READY_WAITS} then 'ready' end
+        end`;
+
 /** What each view holds, over the alias `so`; the list and the counts read the same lines. */
 function viewWhere(view: OrderView): SQL {
   switch (view) {
@@ -107,15 +120,7 @@ export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
       soNo: so.soNo,
       customerName: sql<string>`(select a.name from accounts a where a.id = so.account_id)`,
       state: so.state,
-      wait: sql<string | null>`case
-        when so.state = 'draft' then
-          case when so.credit_held_at is not null then 'credit' else 'confirmation' end
-        when ${SENDING} then case
-          when ${PAYMENT_WAITS} then 'payment'
-          when ${LOAN_WAITS} then 'loan'
-          when ${STOCK_WAITS} then 'stock'
-          when ${READY_WAITS} then 'ready' end
-        end`,
+      wait: FIRST_WAIT,
       heldAt: so.creditHeldAt,
       stateChangedAt: so.stateChangedAt,
       confirmedAt: so.confirmedAt,
@@ -191,6 +196,23 @@ function toViewRow(row: OrderRow): OrderViewRowDto {
     grandTotal: row.grandTotal,
     createdAt: row.createdAt.toISOString(),
   });
+}
+
+/**
+ * What one order waits for and since when, for its own page: the row the lists show of it, by the
+ * same rule, for whoever reads the order.
+ */
+export async function readOrderWait(ctx: Ctx, rawInput: unknown): Promise<OrderWaitDto> {
+  const query = 'sales.order.wait';
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
+  checkOrderReader(ctx.principal, query);
+  await requireOrder(ctx, input);
+  const one = { ...ListOrderViewInput.parse({ view: 'all', limit: 1 }), entityId: input.entityId };
+  const [row] = await orderViewQuery(ctx, one, { accounts: [], numbers: [input.orderId] });
+  // An order whose customer the caller no longer reads is not listed, and its page says nothing.
+  if (row === undefined) return { wait: null, since: null };
+  const { wait, since } = toViewRow(row);
+  return { wait, since };
 }
 
 /** One request context's page after the cursor and, with the first page, its counts. */
