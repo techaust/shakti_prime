@@ -127,6 +127,13 @@ export const ProjectPeopleInput = z.object({ entityId: EntityIdSchema }).strict(
 export type ProjectPeopleInput = z.input<typeof ProjectPeopleInput>;
 
 export const ProjectPeopleDto = z
-  .object({ people: z.array(ProjectPersonDto.extend({ roleKey: z.string() }).strict()) })
+  .object({
+    people: z.array(
+      ProjectPersonDto.extend({
+        /** Null for a reader who only books visits, except of a Field Engineer, who goes on them. */
+        roleKey: z.string().nullable(),
+      }).strict(),
+    ),
+  })
   .strict();
 export type ProjectPeopleDto = z.infer<typeof ProjectPeopleDto>;

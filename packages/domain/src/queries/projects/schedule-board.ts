@@ -1,9 +1,10 @@
 import {
-  FindVisitProjectsInput,
   AGENT_PRINCIPAL_IDS,
   CheckVisitInput,
   CrewsDto,
   DomainError,
+  FindVisitProjectsInput,
+  hasGrant,
   ScheduleBoardDto,
   ScheduleBoardInput,
   ScheduleCompanyInput,
@@ -439,6 +440,10 @@ export async function findVisitProjects(
 ): Promise<VisitProjectsDto> {
   const input = parseQueryInput(FindVisitProjectsInput, rawInput, 'projects.schedule.find');
   requireScheduler(ctx, input.entityId);
+  // As the list of what waits: row security shows a project only to whoever reads it.
+  if (!hasGrant(ctx.principal.permissions, 'projects.read', 'own')) {
+    return { projects: [] };
+  }
   const rows = (await ctx.tx.execute(visitProjectsQuery(input.entityId, input.q))) as unknown as {
     id: string;
     project_no: string;

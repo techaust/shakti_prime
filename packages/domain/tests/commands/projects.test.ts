@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   newId,
   PROJECT_ORDER_CANCELLED_REASON,
+  STAFF_ROLE_KEYS,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type CancelForOrderDto,
   type DraftProjectDto,
@@ -13,6 +14,7 @@ import {
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
+  asPrincipalOn,
   closeDb,
   createTestTeam,
   createTestUser,
@@ -859,6 +861,44 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       asPrincipal(engineer, (ctx) => listProjectPeople(ctx, { entityId: E })),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
+
+  for (const pool of ['app_user', 'app_reader'] as const) {
+    it(`names the people of a company to whoever runs its projects or books its visits (${pool})`, async () => {
+      const people = async (who: Principal, entityId = E) =>
+        (await asPrincipalOn(who, pool, (ctx) => listProjectPeople(ctx, { entityId }))).people;
+      const books = principalFor('hr_admin', [E], {
+        id: manager.id,
+        permissions: [{ key: 'projects.schedule.write', scope: 'entity' }],
+      });
+      const all = await people(manager);
+      const role = new Map(all.map((p) => [p.id, p.roleKey]));
+      expect(role.get(manager.id)).toBe('project_manager');
+      const named = await people(books);
+      // Names, and who goes on visits; no other role, and nothing else of a person.
+      expect(named).toEqual(
+        all.map(({ id, name, roleKey }) => ({
+          id,
+          name,
+          roleKey: roleKey === 'field_engineer' ? roleKey : null,
+        })),
+      );
+      expect(named.find((p) => p.id === engineer.id)?.roleKey).toBe('field_engineer');
+      expect(named.find((p) => p.id === manager.id)).toMatchObject({ roleKey: null });
+
+      const allowed = ['executive', 'general_manager', 'project_manager'];
+      for (const roleKey of STAFF_ROLE_KEYS) {
+        const who = principalFor(roleKey, [E], { id: manager.id });
+        if (allowed.includes(roleKey)) expect(await people(who)).toEqual(all);
+        else await expect(people(who)).rejects.toMatchObject({ code: 'forbidden' });
+      }
+      for (const agent of ['agent:orchestrator', 'system:workers'] as const) {
+        await expect(people(principalFor(agent, [E]))).rejects.toMatchObject({ code: 'forbidden' });
+      }
+      for (const who of [manager, books]) {
+        await expect(people(who, OTHER)).rejects.toMatchObject({ code: 'forbidden' });
+      }
+    });
+  }
 });
 
 describe('projects.project.cancel_for_order: the project of a cancelled order (J1 review 2)', () => {

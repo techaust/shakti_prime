@@ -22,7 +22,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, isPerson } from '../../command/run-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import {
   afterCursor,
@@ -472,13 +472,21 @@ export async function listProjectTemplates(
   return ProjectTemplatesDto.parse({ segments });
 }
 
-/** The people with a role in one company, whom a Project Manager may name on a project, by name. */
+/**
+ * The people with a role in one company, by name: whom a Project Manager may name on a project, and
+ * whom a person who books visits may send, put on a crew or record as away. Whoever only books
+ * visits is given the names, and which of them are Field Engineers, as the schedule itself shows.
+ */
 export async function listProjectPeople(
   ctx: ProjectReadContext,
   rawInput: unknown,
 ): Promise<ProjectPeopleDto> {
   const input = parseQueryInput(ProjectPeopleInput, rawInput, 'projects.people.list');
-  checkPermission(ctx.principal, 'projects.write', 'entity');
+  const writes = hasGrant(ctx.principal.permissions, 'projects.write', 'entity');
+  if (!writes) {
+    if (!isPerson(ctx.principal)) throw new DomainError('forbidden', 'people only');
+    checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
+  }
   requireCompany(ctx, input.entityId);
   const r = schema.userEntityRoles;
   const who = schema.principals;
@@ -495,5 +503,9 @@ export async function listProjectPeople(
     .where(eq(r.entityId, input.entityId))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(300);
-  return ProjectPeopleDto.parse({ people });
+  return ProjectPeopleDto.parse({
+    people: writes
+      ? people
+      : people.map((p) => ({ ...p, roleKey: p.roleKey === 'field_engineer' ? p.roleKey : null })),
+  });
 }
