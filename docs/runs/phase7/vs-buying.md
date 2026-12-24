@@ -230,7 +230,7 @@ Approved, and good that you tested what you took over. Throw away as you have it
 - `components/imports/job-screen.test.tsx`: its cases are in `import-steps.test.tsx`, with the two `fix/fu-calls-lists` added.
 - `e2e/imports.spec.ts` is written anew for the new screens; what each old journey proved is still pressed.
 
-**Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `style-rules.test.ts` (imports and procurement leave the list of old text sizes), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
+**Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `style-rules.test.ts` (imports and procurement leave the list of old text sizes), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `menu.ts` and its test (where *Purchase orders* and *Vendors* lead), `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
 
 **Decisions the brief did not settle**
 - A rate equal to the vendor's quote is sent as taken from that quote, so the order keeps which one.
@@ -273,7 +273,7 @@ Approved, and good that you tested what you took over. Throw away as you have it
 | 4 Menu and way back | 9: the menu says *Buying*, the help and permissions *Procurement* | 10 | 10 | 10 |
 | 5 Words and states | 10 | 10 | 10 | 9: *This value is not right* does not say what a right one is |
 | 6 Accessibility | 8: axe is clean; double text, above; no screen reader tried | 9: no screen reader tried | 9: the same | 8: double text, above |
-| 7 Weight | 8: the form is 0.2 to 0.4 kB under its limit | 9: 0.7 kB under | 10 | 10 |
+| 7 Weight | 7: a draft's form stands on its limit, 188.0 of 188 kB, and a new order's 0.2 kB under | 9: 0.8 kB under | 10 | 10 |
 | 8 Journeys and pictures | 7: baselines not made | 7 | 7 | 7 |
 | 9 Beside the drawing | 9: the list above | 9 | 9 | 9 |
 | 10 Critique | 9 | 8: the camera (first point) | 9 | 8: a wrong row is corrected in the file, not here |
@@ -281,20 +281,37 @@ Approved, and good that you tested what you took over. Throw away as you have it
 Not measured: Lighthouse, which CI runs.
 
 **Tests**
-- Journeys: `purchase-orders` (8), `procurement` (7) and `imports` (6), and what other journeys pressed on these screens in `returns`, `dispatch-gates`, `shell`, `catalogue` and `uat`.
-- Unit: `import-steps` (22), `imports-copy` (4), `order-form` (7), `order-page` (11), `purchase-list` (9), `receive-screen` (1), `vendor-page` (10), `buying-list` (11), `import-ready-file` (5), `import-wizard` (38), `purchase-orders` (10), `vendor-supplies` (3).
-- On Postgres, beside the early check's: `list-import-jobs` (10), and the two tabs in `apps/web/tests/imports.test.ts`.
+- Journeys: `purchase-orders` (8), `procurement` (7) and `imports` (7), and what other journeys pressed on these screens in `returns`, `dispatch-gates`, `shell`, `catalogue` and `uat`.
+- Unit: `import-steps` (24), `imports-copy` (6), `job-sent-back` (6), `undone-records` (3), `order-form` (7), `order-page` (11), `purchase-list` (9), `receive-screen` (1), `vendor-page` (12), `buying-list` (11), `import-ready-file` (5), `import-wizard` (40), `purchase-orders` (10), `vendor-supplies` (3).
+- On Postgres, beside the early check's: `list-import-jobs` (10), the two tabs in `apps/web/tests/imports.test.ts`, the lead's two in `import-vendors.test.ts`, and throwing away once some rows went in in `import-discard.test.ts`. `several-company-reads.ts` names this area's reads.
 
 **Checks on the last code**
 
-CHECKS
+On 14675aab1, through the lock:
+
+| Check | Answer |
+|---|---|
+| Build, `js-budget` | pass; every page inside its limit (140 pages). This area: receive 205.2 of 206 kB, a draft's form 188.0 of 188, a new order 187.8 of 188, one import 204.3 of 217, a new import 191.8 of 194, compare 186.1 of 189, an order 185.6 of 210, vendors 185.2 of 193, a vendor 185.1 of 194, the lists 182.6 |
+| Journeys, eight files (`purchase-orders`, `procurement`, `imports`, `returns`, `dispatch-gates`, `shell`, `catalogue`, `uat`), each project on a fresh database | desktop light 123 passed, 9 skipped; phone 125, 7 skipped; desktop dark 123, 9 skipped |
+| `format:check`, `copy-lint`, typecheck, whole `pnpm lint` | pass |
+| Unit, nothing from the cache | exit 0: web 3,564, domain 4,579, contracts 382, ui 253, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20 |
+| `db:generate`, `db:docs`, `machines:docs` | no change |
+| Suites on Postgres, on a database of my own | domain 3,704 passed; web 928 passed, 3 skipped; db 3,957 passed, **6 failed**, below |
+
+**The whole `pnpm test:security` on a clean database is still to run, by the seat.** This slot's `postgres` was migrated before the slice's migrations took new numbers, so it cannot be used, and a database I make myself has only a stand-in for `pg_cron`, which ignores a schedule that is changed or removed and runs none. The db suite's six failures are the tests that ask for that (`activities`, `audit-logs`, `idempotency-keys`, `retention` twice, `scheduled-jobs`): each found a schedule as it was first written, or a job that never ran. No other test failed.
+
+**A draft's form is on its limit.** The next line of code in it, or in what every page shares, fails `js-budget`; I did not raise the limit.
+
+**What the first whole round found**, before the last merge: the lines of `settingsList` out of their order after my merge of the words, mended; this area's reads missing from `several-company-reads.ts`, added; and two tests of `fix/fu-calls-lists` that #485 mended on `main`, taken in and not changed here.
+
+**Slow to check:** `components/agents/shadow-review-sheet.tsx`, not of this slice, takes about three of the five and a half minutes of the web typecheck, by its type `Awaited<ReturnType<typeof getTranslations>>`.
 
 **For whoever integrates**
 - **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendors`, `procurement-vendor-no-rates`, `procurement-compare`, `imports-list`, `imports-kinds`, `imports-upload`, `imports-match`, `imports-identity-left-out`, `imports-check`, `imports-new-items`, `imports-row-counts`, and the shell's where its menu's words changed. `procurement-vendor-sheet-no-rates` and `imports-job` are no longer taken: delete them in the three folders. I looked at each screen myself, light, dark and on a phone, on a database of my own.
 - **Taken in:** `feat/vs-shell` to eea619dff, which holds `main` to b5176ecab (#485). The slice’s migrations are 0472 and 0473.
 - The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
 
-**Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
+**Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked, and at the end, by calling the wrong script of mine while cleaning up, three test files, the domain's unit tests of imports and two typechecks, several times over; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
 
 **Skills:** `vercel-react-best-practices`, `vercel-composition-patterns`; `web-design-guidelines` was loaded, but its rules stand on a site this session may not reach, so they were not checked.
 
