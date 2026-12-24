@@ -4,18 +4,11 @@ import {
   asPrincipalOn,
   closeDb,
   createTestPrincipal,
-  createTestUser,
-  principalFor,
   SWEEP_POOLS,
   testTag,
 } from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  principalForAll,
-  principalForEntity,
-  type UserAccess,
-} from '../../src/auth/resolve-principal';
 import { startStockCount } from '../../src/commands/inventory/counts';
 import { listCountWork, readCountDifferences } from '../../src/queries/inventory/count-work';
 import { listDispatchWork, readDispatchTabs } from '../../src/queries/inventory/dispatch-work';
@@ -26,6 +19,7 @@ import { listRunningLow, listStockItems } from '../../src/queries/inventory/stoc
 import { listItemVendorRates } from '../../src/queries/procurement/vendor-queries';
 import { run } from '../stock/returns-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { person, read, type TwoRoles } from '../stock/two-roles';
 import { namedItem, reorderLevel, stockIn, vendorNamed } from '../stock/work-fixture';
 
 // A person with one role in one company and another in the next, on the reads of the stock,
@@ -44,54 +38,6 @@ let low = '';
 let held = '';
 let vendor = '';
 
-interface TwoRoles {
-  /** With All companies chosen. */
-  all: Principal;
-  /** In one company, as a read that names it runs. */
-  in: (entityId: number) => Principal;
-}
-
-async function person(one: StaffRoleKey, two: StaffRoleKey): Promise<TwoRoles> {
-  const roles = [
-    { entityId: ONE, roleKey: one },
-    { entityId: TWO, roleKey: two },
-  ];
-  const user = await createTestUser(roles);
-  const access: UserAccess = {
-    status: 'active',
-    theme: 'system',
-    contrast: 'standard',
-    name: 'Two roles',
-    email: user.email,
-    twoFactorEnabled: true,
-    entities: roles.map((r) => ({
-      entityId: r.entityId,
-      entityName: `Company ${String(r.entityId)}`,
-      roleKey: r.roleKey,
-      teamId: null,
-      grants: principalFor(r.roleKey).permissions,
-    })),
-  };
-  const start = { ...principalFor(one, [ONE, TWO]), id: user.id };
-  const all = principalForAll(start, access);
-  if (all === undefined) throw new Error('no company');
-  return {
-    all,
-    in: (entityId) => {
-      const there = principalForEntity(all, access, entityId);
-      if (there === undefined) throw new Error('no role there');
-      return there;
-    },
-  };
-}
-
-/** The same read on both pools, which answer alike. */
-async function read<T>(who: Principal, query: (ctx: RequestContext) => Promise<T>): Promise<T> {
-  const answers: T[] = [];
-  for (const pool of SWEEP_POOLS) answers.push(await asPrincipalOn(who, pool, query));
-  expect(answers[1]).toEqual(answers[0]);
-  return answers[0] as T;
-}
 const refused = (who: Principal, query: (ctx: RequestContext) => Promise<unknown>) =>
   expect(asPrincipalOn(who, SWEEP_POOLS[0], query)).rejects.toMatchObject({ code: 'forbidden' });
 
