@@ -167,6 +167,8 @@ The volume was made by a script outside the repository, in a second database on 
 - `salary-sheets.test.ts` picks one of 34 years at random and leaves its rows, so it met those of its first run (the error is a holiday already there). It passed on the fresh database, and alone afterwards.
 - `sync.test.ts` stops after 99 pages, and the items of two suite runs no longer fit (as fu-hr-leave and fu-papers found). It has not run on a fresh database with this slice. My suites leave no item in use, so they take none of its room.
 
+**Settled by the seat (24-12-2026, seat 17):** one whole `pnpm test:security` on 4e91ea068, in a separate checkout on a fresh database, exit 0: db 3,880, domain 3,208 and web 861 passed, 3 skipped.
+
 **After the first run on the fresh database, this changed in the code:** the field `purchaseOrderId` of a row of B2 became `id`, so that the Phase 3 sweep sees it as a record; and two void calls in `kind-rights.ts` lost their `return`. The rest are tests.
 
 **Assumptions**

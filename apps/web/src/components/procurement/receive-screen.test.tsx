@@ -11,6 +11,9 @@ vi.mock('../../actions/purchase-orders', () => ({ postGoodsReceipt: vi.fn() }));
 const data = {
   order: {
     id: 'order',
+    poNo: 'PO-1',
+    vendorName: 'Vikas Electricals',
+    hubName: 'North godown',
     lines: [
       {
         id: 'cable',
@@ -38,6 +41,7 @@ describe('ReceiveScreen', () => {
     );
     const box = /<input[^>]*id="receive-qty-cable"[^>]*>/.exec(html)?.[0] ?? '';
     expect(box).toContain('value=""');
-    expect(html).toContain('60 still to come, of 100 ordered.');
+    expect(html).toContain(en.procurement.receive.nothingYet);
+    expect(html).toContain('60 metres still to come, of 100 ordered');
   });
 });

@@ -12,6 +12,9 @@ import type {
 import type { Route } from 'next';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
 
+/** Buying › Purchase orders. */
+export const PURCHASES_PATH = '/procurement/orders' as Route;
+
 /** An order's page; `edit` and `receive` are pages under it, `send` its question already open. */
 export function purchaseHref(id: string, to?: 'edit' | 'receive' | 'send'): Route {
   const page = `/procurement/orders/${id}`;

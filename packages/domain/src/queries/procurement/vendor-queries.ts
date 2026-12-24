@@ -177,7 +177,7 @@ export async function readQuoteComparison(
       and exists (select 1 from vendors v where v.id = q.vendor_id and v.is_active)`;
   const rows = (await ctx.tx.execute(sql`
     with page as (
-      select i.id, i.sku, i.name, i.category, i.unit
+      select i.id, i.sku, i.name, i.category, coalesce(i.purchase_unit, i.unit) as unit
         from items i
        where i.archived_at is null
          ${input.category === undefined ? sql`` : sql`and i.category = ${input.category}`}

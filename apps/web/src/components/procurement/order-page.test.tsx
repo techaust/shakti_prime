@@ -79,6 +79,7 @@ const totals = {
   subtotal: '100000.00',
   cgst: '6000.00',
   sgst: '6000.00',
+  taxTotal: '18000.00',
   igst: '0.00',
   roundOff: '0.00',
   grandTotal: '112000.00',
