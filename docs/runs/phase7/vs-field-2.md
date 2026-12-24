@@ -581,4 +581,8 @@ All trials were outside the repository, on a copy of the app at `49597bedd` and 
 |---|---|---|
 | The field app's whole suite, at `49597bedd` | 0 | 702 passed |
 | Its typecheck; `eslint --max-warnings 0 apps/field`; `prettier --check apps/field`; `pnpm copy-lint` | 0, 0, 0, 0 | |
-| The suite and the typecheck again on `edde6ffa2`, with `main` in it | | running as this is pushed |
+| The suite and the typecheck again on `d9a777a52`, which has `main` in it (`edde6ffa2`), after `pnpm install --frozen-lockfile` | 0, 0 | 702 passed |
+
+**The builder's two sheets,** opened at `847a6664a`: nothing cut, overlapping or out of line at 320 and 360 px, in light, dark and higher contrast.
+
+**Not run or not checked:** the app on a phone or an emulator, with the real camera and the phone's own store; the native build; anything on Postgres, since these mends touch nothing of the server; the whole repository's lint and typecheck; any journey. The slice changes no journey, and the web's three of the field app (`field-jobs`, `field-notices`, `field-phones`) open no claim: I searched them for it and did not run them. The builder's count of new tests that fail on the old code was not repeated; the mends taken out one by one stand in its place.
