@@ -292,7 +292,7 @@ Before the last merges (`ba9d2569c` and the commits just before it), on a databa
 | Db: `phase4-sweep`, `schedule`, `projects`, `grants`, `phase5-isolation`, `right-deciders`, `hr` | 773 pass |
 
 - **Each of the seven specs has passed in each of the three projects, but never all of them in one run.** Desktop light and phone: `visits`, `project-visits`, `orchestrator` and `field-notices` in the first run, on the new database; `subsidy` in desktop light then, and in both after its mending; `schedule` and `document-collection` after the last mending. Desktop dark: all seven, in two runs. In the second run `visits` and `orchestrator` failed in light and on the phone, on records the first had used up. The specs `schedule`, `project-visits` and `subsidy` were touched again after that (they wait for messages with `savedMessagesGone()`), and are typechecked only.
-- `schedule.test.ts` passes on a new database and fails on a much used one: the board shows 200 people, and by then the suites had left 401 engineers in company 2. The unchanged code then fails 9 of its 80.
+- **A limit of the test, not of the product:** `schedule.test.ts` passes on a new database and fails 9 of its 80 on a much used one, with the code unchanged. The board shows 200 people, and repeated runs of the suites had left 401 engineers in company 2.
 - The leave named to whoever reads it: with the leave never named, one test fails for leave under way and one for leave to come, beyond those 9.
 
 #### Plans at volume
@@ -314,6 +314,58 @@ Before the last merges (`ba9d2569c` and the commits just before it), on a databa
 #### Seen and left
 - *Time away* lists 200 lines at most and its count has no such end, so they part in a company with more than 200.
 - [phase4](../../03-roadmap-appendix/phase4.md) §7.1's outline still says "the project page's Subsidy tab".
+
+### 24-12-2026, seat 7 (lane 824): desktop light beside the drawing
+On `4ffc9a4b4` and a new database the seven specs ran together for the first time: **45 passed, 2 skipped** (the two that are the phone's own). Then every picture was opened beside the drawing. The committed pictures are **not made**: they must come from the Linux image, and `e2e:snap` starts it with `docker`, which this lane may not run. What was looked at came from this machine's own browser and is not committed.
+
+#### Mended from the pictures
+| Screen | It differed | Now |
+|---|---|---|
+| Book and move a visit | ten free times, nearly alike, where three are drawn | the first three; *More free times* shows the rest, then *Look a week later*. `clash-at-save.test.tsx` |
+| Record time away | it offered *Leave*, while its own sentence says leave comes by itself once HR approves it | *Training* and *Other* |
+| One visit | "Who chose it: The customer chose this time on WhatsApp." | "Chosen by: The customer, on WhatsApp", as drawn |
+
+The journeys' pictures showed too little: the day's was an empty board. There are now pictures of the day with its clash (`schedule-day-clash`, in place of `schedule-day`), the week, the free times, a line of time away and what waits for others. After these changes `schedule` and `document-collection` pass whole, 29 with 2 skipped. **`visits` has not passed since:** its first part does, with the new picture, and its second failed on records already used; it needs a new database.
+
+#### Scores against the 10/10 checklist, desktop light alone
+Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthouse was not run. Point 6: axe is clean in the journeys, the keyboard's way and the phone's pass. Point 8 waits for dark and phone. Point 10 is by the audit's questions, since the design skill is not in this session, and by the builder's own eyes, so the reviewer's count for more.
+
+| Screen | Point 10 | What keeps it from 10 |
+|---|---|---|
+| The day | 9 | with more than five engineers, those with a visit may stand out of sight; a long name is cut, whole only under the pointer |
+| The week | 9 | the same long lists of people without a visit |
+| One visit | 9 | the clash says "another booking" where the drawing names who cannot come |
+| Book, move | **8** | the free times are plain radio buttons, where the drawing has cards with the chosen one marked: the kit has no such look. The hour's box is the browser's own and may say AM and PM, while the page says 13:00 |
+| Time away and its form | 9 | a day is typed, not picked |
+| Crews | 9 | nothing drawn is missing; the next visit is one long link |
+| Papers and approvals | **8** | the filter row cuts "Customer, village or project number" and "Papers, approvals and checks" |
+| Check a paper | 9 | the kinds are plain radio buttons, as above |
+
+**The two at 8 do not pass point 10, and neither can be mended here:** the kit and the shell are not this slice's.
+
+#### Missing in the kit and the shell
+- `RadioField` (kit): a look with cards, the chosen one marked.
+- `ListFilters` (shell): the search is 240 px and a choice at most 208 px; the drawing has 300 and 248.
+- The shared snapshot styles fix a table's columns when one of its cells is masked, so the queue's picture shows its row buttons cut. On the page they are whole.
+
+#### Every difference from the drawing, with its reason
+- One company at a time on the schedule, no "from Chomu", and a kept time told to nobody: "What the drawing shows and the product cannot do", above.
+- The two endings of a booking stand in the page's head, not at its foot: every form page has them there.
+- A waiting card names no size in kW: the list's read does not hold it.
+- *Go to a day* is typed: the kit's date field has no calendar.
+- The queue has a company choice where the drawing has *Any step*: By step is the projects list's own.
+- "3 papers to check, with this one" for "The second of 3": others file from the same queue meanwhile.
+- *See it larger* for *Make it larger*, and no *Turn*: the shared picture viewer.
+- No "Customer number, hidden by us": a sentence under the paper says numbers are hidden.
+- An approval sent back leads to *Put it right*, not to *Book a visit*: the project's page knows what it lacks.
+- *See the whole day* and "This visit" on one visit's page are added.
+
+#### Seen in others' pictures and left
+- `subsidy-tab.png` and `subsidy-return-dialog.png`, in all three projects, are made by no journey any more (seat 15).
+- The project's *Papers* says twice, one under the other, that papers wait to be checked (seat 15).
+- The assistant's card that asks for papers has two lines named *Step* (the assistants' area).
+
+`fix/fu-read-then-done` ("what a person read is what happens") is left to this slice's fix round, on the coordinator's word.
 
 ### 24-12-2026, the lead: what a person read is what happens
 

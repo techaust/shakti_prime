@@ -135,14 +135,6 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     await expect(now.getByText(/^Asked on /)).toContainText('You can ask again tomorrow.');
     await expect(ask).toHaveCount(0);
     await expectNoAxeViolations(page);
-
-    // What the customer was asked for waits for them, under the other list.
-    await page.goto(`${queueOf(projectNo)}&side=waiting`);
-    const waiting = linesOf(page, WAITING).filter({ hasText: customer });
-    await expect(waiting).toHaveCount(1);
-    await expect(waiting).toContainText('Asked on WhatsApp on');
-    await expectNoAxeViolations(page);
-    await snap(page, 'approvals-waiting', { element: page.getByRole('main') });
   });
 
   test('checks three papers one after another: files two and rejects one', async ({ page }) => {
@@ -204,6 +196,14 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
       page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: `Check: ${customer}` })).toHaveCount(0);
+
+    // The paper the customer still owes waits for them, under the other list.
+    await page.goto(`${queueOf(projectNo)}&side=waiting`);
+    const waiting = linesOf(page, WAITING).filter({ hasText: customer });
+    await expect(waiting).toHaveCount(1);
+    await expect(waiting).toContainText('Asked on WhatsApp on');
+    await expectNoAxeViolations(page);
+    await snap(page, 'approvals-waiting', { element: page.getByRole('main') });
   });
 
   test('fits a phone 320 pixels wide', async ({ page }) => {

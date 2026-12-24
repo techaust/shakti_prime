@@ -110,7 +110,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await page.goto(scheduleOf(COMPANY, day));
     await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
     await expect(visitsOf(page).getByRole('link')).toHaveCount(2);
-    await expect(page.getByText('One visit clashes with another booking')).toBeVisible();
+    await expect(page.getByText('2 visits clash with another booking')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-day-clash', { element: visitsOf(page) });
     await page.goto(kept);
@@ -206,7 +206,9 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
     await expect(page).toHaveURL(/[?&]who=e/);
-    await expect(booked).toHaveCount(1);
+    // The engineer's own line alone, with the three visits the seed gives this week.
+    await expect(page.getByRole('rowheader')).toHaveCount(project === 'phone' ? 0 : 1);
+    await expect(booked).toHaveCount(3);
     await snap(page, 'schedule-week', { element: page.getByRole('main') });
 
     await page.goto(scheduleOf(COMPANY, day, 'crews'));

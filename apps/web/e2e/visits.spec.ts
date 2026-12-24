@@ -73,6 +73,7 @@ test.describe('as the Project Manager, booking a visit', () => {
       mask: [
         page.getByRole('group', { name: 'Free times' }).locator('label > span:last-child'),
         page.getByRole('heading', { name: / on \d{2}-\d{2}-\d{4}$/ }),
+        page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
       ],
     });
     await page.getByRole('button', { name: 'Book the visit' }).click();
