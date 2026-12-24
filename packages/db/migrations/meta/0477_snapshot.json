@@ -1,5 +1,5 @@
 {
-  "id": "08f657f6-b662-4cf3-9d92-06d3b011087b",
+  "id": "a488c72b-3572-403e-b1f3-3026a2893cff",
   "prevId": "8fa3e8f8-5383-4c53-992c-9bd2f659145f",
   "version": "7",
   "dialect": "postgresql",
@@ -26511,7 +26511,11 @@
         },
         "privacy_requests_erasure_check": {
           "name": "privacy_requests_erasure_check",
-          "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))\n          and (\"privacy_requests\".\"ready_at\" is null or \"privacy_requests\".\"erased_at\" is not null)"
+          "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))"
+        },
+        "privacy_requests_ready_check": {
+          "name": "privacy_requests_ready_check",
+          "value": "\"privacy_requests\".\"ready_at\" is null or \"privacy_requests\".\"erased_at\" is not null"
         }
       },
       "isRLSEnabled": false

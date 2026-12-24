@@ -95,7 +95,7 @@ describe('the form that records a certificate number', () => {
   });
 
   it('says so when it cannot be fetched, and opens on the next press', async () => {
-    const said = vi.spyOn(toast, 'error').mockReturnValue('');
+    const said = vi.spyOn(toast, 'error').mockReturnValue(undefined);
     arrives.as = () => Promise.reject(new Error('no signal'));
     await click(button(LABEL));
     await settled();

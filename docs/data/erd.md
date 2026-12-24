@@ -1241,6 +1241,7 @@ erDiagram
     jsonb export_counts "null"
     timestamptz erased_at "null"
     jsonb erasure_json "null"
+    timestamptz ready_at "null"
     timestamptz created_at
     timestamptz updated_at
   }

@@ -3929,7 +3929,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Check constraints**
 
 - `notification_preferences_quiet_check`: `("notification_preferences"."quiet_from" is null) = ("notification_preferences"."quiet_to" is null) and ("notification_preferences"."quiet_from" is null or "notification_preferences"."quiet_from" <> "notification_preferences"."quiet_to") and ("notification_preferences"."type" is null or "notification_preferences"."quiet_from" is null)`
-- `notification_preferences_type_check`: `"notification_preferences"."type" is null or "notification_preferences"."type" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')`
+- `notification_preferences_type_check`: `"notification_preferences"."type" is null or "notification_preferences"."type" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready')`
 
 **Triggers**
 
@@ -3977,8 +3977,8 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `notifications_channels_check`: `jsonb_typeof("notifications"."channel_sent_json") = 'object'`
 - `notifications_dedupe_key_check`: `char_length("notifications"."dedupe_key") between 1 and 200`
 - `notifications_payload_check`: `jsonb_typeof("notifications"."payload_json") = 'object'`
-- `notifications_subject_type_check`: `"notifications"."subject_type" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing')`
-- `notifications_type_check`: `"notifications"."type" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told')`
+- `notifications_subject_type_check`: `"notifications"."subject_type" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'privacy_request')`
+- `notifications_type_check`: `"notifications"."type" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing', 'visit_cancel_not_told', 'erasure_ready')`
 
 **Indexes**
 
@@ -4228,6 +4228,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `export_counts` | jsonb | yes |  |  |
 | `erased_at` | timestamp with time zone | yes |  |  |
 | `erasure_json` | jsonb | yes |  |  |
+| `ready_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
@@ -4260,6 +4261,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `privacy_requests_erasure_check`: `("privacy_requests"."kind" = 'erasure' or "privacy_requests"."erased_at" is null) and (("privacy_requests"."erased_at" is null) = ("privacy_requests"."erasure_json" is null))`
 - `privacy_requests_export_check`: `("privacy_requests"."kind" = 'access' or ("privacy_requests"."export_requested_at" is null and "privacy_requests"."export_file_id" is null)) and (("privacy_requests"."export_requested_at" is null) = ("privacy_requests"."export_requested_file_id" is null)) and (("privacy_requests"."export_file_id" is null) = ("privacy_requests"."export_expires_at" is null)) and (("privacy_requests"."export_file_id" is null) = ("privacy_requests"."export_counts" is null)) and ("privacy_requests"."export_file_id" is null or "privacy_requests"."export_requested_at" is not null)`
 - `privacy_requests_kind_check`: `"privacy_requests"."kind" in ('access', 'correction', 'erasure', 'grievance', 'consent_withdrawal')`
+- `privacy_requests_ready_check`: `"privacy_requests"."ready_at" is null or "privacy_requests"."erased_at" is not null`
 - `privacy_requests_refused_reason_check`: `"privacy_requests"."refused_reason" is null or char_length(btrim("privacy_requests"."refused_reason")) between 3 and 500`
 - `privacy_requests_state_check`: `"privacy_requests"."state" in ('received', 'in_progress', 'answered', 'refused')`
 - `privacy_requests_steps_check`: `("privacy_requests"."state" = 'received' or "privacy_requests"."handled_by" is not null) and (("privacy_requests"."state" = 'answered') = ("privacy_requests"."answer" is not null)) and (("privacy_requests"."state" = 'refused') = ("privacy_requests"."refused_reason" is not null)) and (("privacy_requests"."state" in ('answered', 'refused')) = ("privacy_requests"."closed_at" is not null))`

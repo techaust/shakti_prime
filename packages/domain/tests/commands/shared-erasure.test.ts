@@ -2654,7 +2654,8 @@ describe('a chat taken in late', () => {
       'Sent long before',
     );
     await asMigrator(
-      (m) => m`update whatsapp_threads set last_inbound_at = now() - interval '2 days' where id = ${late.id}`,
+      (m) =>
+        m`update whatsapp_threads set last_inbound_at = now() - interval '2 days' where id = ${late.id}`,
     );
     await setOrder(so.id, 'cancelled');
     expect(lines(await itemsOf(answer.id))).toEqual([`chat:${late.id}`]);

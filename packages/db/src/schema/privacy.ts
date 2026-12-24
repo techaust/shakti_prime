@@ -145,9 +145,9 @@ export const privacyRequests = pgTable(
     check(
       'privacy_requests_erasure_check',
       sql`(${t.kind} = 'erasure' or ${t.erasedAt} is null)
-          and ((${t.erasedAt} is null) = (${t.erasureJson} is null))
-          and (${t.readyAt} is null or ${t.erasedAt} is not null)`,
+          and ((${t.erasedAt} is null) = (${t.erasureJson} is null))`,
     ),
+    check('privacy_requests_ready_check', sql`${t.readyAt} is null or ${t.erasedAt} is not null`),
     // The register, open first by the day each is due, and every request newest first.
     index('privacy_requests_list_idx').on(t.entityId, t.state, t.dueOn, t.id),
     index('privacy_requests_entity_received_idx').on(t.entityId, t.receivedOn.desc(), t.id.desc()),

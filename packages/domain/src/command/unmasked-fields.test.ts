@@ -261,7 +261,8 @@ const MACHINE_WORDS = [
 const CODES = ['first_call', 'first-call'];
 
 /** The words of a field's name that say it holds one (`expectedVersion`, `wordingSha256`). */
-const MACHINE_NAME = /^(?:version|fingerprint|digest|checksum|hash|etag|signature|sha\d*|md5|mark)s?$/;
+const MACHINE_NAME =
+  /^(?:version|fingerprint|digest|checksum|hash|etag|signature|sha\d*|md5|mark)s?$/;
 const namesMachineWord = (field: string) =>
   field
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

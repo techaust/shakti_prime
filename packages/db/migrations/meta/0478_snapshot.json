@@ -1,6 +1,6 @@
 {
-  "id": "23676884-7b10-4380-9ab4-55bb84b86c18",
-  "prevId": "08f657f6-b662-4cf3-9d92-06d3b011087b",
+  "id": "75707137-1426-44f5-8667-adeb94a3286d",
+  "prevId": "a488c72b-3572-403e-b1f3-3026a2893cff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -26511,7 +26511,11 @@
         },
         "privacy_requests_erasure_check": {
           "name": "privacy_requests_erasure_check",
-          "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))\n          and (\"privacy_requests\".\"ready_at\" is null or \"privacy_requests\".\"erased_at\" is not null)"
+          "value": "(\"privacy_requests\".\"kind\" = 'erasure' or \"privacy_requests\".\"erased_at\" is null)\n          and ((\"privacy_requests\".\"erased_at\" is null) = (\"privacy_requests\".\"erasure_json\" is null))"
+        },
+        "privacy_requests_ready_check": {
+          "name": "privacy_requests_ready_check",
+          "value": "\"privacy_requests\".\"ready_at\" is null or \"privacy_requests\".\"erased_at\" is not null"
         }
       },
       "isRLSEnabled": false
