@@ -65,6 +65,7 @@ const CLAIM_RACES = { warranty_claims_open_serial_unique: 'warranty_claim_open' 
 const SETTLEMENT_RULES = {
   warranty_claims_supplier_serial_unique: 'warranty_supplier_serial_used',
   warranty_supplier_serial_not_received: 'warranty_supplier_serial_not_received',
+  warranty_supplier_serial_not_free: 'warranty_supplier_serial_not_free',
 } as const;
 
 interface ClaimRow {

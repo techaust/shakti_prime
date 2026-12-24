@@ -3,9 +3,11 @@
 -- app.warranty_product_came(): the product named by a settlement came from the claim's supplier, by
 -- a goods receipt that stands, after the faulty one was sent (the time the claim went to its
 -- supplier). The serial is the claim's own company's and item (warranty_claims_supplier_serial_fk)
--- and answers one claim (warranty_claims_supplier_serial_unique). Its row is locked, as
--- app.goods_receipt_unpost() locks it, so a receipt taken back meanwhile is seen. The step and its
--- grant are app.warranty_claims_guard()'s, which runs first.
+-- and answers one claim (warranty_claims_supplier_serial_unique). It is ours and free: in stock in
+-- a bin of a hub, on no draft return, picked for no dispatch and held as leftover stock for none;
+-- one written off, sent back or given to a customer ends no claim. Its row is locked first, as
+-- app.goods_receipt_unpost() and every movement of stock lock it, so what happened meanwhile is
+-- seen. The step and its grant are app.warranty_claims_guard()'s, which runs first.
 create function app.warranty_product_came() returns trigger
 language plpgsql security definer
 set search_path = ''
@@ -23,6 +25,30 @@ begin
           and r.received_at > old.state_changed_at) then
     raise exception 'the product did not come from the supplier of claim % after it was sent', new.id
       using errcode = 'check_violation', constraint = 'warranty_supplier_serial_not_received';
+  end if;
+  if not exists (
+       select 1
+         from public.serials s
+         join public.bins b on b.id = s.bin_id
+         join public.warehouses w on w.id = b.warehouse_id
+        where s.id = new.supplier_serial_id and s.state = 'in_stock'
+          and w.kind <> 'transit' and b.kind not in ('dispatch', 'transit'))
+     or exists (
+       select 1
+         from public.stock_return_serials rs
+         join public.stock_returns r on r.id = rs.return_id
+        where rs.serial_id = new.supplier_serial_id and r.state = 'draft')
+     or exists (
+       select 1
+         from public.dispatch_picks k
+         join public.dispatches d on d.id = k.dispatch_id
+        where k.serial_id = new.supplier_serial_id and k.put_back_movement_id is null
+          and d.state in ('draft', 'ready', 'in_transit'))
+     or exists (
+       select 1 from public.surplus_pool p
+        where p.serial_id = new.supplier_serial_id and p.state = 'held') then
+    raise exception 'the product for claim % is not free in our stock', new.id
+      using errcode = 'check_violation', constraint = 'warranty_supplier_serial_not_free';
   end if;
   return new;
 end
