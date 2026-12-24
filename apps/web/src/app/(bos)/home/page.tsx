@@ -2,7 +2,6 @@ import type { Metadata, Route } from 'next';
 import { Button } from '@shakti/ui';
 import { CallIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { HomeWaitingKind } from '@shakti/contracts';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -49,7 +48,7 @@ import {
   type HomeView,
 } from '../../../screens/home';
 import { weekdayName } from '../../../screens/home-day';
-import { homeListHref, KINDS_OF_SECTION, waitingKind } from '../../../screens/home-waiting';
+import { homeListHref, waitingKind } from '../../../screens/home-waiting';
 import { isInTeam } from '../../../screens/in-team';
 import { homeCompanies } from '../../../screens/inventory-home';
 import { istDay } from '../../../screens/ist';
@@ -91,26 +90,14 @@ const CHECK_SCREENS = {
   vouchers_waiting: 'reconciliation',
 } as const;
 
-/** The checks of the morning card whose records Home lists itself. */
-const CHECK_KINDS = {
-  leads_unassigned: 'leads_without_owner',
-  orders_credit_held: 'orders_held',
-} as const satisfies Record<string, HomeWaitingKind>;
-
-/**
- * Where each check of the morning card opens: Home's own list of the same records, or the area.
- * What a line above already names and opens (`listed`) has no second link.
- */
-function checkLinks(
-  { permissions }: Access['principal'],
-  listed: readonly HomeWaitingKind[] = [],
-): ComponentProps<typeof BriefingPart>['links'] {
+/** Where each check of the morning card opens: Home's own list of the same records, or the area. */
+function checkLinks({
+  permissions,
+}: Access['principal']): ComponentProps<typeof BriefingPart>['links'] {
   const open = visibleNav(permissions);
   return (check, entityId) => {
-    if (check === 'leads_unassigned' || check === 'orders_credit_held') {
-      const kind = CHECK_KINDS[check];
-      return listed.includes(kind) ? undefined : homeListHref(kind, { entityId });
-    }
+    if (check === 'leads_unassigned') return homeListHref('leads_without_owner', { entityId });
+    if (check === 'orders_credit_held') return homeListHref('orders_held', { entityId });
     return open.find((screen) => screen.id === CHECK_SCREENS[check])?.href;
   };
 }
@@ -368,10 +355,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
                   <HomePart part="briefing" rows={2}>
                     <BriefingPart
                       companies={companies}
-                      links={checkLinks(
-                        access.principal,
-                        sections.flatMap((s) => KINDS_OF_SECTION[s]),
-                      )}
+                      links={checkLinks(access.principal)}
                       short
                     />
                   </HomePart>
