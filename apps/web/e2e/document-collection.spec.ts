@@ -58,12 +58,14 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
       .click();
     const tab = page.getByRole('region', { name: 'Documents asked for on WhatsApp' });
     await expect(tab).toBeVisible();
-    const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
+    const survey = tab.getByRole('listitem').filter({ hasText: 'Site survey' });
     await expect(survey.getByText(/^Still needed: /)).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'project-documents', { element: tab });
 
-    const ask = await hydrated(survey.getByRole('button', { name: 'Ask on WhatsApp for Survey' }));
+    const ask = await hydrated(
+      survey.getByRole('button', { name: 'Ask on WhatsApp for Site survey' }),
+    );
     await ask.click();
     await expect(page.getByText('Asked the customer on WhatsApp.')).toBeVisible();
     await expect(survey.getByText(/^Asked on /)).toBeVisible();
