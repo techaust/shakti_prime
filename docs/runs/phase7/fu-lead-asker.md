@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lead-asker` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869), Opus 5.6 at high, 24-12-2026 |
-| State | early check built (points 1 to 4 and the erasure's half of 5), waiting for its two reviews |
-| Next step | the two reviews and the lead's answers to the report; then whom to ask for (point 5) and point 6 |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026 |
+| State | built, but for the half of point 6 that needs `app.whatsapp_customer_chat()` from `main`; waiting for its two reviews |
+| Next step | the two reviews and the lead's answers; then `main` (#487, #488) taken in, the rest of point 6, and the five pictures of the erasure in the pinned image |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -234,5 +234,84 @@ Run 3 ended `INTEGRATION PARTIAL`, security and dbverify rc=0. Runs 2 and 3 ran 
 ### 24-12-2026, the lead: the early check is approved, go on to done
 
 Thirty rules broken and thirty caught: good. 1. Right, no code needs more; keep one test that the policy's own clause refuses, asked as a role that still holds the column's right in the test alone, so the second wall is proved too. 2 and 3. Yes. 4. Noted for `feat/vs-customers`, which gives *route* the person. Take in `main` (it holds #485 and #486 now: `app.privacy_export_records()` has leave's three keys) and `fix/fu-erase-own` as it stands; then whom to ask for, point 6 and the documents, and `report: fu-lead-asker done`.
+
+### 24-12-2026, seat 16 (lane 943), done
+
+Built: whom to ask for (the rest of point 5), the quote's half of point 6, the test of the policy's own clause, the documents. Ran in the cloud VM, worktree on 54331, by Opus 5.6 at high. No skill was loaded: the brief names none, and no table or command was added.
+
+**Not done, or failed, first**
+- **Half of point 6 is not built.** The visit, order, dispatch and handover messages with no chat given still go to the customer's newest chat. The one place that chooses it, `app.whatsapp_customer_chat()`, reached `main` with #488 while this lane ran, after the commit this stands on, and I was told to take nothing more in. The change, once `main` is in, in one custom migration with its tests:
+  - `app.whatsapp_customer_chat()` takes the lead as one more argument, and both its `order by` lines get, between `(t.id = p_thread) desc` and `t.last_inbound_at`, "a chat on a number of that lead's person" (the rule is `theirs` in `sales/quote-whatsapp.ts`). The old four-argument function is dropped and its revoke repeated.
+  - Its two callers give it the lead: `app.whatsapp_queue_milestone()` of its quote, order, dispatch or project, `app.visit_cancel_check()` of its project. Both change together, or the cancel dialog says one thing and the message does another.
+- **Two pictures are to be made in the pinned image,** and three that have none; all five are the erasure's (below). None was made or committed here.
+- **`main` has moved.** This stands on `main` at `7ccf03c51` (#485 and #486 in) and `fix/fu-erase-own` at `d85e3289c`, each taken in once. `main`'s #487 (the new frame) and #488 (a visit called off), and the erasure's later commits (its run file only, when last read), are for the prep, which also moves the four migrations: `main` now has a 0472 and a 0473 of its own. #488 redefines no function that these four do. Git reports conflicts in the snapshots, `docs/data/`, the erasure's `privacy.spec.ts`, and two files of this slice, where both sides stay: in `sales/quote-whatsapp.ts`, `main`'s join to the numbers the company uses now and this slice's order; in `whatsapp-quotes.test.ts`, the cases of both.
+- **First tries that failed, all put right:** the db unit tests once, because `docs/data/` had not been made again after a DATABASE line changed; `pnpm lint` once, on a pattern in a test of mine. Both pass on the final code.
+
+**Taken in**
+- The migrations moved after `main`'s last: 0472 and 0473 (the erasure's), 0474 (the column) and 0475 (the functions).
+- Every function, check and foreign key redefined here was compared with `main`'s latest and the erasure branch's. Only `app.privacy_export_records()` differed; it was joined three ways without a conflict and has leave's three keys, `approvedToDate`, `cancelledAt` and `cancelReason`.
+
+**Built**
+- **`queries/crm/lead-person.ts`** (new) says whom to ask for: the person the lead names, else the Owner. The queue, the call bar, the number shown, the dial plan and the leads list go by it, so the name, the language and the number are one person's. A person with no number has none: never the Owner's number under their name. Which numbers may be called is decided where it was.
+- **`CallLeadDto.askedBy`** (id and name) is null while the Owner only stands in.
+- **A quote on WhatsApp** goes first to a chat on a number of the lead's person, then to the customer's newest. If that person stopped messages or gave no consent, it is refused and goes to nobody else. The send names the chat, so the dialog and the platform agree.
+- **The policy's own clause** (your answer 1): `crm-scope.test.ts` gives `app_user` the column's right in a transaction that never commits, and the policy still refuses another company's contact. Seen to fail with the clause taken out.
+- Documents: `phase1.md` §7.2, `phase2.md` §7.1, DATABASE (`opportunities`), `docs/data/`.
+
+**Tests**
+- New: domain `queries/lead-person` 8, 3 in `whatsapp-quotes`; db 1 in `crm-scope`. Eight of the first ones were seen to fail before the code was there.
+- Eight rules broken once, all caught: the Owner's number under the person's name; a person without a number falling to the Owner; the Owner said to have asked; the list by the Owner; the quote to whoever wrote last; the quote passing over a person without consent; the policy's clause; the slow form of the join (below).
+
+**Checks, on the final code unless said**
+- **The full security suite, one clean run on 54340, on `62fdca18e`:** db 3991, domain 3782, web 908 passed (3 skipped, as in the early check). It ended `INTEGRATION PARTIAL`, security and dbverify rc=0. Only this report was written after it.
+- Typecheck of contracts, db, domain and web, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: passed. `pnpm db:generate`: nothing to migrate. `pnpm db:docs` run and committed; `machines:docs` changed nothing.
+- Unit tests: contracts 382, db 249, domain 4458, copy-lint 20, web 3407 passed (1 skipped).
+- Build passed; every page within its size budget (138 pages). The build, web's unit tests and both journey runs came before `43309488e` (comments rewrapped) and `62fdca18e` (a test and `docs/data/`); no code that runs has changed since.
+- Not run here: the secret scan, the dependency audit and Lighthouse, which are the integration's and CI's.
+- `check-doc-links.py`: 1 bad link, in `docs/runs/phase7/fu-label-files.md`, not this slice's.
+
+**Journeys:** 12 spec files (calling, click-to-dial, leads, walk-in, quotes, whatsapp-quotes, converting, screen-pop, team-lead-across, duplicates, privacy, lead-sources) in the three projects.
+
+| Run | Database | Result |
+|---|---|---|
+| 1, pictures compared | the slot's, empty | 180 passed, 45 failed, 2 skipped, 3 did not run |
+| 2, pictures ignored | another empty one on the slot's server | 228 passed, 2 skipped |
+
+- **The 45** are 15 journeys in three projects, and on the first try each failed on pictures alone. On the retry, the erasing journey also timed out in all three: it looked for the person its first try had erased.
+- **The 2 skipped,** in both runs: `lead-sources.spec.ts:31` ("connects a website, matches its questions, and makes and turns off a key") in dark and on the phone. The test says itself that it runs in one project.
+- **The 3 that did not run:** `lead-sources.spec.ts:151` ("lists the leads from other systems that nobody owns on Integration health") in each project. It follows, in a serial group, the journey whose picture failed. All three passed in run 2.
+
+**The pictures, stored beside mine**
+- **`leads-list`, `calling`, `call-bar-ended`:** the same words, names, numbers and layout in all three projects. Only the drawing of the letters differs: the stored ones have coloured edges and slightly wider spacing, mine are plain grey.
+- **That it is this VM and not a change is now measured.** On all 32 pictures of the app at desktop width, `leads-walk-in` with them, the brand name at the top left differs in exactly the same pixels (612 in light, 630 in dark). Averaged over squares of 16 pixels, no picture but the two below differs by more than 13 of 255; walk-in itself differs by up to 12.
+- **To make in the pinned image, light, dark and phone:**
+
+| Picture | What changed, and why |
+|---|---|
+| `privacy-case-copy-ready` | a new line under "A customer's person": the customer and the last four digits, "On the customer Journey privacy farm DL, phone ending 0100"; all below it moves down |
+| `privacy-erase-dialog` | the person is named with their customer and phone; what is erased is listed anew (the customer's name and 1 site address); "Write down where to send the answer first" is added; the dialog is taller |
+| `privacy-choices`, `privacy-before-erasing`, `privacy-waits-for-order` | new, no stored picture yet |
+
+All five come with `fix/fu-erase-own`. This slice changes no picture: the seed's leads name people who are their customers' Owners.
+
+**Plans** (20,268 leads, a caller with 2,000 of them)
+
+| Read | Now | Before |
+|---|---|---|
+| The customers of a page of 100 leads | 2.8 ms | 1.9 to 3.0 ms |
+| One lead in the call bar | 0.9 ms | 0.8 to 1.2 ms |
+| A quote's chat, by `whatsapp_threads_account_idx` | 0.14 ms | not measured |
+
+At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of the queue 40 and 47 ms, a page of 50 leads 20 and 28 ms. The first form of the join, with `coalesce()`, made Postgres read every contact the caller may see (15.6 ms for the page). It is a `case` now, and a test holds the plan.
+
+**For the lead to decide**
+1. **The leads list does not say who it shows.** It gives a contact and a number to press, now of the person who asked, else of the Owner, and nothing tells them apart. The brief leaves every screen to `vs-leads` and `vs-customers`, so no word was added. Until they do, "the screen says so" does not hold there. In the call bar no person's name is shown at all.
+2. **A quote whose lead's person has no chat** goes to the customer's newest chat, as the brief says. It can be another person's of the same customer, and the send dialog does not say whose.
+3. **A sentence slightly off:** when only the lead's person has no number, the bar says that the customer has no main phone number. Left as it is, since no word was to change.
+4. **`feat/vs-leads`** has its own copy of the bar's read, `leadCustomer()` in `queries/crm/lead-parts.ts`, still by the Owner. Whoever merges second puts `PERSON_TO_ASK_FOR` there and `askedBy` on its lead.
+
+**Assumptions**
+- The queue's order, the opt-out mark and the rule that one person's withdrawn consent stops calls to the customer are unchanged.
+- The language a lead is handed over by, the payment reminder, the papers asked for and the visit's number stay the customer's, as the brief says.
 
 ## Review
