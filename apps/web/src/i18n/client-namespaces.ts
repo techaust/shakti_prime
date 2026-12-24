@@ -188,7 +188,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
-  '/leads/walk-in': ['leadWalkIn', 'pinLookup', 'unsaved'],
+  '/leads/walk-in': ['leadNew', 'pinLookup', 'unsaved'],
   '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',
