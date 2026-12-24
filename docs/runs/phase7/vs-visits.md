@@ -456,6 +456,24 @@ It holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. The merge is `e818
 
 Lighthouse was not run.
 
+#### The security suite, one whole green run
+On `b90eef78e`, on the empty database on 54331, first and alone, each workspace whatever the one before it gave (`turbo run test:security --concurrency=1 --continue=always`), 34 minutes: **db 3,970 passed, domain 3,749 passed, web 973 passed and 3 skipped; none failed.** This replaces the run in two parts above. Only this file has changed since.
+
+#### The changed queue read at volume
+Once, on that used database: `project-board-explain.ts --keep` and `approvals-explain.ts` (10,000 made-up projects over four companies, the third run of each, under the policies). The new rule of who files, what is ready to send and what a customer owes costs nothing that can be measured.
+
+| Papers and approvals | `app_user`, now (before) | `app_reader`, now (before) |
+|---|---|---|
+| the query, *For you to do*, an Executive, four companies | 45.5 ms | 45.3 ms |
+| the query, *Waiting for others*, the same | 44.7 ms | 44.4 ms |
+| the query, *For you to do*, a Project Manager, two companies | 30.0 ms | 29.6 ms |
+| the whole read, an Executive, four companies | 48.9 ms (48.5) | 38.9 ms (48.1) |
+| the whole read, a Project Manager, two | 27.5 ms (33.8) | 28.0 ms (33.1) |
+| the whole read, a Field Engineer | 17.1 ms (16.0) | 20.7 ms (13.3) |
+| a paper beside its form | 6.2 ms (6.5) | 6.4 ms (4.4) |
+
+Differences of a few milliseconds are the machine's: another agent was working on it.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
