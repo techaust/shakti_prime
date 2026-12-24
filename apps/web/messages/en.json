@@ -13254,7 +13254,8 @@
     },
     "company": {
       "legend": "Company",
-      "waiting": "{count, plural, =0 {None waiting} one {# waiting} other {# waiting}}"
+      "waiting": "{count, plural, =0 {None waiting} one {# waiting} other {# waiting}}",
+      "option": "{company}, {count, plural, =0 {none waiting} one {# waiting} other {# waiting}}"
     },
     "bar": {
       "dayTitle": "{weekday} {date}",
@@ -16257,17 +16258,17 @@
     "about": {
       "returned": "No reason was written down",
       "toSend": "All papers are here",
-      "handedIn": "Handed in on {date}",
-      "sentBy": "Sent by {name} on {date}",
-      "sent": "Sent on {date}",
+      "handedIn": "Handed in on <day>{date}</day>",
+      "sentBy": "Sent by {name} on <day>{date}</day>",
+      "sent": "Sent on <day>{date}</day>",
       "ownApproval": "You sent it, so someone else records the answer",
       "whatsapp": "Sent on WhatsApp",
       "otherNumber": "Sent on WhatsApp from another number",
       "protected": "Someone who may see identity and bank papers checks it",
       "filledIn": "Filled in by {name}",
-      "filledInOn": "Filled in on {date}",
+      "filledInOn": "Filled in on <day>{date}</day>",
       "ownCheck": "You filled it in, so someone else signs it off",
-      "asked": "Asked on WhatsApp on {date}"
+      "asked": "Asked on WhatsApp on <day>{date}</day>"
     },
     "button": {
       "put_right": "Put it right",

@@ -164,6 +164,8 @@ describe('a row of the queue', () => {
     expect(read(html)).toContain(
       'Property papers, Electricity bill Customer Asked on WhatsApp on 21-12-2026',
     );
+    // The date never breaks at its hyphens in a phone's narrow column.
+    expect(html).toContain('<span class="whitespace-nowrap">21-12-2026</span>');
     expect(html).toContain('aria-label="Ask on WhatsApp: Kamla Devi, Sikar"');
     expect(list({ ...asked, action: null })).not.toContain('Ask on WhatsApp:');
   });

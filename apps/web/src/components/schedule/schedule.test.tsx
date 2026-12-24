@@ -15,6 +15,7 @@ import en from '../../../messages/en.json';
 import { Agenda } from './agenda';
 import { AwayList } from './away-list';
 import { ClashBand } from './clash-band';
+import { CompanyRow } from './company-row';
 import { ConflictList } from './conflict-list';
 import { CrewList } from './crew-list';
 import { DayColumns } from './day-columns';
@@ -135,6 +136,31 @@ const weekOf = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = 
     <WeekTable entityId={1} board={{ ...board, days: 7, ...over }} days={days} today={DAY} />
   </DndContext>
 );
+
+describe('the company of the schedule', () => {
+  it('is one box on a phone and a row of buttons on a computer, each with what waits there', () => {
+    const html = render(
+      <CompanyRow
+        address={{ entityId: 2, day: DAY, tab: 'day' }}
+        companies={[
+          { id: 1, name: 'Shakti Supreme', waiting: 27 },
+          { id: 2, name: 'Agro Solar Hub', waiting: 0 },
+          { id: 3, name: 'RCREF', waiting: undefined },
+        ]}
+      />,
+    );
+    const [phone = '', computer = ''] = html.split('<div class="max-md:hidden">');
+    expect(phone).toContain('<div class="md:hidden">');
+    expect(phone).toMatch(/<select[^>]*aria-label="Company"/);
+    expect(phone.match(/<option[^>]*>[^<]*/g)?.map((one) => one.replace(/^[^>]*>/, ''))).toEqual([
+      'Shakti Supreme, 27 waiting',
+      'Agro Solar Hub, none waiting',
+      'RCREF',
+    ]);
+    expect(phone).toMatch(/<option[^>]*selected=""[^>]*>Agro Solar Hub/);
+    expect(computer.match(/type="radio"/g)).toHaveLength(3);
+  });
+});
 
 describe('a clash in words', () => {
   it('names whom and with what, for each', () => {

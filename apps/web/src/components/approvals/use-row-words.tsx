@@ -1,6 +1,7 @@
 import type { ApprovalsRowDto, DocumentRequirementKey } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { useStepName } from '../projects/use-step-name';
 
@@ -14,12 +15,15 @@ const TONE: Record<ApprovalsRowDto['kind'], StatusTone> = {
   customer_asked: 'neutral',
 };
 
+/** A date in a sentence never breaks at its hyphens. */
+const day = (chunks: ReactNode) => <span className="whitespace-nowrap">{chunks}</span>;
+
 /** What a row of the queue is, in words: its name, its badge and the line under them. */
 export function useRowWords(): (row: ApprovalsRowDto) => {
   what: string;
   badge: string;
   tone: StatusTone;
-  about: string;
+  about: ReactNode;
   /** The line under them holds a day, which moves from one journey to the next. */
   dated: boolean;
 } {
@@ -30,7 +34,7 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
   const papers = (keys: readonly DocumentRequirementKey[]) =>
     keys.map((key) => documents(`requirement.${key}`)).join(', ');
 
-  function words(row: ApprovalsRowDto): { what: string; badge: string; about: string } {
+  function words(row: ApprovalsRowDto): { what: string; badge: string; about: ReactNode } {
     const date = formatDate(row.since);
     switch (row.kind) {
       case 'approval_returned':
@@ -52,10 +56,10 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
           about: row.own
             ? t('about.ownApproval')
             : row.handedInOn !== null
-              ? t('about.handedIn', { date: formatDate(row.handedInOn) })
+              ? t.rich('about.handedIn', { day, date: formatDate(row.handedInOn) })
               : row.by === null
-                ? t('about.sent', { date })
-                : t('about.sentBy', { name: row.by, date }),
+                ? t.rich('about.sent', { day, date })
+                : t.rich('about.sentBy', { day, name: row.by, date }),
         };
       case 'paper_to_check':
         return {
@@ -77,14 +81,14 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
           about: row.own
             ? t('about.ownCheck')
             : row.by === null
-              ? t('about.filledInOn', { date })
+              ? t.rich('about.filledInOn', { day, date })
               : t('about.filledIn', { name: row.by }),
         };
       case 'customer_asked':
         return {
           what: papers(row.papers),
           badge: t('badge.customer_asked'),
-          about: t('about.asked', { date }),
+          about: t.rich('about.asked', { day, date }),
         };
     }
   }
