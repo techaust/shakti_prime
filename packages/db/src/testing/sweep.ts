@@ -121,10 +121,14 @@ export const isPersonOwn = (principal: Principal): boolean =>
   !principal.roleKey.startsWith('agent:') &&
   !principal.roleKey.startsWith('system:');
 
+const ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+const IDS = new RegExp(ID, 'gi');
+
 /**
  * Every place in `value` (an answer, an event's payload, an audit value, a notice, a record) that
  * carries a forbidden key, or a string holding a forbidden text: the paths, empty when clean. Keys
- * are compared without case and separators (`unitCost`, `unit_cost`), texts as substrings.
+ * are compared without case and separators (`unitCost`, `unit_cost`), texts as substrings. An id is
+ * random and may hold the digits of a figure, so only an id is looked for inside one.
  */
 export function forbiddenFields(
   value: unknown,
@@ -136,7 +140,8 @@ export function forbiddenFields(
   const found: string[] = [];
   const walk = (v: unknown, path: string): void => {
     if (typeof v === 'string') {
-      if (texts.some((t) => v.includes(t))) found.push(path);
+      const said = v.replace(IDS, '<id>');
+      if (texts.some((t) => (ID.test(t) ? v : said).includes(t))) found.push(path);
       return;
     }
     if (typeof v === 'number' || typeof v === 'bigint') {
