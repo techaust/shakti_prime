@@ -82,7 +82,8 @@ const Count = z.number().int().min(0);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
  * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
- *   for every Executive of the company they left but the person themselves, once a last day.
+ *   for every Executive of a company where they still hold a role but the person themselves, once a
+ *   last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -178,8 +179,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
-  // The staff record of a person who left.
-  'employee',
+  // A person who left.
+  'user',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -252,15 +253,18 @@ export const NoticeDto = z
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
     /**
-     * `left_can_sign_in`: the person, their last day and whether they can still sign in now, read
-     * as the notice is, so it never says so once the sign-in is closed. Null on every other notice,
-     * for a reader who may not read the person, and once they are back on the staff list.
+     * `left_can_sign_in`: the person, their last day where a company of the reader has one on its
+     * staff list, whether they are only somebody whose sign-in was taken off a record that ended
+     * (`takenOff`), and whether they can still sign in now, read as the notice is, so it never says
+     * so once the sign-in is closed. Null on every other notice, for a reader who may not read the
+     * person, and once they are back on the staff list.
      */
     left: z
       .object({
         userId: IdSchema,
         name: z.string(),
-        leftOn: CalendarDateSchema,
+        leftOn: CalendarDateSchema.nullable(),
+        takenOff: z.boolean(),
         canSignIn: z.boolean(),
       })
       .strict()

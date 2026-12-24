@@ -62,25 +62,37 @@ const ASKED = {
     sql: () => sql`select app.user_has_password(${gone.id}::uuid)`,
     holder: () => principalFor('executive', [E]),
   },
-  person_left_on: {
-    sql: () => sql`select app.person_left_on(${gone.id}::uuid, '2026-01-01'::date)`,
+  person_has_left: {
+    sql: () => sql`select app.person_has_left(${gone.id}::uuid, '2026-01-01'::date)`,
     holder: () => principalFor('executive', [E]),
   },
   left_sign_ins: {
-    sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date)`,
+    sql: () => sql`select * from app.left_sign_ins('2026-01-01'::date, null)`,
     holder: () => principalFor('executive', [E]),
   },
-  employee_can_sign_in: {
-    sql: () => sql`select app.employee_can_sign_in(${gone.employeeId}::uuid)`,
+  left_person: {
+    sql: () => sql`select * from app.left_person(${gone.id}::uuid, '2026-01-01'::date)`,
+    holder: () => principalFor('executive', [E]),
+  },
+  night_closed_sign_ins: {
+    sql: () => sql`select * from app.night_closed_sign_ins(now())`,
+    holder: () => principalFor('hr_admin', [E]),
+  },
+  employee_leaving: {
+    sql: () => sql`select * from app.employee_leaving(${gone.employeeId}::uuid)`,
     holder: () => principalFor('hr_admin', [E]),
   },
   notice_left_sign_ins: {
     sql: () =>
-      sql`select * from app.notice_left_sign_ins(${E}::smallint, '2026-01-01'::date, null, 1)`,
+      sql`select * from app.notice_left_sign_ins(${E}::smallint, '2026-01-01'::date, null, null, 1)`,
     holder: () => workers(),
   },
   close_left_sign_ins: {
     sql: () => sql`select * from app.close_left_sign_ins(${E}::smallint, 0)`,
+    holder: () => workers(),
+  },
+  settle_left_statuses: {
+    sql: () => sql`select app.settle_left_statuses(${E}::smallint, 0)`,
     holder: () => workers(),
   },
 } satisfies Record<string, { sql: () => SQL; holder: () => Principal }>;
@@ -101,8 +113,11 @@ describe('who may ask', () => {
       ].filter(
         (p) =>
           p.roleKey !== holder.roleKey &&
-          // HR's question is the Executive's too, who may mark a person as left.
-          !(name === 'employee_can_sign_in' && p.roleKey === 'executive'),
+          // What HR reads is the Executive's too, who may mark a person as left and put them back.
+          !(
+            ['employee_leaving', 'night_closed_sign_ins'].includes(name) &&
+            p.roleKey === 'executive'
+          ),
       );
       for (const who of others) {
         await expect(ask(who, asked.sql()), who.roleKey).rejects.toMatchObject(refused);
@@ -123,13 +138,16 @@ describe('who may ask', () => {
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
       close_left_sign_ins: ['app_user'],
-      employee_can_sign_in: ['app_user', 'app_reader'],
+      employee_leaving: ['app_user', 'app_reader'],
       entities_archive_guard: [],
       executive_reach: ['app_user'],
+      left_person: ['app_user', 'app_reader'],
       left_sign_ins: ['app_user', 'app_reader'],
       left_staff: [],
+      night_closed_sign_ins: ['app_user', 'app_reader'],
       notice_left_sign_ins: ['app_user'],
-      person_left_on: ['app_user'],
+      person_has_left: ['app_user'],
+      settle_left_statuses: ['app_user'],
       still_manages_people: ['app_user'],
       user_has_password: ['app_user'],
       widest_executive: [],
@@ -139,16 +157,25 @@ describe('who may ask', () => {
 
 describe('for which companies', () => {
   it('answers for the companies of the request alone', async () => {
-    const list = sql`select user_id from app.left_sign_ins('2026-01-01'::date) where user_id = ${gone.id}`;
+    const list = sql`select user_id from app.left_sign_ins('2026-01-01'::date, null) where user_id = ${gone.id}`;
     expect(await ask(principalFor('executive', [E]), list)).toHaveLength(1);
     expect(await ask(principalFor('executive', [OTHER]), list)).toEqual([]);
-    const question = sql`select app.employee_can_sign_in(${gone.employeeId}::uuid) as yes`;
-    expect(await ask(principalFor('hr_admin', [E]), question)).toEqual([{ yes: true }]);
-    expect(await ask(principalFor('hr_admin', [OTHER]), question)).toEqual([{ yes: false }]);
+    const question = sql`select sign_in from app.employee_leaving(${gone.employeeId}::uuid)`;
+    expect(await ask(principalFor('hr_admin', [E]), question)).toEqual([{ sign_in: 'open' }]);
+    expect(await ask(principalFor('hr_admin', [OTHER]), question)).toEqual([]);
+    const person = sql`select * from app.left_person(${gone.id}::uuid, '2026-01-01'::date)`;
+    expect(await ask(principalFor('executive', [E]), person)).toEqual([
+      { left_on: '2025-03-31', can_sign_in: true, taken_off: false },
+    ]);
+    expect(await ask(principalFor('executive', [OTHER]), person)).toEqual([]);
     const elsewhere = principalFor('executive', [OTHER]);
     await expect(ask(elsewhere, ASKED.user_has_password.sql())).rejects.toMatchObject(refused);
-    await expect(ask(elsewhere, ASKED.person_left_on.sql())).rejects.toMatchObject(refused);
-    for (const { sql: statement } of [ASKED.close_left_sign_ins, ASKED.notice_left_sign_ins]) {
+    await expect(ask(elsewhere, ASKED.person_has_left.sql())).rejects.toMatchObject(refused);
+    for (const { sql: statement } of [
+      ASKED.close_left_sign_ins,
+      ASKED.settle_left_statuses,
+      ASKED.notice_left_sign_ins,
+    ]) {
       await expect(ask(workers([OTHER]), statement())).rejects.toMatchObject(refused);
     }
   });

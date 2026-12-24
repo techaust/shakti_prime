@@ -55,6 +55,7 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.salary_sheet_attach_file(uuid,uuid,text,text,text,integer,text)': REFUSED,
   'app.stock_count_recount(uuid,uuid,uuid)': REFUSED,
   // A person of no company is every company's to change, and the probe asks for one company.
+  'app.person_has_left(uuid,date)': REFUSED,
   'app.user_has_password(uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',
   'app.whatsapp_thread_opted_out(uuid)': REFUSED,

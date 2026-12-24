@@ -388,6 +388,13 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },
+  'hr.employee.reinstated': {
+    meaning:
+      'HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed.',
+    emittedBy: ['hr.employee.reinstate'],
+    subscribed: false,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
   // The schedule holds the leave only of people who go on visits.
   'projects.visit_people.changed': {
     meaning:

@@ -4,6 +4,7 @@ import {
   DomainError,
   EmployeeDto,
   newId,
+  ReinstateEmployeeInput,
   UpdateEmployeeInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -11,6 +12,9 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { type EmployeeRow, toEmployeeDto } from '../../hr/rows';
+import { istCalendarDate } from '../../numbering/financial-year';
+import { addDays } from '../../projects/schedule';
+import { lockSignInChanges } from '../admin/shared';
 
 /**
  * The employee directory (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01): HR (and the
@@ -76,8 +80,27 @@ async function lockEmployee(ctx: CommandContext, id: string): Promise<EmployeeRo
   return row;
 }
 
+/**
+ * A person who left does not put their own sign-in back on a staff list, by any of the ways there
+ * are: while it is open, a record of theirs that ended is what the Executives are told by.
+ */
+function ownReturn(): DomainError {
+  return new DomainError('forbidden', 'a person who left does not put themselves back', {
+    reason: 'employee_own_return',
+  });
+}
+
 /** A sign-in may be linked only to a person holding a role in the company. */
 async function checkSignIn(ctx: CommandContext, userId: string, entityId: number): Promise<void> {
+  if (userId === ctx.principal.id) {
+    const e = schema.employees;
+    const [ended] = await ctx.tx
+      .select({ id: e.id })
+      .from(e)
+      .where(and(eq(e.userId, userId), eq(e.active, false)))
+      .limit(1);
+    if (ended) throw ownReturn();
+  }
   const uer = schema.userEntityRoles;
   const [role] = await ctx.tx
     .select({ id: uer.id })
@@ -199,10 +222,20 @@ export const createEmployee = defineCommand({
   },
 });
 
+/** What a record keeps of the sign-in taken off it: nothing once it is that person's again. */
+function formerSignIn(ctx: CommandContext, before: EmployeeRow, userId: string | null) {
+  if (userId === before.userId) return {};
+  if (before.userId !== null) {
+    return { formerUserId: before.userId, formerUserOn: istCalendarDate(ctx.now) };
+  }
+  return userId === before.formerUserId ? { formerUserId: null, formerUserOn: null } : {};
+}
+
 /**
  * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
  * corrected or taken away moves the person's approved leave on the visit schedule
- * (`hr.employee.sign_in_changed`).
+ * (`hr.employee.sign_in_changed`). The record keeps whose sign-in was taken off it last, and when:
+ * if it ends within 30 days the Executives are told of that person too (`app.left_staff()`).
  */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
@@ -248,6 +281,7 @@ export const updateEmployee = defineCommand({
       .update(schema.employees)
       .set({
         userId: input.userId,
+        ...formerSignIn(ctx, before, input.userId),
         name: input.name,
         phone: input.phone,
         managerId: input.managerId,
@@ -319,6 +353,70 @@ export const deactivateEmployee = defineCommand({
     });
     ctx.emit({
       type: 'hr.employee.left',
+      entityId: row.entityId,
+      aggregateType: 'employee',
+      aggregateId: row.id,
+      payload: { employeeId: row.id },
+    });
+    return toEmployeeDto(row);
+  },
+});
+
+/**
+ * `hr.employee.reinstate`: a person marked as left goes back on the staff list, a slip of HR's or
+ * somebody who returns: the same record, from a day after their last one and not still to come, with
+ * the reason in the trail. Leave and incentives of the days between stay as they are, and nothing
+ * the leaving ended comes back by itself: a sign-in closed meanwhile is an Executive's to open.
+ * It takes the lock of every change of a sign-in first, so the night's closing and a person put back
+ * never pass each other. Nobody puts themselves back.
+ */
+export const reinstateEmployee = defineCommand({
+  name: 'hr.employee.reinstate',
+  permission: 'hr.employee.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: ReinstateEmployeeInput,
+  output: EmployeeDto,
+  auditFields: [...EMPLOYEE_AUDIT_FIELDS, 'backFrom', 'reason'],
+  async handler(ctx, input) {
+    await lockSignInChanges(ctx);
+    const before = await lockEmployee(ctx, input.id);
+    if (before.leftOn === null) {
+      throw new DomainError('conflict', `employee ${input.id} is on the staff list`, {
+        reason: 'employee_on_staff',
+      });
+    }
+    if (before.userId === ctx.principal.id || before.formerUserId === ctx.principal.id) {
+      throw ownReturn();
+    }
+    if (input.backFrom <= before.leftOn) {
+      throw new DomainError('validation_failed', 'back before the last day', {
+        reason: 'employee_back_before_leaving',
+        issues: [{ path: 'backFrom' }],
+      });
+    }
+    // The day after a last day still to come is no gap: the leaving is simply taken back.
+    if (input.backFrom > istCalendarDate(ctx.now) && input.backFrom > addDays(before.leftOn, 1)) {
+      throw new DomainError('validation_failed', 'back on a day still to come', {
+        reason: 'employee_back_ahead',
+        issues: [{ path: 'backFrom' }],
+      });
+    }
+    const [row] = await ctx.tx
+      .update(schema.employees)
+      .set({ active: true, leftOn: null, updatedBy: ctx.principal.id })
+      .where(eq(schema.employees.id, before.id))
+      .returning();
+    if (!row) throw new DomainError('internal', 'employee update returned no row');
+    ctx.audit({
+      aggregateType: 'employee',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: audited(before),
+      after: { ...audited(row), backFrom: input.backFrom, reason: input.reason },
+    });
+    ctx.emit({
+      type: 'hr.employee.reinstated',
       entityId: row.entityId,
       aggregateType: 'employee',
       aggregateId: row.id,

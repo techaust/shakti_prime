@@ -1387,7 +1387,12 @@ export {
   sealConnectorKey,
 } from './tally/connector-key';
 // HR1 people and leave
-export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  createEmployee,
+  deactivateEmployee,
+  reinstateEmployee,
+  updateEmployee,
+} from './commands/hr/employees';
 export {
   adjustLeave,
   approveLeave,
@@ -1504,7 +1509,12 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
-export { readEmployeeSignIn, listLeftSignIns } from './queries/hr/leaving';
+export {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from './queries/hr/leaving';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,

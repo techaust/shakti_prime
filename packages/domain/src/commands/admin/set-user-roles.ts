@@ -26,7 +26,9 @@ import {
  * remain, since two Executives could otherwise demote each other at once. A role sent with no word
  * on the team keeps the team the person is in; their leads, customers and open work in each company
  * then take the team the new row names (`moveWorkToTeam()`), while a company whose role is taken
- * away keeps the work on its team, for the team lead to give to somebody else.
+ * away keeps the work on its team, for the team lead to give to somebody else. The roles of a
+ * closed sign-in change too, so somebody who comes back in another role never opens with the old
+ * one first; the sign-in stays closed.
  */
 export const setUserRoles = defineCommand({
   name: 'admin.user.role.set',
@@ -54,17 +56,12 @@ export const setUserRoles = defineCommand({
     // below, the caller's own access included, can be overtaken before this command writes.
     const reachBefore = await lockExecutiveChanges(ctx);
     const [user] = await ctx.tx
-      .select({ id: schema.users.id, status: schema.users.status })
+      .select({ id: schema.users.id })
       .from(schema.users)
       .where(eq(schema.users.id, input.userId))
       .limit(1);
     if (!user) {
       throw new DomainError('not_found', 'user is not visible', { reason: 'user_missing' });
-    }
-    if (user.status === 'offboarded') {
-      throw new DomainError('conflict', 'an offboarded user takes no roles', {
-        reason: 'user_offboarded',
-      });
     }
     await assertUserInScope(ctx, input.userId);
 

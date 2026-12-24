@@ -410,6 +410,7 @@ const ACTIONS = {
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.employee.reinstate': 'employeeReinstate',
   'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',
@@ -614,6 +615,7 @@ const EVENT_NAMES = {
   'hr.leave.changed': 'leaveChanged',
   'hr.employee.sign_in_changed': 'staffSignInChanged',
   'hr.employee.left': 'staffLeft',
+  'hr.employee.reinstated': 'staffBack',
   'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
@@ -1030,6 +1032,7 @@ const FIELD_KINDS = [
   ['bosRole', 'role'],
   ['revokedSessions', 'number'],
   ['leftTeams', 'number'],
+  ['personLeft', 'yesNo'],
   // Role permissions
   ['grants', 'grants'],
   ['customisedAt', 'time'],
@@ -1535,6 +1538,7 @@ const FIELD_KINDS = [
   ['joinedOn', 'date'],
   // A J3 requirement's and an HR1 employee's state alike.
   ['active', 'yesNo'],
+  ['backFrom', 'date'],
   ['leftOn', 'date'],
   ['shiftName', 'text'],
   ['startTime', 'text'],

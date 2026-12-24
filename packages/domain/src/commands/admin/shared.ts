@@ -148,6 +148,15 @@ async function executiveReach(ctx: CommandContext): Promise<number> {
 }
 
 /**
+ * The one lock of every change of a sign-in or an Executive, the night's closing included, held
+ * until the transaction ends. HR takes it alone when it puts a person back on the staff list; a
+ * change of a person's access takes it through `lockExecutiveChanges()`.
+ */
+export async function lockSignInChanges(ctx: CommandContext): Promise<void> {
+  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin.executives'))`);
+}
+
+/**
  * Serialises every change that opens or closes a sign-in or can remove an Executive, so two
  * Executives acting on each other at once cannot both succeed (AUDIT L7). Held until the
  * transaction ends, and taken before the command reads or locks anything of a person, so two of
@@ -157,7 +166,7 @@ async function executiveReach(ctx: CommandContext): Promise<number> {
  * Executives' reach before the change, for `assertAnExecutiveRemains()`.
  */
 export async function lockExecutiveChanges(ctx: CommandContext): Promise<number> {
-  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtext('admin.executives'))`);
+  await lockSignInChanges(ctx);
   const [caller] = (await ctx.tx.execute(
     sql`select app.still_manages_people() as stands`,
   )) as unknown as { stands: boolean }[];

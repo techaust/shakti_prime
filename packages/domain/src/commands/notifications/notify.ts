@@ -20,7 +20,7 @@ import {
   QUOTE_EXPIRY_NOTICE_MS,
   type NoticeSettingRow,
 } from '../../notifications/push-plan';
-import { leftSignInsDay } from '../../hr/leaving';
+import { leftSignInsDay, leftSignInsRecordedBefore } from '../../hr/leaving';
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -531,9 +531,10 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
 }
 
 /**
- * The notices of the people who left the company and can still sign in, for each Executive there
+ * The notices of the people who left and still hold a role in the company, for each Executive there
  * not told yet (`app.notice_left_sign_ins()`): of one staff record, everybody at once, or of all
- * of them, at most a scan's batch.
+ * of them, at most a scan's batch. The Executives of another company where the person holds a role
+ * hear of it by that company's own scan.
  */
 async function leftSignInDrafts(
   ctx: CommandContext,
@@ -541,16 +542,17 @@ async function leftSignInDrafts(
   employeeId: string | null,
 ): Promise<NoticeDraft[]> {
   const rows = (await ctx.tx.execute(
-    sql`select recipient_id, employee_id, dedupe_key
+    sql`select recipient_id, user_id, dedupe_key
           from app.notice_left_sign_ins(${entityId}::smallint, ${leftSignInsDay(ctx.now)}::date,
+                                        ${leftSignInsRecordedBefore(ctx.now)}::timestamptz,
                                         ${employeeId}::uuid,
                                         ${employeeId === null ? NOTICE_SCAN_LIMIT : null}::integer)`,
-  )) as unknown as { recipient_id: string; employee_id: string; dedupe_key: string }[];
+  )) as unknown as { recipient_id: string; user_id: string; dedupe_key: string }[];
   return rows.map((r) => ({
     userId: r.recipient_id,
     type: 'left_can_sign_in',
-    subjectType: 'employee',
-    subjectId: r.employee_id,
+    subjectType: 'user',
+    subjectId: r.user_id,
     payload: {},
     dedupeKey: r.dedupe_key,
   }));

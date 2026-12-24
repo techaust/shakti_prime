@@ -4,26 +4,28 @@ import { defineCommand } from '../../command/define-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
 
-/** At most this many sign-ins are closed in one call; the next day's run takes the rest. */
+/** At most this many people are taken in one call; the next night's run takes the rest. */
 export const CLOSE_LEFT_SIGN_INS_LIMIT = 100;
 
 interface LeftRow {
   user_id: string;
   closed: boolean;
-  status_before: string;
-  left_on: string;
+  status_before: string | null;
   revoked_sessions: number;
 }
 
 /**
- * `hr.sign_in.close_left`: the sign-ins of the people who left the company, closed from the day
- * after their last day, as the platform (`system:workers`, the platform-only `hr.signins.close`).
- * It does nothing while `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `tell`. The definer finds the
- * people itself, so no caller names one, and closes a sign-in as *Suspend* does: the sign-ins and
- * the phones end with it. It leaves whoever another company still has on its staff list, whoever
- * holds a role in a company whose staff list does not say they left, and the last Executive of as
- * many companies; they stay among what waits for the Executives. One audit row a person says what
- * closed it and the last day it was closed for.
+ * `hr.sign_in.close_left`: the night's turn at the sign-ins of the people who left, for those with a
+ * role in one company, as the platform (`system:workers`, the platform-only `hr.signins.close`).
+ * - Somebody suspended already reads Left from their last day on (`app.settle_left_statuses()`),
+ *   whatever the setting: it opens and closes nothing.
+ * - Where `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `close`, and only there, the sign-ins still
+ *   open are closed from the day after the last day, as *Suspend* does: the sessions and the phones
+ *   end with them. The definer finds the people itself, so no caller names one, and leaves an
+ *   Executive, whom only another Executive closes, and whoever a company still has on its staff
+ *   list; they stay among what waits for the Executives.
+ * One audit row a person says what changed, and that it was because they left; the day stands on
+ * HR's own row.
  */
 export const closeLeftSignIns = defineCommand({
   name: 'hr.sign_in.close_left',
@@ -31,16 +33,30 @@ export const closeLeftSignIns = defineCommand({
   minScope: 'entity',
   input: CloseLeftSignInsInput,
   output: CloseLeftSignInsDto,
-  auditFields: ['status', 'revokedSessions', 'leftOn'],
-  // Run on a timer: a call that closed nothing leaves no audit row (DATA-6).
+  auditFields: ['status', 'revokedSessions', 'personLeft'],
+  // Run on a timer: a call that changed nothing leaves no audit row (DATA-6).
   auditWhen: 'changed',
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
+    const settled = (await ctx.tx.execute(
+      sql`select s as user_id
+            from app.settle_left_statuses(${input.entityId}::smallint, ${CLOSE_LEFT_SIGN_INS_LIMIT}) s`,
+    )) as unknown as { user_id: string }[];
+    for (const row of settled) {
+      ctx.audit({
+        aggregateType: 'user',
+        aggregateId: row.user_id,
+        entityId: null,
+        before: { status: 'suspended' },
+        after: { status: 'offboarded', personLeft: true },
+      });
+    }
+    const settledUserIds = settled.map((r) => r.user_id);
     if (WORKSHOP_DEFAULTS.hr.signInAfterLeaving !== 'close') {
-      return { closedUserIds: [], keptUserIds: [] };
+      return { settledUserIds, closedUserIds: [], keptUserIds: [] };
     }
     const rows = (await ctx.tx.execute(
-      sql`select user_id, closed, status_before, left_on::text as left_on, revoked_sessions
+      sql`select user_id, closed, status_before, revoked_sessions
             from app.close_left_sign_ins(${input.entityId}::smallint, ${CLOSE_LEFT_SIGN_INS_LIMIT})`,
     )) as unknown as LeftRow[];
     const closed = rows.filter((r) => r.closed);
@@ -53,7 +69,7 @@ export const closeLeftSignIns = defineCommand({
         after: {
           status: 'offboarded',
           revokedSessions: row.revoked_sessions,
-          leftOn: row.left_on,
+          personLeft: true,
         },
       });
       ctx.emit({
@@ -65,6 +81,7 @@ export const closeLeftSignIns = defineCommand({
       });
     }
     return {
+      settledUserIds,
       closedUserIds: closed.map((r) => r.user_id),
       keptUserIds: rows.filter((r) => !r.closed).map((r) => r.user_id),
     };

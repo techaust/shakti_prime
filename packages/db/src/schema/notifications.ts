@@ -55,7 +55,7 @@ export const notifications = pgTable(
     check('notifications_type_check', sql`${t.type} in ${NOTICE_TYPES}`),
     check(
       'notifications_subject_type_check',
-      sql`${t.subjectType} in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'employee')`,
+      sql`${t.subjectType} in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing', 'user')`,
     ),
     check('notifications_payload_check', sql`jsonb_typeof(${t.payloadJson}) = 'object'`),
     check('notifications_channels_check', sql`jsonb_typeof(${t.channelSentJson}) = 'object'`),
