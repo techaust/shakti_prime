@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; the reads built by seat 17 (lane 706) and the screens in a cloud session of the push, both Opus 5.6 at high |
-| State | the fixes after the review are built; the full security suite is still to run |
-| Next step | the same reviewer looks again; then the prep, with `main` and the pictures; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
+| State | the fixes after the review are done on 24-12-2026; waits for the same reviewer |
+| Next step | the second look by the same reviewer; then the prep, with `main` and the pictures; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the drawing's lane `money`, and Staff and Incentives of its lane `rest`. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); the drawing's `money.js`, `rest.js` (Staff, Incentives) and their reports (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`, "money" and "rest"); the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), whose numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §4 to §8 for what each figure means.
@@ -442,11 +442,11 @@ By the same rule, a held daily check sends the number of records and payments it
 | Job costs: by line, engineer, company | 9 | 8 | On a phone a card is long: six facts for each line |
 | One job | 9 | 9 | Long where there are many costs |
 
-By keyboard: every control is reached in order with its ring seen, the search keeps the focus as it filters, a question opens on Not now and Escape gives the button back. After *See it now* the focus is on the record's button, or on the page when the button has gone.
+By keyboard, at 1280 px: every control is reached in order with its ring seen, the search keeps the focus as it filters, a question opens on Not now and Escape gives the button back. After *See it now* the focus is on the record's button, or on the page when the button has gone.
 
 **Pictures for the prep:** `payments-due`, `payments-due-customer`, `expense-claims-waiting`, `expense-payments`, `tally-to-match`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `stock-valuation-record`, `stock-valuation-month`, `job-costs-over-budget`, `job-costs-list`, `job-costs-by-engineer`, `job-cost-variance`, and those of the Executive's home. The pay journey now pays two months, so *Months paid* in `expense-payments` on desktop-light has one row more than before.
 
-**Where it meets `main`** (no change of `main` in `commands/finance`, `queries/finance` or `components/finance`)
+**Where it meets `main`** (in `commands/finance` and `queries/finance` it changed only the proforma's and the order follow-ups' files, which this slice does not touch; in `components/finance` nothing)
 - `actions/result.ts`, its test and `use-command.ts`: `main` added `conflicts` as this adds `changed`. Keep both.
 - `e2e/reconciliation.spec.ts`: `main` waits for the saved messages to go before a picture (6c1708547). Keep that wait.
 - **`feat/vs-home-work`** changes the same line of `components/date-time.tsx`: its `momentValues` gives `DateTime`, so the time may always go below its date. If that one is kept, `inCell` in `month-stock.tsx` goes, and the two tests that hold the class change with it.
@@ -462,7 +462,8 @@ By keyboard: every control is reached in order with its ring seen, the search ke
 | Journeys, eight specs | desktop-dark 62 and phone 62 passed, 1 skipped each (only desktop-light pays); desktop-light 60, then the pay file again whole after its mend, 26 with the sign-ins; month-end stock again on all three after the last change |
 | `db:docs`, `machines:docs`, `db:generate` | no change |
 | `check-doc-links.py` | one bad link, in `fu-label-files.md`, not this slice's |
-| `pnpm test:security` on a new database, in three turns | db 3,906 passed (121 files); domain 3,500 passed and 10 failed in one file, for the inputs below; web follows |
+| `pnpm test:security` on a new database, in three turns | db 3,906 passed; **domain 3,500 passed and 10 failed** on 0bad19c4c; web 918 passed and 3 skipped |
+| After 6d350baeb, the three files that take their inputs from `command-inputs.ts`, on the same database | `agent-refusals`, `shared-writes` and `phase4-sweep`: 173 passed |
 
 **For the lead**
 - `components/date-time.tsx` is changed on the same line here and on `feat/vs-home-work` (above): one of the two is kept, with its tests.
@@ -474,10 +475,12 @@ By keyboard: every control is reached in order with its ring seen, the search ke
 - The colleague is named in the refusal only when one person paid; otherwise "a colleague".
 - The search in claims looks at the person's name only.
 
+**The ten domain failures, explained.** All ten were in `agent-refusals.test.ts` and had one cause. That sweep sends each command for people only a valid input as each agent, system principal and voice session, and expects `people_only`. The input of `finance.recon.link` lacked the new `shown`, so it was refused as invalid before the guard was asked, and the sweep stops at its first failure. The input of `tally.snapshot.confirm` lacked it too, and would have been the next. The guard did not change. Both inputs hold it now, and the ten pass with `people_only` as the reason. Every input of every list in `command-inputs.ts` was then read by its command's own schema, and all are valid; the domain part was not run again as a whole, since only that file of test inputs changed.
+
 **The journeys' first run, explained.** On desktop-light 60 passed, 1 failed and 1 was called flaky.
 - *Accounts pay last month and download a paid month's file* failed by its own fault: it looked for a button "Download the list", and the name of the button of an earlier month, "Download the list for October 2026", holds the same words. It now asks for the exact name.
 - *The manager approves the claim waiting for him* had passed. The specs of this file run one after the other, so the failure above made the whole file start again, and the claim was already approved. Nothing in the product was unsteady: the file passed whole on its next run, with no second try allowed.
-- That journey was also too weak: the colleague paid the same month, which the old code refused as well. It now does what the review did.
+- The pay journey was also too weak: the colleague paid the same month, which the old code refused as well. It now does what the review did.
 
 **Not run:** pictures (the prep's), Lighthouse, a receipt from the hosted file store. No skill was loaded: the brief names none.
 
