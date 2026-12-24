@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lead-asker` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026 |
-| State | built, but for the half of point 6 that needs `app.whatsapp_customer_chat()` from `main`; waiting for its two reviews |
-| Next step | the two reviews and the lead's answers; then `main` (#487, #488) taken in, the rest of point 6, and the five pictures of the erasure in the pinned image |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026; the fix round on seat 8, Opus 5.6 at high, 24-12-2026 |
+| State | both reviews' findings are built and stand in the draft of the fix round; its suites and journeys on Postgres have not run on the merged text |
+| Next step | `fix/fu-erase-own` as it is reported ready taken in, one run of the whole suite and one of the journeys, each on a fresh database; then seat 4 looks at its own points again |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -341,6 +341,394 @@ What the caller needs to know first is whom they are calling, so all of P1 to P1
 - **P11** goes with the areas of customers and quotes.
 
 `report: fu-lead-asker fixes` holds both reviews. Seat 4 looks at its own points again.
+
+### 24-12-2026, seat 8, the fix round, a draft: the code stands, its last runs wait
+
+Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`. **This is the draft:** the erasure's last text (its N1 to N4), the whole suite and the journeys come after it, and the heading then changes to the finished round.
+
+**What stands under this branch.** `fix/fu-erase-own` at its report (`090a9e74d`) and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
+
+#### The first review's rulings
+| # | What was done | Held by |
+|---|---|---|
+| 1 | The erasure's branch taken in at its report; its functions written afresh from its text plus this slice's lines, by a script that stops when a line it stands on is gone. The difference of each body is below. There is one `app.privacy_shared_records()`, with the three arguments the erasure gave it | `privacy-shared.test.ts`, "is told by one function of each name": no function of the erasure or the copy may exist twice |
+| 2 | An enquiry on a number whose holder's name was not the one given says `asker` (`other` or `unknown`) with the phone it came on. From then on, what stands on the lead is left out of a copy and asked about at the erasure of anybody on that number or customer. Calling says "Another person asked on this number", with the name while it is kept | `asked-by-another.test.ts`: on the functions before, 9 of its 10 cases failed; `queries/lead-person.test.ts` |
+| 3 | `app.whatsapp_customer_chat()` takes the lead; a chat on a number of its person comes first, then `main`'s order; the queue, the sending and the question before a cancel all give it | `lead-person-told.test.ts`, one case for each kind of message: 8 of 9 failed with the old order |
+| 4 | What a person no longer on the customer asked again is treated as shared | `asked-by-another.test.ts`, "a person who asked on another customer's lead while the two were joined" |
+| 5 | The row of `crm.enquiry.take` keeps neither name nor number. An older row names no lead, so it is found by the row of `crm.lead.create` written with it (one request, one moment) and goes with that lead; one whose lead is gone goes with the audit's own months | the same file, "the audit row of an enquiry typed in" (2) |
+
+#### The people's side
+| # | What was done | Held by |
+|---|---|---|
+| P1 | One rule, in the reads (`askedBy` on the queue, the search, the board, its next actions and the open lead) and one small part, `who-asked.tsx`: the name over a number is its holder's; the customer stands under it when another; with nobody named, the customer and "We don't know who asked". A visit's details take the number of the lead's person first and name its holder | `queries/lead-person.test.ts`, `who-asked.test.tsx`, `schedule.test.ts` |
+| P2 | A copy asked for by lead is refused while its customer has several people, when it is logged and when it is prepared | `shared-erasure.test.ts`, "is no more a copy"; `privacy-coverage.test.ts` |
+| P3, P4 | An erasure's row of an enquiry, and a new part of a copy's case ("What is not in the copy"), tell whom it names and who else asked: by name, or the name given, number's ending and day; whom it named before is told as well. The copy's own note says "Some enquiries on your phone number were made by somebody else, so they are not here", without a name, and never "no other records" beside it | `asked-by-another.test.ts`, "is told in the case with what is known, and in the copy without a name"; `export-note.test.ts`; `who-asked.test.tsx` |
+| P5, P6 | The name a form gave stands on the enquiry's own row ("… on this number, as Vikas"), no longer as a note beside it. It is still kept as a note, so it goes with every erasure and the retention. The leads list says "We don't know who asked" over the Owner | `set-lead-person.test.ts`, `queries/lead-person.test.ts`, `who-asked.test.tsx` |
+| P7 | "Enquired again: Mukesh Farmer"; the form's answer names who asked and whose lead it joined | `queries/lead-person.test.ts`, `who-asked.test.tsx`, `asked-again-answer.test.tsx` (both forms) |
+| P8 | "It goes to Bhanwar Convert, phone ending 7189. Lokesh Convert asked. Bhanwar Convert is another person of this customer." A refusal names whose agreement is missing. The send holds to the name shown: when the quote would go to another by now, it is refused and says to whom | `who-asked.test.tsx`, `whatsapp-quotes.test.ts` |
+| P9 | `crm.lead.person.set` and "Who asked?" on the lead (Calling and Converting): one of the customer's people, or a new one with who they are, and how it is known. A WhatsApp message about the lead's quote, order, dispatch or project not yet handed to WhatsApp and going to another number is stopped (`person_changed`), and whoever saves is told how many. A quote sent, but not on its way yet, goes to nobody and its sender is told. The question sends whom it named (`seen`): when somebody else is named by now, it says so first | `set-lead-person.test.ts` (denied, wrong company, an agent, happy paths, each refusal, the messages, two people at once, the rights of both), `whatsapp-quotes.test.ts`, "is nobody when another person is named before it is on its way", `who-asked-dialog.test.tsx`, a step in `calling.spec.ts` |
+| P10 | "We have no phone number for …" with "Add a number", which opens the same choice on the person the lead names and asks for the number they have not | `who-asked-dialog.test.tsx` |
+
+P11 was left to the areas of customers and quotes, as ruled.
+
+**How many questions an ordinary shared customer is** (the erasure's own count went from 2 to 5):
+- An enquiry **saved in the same step as the person** was already shown to be theirs: naming the person changes nothing, it stays 5.
+- An enquiry **made later**, for a customer already known, was nobody's: the lead, its place and everything written on it were asked about. On the same farm that is 8 questions, and **5 once the lead names its person** (a test holds both numbers; it has not run yet). Each further enquiry with its papers adds none, where it added two or more.
+- What is left are words, not records: a customer's name and GSTIN, notes on no enquiry, and what names somebody else. This slice cannot lower those.
+- The other way round: where somebody else asked again on the lead, or it named another before, it is asked about on purpose.
+
+#### For `feat/vs-leads`, whichever merges second
+It draws these pages anew and removes `calling-parts.tsx` and `lead-workspace.tsx`. It was read at its tip of today and not taken in. The reads and the parts below need no change; each has to be placed:
+
+| Its file | What goes there |
+|---|---|
+| `packages/domain/src/queries/crm/lead-parts.ts`, `leadCustomer()` | it joins the Owner: use `PERSON_TO_ASK_FOR` of `queries/crm/lead-person.ts`, and answer `askedBy` (null while the Owner stands in). Without it every number is the Owner's again |
+| `contracts/src/dto/lead-page.ts`, `queries/crm/lead-page.ts` | `askedBy`, `anotherAsked`, `canSayWhoAsked`, as `CallLeadDto` has them |
+| `queries/calls/call-queue.ts`, `dial-plan.ts`, `queries/crm/converting-board.ts`, `search-leads.ts` | both branches changed them: keep `askedBy` in each row, and the number from the person's join |
+| `calling/calling-screen.tsx` (the heading, the fold "next is …"), `converting/converting-screen.tsx` (the same two) | `nameOver(namesOf(lead))` in place of `lead.customerName`; `<WhoAsked>` under the heading |
+| `calling/call-list.tsx`, `calling/lead-search.tsx`, `converting/converting-list.tsx` (its two lists), `leads/lead-board-screen.tsx` (the card) | the `name` they are given: `nameOver()`, with `useNameUnder()` as the second line; or `<LeadNamesInList>` |
+| `leads/lead-page-screen.tsx` (its title) | the lead's page may keep the customer as its title; then "asked by" stands beside the number, by `<WhoAsked>` |
+| `calling/call-area.tsx` (`noPhone`) | the name, and `<SayWhoAsked words="addNumber">` as the band's action |
+| `leads/lead-actions.tsx`, `lead-questions.tsx` | "Who asked?" among the actions: `<WhoAskedDialog>`, shown by `canSayWhoAsked` |
+| `calling/happened.tsx`, `leads/calls-so-far.tsx` | `askedByName`, `nameGiven`, `reasonGiven` and `asker` of an entry, in the words of `customers.timeline` |
+| `calling/last-call-line.tsx`, `use-call-logging.ts`, `use-dialling.ts`, `outcomes.tsx`, `exit-checks.tsx`, `answer-words.ts`, `stop-calls.tsx` | they carry `customerName` into sentences about a call: the person called is `nameOver()`; `stop-calls.tsx` is about the customer and keeps it |
+| `leads/leads-screen.tsx`, `new-lead-form.tsx`, `walk-in-form.tsx` | `contactAsked` in the list; `attachedFor` in the two answers |
+| `tools/copy-lint/copy-lint.config.json` | both add button words to one line: keep both (`whoAsked`, `addNumber`) |
+
+No constraint of the database is redefined by both.
+
+#### Decisions the rulings left open, each on the careful side
+1. **Payment reminders and papers asked for still go to the customer's newest chat**, as the brief says; a reminder already waiting for another number is stopped with the rest when the person changes. Should these two go to the lead's person as well?
+2. Whoever works a lead may add a person, or a missing number, to its customer though a colleague looks after that customer. A number of a customer a colleague looks after is refused, and so is a name the customer already has ("choose them from the list").
+3. "Who asked?" adds a number only for a person who has none; changing one stays on the customer's page. A new person cannot be made the Owner.
+4. A lead that named somebody else before counts as asked by both from its first day: left out of a copy of either as far as it cannot be told, and asked about at the erasure of either.
+5. A stopped message is not sent again by itself to the new person, and whoever sent the quote gets no notice of their own; the chat shows why it did not go.
+6. What came on a lead since a stranger's enquiry is left out of the copy even on a customer that is the person's alone, orders among them. The case tells the handler which.
+7. When several people hold the number and no name decides, the row says `unknown`, and nobody is guessed.
+8. Once a number's owner is erased, an enquiry that came on that number can no longer be found by it, only by its customer.
+9. A visit whose lead the viewer may not read shows whose number it is, and not that nobody asked. A named person without a number is not given another's: the customer's own number stands there, under its holder's name.
+10. A quote whose lead got another person less than ten seconds before it was sent is stopped too. It is the careful side of a race, and the sender is told.
+11. A choice in "Who asked?" that crosses another's says who is named now, not who changed it: a join, its undoing and an erasure change it as well, and leave no name.
+12. The access case and its copy name whom an enquiry was asked by only as far as the handler may read that person.
+
+#### The four mends of the erasure (N1 to N4), looked for in this slice
+- **A list read before a lock (N1):** two, both mended. `app.set_lead_person()` read the customer's people and numbers under a lock that two callers can share, so two on two leads of one customer could both add the same new person; it now holds the customer first. And a quote already sent, whose message the worker had not made yet, was in no list of messages to stop, so it still went to the person before; the queue now looks for a change of person since the send. This slice's lines in the erasure read their lists after the customers are held, which every writer of `contact_id` holds first.
+- **An audit row found by equal words (N2):** none of this slice's rows holds words. `crm.lead.person.set` keeps ids alone, `crm.enquiry.take` neither name nor number, and its older rows are found by their request and moment. The one line that looks by equal words is the erasure's own, so its mend comes with its text; this slice's `v_by_words` stands in the same statement and takes it along. `sales.quote.send` now takes a name in `seen`, so its audit input leaves that out.
+- **A version or a mark that the masking touches (N4):** this slice has none. What its inputs hold was tried on the masking itself, 200,000 each: an id whose last twelve places are all digits and a phone with `+91` are never masked. `seen` holds a name and four digits, or a name and an id.
+
+#### Speed
+On 20,000 leads and a history of 5,000 entries, before the last merges:
+
+| Read | Plan | Time |
+|---|---|---|
+| A page of a lead's history, with the note beside each entry | `activities` by lead and time, 26 rows; the note 7 times by the same index | 0.7 ms |
+| The leads list, 51 rows | `opportunities_keyset_idx` | 0.14 ms |
+| The queue | `opportunities_entity_owner_idx` | about 0.1 ms |
+
+The search and the people of "Who asked?" have no plan yet: my measuring script asked for a function by a wrong name (`searchCallLeads` in place of `searchLeads`) and stopped there. That was the failed `explain.log`; no code of the slice failed. The script is mended and runs on the fresh database. The queue's new look for a change of person is one read of `activities` by its lead.
+
+#### Checks
+| Check | On | Result |
+|---|---|---|
+| Typecheck of contracts, db, domain, web; the whole lint; copy-lint | `c951d9812` | clean |
+| Unit tests of all workspaces, not from the cache | `c951d9812` | contracts 392, db 249, domain 4,549, web 3,728 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed. the field app was not looked at |
+| Typecheck, lint of `components` and unit tests of web; `format:check`; the production build | `288c0d0ec` | clean; 3,728 passed, 1 skipped |
+| Page sizes | `288c0d0ec` | all within their limit but the order page, which is the erasure's (above) |
+
+#### The two pages over their size
+No limit was raised. Built here from three commits, one after the other on this machine, in kB:
+
+| Page, its limit | `main` 23547e136 | `fix/fu-erase-own` 447fff6cc | This slice |
+|---|---|---|---|
+| `/orders/[entityId]/[orderId]`, 212 | 211.7 | **212.1** | **212.1** |
+| `/calling`, 199 | 198.6 | 198.6 | 198.9 |
+
+- **The order page is the erasure's.** `main` alone is within its limit (GitHub's own build of that commit says 211.7 too), and the erasure's branch alone is over it. This slice adds nothing: on that page its chunks are the erasure's, byte for byte; neither the timeline row nor the words of `en.json` are in them. Nor does the erasure add code there (671.4 kB before compression on all three): the bundler cuts the same code into other chunks, which compress less well. What it cuts differently is the kit's `deferred-part`, which stands in a module of its own there; the one new user of it is `useDeferredPart` in `privacy-case-screen.tsx`. That this is the cause is my reading, not tried. **It has to come off in the erasure's lane, or that branch fails its own build check.**
+- **Calling was this slice's** (199.5 at first: the names, "Who asked?" and "Add a number"). A call's recording and what became of its transcript now come as one part, with the first row of a history that has them (`recorded-call.tsx`).
+
+#### Not checked, and what it needs
+- **No suite on Postgres has run on this text.** The two merges changed the erasure's functions and the migrations' numbers, so the database of this slot no longer matches and every suite refuses it, rightly. Runs of 24-12-2026 before the merges: domain 63 passed (5 files), db 583 (8 files), web security 58 (2 files). Written since and never run on a database: the five questions, the one function of each name, the question's `seen`, two people at once, the send's `seen`, and a quote stopped before it is on its way.
+- **No journey has run on this text:** calling, converting, privacy, whatsapp-quotes, schedule, leads, duplicates, customers, click-to-dial.
+- **Needs:** `fix/fu-erase-own` as it is reported ready; then one fresh database for the whole suite and one for the journeys.
+- **For the prep, in the pinned image:** the pictures of Calling, the Converting board and its quote, the leads list, the send dialog, the Co-pilot panel, the call bar, the visit's details, the access case with "What is not in the copy", and the erasure's own five.
+- Not tried by anybody: a real call or message, and a screen reader on the new question.
+
+#### The difference of each body
+`-` the erasure's text (0478), `+` this slice's (0480).
+
+<details><summary><code>app.privacy_shared_records()</code></summary>
+
+```diff
+@@ -44,2 +44,2 @@
+-  -- An enquiry: of the customer it was made for, then of the person saved in the same step. One a
+-  -- chat or a call of someone else is on since is no longer shown to be anyone's alone.
++  -- An enquiry: of the person it names, and where it names none, of the customer it was made for,
++  -- then of the person saved in the same step.
+@@ -47 +47 @@
+-    select o.id, o.entity_id, o.account_id, o.created_at,
++    select o.id, o.entity_id, o.account_id, o.created_at, o.contact_id,
+@@ -48,0 +49 @@
++             case when o.contact_id is not null then app.privacy_whose(array[o.contact_id], p_people) end,
+@@ -55,3 +56,28 @@
+-  lead as materialized (
+-    select l.id, l.entity_id, l.account_id, l.created_at,
+-           case when exists (
++  -- Who asked on an enquiry, where its entry says so, or that it could not be told (`asker`): it was
++  -- the person who has the number and nobody they named. Read once for all the customer's. Somebody
++  -- who works the enquiry may say later who asked (`person_set`): that answers an entry that could
++  -- not tell, and an enquiry that named another before may hold their words from its start.
++  asked as materialized (
++    select a.opportunity_id, a.created_at, a.payload_json ? 'asker' and n.contact is null as unnamed,
++           app.privacy_whose(array[coalesce((a.payload_json ->> 'contactId')::uuid, n.contact)], p_people) as w
++      from public.activities a
++      left join lateral (
++        select (x.payload_json ->> 'contactId')::uuid as contact from public.activities x
++         where a.payload_json ? 'asker' and x.opportunity_id = a.opportunity_id
++           and x.type = 'person_set' and x.created_at > a.created_at
++         order by x.created_at, x.id limit 1) n on true
++     where a.account_id = any (p_accounts) and a.type in ('lead_created', 'enquiry_repeated')
++       and a.payload_json ?| array['contactId', 'asker']
++    union all
++    select o.id, o.created_at, false,
++           app.privacy_whose(array[(a.payload_json ->> 'personBefore')::uuid], p_people)
++      from public.activities a join public.opportunities o on o.id = a.opportunity_id
++     where a.account_id = any (p_accounts) and a.type = 'person_set'
++       and a.payload_json ->> 'personBefore' <> a.payload_json ->> 'contactId'),
++  -- One that names none and that a chat or a call of someone else is on since is no longer shown to
++  -- be anyone's alone: a chat goes on the customer's newest enquiry, whoever wrote it, so it says
++  -- nothing against a name (before). One that another person asked again on, or somebody nobody can
++  -- name, whether or not they are on the customer now, is asked about from then on (since).
++  lead_told as materialized (
++    select l.*,
++           case when l.contact_id is null and exists (
+@@ -63 +89,5 @@
+-                then null else l.w end as w
++                then null else l.w end as before,
++           (select pg_catalog.min(x.created_at) from asked x
++             where x.opportunity_id = l.id
++               and (x.unnamed
++                    or x.w = case l.w when 'asker' then 'other' when 'other' then 'asker' end)) as since
+@@ -64,0 +95,4 @@
++  lead as materialized (
++    select l.id, l.entity_id, l.account_id, l.created_at, l.before, l.since,
++           case when l.since is null then l.before end as w
++      from lead_told l),
+@@ -75 +109,2 @@
+-             (select l.w from lead l where l.id = o.opportunity_id),
++             (select case when o.created_at >= l.since then 'asked' else l.before end
++                from lead l where l.id = o.opportunity_id),
+@@ -113 +148,2 @@
+-    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at, l.w, null::text as words
++    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at,
++           case when l.since is not null then 'asked' else l.w end as w, null::text as words
+@@ -118 +154,3 @@
+-           case when s.w = 'other' then 'other' when s.held then 'held'
++           case when exists (select 1 from public.opportunities x join lead l on l.id = x.id
++                              where x.site_id = s.id and s.created_at >= l.since) then 'asked'
++                when s.w = 'other' then 'other' when s.held then 'held'
+@@ -123 +161,2 @@
+-           coalesce(app.privacy_whose_then(
++           case when a.created_at >= (select l.since from lead l where l.id = a.opportunity_id)
++                then 'asked' else coalesce(app.privacy_whose_then(
+@@ -125 +164 @@
+-                    (select l.w from lead l where l.id = a.opportunity_id)), a.body
++                    (select l.before from lead l where l.id = a.opportunity_id)) end, a.body
+@@ -129 +168,2 @@
+-           coalesce(app.privacy_whose_then(
++           case when k.created_at >= (select l.since from lead l where l.id = k.opportunity_id)
++                then 'asked' else coalesce(app.privacy_whose_then(
+@@ -131 +171 @@
+-                    (select l.w from lead l where l.id = k.opportunity_id)), k.title
++                    (select l.before from lead l where l.id = k.opportunity_id)) end, k.title
+@@ -166,2 +206,2 @@
+-           coalesce(l.w, app.privacy_whose_then(
+-             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at, p_people, v_since)), i.note
++           case when i.created_at >= l.since then 'asked' else coalesce(l.before, app.privacy_whose_then(
++             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at, p_people, v_since)) end, i.note
+@@ -201,0 +242,4 @@
++  union all
++  -- From when what stands on an enquiry is asked about, for the copy.
++  select 'asked_since', l.id, l.entity_id, l.account_id, l.since, 'asked', false
++    from lead l where l.since is not null
+```
+</details>
+
+<details><summary><code>app.privacy_export_records()</code></summary>
+
+```diff
+@@ -27,0 +28,2 @@
++  -- From when somebody else has asked on an enquiry: what stands on it since is not in the copy.
++  v_since jsonb := '{}';
+@@ -160 +162,2 @@
+-                                or (s.kind in ('chat', 'call') and s.whose = 'unclear')), '{}'::uuid[]),
++                                or (s.kind in ('chat', 'call') and s.whose = 'unclear')
++                                or s.whose = 'asked'), '{}'::uuid[]),
+@@ -162,3 +165,5 @@
+-                      filter (where s.shared and s.whose = 'asker' and s.kind = 'order'), '{}'::uuid[])
+-      into v_others, v_own, v_unshown, v_own_orders
+-      from (select x.kind, x.record_id, x.whose, not (x.account_id = any (v_accounts)) as shared
++                      filter (where s.shared and s.whose = 'asker' and s.kind = 'order'), '{}'::uuid[]),
++           coalesce(pg_catalog.jsonb_object_agg(s.record_id, s.at)
++                      filter (where s.kind = 'asked_since'), '{}'::jsonb)
++      into v_others, v_own, v_unshown, v_own_orders, v_since
++      from (select x.kind, x.record_id, x.at, x.whose, not (x.account_id = any (v_accounts)) as shared
+@@ -172,2 +177,5 @@
+-                      filter (where s.kind in ('chat', 'call') and s.whose = 'unclear'), '{}'::uuid[])
+-      into v_others, v_unshown
++                      filter (where s.whose = 'asked' or (s.kind in ('chat', 'call') and s.whose = 'unclear')),
++                    '{}'::uuid[]),
++           coalesce(pg_catalog.jsonb_object_agg(s.record_id, s.at)
++                      filter (where s.kind = 'asked_since'), '{}'::jsonb)
++      into v_others, v_unshown, v_since
+@@ -179 +187,9 @@
+-  v_leads := array(select l from pg_catalog.unnest(v_leads) l where not (l = any (v_others))
++  -- An enquiry that names the person is theirs, whoever asked on it since; one that somebody nobody
++  -- can name made is not.
++  v_leads := array(select o.id from public.opportunities o
++                    where o.id = any (v_leads) and not (o.id = any (v_others))
++                      and not app.privacy_asked_then(v_since, o.id, o.created_at)
++                   union
++                   select o.id from public.opportunities o
++                    where o.contact_id = any (v_contacts) and o.entity_id = p_entity
++                      and v_since ? o.id::text
+@@ -183 +199 @@
+-  v_sites := array(select x from pg_catalog.unnest(v_sites) x where not (x = any (v_others))
++  v_sites := array(select x from pg_catalog.unnest(v_sites) x where not (x = any (v_others || v_unshown))
+@@ -214,0 +231 @@
++                      and not app.privacy_asked_then(v_since, k.opportunity_id, k.started_at)
+@@ -230,0 +248 @@
++    or exists (select 1 from app.privacy_asked_elsewhere(v_accounts || v_people, v_contacts))
+@@ -245,0 +264,5 @@
++    -- Enquiries another person made, or somebody nobody can name, are not in the copy; its note says so.
++    'askedByOthers', exists (select 1 from public.opportunities o
++                              where o.entity_id = p_entity and v_since ? o.id::text)
++      or exists (select 1 from app.privacy_asked_elsewhere(v_accounts || v_people, v_contacts) e
++                  where e.kind = 'lead' and e.entity_id = p_entity),
+@@ -284 +307,2 @@
+-                        where q.entity_id = p_entity and q.opportunity_id = any (v_leads)),
++                        where q.entity_id = p_entity and q.opportunity_id = any (v_leads)
++                          and not app.privacy_asked_then(v_since, q.opportunity_id, q.updated_at)),
+@@ -289 +313,2 @@
+-                 where z.entity_id = p_entity and z.opportunity_id = any (v_leads)),
++                 where z.entity_id = p_entity and z.opportunity_id = any (v_leads)
++                   and not app.privacy_asked_then(v_since, z.opportunity_id, z.created_at)),
+@@ -299,0 +325,5 @@
++                    -- Since somebody else asked on an enquiry, only an entry naming the person.
++                    and (not app.privacy_asked_then(v_since, t.opportunity_id, t.created_at)
++                         or t.id = any (v_own)
++                         or t.payload_json ->> 'contactId'
++                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))
+@@ -314,0 +345 @@
++                 and not app.privacy_asked_then(v_since, t.opportunity_id, t.created_at)
+@@ -323 +354,2 @@
+-                where q.entity_id = p_entity and q.opportunity_id = any (v_leads)),
++                where q.entity_id = p_entity and q.opportunity_id = any (v_leads)
++                  and not app.privacy_asked_then(v_since, q.opportunity_id, q.created_at)),
+```
+</details>
+
+<details><summary><code>app.erase_privacy_subject()</code></summary>
+
+```diff
+@@ -40,0 +41,2 @@
++  -- The customers whose audit rows and imports go by their words, not whole.
++  v_by_words uuid[];
+@@ -125 +127,2 @@
+-  -- A lead names no one: on a customer with several people it would take them all.
++  -- A request by lead is about its customer: with several people on it, it would take them all,
++  -- whoever the lead names.
+@@ -153,0 +157,4 @@
++  -- On a customer of their own, what somebody else asked and was chosen to stay does.
++  v_full_leads := array(select l from pg_catalog.unnest(v_full_leads) l where not (l = any (v_kept_by_choice)));
++  v_by_words := v_person_only || array(select o.account_id from public.opportunities o
++                                        where o.id = any (v_kept_by_choice) and o.account_id = any (v_full));
+@@ -171,0 +179,2 @@
++    -- What somebody else asked, on a customer of theirs or on another's.
++    union select t.kind, t.record_id from told t
+@@ -202 +211,4 @@
+-  perform 1 from public.opportunities o where o.id = any (v_shared.leads) order by o.id for update;
++  perform 1 from public.opportunities o
++   where o.id = any (v_shared.leads)
++      or (o.account_id = any (v_full || v_person_only) and o.contact_id = any (v_contacts))
++   order by o.id for update;
+@@ -300,0 +313 @@
++                      and not (s.id = any (v_kept_by_choice))
+@@ -457 +470 @@
+-  if pg_catalog.cardinality(v_person_only) > 0 then
++  if pg_catalog.cardinality(v_by_words) > 0 then
+@@ -459 +472 @@
+-      select x.id from app.privacy_customer_audit(v_person_only, null) x
++      select x.id from app.privacy_customer_audit(v_by_words, null) x
+@@ -468,0 +482,8 @@
++  -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
++  -- is told by the row of crm.lead.create, written with it in one step of one request.
++  v_audit_rows := v_audit_rows || array(
++    select x.id from public.audit_logs y
++      join public.audit_logs x on x.request_id = y.request_id and x.created_at = y.created_at
++       and x.command = 'crm.enquiry.take'
++     where y.aggregate_type = 'opportunity' and y.command = 'crm.lead.create'
++       and y.aggregate_id = any (array(select l::text from pg_catalog.unnest(v_leads) l)));
+@@ -490 +511,2 @@
+-   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes));
++   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes))
++     and not (x.id = any (v_kept_by_choice));
+@@ -509,0 +532 @@
++     and not (x.id = any (v_kept_by_choice))
+@@ -517,0 +541 @@
++     and not (x.id = any (v_kept_by_choice))
+@@ -617,0 +642,2 @@
++  -- An erased enquiry of theirs keeps the link to them, so a later request reads it as somebody
++  -- else's; one of a person who stays, chosen to be erased, names nobody.
+@@ -620 +646,2 @@
+-         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
++         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor,
++         contact_id = case when x.contact_id = any (v_contacts) then x.contact_id end
+@@ -623,0 +651,5 @@
++  -- And one of theirs that stays, chosen to be kept, no longer says it was theirs.
++  update public.opportunities x
++     set contact_id = null, updated_by = v_actor
++   where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
++     and not (x.id = any (v_leads)) and x.anonymised_at is null;
+@@ -633 +665 @@
+-        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_person_only))
++        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_by_words))
+@@ -636 +668 @@
+-                                         where o.account_id = any (v_person_only))))
++                                         where o.account_id = any (v_by_words))))
+```
+</details>
+
+<details><summary><code>app.privacy_erasure_items()</code></summary>
+
+```diff
+@@ -46 +46,2 @@
+-      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose
++      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
++             case s.whose when 'asked' then 'unclear' else s.whose end
+@@ -48 +49 @@
+-       where s.whose in ('unclear', 'asker')
++       where s.whose in ('unclear', 'asker', 'asked')
+@@ -50,2 +51,4 @@
+-      -- On a customer that is theirs alone, everything.
+-      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, 'asker'
++      -- On a customer that is theirs alone, everything, but what somebody else asked there.
++      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
++             case when s.whose = 'asked' and s.kind = any (app.privacy_asked_kinds()) then 'unclear'
++                  else 'asker' end
+@@ -59,0 +63,4 @@
++      -- On any other, what they or somebody on a number of theirs asked there.
++      select e.kind, e.record_id, e.entity_id, e.at, e.names_asker, 'unclear'
++        from app.privacy_asked_elsewhere(v.full_accounts || v.person_accounts, v.people) e
++      union all
+@@ -100 +107,5 @@
+-    select l.kind, l.record_id, l.entity_id, l.at, l.names_asker, i.choice,
++    select l.kind, l.record_id, l.entity_id, l.at,
++           -- An enquiry's words name nobody: it says whose it is itself.
++           l.names_asker or (l.kind = 'lead' and exists (
++             select 1 from public.opportunities o where o.id = l.record_id and o.contact_id = any (v.people))),
++           i.choice,
+```
+</details>
 
 ## Review
 
