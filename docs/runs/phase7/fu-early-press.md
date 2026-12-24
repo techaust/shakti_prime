@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, Opus 5.6 at high, from 24-12-2026 |
-| State | being built |
-| Next step | try it in a browser first, then the build |
+| State | built; `main` at 63a819c69 taken in |
+| Next step | the lead's review, then the merge before the areas |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -129,7 +129,14 @@ On `feat/vs-sales` (its three), `calling-screen`, `customer-documents`, `lead-bo
 1. **A visitor who is not signed in gets nothing of it.** The script stands in the staff layout only. The HTML of `/`, `/privacy`, `/sign-in`, `/forgot-password`, `/set-password` and an unknown page holds none of it, nor does `/leads` asked for without a session, which goes to sign-in; a journey checks five of them. Their scripts carry one new thing, the few lines that keep an early email on the two sign-in forms. Those two pages load 0.1 kB more script (163.1 of 170, 162.6 of 167); the other public pages load what they did.
 2. **Scripts broken for good:** as above, free after 20 seconds, with a sentence.
 
-**With scripts turned off altogether** the inline script does not run either, and the browser would send a form by its address as before. Tried on 79 staff pages: on nearly all, New lead, Walk-in, Customers and Orders among them, the page's content is never shown without scripts (it waits behind the loading picture), so there is no form to press. The exceptions have no loading picture: `/knowledge` (its box has no name, so nothing goes with it), `/settings/notifications` (the same), `/settings/pipelines` (sent `?name=…&lockHours=48`: a pipeline's name, no person's detail), `/ask` and `/voice` (their buttons are off). Sign-in does nothing without scripts, so nobody gets in that way. **Left as it is**; no form with a person's details can be reached. It would change if an area drew such a form on a page with no loading picture.
+**With scripts turned off altogether** the inline script does not run either, and the browser sends a form as it did before. Tried as an Executive on 79 pages, among them all 43 that the trial found with a form in their HTML:
+- **Most pages show nothing without scripts.** On New lead the page's own part is empty, no box and no button; Walk-in, Customers and Orders are the same. Their content waits behind the loading picture, which only a script takes away. So a form with a person's details cannot be pressed.
+- **A few pages have no loading picture and show in full,** and there a form can be pressed. **`/settings/pipelines` is the one that sends what was typed:** saving a pipeline goes to `/settings/pipelines?name=…&lockHours=48&…`, with the pipeline's name and its hours, no person's detail. Nothing is saved. Only somebody signed in who may change the settings, and then turns scripts off, gets there.
+- `/knowledge` and `/settings/notifications` send only a bare `?`, since their boxes have no names. On `/ask` and `/voice` the buttons are off.
+- The page of a single knowledge file shows one too; it was not pressed, but its one box has no name either (`knowledge-file-screen.tsx`).
+- Sign-in does nothing without scripts, so nobody gets in that way.
+
+**Left as it is.** It would matter if an area drew a form with a person's details on a page with no loading picture.
 
 **Put-in faults that no test noticed.** In the run at 691ceb721, 17 faults were put in and two passed 11 of 11:
 - *The marks stay after a second press.* The test's form guarded itself, so a second sending could not show. The test now uses a form with no guard, and the fault fails it.
@@ -153,7 +160,9 @@ Six more faults went into the new part (never freed; no word while it waits; a p
 | `pnpm build`, `js-budget` | 7a2d83627 | built; all 139 pages within their unchanged limits, at most 0.5 kB larger |
 | `early-press.spec.ts`, three projects | 3df458d45 | 41 passed (21 journeys, 20 sign-ins of the set-up) |
 | 18 neighbouring files, with pictures, seeded again on a used database | 3df458d45 | **84 failed**, 419 passed, 9 skipped, 21 did not run. Every first attempt failed on a picture alone, about 1 % of the pixels (this machine draws letters otherwise than the baselines' image). It proves nothing past each test's first picture |
-| The same files without pictures, on a fresh database | | still to run, waiting for the database |
+| The same 18 files and `early-press.spec.ts`, three projects, `--ignore-snapshots --retries=0`, a new and empty database seeded once | 70cf5f9ae | **545 passed** (20 of them the set-up's sign-ins), 0 failed, 9 skipped, 0 did not run |
+
+The 9 skipped are those files' own rules, cases that run in one project only: `agents` (two cases), `content-policy` and `notifications` in dark and on the phone, and `deferred-menus` on the phone.
 
 **Not run:** `pnpm test:security` (no schema, command, query or suite touched); the pictures against their baselines, which need the Playwright image; `check-doc-links.py` names one line, in `fu-label-files.md`, which is `main`'s.
 
