@@ -116,7 +116,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
         />
       )}
 
-      <h3 className="text-h4">{t('tab.proformasHeading')}</h3>
+      <h3 className="font-medium">{t('tab.proformasHeading')}</h3>
       {view.proformas.length === 0 ? (
         <p className="text-text-muted">{t('tab.noProformas')}</p>
       ) : (

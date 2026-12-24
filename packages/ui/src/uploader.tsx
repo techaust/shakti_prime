@@ -224,7 +224,7 @@ export function UploaderView({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={phase.percent}
-          className="bg-surface-sunken h-2 w-full overflow-hidden rounded-full"
+          className="bg-surface-3 h-2 w-full overflow-hidden rounded-full"
         >
           <div className="bg-accent h-full" style={{ width: `${String(phase.percent)}%` }} />
         </div>

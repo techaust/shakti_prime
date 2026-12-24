@@ -6,14 +6,17 @@ import type {
   LeadSearchHitDto,
   LogCallResultDto,
 } from '@shakti/contracts';
-import { Button, Input } from '@shakti/ui';
+import { Button, cn, Input } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { searchCallLeads } from '../../actions/calling';
+import type { ViewedCompanies } from '../../screens/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDateTime, formatPhone } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
+import { mayBeSaved } from '../screens/settle';
 import { useQuery, type CommandFailure } from '../screens/use-command';
+import type { UnsavedCall } from './use-call-logging';
 
 // The parts the Cold Caller workspace and the Lead Converter workspace share: a titled panel, a
 // key hint, the number to dial, the outcome buttons and the sentence a saved call gets.
@@ -33,6 +36,20 @@ export function Panel({ id, title, children }: { id: string; title: string; chil
   );
 }
 
+/** The company a lead is with, while several are viewed. */
+export function LeadCompany({
+  companies,
+  entityId,
+}: {
+  companies: ViewedCompanies;
+  entityId: number;
+}) {
+  const name = companies?.[entityId];
+  return name === undefined ? null : (
+    <span className="text-text-muted max-w-full truncate text-sm">{name}</span>
+  );
+}
+
 /** A key the caller can press, as the hints show it. */
 export function Key({ children }: { children: ReactNode }) {
   return (
@@ -48,12 +65,15 @@ export function DialNumber({
   shown,
   failure,
   pending,
+  leaving,
   onShow,
 }: {
   lead: CallLeadDto;
   shown: string | undefined;
   failure: CommandFailure | undefined;
   pending: boolean;
+  /** Another lead is on its way: the number of the one being left is not asked for. */
+  leaving: boolean;
   onShow: () => void;
 }) {
   const t = useTranslations('calling.lead');
@@ -64,7 +84,13 @@ export function DialNumber({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-text-muted">{t('phoneEnding', { last4: lead.phoneLast4 })}</span>
         {lead.consentWithdrawn ? null : (
-          <Button size="sm" variant="secondary" pending={pending} onClick={onShow}>
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={pending}
+            disabled={leaving}
+            onClick={onShow}
+          >
             {t('showNumber')} <Key>{keys('dial')}</Key>
           </Button>
         )}
@@ -144,6 +170,54 @@ export function Outcomes({
   );
 }
 
+/**
+ * The calls that were not saved on leads other than the open one, each by its customer's name: the
+ * answer came after the caller had gone on. Each stays until its call is saved or it is closed. A
+ * save whose answer never came may have been kept, so that one asks the caller to check first.
+ */
+export function UnsavedCalls({
+  calls,
+  onOpen,
+  onClose,
+}: {
+  calls: readonly UnsavedCall[];
+  onOpen: (call: UnsavedCall) => void;
+  onClose: (opportunityId: string) => void;
+}) {
+  const t = useTranslations('calling.unsaved');
+  const common = useTranslations('common');
+  return calls.map((call) => (
+    <div
+      key={call.opportunityId}
+      className="border-danger bg-surface flex min-w-0 flex-col gap-2 rounded-md border p-3 text-sm"
+    >
+      <p role="alert" className="break-words">
+        {t(mayBeSaved(call.failure) ? 'unsure' : 'refused', { name: call.customerName })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            onOpen(call);
+          }}
+        >
+          {t('open')}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            onClose(call.opportunityId);
+          }}
+        >
+          {common('close')}
+        </Button>
+      </div>
+    </div>
+  ));
+}
+
 /** What a saved call did, in words, for the toast. */
 export function savedMessage(
   t: ReturnType<typeof useTranslations<'calling'>>,
@@ -166,12 +240,17 @@ export function savedMessage(
   }
 }
 
-/** The workspace's search (`/`): the caller's leads by name, village or phone. */
+/**
+ * The workspace's search (`/`): the caller's leads by name, village or phone. A customer of two
+ * companies is a lead of each under one name, so with several companies viewed each names its own.
+ */
 export function Search({
   inputRef,
+  companies,
   onOpen,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  companies: ViewedCompanies;
   onOpen: (hit: LeadSearchHitDto) => void;
 }) {
   const t = useTranslations('calling.search');
@@ -210,22 +289,35 @@ export function Search({
         <p className="text-text-muted text-sm">{t('none')}</p>
       ) : (
         <ul aria-label={t('results')} className="flex flex-col gap-1">
-          {hits.map((hit) => (
-            <li key={hit.id}>
-              <Button
-                variant="ghost"
-                className="w-full justify-start"
-                onClick={() => {
-                  setHits(undefined);
-                  onOpen(hit);
-                }}
-              >
-                <span className="truncate">
-                  {[hit.customerName, hit.village].filter((v) => v !== null).join(' · ')}
-                </span>
-              </Button>
-            </li>
-          ))}
+          {hits.map((hit) => {
+            const words = [hit.customerName, hit.village].filter((v) => v !== null).join(' · ');
+            return (
+              <li key={hit.id}>
+                <Button
+                  variant="ghost"
+                  className={cn(
+                    'w-full justify-start',
+                    companies !== undefined &&
+                      'h-auto min-w-0 py-2 text-left whitespace-normal max-md:h-auto',
+                  )}
+                  onClick={() => {
+                    setHits(undefined);
+                    onOpen(hit);
+                  }}
+                >
+                  {companies === undefined ? (
+                    <span className="truncate">{words}</span>
+                  ) : (
+                    // The company on a line of its own, so a long name never pushes it out of sight.
+                    <span className="flex min-w-0 flex-col items-start">
+                      <span className="break-words">{words}</span>{' '}
+                      <LeadCompany companies={companies} entityId={hit.entityId} />
+                    </span>
+                  )}
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </form>

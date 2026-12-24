@@ -161,6 +161,10 @@ export const agentActions = pgTable(
     // Why the command refused to run a proposal under Automatic, as a catalogue reason: the
     // proposal was filed for approval instead, and never retried on its own.
     refusalReason: text('refusal_reason'),
+    // What overtook a suggestion before a person rejected it, so its approval was refused: the step
+    // got a visit, or the project ended. Such a rejection says nothing about the agent and is left
+    // out of its record (promotion and demotion).
+    overtakenBy: text('overtaken_by'),
     // A person undid what the execution made, within the demotion window (the reversal definer
     // alone writes these, once).
     reversedAt: timestamp('reversed_at', { withTimezone: true }),
@@ -224,6 +228,15 @@ export const agentActions = pgTable(
     check(
       'agent_actions_refusal_check',
       sql`${t.refusalReason} is null or (${t.autonomy} <> 'shadow' and ${t.autonomy} <> 'suggest' and ${t.autonomy} <> 'automatic' and ${t.refusalReason} ~ '^[a-z_]{1,64}$')`,
+    ),
+    check(
+      'agent_actions_overtaken_by_check',
+      sql`${t.overtakenBy} in ('step_visit', 'project_end')`,
+    ),
+    // Only a rejection is left out of the record. Not-equal tests only, as above.
+    check(
+      'agent_actions_overtaken_check',
+      sql`${t.overtakenBy} is null or (${t.autonomy} <> 'suggest' and ${t.state} <> 'proposed' and ${t.state} <> 'shadowed' and ${t.state} <> 'executed' and ${t.state} <> 'approved' and ${t.state} <> 'dismissed')`,
     ),
     index('agent_actions_run_idx').on(t.runId, t.entityId),
     // AU1: the execution a person's undo names, by what it made.

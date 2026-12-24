@@ -1312,10 +1312,19 @@ describe('the dispatch screens’ reads', () => {
     );
     expect(tab.hubs.map((h) => [h.hubId, h.lines])).toEqual([[s.hub, 1]]);
     const made = await create(manager, orderId);
-    const toPick = await asPrincipal(manager, (ctx) =>
-      listDispatches(ctx, { entityId: E, view: 'to_pick', limit: 100 }),
-    );
-    const row = toPick.items.find((r) => r.id === made.dispatchId);
+    // To pick reads oldest first, so the newest dispatch is on the last page.
+    const row = await asPrincipal(manager, async (ctx) => {
+      let page = await listDispatches(ctx, { entityId: E, view: 'to_pick', limit: 100 });
+      while (page.next !== null) {
+        page = await listDispatches(ctx, {
+          entityId: E,
+          view: 'to_pick',
+          limit: 100,
+          after: page.next,
+        });
+      }
+      return page.items.find((r) => r.id === made.dispatchId);
+    });
     // The Inventory Manager reads no order, yet sees which order and customer it is for.
     expect(row).toMatchObject({
       customerName: expect.stringContaining('Reservation farm') as unknown,
@@ -1484,6 +1493,7 @@ describe('package labels (INV-07)', () => {
     });
     const label = {
       hubName: `Hub ${s.tag}`,
+      hubCode: `H${s.tag}`,
       challanNo,
       packageCount: 2,
       toName: `Reservation farm ${f.tag}`,

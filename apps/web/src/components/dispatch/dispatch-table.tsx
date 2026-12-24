@@ -1,7 +1,7 @@
 import type { DispatchRowDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 import { DISPATCH_STATE_TONE, dispatchHref } from '../../screens/dispatch';
 import { formatDateTime } from '../../screens/format';
 import { ScrollTable } from '../home/scroll-table';
@@ -12,11 +12,10 @@ export function Time({ value }: { value: string }) {
 }
 
 /**
- * A list of dispatches (docs/03-roadmap-appendix/phase3.md §8.1), rendered on the server: each
- * dispatch's number, where it goes, its state, challan and e-way bill, and a link to its sheet. No
- * value or cost.
+ * A list of dispatches (docs/03-roadmap-appendix/phase3.md §8.1): each dispatch's number, where it
+ * goes, its state, challan and e-way bill, and a link to its sheet. No value or cost.
  */
-export async function DispatchTable({
+export function DispatchTable({
   rows,
   caption,
   empty,
@@ -25,7 +24,7 @@ export async function DispatchTable({
   caption: string;
   empty: string;
 }) {
-  const t = await getTranslations('dispatch');
+  const t = useTranslations('dispatch');
   if (rows.length === 0) return <p className="text-text-muted text-sm">{empty}</p>;
   return (
     <ScrollTable label={caption}>

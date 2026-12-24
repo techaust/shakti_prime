@@ -179,7 +179,7 @@ interface DispatchRow {
  * challan and latest e-way bill; `dispatch_missing` when it is not there for the caller.
  */
 export async function readDispatch(
-  ctx: CommandContext,
+  ctx: Pick<CommandContext, 'tx' | 'entityIds'>,
   entityId: number,
   dispatchId: string,
 ): Promise<DispatchFacts> {

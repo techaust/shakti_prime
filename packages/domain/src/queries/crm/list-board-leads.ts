@@ -25,6 +25,7 @@ import {
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { scopeFilter } from './list-leads';
+import { openLeadsByStage } from './open-leads';
 
 type BoardContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -65,7 +66,7 @@ interface CardRow {
 async function boardScope(
   ctx: BoardContext,
   input: { entityId?: number | undefined; pipelineKey: string; states: OpportunityState[] },
-): Promise<{ pipelineId: string; where: SQL | undefined }> {
+): Promise<{ pipelineId: string; entityIds: readonly number[]; where: SQL | undefined }> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
@@ -92,6 +93,7 @@ async function boardScope(
   const o = schema.opportunities;
   return {
     pipelineId: pipeline.id,
+    entityIds,
     where: and(
       isNull(o.archivedAt),
       eq(o.pipelineId, pipeline.id),
@@ -111,15 +113,20 @@ async function boardScope(
  */
 export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Promise<LeadBoardDto> {
   const input = parseQueryInput(ListBoardLeadsInput, rawInput, 'crm.lead.board');
-  const { pipelineId, where } = await boardScope(ctx, input);
+  const { pipelineId, entityIds, where } = await boardScope(ctx, input);
   const o = schema.opportunities;
   const order = boardOrder();
 
-  const counts = await ctx.tx
-    .select({ stageId: o.stageId, count: sql<number>`count(*)::int` })
-    .from(o)
-    .where(where)
-    .groupBy(o.stageId);
+  // Counted where Settings counts them, so the two cannot disagree. A company's stages are the
+  // group's, so the board adds its companies up.
+  const counts = new Map<string, number>();
+  for (const { stageId, leads } of await openLeadsByStage(ctx, {
+    pipelineIds: [pipelineId],
+    entityIds,
+    states: input.states,
+  })) {
+    counts.set(stageId, (counts.get(stageId) ?? 0) + leads);
+  }
 
   // One row past the page in each stage says whether the stage has more.
   const ranked = ctx.tx
@@ -162,7 +169,7 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
 
   return LeadBoardDto.parse({
     pipelineId,
-    counts: counts.map((c) => ({ stageId: c.stageId, count: c.count })),
+    counts: [...counts].map(([stageId, count]) => ({ stageId, count })),
     perStage: input.limit,
     items: await cardsOf(ctx, shown),
     more,

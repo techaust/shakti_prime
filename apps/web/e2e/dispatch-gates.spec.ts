@@ -14,9 +14,9 @@ import {
 // PRJ-02). The seed gives each journey project, in company 1 (`e2e/setup/dispatch-gates.ts`), an
 // order whose customer's loan waits for its payout, an order of one made-in-India panel whose PM
 // Surya Ghar project is at Material, its serial with no certificate number, and a purchase order of
-// one such panel. The Inventory Manager is refused Send off while the loan waits; the General
+// one such panel. The Inventory Manager is not offered Send off while the loan waits; the General
 // Manager records the payout on the order's Loan section, and the dispatch leaves. The panel's
-// dispatch is refused until the Inventory Manager records the certificate number from the sheet's
+// dispatch waits until the Inventory Manager records the certificate number from the sheet's
 // checks; the Project Manager then records Material delivered. The Inventory Manager receives a
 // panel with its certificate number, and its serial's page shows it. An order whose balance is due
 // before its dispatch says so on the order and on the dispatch's sheet. The steps run in order.
@@ -60,16 +60,17 @@ async function dispatchOrder(page: Page, orderId: string, serial: string | null)
   await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
 }
 
-/** Asks to send the dispatch off; answers the dialog, still open when refused. */
-async function askToSendOff(page: Page) {
-  await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Send off' }).click();
-  return dialog;
+/** The sheet names what the dispatch waits for and who records it, and does not offer Send off. */
+async function expectHeld(page: Page, words: string): Promise<void> {
+  const waits = page.getByRole('region', { name: 'What it waits for' });
+  await expect(waits.getByRole('listitem')).toHaveText([words]);
+  await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
 }
 
 async function sendOff(page: Page): Promise<void> {
-  const dialog = await askToSendOff(page);
+  await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Send off' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
 }
@@ -87,21 +88,18 @@ test.describe("a dispatch waiting for the customer's loan", () => {
   test.describe('as the Inventory Manager of company 1', () => {
     test.use(signedInAs('inventoryManager'));
 
-    test('is refused Send off while the loan waits for its payout', async ({ page }) => {
+    test('is not offered Send off while the loan waits for its payout', async ({ page }) => {
       await dispatchOrder(page, g.loanOrders[projectName()], null);
       loanSheet = new URL(page.url()).pathname;
       await expect(checks(page).getByText("Waits for the customer's loan")).toBeVisible();
-      // The Inventory Manager reads the order's customer, so the order's Loan section is linked.
-      await expect(checks(page).getByRole('link', { name: "Open the order's loan" })).toBeVisible();
-      const dialog = await askToSendOff(page);
-      await expect(
-        dialog.getByText(
-          "This dispatch waits for the customer's loan. It can leave once the loan reaches the agreed stage.",
-        ),
-      ).toBeVisible();
-      await expectNoAxeViolations(page, DIALOG_ONLY);
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
-      await expect(dialog).toBeHidden();
+      // The Inventory Manager opens the order without its prices, which has no Loan section to link.
+      await expect(checks(page).getByRole('link', { name: "Open the order's loan" })).toHaveCount(
+        0,
+      );
+      await expectHeld(
+        page,
+        "The customer's loan. Whoever looks after the customer records its progress on the order.",
+      );
       await expectNoAxeViolations(page);
       await page.mouse.move(0, 0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
@@ -143,8 +141,8 @@ test.describe('a dispatch waiting for a payment', () => {
   }) => {
     const waits = 'Waits for a payment due before dispatch';
     await page.goto(`/orders/${String(g.entityId)}/${g.paymentOrders[projectName()]}`);
-    const before = page.getByRole('region', { name: 'What the next dispatch waits for' });
-    await expect(before.getByText(waits)).toBeVisible();
+    const before = page.getByRole('region', { name: 'What this order waits for' });
+    await expect(before.getByText('A payment due before dispatch is not in.')).toBeVisible();
     // Whoever has no finance.read learns that a payment is due, never how much.
     await expect(before.getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -170,7 +168,7 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
   test.describe('as the Inventory Manager of company 1', () => {
     test.use(signedInAs('inventoryManager'));
 
-    test('is refused for a serial with no certificate number, and leaves once it is recorded', async ({
+    test('waits for a serial with no certificate number, and leaves once it is recorded', async ({
       page,
     }) => {
       const serial = g.serial[projectName()];
@@ -179,14 +177,10 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
       await expect(
         panel.getByText(`Serial ${serial} of ${g.panel.name} has no DCR certificate number yet.`),
       ).toBeVisible();
-      const dialog = await askToSendOff(page);
-      await expect(
-        dialog.getByText(
-          'Some panel serial numbers are not checked yet. Check every serial before the material goes out.',
-        ),
-      ).toBeVisible();
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
-      await expect(dialog).toBeHidden();
+      await expectHeld(
+        page,
+        'Its made-in-India (DCR) panels to be in order. The checks below name each panel, and the Inventory Manager records a missing certificate number.',
+      );
       await expectNoAxeViolations(page);
       await page.mouse.move(0, 0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
@@ -231,6 +225,7 @@ test.describe('made-in-India panels received with their certificate number', () 
     const order = g.purchaseOrders[projectName()];
     await page.goto(`/procurement/orders/${order}/receive`);
     const serials = await hydrated(page.getByLabel('Serial numbers'));
+    await page.getByLabel('Received now (Piece)').fill('1');
     await serials.fill(serial);
     await serials.press('Enter');
     const number = page.getByLabel('DCR certificate number');

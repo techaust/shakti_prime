@@ -32,12 +32,14 @@ import {
 import { dueFromLocal } from '../../screens/customers';
 import { pickHref, type DispatchActions } from '../../screens/dispatch';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useKeptPlace } from './use-kept-place';
 
 /** Q1's labels dialog, fetched when someone first prints a dispatch's labels. */
 const LabelsDialog = dynamic(() =>
@@ -93,17 +95,25 @@ export function DispatchActionsBar({
   const packages = dispatch.packageIds.length;
   const [open, setOpen] = useState<Open>();
   const file = useOpenFile();
+  const { bar, acted } = useKeptPlace(dispatch);
   const close = () => {
     setOpen(undefined);
   };
   const done = (message: string) => {
     toast.success(message);
+    acted();
     setOpen(undefined);
     router.refresh();
   };
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+      <div
+        ref={bar}
+        role="group"
+        aria-label={t('bar', { number: dispatch.dispatchNo })}
+        tabIndex={-1}
+        className="flex flex-wrap gap-2"
+      >
         {allowed.pick ? (
           <Button asChild>
             <Link href={pickHref(dispatch.id)}>{t('pick')}</Link>
@@ -246,7 +256,10 @@ export function DispatchActionsBar({
   );
 }
 
-/** A dialog with a form, its title, words, fields, failure and buttons (R2's dialogs too). */
+/**
+ * A dialog with a form, its title, words, fields, failure and buttons (R2's dialogs too). It is
+ * drawn when its button is pressed, and gives the keyboard back to that button when it closes.
+ */
 export function FormDialog({
   id,
   title,
@@ -273,6 +286,7 @@ export function FormDialog({
   children: ReactNode;
 }) {
   const common = useTranslations('common');
+  const [opener] = useState(() => document.activeElement);
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     onSubmit(new FormData(e.currentTarget));
@@ -284,7 +298,10 @@ export function FormDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent
+        closeLabel={common('close')}
+        returnFocusTo={() => [opener instanceof HTMLElement ? opener : null]}
+      >
         <form id={id} onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -294,7 +311,7 @@ export function FormDialog({
           {failure === undefined ? null : <FailureMessage failure={failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button
               type="submit"
@@ -481,7 +498,7 @@ function DeliverDialog({
 }: DialogProps & { limit: UploadLimitView }) {
   const t = useTranslations('dispatch.actions');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const deliver = useCommand(deliverDispatch);
   const [photo, setPhoto] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
@@ -510,7 +527,7 @@ function DeliverDialog({
           checkingLong: t('photoCheckingLong'),
           ready: t('photoReady'),
           failed: files('uploader.failed'),
-          error: (key) => errors(key),
+          error: sayError,
         },
         (fileId) => {
           recorded.current = fileId;

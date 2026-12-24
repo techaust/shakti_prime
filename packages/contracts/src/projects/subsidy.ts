@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { DocumentRequirementKeySchema } from '../documents/index';
+import { SeenVisitsSchema } from './projects';
 
 /*
  * J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): a
@@ -84,13 +85,23 @@ export type SubsidyProjectInput = z.input<typeof SubsidyProjectInput>;
 
 /** `projects.subsidy.cancel`: the flow and its project end, with the reason. */
 export const CancelSubsidyInput = z
-  .object({ entityId: EntityIdSchema, projectId: IdSchema, reason: SubsidyReasonSchema })
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    reason: SubsidyReasonSchema,
+    seenVisits: SeenVisitsSchema,
+  })
   .strict();
 export type CancelSubsidyInput = z.input<typeof CancelSubsidyInput>;
 
 /** `projects.subsidy.credit`: the DBT subsidy reached the customer on this day. */
 export const CreditSubsidyInput = z
-  .object({ entityId: EntityIdSchema, projectId: IdSchema, creditedOn: z.iso.date() })
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    creditedOn: z.iso.date(),
+    seenVisits: SeenVisitsSchema,
+  })
   .strict();
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 

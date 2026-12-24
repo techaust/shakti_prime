@@ -10,6 +10,7 @@ import {
   countSheetHref,
   countStateTone,
   formatSignedQty,
+  linesChangingStock,
   resolveSerial,
   shownBin,
 } from './stock-counts';
@@ -77,6 +78,12 @@ describe('stock count screens', () => {
     expect(countStateTone('review')).toBe('warning');
     expect(countStateTone('posted')).toBe('success');
     expect(countStateTone('cancelled')).toBe('neutral');
+  });
+
+  it('count the lines a post changes: over and short, never a match or an uncounted one', () => {
+    const lines = ['2.000', '-1.000', '0.000', '-0.000', null].map((variance) => ({ variance }));
+    expect(linesChangingStock(lines)).toBe(2);
+    expect(linesChangingStock([])).toBe(0);
   });
 
   it('take a counted quantity of zero or more with up to three decimals', () => {

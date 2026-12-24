@@ -137,11 +137,13 @@ export const payments = pgTable(
       .references(() => principals.id),
   },
   (t) => [
+    // A payment is its order's customer's, and follows the order when a customer merge moves it
+    // (`app.merge_customers()`).
     foreignKey({
       name: 'payments_order_entity_account_fk',
       columns: [t.salesOrderId, t.entityId, t.accountId],
       foreignColumns: [salesOrders.id, salesOrders.entityId, salesOrders.accountId],
-    }),
+    }).onUpdate('cascade'),
     // A payment is undone once.
     unique('payments_reverses_unique').on(t.reversesId),
     // A link pays each milestone once.

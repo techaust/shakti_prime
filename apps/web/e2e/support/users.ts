@@ -1259,7 +1259,8 @@ export const SCHEDULE_JOURNEY = {
 /**
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
- * logs, and a second whose records the Executive erases, made again once a run has erased them;
+ * logs, a second whose records the Executive erases, and a third the Executive erases with the
+ * customer merged into it, both made again once a run has erased them;
  * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
@@ -1282,7 +1283,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The two people of one project's privacy journey. */
+/** The three people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1290,6 +1291,8 @@ export function privacyJourneyOf(project: ProjectName) {
     person: `Journey privacy person ${tag}`,
     eraseFarm: `Journey erase farm ${tag}`,
     erasePerson: `Journey erase person ${tag}`,
+    joinedFarm: `Journey joined farm ${tag}`,
+    joinedPerson: `Journey joined person ${tag}`,
   };
 }
 
@@ -1538,6 +1541,8 @@ export interface VoiceCommandJourneySeed {
 export const RETURNS_JOURNEY = {
   entityId: 1,
   customer: 'Journey returns farm',
+  /** Cancelled returns long past, more than one page of the Returns list. */
+  historyReturns: 51,
   quarantineBin: 'JQ-01',
   surplusBin: 'JS-01',
   pump: {
@@ -1601,6 +1606,9 @@ export const RETURNS_IDS = {
   site: returnsId(0x003),
   project: (project: ProjectName, n: number): string =>
     returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+  /** A cancelled transfer and its cancelled returns, more than one page of the list. */
+  history: returnsId(0x200),
+  historyReturn: (n: number): string => returnsId(0x201 + n),
 } as const;
 
 /**
@@ -1742,7 +1750,13 @@ export const PROJECT_VISIT_JOURNEY = {
     'desktop-dark': 'Journey rooftop crew two',
     phone: 'Journey rooftop crew three',
   },
-  /** The day of the second visit, still booked when its project is cancelled. */
+  /** Who each crew is made of, as `emailFor` names them. */
+  crewLeads: {
+    'desktop-light': 'rooftopCrewOne',
+    'desktop-dark': 'rooftopCrewTwo',
+    phone: 'rooftopCrewThree',
+  },
+  /** The day of the visit booked while the question to cancel is open. */
   againDay: { 'desktop-light': '11-08-2098', 'desktop-dark': '12-08-2098', phone: '13-08-2098' },
   customer: 'Journey rooftop visit customer',
   village: 'Journey rooftop visit village',

@@ -10,12 +10,13 @@ import type {
 } from '@shakti/contracts';
 import { Button, cn, EmptyState, Field, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import {
   deleteAskConversation,
   listAskConversations,
   readAskConversation,
 } from '../../actions/ask';
+import { askedConversation, askHref } from '../../screens/ask';
 import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
@@ -29,34 +30,119 @@ interface Open {
   sources: Map<string, AskSourceLabelDto>;
 }
 
+/** A conversation as it was read, or a new one. */
+const opened = (detail: AskConversationDetailDto | undefined): Open | undefined =>
+  detail === undefined
+    ? undefined
+    : {
+        conversation: detail.conversation,
+        messages: detail.messages,
+        sources: byId(detail.sources),
+      };
+
+/**
+ * Keeps the open conversation in the page's address, so Back from a source, a refresh or a saved
+ * link returns to it. The address is replaced, not added to: Back leaves Ask, as it did.
+ */
+function keepInAddress(conversationId: string | undefined): void {
+  if (window.location.pathname !== askHref()) return;
+  window.history.replaceState(null, '', askHref(conversationId));
+}
+
+/** The conversation the page's address names now. */
+const namedInAddress = (): string | undefined =>
+  askedConversation(Object.fromEntries(new URLSearchParams(window.location.search)));
+
+/** The view of a screen that has gone, whose late answers show nothing and change no address. */
+const GONE = -1;
+
 const byId = (sources: readonly AskSourceLabelDto[]) => new Map(sources.map((s) => [s.id, s]));
 
 /**
  * `/ask` (docs/03-roadmap-appendix/phase2.md §6.5): the person's conversations, the one open, and
  * the question box. A question goes to `POST /api/v1/ask`, whose lines name each lookup as it
- * runs and end with the answer once the grounding filter has passed it.
+ * runs and end with the answer once the grounding filter has passed it. The address names the open
+ * conversation.
  */
 export function AskScreen({
   initial,
+  asked,
+  initialOpen,
+  initialFailure,
   companyNames,
 }: {
   initial: AskConversationPageDto;
+  /** The conversation the address named when the server read the page. */
+  asked?: string | undefined;
+  /** That conversation, as the server read it for this person. */
+  initialOpen?: AskConversationDetailDto | undefined;
+  /** Why the conversation the address names could not be opened. */
+  initialFailure?: CommandFailure | undefined;
   companyNames: Readonly<Record<number, string>>;
 }) {
   const t = useTranslations('ask');
   const [conversations, setConversations] = useState(initial.conversations);
   const [cursor, setCursor] = useState(initial.nextCursor);
-  const [open, setOpen] = useState<Open | undefined>();
+  const [open, setOpen] = useState(() => opened(initialOpen));
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookups, setLookups] = useState<AskLookup[]>([]);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
+  const [notOpened, setNotOpened] = useState(initialFailure);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState('');
-  const read = useQuery<AskConversationDetailDto>();
+  const read = useQuery<AskConversationDetailDto | undefined>();
   const more = useQuery<AskConversationPageDto>();
   const remove = useCommand(deleteAskConversation);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Counts what the person has opened or asked here, so an answer that comes late knows whether the
+  // conversation it belongs to is still the one shown.
+  const view = useRef(0);
+  // The conversation on the screen now, and those deleted here, for the answers that come late.
+  const shownId = useRef(open?.conversation.id);
+  useEffect(() => {
+    shownId.current = open?.conversation.id;
+  }, [open]);
+  const deleted = useRef(new Set<string>());
+
+  /** Puts a conversation, or a new one, on the screen and in the address. */
+  function show(next: Open | undefined) {
+    if (view.current === GONE) return;
+    view.current += 1;
+    setOpen(next);
+    keepInAddress(next?.conversation.id);
+  }
+
+  useEffect(() => {
+    view.current = 0;
+    return () => {
+      view.current = GONE;
+    };
+  }, []);
+
+  // Back to Ask from another page of the app shows the page as the server first read it, while the
+  // address names the conversation left open: that one is read, unless the person is quicker.
+  const { load } = read;
+  useEffect(() => {
+    const named = namedInAddress();
+    if (named === asked) return;
+    load(
+      () =>
+        named === undefined
+          ? Promise.resolve({ ok: true, data: undefined })
+          : readAskConversation({ conversationId: named }),
+      (detail) => {
+        if (view.current !== 0) return;
+        view.current = 1;
+        setNotOpened(undefined);
+        setOpen(opened(detail));
+        if (detail === undefined) return;
+        setConversations((all) =>
+          all.some((c) => c.id === named) ? all : [detail.conversation, ...all],
+        );
+      },
+    );
+  }, [asked, load]);
 
   function fail(error: string) {
     const to = signInAfter(error, window.location.pathname);
@@ -68,36 +154,39 @@ export function AskScreen({
     setNotice('');
     setConfirming(false);
     setFailure(undefined);
+    setNotOpened(undefined);
     read.load(
       () => readAskConversation({ conversationId: conversation.id }),
       (detail) => {
-        setOpen({
-          conversation: detail.conversation,
-          messages: detail.messages,
-          sources: byId(detail.sources),
-        });
+        if (deleted.current.has(conversation.id)) return;
+        show(opened(detail));
         box.current?.focus();
       },
     );
   }
 
   function startNew() {
-    setOpen(undefined);
+    show(undefined);
     setConfirming(false);
     setFailure(undefined);
+    setNotOpened(undefined);
     setNotice('');
     box.current?.focus();
   }
 
-  function answered(event: AskAnswer) {
+  /** An answer, shown while `askedIn` is still the view; its conversation tops the list anyway. */
+  function answered(event: AskAnswer, askedIn: number) {
     const { conversation, message } = event.turn;
+    if (deleted.current.has(conversation.id)) return;
+    setConversations((all) => [conversation, ...all.filter((c) => c.id !== conversation.id)]);
+    if (view.current !== askedIn) return;
     setOpen((current) => ({
       conversation,
       messages:
         current?.conversation.id === conversation.id ? [...current.messages, message] : [message],
       sources: new Map([...(current?.sources ?? []), ...byId(event.sources)]),
     }));
-    setConversations((all) => [conversation, ...all.filter((c) => c.id !== conversation.id)]);
+    keepInAddress(conversation.id);
     setQuestion('');
   }
 
@@ -108,7 +197,11 @@ export function AskScreen({
     setAsking(true);
     setLookups([]);
     setFailure(undefined);
+    setNotOpened(undefined);
     setNotice('');
+    // Asking counts as acting here: a conversation still being read for Back no longer opens.
+    view.current += 1;
+    const askedIn = view.current;
     try {
       await askQuestion(
         { conversationId: open?.conversation.id ?? null, question: text },
@@ -116,7 +209,9 @@ export function AskScreen({
           onLookup: (lookup) => {
             setLookups((all) => [...all, lookup]);
           },
-          onAnswer: answered,
+          onAnswer: (event) => {
+            answered(event, askedIn);
+          },
           onFailure: fail,
         },
       );
@@ -126,12 +221,21 @@ export function AskScreen({
     }
   }
 
+  /**
+   * Deletes the open conversation. Its place goes to a new one only when it is still the one shown
+   * once the answer comes: one opened or begun meanwhile stays, with its address and what is typed.
+   */
   function deleteOpen() {
     if (open === undefined) return;
-    const id = open.conversation.id;
+    const { id, title } = open.conversation;
     remove.run({ conversationId: id }, () => {
+      deleted.current.add(id);
       setConversations((all) => all.filter((c) => c.id !== id));
-      setOpen(undefined);
+      if (shownId.current !== id) {
+        setNotice(t('delete.doneNamed', { title }));
+        return;
+      }
+      show(undefined);
       setConfirming(false);
       setNotice(t('delete.done'));
     });
@@ -244,7 +348,7 @@ export function AskScreen({
         <p role="status" className="text-text-muted text-sm empty:hidden">
           {notice}
         </p>
-        <FailureMessage failure={read.failure ?? remove.failure} />
+        <FailureMessage failure={notOpened ?? read.failure ?? remove.failure} />
 
         {open === undefined ? null : (
           <ol className="flex flex-col gap-6">

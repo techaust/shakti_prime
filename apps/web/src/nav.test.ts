@@ -32,10 +32,17 @@ describe('visibleNav', () => {
   it('needs the scope the screen needs: an entity grant is not enough for group-wide admin', () => {
     expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-users');
     expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-users');
+    expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-teams');
+    expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-teams');
     expect(ids([{ key: 'admin.roles.write', scope: 'entity' }])).not.toContain('admin-roles');
     expect(ids([{ key: 'admin.roles.write', scope: 'all' }])).toContain('admin-roles');
     expect(ids([{ key: 'pricing.read', scope: 'own' }])).not.toContain('price-master');
     expect(ids([{ key: 'pricing.read', scope: 'all' }])).toContain('price-master');
+    // The catalogue opens for whoever keeps it, who may read no price.
+    expect(ids([{ key: 'pricing.read', scope: 'entity' }])).toContain('catalogue');
+    const keeps = ids([{ key: 'catalogue.write', scope: 'entity' }]);
+    expect(keeps).toContain('catalogue');
+    expect(keeps).not.toContain('price-master');
     expect(ids([{ key: 'audit.read', scope: 'entity' }])).toContain('admin-activity');
     expect(ids([{ key: 'imports.write', scope: 'entity' }])).toContain('imports');
     expect(ids([{ key: 'admin.entities.write', scope: 'all' }])).toContain('settings-companies');
@@ -80,6 +87,7 @@ describe('activeNavId', () => {
     expect(activeNavId('/leads/01J9', NAV_ITEMS)).toBe('leads');
     expect(activeNavId('/leads/new', NAV_ITEMS)).toBe('leads-new');
     expect(activeNavId('/admin/users', NAV_ITEMS)).toBe('admin-users');
+    expect(activeNavId('/admin/teams', NAV_ITEMS)).toBe('admin-teams');
     expect(activeNavId('/admin/roles/accounts', NAV_ITEMS)).toBe('admin-roles');
     expect(activeNavId('/settings/profile', NAV_ITEMS)).toBeUndefined();
   });

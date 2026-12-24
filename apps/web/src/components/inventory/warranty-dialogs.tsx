@@ -75,7 +75,7 @@ function Footer({
   return (
     <DialogFooter>
       <Button variant="secondary" onClick={onClose}>
-        {common('cancel')}
+        {common('notNow')}
       </Button>
       <Button type="submit" pending={pending}>
         {submit}

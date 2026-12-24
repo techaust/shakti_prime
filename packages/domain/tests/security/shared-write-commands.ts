@@ -63,6 +63,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     rule: 'group_or_company',
     reason: "The row names its company, or none for the group's own.",
     commands: [
+      'admin.team.archive',
+      'admin.team.create',
+      'admin.team.rename',
       'agents.config.set',
       'agents.killswitch.set',
       'agents.promotion.signoff',
@@ -115,7 +118,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'Undoing or deciding what an agent did demotes the agent in that company alone (`app.agent_note_reversal()`).',
     commands: [
       'agents.inbox.approve',
+      'agents.inbox.dismiss',
       'agents.inbox.edit',
+      'agents.inbox.reject',
       'agents.note.record',
       'agents.reversal.note',
       'agents.run.record',

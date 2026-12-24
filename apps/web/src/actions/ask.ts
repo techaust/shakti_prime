@@ -11,10 +11,10 @@ import {
   executeCommand,
   executeQuery,
   listAskConversations as listAskConversationsQuery,
-  readAskConversation as readAskConversationQuery,
+  readAskConversationAcross,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, companyRead, parseInput, requestMeta, signedIn } from './support';
 
 /*
  * Ask the Business (docs/03-roadmap-appendix/phase2.md §6.5): the person's own conversations, read
@@ -44,11 +44,10 @@ export async function readAskConversation(
   return toResult('readAskConversation', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(
+    return readAskConversationAcross(
       principal,
-      { requestId },
-      (context) => readAskConversationQuery(context, rawInput),
-      { name: 'readAskConversation' },
+      companyRead(principal, requestId, 'readAskConversation'),
+      rawInput,
     );
   });
 }

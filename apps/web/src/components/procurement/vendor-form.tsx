@@ -300,7 +300,7 @@ export function VendorFormDialog({
           )}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" pending={pending || look.pending}>
               {namesakes === undefined ? t('submit') : t('addAnyway')}

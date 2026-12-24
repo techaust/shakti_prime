@@ -26,6 +26,7 @@ import {
   type UnavailabilityListDto,
   type VisitCheckDto,
   type VisitContactDto,
+  type VisitsToComeDto,
 } from '@shakti/contracts';
 import {
   cancelSlot as cancelSlotCommand,
@@ -47,6 +48,7 @@ import {
   scheduleQueue as scheduleQueueQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
   visitContact as visitContactQuery,
+  visitsToCome as visitsToComeQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -115,6 +117,21 @@ export async function projectVisits(rawInput: unknown): Promise<ActionResult<Pro
       { entityIds: [input.entityId], requestId },
       (context) => projectVisitsQuery(context, input),
       { name: 'projectVisits' },
+    );
+  });
+}
+
+/** What ending the project now would cancel and tell of, for the question before it. */
+export async function visitsToCome(rawInput: unknown): Promise<ActionResult<VisitsToComeDto>> {
+  return toResult('visitsToCome', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitsToComeQuery(context, input),
+      { name: 'visitsToCome' },
     );
   });
 }

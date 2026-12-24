@@ -6,9 +6,13 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
-import { transition } from '../../state-machines/define-machine';
+import { cancelVisitsToCome, ENDED_VISIT_AUDIT_FIELDS } from '../../projects/end-visits';
+import { transition, type Actor } from '../../state-machines/define-machine';
 import { projectStandardMachine } from '../../state-machines/machines/project-standard';
 import { requireEntity } from '../crm/opportunity-shared';
+
+/** The platform's job, which cancels the project and its visits still to come. */
+const PLATFORM: Actor = { kind: 'system', job: 'project-order-cancelled' };
 
 interface OrderProjectRow {
   project_id: string;
@@ -26,7 +30,7 @@ interface OrderProjectRow {
  *
  * A standard project in progress or on hold with none of its steps done is cancelled with the
  * reason `PROJECT_ORDER_CANCELLED_REASON` (the `project_standard` machine's `cancel`, fired by the
- * platform). A project with a step done, a completed one, or a PM Surya Ghar project (whose flow
+ * platform), and its visits still to come with it. A project with a step done, a completed one, or a PM Surya Ghar project (whose flow
  * J4 drives) is kept, and `projects.project.order_cancelled` tells its Project Manager to close
  * it. A repeat delivery finds the project cancelled, or tells nobody twice (the notice is one per
  * project), so it changes nothing.
@@ -38,7 +42,7 @@ export const cancelForOrder = defineCommand({
   input: CancelForOrderInput,
   output: CancelForOrderDto,
   // The reason is the platform's own code, which the action's name already says in words.
-  auditFields: ['projectState'],
+  auditFields: ['projectState', ...ENDED_VISIT_AUDIT_FIELDS],
   // Run for every cancelled order: a call that changed nothing leaves no audit row.
   auditWhen: 'changed',
   async handler(ctx, input) {
@@ -55,7 +59,7 @@ export const cancelForOrder = defineCommand({
       (state === 'active' || state === 'on_hold');
     if (cancellable) {
       transition(projectStandardMachine, { state, milestones: [] }, 'cancel', {
-        actor: { kind: 'system', job: 'project-order-cancelled' },
+        actor: PLATFORM,
         now: ctx.now,
         params: { reason: PROJECT_ORDER_CANCELLED_REASON },
       });
@@ -72,6 +76,11 @@ export const cancelForOrder = defineCommand({
           before: { projectState: state },
           after: { projectState: 'cancelled' },
         });
+        await cancelVisitsToCome(
+          ctx,
+          { id: row.project_id, entityId: input.entityId, endedAs: 'cancelled' },
+          PLATFORM,
+        );
         ctx.emit({
           type: 'projects.project.cancelled',
           entityId: input.entityId,

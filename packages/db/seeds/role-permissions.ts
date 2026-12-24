@@ -114,6 +114,7 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'sales.credit.release': { ...EXEC },
   'sales.credit.write': { ...EXEC, accounts: 'entity' },
   'sales.targets.write': { ...EXEC, general_manager: 'entity', sales_team_lead: 'team' },
+  // Not the Inventory Manager's: the role reads no order's amounts (the owner, 23-12-2026).
   'pricing.read': {
     ...EXEC,
     general_manager: 'entity',
@@ -121,7 +122,6 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     tele_caller_cc: 'entity',
     tele_caller_lc: 'entity',
     store_manager: 'entity',
-    inventory_manager: 'entity',
     project_manager: 'entity',
     accounts: 'entity',
   },

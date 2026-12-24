@@ -25,6 +25,7 @@ export type PlaybookDialog =
   | { kind: 'new' }
   | { kind: 'draftFromFile' }
   | { kind: 'edit'; directive: PlaybookDirectiveDto }
+  | { kind: 'approve'; directive: PlaybookDirectiveDto }
   | { kind: 'retire'; directive: PlaybookDirectiveDto }
   | {
       kind: 'resolve';

@@ -620,6 +620,24 @@ const eventCatalogue = {
     subscribed: false,
     payload: z.object({ roleId: IdSchema, revokedSessions: z.number().int().min(0) }).strict(),
   },
+  'admin.team.created': {
+    meaning: 'A team was made in a company, with nobody in it yet.',
+    emittedBy: ['admin.team.create'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.renamed': {
+    meaning: 'A team was given another name, which everything that names it shows at once.',
+    emittedBy: ['admin.team.rename'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.archived': {
+    meaning: 'A team with nobody in it was taken off the lists; its past targets keep its name.',
+    emittedBy: ['admin.team.archive'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
   'admin.role.permissions_changed': {
     meaning:
       "A staff role's grants were replaced and its holders signed out, apart from the caller's own session.",
@@ -1396,8 +1414,15 @@ const eventCatalogue = {
   // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
-    emittedBy: ['projects.slot.cancel'],
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications.",
+    emittedBy: [
+      'projects.slot.cancel',
+      'projects.project.complete',
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
     subscribed: true,
     payload: z.object({ projectId: IdSchema }).strict(),
   },

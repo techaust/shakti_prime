@@ -30,6 +30,7 @@ import {
   executeCommand,
   exportInventoryReport,
   exportReport,
+  getPurchaseOrder,
   localDiskFileStore,
   postGoodsReceipt,
   purchaseOrderPdfFileId,
@@ -150,6 +151,18 @@ function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T>
   ) as Promise<T>;
 }
 
+/** What the approver is shown of the order, which their approval names. */
+async function seenBy(reader: Principal, purchaseOrderId: string) {
+  const order = await asPrincipal(reader, (context) =>
+    getPurchaseOrder(context, { purchaseOrderId }),
+  );
+  return {
+    purchaseOrderId,
+    seenTotal: ('totals' in order ? order.totals?.grandTotal : undefined) ?? null,
+    seenUpdatedAt: order.updatedAt,
+  };
+}
+
 /** An order of `qty` at `rate` to the vendor, approved, sent and received whole. */
 async function received(checker: Principal, qty: string, rate: string): Promise<string> {
   const po = await run<{ id: string }>(manager, createPurchaseOrder, {
@@ -158,7 +171,7 @@ async function received(checker: Principal, qty: string, rate: string): Promise<
     deliverToWarehouseId: f.hub,
     lines: [{ itemId: f.item, qty, rate }],
   });
-  await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+  await run(checker, approvePurchaseOrder, await seenBy(checker, po.id));
   await run(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
   const [line] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from po_lines where po_id = ${po.id}`,

@@ -5,12 +5,15 @@ import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakt
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { askBeforeLeaving } from '../screens/unsaved';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import type { OrderFormAsks } from './order-form-asks';
 
 /** A line as the form keeps it while the person writes. */
 export interface DraftLine {
@@ -22,6 +25,13 @@ export interface DraftLine {
   fromQuote: boolean;
 }
 
+/** A company the person may write the order for, and whether they enter supplier rates in it. */
+export interface OrderCompany {
+  id: number;
+  name: string;
+  canRate: boolean;
+}
+
 const QTY = /^\d{1,9}(\.\d{1,3})?$/;
 const RATE = /^\d{1,10}(\.\d{1,4})?$/;
 
@@ -31,20 +41,28 @@ const RATE = /^\d{1,10}(\.\d{1,4})?$/;
  * supplies with their quantities in the purchase unit. A person who reads supplier rates types a
  * rate or takes the vendor's current quote; anyone else leaves the rates to one who does. The
  * amounts and the tax are worked out on the server, never here.
+ *
+ * Nothing is chosen for the person: with several companies or several hubs, each starts empty.
+ * Changing the vendor of an order with lines, or leaving a part-filled one, asks first.
  */
 export function OrderForm({
   entityId,
+  companies,
   orderId,
   vendors,
   hubs,
-  canRate,
+  canRate: canRateHere,
   initial,
 }: {
-  entityId: number;
+  /** The order's company; none while the person has still to choose it. */
+  entityId?: number;
+  /** The companies to choose from, when the top bar shows more than one; none on a draft. */
+  companies?: readonly OrderCompany[];
   /** The draft being changed; none for a new order. */
   orderId?: string;
   vendors: readonly { id: string; name: string }[];
   hubs: readonly { id: string; name: string }[];
+  /** Whether the person enters supplier rates in `entityId`; `companies` says it for each. */
   canRate: boolean;
   initial?: {
     vendorId: string;
@@ -65,6 +83,34 @@ export function OrderForm({
   const [problem, setProblem] = useState<string | undefined>();
   const vendorItems = useQuery<{ items: ItemVendorDto[] }>();
   const loadItems = vendorItems.load;
+  const [companyId, setCompanyId] = useState(entityId === undefined ? '' : String(entityId));
+  const canRate =
+    companies === undefined
+      ? canRateHere
+      : (companies.find((c) => String(c.id) === companyId)?.canRate ?? false);
+  // The one hub there is, or the draft's own while it is still in use; else the person chooses.
+  const onlyHub = hubs.length === 1 && initial === undefined ? hubs[0]?.id : undefined;
+  const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
+  const [touched, setTouched] = useState(false);
+  const guard = useLeaveGuard(touched);
+  /** The vendor chosen instead, while the person is asked about the lines it would remove. */
+  const [otherVendor, setOtherVendor] = useState<string | undefined>();
+  const [Asks, setAsks] = useState<{ Dialog: typeof OrderFormAsks } | undefined>();
+  const vendorSelect = useRef<HTMLSelectElement>(null);
+  const addSelect = useRef<HTMLSelectElement>(null);
+  const linesHeading = useRef<HTMLHeadingElement>(null);
+
+  // The vendor question loads once something is typed, so the page does not carry it until then.
+  useEffect(() => {
+    if (!touched) return;
+    let left = false;
+    void import('./order-form-asks').then((asks) => {
+      if (!left) setAsks({ Dialog: asks.OrderFormAsks });
+    });
+    return () => {
+      left = true;
+    };
+  }, [touched]);
 
   // The items the chosen vendor supplies (U1's links), the only ones an order of it lists.
   useEffect(() => {
@@ -94,9 +140,43 @@ export function OrderForm({
     ]);
   }
 
+  function chooseVendor(id: string) {
+    if (id === vendorId) return;
+    if (lines.length > 0) setOtherVendor(id);
+    else changeVendor(id);
+  }
+
+  /** Each vendor supplies its own items, so the lines go with the vendor. */
+  function changeVendor(id: string) {
+    setVendorId(id);
+    setLines([]);
+  }
+
+  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
+  function removeLine(key: string, button: HTMLButtonElement) {
+    const row = button.closest('li');
+    const near = row?.nextElementSibling ?? row?.previousElementSibling;
+    (near?.querySelector('button') ?? addSelect.current ?? linesHeading.current)?.focus();
+    setTouched(true);
+    setProblem(undefined);
+    setLines((current) => current.filter((l) => l.key !== key));
+  }
+
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (companies !== undefined && companyId === '') {
+      setProblem(t('companyMissing'));
+      return;
+    }
+    if (vendorId === '') {
+      setProblem(t('vendorMissing'));
+      return;
+    }
+    if (formText(data, 'hubId') === '') {
+      setProblem(t('hubMissing'));
+      return;
+    }
     if (lines.length === 0) {
       setProblem(t('linesMissing'));
       return;
@@ -119,6 +199,7 @@ export function OrderForm({
       ...(canRate && !l.fromQuote && l.rate.trim() !== '' ? { rate: l.rate.trim() } : {}),
     }));
     const done = (ref: PurchaseOrderRefDto) => {
+      setTouched(false);
       toast.success(
         orderId === undefined
           ? t('created', { number: ref.poNo })
@@ -129,8 +210,9 @@ export function OrderForm({
     if (orderId === undefined) {
       create.run(
         {
-          entityId,
-          vendorId: formText(data, 'vendorId'),
+          // With one company in the top bar the order is that one's; with several, the one chosen.
+          entityId: companies === undefined ? entityId : Number(companyId),
+          vendorId,
           deliverToWarehouseId: formText(data, 'hubId'),
           expectedAt: expected === '' ? null : expected,
           notes: notes === '' ? null : notes,
@@ -153,163 +235,213 @@ export function OrderForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex max-w-4xl flex-col gap-5" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="order-vendor" label={t('vendor')}>
-          <Select
-            name="vendorId"
-            required
-            value={vendorId}
-            disabled={orderId !== undefined}
-            onChange={(e) => {
-              setVendorId(e.target.value);
-              setLines([]);
-            }}
-          >
-            <option value="">{t('chooseVendor')}</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="order-hub" label={t('hub')}>
-          <Select name="hubId" required defaultValue={initial?.hubId ?? hubs[0]?.id ?? ''}>
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="order-expected" label={t('expected')} helper={t('expectedHelper')}>
-          <DateInput
-            name="expectedAt"
-            {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
-          />
-        </Field>
-        <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
-          <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
-        </Field>
-      </div>
-
-      <section aria-labelledby="order-lines" className="flex flex-col gap-3">
-        <h2 id="order-lines" className="text-h3">
-          {t('lines')}
-        </h2>
-        {vendorId === '' ? (
-          <p className="text-text-muted text-sm">{t('vendorFirst')}</p>
-        ) : items.length === 0 && !vendorItems.pending ? (
-          <p className="text-text-muted text-sm">{t('noItems')}</p>
-        ) : (
-          <Field id="order-add-item" label={t('addItem')}>
-            <Select
-              value=""
-              onChange={(e) => {
-                addLine(e.target.value);
-              }}
-            >
-              <option value="">{t('chooseItem')}</option>
-              {items
-                .filter((i) => !lines.some((l) => l.itemId === i.itemId))
-                .map((i) => (
-                  <option key={i.itemId} value={i.itemId}>
-                    {`${i.itemName} (${i.sku})`}
+    <>
+      <form
+        onSubmit={submit}
+        onChange={() => {
+          setTouched(true);
+          // What was asked for may be put right by this change; saving says what is still missing.
+          setProblem(undefined);
+        }}
+        className="flex max-w-4xl flex-col gap-5"
+        noValidate
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {companies === undefined ? null : (
+            <Field id="order-company" label={t('company')}>
+              <Select
+                name="entityId"
+                required
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                }}
+              >
+                <option value="">{t('chooseCompany')}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
                 ))}
+              </Select>
+            </Field>
+          )}
+          <Field id="order-vendor" label={t('vendor')}>
+            <Select
+              ref={vendorSelect}
+              name="vendorId"
+              required
+              value={vendorId}
+              disabled={orderId !== undefined}
+              onChange={(e) => {
+                chooseVendor(e.target.value);
+              }}
+            >
+              <option value="">{t('chooseVendor')}</option>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
             </Select>
           </Field>
-        )}
-        <ul className="flex flex-col gap-3">
-          {lines.map((line, index) => (
-            <li
-              key={line.key}
-              className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
-            >
-              <p className="self-center font-medium">
-                {itemName(line.itemId) || t('lineItem', { n: index + 1 })}
-              </p>
-              <Field id={`line-qty-${line.key}`} label={t('qty')}>
-                <Input
-                  inputMode="decimal"
-                  value={line.qty}
-                  onChange={(e) => {
-                    setLine(line.key, { qty: e.target.value });
-                  }}
-                />
-              </Field>
-              {canRate ? (
-                <Field
-                  id={`line-rate-${line.key}`}
-                  label={t('rate')}
-                  helper={
-                    line.fromQuote
-                      ? t('rateFromQuote')
-                      : orderId === undefined
-                        ? undefined
-                        : t('rateKept')
-                  }
-                >
+          <Field id="order-hub" label={t('hub')}>
+            <Select name="hubId" required defaultValue={startHub}>
+              {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
+              {hubs.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="order-expected" label={t('expected')} helper={t('expectedHelper')}>
+            <DateInput
+              name="expectedAt"
+              {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
+            />
+          </Field>
+          <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
+            <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
+          </Field>
+        </div>
+
+        <section aria-labelledby="order-lines" className="flex flex-col gap-3">
+          <h2 id="order-lines" ref={linesHeading} tabIndex={-1} className="text-h3">
+            {t('lines')}
+          </h2>
+          {vendorId === '' ? (
+            <p className="text-text-muted text-sm">{t('vendorFirst')}</p>
+          ) : items.length === 0 && !vendorItems.pending ? (
+            <p className="text-text-muted text-sm">{t('noItems')}</p>
+          ) : (
+            <Field id="order-add-item" label={t('addItem')}>
+              <Select
+                ref={addSelect}
+                value=""
+                onChange={(e) => {
+                  addLine(e.target.value);
+                }}
+              >
+                <option value="">{t('chooseItem')}</option>
+                {items
+                  .filter((i) => !lines.some((l) => l.itemId === i.itemId))
+                  .map((i) => (
+                    <option key={i.itemId} value={i.itemId}>
+                      {`${i.itemName} (${i.sku})`}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          )}
+          <ul className="flex flex-col gap-3">
+            {lines.map((line, index) => (
+              <li
+                key={line.key}
+                className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
+              >
+                <p className="self-center font-medium">
+                  {itemName(line.itemId) || t('lineItem', { n: index + 1 })}
+                </p>
+                <Field id={`line-qty-${line.key}`} label={t('qty')}>
                   <Input
                     inputMode="decimal"
-                    value={line.rate}
-                    disabled={line.fromQuote}
+                    value={line.qty}
                     onChange={(e) => {
-                      setLine(line.key, { rate: e.target.value });
+                      setLine(line.key, { qty: e.target.value });
                     }}
                   />
                 </Field>
-              ) : (
-                <p className="text-text-muted self-center text-sm">{t('rateLater')}</p>
-              )}
-              <div className="flex flex-col justify-center gap-1">
                 {canRate ? (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={line.fromQuote}
+                  <Field
+                    id={`line-rate-${line.key}`}
+                    label={t('rate')}
+                    helper={
+                      line.fromQuote
+                        ? t('rateFromQuote')
+                        : orderId === undefined
+                          ? undefined
+                          : t('rateKept')
+                    }
+                  >
+                    <Input
+                      inputMode="decimal"
+                      value={line.rate}
+                      disabled={line.fromQuote}
                       onChange={(e) => {
-                        setLine(line.key, { fromQuote: e.target.checked, rate: '' });
+                        setLine(line.key, { rate: e.target.value });
                       }}
                     />
-                    {t('useQuote')}
-                  </label>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setLines((current) => current.filter((l) => l.key !== line.key));
-                  }}
-                  aria-label={t('removeLine', { item: itemName(line.itemId) })}
-                >
-                  {t('remove')}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-danger text-sm">
-          {problem}
-        </p>
-      )}
-      {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
-      <div className="flex gap-2">
-        <Button type="submit" pending={command.pending}>
-          {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            router.back();
-          }}
-        >
-          {t('back')}
-        </Button>
-      </div>
-    </form>
+                  </Field>
+                ) : (
+                  <p className="text-text-muted self-center text-sm">{t('rateLater')}</p>
+                )}
+                <div className="flex flex-col justify-center gap-1">
+                  {canRate ? (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={line.fromQuote}
+                        onChange={(e) => {
+                          setLine(line.key, { fromQuote: e.target.checked, rate: '' });
+                        }}
+                      />
+                      {t('useQuote')}
+                    </label>
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      removeLine(line.key, e.currentTarget);
+                    }}
+                    aria-label={t('removeLine', { item: itemName(line.itemId) })}
+                  >
+                    {t('remove')}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {problem === undefined ? null : (
+          <p role="alert" className="text-danger text-sm">
+            {problem}
+          </p>
+        )}
+        {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
+        <div className="flex gap-2">
+          <Button type="submit" pending={command.pending}>
+            {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              askBeforeLeaving(() => {
+                // Where there is no page before, the form stays and a further change is asked about.
+                setTouched(false);
+                router.back();
+              });
+            }}
+          >
+            {t('back')}
+          </Button>
+        </div>
+        {otherVendor === undefined || Asks === undefined ? null : (
+          <Asks.Dialog
+            lineCount={lines.length}
+            returnFocusTo={() => [vendorSelect.current]}
+            onYes={() => {
+              setOtherVendor(undefined);
+              changeVendor(otherVendor);
+            }}
+            onClose={() => {
+              setOtherVendor(undefined);
+            }}
+          />
+        )}
+      </form>
+      {guard.question}
+    </>
   );
 }

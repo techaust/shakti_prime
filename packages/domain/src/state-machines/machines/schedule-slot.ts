@@ -1,8 +1,9 @@
-import { defineMachine, reasonGiven, type Guard } from '../define-machine';
+import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
 
 export const SCHEDULE_SLOT_STATES = ['proposed', 'confirmed', 'done', 'cancelled'] as const;
 export type ScheduleSlotMachineState = (typeof SCHEDULE_SLOT_STATES)[number];
-export type ScheduleSlotEvent = 'propose' | 'choose' | 'confirm' | 'move' | 'cancel' | 'done';
+export type ScheduleSlotEvent =
+  'propose' | 'choose' | 'confirm' | 'move' | 'cancel' | 'project_end' | 'done';
 
 /** What the slot commands preload for the guards. */
 export interface ScheduleSlotRecord {
@@ -38,6 +39,14 @@ const started: G = {
     record.startsAt !== null && record.startsAt.getTime() <= now.getTime()
       ? undefined
       : { code: 'conflict', reason: 'slot_not_started' },
+};
+
+const stillToCome: G = {
+  description: 'the visit is still to come',
+  check: (record, { now }) =>
+    record.startsAt !== null && record.startsAt.getTime() > now.getTime()
+      ? undefined
+      : { code: 'conflict', reason: 'slot_in_past' },
 };
 
 /**
@@ -155,6 +164,23 @@ export const scheduleSlotMachine = defineMachine<
       guard: reasonGiven(),
       note: 'People only.',
       proposed: true,
+    },
+    {
+      from: ['proposed', 'confirmed'],
+      event: 'project_end',
+      to: 'cancelled',
+      permission: 'projects.write',
+      scope: 'entity',
+      system: true,
+      guard: allOf(stillToCome, reasonGiven()),
+      effects: [
+        {
+          key: 'tell_people',
+          description:
+            'tell the engineer or crew of a confirmed visit; a proposed one tells nobody',
+        },
+      ],
+      note: 'The visit’s project was completed or cancelled: whoever ends the project ends its visits still to come in the same change, a person or, when the project’s order was cancelled, the platform. A visit whose time has come stays as it is. Putting a project on hold keeps its visits.',
     },
     {
       from: ['confirmed'],

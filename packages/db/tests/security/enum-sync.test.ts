@@ -23,6 +23,7 @@ import {
   VOICE_COMMAND_ACTION_TYPES,
   VOICE_COMMAND_STATES,
   SLA_DISMISS_REASONS,
+  AGENT_ACTION_OVERTAKEN,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -124,6 +125,7 @@ import {
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
+  TaskRoutedReasonSchema,
   TaskStateSchema,
   ThemeSchema,
   ContrastSchema,
@@ -240,6 +242,7 @@ afterAll(closeDb);
 const PAIRS: Record<string, readonly string[]> = {
   agent_actions_autonomy_check: AGENT_AUTONOMY,
   agent_actions_state_check: AGENT_ACTION_STATES,
+  agent_actions_overtaken_by_check: AGENT_ACTION_OVERTAKEN,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
   // AU1
@@ -357,6 +360,8 @@ const PAIRS: Record<string, readonly string[]> = {
   // Only a pump sizing names a catalogue pump.
   sizings_item_kind_check: SizingKindSchema.extract(['pump']).options,
   tasks_kind_check: TaskKindSchema.options,
+  // Why a sizing review came to a manager rather than a team lead.
+  tasks_routed_reason_check: TaskRoutedReasonSchema.options,
   targets_scope_check: TargetScopeSchema.options,
   targets_metric_check: TargetMetricSchema.options,
   targets_period_check: TargetPeriodSchema.options,

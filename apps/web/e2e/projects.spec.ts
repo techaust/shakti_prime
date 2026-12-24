@@ -105,6 +105,7 @@ test.describe('as the Project Manager, a drafted project', () => {
     await hold.getByLabel('Reason').fill('Waiting for the borewell to be cleaned');
     // Once a reason is typed, nothing says one is missing.
     await expect(hold.getByText('Write the reason.')).toBeHidden();
+    await expect(hold).toContainText('The project keeps its visits while it is on hold.');
     await snap(page, 'project-hold-dialog', { element: hold });
     await expectNoAxeViolations(page);
     await hold.getByRole('button', { name: 'Put on hold' }).click();
@@ -116,6 +117,14 @@ test.describe('as the Project Manager, a drafted project', () => {
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByText('Project resumed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(1);
+
+    // Cancel asks first and says what becomes of its visits; it is kept here.
+    await page.getByRole('button', { name: 'Cancel project' }).click();
+    const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
+    await expect(cancel.getByText('The project has no visits still to come.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await cancel.getByRole('button', { name: 'Keep the project' }).click();
+    await expect(cancel).toBeHidden();
   });
 });
 

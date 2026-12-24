@@ -10,7 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { SNAPSHOT_COMPANY, STOCK_JOURNEY } from './support/users';
+import { SNAPSHOT_COMPANY, STOCK_COUNT_JOURNEY, STOCK_JOURNEY } from './support/users';
 
 // H1's stock screens (docs/03-roadmap-appendix/phase3.md §6.2). The seed gives each project an
 // item of company 1 with stock in the journeys' godown (`e2e/setup/stock.ts`), which the Inventory
@@ -97,6 +97,60 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
       .filter({ hasText: 'Moved between bins' })
       .first();
     await expect(undone).toContainText('Undone by a reversal');
+  });
+
+  test('sets a reorder rule, and is asked before it is removed', async ({ page }) => {
+    const item = STOCK_JOURNEY.items[projectName()];
+    const hub = STOCK_JOURNEY.hub.name;
+    await page.goto('/inventory/stock');
+    await (await hydrated(page.getByLabel('Item', { exact: true }))).fill(item.sku);
+    await page.getByRole('button', { name: 'Show stock' }).click();
+    const list = dataGrid(page, 'Stock by hub, bin and item');
+    await rowOf(list, item.sku).first().getByRole('link', { name: item.name }).click();
+    const rules = page.getByRole('region', { name: 'Reorder rules' });
+    const setRule = async (name: string) => {
+      await (await hydrated(rules.getByLabel('Hub'))).selectOption({ label: name });
+      await rules.getByLabel(/^Reorder level/).fill('10');
+      await rules.getByLabel(/^Quantity to order/).fill('100');
+      await rules.getByRole('button', { name: 'Save rule' }).click();
+      const button = rules.getByRole('button', { name: `Remove the rule for ${name}` });
+      await expect(button).toBeVisible();
+      return button;
+    };
+    const remove = await setRule(hub);
+
+    await remove.click();
+    const dialog = page.getByRole('dialog', { name: 'Remove this reorder rule' });
+    await expect(dialog.getByText(hub)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Not now' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(remove).toBeFocused();
+
+    // A removal whose answer never comes says so in its own dialog, and not in another rule's.
+    const otherHub = STOCK_COUNT_JOURNEY.projects[projectName()].hub.name;
+    const removeOther = await setRule(otherHub);
+    await page.route('**/inventory/stock/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
+    await removeOther.click();
+    await dialog.getByRole('button', { name: 'Remove rule' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Not now' }).click();
+    await page.unroute('**/inventory/stock/**');
+    await remove.click();
+    await expect(dialog.getByText(hub)).toBeVisible();
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+
+    // The keyboard goes to the rule that is left, then to the heading when none is.
+    await dialog.getByRole('button', { name: 'Remove rule' }).dblclick();
+    await expect(page.getByText('Reorder rule removed.')).toBeVisible();
+    await expect(remove).toHaveCount(0);
+    await expect(removeOther).toBeFocused();
+    await removeOther.click();
+    await dialog.getByRole('button', { name: 'Remove rule' }).click();
+    await expect(removeOther).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Reorder rules' })).toBeFocused();
   });
 
   test('cannot open the stock valuation, and the menu does not offer it', async ({ page }) => {

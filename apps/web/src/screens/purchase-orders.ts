@@ -3,7 +3,7 @@
 // amounts arrive computed by the tax engine (`getPurchaseOrder`), and are only placed and formatted.
 
 import type { StatusTone } from '@shakti/ui';
-import type { PurchaseOrderState } from '@shakti/contracts';
+import type { PurchaseOrderApprovalHold, PurchaseOrderState } from '@shakti/contracts';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
 
 /** The badge tone of each state. */
@@ -53,21 +53,49 @@ export interface OrderActions {
   pdf: boolean;
 }
 
-/** The actions the order sheet offers: each also checked again by its command. */
+/**
+ * The actions the order sheet offers: each also checked again by its command. Approve is offered
+ * only when `holds` (the approval's own refusals) was answered and names nothing; it is undefined
+ * for a reader of the order without its rates, who could be told no total.
+ */
 export function orderActions(
   state: PurchaseOrderState,
   powers: OrderPowers,
   approvedAt: string | null = null,
+  holds?: readonly PurchaseOrderApprovalHold[],
 ): OrderActions {
   return {
     pdf: purchaseOrderPrints(state, approvedAt) && powers.readsRates,
     edit: state === 'draft' && powers.canWrite,
-    approve: state === 'draft' && powers.canApprove,
+    approve: state === 'draft' && powers.canApprove && holds?.length === 0,
     send: state === 'approved' && powers.canWrite,
     receive: (state === 'sent' || state === 'partially_received') && powers.canReceive,
     cancel: (state === 'draft' || state === 'approved' || state === 'sent') && powers.canWrite,
     close: (state === 'partially_received' || state === 'received') && powers.canWrite,
   };
+}
+
+/** A sentence on what a draft's approval needs, by its key under `procurement.orderActions`. */
+export type ApprovalNote = 'needsRates' | 'needsOther' | 'needsExecutive' | 'needsApprover';
+
+/**
+ * What the sheet of a draft says about its approval to a person not offered Approve: what is
+ * missing, and who can approve it. The approval's limit is the reader's own, so only an approver
+ * is told of it; a writer who approves nothing is told that someone else does.
+ */
+export function approvalNotes(
+  state: PurchaseOrderState,
+  powers: Pick<OrderPowers, 'canWrite' | 'canApprove'>,
+  holds: readonly PurchaseOrderApprovalHold[] | undefined,
+): ApprovalNote[] {
+  if (state !== 'draft') return [];
+  if (!powers.canApprove || holds === undefined) return powers.canWrite ? ['needsApprover'] : [];
+  const notes: ApprovalNote[] = [];
+  if (holds.includes('po_lines_incomplete')) notes.push('needsRates');
+  // Above the limit only an Executive approves, whoever drafted it.
+  if (holds.includes('po_approval_limit')) notes.push('needsExecutive');
+  else if (holds.includes('po_self_approval')) notes.push('needsOther');
+  return notes;
 }
 
 const THOUSANDTHS = /^(\d{1,9})(?:\.(\d{1,3}))?$/;
@@ -91,9 +119,26 @@ export function unitsToScan(typedQty: string, unitFactor: string): number | unde
   return product % 1_000_000n === 0n ? Number(product / 1_000_000n) : undefined;
 }
 
+function qtyText(value: bigint): string {
+  return plainQty(`${(value / 1000n).toString()}.${(value % 1000n).toString().padStart(3, '0')}`);
+}
+
 /** What is still to come on a line, in purchase units, as a quantity string. */
 export function outstanding(qty: string, received: string): string {
   const left = (milli(qty) ?? 0n) - (milli(received) ?? 0n);
-  const value = left > 0n ? left : 0n;
-  return plainQty(`${(value / 1000n).toString()}.${(value % 1000n).toString().padStart(3, '0')}`);
+  return qtyText(left > 0n ? left : 0n);
+}
+
+/** A typed count against what was expected: the same, or short or over by how much. */
+export type QtyGap = { kind: 'same' } | { kind: 'short' | 'over'; by: string };
+
+/** Compares a typed quantity with the one expected; undefined when it is not a quantity. */
+export function compareQty(typed: string, expected: string): QtyGap | undefined {
+  const came = milli(typed);
+  const due = milli(expected);
+  if (came === undefined || due === undefined) return undefined;
+  if (came === due) return { kind: 'same' };
+  return came < due
+    ? { kind: 'short', by: qtyText(due - came) }
+    : { kind: 'over', by: qtyText(came - due) };
 }

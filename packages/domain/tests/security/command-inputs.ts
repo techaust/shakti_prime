@@ -28,7 +28,7 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
-  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
   'tally.release.publish': {
@@ -51,7 +51,11 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
  * for people only.
  */
 const U2_APPROVE_INPUTS: Record<string, unknown> = {
-  'procurement.po.approve': { purchaseOrderId: newId() },
+  'procurement.po.approve': {
+    purchaseOrderId: newId(),
+    seenTotal: '1180.00',
+    seenUpdatedAt: '2026-12-23T06:00:00.000Z',
+  },
   'procurement.po.pdf.request': { purchaseOrderId: newId() },
 };
 
@@ -152,6 +156,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     userId: newId(),
     entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
   },
+  'admin.team.create': { entityId: 1, name: 'Refused team' },
+  'admin.team.rename': { teamId: newId(), name: 'Refused team' },
+  'admin.team.archive': { teamId: newId() },
   'admin.user.suspend': { userId: newId() },
   'admin.user.two_factor.reset': { userId: newId() },
   'crm.commission_rule.set': {
@@ -461,7 +468,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.count.record': { countId: newId(), binId: newId(), itemId: newId(), qty: '1' },
   'inventory.count.recount': { countId: newId(), binId: newId(), itemId: newId() },
   'inventory.count.submit': { countId: newId() },
-  'inventory.count.post': { countId: newId(), note: 'Refused count' },
+  'inventory.count.post': { countId: newId(), seenChanges: 0, note: 'Refused count' },
   'inventory.count.cancel': { countId: newId(), cancelReason: 'Refused count' },
   // R3 warranty claims
   'inventory.warranty.raise': {
@@ -504,6 +511,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
+  'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
+  'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
+  'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
+  'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -716,6 +728,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     sensitivity: 'staff_ai_ok',
   },
   'knowledge.file.reindex': { entityId: 1, knowledgeFileId: newId() },
+  'knowledge.file.view': { knowledgeFileId: newId() },
   'knowledge.file.archive': { entityId: 1, knowledgeFileId: newId() },
   // A recording's transcript is corrected by a person (K3).
   'knowledge.transcript.correct': {
@@ -810,6 +823,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',

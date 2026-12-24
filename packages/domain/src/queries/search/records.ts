@@ -32,6 +32,10 @@ import {
 import { projectSearchQuery } from '../projects/search-projects';
 import { orderSearchQuery } from '../sales/list-orders';
 import { quoteSearchQuery } from '../sales/list-quotes';
+import {
+  orderSearchWithoutPricesQuery,
+  seesOrdersWithoutPrices,
+} from '../sales/orders-without-prices';
 import { shownQuoteState } from '../sales/quote-dto';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -66,8 +70,14 @@ function queriesOf(ctx: Ctx, input: { q: string; limit: number }): [Kind, SQL][]
   if (customers) out.push(['customers', customerSearchQuery(ctx, input)]);
   if (leads) out.push(['quotes', sql`${quoteSearchQuery(ctx, input)}`]);
   // An order's page asks for the reading of customers, as the menu does; row security then reads
-  // the order with its lead or, for a dealer's, the dealer.
-  if (customers) out.push(['orders', sql`${orderSearchQuery(ctx, input)}`]);
+  // the order with its lead or, for a dealer's, the dealer. Whoever sends the goods and reads no
+  // lead finds every order of the company, without its prices.
+  if (customers) {
+    const orders = seesOrdersWithoutPrices(ctx.principal)
+      ? orderSearchWithoutPricesQuery(input)
+      : sql`${orderSearchQuery(ctx, input)}`;
+    out.push(['orders', orders]);
+  }
   if (hasGrant(grants, 'projects.read', 'own')) {
     out.push(['projects', projectSearchQuery(ctx, input)]);
   }
@@ -228,7 +238,7 @@ export function mergeSearches(
  * that starts with it, then the one highest in its own list. A record of two companies (a shared
  * customer, a vendor) is one hit, where it ranks best.
  */
-function mergeHits<T extends { id: string }>(
+export function mergeHits<T extends { id: string }>(
   { q, limit }: { q: string; limit: number },
   lists: readonly T[][],
   name: (hit: T) => string,

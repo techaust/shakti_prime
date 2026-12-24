@@ -23,7 +23,9 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { approvalHolds } from '../../procurement/approval-holds';
 import { purchaseOrderPdfFileId } from '../../procurement/po-pdf';
 import { purchaseOrderTotals } from '../../procurement/po-totals';
 import { getStoredFile, type StoredFile } from '../files/file-queries';
@@ -217,6 +219,8 @@ interface SheetRow extends Record<string, unknown> {
   placeOfSupplyStateCode: string;
   notes: string | null;
   createdAt: Date;
+  /** Not read for the printed copy. */
+  updatedAt?: Date;
 }
 
 interface LineRow extends Record<string, unknown> {
@@ -265,7 +269,7 @@ async function readOrder(
            p.cancel_reason as "cancelReason", p.close_reason as "closeReason",
            p.vendor_state_code as "vendorStateCode",
            p.place_of_supply_state_code as "placeOfSupplyStateCode", p.notes,
-           p.created_at as "createdAt"
+           p.created_at as "createdAt", p.updated_at as "updatedAt"
       from purchase_orders p
       join vendors v on v.id = p.vendor_id
       join warehouses w on w.id = p.deliver_to_warehouse_id
@@ -296,6 +300,7 @@ function orderDtoOf(row: SheetRow, lines: LineRow[], now: Date): PurchaseOrderDt
     approvedAt: iso(row.approvedAt),
     sentAt: iso(row.sentAt),
     createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt ?? null),
     overdue: purchaseOrderOverdue(row.state, row.expectedAt, now),
     lines: lines.map(withoutTaxRate),
   });
@@ -308,11 +313,16 @@ interface RateRow {
   quoteId: string | null;
 }
 
-/** The order with each line's rate and amount and the tax engine's split and totals. */
+/**
+ * The order with each line's rate and amount, the tax engine's split and totals, and what keeps
+ * `reader` from approving it.
+ */
 function withRates(
   order: PurchaseOrderDto,
   lines: LineRow[],
   rates: RateRow[],
+  reader: Principal,
+  now: Date,
 ): PurchaseOrderWithRatesDto {
   const byLine = new Map(rates.map((r) => [r.poLineId, r]));
   const totals = purchaseOrderTotals(
@@ -338,13 +348,25 @@ function withRates(
       };
     }),
     totals,
+    approvalHolds: approvalHolds(
+      {
+        state: order.state,
+        lineCount: lines.length,
+        linesComplete: totals !== null,
+        grandTotalPaise: totals === null ? null : toPaise(totals.grandTotal),
+        draftedBy: order.draftedBy,
+      },
+      reader,
+      now,
+    ),
   });
 }
 
 /**
  * The order sheet: the order and its lines for every reader; for a holder of
- * `procurement.rate.read`, each line's rate and amount and the order's tax split and totals by the
- * tax engine. A reader without the grant gets the shape without values, built without reading them.
+ * `procurement.rate.read`, each line's rate and amount, the order's tax split and totals by the
+ * tax engine, and what keeps them from approving a draft. A reader without the grant gets the shape
+ * without values, built without reading them.
  */
 export async function getPurchaseOrder(
   ctx: QueryContext,
@@ -360,7 +382,7 @@ export async function getPurchaseOrder(
            r.quote_id as "quoteId"
       from po_line_rates r join po_lines l on l.id = r.po_line_id
      where l.po_id = ${order.id}`)) as unknown as RateRow[];
-  return withRates(order, lines, rates);
+  return withRates(order, lines, rates, ctx.principal, now);
 }
 
 /** Receive goods: the order without values and the bins of its hub goods may come into. */
@@ -624,7 +646,13 @@ export async function purchaseOrderForPrint(
   }
   // J8: the print loader does not read the DCR flag, which the PDF never prints.
   const lines = print.lines.map((l) => ({ ...l, isDcr: Boolean(l.isDcr as unknown) }));
-  const order = withRates(orderDtoOf(print.order, lines, now), lines, print.rates);
+  const order = withRates(
+    orderDtoOf(print.order, lines, now),
+    lines,
+    print.rates,
+    ctx.principal,
+    now,
+  );
   return { ...printDataOf(order, company, vendor, print.hub), order };
 }
 
