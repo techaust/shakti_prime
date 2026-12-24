@@ -1295,7 +1295,8 @@ describe('what the page of an order showed (AGENTS.md §5)', () => {
     const told = await toldOf(press(order.state));
     expect(told).toMatchObject({
       changed: ['state'],
-      by: { kind: 'person', name: 'test tele_caller_lc' },
+      by: null,
+      at: null,
       now: { state: 'confirmed' },
     });
     expect(quoteId).not.toBeNull();

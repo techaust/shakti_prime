@@ -171,7 +171,9 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
  */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   "an assistant's draft, which runs as the person who approves it in the Automation Inbox": `
-    crm.opportunity.assign documents.request.create projects.slot.propose`,
+    crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
+  'another command, which runs it within its own change': `
+    projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
