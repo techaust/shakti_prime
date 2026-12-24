@@ -27,10 +27,9 @@ interface FactsRow {
 
 /**
  * What `checkDial` needs for a call to one phone of a lead's customer (`app.dial_facts()`), for a
- * person holding `calls.dial` who reads the lead; without a phone, the main number of the
- * person to ask for on the lead (`numberToCall()`). A
- * lead the caller cannot read, of another company, or a phone that is not a contact's of its
- * customer is not found. Answers the phone the facts are about with them.
+ * person holding `calls.dial` who reads the lead; without a phone, the main number of the person to
+ * ask for on the lead (`numberToCall()`). A lead the caller cannot read, of another company, or a
+ * phone that is not a contact's of its customer is not found. Answers the phone the facts are about with them.
  */
 export async function dialFacts(
   ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,

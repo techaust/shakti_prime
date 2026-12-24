@@ -21,9 +21,9 @@ export type QuoteWhatsAppReadiness =
 /**
  * Whether a quote can go by WhatsApp, read as the caller: the customer's chat in the company on a
  * number of the person the quote's lead names, else the one with the latest message from the
- * customer (a chat the caller reads under the customer's read rule, with a number), its opt-out, a WhatsApp consent of a
- * holder of its number among the customer's contacts, and the company's approved `quote_sent`
- * template. That person's opt-out or missing consent refuses the quote: it goes to nobody else
+ * customer (a chat the caller reads under the customer's read rule, with a number), its opt-out, a
+ * WhatsApp consent of a holder of its number among the customer's contacts, and the company's
+ * approved `quote_sent` template. That person's opt-out or missing consent refuses the quote: it goes to nobody else
  * instead. The platform checks each again on the same chat, which the send names, when it queues
  * the message (`app.whatsapp_queue_milestone()`).
  */
@@ -86,8 +86,8 @@ export async function quoteWhatsAppReadiness(
 
 /**
  * Whether the caller's quote could go by WhatsApp now, for the quote page's send dialog: the
- * quote as the caller reads it, then `quoteWhatsAppReadiness()`. Null when the
- * caller cannot read the quote. The send itself checks it all again.
+ * quote as the caller reads it, then `quoteWhatsAppReadiness()`. Null when the caller
+ * cannot read the quote. The send itself checks it all again.
  */
 export async function readQuoteWhatsAppReadiness(
   ctx: Pick<CommandContext, 'tx'>,

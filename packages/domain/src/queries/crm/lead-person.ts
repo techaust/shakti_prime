@@ -11,8 +11,8 @@ import { sql } from 'drizzle-orm';
  *
  * The joins that put that person (`person`) and their main number (`person_phone`) beside a lead
  * read as `o`. One Owner a customer and one main number a person (unique indexes), so a lead is
- * never repeated; one whose person or number is not recorded still comes back. Written as
- * a `case` on purpose: Postgres may look a contact up by its key under row security only by an
+ * never repeated; one whose person or number is not recorded still comes back. Written as a `case`
+ * on purpose: Postgres may look a contact up by its key under row security only by an
  * expression it knows to leak nothing, and `coalesce()` or a subselect is not one, so either
  * would read every contact the caller sees.
  */

@@ -300,7 +300,7 @@ export async function listCallQueue(
   });
 }
 
-/** The customers of a page of leads: name, the site's village, the last digits of the number to call. */
+/** The customers of a page of leads: name, the site's village, the last digits of its number. */
 async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   const out = new Map<
     string,
@@ -345,10 +345,10 @@ async function leadFor(ctx: Ctx, entityId: number, opportunityId: string) {
 
 /**
  * One lead as the workspace shows it (`/calling`): the customer, whom to ask for (`lead-person.ts`)
- * and that person's call language (the script variant, ADR 0014), the stage and what its exit rules ask, the outcomes the caller may
- * press (`effectiveDispositions`), the unanswered attempts so far, the next call set and the
- * lead's recent timeline. The phone shows only its last four digits; `dialNumber` shows it in
- * full inside calling hours.
+ * and that person's call language (the script variant, ADR 0014), the stage and what its exit rules
+ * ask, the outcomes the caller may press (`effectiveDispositions`), the unanswered attempts so far,
+ * the next call set and the lead's recent timeline. The phone shows only its last four digits;
+ * `dialNumber` shows it in full inside calling hours.
  */
 export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLead> {
   const input = parseQueryInput(LoadCallLeadInput, rawInput, 'calls.lead.load');
@@ -477,8 +477,8 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
 
 /**
  * The full number to dial for a lead (the workspace's `D`): the main number of the person to ask
- * for (`numberToCall()`), shown only inside calling hours (`outside_calling_hours`, TRAI 9 AM to 9 PM), never for a
- * number the dial rules refuse on what is recorded (`app.dial_facts()`, design phase2 §5.2): a
+ * for (`numberToCall()`), shown only inside calling hours (`outside_calling_hours`, TRAI 9 AM to
+ * 9 PM), never for a number the dial rules refuse on what is recorded (`app.dial_facts()`, design phase2 §5.2): a
  * customer who withdrew consent to calls, or anyone holding the number who did
  * (`call_consent_withdrawn`), and a sales call to a number the platform recorded on the DND list
  * (`recipient_on_dnd`). Only a recorded answer refuses, so calling by hand on production, which has
