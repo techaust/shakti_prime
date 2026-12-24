@@ -12,7 +12,6 @@ import {
   tierId,
   whatsappChannel,
   whatsappCustomer,
-  whatsappMediaMessage,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -27,7 +26,7 @@ import {
   reserveFile,
 } from '../../src/commands/files/stored-bytes';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
-import { attachWhatsAppMedia } from '../../src/commands/messaging/platform';
+import { attachWhatsAppMedia, recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import {
   erasePrivacyRequest,
   logPrivacyRequest,
@@ -48,6 +47,8 @@ import {
  * Postgres and a store of each test's own: what each step leaves when the process dies there and
  * what finds it, an erasure that comes between two steps, and what a refused deletion records.
  */
+
+type Migrator = Parameters<Parameters<typeof asMigrator>[0]>[0];
 
 const E = 1;
 const tag = testTag(8).toUpperCase();
@@ -127,9 +128,18 @@ const paperOf = (store: FileStore, fileId: string, bytes: Uint8Array = PDF) => (
   sha256: sha256Hex(bytes),
 });
 
+/** As the owner of the tables, holding the worker's grant, which the files' guard asks for. */
+const asOwner = (work: (tx: Parameters<Parameters<Migrator['begin']>[1]>[0]) => Promise<unknown>) =>
+  asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+      await work(tx);
+    }),
+  );
+
 const ageBy = (id: string, hours: number) =>
-  asMigrator(
-    (m) => m`update files
+  asOwner(
+    (tx) => tx`update files
                 set created_at = created_at - make_interval(hours => ${hours}),
                     scan_result = case when scan_result ? 'reservedAt'
                       then jsonb_set(scan_result, '{reservedAt}',
@@ -620,11 +630,18 @@ describe('an erasure that comes between two steps wins', () => {
   it('over a file the person sent on WhatsApp', async () => {
     const store = memoryFileStore(bucketOf());
     const chat = await whatsappCustomer(E);
-    const sent = await whatsappMediaMessage(await whatsappChannel(E), chat, { at: new Date() });
-    // The message as it stands before its file came.
-    await asMigrator(
-      (m) => m`update whatsapp_messages set file_id = null where id = ${sent.messageId}`,
-    );
+    const channel = await whatsappChannel(E);
+    // A photo recorded as sent, its file still to be fetched.
+    const sent = await run<{ messageId: string }>(worker, recordInboundWhatsApp, {
+      phoneNumberId: channel.phoneNumberId,
+      waId: chat.waId,
+      providerMessageId: `wamid.${newId()}`,
+      kind: 'media',
+      body: null,
+      buttonPayload: null,
+      handledBy: 'people',
+      sentAt: new Date().toISOString(),
+    });
     const fileId = newId();
     const key = uploadKey(E, 'whatsapp_media', fileId, 'image/jpeg');
     const file = {
@@ -704,8 +721,8 @@ describe('a file the store will not delete', () => {
     // The mark says nothing new of the file: the hours its sweeps count go on.
     expect((await updated()).map((f) => f.at)).toEqual(before.map((f) => f.at));
     expect(await refused(store.bucket)).toEqual([]);
-    await asMigrator(
-      (m) => m`update files set delete_refused_since = now() - interval '49 hours'
+    await asOwner(
+      (tx) => tx`update files set delete_refused_since = now() - interval '49 hours'
                 where id = any(${fileIds}::uuid[])`,
     );
     const [company] = await asMigrator(
