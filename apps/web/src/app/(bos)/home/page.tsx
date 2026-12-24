@@ -34,8 +34,7 @@ import {
 } from '../../../components/home/report-sections';
 import { BriefingCard } from '../../../components/home/briefing-card';
 import { MarginsBlock } from '../../../components/home/margins';
-import { ClosedLastNight } from '../../../components/leaving/closed-last-night';
-import { LeftSignIns } from '../../../components/leaving/left-sign-ins';
+import { ClosedLastNight, LeftSignIns } from '../../../components/leaving/leaving-lists';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
