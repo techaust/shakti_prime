@@ -5,8 +5,8 @@ import type { ActionResult } from '../../actions/result';
 import { useQuery } from './use-command';
 
 /** A page of a list and where the next one starts. */
-interface Page<T> {
-  items: T[];
+interface Page {
+  items: unknown[];
   nextCursor: string | null;
 }
 
@@ -15,11 +15,11 @@ interface Page<T> {
  * first page (a filter, another view, or the same page read again) starts it over, and an answer
  * for the one before is dropped.
  */
-export function usePages<T, P extends Page<T>>(
+export function usePages<P extends Page>(
   initial: P,
   read: (cursor: string) => Promise<ActionResult<P>>,
 ) {
-  const [shown, setShown] = useState({
+  const [shown, setShown] = useState<{ first: P; items: P['items']; next: string | null }>({
     first: initial,
     items: initial.items,
     next: initial.nextCursor,

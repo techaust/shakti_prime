@@ -94,7 +94,6 @@ const {
   leadFormOptions,
   listBoardLeads,
   listLeadAssignees,
-  listLeads,
   loadAccount360,
   loseOpportunity,
   nurtureOpportunity,
@@ -102,6 +101,7 @@ const {
   reopenOpportunity,
   winOpportunity,
 } = await import('../src/actions/crm');
+const { listLeadRows } = await import('../src/actions/leads-list');
 const { listEntities, updateEntity } = await import('../src/actions/org');
 const {
   listAccountThreads,
@@ -626,10 +626,10 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('tele_caller_cc', [3]);
     const a = ok(await createLead(lead(3)));
     const b = ok(await createLead(lead(3)));
-    const first = ok(await listLeads({ limit: 1 }));
+    const first = ok(await listLeadRows({ view: 'open', limit: 1 }));
     expect(first.items.map((l) => l.id)).toEqual([b.id]);
     expect(first.nextCursor).not.toBeNull();
-    const second = ok(await listLeads({ limit: 1, cursor: first.nextCursor ?? '' }));
+    const second = ok(await listLeadRows({ view: 'open', limit: 1, cursor: first.nextCursor ?? '' }));
     expect(second.items.map((l) => l.id)).toEqual([a.id]);
     const options = ok(await leadFormOptions());
     expect(options.pipelines.map((p) => p.key)).toContain('farmer_pumps');
@@ -653,7 +653,7 @@ describe('command and query actions answer a result, never a thrown error (revie
         { entityId: 2, teamId: team2 },
       ],
     });
-    const { items } = ok(await listLeads({ limit: 50 }));
+    const { items } = ok(await listLeadRows({ view: 'open', limit: 50 }));
     expect(items.map((l) => l.id)).toEqual([...made].reverse());
     // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
     await expectCustomersOpen(items);

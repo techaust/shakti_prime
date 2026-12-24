@@ -171,7 +171,7 @@ export const CLIENT_SCOPES = {
     'leadsList',
     'signal',
   ],
-  '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
+  '/leads/board': ['qualification', 'unsaved'],
   // A lead's own page: its calls, its size and quote, and its chats.
   '/leads/[entityId]/[opportunityId]': [
     'agents',
@@ -179,13 +179,11 @@ export const CLIENT_SCOPES = {
     'converting',
     'customers.timeline',
     'holds',
-    'leadBoard',
     'leadPage',
     'messaging',
     'paperGaps',
     'qualification',
     'quotes',
-    'signal',
     'sizing',
     'unsaved',
   ],

@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   appendStagePage,
   applyChange,
-  boardChoice,
   boardColumns,
   boardHref,
   boardShowFrom,
   cardActions,
-  daysSince,
+  kindAsked,
+  kindShown,
   moveDecision,
+  stageChoices,
   stageCursor,
   stageTone,
   statesFor,
@@ -217,6 +218,12 @@ describe('applyChange', () => {
     expect(applyChange(board, moved, ['open']).items[0]?.ownerName).toBe('Priya');
   });
 
+  it('says nothing of what it waited for, which may be done', () => {
+    const waiting = { ...a, waitsFor: { kind: 'callback_due' as const, at: null, late: false } };
+    const after = applyChange({ ...board, items: [b, waiting] }, moved, ['open']);
+    expect(after.items[0]?.waitsFor).toBeNull();
+  });
+
   it('drops a lead whose new status the filter does not show', () => {
     const lost = applyChange(board, { ...moved, stageId: id(6), state: 'lost' }, ['open']);
     expect(lost.items.map((l) => l.id)).toEqual([b.id]);
@@ -296,53 +303,38 @@ describe('stage colours and age', () => {
     expect(stageTone({ key: 'site_visit', kind: 'open' })).toBe('new');
     expect(stageTone({ key: 'order_placed', kind: 'won' })).toBe('won');
   });
-
-  it('counts whole days, never below zero', () => {
-    const now = new Date('2026-09-28T10:00:00Z');
-    expect(daysSince('2026-09-28T09:00:00Z', now)).toBe(0);
-    expect(daysSince('2026-09-26T10:00:00Z', now)).toBe(2);
-    expect(daysSince('2026-09-29T10:00:00Z', now)).toBe(0);
-  });
 });
 
-describe('boardChoice', () => {
-  const pipeline = (key: string, entityId: number | null) => ({
-    id: id(key.length),
-    key,
-    name: key,
-    segment: 'farmer_pumps' as const,
-    entityId,
-    stages: STAGES,
-  });
-  const pipelines = [pipeline('shared', null), pipeline('mine', 2), pipeline('theirs', 3)];
+describe('the kinds of work, as the board’s views', () => {
+  const kinds = [
+    { key: 'commercial_epc', count: 0 },
+    { key: 'farmer_pumps', count: 3 },
+    { key: 'residential_rooftop', count: 1 },
+  ];
 
-  it('takes the company and pipeline from the address when the caller may use them', () => {
-    const choice = boardChoice({
-      pipelines,
-      entityIds: [1, 2],
-      company: '2',
-      pipeline: 'mine',
-      show: 'lost',
-    });
-    expect(choice).toMatchObject({ entityId: 2, show: 'lost' });
-    expect(choice.pipeline?.key).toBe('mine');
-    expect(choice.pipelines.map((p) => p.key)).toEqual(['shared', 'mine']);
+  it('open on the first that holds a lead, or on the one the address names', () => {
+    expect(kindShown(kinds, undefined)?.key).toBe('farmer_pumps');
+    expect(kindShown(kinds, 'commercial_epc')?.key).toBe('commercial_epc');
+    expect(kindShown(kinds, 'gone')?.key).toBe('farmer_pumps');
+    expect(kindShown([{ key: 'one', count: 0 }], undefined)?.key).toBe('one');
+    expect(kindShown([], undefined)).toBeUndefined();
   });
 
-  it('falls back to the first company and pipeline for anything else', () => {
-    const choice = boardChoice({ pipelines, entityIds: [1, 2], company: '3', pipeline: 'theirs' });
-    expect(choice.entityId).toBe(1);
-    expect(choice.pipeline?.key).toBe('shared');
-    expect(choice.show).toBe('open');
-    expect(boardChoice({ pipelines: [], entityIds: [1] }).pipeline).toBeUndefined();
-  });
-
-  it('writes the address back, leaving the default filter out', () => {
-    expect(boardHref({ entityId: 2, pipelineKey: 'mine', show: 'open' })).toBe(
-      '/leads/board?company=2&pipeline=mine',
+  it('read an older link too, and keep the search and the filters', () => {
+    expect(kindAsked({ kind: 'farmer_pumps' })).toBe('farmer_pumps');
+    expect(kindAsked({ company: '2', pipeline: 'solar' })).toBe('solar');
+    expect(boardHref({ pipeline: 'solar', q: 'Bagru', show: ['lost', 'won'] }, 'mine')).toBe(
+      '/leads/board?kind=mine&q=Bagru&show=lost',
     );
-    expect(boardHref({ entityId: undefined, pipelineKey: undefined, show: 'all' })).toBe(
-      '/leads/board?show=all',
-    );
+  });
+
+  it('offer each open stage once in a filter, in the order the first kind has them', () => {
+    const more = { ...SITE_VISIT, id: id(9), key: 'survey', name: 'Survey' };
+    expect(stageChoices([{ stages: STAGES }, { stages: [NEW, more] }])).toEqual([
+      { value: 'new', label: NEW.name },
+      { value: 'contacted', label: 'Contacted' },
+      { value: SITE_VISIT.key, label: SITE_VISIT.name },
+      { value: 'survey', label: 'Survey' },
+    ]);
   });
 });

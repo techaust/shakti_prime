@@ -12,6 +12,7 @@ import type {
   PipelineStageDto,
 } from '@shakti/contracts';
 import type { BoardStageTone } from '@shakti/ui';
+import type { Route } from 'next';
 
 /** What the board's filter offers: open leads by default, or one of the other statuses, or all. */
 export const BOARD_SHOW = ['open', 'nurture', 'won', 'lost', 'all'] as const;
@@ -27,51 +28,36 @@ export function statesFor(show: BoardShow): OpportunityState[] {
   return show === 'all' ? ['open', 'nurture', 'won', 'lost'] : [show];
 }
 
-export interface BoardChoice {
-  /** The company the board shows; undefined only for a caller with no company at all. */
-  entityId: number | undefined;
-  /** The pipelines that company can use: its own and the shared ones. */
-  pipelines: PipelineDto[];
-  /** The pipeline shown, or undefined when the company has none. */
-  pipeline: PipelineDto | undefined;
-  show: BoardShow;
+const BOARD_PARAMS = ['kind', 'q', 'with', 'show'] as const;
+type BoardQuery = Readonly<Record<string, string | string[] | undefined>>;
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+/** The kind of work the address names (`kind`; `pipeline` in an older link), if it names one. */
+export function kindAsked(query: BoardQuery): string | undefined {
+  return first(query.kind) ?? first(query.pipeline);
 }
 
 /**
- * What the board shows for the address it was opened at: the company named there when the caller
- * works in it (the first of theirs otherwise), the pipeline named there when that company uses it
- * (the first one otherwise) and the status filter.
+ * The kind of work the board shows: the one asked for when there is one of it, else the first that
+ * holds a lead (B1), else the first.
  */
-export function boardChoice(input: {
-  pipelines: readonly PipelineDto[];
-  entityIds: readonly number[];
-  company?: string | undefined;
-  pipeline?: string | undefined;
-  show?: string | undefined;
-}): BoardChoice {
-  const asked = Number(input.company);
-  const entityId = input.entityIds.includes(asked) ? asked : input.entityIds[0];
-  const pipelines = input.pipelines.filter((p) => p.entityId === null || p.entityId === entityId);
-  return {
-    entityId,
-    pipelines,
-    pipeline: pipelines.find((p) => p.key === input.pipeline) ?? pipelines[0],
-    show: boardShowFrom(input.show),
-  };
+export function kindShown<K extends { key: string; count: number }>(
+  kinds: readonly K[],
+  asked: string | undefined,
+): K | undefined {
+  return (
+    kinds.find((kind) => kind.key === asked) ?? kinds.find((kind) => kind.count > 0) ?? kinds[0]
+  );
 }
 
-/** The board's address for a choice of company, pipeline and filter. */
-export function boardHref(choice: {
-  entityId: number | undefined;
-  pipelineKey: string | undefined;
-  show: BoardShow;
-}): '/leads/board' | `/leads/board?${string}` {
+/** The board of another kind of work, with its search and filters kept. */
+export function boardHref(query: BoardQuery, kind: string): Route {
   const params = new URLSearchParams();
-  if (choice.entityId !== undefined) params.set('company', String(choice.entityId));
-  if (choice.pipelineKey !== undefined) params.set('pipeline', choice.pipelineKey);
-  if (choice.show !== 'open') params.set('show', choice.show);
-  const query = params.toString();
-  return query === '' ? '/leads/board' : `/leads/board?${query}`;
+  for (const name of BOARD_PARAMS) {
+    const value = name === 'kind' ? kind : (first(query[name]) ?? '');
+    if (value !== '') params.set(name, value);
+  }
+  return `/leads/board?${params.toString()}` as Route;
 }
 
 const STAGE_TONES: readonly BoardStageTone[] = [
@@ -188,6 +174,8 @@ export function applyChange(
     state: changed.state,
     ownerId: changed.ownerId,
     ownerName: changed.ownerId === before.ownerId ? before.ownerName : (ownerName ?? null),
+    // What it waited for may be done: nothing is said until the board is read again.
+    waitsFor: null,
     stateChangedAt: changed.stateChangedAt,
     // A move to another stage starts its time in the stage at the change.
     stageSince: changed.stageId === before.stageId ? before.stageSince : changed.updatedAt,
@@ -227,13 +215,6 @@ export function appendStagePage(board: LeadBoardDto, page: BoardStagePageDto): L
     items: [...board.items, ...page.items.filter((l) => !shown.has(l.id))],
     more,
   };
-}
-
-const DAY_MS = 86_400_000;
-
-/** Whole days from `since` to `now`; never negative, so a clock a little ahead reads 0. */
-export function daysSince(since: string, now: Date): number {
-  return Math.max(Math.floor((now.getTime() - Date.parse(since)) / DAY_MS), 0);
 }
 
 export { formatCount } from './format';

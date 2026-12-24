@@ -2780,27 +2780,13 @@
   },
   "leads": {
     "title": "Leads",
-    "intro": "The leads you can see, with the most recent change first.",
     "add": "New lead",
-    "caption": "Leads",
-    "empty": "No leads yet. Add the first one to start calling.",
-    "emptyReadOnly": "No leads to show yet. New leads appear here as they come in.",
-    "columns": {
-      "customer": "Customer",
-      "contact": "Contact",
-      "phone": "Mobile number",
-      "stage": "Stage",
-      "status": "Status",
-      "company": "Company",
-      "updated": "Last change"
-    },
     "state": {
       "open": "Open",
       "nurture": "Follow up later",
       "won": "Won",
       "lost": "Lost"
     },
-    "notRecorded": "Not recorded yet",
     "accountType": {
       "household": "Household",
       "farm": "Farm",
@@ -2821,27 +2807,16 @@
     "viewList": "List",
     "viewBoard": "Board",
     "score": {
-      "column": "Score",
-      "label": "Score {score} out of 100, see why",
-      "base": "Every lead starts at 50. No rule has changed this score.",
-      "changed": "Last changed {when}",
       "reasons": {
         "source": "Where the lead came from",
         "segment": "Business line",
         "district": "District",
         "system_size": "System size",
         "age_days": "Days since the lead was added"
-      },
-      "reason": "{factor}: {signed} {points, plural, =1 {point} =-1 {point} other {points}}",
-      "changedBy": "Last changed {when} by {name}",
-      "changedOvernight": "Last changed {when}, when every score was brought up to date overnight"
+      }
     }
   },
   "leadBoard": {
-    "intro": "Your leads by stage. Drag a card to another stage, or use the card's menu.",
-    "filters": "Choose the leads to show",
-    "company": "Company",
-    "pipeline": "Line of business",
     "show": "Show",
     "showOption": {
       "open": "Open leads",
@@ -2851,26 +2826,14 @@
       "all": "All leads"
     },
     "stage": "Stage",
-    "stageOption": "{stage}: {count, plural, one {{shown} lead} other {{shown} leads}}",
     "count": "{count, plural, one {{shown} lead} other {{shown} leads}}",
     "partial": "{count, plural, one {Showing {shown} of {total} lead} other {Showing the newest {shown} of {total} leads}}",
     "loadMoreIn": "Load more leads in {stage}",
     "emptyColumn": "No leads at this stage.",
     "noPipelines": "No line of business is set up for this company yet. Ask an Executive to add one.",
     "villageUnknown": "Village not recorded",
-    "noOwner": "Not assigned yet",
     "choose": "Choose one",
     "owner": "With {name}",
-    "age": {
-      "open": "{count, plural, =0 {Opened today} one {Open for {shown} day} other {Open for {shown} days}}",
-      "nurture": "{count, plural, =0 {Parked today} one {Parked for {shown} day} other {Parked for {shown} days}}",
-      "closed": "{count, plural, =0 {Closed today} one {Closed {shown} day ago} other {Closed {shown} days ago}}"
-    },
-    "sla": {
-      "ok": "On time",
-      "warn": "Due soon",
-      "breach": "Late"
-    },
     "menuMove": "Move to…",
     "menuAssign": "Assign to someone",
     "menuNurture": "Follow up later",
@@ -2947,11 +2910,6 @@
       "other": "Another reason"
     },
     "stages": "Lead stages",
-    "size": {
-      "hp": "{hp} HP",
-      "kwp": "{kwp} kWp"
-    },
-    "inStage": "{count, plural, =0 {In this stage since today} one {In this stage for {shown} day} other {In this stage for {shown} days}}",
     "callBackDialog": {
       "title": "Call {name} back",
       "intro": "The lead comes up in your calls at this time. Choose a time between 9 AM and 9 PM.",
@@ -2959,6 +2917,14 @@
       "needTime": "Choose the day and the time.",
       "submit": "Set the call back",
       "done": "A call back to {name} is set for {when}."
+    },
+    "dragHint": "Drag a card to another stage, or open the lead and move it there.",
+    "kindsLabel": "Kinds of work",
+    "age": {
+      "open": "{count, plural, =0 {Opened today} one {Open for {shown} day} other {Open for {shown} days}}"
+    },
+    "sla": {
+      "warn": "Due soon"
     }
   },
   "leadNew": {

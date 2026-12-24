@@ -8,7 +8,6 @@ import { ItemsScreen } from '../catalogue/items-screen';
 import { KitsScreen } from '../catalogue/kits-screen';
 import { CustomersScreen } from '../customers/customers-screen';
 import { DuplicatesScreen } from '../duplicates/duplicates-screen';
-import { LeadsScreen } from '../leads/leads-screen';
 import { DealerCreditScreen } from '../orders/dealer-credit-screen';
 import { OrdersScreen } from '../orders/orders-screen';
 import { PriceMasterScreen } from '../pricing/price-master-screen';
@@ -79,12 +78,6 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
     'Customers',
     en.customers.empty,
     <CustomersScreen key="c" initial={{ ...nothing, truncated: false }} {...many} />,
-  ],
-  ['Leads', en.leads.empty, <LeadsScreen key="l" initial={nothing} stages={{}} canAdd {...many} />],
-  [
-    'Leads, read only',
-    en.leads.emptyReadOnly,
-    <LeadsScreen key="r" initial={nothing} stages={{}} canAdd={false} {...many} />,
   ],
   [
     'Duplicates',

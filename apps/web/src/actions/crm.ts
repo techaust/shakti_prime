@@ -35,7 +35,6 @@ import {
   ListBoardLeadsInput,
   ListBoardStageLeadsInput,
   ListLeadAssigneesInput,
-  ListLeadsInput,
   LoseOpportunityInput,
   MoveOpportunityStageInput,
   NurtureOpportunityInput,
@@ -78,7 +77,6 @@ import {
   listBoardStageLeadsAcross,
   listLeadAssignees as listLeadAssigneesQuery,
   listLeadSources,
-  listLeadsAcross,
   listPipelines,
   loseOpportunity as loseOpportunityCommand,
   moveOpportunityStage as moveOpportunityStageCommand,
@@ -87,7 +85,6 @@ import {
   winOpportunity as winOpportunityCommand,
   type AnyCommand,
 } from '@shakti/domain';
-import { toLeadRows, type LeadRowPage } from '../screens/lead-rows';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
@@ -142,27 +139,6 @@ export async function takeEnquiry(
       takeEnquiryCommand,
       input,
       commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/**
- * Leads the caller can see, newest change first or in `sort`; the next page after `cursor`. A team
- * lead viewing All companies gets their team's leads of each, as the board shows them
- * (`listLeadsAcross()`).
- */
-export async function listLeads(rawInput: unknown): Promise<ActionResult<LeadRowPage>> {
-  return toResult('listLeads', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListLeadsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return toLeadRows(
-      await listLeadsAcross(
-        principal,
-        (scope, read) =>
-          executeQuery(principal, { ...scope, requestId }, read, { name: 'listLeads' }),
-        input,
-      ),
     );
   });
 }
