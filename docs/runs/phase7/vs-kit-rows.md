@@ -47,4 +47,12 @@ The report names, for each point, the areas that gain and whether a page has to 
 
 ## Report
 
+### 24-12-2026, the lead: five more, from Projects
+
+10. **`snap.ts` leaves out what a closed fold holds:** a masked value inside one leaves stray strips in the picture.
+11. **A date never breaks at its hyphen** ("24-" and "12-2026" on a phone): one place that draws dates holds them together, in lists, facts and text.
+12. **The form page:** the gap between its title and a short line under it on a desktop. At 320 px the header's "…" stays beside the title, not under a long description; and a phone's bar never holds "…" alone.
+13. **`WaitBand` has a role and a name** a screen reader can find it by.
+14. **The money area's Undo** has no icon in the kit's table.
+
 ## Review
