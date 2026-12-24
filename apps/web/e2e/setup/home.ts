@@ -97,10 +97,11 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       await clear(tx);
       const by = p.executive;
 
-      const teamOf = async (name: string, people: string[]): Promise<string> => {
+      // The teams stay from run to run, so their ids stand apart from those the day counts up.
+      const teamOf = async (own: number, name: string, people: string[]): Promise<string> => {
         const [found] = await tx<{ id: string }[]>`
           select id from teams where entity_id = ${E} and name = ${name}`;
-        const made = found?.id ?? next();
+        const made = found?.id ?? id(own);
         if (found === undefined) {
           await tx`insert into teams (id, entity_id, name) values (${made}, ${E}, ${name})`;
         }
@@ -109,9 +110,9 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
         return made;
       };
       const members = [p.caller, p.converter, p.lead, p.second, p.third];
-      const team = await teamOf(HOME_JOURNEY.team, members);
+      const team = await teamOf(0xffe0, HOME_JOURNEY.team, members);
       // The converter for whom little waits is in a team that has set them no target.
-      const quietTeam = await teamOf(HOME_JOURNEY.quietTeam, [p.quiet]);
+      const quietTeam = await teamOf(0xffe1, HOME_JOURNEY.quietTeam, [p.quiet]);
       await tx`update users set status = 'active' where id = any(${members}::uuid[])`;
 
       const [stages, outcomes, warehouses, items] = await Promise.all([
