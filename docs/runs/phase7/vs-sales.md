@@ -492,6 +492,22 @@ A verdict to build on: every role, every company, 390 reads and every sum to the
 
 Seat 1's review of the screens is being written beside this; its findings come into the same round when they stand here. `report: vs-sales fixes`.
 
+### 24-12-2026, the lead: the screens' review, into the same fix round
+
+What the page says is what is stored, or it says that it does not know. S1 to S9 and the low ones now, by the reviewer's fixes, with these words where a choice was left:
+
+- **S1.** A lost answer is not a refusal. The page asks for the document by the press's own key: there, it opens it ("The order was made"); not there, it says so and the next press makes it; no answer to that either, it says "We don't know yet if the order was made" and offers *Look again*, never *Make*. The key lives through a refresh, so a person who reloads is led to the same. The same for a quote, a quote again and every question that makes or ends something here.
+- **S2.** After every refusal and every lost answer the record is read again before the page offers anything. One hook does it for this area, and it is written so the other areas can take it (name it in the report); payments and the loan of an order are part of it.
+- **S3.** What is not known yet is said as not known, and no main button stands on it.
+- **S4.** What was typed stays in the box and is judged as typed; nothing is rounded at the press.
+- **S5.** One price in a line, and a word when it changed. **S6.** The lines are held while the document is being made. **S7.** "1,000" is a number.
+- **S9.** A kit comes with the switch on.
+- **A second quote for a lead** with one not sent yet: the form says so and offers the first, however it was opened.
+- **The three rules nothing holds** and the case of `finance.read` get their tests; those a journey asserts need no second one.
+- The unnamed differences: the size, its day and the price list on *Who a quote is for*; the contact and *Call* on an order; the counts of the three views, unless a count is dear: then say what it costs.
+
+This and the data's findings make one round: `report: vs-sales fixes`. Seat 1 looks at the screens again, seat 20 at the data.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
