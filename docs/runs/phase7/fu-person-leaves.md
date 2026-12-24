@@ -134,6 +134,10 @@ Forty rounds of Executives closing each other, and one always remained: the core
 
 The setting stays `tell`. The second review looks at the screens too.
 
+### 24-12-2026, the lead: one more point, from HR's review
+
+**A last day still to come takes a person off the staff at once** (review of `feat/vs-people-hr`, finding 2, tried): with 31-01-2027 typed on 24-12-2026 the person stands under *Left* the same minute, their check-in and their corrections are refused, and the salary sheet counts them until 31-01, so every day they work is a day absent. And nothing says that it is final. It belongs here: until the last day has passed in India the person works as before, on the list ("Leaves on 31-01-2027"), at the check-in, in leave, visits and leads; the change takes effect the day after, by the date and not by a job that must run. Until then it can be taken back or given another day, by one press. The question says all of this, and what cannot be undone afterwards.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
