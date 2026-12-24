@@ -7048,7 +7048,6 @@
       "executiveKeeps": "The Executive role always keeps this for all companies."
     },
     "groupScopeNotice": "A role means the same in every company. To change it, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-    "toPeople": "People",
     "about": {
       "executive": "Sees and decides everything, in every company",
       "general_manager": "Runs one company, without item costs or supplier rates",
@@ -15520,44 +15519,33 @@
   "teams": {
     "title": "Teams",
     "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in People.",
-    "caption": "Teams",
     "add": "Add a team",
     "rename": "Rename",
     "archive": "Archive",
     "empty": "A team lets its team lead see the team's leads, customers and calls, and lets you set targets for its callers. Add the first one.",
-    "live": "In use",
-    "archived": "Archived",
     "noLead": "No team lead",
     "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
-    "peopleLabel": "{count, plural, =0 {No one} one {# person} other {# people}} in {name}",
     "columns": {
       "name": "Team",
-      "company": "Company",
       "leads": "Team lead",
-      "people": "People",
-      "state": "Status",
-      "actions": "Actions"
+      "people": "People"
     },
     "without": {
       "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
       "sees_own_work": "Without a team, these people see only their own work:",
       "no_target": "These people are callers. No target can be set for them until they are in a team:",
-      "roleIn": "{role}, {company}",
       "showAll": "Show all {count}",
       "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
       "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
-      "addIn": "Add a team in {company}"
+      "listOf": "People who need a team",
+      "mayListOf": "People who work without a team"
     },
     "addDialog": {
       "title": "Add a team",
-      "intro": "A team belongs to one company. Once it is made, choose it for each person in People.",
-      "company": "Company",
-      "chooseCompany": "Choose a company",
-      "needsCompany": "Choose the company this team belongs to.",
       "name": "Team name",
       "nameHelper": "A name your staff will know, such as the town or the kind of work.",
       "needsName": "Enter a name for the team.",
-      "submit": "Add team",
+      "submit": "Add the team",
       "done": "{name} is added. Choose it for each person in People.",
       "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in People."
     },
@@ -15568,17 +15556,18 @@
       "done": "The team is now called {name}."
     },
     "archiveDialog": {
-      "title": "Archive {name}",
+      "title": "Archive {name}?",
       "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
       "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in People, then archive it.} other {# people are still in this team. Move them to another team in People, then archive it.}}",
       "submit": "Archive team",
       "done": "{name} is archived.",
       "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
-      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}"
+      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}",
+      "keep": "Keep the team"
     },
     "peopleSheet": {
       "title": "People in {name}",
-      "intro": "Open a person to change their team in Team members.",
+      "intro": "Open a person to change their team with Change roles.",
       "loading": "Loading the people in this team",
       "empty": "No one is in this team.",
       "leftHeading": "Open leads left behind",
@@ -15592,7 +15581,15 @@
       "retry": "Try again"
     },
     "leadInvited": "{name} (invited)",
-    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
+    "captionOf": "Teams of {company}",
+    "openPeople": "Open the people of {name}",
+    "archivedTeams": "Archived teams",
+    "archivedCaption": "Archived teams of {company}",
+    "emptyTitle": "No team yet",
+    "rowLabel": "What to do with the team",
+    "more": "More actions for {name}",
+    "tabUrgent": "{count, plural, one {# person needs a team} other {# people need a team}}"
   },
   "publicPages": {
     "skip": "Skip to the page",

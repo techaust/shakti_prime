@@ -43,11 +43,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleKey: 
     const t = await getTranslations('adminRoles');
     const roles = await getTranslations('roles');
     return (
-      <Page
-        title={t('roleTitle', { role: roles(roleKey) })}
-        back={{ href: '/admin/roles', label: t('back') }}
-        width="form"
-      >
+      <Page title={roles(roleKey)} back={{ href: '/admin/roles', label: t('back') }} width="form">
         <ReadFailed failure={firstFailure(page)} />
       </Page>
     );

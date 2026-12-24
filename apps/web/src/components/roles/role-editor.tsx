@@ -95,7 +95,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
     </PageTabs>
   );
   const page = {
-    title: t('roleTitle', { role: roleName }),
+    title: roleName,
     description: t('people', { count: initial.role.holderCount }),
     back: { href: '/admin/roles', label: t('back') } as const,
     badge:

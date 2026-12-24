@@ -24,12 +24,7 @@ export default async function RolesPage() {
   const t = await getTranslations('adminRoles');
   const roles = await listRoles();
   return (
-    <Page
-      title={t('title')}
-      description={t('intro')}
-      back={{ href: '/admin/users', label: t('toPeople') }}
-      width="detail"
-    >
+    <Page title={t('title')} description={t('intro')} width="detail">
       {roles.ok ? (
         <RolesScreen roles={roles.data.roles} />
       ) : (
