@@ -331,7 +331,14 @@ Read in the code; the look on the screen and the journeys are still to come.
 | `check-doc-links.py` | one bad path, `main`'s: `fu-label-files.md` names `docs/status-23-12` |
 | `pnpm lint` | passed (seat 6, 24-12-2026) |
 
-Still to come: the look at every question, then the journeys on a fresh database.
+**The journeys and the look, seat 6 (lane 848), so far:**
+- `visits`, `project-visits` and `orders` (with `purchase-orders`, which the name also matches) on the fresh seed: 82 passed, none on a retry.
+- Neighbours on the same database afterwards: 133 passed, 6 skipped, 3 failed, all `projects.spec.ts:31`. Its project had left the list's first 50 rows because the run before had cancelled three projects; alone after a new seed it passed (31).
+- Every question was looked at on a computer and a phone, light and dark: 19 states, no fault of layout or theme, and the accessibility check passed on the questions.
+- A person who only books visits cannot open the schedule at all today: `listProjectPeople` asks for `projects.write`, on `main` too.
+- **For the lead:** a customer who asked not to be called shows that beside "Please call them."
+
+Still to come: the report itself.
 
 
 ## Review
