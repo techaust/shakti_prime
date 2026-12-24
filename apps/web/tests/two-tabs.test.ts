@@ -58,14 +58,18 @@ vi.mock('../src/files/store', () => ({ fileStore: () => store }));
 const { sendFeedback, requestGuide } = await import('../src/actions/help');
 const { markAllNoticesRead, markNoticesRead } = await import('../src/actions/notifications');
 const { setUserRoles } = await import('../src/actions/admin');
-const { createTag } = await import('../src/actions/crm-settings');
+const { createTag } = await import('../src/actions/crm');
 const { askRoute } = await import('../src/ask/route');
 const { askRouteDeps } = await import('../src/ask/route-deps');
 const { sessionRouteDeps } = await import('../src/voice/route-deps');
 
+const { openedForHeader } = await import('../src/opened-for');
+const { startVoiceSessionRoute } = await import('../src/voice/handlers');
+const { newSigningKeyJson } = await import('../src/realtime/test-keys');
+
 const ISSUER = 'http://localhost:3000';
 /** What a form sends beside its input: its key, and the companies its page was drawn for. */
-const sent = (companies: number[]) => { void companies; return newId(); };
+const sent = (openedFor: number[]) => ({ key: newId(), openedFor });
 
 let person: TestUser;
 let single: TestUser;
@@ -91,19 +95,17 @@ beforeEach(() => {
 
 /** The companies each row of the caller's was filed under. */
 const feedbackIn = (text: string) =>
-  asMigrator(
-    async (m) =>
-      (await m<{ entity_id: number }[]>`select entity_id from help_feedback where body = ${text}`).map(
-        (r) => r.entity_id,
-      ),
+  asMigrator(async (m) =>
+    (
+      await m<{ entity_id: number }[]>`select entity_id from help_feedback where body = ${text}`
+    ).map((r) => r.entity_id),
   );
 const rolesOf = (user: string) =>
-  asMigrator(
-    async (m) =>
-      (
-        await m<{ entity_id: number }[]>`select entity_id from user_entity_roles
+  asMigrator(async (m) =>
+    (
+      await m<{ entity_id: number }[]>`select entity_id from user_entity_roles
           where user_id = ${user} order by entity_id`
-      ).map((r) => r.entity_id),
+    ).map((r) => r.entity_id),
   );
 
 describe('a form opened for the first company', () => {
@@ -128,8 +130,10 @@ describe('a form opened for the first company', () => {
     const guides = () =>
       asMigrator(
         async (m) =>
-          (await m<{ n: number }[]>`select count(*)::int as n from files
-            where purpose = 'role_guide' and entity_id = 2`)[0]!.n,
+          (
+            await m<{ n: number }[]>`select count(*)::int as n from files
+            where purpose = 'role_guide' and entity_id = 2`
+          )[0]!.n,
       );
     const before = await guides();
     browser.cookie = 2;
@@ -141,18 +145,20 @@ describe('a form opened for the first company', () => {
   it('marks no notice of another company read', async () => {
     const [first, second] = [newId(), newId()];
     await asMigrator(async (m) => {
-      for (const [id, entity] of [[first, 1], [second, 2]] as const) {
+      for (const [id, entity] of [
+        [first, 1],
+        [second, 2],
+      ] as const) {
         await m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key)
           values (${id}, ${person.id}, ${entity}, 'lead_assigned', 'opportunity', ${newId()}, ${id})`;
       }
     });
     const unread = () =>
-      asMigrator(
-        async (m) =>
-          (
-            await m<{ id: string }[]>`select id from notifications
+      asMigrator(async (m) =>
+        (
+          await m<{ id: string }[]>`select id from notifications
               where user_id = ${person.id} and read_at is null order by entity_id`
-          ).map((r) => r.id),
+        ).map((r) => r.id),
       );
     browser.cookie = 2;
     const refused = await markAllNoticesRead(undefined, sent([1]));
@@ -163,7 +169,10 @@ describe('a form opened for the first company', () => {
     expect(await unread()).toEqual([second]);
     // By id, a notice of the first company is not in the second one's view: none is marked.
     browser.cookie = 1;
-    expect(await markNoticesRead({ ids: [second] }, sent([2]))).toMatchObject({ ok: false });
+    expect(await markNoticesRead({ ids: [second] }, sent([2]))).toMatchObject({
+      ok: true,
+      data: { read: 0 },
+    });
     expect(await unread()).toEqual([second]);
   });
 
@@ -195,7 +204,11 @@ describe('a form opened for the first company', () => {
   it('says that the company changed when its own company is no longer in view', async () => {
     const name = `Two tabs ${newId().slice(-6)}`;
     const made = () =>
-      asMigrator(async (m) => (await m`select entity_id from tags where name = ${name}`).map((r) => r.entity_id as number));
+      asMigrator(async (m) =>
+        (await m`select entity_id from tags where name = ${name}`).map(
+          (r) => r.entity_id as number,
+        ),
+      );
     browser.cookie = 2;
     const refused = await createTag({ entityId: 1, name }, sent([1]));
     expect(await made()).toEqual([]);
@@ -229,7 +242,6 @@ describe('a form opened for the first company', () => {
 
 describe('a question to the assistant and a talk opened for the first company', () => {
   const ask = async (companies: number[]) => {
-    void companies;
     const keyValue = memoryKeyValue();
     const provider = createAiProvider({
       claude: recordedAskTransport(() => STAND_IN_ASK),
@@ -240,7 +252,11 @@ describe('a question to the assistant and a talk opened for the first company', 
     const response = await askRoute(
       new Request(`${ISSUER}/api/v1/ask`, {
         method: 'POST',
-        headers: { origin: ISSUER, 'content-type': 'application/json' },
+        headers: {
+          origin: ISSUER,
+          'content-type': 'application/json',
+          ...openedForHeader(companies),
+        },
         body: JSON.stringify({ question: 'How many leads came in this week?' }),
       }),
       { ...askRouteDeps(), keyValue, provider: () => provider, env: { BETTER_AUTH_URL: ISSUER } },
@@ -259,14 +275,114 @@ describe('a question to the assistant and a talk opened for the first company', 
     const refused = await ask([1]);
     expect(await conversations()).toEqual([]);
     expect(refused.status).toBe(403);
-    expect(ErrorEnvelope.parse(JSON.parse(refused.text)).error.details).toEqual({ reason: 'company_changed' });
+    expect(ErrorEnvelope.parse(JSON.parse(refused.text)).error.details).toEqual({
+      reason: 'company_changed',
+    });
     browser.cookie = undefined;
     expect((await ask([1])).status).toBe(200);
     expect(await conversations()).toEqual(['1']);
   });
 
   it('starts no talk about another company', async () => {
-    void sessionRouteDeps;
+    const env = {
+      BETTER_AUTH_URL: ISSUER,
+      BOS_JWT_CURRENT_KEY: await newSigningKeyJson('current'),
+      LIVEKIT_URL: 'wss://shakti-test.livekit.cloud',
+      LIVEKIT_API_KEY: 'APItestkey',
+      LIVEKIT_API_SECRET: 'a test secret that is long enough for the room tokens',
+    };
+    const start = (companies: number[]) =>
+      startVoiceSessionRoute(
+        new Request(`${ISSUER}/api/v1/voice/session`, {
+          method: 'POST',
+          headers: {
+            origin: ISSUER,
+            'content-type': 'application/json',
+            ...openedForHeader(companies),
+          },
+          body: JSON.stringify({ mode: 'ask', consentRecording: false }),
+        }),
+        {
+          ...sessionRouteDeps(),
+          keyValue: memoryKeyValue(),
+          rooms: () => ({
+            createRoom: () => Promise.resolve({ ms: 1 }),
+            createAgentRoom: () => Promise.resolve({ ms: 1 }),
+            deleteRoom: () => Promise.resolve({ ms: 1 }),
+            listRooms: () => Promise.resolve({ ms: 1, count: 0 }),
+          }),
+          env,
+        },
+      );
+    const talks = () =>
+      asMigrator(async (m) =>
+        (await m`select entity_ids from voice_sessions where user_id = ${person.id}`).map((r) =>
+          (r.entity_ids as number[]).join(),
+        ),
+      );
+    browser.cookie = 2;
+    const refused = await start([1]);
+    expect(await talks()).toEqual([]);
+    expect(refused.status).toBe(403);
+    expect(ErrorEnvelope.parse(await refused.json()).error.details).toEqual({
+      reason: 'company_changed',
+    });
+    browser.cookie = undefined;
+    expect((await start([1])).status).toBe(200);
+    expect(await talks()).toEqual(['1']);
+  });
+});
+
+describe('the companies a page says it was drawn for', () => {
+  it('widen nothing, and are asked for', async () => {
+    const text = `Two tabs ${newId()}`;
+    // A person of company 1 alone who names company 2 as theirs.
+    browser.person = single.id;
+    for (const openedFor of [[2], [2, 1], [1, 2]]) {
+      const answer = await sendFeedback({ screen: 'leads', text }, sent(openedFor));
+      if (openedFor[0] === 1) continue;
+      expect(answer).toMatchObject({ ok: false, error: 'company_changed' });
+    }
+    expect(await feedbackIn(text)).toEqual([1]);
+    expect(await createTag({ entityId: 2, name: 'Two tabs' }, sent([2]))).toMatchObject({
+      ok: false,
+      error: 'company_changed',
+    });
+    // Nothing said, or a key alone as an older page sends it: not guessed.
+    browser.person = person.id;
+    for (const unsaid of [undefined, newId()]) {
+      expect(await sendFeedback({ screen: 'leads', text }, unsaid)).toMatchObject({
+        ok: false,
+        error: 'company_changed',
+      });
+      expect(await markAllNoticesRead(undefined, unsaid)).toMatchObject({ ok: false });
+    }
+    expect(
+      await sendFeedback({ screen: 'leads', text }, { key: 'x', openedFor: [1] }),
+    ).toMatchObject({ ok: false, error: 'validation_failed' });
+    expect(await feedbackIn(text)).toEqual([1]);
+  });
+
+  it('refuse a page drawn again for another company around what was typed', async () => {
+    // The page now hands the form company 2; the form was opened for company 1.
+    browser.cookie = 2;
+    const name = `Two tabs ${newId().slice(-6)}`;
+    expect(await createTag({ entityId: 2, name }, sent([1]))).toMatchObject({
+      ok: false,
+      error: 'company_changed',
+    });
+    browser.cookie = undefined;
+    expect(await createTag({ entityId: 2, name }, sent([1]))).toMatchObject({ ok: false });
+    expect(await createTag({ entityId: 2, name }, sent([1, 2]))).toMatchObject({ ok: true });
+  });
+
+  it('leave a repeat of a save its own answer', async () => {
+    const form = sent([1]);
+    const name = `Two tabs ${newId().slice(-6)}`;
+    const first = await createTag({ entityId: 1, name }, form);
+    expect(first).toMatchObject({ ok: true });
+    browser.cookie = undefined;
+    expect(await createTag({ entityId: 1, name }, form)).toEqual(first);
   });
 });
 

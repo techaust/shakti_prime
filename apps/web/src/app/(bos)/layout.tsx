@@ -12,6 +12,7 @@ import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
+import { CompaniesInViewProvider } from '../../components/screens/opened-for';
 import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
@@ -51,30 +52,32 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
     <ClientMessages scope="bos">
       <ThemeSync saved={theme} />
       {contrastStale ? <ContrastSync saved={high} /> : null}
-      <AppShell
-        // A signed-in person always holds a staff role; agents never sign in here.
-        user={{ name: session.access.name, role: roles(principal.roleKey as RoleNameKey) }}
-        companies={session.access.entities.map((e) => ({
-          entityId: e.entityId,
-          label: e.entityName,
-        }))}
-        activeCompany={principal.entityIds.length === 1 ? principal.entityIds[0] : undefined}
-        // The menu is built here, so its table stays out of the browser's JavaScript; the shell
-        // draws its icons from one sprite the browser keeps, so their drawings stay out of the HTML.
-        nav={shellNav(principal.permissions)}
-        iconSprite={menuIconsHref()}
-        actionIds={visibleActions(principal.permissions).map((action) => action.id)}
-        reach={searchReach(principal.permissions)}
-        theme={theme}
-        sidebarCollapsed={collapsed}
-        inboxCount={inbox === undefined ? undefined : inbox.ok ? inbox.data.open : null}
-        noticeCount={notices.ok ? notices.data.unread : null}
-        pushKey={vapidConfig()?.publicKey ?? null}
-        // The screen-pop of a person who places calls (T4), with its ticket for the ringing route.
-        screenPop={screenPopSettings(principal)}
-      >
-        {children}
-      </AppShell>
+      <CompaniesInViewProvider companies={principal.entityIds}>
+        <AppShell
+          // A signed-in person always holds a staff role; agents never sign in here.
+          user={{ name: session.access.name, role: roles(principal.roleKey as RoleNameKey) }}
+          companies={session.access.entities.map((e) => ({
+            entityId: e.entityId,
+            label: e.entityName,
+          }))}
+          activeCompany={principal.entityIds.length === 1 ? principal.entityIds[0] : undefined}
+          // The menu is built here, so its table stays out of the browser's JavaScript; the shell
+          // draws its icons from one sprite the browser keeps, so their drawings stay out of the HTML.
+          nav={shellNav(principal.permissions)}
+          iconSprite={menuIconsHref()}
+          actionIds={visibleActions(principal.permissions).map((action) => action.id)}
+          reach={searchReach(principal.permissions)}
+          theme={theme}
+          sidebarCollapsed={collapsed}
+          inboxCount={inbox === undefined ? undefined : inbox.ok ? inbox.data.open : null}
+          noticeCount={notices.ok ? notices.data.unread : null}
+          pushKey={vapidConfig()?.publicKey ?? null}
+          // The screen-pop of a person who places calls (T4), with its ticket for the ringing route.
+          screenPop={screenPopSettings(principal)}
+        >
+          {children}
+        </AppShell>
+      </CompaniesInViewProvider>
     </ClientMessages>
   );
 }

@@ -24,3 +24,17 @@ export type EntityId = z.infer<typeof EntityIdSchema>;
  */
 export const IdempotencyKeySchema = z.uuid();
 export type IdempotencyKey = z.infer<typeof IdempotencyKeySchema>;
+
+/**
+ * The companies in view when the browser drew the page a write was made on. The company in view is
+ * a cookie every tab shares, so it can be another one by the time the write is sent: the server
+ * compares the two (docs/07-security.md §3.1). It widens nothing.
+ */
+export const OpenedForSchema = z.array(EntityIdSchema).min(1).max(100);
+export type OpenedFor = z.infer<typeof OpenedForSchema>;
+
+/** What a form sends beside its input: its key, and the companies it was opened for. */
+export const SentWithSchema = z
+  .object({ key: IdempotencyKeySchema, openedFor: OpenedForSchema })
+  .strict();
+export type SentWith = z.infer<typeof SentWithSchema>;

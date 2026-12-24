@@ -7,6 +7,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
 import { FailureMessage } from '../screens/failure';
+import { useOpenedFor } from '../screens/opened-for';
 import { signInAfter, type CommandFailure } from '../screens/use-command';
 
 /**
@@ -19,6 +20,7 @@ import { signInAfter, type CommandFailure } from '../screens/use-command';
 export function TypedQuestion() {
   const t = useTranslations('voice.typed');
   const ask = useTranslations('ask');
+  const openedFor = useOpenedFor();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AskMessageDto[]>([]);
   const [sources, setSources] = useState<ReadonlyMap<string, AskSourceLabelDto>>(new Map());
@@ -50,19 +52,16 @@ export function TypedQuestion() {
       fail('ask_interrupted');
       return;
     }
-    await askQuestion(
-      { conversationId, question: text },
-      {
-        onLookup: setLookup,
-        onAnswer: ({ turn, sources: cited }) => {
-          setConversationId(turn.conversation.id);
-          setMessages((all) => [...all, turn.message]);
-          setSources((known) => new Map([...known, ...cited.map((s) => [s.id, s] as const)]));
-          setQuestion('');
-        },
-        onFailure: fail,
+    await askQuestion({ conversationId, question: text }, openedFor, {
+      onLookup: setLookup,
+      onAnswer: ({ turn, sources: cited }) => {
+        setConversationId(turn.conversation.id);
+        setMessages((all) => [...all, turn.message]);
+        setSources((known) => new Map([...known, ...cited.map((s) => [s.id, s] as const)]));
+        setQuestion('');
       },
-    );
+      onFailure: fail,
+    });
     setAsking(false);
     setLookup(undefined);
   }

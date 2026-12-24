@@ -28,6 +28,7 @@ import { voiceDispatchModel } from '../integrations/voice/voice-model';
 import { logger } from '../log';
 import { signingKeys, SigningKeyError, type Env, type SigningKeys } from '../realtime/keys';
 import { bosIssuer } from '../realtime/token';
+import { asOpenedFor } from '../opened-for-request';
 import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { signVoiceGrant } from './token';
@@ -187,6 +188,9 @@ export async function startVoiceSessionRoute(
   ) {
     return failure('forbidden', requestId);
   }
+  // The talk is about the companies its page was drawn for, whatever another tab has chosen since.
+  const opened = asOpenedFor(request.headers, principal);
+  if (opened === undefined) return failure('forbidden', requestId, { reason: 'company_changed' });
 
   // Voice is set up only with LiveKit, the signing keys and the issuer; otherwise nothing starts.
   const config = liveKitConfig(env);
@@ -218,7 +222,7 @@ export async function startVoiceSessionRoute(
   const client = clientMeta(request.headers);
   let grant: VoiceSessionGrant;
   try {
-    grant = await deps.start(principal, input, { requestId, client });
+    grant = await deps.start(opened, input, { requestId, client });
   } catch (error) {
     return refusal(error, requestId, 'voice.start_failed');
   }

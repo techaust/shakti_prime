@@ -57,7 +57,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { twoFactorResetMail } from '../auth/mail-copy';
 import { logger } from '../log';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, openedCompanies, parseInput, requestMeta, signedIn } from './support';
 
 /**
  * Thin wrappers (docs/06-api.md §4): session → parse → request context → command → DTO. Each
@@ -109,12 +109,15 @@ export async function setUserRoles(
     const principal = await signedIn();
     const input = parseInput(SetUserRolesInput, rawInput);
     const meta = await requestMeta();
+    const options = commandOptions(meta, idempotencyKey);
     const user = await executeCommand(
       principal,
-      { requestId: meta.requestId },
+      // The person's roles in these companies are replaced, so a role given meanwhile in a company
+      // the form did not show is never taken away with them.
+      { entityIds: openedCompanies(options), requestId: meta.requestId },
       setUserRolesCommand,
       input,
-      commandOptions(meta, idempotencyKey),
+      options,
     );
     await forgetPrincipal(user.id);
     return user;

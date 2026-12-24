@@ -608,7 +608,12 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
       'Caller Co-pilot: Record details the customer gave, in Shakti Supreme',
     );
     expect(ok(await noticeCount()).unread).toBeGreaterThanOrEqual(0);
-    ok(await markAllNoticesRead(newId()));
+    ok(
+      await markAllNoticesRead(undefined, {
+        key: newId(),
+        openedFor: [...request.principal!.entityIds],
+      }),
+    );
     expect(ok(await noticeCount())).toEqual({ unread: 0 });
     const settings = ok(
       await saveNotificationSettings(

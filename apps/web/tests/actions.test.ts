@@ -198,10 +198,13 @@ describe('server actions (AUDIT M41)', () => {
     request.principal = await createTestPrincipal('executive');
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
-      await setUserRoles({
-        userId: target.id,
-        entityRoles: [{ entityId: 1, roleKey: 'store_manager' }],
-      }),
+      await setUserRoles(
+        {
+          userId: target.id,
+          entityRoles: [{ entityId: 1, roleKey: 'store_manager' }],
+        },
+        { key: newId(), openedFor: [...request.principal.entityIds] },
+      ),
     );
     expect(request.forgotten).toEqual([target.id]);
   });

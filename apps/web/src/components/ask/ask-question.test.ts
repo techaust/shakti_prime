@@ -27,7 +27,7 @@ function answers(chunks: string[], init: ResponseInit = {}) {
 
 async function ask() {
   const heard: unknown[] = [];
-  await askQuestion(input, {
+  await askQuestion(input, [1, 2], {
     onLookup: (lookup) => heard.push(['lookup', lookup]),
     onAnswer: (answer) => heard.push(['answer', answer]),
     onFailure: (error) => heard.push(['failure', error]),
@@ -42,7 +42,7 @@ afterEach(() => {
 describe('a typed question', () => {
   const answer = { type: 'answer', turn: {}, sources: [] } as unknown as AskStreamEvent;
 
-  it('goes to the Ask route with the question and its conversation only', async () => {
+  it('goes to the Ask route with the question, its conversation and the companies it is asked of', async () => {
     const fetched = answers([
       `{"type":"lookup","lookup":"pipeline"}\n{"type":"ans`,
       `wer","turn":{},"sources":[]}\n`,
@@ -54,6 +54,7 @@ describe('a typed question', () => {
     const [url, init] = fetched.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/v1/ask');
     expect(JSON.parse(init.body as string)).toEqual(input);
+    expect(new Headers(init.headers).get('x-shakti-opened-for')).toBe('1,2');
   });
 
   it('says what stopped it, in the reason or code the route gives', async () => {

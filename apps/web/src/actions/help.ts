@@ -22,7 +22,7 @@ import { screenHelp } from '../help/content';
 import type { HelpBlock } from '../help/markdown';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, openedCompanies, parseInput, requestMeta, signedIn } from './support';
 
 /** A screen's help as the panel shows it, and whether the caller's role has a guide. */
 export interface HelpView {
@@ -56,11 +56,11 @@ const FeedbackInput = SubmitFeedbackInput.omit({ entityId: true });
 
 /**
  * Sends the caller's feedback about a help screen to the Executives (`help.feedback.submit`), in
- * the first company the caller is viewing: a company is never taken from the browser.
+ * the first company its page was drawn for, whatever the browser's other tabs have chosen since.
  */
 export async function sendFeedback(
   rawInput: unknown,
-  idempotencyKey?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<FeedbackSubmittedDto>> {
   return toResult('sendFeedback', async () => {
     const principal = await signedIn();
@@ -68,46 +68,46 @@ export async function sendFeedback(
     if (!isHelpScreen(input.screen)) {
       throw new DomainError('validation_failed', 'not a help screen', { screen: input.screen });
     }
-    const entityId = principal.entityIds[0];
-    if (entityId === undefined) throw new DomainError('forbidden', 'no company in the request');
     const meta = await requestMeta();
+    const options = commandOptions(meta, sentWith);
+    const [entityId] = openedCompanies(options);
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { entityIds: [entityId], requestId: meta.requestId },
       submitFeedback,
       { ...input, entityId },
-      commandOptions(meta, idempotencyKey),
+      options,
     );
   });
 }
 
 /**
- * Asks for the caller's own role's one-page guide (`help.guide.request`), in the first company the
- * caller is viewing: the file printed before when the guide has not changed since, else one the
+ * Asks for the caller's own role's one-page guide (`help.guide.request`), in the first company its
+ * page was drawn for: the file printed before when the guide has not changed since, else one the
  * render worker prints. The panel waits for the file it answers and then opens it. Without a queue
  * the guide is printed before this answers; without a file store it is refused, as there is nowhere
  * to keep it.
  */
 export async function requestGuide(
   rawInput: unknown,
-  idempotencyKey?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<GuideRequestedDto>> {
   return toResult('requestGuide', async () => {
     const principal = await signedIn();
     parseInput(RequestGuideInput.omit({ entityId: true, edition: true, bucket: true }), rawInput);
-    const entityId = principal.entityIds[0];
-    if (entityId === undefined) throw new DomainError('forbidden', 'no company in the request');
+    const meta = await requestMeta();
+    const options = commandOptions(meta, sentWith);
+    const [entityId] = openedCompanies(options);
     const guide = guideFor(principal.roleKey);
     if (guide === undefined) throw new DomainError('not_found', 'no guide for this role');
     const { bucket } = requireFileStore();
     const edition = await guideEdition(guide);
-    const meta = await requestMeta();
     return executeCommand(
       principal,
       { entityIds: [entityId], requestId: meta.requestId },
       requestGuideCommand,
       { entityId, edition, bucket },
-      commandOptions(meta, idempotencyKey),
+      options,
     );
   });
 }

@@ -1,105 +1,378 @@
-import { isPlatformOnlyPermission, newId, type PermissionKey, type Principal } from '@shakti/contracts';
 import {
-  asMigrator, asPrincipal, closeDb, entityMatrixFixture, principalFor, removeEntityMatrixFixture, type EntityMatrixFixture,
+  isDomainError,
+  isPlatformOnlyPermission,
+  newId,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  entityMatrixFixture,
+  principalFor,
+  removeEntityMatrixFixture,
+  type EntityMatrixFixture,
 } from '@shakti/db/testing';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { writeFileSync } from 'node:fs';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand } from '../../src/command/execute';
 import { commands } from '../../src/command/registry';
 import { runCommand } from '../../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import * as I from './command-inputs';
+import {
+  J2_LOAN_INPUTS,
+  PEOPLE_ONLY_INPUTS,
+  PLATFORM_INPUTS,
+  RESTRICTED_INPUTS,
+  VISIT_TOOL_INPUTS,
+} from './command-inputs';
+import { scanCommandWrites } from './command-writes';
 
-const inputs: Record<string, unknown> = { ...I.RESTRICTED_INPUTS, ...I.PEOPLE_ONLY_INPUTS, ...I.PLATFORM_INPUTS, ...I.VISIT_TOOL_INPUTS, ...I.J2_LOAN_INPUTS };
-let f: EntityMatrixFixture;
-beforeAll(async () => { f = await entityMatrixFixture(); });
-afterAll(async () => { await removeEntityMatrixFixture(); await closeDb(); });
+/**
+ * Which company a write goes to when the company in view changed after its form was opened
+ * (docs/07-security.md §3.1): the company in view is a cookie that every tab of a browser shares.
+ * Every command of the registry is sent, on real Postgres, from a form opened for company 1 while
+ * company 2 is in view; and every place where a command takes its company from the request, and not
+ * from its form or its record, is found in the source and stands here with what keeps it right.
+ */
 
-function sample(s: any, name = ''): any {
-  if (s.const !== undefined) return s.const;
-  if (s.enum) return s.enum[0];
-  const u = s.oneOf ?? s.anyOf ?? s.allOf;
-  if (u) return sample(u.find((x: any) => x.type !== 'null') ?? u[0], name);
-  switch (Array.isArray(s.type) ? s.type[0] : s.type) {
-    case 'object': return Object.fromEntries(Object.entries(s.properties ?? {}).filter(([k]) => (s.required ?? []).includes(k)).map(([k, v]) => [k, sample(v, k)]));
-    case 'array': return s.minItems ? [sample(s.items, name)] : [];
-    case 'integer': case 'number': return s.minimum ?? 1;
-    case 'boolean': return true;
-    case 'null': return null;
-    case 'string':
-      if (s.format === 'uuid') return newId();
-      if (s.format === 'date') return '2031-04-01';
-      if (s.format === 'date-time') return '2031-04-01T06:00:00.000Z';
+const registry: Readonly<Record<string, AnyCommand>> = commands;
+
+/** A form's input for the commands the refusal suites need none for and no sample passes. */
+const FORMS: Record<string, unknown> = {
+  'crm.lead.qualification.set': {
+    entityId: 1,
+    opportunityId: newId(),
+    facts: { pumpDepthFt: null },
+  },
+  'crm.lead.create': {
+    entityId: 1,
+    pipelineKey: 'pumps',
+    contact: { name: 'Two tabs', phone: '9800000001' },
+    account: { type: 'farm' },
+  },
+  'imports.job.map': { entityId: 1, jobId: newId(), templateId: newId() },
+  'sales.quote.create': {
+    entityId: 1,
+    opportunityId: newId(),
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'projects.slot.propose': {
+    entityId: 1,
+    projectId: newId(),
+    subsidyStage: 'survey',
+    engineerId: newId(),
+    startsAt: '2031-04-01T04:30:00.000Z',
+    endsAt: '2031-04-01T06:30:00.000Z',
+  },
+  'projects.crew.save': (() => {
+    const lead = newId();
+    return { entityId: 1, name: 'Two tabs crew', leadId: lead, memberIds: [lead] };
+  })(),
+};
+
+const INPUTS: Record<string, unknown> = {
+  ...RESTRICTED_INPUTS,
+  ...PEOPLE_ONLY_INPUTS,
+  ...PLATFORM_INPUTS,
+  ...VISIT_TOOL_INPUTS,
+  ...J2_LOAN_INPUTS,
+  ...FORMS,
+};
+
+/**
+ * What a tab in the second company may still save from a page of the first: nothing that belongs to
+ * a company. Everything else answers `company_changed`.
+ */
+const NOT_OF_A_COMPANY: Record<string, string> = {
+  'profile.theme.set': "the person's own",
+  'profile.contrast.set': "the person's own",
+  'profile.session.end': "the person's own",
+  'profile.phone.sign_out': "the person's own",
+  'profile.view.save': "the person's own",
+  'profile.view.delete': "the person's own",
+  'notifications.preferences.set': "the person's own",
+  'notifications.push.subscribe': "the person's own",
+  'notifications.push.unsubscribe': "the person's own",
+  'notifications.notice.read': "the person's own, by id: a notice out of view is not marked",
+  'realtime.token.issue': 'opens the live updates of the companies in view; writes no record',
+  'files.file.recheck': 'the whole store, for the files that wait for a check',
+  'platform.probe.run': 'a check of the queue; writes no record of a company',
+  'webhooks.event.replay': 'a delivery kept for the whole group',
+  'procurement.vendor.create': 'the vendor list is one for the group',
+};
+
+/**
+ * The commands that act on whatever companies the request names. What sends them runs them in the
+ * companies its page was drawn for (`openedCompanies()`, `asOpenedFor()` in apps/web, tested in
+ * apps/web/tests/two-tabs.test.ts).
+ */
+const VIEW_COMMANDS: Record<string, string> = {
+  'notifications.notice.read_all': 'marks the notices of these companies read',
+  'admin.user.role.set': "replaces the person's roles in these companies",
+  'voice.session.start': 'the companies the talk may read',
+  'knowledge.ask.record': 'the companies the question was asked of',
+};
+
+/**
+ * Every place in the source that takes a company from the request, and why it puts no record into a
+ * company its caller did not mean.
+ */
+const FROM_THE_REQUEST: Record<string, string> = {
+  'commands/notifications/own.ts: ctx.entityIds': 'VIEW_COMMANDS',
+  'commands/admin/set-user-roles.ts: ctx.entityIds': 'VIEW_COMMANDS',
+  'commands/voice/sessions.ts: ctx.entityIds': 'VIEW_COMMANDS',
+  'commands/knowledge/ask.ts: ctx.entityIds': 'VIEW_COMMANDS',
+  'commands/crm/create-lead.ts: ctx.activity names no company':
+    'leadCreatedActivity() names the company of the lead',
+  'imports/commit-leads.ts: ctx.activeEntityId':
+    'leadCreatedActivity() names the company of the lead',
+  'imports/commit-accounts.ts: ctx.entityIds': "the importer's team, in the row's own company",
+  'queries/crm/list-lead-assignees.ts: ctx.entityIds': "the caller's team, in the company named",
+  'commands/imports/preview-job.ts: ctx.entityIds':
+    'the companies a row of the file may name; a row that names none is of the job',
+  'commands/crm/customer.ts: ctx.entityIds': 'locks a new number in each; writes the contact only',
+  'commands/crm/referrals.ts: ctx.entityIds':
+    "the company of the audit row, from the customer's own companies",
+  'commands/crm/score-rules.ts: ctx.entityIds': 'scores each lead by the rules of its own company',
+  'commands/crm/score-rules.ts: loadScoreRules(ctx, ctx.entityIds)':
+    'scores each lead by the rules of its own company',
+  'queries/crm/search-leads.ts: ctx.entityIds': 'reads only',
+  'queries/finance/job-costs.ts: ctx.entityIds': 'reads only, and only when no company is named',
+  'queries/knowledge/vault-upload.ts: ctx.entityIds': 'reads only',
+  'commands/catalogue/shared.ts: ctx.activeEntityId':
+    'files the event of a record the whole group shares',
+  'commands/catalogue/shared.ts: ctx.entityIds[0]':
+    'files the event of a record the whole group shares',
+  'commands/pricing/set-price.ts: ctx.entityIds[0]':
+    'files the event of a price list the whole group shares',
+  'commands/admin/set-role-permissions.ts: ctx.entityIds':
+    'files the event of a role the whole group shares',
+  'commands/admin/revoke-session.ts: ctx.entityIds[0]':
+    'files the event of a sign-in, which is of no company',
+  'commands/platform/run-probe.ts: ctx.activeEntityId': 'files the event of a check of the queue',
+  'commands/platform/run-probe.ts: ctx.entityIds': 'files the event of a check of the queue',
+  'commands/realtime/issue-token.ts: ctx.entityIds': 'opens live updates; writes no record',
+  'commands/files/sweep-uploads.ts: ctx.entityIds': "the platform's own, never a page's",
+  'commands/privacy/erased-files.ts: ctx.entityIds': "the platform's own, never a page's",
+  'commands/privacy/erased-files.ts: ctx.entityIds[0]': "the platform's own, never a page's",
+  'commands/privacy/export.ts: ctx.entityIds': "the platform's own, never a page's",
+  'commands/privacy/export.ts: ctx.entityIds[0]': "the platform's own, never a page's",
+};
+
+type Json = {
+  [key: string]: unknown;
+  properties?: Record<string, Json>;
+  required?: string[];
+  items?: Json;
+};
+
+/** The smallest input a contract asks for, from its own schema. */
+function sample(schema: Json, name = ''): unknown {
+  if (schema.const !== undefined) return schema.const;
+  if (Array.isArray(schema.enum)) return schema.enum[0];
+  const options = (schema.oneOf ?? schema.anyOf ?? schema.allOf) as Json[] | undefined;
+  const option = options?.find((o) => o.type !== 'null') ?? options?.[0];
+  if (option !== undefined) return sample(option, name);
+  switch (schema.type) {
+    case 'object':
+      return Object.fromEntries(
+        Object.entries(schema.properties ?? {})
+          .filter(([key]) => schema.required?.includes(key))
+          .map(([key, value]) => [key, sample(value, key)]),
+      );
+    case 'array':
+      return schema.minItems === undefined ? [] : [sample(schema.items ?? {}, name)];
+    case 'integer':
+    case 'number':
+      return schema.minimum ?? 1;
+    case 'boolean':
+      return true;
+    case 'null':
+      return null;
+    default:
+      if (schema.format === 'uuid') return newId();
+      if (schema.format === 'date') return '2031-04-01';
+      if (schema.format === 'date-time') return '2031-04-01T06:00:00.000Z';
       if (/sha/i.test(name)) return 'ab'.repeat(32);
-      if (s.pattern?.includes('\\.')) return '100.00';
-      return 'x'.repeat(Math.max(s.minLength ?? 1, 3));
-    default: return 'x';
+      if (typeof schema.pattern === 'string' && schema.pattern.includes('\\.')) return '100.00';
+      return 'x'.repeat(Math.max(Number(schema.minLength ?? 1), 3));
   }
 }
-const permsOf = (c: AnyCommand): PermissionKey[] => [
-  ...(typeof c.permission === 'string' ? [c.permission] : c.permission.keys),
-  ...(c.alsoRequires ?? []).map((a) => a.permission), ...(c.alsoRequiresByInput?.keys ?? []),
-];
-const TABLE: [RegExp, string][] = [
-  [/^(lead|opportunity)Ids?$/, 'opportunities'], [/^(account|customer)Ids?$/, 'accounts'], [/^contactId$/, 'contacts'], [/^siteId$/, 'customer_sites'],
-  [/^threadId$/, 'whatsapp_threads'], [/^messageIds?$/, 'whatsapp_messages'], [/^quoteId$/, 'quotes'], [/orderId$/i, 'sales_orders'], [/^purchaseOrderId$/, 'purchase_orders'],
-  [/^dispatchId$/, 'dispatches'], [/^projectId$/, 'projects'], [/^taskId$/, 'tasks'], [/^tagId$/, 'tags'], [/^countId$/, 'stock_counts'], [/^receiptId$/, 'goods_receipts'],
-  [/^ruleId$/, 'reorder_rules'], [/^employeeId$/, 'employees'], [/^(jobId)$/, 'import_jobs'], [/^claimId$/, 'warranty_claims'], [/^returnId$/, 'stock_returns'],
-  [/^loanId$/, 'customer_loans'], [/^slotId$/, 'schedule_slots'], [/^gateId$/, 'subsidy_gates'], [/^milestoneId$/, 'payment_milestones'], [/^proformaId$/, 'proformas'],
-  [/^priceListId$/, 'price_lists'], [/^pipelineId$/, 'pipelines'], [/^stageIds?$/, 'pipeline_stages'], [/^knowledgeFileId$/, 'knowledge_files'], [/^directiveId$/, 'playbook_directives'],
-  [/^conversationId$/, 'ask_conversations'], [/^itemId$/, 'agent_actions'], [/^reservationId$/, 'reservations'], [/^surplusId$/, 'surplus_pool'], [/^serialId$/, 'serials'],
-  [/^accrualId$/, 'incentive_accruals'], [/^sheetId$/, 'salary_sheets'], [/^eventIds$/, 'attendance_events'], [/^voucherId$/, 'tally_vouchers'], [/^caseId|^requestId$/, 'privacy_requests'],
-  [/^incidentId$/, 'privacy_incidents'], [/^packId$/, 'discom_packs'], [/^cmcId$/, 'cmc_register'], [/^intakeId$/, 'document_intakes'], [/^documentId$/, 'documents'], [/^fileIds?$/, 'files'],
-  [/^callId$/, 'calls'], [/^sizingId$/, 'sizings'], [/^templateId$/, 'whatsapp_templates'], [/^commandId$|^groupId$/, 'voice_commands'], [/^leaveTypeId$/, 'leave_types'],
-];
-const BY_COMMAND: [RegExp, string][] = [
-  [/^hr\.employee/, 'employees'], [/^hr\.leave/, 'leave_requests'], [/^hr\.regularisation/, 'regularisations'], [/^finance\.expense/, 'expense_claims'], [/^procurement\.quote/, 'vendor_quotes'],
-  [/^crm\.lender|^crm\.loan\.lender/, 'lenders'],
-];
-const rowOf = (t: string) => (f.rows as any)[t]?.find((r: any) => r.entities?.length === 1 && r.entities[0] === 1)?.key ?? (f.rows as any)[t]?.find((r: any) => r.entities?.includes(1))?.key;
-function named(v: any, cmd: string, k = ''): any {
-  if (Array.isArray(v)) return v.map((x) => named(x, cmd, k));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, kk === 'entityId' && typeof x === 'number' ? 1 : named(x, cmd, kk)]));
-  if (typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v)) {
-    const t = BY_COMMAND.find(([r]) => r.test(cmd) && /^(id|quoteId|lenderId|claimId)$/.test(k))?.[1] ?? TABLE.find(([r]) => r.test(k))?.[1];
-    return (t && rowOf(t)) ?? v;
-  }
-  return v;
-}
-const say = (e: any) => `${e.code ?? e.name}${e.details?.reason ? ':' + e.details.reason : ''}${e.code ? '' : ' ' + String(e.message).slice(0, 80)}`;
 
-it('sweep', { timeout: 600_000 }, async () => {
-  const out: string[] = [];
-  for (const [name, c] of Object.entries(commands as Record<string, AnyCommand>)) {
-    const perms = permsOf(c);
-    if (perms.some((p) => isPlatformOnlyPermission(p))) { out.push(`${name}\tPLATFORM`); continue; }
-    let input: any = inputs[name];
-    let how = 'given';
-    if (input === undefined) { input = sample(z.toJSONSchema(c.input, { io: 'input', unrepresentable: 'any' })); how = 'sampled'; }
-    input = named(input, name);
-    const p = c.input.safeParse(input);
-    if (!p.success) { out.push(`${name}\tINVALID ${how}\t${JSON.stringify(p.error.issues.map((i: any) => [i.path.join('.'), i.message]))}`); continue; }
-    const who = (ids: number[]): Principal => principalFor('executive', ids, { id: f.ownerId, teamId: f.teamIds[ids[0]!]!,
-      permissions: [...principalFor('executive').permissions.filter((g) => !perms.includes(g.key)), ...[...new Set(perms)].map((key) => ({ key, scope: 'all' as const }))] });
-    const requestId = newId();
-    let b: string; let ev = 0; const onCommitted = (e: readonly unknown[]) => { ev += e.length; };
-    try { const r = await executeCommand(who([2]), { requestId }, c, input, { onCommitted }); b = 'OK ' + JSON.stringify(r)?.slice(0, 60); } catch (e) { b = say(e); }
-    let narrowed = '-';
-    if (typeof input?.entityId === 'number') { try { await executeCommand(who([2]), { requestId, entityIds: [1] }, c, input); narrowed = 'OK'; } catch (e) { narrowed = say(e); } }
-    const [wrote] = await asMigrator((m) => m`select (select count(*)::int from audit_logs where request_id = ${requestId} and outcome = 'ok') a, ${ev}::int o`);
-    let a: string;
-    try { await asPrincipal(who([1]), async (ctx) => { await runCommand(c, { context: ctx, audit, outbox }, input); throw new Error('ROLLBACK'); }); a = '?'; } catch (e: any) { a = e.message === 'ROLLBACK' ? 'OK' : say(e); }
-    // The form's list is of both companies: company 2's form sent with company 1's records.
-    let mixed = '-';
-    if (typeof input?.entityId === 'number') {
-      const both: Principal = { ...who([1, 2]) };
-      try { await asPrincipal(both, async (ctx) => { await runCommand(c, { context: ctx, audit, outbox }, { ...input, entityId: 2 }); throw new Error('ROLLBACK'); }); mixed = '?'; } catch (e: any) { mixed = e.message === 'ROLLBACK' ? 'OK' : say(e); }
-    }
-    out.push([name, typeof input?.entityId === 'number' ? 'entity' : 'none', `B=${b}`, `narrow=${narrowed}`, `ok=${wrote!.a}/${wrote!.o}`, `A=${a}`, `mixed=${mixed}`, Object.keys(input ?? {}).join(',')].join('\t'));
+/** The table a field of an input names a record of, so the form carries a real one of company 1. */
+const RECORDS: [field: RegExp, table: string][] = [
+  [/^(lead|opportunity)Ids?$/, 'opportunities'],
+  [/^(account|customer)Ids?$/, 'accounts'],
+  [/^contactId$/, 'contacts'],
+  [/^siteId$/, 'customer_sites'],
+  [/^threadId$/, 'whatsapp_threads'],
+  [/^quoteId$/, 'quotes'],
+  [/^purchaseOrderId$/, 'purchase_orders'],
+  [/^orderId$/, 'sales_orders'],
+  [/^dispatchId$/, 'dispatches'],
+  [/^projectId$/, 'projects'],
+  [/^taskId$/, 'tasks'],
+  [/^tagId$/, 'tags'],
+  [/^countId$/, 'stock_counts'],
+  [/^receiptId$/, 'goods_receipts'],
+  [/^ruleId$/, 'reorder_rules'],
+  [/^employeeId$/, 'employees'],
+  [/^jobId$/, 'import_jobs'],
+  [/^returnId$/, 'stock_returns'],
+  [/^loanId$/, 'customer_loans'],
+  [/^slotId$/, 'schedule_slots'],
+  [/^proformaId$/, 'proformas'],
+  [/^priceListId$/, 'price_lists'],
+  [/^pipelineId$/, 'pipelines'],
+  [/^stageIds?$/, 'pipeline_stages'],
+  [/^knowledgeFileId$/, 'knowledge_files'],
+  [/^directiveId$/, 'playbook_directives'],
+  [/^conversationId$/, 'ask_conversations'],
+  [/^reservationId$/, 'reservations'],
+  [/^sheetId$/, 'salary_sheets'],
+  [/^documentId$/, 'documents'],
+  [/^fileIds?$/, 'files'],
+  [/^callId$/, 'calls'],
+];
+/** And where the field is only `id`. */
+const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
+  [/^hr\.employee\./, 'employees'],
+  [/^hr\.leave\./, 'leave_requests'],
+  [/^hr\.regularisation\./, 'regularisations'],
+  [/^finance\.expense\./, 'expense_claims'],
+  [/^procurement\.quote\./, 'vendor_quotes'],
+];
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+let fixture: EntityMatrixFixture;
+beforeAll(async () => {
+  fixture = await entityMatrixFixture();
+});
+afterAll(async () => {
+  await removeEntityMatrixFixture();
+  await closeDb();
+});
+
+/** The input as a form of company 1 sends it: that company, and records of it where one exists. */
+function opened(value: unknown, command: string, field = ''): unknown {
+  if (Array.isArray(value)) return value.map((v) => opened(v, command, field));
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        key === 'entityId' && typeof v === 'number' ? 1 : opened(v, command, key),
+      ]),
+    );
   }
-  writeFileSync('/tmp/claude-0/s/522614892499/scratchpad/fu-two-tabs/sweep.tsv', out.join('\n'));
-  expect(1).toBe(1);
+  // A crew's `leadId` is a person, not a lead.
+  if (typeof value !== 'string' || !UUID.test(value) || command === 'projects.crew.save') {
+    return value;
+  }
+  const table =
+    (field === 'id' ? RECORDS_BY_COMMAND.find(([c]) => c.test(command)) : undefined)?.[1] ??
+    RECORDS.find(([f]) => f.test(field))?.[1];
+  const rows = table === undefined ? [] : fixture.rows[table as keyof typeof fixture.rows];
+  return rows.find((r) => r.entities?.length === 1 && r.entities[0] === 1)?.key ?? value;
+}
+
+const permissionsOf = (command: AnyCommand): PermissionKey[] => [
+  ...(typeof command.permission === 'string' ? [command.permission] : command.permission.keys),
+  ...(command.alsoRequires ?? []).map((also) => also.permission),
+  ...(command.alsoRequiresByInput?.keys ?? []),
+];
+
+/** One person of both companies, who may run the command in each, with `entityId` in view. */
+function viewing(entityId: number, command: AnyCommand): Principal {
+  const keys = [...new Set(permissionsOf(command))];
+  const others = principalFor('executive').permissions.filter((g) => !keys.includes(g.key));
+  return principalFor('executive', [entityId], {
+    id: fixture.ownerId,
+    ...(fixture.teamIds[entityId] === undefined ? {} : { teamId: fixture.teamIds[entityId] }),
+    permissions: [...others, ...keys.map((key) => ({ key, scope: 'all' as const }))],
+  });
+}
+
+const answerOf = (error: unknown): string =>
+  isDomainError(error)
+    ? `${error.code}:${typeof error.details?.reason === 'string' ? error.details.reason : ''}`
+    : String(error);
+
+/** Sent by no page: the two a live talk runs with its own token, and an agent's record of its run. */
+const NO_PAGE = ['voice.session.token', 'voice.command.propose', 'agents.run.record'];
+/** The commands a page sends for a company, the platform's own left out. */
+const SENT = Object.entries(registry).filter(
+  ([name, command]) =>
+    !permissionsOf(command).some(isPlatformOnlyPermission) &&
+    !NO_PAGE.includes(name) &&
+    !Object.hasOwn(NOT_OF_A_COMPANY, name),
+);
+
+function formOf(name: string, command: AnyCommand): unknown {
+  const schema = () => z.toJSONSchema(command.input, { io: 'input', unrepresentable: 'any' });
+  return opened(INPUTS[name] ?? sample(schema() as Json), name);
+}
+
+/** How the audit trail filed a call. */
+const filedAs = (requestId: string) =>
+  asMigrator(async (m) =>
+    (
+      await m<{ outcome: string }[]>`select outcome from audit_logs where request_id = ${requestId}`
+    ).map((row) => row.outcome),
+  );
+
+describe('a form opened for company 1, sent while company 2 is in view', () => {
+  it('has an input for every command', () => {
+    const without = SENT.filter(
+      ([name, command]) => !command.input.safeParse(formOf(name, command)).success,
+    ).map(([name]) => name);
+    expect(without, 'give the command an input in FORMS').toEqual([]);
+  });
+
+  it.each(SENT)('%s saves nothing into company 2', { timeout: 20_000 }, async (name, command) => {
+    const input = formOf(name, command);
+    const requestId = newId();
+    const events: unknown[] = [];
+    // Those that act on the companies in view are run by their actions in the form's own.
+    const scope = Object.hasOwn(VIEW_COMMANDS, name)
+      ? { requestId, entityIds: [1] }
+      : { requestId };
+    const send = () =>
+      executeCommand(viewing(2, command), scope, command, input, {
+        openedFor: [1],
+        onCommitted: (stored) => {
+          events.push(...stored);
+        },
+      }).then(
+        () => 'saved',
+        (error: unknown) => answerOf(error),
+      );
+    expect(await send()).toBe('forbidden:company_changed');
+    expect(events).toEqual([]);
+    expect(await filedAs(requestId)).toEqual([expect.stringMatching(/^(denied|failed)$/)]);
+    // The company alone was the reason: with company 1 in view the same form is not refused for it.
+    const own = await asPrincipal(viewing(1, command), async (context) => {
+      await runCommand(command, { context, audit, outbox }, input);
+      throw new Error('undone');
+    }).catch((error: unknown) => (error instanceof Error ? answerOf(error) : ''));
+    expect(own).not.toBe('forbidden:');
+  });
+});
+
+describe('a command that takes its company from the request', () => {
+  it('stands here with what keeps it right', () => {
+    const places = [...scanCommandWrites().commands.values()].flatMap((w) => [...w.companies]);
+    expect(
+      [...new Set(places)].sort(),
+      'let the form or the record name the company, or run the command in openedCompanies() (docs/07-security.md §3.1), and list the place',
+    ).toEqual(Object.keys(FROM_THE_REQUEST).sort());
+  });
+
+  it('is a command of the registry', () => {
+    const listed = [...Object.keys(NOT_OF_A_COMPANY), ...Object.keys(VIEW_COMMANDS), ...NO_PAGE];
+    expect(listed.filter((name) => !Object.hasOwn(registry, name))).toEqual([]);
+  });
 });

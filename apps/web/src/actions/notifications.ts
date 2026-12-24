@@ -30,6 +30,7 @@ import {
   subscribePush as subscribeCommand,
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
+  type ExecuteOptions,
 } from '@shakti/domain';
 import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
@@ -40,6 +41,7 @@ import { noticeCounts } from './notice-count-cache';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
+  openedCompanies,
   parseInput,
   requestMeta,
   signedIn,
@@ -113,24 +115,29 @@ export async function noticeCount(): Promise<ActionResult<NoticeCountDto>> {
   });
 }
 
-/** A change to the caller's own notices, in the companies being viewed. */
+/** A change to the caller's own notices, in the companies being viewed or, when given, `entityIds`. */
 async function own<T>(
   action: string,
   schema: Schema<unknown>,
   command: AnyCommand,
   rawInput: unknown,
   idempotencyKey: unknown,
+  entityIds?: (options: ExecuteOptions) => readonly number[],
 ): Promise<ActionResult<T>> {
   return toResult(action, async () => {
     const principal = await signedIn();
     const input = parseInput(schema, rawInput);
     const meta = await requestMeta();
+    const options = commandOptions(meta, idempotencyKey);
     const result = (await executeCommand(
       principal,
-      { requestId: meta.requestId },
+      {
+        requestId: meta.requestId,
+        ...(entityIds === undefined ? {} : { entityIds: entityIds(options) }),
+      },
       command,
       input,
-      commandOptions(meta, idempotencyKey),
+      options,
     )) as T;
     noticeCounts.forget(principal.id);
     return result;
@@ -145,11 +152,22 @@ export async function markNoticesRead(
   return own('markNoticesRead', MarkNoticesReadInput, markCommand, rawInput, idempotencyKey);
 }
 
-/** Marks every unread notice of the caller in the companies being viewed read. */
+/**
+ * Marks every unread notice of the caller read, in the companies the list was opened for. There is
+ * nothing to send but the form's key, so the first argument, where a form's details go, is unused.
+ */
 export async function markAllNoticesRead(
-  idempotencyKey?: unknown,
+  _rawInput?: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<NoticesReadDto>> {
-  return own('markAllNoticesRead', MarkAllNoticesReadInput, markAllCommand, {}, idempotencyKey);
+  return own(
+    'markAllNoticesRead',
+    MarkAllNoticesReadInput,
+    markAllCommand,
+    {},
+    sentWith,
+    openedCompanies,
+  );
 }
 
 /** The caller's notification settings. */

@@ -1,4 +1,9 @@
-import { guideVersion, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import {
+  guideVersion,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
 import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { guideFileIds, memoryFileStore, uploadKey, type FileStore } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +36,8 @@ const { guideEdition } = await import('../src/print/guide-edition');
 
 const ENTITY = 2;
 let ids: string[];
+/** What the panel sends beside its input. */
+const sent = () => ({ key: newId(), openedFor: [ENTITY] });
 
 /** The guide's print number `print`, stored in `bucket`. */
 const printed = (print: number, bucket: string) => {
@@ -62,20 +69,23 @@ describe('asking for a role guide from the help panel', () => {
     state.store = memoryFileStore('guides-new');
     await printed(0, 'guides-old');
     await printed(1, 'guides-new');
-    expect(await requestGuide({})).toEqual({
+    expect(await requestGuide({}, sent())).toEqual({
       ok: true,
       data: { fileId: ids[1], guide: 'tele-caller' },
     });
     state.store = memoryFileStore('guides-old');
-    expect(await requestGuide({})).toMatchObject({ ok: true, data: { fileId: ids[0] } });
+    expect(await requestGuide({}, sent())).toMatchObject({ ok: true, data: { fileId: ids[0] } });
   });
 
   it('takes no bucket or edition from the browser, and is refused where no store exists', async () => {
     state.store = memoryFileStore('guides-new');
     for (const given of [{ bucket: 'guides-old' }, { edition: 'a'.repeat(64) }]) {
-      expect(await requestGuide(given)).toMatchObject({ ok: false, error: 'validation_failed' });
+      expect(await requestGuide(given, sent())).toMatchObject({
+        ok: false,
+        error: 'validation_failed',
+      });
     }
     state.store = undefined;
-    expect(await requestGuide({})).toMatchObject({ ok: false, error: 'files_unavailable' });
+    expect(await requestGuide({}, sent())).toMatchObject({ ok: false, error: 'files_unavailable' });
   });
 });

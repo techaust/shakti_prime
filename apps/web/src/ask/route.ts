@@ -21,6 +21,7 @@ import { apiFailure } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
+import { asOpenedFor } from '../opened-for-request';
 import type { Env } from '../realtime/keys';
 import { bosIssuer } from '../realtime/token';
 import { readTextWithin, refuseNonJson } from '../request-body';
@@ -124,7 +125,10 @@ async function caller(request: Request, deps: AskRouteDeps, requestId: string): 
   ) {
     return fail('forbidden');
   }
-  return { ok: true, principal };
+  // A voice session keeps the companies it was started for; a page says which it was drawn for.
+  const opened = authorization === null ? asOpenedFor(request.headers, principal) : principal;
+  if (opened === undefined) return fail('forbidden', 'company_changed');
+  return { ok: true, principal: opened };
 }
 
 const line = (event: AskStreamEvent): Uint8Array =>

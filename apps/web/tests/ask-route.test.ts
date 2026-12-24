@@ -19,6 +19,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askRoute, secondsToIstMidnight, type AskRouteDeps } from '../src/ask/route';
 import { askRouteDeps } from '../src/ask/route-deps';
+import { openedForHeader } from '../src/opened-for';
 
 // `POST /api/v1/ask` on real Postgres (docs/06-api.md §3.1): everything that refuses a question
 // before the stream, the stream's lines, and a repeated key answered from its record. The model is
@@ -80,7 +81,12 @@ function deps(
 function ask(body: unknown, headers: Record<string, string> = {}): Request {
   return new Request(`${ISSUER}/api/v1/ask`, {
     method: 'POST',
-    headers: { origin: ISSUER, 'content-type': 'application/json', ...headers },
+    headers: {
+      origin: ISSUER,
+      'content-type': 'application/json',
+      ...openedForHeader([1]),
+      ...headers,
+    },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }

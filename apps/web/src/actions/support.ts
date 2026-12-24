@@ -1,4 +1,10 @@
-import { DomainError, IdempotencyKeySchema, newId, type Principal } from '@shakti/contracts';
+import {
+  DomainError,
+  IdempotencyKeySchema,
+  newId,
+  SentWithSchema,
+  type Principal,
+} from '@shakti/contracts';
 import type { ClientMeta, ExecuteOptions } from '@shakti/domain';
 import { cookies, headers } from 'next/headers';
 import { clientMeta, platformRequestId } from '../auth/client-address';
@@ -76,18 +82,33 @@ export async function testNow(): Promise<Date | undefined> {
  * The options every action passes to `executeCommand`: the caller's address and browser for the
  * audit row, the nudge that has the outbox publisher deliver the command's events at once, and
  * the form's idempotency key when it sent one, so a double submit acts once (docs/06-api.md §1).
+ * `useCommand()` sends the key together with the companies its page was drawn for (`SentWith`),
+ * which the command compares with those in view (`companyChanged()`).
  */
-export function commandOptions(
-  meta: { client: ClientMeta },
-  idempotencyKey?: unknown,
-): ExecuteOptions {
-  return {
-    client: meta.client,
-    onCommitted: nudgeOutbox,
-    ...(idempotencyKey === undefined
-      ? {}
-      : { idempotencyKey: parseInput(IdempotencyKeySchema, idempotencyKey) }),
-  };
+export function commandOptions(meta: { client: ClientMeta }, sentWith?: unknown): ExecuteOptions {
+  const options: ExecuteOptions = { client: meta.client, onCommitted: nudgeOutbox };
+  if (sentWith === undefined) return options;
+  if (typeof sentWith === 'string') {
+    return { ...options, idempotencyKey: parseInput(IdempotencyKeySchema, sentWith) };
+  }
+  const { key, openedFor } = parseInput(SentWithSchema, sentWith);
+  return { ...options, idempotencyKey: key, openedFor };
+}
+
+/**
+ * The companies a write acts for that takes them from the companies in view and not from its form
+ * or its record (feedback, a guide, "mark all read", a person's roles, a question, a talk): those
+ * its page was drawn for. It runs in exactly these, so the request context refuses one that is no
+ * longer in view, and one the person was never given. A write that does not say them is refused.
+ */
+export function openedCompanies({ openedFor }: ExecuteOptions): [number, ...number[]] {
+  const [first, ...others] = openedFor ?? [];
+  if (first === undefined) {
+    throw new DomainError('forbidden', 'the write does not say which companies it was opened for', {
+      reason: 'company_changed',
+    });
+  }
+  return [first, ...others];
 }
 
 /** The part of a Zod schema the parser needs; the contracts package owns Zod itself. */

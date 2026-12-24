@@ -13,6 +13,7 @@ import { memoryKeyValue } from '@shakti/domain';
 import { decodeJwt } from 'jose';
 import { describe, expect, it } from 'vitest';
 import type { AgentRoomOptions, LiveKitRooms } from '../integrations/voice/livekit';
+import { openedForHeader } from '../opened-for';
 import { parseSigningKeys, type Env, type SigningKeys } from '../realtime/keys';
 import { newSigningKeyJson } from '../realtime/test-keys';
 import {
@@ -126,7 +127,7 @@ function sessionDeps(vars: Env, over: Partial<SessionRouteDeps> = {}) {
 function startRequest(body: unknown, headers: Record<string, string> = { origin: ISSUER }) {
   return new Request(`${ISSUER}/api/v1/voice/session`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: { 'content-type': 'application/json', ...openedForHeader([1, 2]), ...headers },
     body: JSON.stringify(body),
   });
 }

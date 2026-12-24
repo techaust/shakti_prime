@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useRef, useState, useTransition } from 'react';
+import type { SentWith } from '@shakti/contracts';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
+import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
@@ -80,8 +82,17 @@ function detailsOf(input: unknown): string {
 }
 
 /**
+ * An action's second argument: the form's key, with the companies the form was opened for on a
+ * screen of the BOS, so that a company chosen in another tab meanwhile is not saved into
+ * (docs/07-security.md §3.1).
+ */
+export function sentWith(key: string, openedFor: readonly number[]): SentWith | string {
+  return openedFor.length === 0 ? key : { key, openedFor: [...openedFor] };
+}
+
+/**
  * Runs a command action from a form or a confirmation (docs/06-api.md §1): one idempotency key per
- * rendered form, sent as the action's second argument, so a double press or a retry after a lost
+ * rendered form, sent as the action's second argument (`sentWith()`), so a double press or a retry after a lost
  * answer acts once. A form is rendered afresh (a dialog opens again, a page loads) for the next
  * change, which gives it a new key; after a failure the key stays, because nothing was stored. A
  * screen that shows one form after another without rendering it afresh (the calling workspace's
@@ -101,6 +112,7 @@ export function useCommand<T, I = unknown>(
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState<{ form: string | undefined; failure: CommandFailure }>();
   const attempts = useRef(0);
+  const openedFor = useOpenedFor();
 
   const run = useCallback(
     (
@@ -122,7 +134,7 @@ export function useCommand<T, I = unknown>(
       sent.current = current;
       inFlight.current.set(details, current.key);
       startTransition(async () => {
-        const result = await settle(() => action(input, current.key));
+        const result = await settle(() => action(input, sentWith(current.key, openedFor)));
         if (inFlight.current.get(details) === current.key) inFlight.current.delete(details);
         if (result.ok) {
           setFailed(undefined);
@@ -141,7 +153,7 @@ export function useCommand<T, I = unknown>(
         onFailed?.(failure);
       });
     },
-    [action, form],
+    [action, form, openedFor],
   );
 
   return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };

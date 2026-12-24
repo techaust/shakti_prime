@@ -14,8 +14,10 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { draftDirective } from '../../actions/playbook';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
+import { openedForHeader } from '../../opened-for';
 import { sourceHref } from '../../screens/ask';
 import { FailureMessage } from '../screens/failure';
+import { useOpenedFor } from '../screens/opened-for';
 import { signInAfter, useCommand, type CommandFailure } from '../screens/use-command';
 import { TypedQuestion } from './typed-question';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
@@ -96,6 +98,7 @@ export function VoiceScreen({
   openCommands?: readonly VoiceCommandDto[];
 }) {
   const t = useTranslations('voice');
+  const openedFor = useOpenedFor();
   const [mode, setMode] = useState<Mode>('ask');
   const [record, setRecord] = useState<'yes' | 'no' | undefined>();
   const [starting, setStarting] = useState(false);
@@ -233,7 +236,7 @@ export function VoiceScreen({
     try {
       const response = await fetch('/api/v1/voice/session', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...openedForHeader(openedFor) },
         body: JSON.stringify({ mode, consentRecording: record === 'yes' }),
       });
       if (!response.ok) {

@@ -43,6 +43,11 @@ export interface ExecuteOptions extends Omit<RunOptions, 'context' | 'audit' | '
    * (`idempotency/front.ts`). The table stays the authority.
    */
   idempotencyFront?: KeyValue;
+  /**
+   * The companies the page was drawn for, as the browser sent them. Only compared
+   * (`companyChanged()`), never a right.
+   */
+  openedFor?: readonly number[];
 }
 
 export interface QueryOptions {
@@ -106,6 +111,34 @@ export async function executeCommand<I extends z.ZodType, O extends z.ZodType>(
   );
 }
 
+/**
+ * The company in view is a cookie every tab of the browser shares, so a form opened for one company
+ * can be sent when another is in view (docs/07-security.md §3.1). Answers the refusal that says so:
+ * for a write that names a company the form was not opened for, before it runs, and in place of the
+ * "no access" or "not found" (`refused`) that the companies in view gave instead. `undefined` when
+ * the companies have nothing to do with it.
+ */
+export function companyChanged(
+  principal: Principal,
+  openedFor: readonly number[] | undefined,
+  { named, refused }: { named?: unknown; refused?: unknown },
+): DomainError | undefined {
+  if (openedFor === undefined) return undefined;
+  const elsewhere = typeof named === 'number' && !openedFor.includes(named);
+  const gone =
+    refused instanceof DomainError &&
+    (refused.code === 'forbidden' || refused.code === 'not_found') &&
+    openedFor.some((id) => !principal.entityIds.includes(id));
+  if (!elsewhere && !gone) return undefined;
+  return new DomainError('forbidden', 'the form was opened for other companies', {
+    reason: 'company_changed',
+  });
+}
+
+/** The company an input names, before it is parsed. */
+const namedCompany = (input: unknown): unknown =>
+  typeof input === 'object' && input !== null && 'entityId' in input ? input.entityId : undefined;
+
 async function runInContext<I extends z.ZodType, O extends z.ZodType>(
   principal: Principal,
   scoped: RequestScope,
@@ -113,7 +146,13 @@ async function runInContext<I extends z.ZodType, O extends z.ZodType>(
   input: unknown,
   options: Omit<ExecuteOptions, 'clock'>,
 ): Promise<z.output<O>> {
-  const { logger = defaultLogger, onCommitted, idempotencyFront, ...runOptions } = options;
+  const {
+    logger = defaultLogger,
+    onCommitted,
+    idempotencyFront,
+    openedFor,
+    ...runOptions
+  } = options;
   const key = runOptions.idempotencyKey;
   const front =
     idempotencyFront !== undefined && key !== undefined
@@ -145,12 +184,14 @@ async function runInContext<I extends z.ZodType, O extends z.ZodType>(
   };
   let result: z.output<O>;
   try {
+    const elsewhere = companyChanged(principal, openedFor, { named: namedCompany(input) });
+    if (elsewhere !== undefined) throw elsewhere;
     result = await withRequestContext(principal, scoped, (context) =>
       runCommand(command, { ...runOptions, audit: databaseAuditSink, outbox, context }, input),
     );
   } catch (error) {
     await recordRefusal(principal, scoped, command, input, error, runOptions, logger);
-    throw error;
+    throw companyChanged(principal, openedFor, { refused: error }) ?? error;
   }
   if (front !== undefined && idempotencyFront !== undefined && key !== undefined) {
     await writeFront(

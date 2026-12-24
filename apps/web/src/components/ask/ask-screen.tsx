@@ -22,6 +22,7 @@ import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
 import { signInAfter } from '../screens/use-command';
 import { FailureMessage } from '../screens/failure';
+import { useOpenedFor } from '../screens/opened-for';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 interface Open {
@@ -94,6 +95,7 @@ export function AskScreen({
   const read = useQuery<AskConversationDetailDto | undefined>();
   const more = useQuery<AskConversationPageDto>();
   const remove = useCommand(deleteAskConversation);
+  const openedFor = useOpenedFor();
   const box = useRef<HTMLTextAreaElement>(null);
   // Counts what the person has opened or asked here, so an answer that comes late knows whether the
   // conversation it belongs to is still the one shown.
@@ -197,6 +199,7 @@ export function AskScreen({
     try {
       await askQuestion(
         { conversationId: open?.conversation.id ?? null, question: text },
+        openedFor,
         {
           onLookup: (lookup) => {
             setLookups((all) => [...all, lookup]);
