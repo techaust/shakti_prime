@@ -113,6 +113,28 @@ describe('stopped after it', () => {
     await runAndKill('seed');
     await bench.admin`insert into accounts default values`;
     expect((await refused()).code).toBe('records-came-back');
+    // Before it asks for anything but the project.
+    expect(bench.questions).toHaveLength(1);
+    expect(bench.steps).toEqual([]);
+    expect((await bench.state()).rows).toBe(1);
+  });
+
+  it('refuses the second run when a record or the site comes back while its question stands', async () => {
+    await runAndKill('seed');
+    const answer = bench.hooks.answer;
+    const closed = bench.site.reply;
+    const meanwhile = (happens: () => unknown) => {
+      bench.hooks.answer = async (question) => {
+        if (question.includes('finish')) await happens();
+        return (await answer?.(question)) ?? '';
+      };
+    };
+    meanwhile(() => (bench.site.reply = () => ({ status: 200, body: '{}' })));
+    expect((await refused()).code).toBe('site-serves');
+    expect(bench.steps).toEqual([]);
+    bench.site.reply = closed;
+    meanwhile(() => bench.admin`insert into accounts default values`);
+    expect((await refused()).code).toBe('records-came-back');
     expect(bench.steps).toEqual([]);
     expect((await bench.state()).rows).toBe(1);
   });
@@ -152,6 +174,41 @@ describe('the end of the run', () => {
     bench.hooks.worked = worked;
     await cleanStart(bench.tools);
     expect((await bench.state()).mark).toBeNull();
+  });
+
+  it('stays shut when a mark of go-live or a record appears before the end', async () => {
+    const worked = bench.hooks.worked;
+    const afterSeed = (statement: string) => {
+      bench.hooks.worked = async (step) => {
+        if (step === 'seed') await bench.admin.unsafe(statement);
+        await worked?.(step);
+      };
+    };
+    afterSeed('insert into accounts default values');
+    const error = await refused();
+    expect(error.code).toBe('not-first-day');
+    expect(error.message).toContain('it holds records already');
+    await bench.admin`delete from accounts`;
+    afterSeed(`comment on schema public is 'shakti live'`);
+    expect((await refused()).code).toBe('live');
+    expect((await bench.state()).signIn).toEqual([false, false]);
+  });
+
+  it('holds every table from the last count to the emptying, so nobody can write in between', async () => {
+    const empty = bench.tools.work.empty;
+    let written: unknown;
+    bench.tools.work.empty = async (tx) => {
+      written = await bench.admin
+        .begin(async (other) => {
+          await other`set local lock_timeout = '200ms'`;
+          await other`insert into accounts default values`;
+          return 'written';
+        })
+        .catch((error: unknown) => (error as { code?: unknown }).code);
+      await empty(tx);
+    };
+    await cleanStart(bench.tools);
+    expect(written).toBe('55P03');
   });
 
   it("ends the app's open sessions before it starts again", async () => {
