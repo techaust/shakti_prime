@@ -21,6 +21,7 @@ import { erasePrivacyRequest, exportPrivacyRequest } from '../../src/commands/pr
 import { listAccountDuplicates } from '../../src/queries/crm/duplicates';
 import { getPrivacyRequest } from '../../src/queries/privacy/privacy';
 import {
+  seenNow,
   accounts,
   BLANK,
   claimOf,
@@ -534,6 +535,7 @@ describe('the question before an erasure', () => {
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     expect(done.erasure.erased.customers).toBe(3);
     expect((await caseOf(exec, requestId)).joinedCustomers).toBeNull();

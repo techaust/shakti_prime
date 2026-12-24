@@ -1,6 +1,6 @@
 'use client';
 
-import type { PrivacyItemDto, PrivacyRequestDto } from '@shakti/contracts';
+import type { PrivacyItemsDto, PrivacyRequestDto, PrivacySeen } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -16,6 +16,8 @@ import { usePrivacyText } from './use-privacy-text';
 /** What the last question before an erasure says of the choices made; none when none was asked. */
 export interface EraseQuestion {
   chosen: Chosen | undefined;
+  /** What the page showed, which the command compares with what is so when it erases. */
+  seen: PrivacySeen | null;
   /** Erasing what waited for an order, after the rest was erased. */
   left: boolean;
   button: HTMLButtonElement | null;
@@ -28,14 +30,14 @@ export interface EraseQuestion {
  */
 export function ErasureSection({
   request,
-  items,
+  before,
   companies,
   canWrite,
   onErase,
 }: {
   request: PrivacyRequestDto;
-  /** Undefined when they could not be read: nothing is erased unseen. */
-  items: readonly PrivacyItemDto[] | undefined;
+  /** Undefined when it could not be read: nothing is erased unseen. */
+  before: PrivacyItemsDto | undefined;
   companies: Readonly<Record<number, string>>;
   canWrite: boolean;
   onErase: (question: EraseQuestion) => void;
@@ -54,16 +56,21 @@ export function ErasureSection({
         ) : (
           <>
             <p className="text-sm">{inHand ? t('erasure.notYet') : t('erasure.startFirst')}</p>
-            {!canWrite || !inHand ? null : items === undefined ? (
+            {!canWrite || !inHand ? null : before === undefined ? (
               <NoticeBand tone="failed" title={t('erasure.choicesFailed')} />
             ) : (
               <ErasureChoices
                 requestId={request.id}
                 entityId={request.entityId}
-                items={items}
+                items={before.items}
                 companies={companies}
-                onErase={(chosen, button) => {
-                  onErase({ chosen: items.length === 0 ? undefined : chosen, left: false, button });
+                onErase={(chosen, choices, button) => {
+                  onErase({
+                    chosen: before.items.length === 0 ? undefined : chosen,
+                    seen: { version: before.version, choices },
+                    left: false,
+                    button,
+                  });
                 }}
               />
             )}
@@ -92,7 +99,12 @@ export function ErasureSection({
                   ref={leftButton}
                   variant="secondary"
                   onClick={() => {
-                    onErase({ chosen: undefined, left: true, button: leftButton.current });
+                    onErase({
+                      chosen: undefined,
+                      seen: null,
+                      left: true,
+                      button: leftButton.current,
+                    });
                   }}
                 >
                   {t('erasure.eraseLeft')}

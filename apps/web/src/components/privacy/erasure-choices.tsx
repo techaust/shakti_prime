@@ -1,6 +1,6 @@
 'use client';
 
-import type { PrivacyItemChoice, PrivacyItemDto } from '@shakti/contracts';
+import type { PrivacyItemChoice, PrivacyItemDto, PrivacySeen } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { RadioField } from '@shakti/ui/radio-field';
@@ -199,7 +199,11 @@ export function ErasureChoices({
   entityId: number;
   items: readonly PrivacyItemDto[];
   companies: Readonly<Record<number, string>>;
-  onErase: (chosen: Chosen, button: HTMLButtonElement | null) => void;
+  onErase: (
+    chosen: Chosen,
+    choices: PrivacySeen['choices'],
+    button: HTMLButtonElement | null,
+  ) => void;
 }) {
   const t = useTranslations('privacy');
   const router = useRouter();
@@ -231,7 +235,7 @@ export function ErasureChoices({
     setPressed((p) => ({ ...p, [key]: choice }));
     waiting.current += 1;
     run(
-      { entityId, requestId, kind: item.kind, recordId: item.recordId, choice },
+      { entityId, requestId, kind: item.kind, recordIds: [item.recordId], choice },
       (saved) => {
         waiting.current -= 1;
         if (waiting.current === 0 && saved.left !== leftNow.current) router.refresh();
@@ -279,7 +283,11 @@ export function ErasureChoices({
         const n = g.items.filter((i) => choiceOf(i) === choice).length;
         return n === 0 ? [] : [{ kind: g.kind, count: n }];
       });
-    onErase({ erase: count('erase'), keep: count('keep') }, button.current);
+    const choices = items.flatMap((i) => {
+      const choice = choiceOf(i);
+      return choice === null ? [] : [{ kind: i.kind, recordId: i.recordId, choice }];
+    });
+    onErase({ erase: count('erase'), keep: count('keep') }, choices, button.current);
   }
 
   return (

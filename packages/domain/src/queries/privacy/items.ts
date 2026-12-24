@@ -4,9 +4,11 @@ import {
   type PrivacyItemClosed,
   type PrivacyItemKind,
   PrivacyItemsDto,
+  type PrivacyOpenOrder,
+  type PrivacyOwnCount,
 } from '@shakti/contracts';
-import type { RequestContext, RequestTx } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import type { RequestContext } from '@shakti/db';
+import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { parseQueryInput } from '../parse-input';
@@ -24,21 +26,23 @@ export interface PrivacyItemRow {
   detail: string | null;
   customer: { id: string; name: string } | null;
   namesAsker: boolean;
+  order: PrivacyOpenOrder | null;
   choice: PrivacyItemChoice | null;
 }
 
+/** The order a row `x` names, with its company when the caller may open it. */
+const ORDER = sql`
+  case when x.order_id is not null then
+    json_build_object('id', x.order_id, 'no', x.order_no,
+                      'entityId', (select so.entity_id from sales_orders so where so.id = x.order_id))
+  end`;
+
 /**
- * The records an erasure request asks about (`app.privacy_erasure_items()` names them in every
- * company), each read under the caller's own row security: one they may not open has no words and
- * says why it is `closed`. With `recordId`, only that one.
+ * Records of an erasure request, named by `source` with the columns of
+ * `app.privacy_erasure_items()`, each read under the caller's own row security: one they may not
+ * open has no words and says why it is `closed`.
  */
-export async function privacyItemRows(
-  tx: RequestTx,
-  request: { entityId: number; requestId: string; recordId?: string },
-): Promise<PrivacyItemRow[]> {
-  const only =
-    request.recordId === undefined ? sql`true` : sql`x.record_id = ${request.recordId}::uuid`;
-  return (await tx.execute(sql`
+export const privacyItemsFrom = (source: SQL) => sql`
     select x.kind, x.record_id as "recordId", x.entity_id as "entityId", x.at,
            c.closed, r.text, r.detail,
            case when c.closed = 'uploader'
@@ -46,8 +50,9 @@ export async function privacyItemRows(
            case when ca.id is not null then json_build_object('id', ca.id, 'name', ca.name) end as customer,
            -- A sign that the person is named is told only with the words it is in, or of a customer
            -- that is part of one the caller may open.
-           coalesce(c.closed, 'joined') = 'joined' and x.names_asker as "namesAsker", x.choice
-      from app.privacy_erasure_items(${request.entityId}::smallint, ${request.requestId}::uuid) x
+           coalesce(c.closed, 'joined') = 'joined' and x.names_asker as "namesAsker", x.choice,
+           ${ORDER} as "order"
+      from ${source} x
       left join lateral (
         select true as visible, a.name as text, null::text as detail, a.id as account_id
           from accounts a where x.kind = 'customer' and a.id = x.record_id
@@ -88,20 +93,58 @@ export async function privacyItemRows(
                     when x.kind = 'upload' and x.entity_id = any (app.entity_ids()) then 'uploader'
                     when x.kind = 'customer' and ca.id is not null then 'joined'
                     else 'elsewhere' end as closed) c
-     where ${only}`)) as unknown as PrivacyItemRow[];
+     order by x.at, x.record_id`;
+
+interface Told {
+  items: PrivacyItemRow[];
+  version: string;
+  own: PrivacyOwnCount[];
+  people: number;
+  orders: PrivacyOpenOrder[];
+  others: string[];
 }
 
+/** What the case tells beside the records to choose about, of the rows `x`. */
+const TOLD = sql`
+  select max(x.version) as version,
+         count(*) filter (where x.kind = 'person' and x.whose = 'asker')::int as people,
+         coalesce((select json_agg(json_build_object('kind', k.kind, 'count', k.n))
+                     from (select o.kind, count(*)::int as n from told o
+                            where o.whose = 'asker' and o.kind not in ('person', 'order') group by o.kind) k),
+                  '[]'::json) as own,
+         coalesce(json_agg(${ORDER} order by x.at, x.record_id)
+                    filter (where x.kind = 'order'), '[]'::json) as orders,
+         -- Read as the viewer reads people: a name they may not read is left out.
+         coalesce((select json_agg(c.name order by c.name)
+                     from contacts c
+                    where c.name <> ''
+                      and c.id in (select o.record_id from told o where o.kind = 'person' and o.whose = 'other')),
+                  '[]'::json) as others
+    from told x`;
+
 /**
- * `privacy.request.items`: what the person who handles an erasure request decides about before it
- * is done, one line each (docs/runs/phase7/fu-erase-own.md, point 4). Empty for a request that
- * asks about nothing.
+ * `privacy.request.items`: what the person who handles an erasure request sees before it is done
+ * (docs/runs/phase7/fu-erase-own.md, point 4): the records they decide about, one line each; how
+ * many go without being asked, by kind; the other people of the customers; and the person's orders
+ * under way. No record for a request that asks about nothing.
  */
 export async function listPrivacyItems(ctx: Ctx, rawInput: unknown): Promise<PrivacyItemsDto> {
   const input = parseQueryInput(ListPrivacyItemsInput, rawInput, 'privacy.request.items');
   checkPermission(ctx.principal, 'privacy.write', 'entity');
   assertEntityInScope(ctx.entityIds, input.entityId);
-  const rows = await privacyItemRows(ctx.tx, input);
+  // Classified once: the rest is read from what that found.
+  const [found] = (await ctx.tx.execute(sql`
+    with told as materialized (
+      select * from app.privacy_erasure_items(${input.entityId}::smallint, ${input.requestId}::uuid))
+    select coalesce((select json_agg(i) from (${privacyItemsFrom(sql`(select * from told where whose = 'unclear')`)}) i),
+                    '[]'::json) as items, x.*
+      from (${TOLD}) x`)) as unknown as Told[];
   return PrivacyItemsDto.parse({
-    items: rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() })),
+    items: (found?.items ?? []).map((r) => ({ ...r, at: new Date(r.at).toISOString() })),
+    own: found?.own ?? [],
+    people: found?.people ?? 0,
+    others: found?.others ?? [],
+    orders: found?.orders ?? [],
+    version: found?.version ?? '',
   });
 }

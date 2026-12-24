@@ -34,13 +34,19 @@ export const PRIVACY_ITEM_CHOICES = ['erase', 'keep'] as const;
 export const PrivacyItemChoiceSchema = z.enum(PRIVACY_ITEM_CHOICES);
 export type PrivacyItemChoice = z.infer<typeof PrivacyItemChoiceSchema>;
 
-/** `privacy.request.item.choose`: one record of an erasure request in hand, erased or kept. */
+/** The most records one choice is made about at once. */
+export const PRIVACY_ITEMS_AT_ONCE = 500;
+
+/**
+ * `privacy.request.item.choose`: a record of an erasure request in hand, or several of one kind,
+ * erased or kept.
+ */
 export const ChoosePrivacyItemInput = z
   .object({
     entityId: EntityIdSchema,
     requestId: IdSchema,
     kind: PrivacyItemKindSchema,
-    recordId: IdSchema,
+    recordIds: z.array(IdSchema).min(1).max(PRIVACY_ITEMS_AT_ONCE),
     choice: PrivacyItemChoiceSchema,
   })
   .strict();
@@ -51,7 +57,7 @@ export const PrivacyItemChosenDto = z
   .object({
     requestId: IdSchema,
     kind: PrivacyItemKindSchema,
-    recordId: IdSchema,
+    recordIds: z.array(IdSchema),
     choice: PrivacyItemChoiceSchema,
     left: z.number().int().min(0),
   })
@@ -74,6 +80,12 @@ export type ListPrivacyItemsInput = z.input<typeof ListPrivacyItemsInput>;
 export const PRIVACY_ITEM_CLOSED = ['elsewhere', 'uploader', 'joined'] as const;
 export const PrivacyItemClosedSchema = z.enum(PRIVACY_ITEM_CLOSED);
 export type PrivacyItemClosed = z.infer<typeof PrivacyItemClosedSchema>;
+
+/** An order under way, with its company when the viewer may open it. */
+export const PrivacyOpenOrderSchema = z
+  .object({ id: IdSchema, no: z.string(), entityId: EntityIdSchema.nullable() })
+  .strict();
+export type PrivacyOpenOrder = z.infer<typeof PrivacyOpenOrderSchema>;
 
 /**
  * One record to choose about. What it says is read under the viewer's own row security: with
@@ -98,10 +110,55 @@ export const PrivacyItemDto = z
     customer: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),
+    /** The order under way it waits for when it is erased: a customer's name stays until then. */
+    order: PrivacyOpenOrderSchema.nullable(),
     choice: PrivacyItemChoiceSchema.nullable(),
   })
   .strict();
 export type PrivacyItemDto = z.infer<typeof PrivacyItemDto>;
 
-export const PrivacyItemsDto = z.object({ items: z.array(PrivacyItemDto) }).strict();
+/** How many records of one kind go without being asked about, since they are shown to be theirs. */
+export const PrivacyOwnCountSchema = z
+  .object({ kind: PrivacyItemKindSchema, count: z.number().int().min(1) })
+  .strict();
+export type PrivacyOwnCount = z.infer<typeof PrivacyOwnCountSchema>;
+
+/** Everything an erasure case shows before its last question. */
+export const PrivacyItemsDto = z
+  .object({
+    items: z.array(PrivacyItemDto),
+    own: z.array(PrivacyOwnCountSchema),
+    /** How many records of the person the erasure takes: more than one when typed in again. */
+    people: z.number().int().min(0),
+    /** The other people of their customers, by name, as the viewer may read them. */
+    others: z.array(z.string()),
+    /** Their orders under way, which hold back what they need of the person's. */
+    orders: z.array(PrivacyOpenOrderSchema),
+    /** All of the above but the choices, in one word, for `ErasePrivacyRequestInput.seen`. */
+    version: z.string().max(64),
+  })
+  .strict();
 export type PrivacyItemsDto = z.infer<typeof PrivacyItemsDto>;
+
+/**
+ * What the last question before an erasure showed: the page's version and each choice on it. The
+ * command compares it with what the erasure goes by, under its locks, and refuses when anything
+ * has changed since (`privacy_erasure_changed`).
+ */
+export const PrivacySeenSchema = z
+  .object({
+    version: z.string().max(64),
+    choices: z
+      .array(
+        z
+          .object({
+            kind: PrivacyItemKindSchema,
+            recordId: IdSchema,
+            choice: PrivacyItemChoiceSchema,
+          })
+          .strict(),
+      )
+      .max(20_000),
+  })
+  .strict();
+export type PrivacySeen = z.infer<typeof PrivacySeenSchema>;

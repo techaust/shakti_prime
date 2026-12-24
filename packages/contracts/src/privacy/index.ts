@@ -4,6 +4,7 @@ import { EmailSchema } from '../auth/enums';
 import { PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
+import { PrivacySeenSchema } from './items';
 
 /**
  * DP1: a person's rights requests under the DPDP Act and the privacy incident register
@@ -352,10 +353,16 @@ export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;
 
 /**
  * `privacy.request.erase`: the person's records erased, once the Executive confirmed on screen
- * that it cannot be undone (`confirm`).
+ * that it cannot be undone (`confirm`), with what the question showed (`seen`). Null for someone
+ * on the staff, and for what is left of an erasure done before: neither question shows any.
  */
 export const ErasePrivacyRequestInput = z
-  .object({ entityId: EntityIdSchema, requestId: IdSchema, confirm: z.literal(true) })
+  .object({
+    entityId: EntityIdSchema,
+    requestId: IdSchema,
+    confirm: z.literal(true),
+    seen: PrivacySeenSchema.nullable(),
+  })
   .strict();
 export type ErasePrivacyRequestInput = z.input<typeof ErasePrivacyRequestInput>;
 

@@ -28,14 +28,18 @@ import {
   customer,
   erase,
   eraseNow,
+  eraseSeen,
   erasureExecutive,
   inHand,
   itemsOf,
   join,
+  pageOf,
   placesOf,
   reasonOf,
   rowsOf,
   run,
+  seenNow,
+  seenOf,
   undo,
   valuesOf,
   type Customer,
@@ -607,6 +611,68 @@ describe('two people typed on one customer', () => {
   });
 });
 
+describe('the last question before an erasure', () => {
+  /** Two notes to choose about, each with a choice, and what the question then shows. */
+  async function asked() {
+    const first = await customer();
+    await addPerson(first.account);
+    const notes = [
+      await note(first.account, 'Gate is on the left'),
+      await note(first.account, 'Rings after six'),
+    ] as const;
+    const requestId = await inHand('erasure', contact(first.person));
+    const pick = async (at: 0 | 1, choice: 'erase' | 'keep') => {
+      const item = (await itemsOf(requestId)).find((i) => i.recordId === notes[at]);
+      if (item === undefined) throw new Error('the note was not asked about');
+      await choose(requestId, item, choice);
+    };
+    await pick(0, 'keep');
+    await pick(1, 'erase');
+    const left = async () =>
+      (await Promise.all(notes.map((id) => rowsOf('activities', 'id', id)))).map((r) => r.length);
+    return { first, notes, requestId, pick, left, shown: await seenNow(requestId) };
+  }
+
+  it('erases nothing once a colleague changed a choice, though the counts are as they were', async () => {
+    const q = await asked();
+    await q.pick(0, 'erase');
+    expect(await reasonOf(eraseSeen(q.requestId, q.shown))).toBe('privacy_erasure_changed');
+    // One kept and one erased again, as the question said, and not the ones it meant.
+    await q.pick(1, 'keep');
+    expect(await reasonOf(eraseSeen(q.requestId, q.shown))).toBe('privacy_erasure_changed');
+    expect(await q.left()).toEqual([1, 1]);
+    expect(await rowsOf('contacts', 'id', q.first.person)).toMatchObject([
+      { row: { name: q.first.personName } },
+    ]);
+    // Asked again, it goes by what is said now.
+    await eraseNow(q.requestId);
+    expect(await q.left()).toEqual([0, 1]);
+  });
+
+  it('erases nothing when a record of theirs came that it did not count', async () => {
+    const q = await asked();
+    const later = await note(q.first.account, 'Asked for a loan', q.first.lead);
+    expect(await reasonOf(eraseSeen(q.requestId, q.shown))).toBe('privacy_erasure_changed');
+    expect(await rowsOf('activities', 'id', later)).toHaveLength(1);
+    // One more to choose about is asked for by its own sentence.
+    const free = await note(q.first.account, 'Wants a visit');
+    expect(await reasonOf(eraseSeen(q.requestId, q.shown))).toBe('privacy_erasure_choices_missing');
+    expect(await rowsOf('activities', 'id', free)).toHaveLength(1);
+  });
+
+  it('is needed on a customer of their own too', async () => {
+    const own = await customer();
+    const requestId = await inHand('erasure', contact(own.person));
+    const page = await pageOf(requestId);
+    expect(page).toMatchObject({ items: [], people: 1, others: [], orders: [] });
+    expect(page.own.map((o) => `${o.kind}:${o.count}`).sort()).toEqual(['lead:1', 'site:1']);
+    expect(await reasonOf(eraseSeen(requestId, null))).toBe('privacy_erasure_changed');
+    expect(await accounts(own.account)).toMatchObject([{ name: own.name }]);
+    await eraseSeen(requestId, seenOf(page));
+    expect(await placesOf(valuesOf(own))).toEqual([]);
+  });
+});
+
 describe('an erasure asked for by lead', () => {
   const lead1 = (id: string) => ({ kind: 'lead', id });
 
@@ -947,7 +1013,15 @@ describe('at the same time', () => {
     // The customer that stays was the first one's alone: its name is asked about.
     for (const id of requests)
       for (const item of await itemsOf(id)) await choose(id, item, 'erase');
-    await Promise.all(requests.map((id) => eraseNow(id)));
+    const both = await Promise.allSettled(requests.map((id) => eraseNow(id)));
+    // The second was asked while the first person was still there: it is asked again.
+    expect(both.some((r) => r.status === 'fulfilled')).toBe(true);
+    for (const [i, id] of requests.entries()) {
+      const done = both[i];
+      if (done?.status !== 'rejected') continue;
+      expect(await reasonOf(Promise.reject(done.reason as Error))).toBe('privacy_erasure_changed');
+      await eraseNow(id);
+    }
     expect(await placesOf([...valuesOf(one), ...valuesOf(two)])).toEqual([]);
   });
 
@@ -1073,7 +1147,7 @@ describe('the choice', () => {
     await addPerson(first.account);
     const free = await note(first.account, 'Gate is on the left');
     const requestId = await inHand('erasure', contact(first.person));
-    const input = { entityId: 1, requestId, kind: 'note', recordId: free, choice: 'erase' };
+    const input = { entityId: 1, requestId, kind: 'note', recordIds: [free], choice: 'erase' };
     for (const role of ['general_manager', 'sales_team_lead', 'system:workers'] as const) {
       const who = await createTestPrincipal(role, [1]);
       expect(await codeOf(run(who, choosePrivacyItem, input)), role).toBe('forbidden');
@@ -1088,8 +1162,8 @@ describe('the choice', () => {
     expect(await codeOf(listed(outside, requestId))).toBe('forbidden');
     // Only what is asked: not a record shown to be someone's, nor one of another kind.
     for (const wrong of [
-      { kind: 'lead', recordId: first.lead },
-      { kind: 'task', recordId: free },
+      { kind: 'lead', recordIds: [first.lead] },
+      { kind: 'task', recordIds: [free] },
     ]) {
       expect(await reasonOf(run(exec, choosePrivacyItem, { ...input, ...wrong }))).toBe(
         'privacy_item_missing',
@@ -1130,7 +1204,7 @@ describe('the choice', () => {
     expect(items).toMatchObject([
       { kind: 'note', recordId: away, entityId: 2, closed: 'elsewhere', text: null, detail: null },
     ]);
-    const input = { entityId: 1, requestId, kind: 'note', recordId: away, choice: 'erase' };
+    const input = { entityId: 1, requestId, kind: 'note', recordIds: [away], choice: 'erase' };
     expect(await reasonOf(run(here, choosePrivacyItem, input))).toBe('privacy_item_hidden');
     await run(exec, choosePrivacyItem, input);
     await eraseNow(requestId);
@@ -1161,7 +1235,7 @@ describe('the choice', () => {
           entityId: 2,
           requestId,
           kind: 'upload',
-          recordId: upload,
+          recordIds: [upload],
           choice: 'erase',
         }),
       ),

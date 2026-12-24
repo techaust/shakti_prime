@@ -1,4 +1,9 @@
-import type { PrivacyErasure, PrivacyItemDto, PrivacyRequestDto } from '@shakti/contracts';
+import type {
+  PrivacyErasure,
+  PrivacyItemDto,
+  PrivacyItemsDto,
+  PrivacyRequestDto,
+} from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -74,9 +79,21 @@ function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
     customer: null,
     namesAsker: false,
     choice: null,
+    order: null,
     ...over,
   };
 }
+
+/** The page's reading of a case: these records to choose about, and what is told beside them. */
+const page = (items: PrivacyItemDto[], over: Partial<PrivacyItemsDto> = {}): PrivacyItemsDto => ({
+  items,
+  own: [],
+  people: 1,
+  others: [],
+  orders: [],
+  version: 'v1',
+  ...over,
+});
 
 const section = (
   items: PrivacyItemDto[] | undefined,
@@ -86,7 +103,7 @@ const section = (
   drawn(
     <ErasureSection
       request={{ ...CASE, ...request }}
-      items={items}
+      before={items === undefined ? undefined : page(items)}
       companies={{ 1: 'First company', 2: 'Second company' }}
       canWrite={canWrite}
       onErase={() => undefined}

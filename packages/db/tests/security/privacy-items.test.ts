@@ -124,7 +124,8 @@ const as = (who: Principal, query: SQL) =>
 const items = (id: string, entity = 1) =>
   sql`select * from app.privacy_erasure_items(${entity}::smallint, ${id}::uuid)`;
 const choice = (id: string, kind: string, record: string, chosen = 'keep', entity = 1) =>
-  sql`select app.choose_privacy_item(${entity}::smallint, ${id}::uuid, ${kind}, ${record}::uuid, ${chosen}) as left`;
+  sql`select c.others_left as left from app.choose_privacy_items(
+        ${entity}::smallint, ${id}::uuid, ${kind}, array[${record}::uuid], ${chosen}) c`;
 const eraseAll = (id: string, entity = 1) =>
   sql`select app.erase_privacy_subject(${entity}::smallint, ${id}::uuid) as answer`;
 const eraseLeft = (id: string, entity = 1) =>
@@ -155,7 +156,8 @@ describe('the definers', () => {
          where p.pronamespace = 'app'::regnamespace
            and p.proname in ('privacy_people_on', 'privacy_whose', 'privacy_words_name', 'privacy_telling',
                              'privacy_shared_records', 'privacy_open_orders', 'privacy_asked_kinds',
-                             'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_item',
+                             'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_items',
+                             'privacy_whose_number', 'privacy_call_holds',
                              'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance',
                              'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
@@ -163,7 +165,7 @@ describe('the definers', () => {
          order by 1, 2`,
     );
     expect(rows.map((r) => `${r.name} ${r.role}`)).toEqual([
-      'choose_privacy_item app_user',
+      'choose_privacy_items app_user',
       'erase_privacy_left app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
@@ -175,10 +177,26 @@ describe('the definers', () => {
   it('answer only for an erasure in hand, and take only what it asks about', async () => {
     expect(await as(exec, items(access))).toEqual([]);
     expect(await as(exec, items(newId()))).toEqual([]);
-    expect((await as(exec, items(erasure))).map((i) => [i.kind, i.record_id, i.choice])).toEqual([
+    const told = await as(exec, items(erasure));
+    expect(
+      told.filter((i) => i.whose === 'unclear').map((i) => [i.kind, i.record_id, i.choice]),
+    ).toEqual([
       ['note', note, null],
       ['note', noteElsewhere, null],
     ]);
+    // Beside them what goes unasked, the asker, the other person and the order under way.
+    expect(
+      told.flatMap((i) => (i.kind === 'person' ? [[i.record_id, i.whose]] : [])).sort(),
+    ).toEqual(
+      [
+        [asker, 'asker'],
+        [other, 'other'],
+      ].sort(),
+    );
+    expect(told.filter((i) => i.kind === 'order')).toMatchObject([
+      { record_id: order, whose: 'asker', order_id: order },
+    ]);
+    expect(new Set(told.map((i) => i.version)).size).toBe(1);
     expect((await failure(as(exec, choice(newId(), 'note', note)))).code).toBe('P0002');
     expect(await failure(as(exec, choice(access, 'note', note)))).toMatchObject({
       constraint: 'privacy_request_transition_not_allowed',
@@ -195,7 +213,20 @@ describe('the definers', () => {
     }
     expect((await failure(as(exec, choice(erasure, 'note', note, 'perhaps')))).code).toBe('23514');
     // One of a company the caller does not act for.
-    expect((await failure(as(exec, choice(erasure, 'note', noteElsewhere)))).code).toBe('42501');
+    expect(await failure(as(exec, choice(erasure, 'note', noteElsewhere)))).toMatchObject({
+      constraint: 'privacy_item_elsewhere',
+    });
+    // Several at once are all of one kind and all asked about, or none is chosen.
+    for (const several of [sql`array[${note}::uuid, ${newId()}::uuid]`, sql`'{}'::uuid[]`]) {
+      expect(
+        await failure(
+          as(
+            exec,
+            sql`select * from app.choose_privacy_items(1::smallint, ${erasure}::uuid, 'note', ${several}, 'keep')`,
+          ),
+        ),
+      ).toMatchObject({ constraint: 'privacy_item_not_asked' });
+    }
     expect((await failure(as(exec, eraseLeft(erasure)))).code).toBe('23514');
   });
 });

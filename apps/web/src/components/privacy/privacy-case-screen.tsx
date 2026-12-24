@@ -1,6 +1,6 @@
 'use client';
 
-import type { PrivacyItemDto, PrivacyRequestDto } from '@shakti/contracts';
+import type { PrivacyItemsDto, PrivacyRequestDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast, type ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -44,13 +44,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  */
 export function PrivacyCaseScreen({
   request,
-  items,
+  before,
   companies,
   canWrite,
 }: {
   request: PrivacyRequestDto;
-  /** What an erasure in hand asks about first; undefined when it could not be read. */
-  items: readonly PrivacyItemDto[] | undefined;
+  /** What an erasure in hand shows first; undefined for any other case, or when it could not be read. */
+  before: PrivacyItemsDto | undefined;
   /** The viewer's companies by name. */
   companies: Readonly<Record<number, string>>;
   canWrite: boolean;
@@ -256,7 +256,7 @@ export function PrivacyCaseScreen({
       {request.kind === 'erasure' ? (
         <ErasureSection
           request={request}
-          items={items}
+          before={before}
           companies={companies}
           canWrite={canWrite}
           onErase={(question) => {
@@ -290,9 +290,11 @@ export function PrivacyCaseScreen({
           {...ref}
           person={person}
           joined={request.joinedCustomers}
-          chosen={open.question.chosen}
-          left={open.question.left}
+          question={open.question}
           returnFocusTo={open.returnFocusTo}
+          onChanged={() => {
+            router.refresh();
+          }}
           onClose={() => {
             setOpen(undefined);
           }}

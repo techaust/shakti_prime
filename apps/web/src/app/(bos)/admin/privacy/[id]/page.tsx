@@ -51,12 +51,12 @@ export default async function PrivacyCasePage({
   const canWrite = hasGrant(principal.permissions, 'privacy.write', 'entity');
   const chooses =
     canWrite && data.kind === 'erasure' && data.state === 'in_progress' && data.erasedAt === null;
-  const items = chooses ? await listPrivacyItems({ entityId, requestId: id }) : undefined;
+  const before = chooses ? await listPrivacyItems({ entityId, requestId: id }) : undefined;
   return (
     <PrivacyCaseScreen
       request={data}
-      // Undefined when they could not be read: the page then says so and erases nothing.
-      items={items === undefined ? [] : items.ok ? items.data.items : undefined}
+      // Undefined when it could not be read: the page then says so and erases nothing.
+      before={before?.ok === true ? before.data : undefined}
       companies={companyNames(access)}
       canWrite={canWrite}
     />
