@@ -3,31 +3,26 @@ import { Button, EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { ReportList } from '../../../components/reports/find-report';
 import { Page } from '../../../components/shell/page';
-import { navAnyOf, navRequires } from '../../../nav';
+import { navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { reportPath } from '../../../screens/report-library';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(
-    navRequires('reports'),
-    (await getTranslations('reports'))('title'),
-    navAnyOf('reports'),
-  );
+  return screenTitle(navRequires('reports'), (await getTranslations('reports'))('title'));
 }
 
 /**
  * Reports (docs/runs/phase7/vs-insight.md point 1, BLUEPRINT §8.10): the one library, every report
  * the person's grants read, by the work it is about. A report they cannot read is not listed, so a
- * person without `finance.cost.read` reads of no stock value and no job costs.
+ * person without `finance.cost.read` reads of no stock value and no job costs. Whoever reads none is
+ * told whose the reports are and where their own figures stand; no menu brings them here.
  */
 export default async function ReportsPage() {
-  const { principal, can } = await screenAccess(navRequires('reports'));
-  if (!navAnyOf('reports').some((g) => can(g.key, g.scope))) notFound();
+  const { principal } = await screenAccess(navRequires('reports'));
   const t = await getTranslations('reports');
   const words = await getTranslations('reportPages.library');
   const groups = reportLibrary(principal.permissions).map(({ group, reports }) => ({

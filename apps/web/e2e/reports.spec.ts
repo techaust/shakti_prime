@@ -417,6 +417,49 @@ for (const [role, label] of [
   });
 }
 
+test.describe('as a Tele-caller, the library', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('says whose the reports are and leads home, and opens no report', async ({ page }) => {
+    await page.goto('/reports');
+    await expect(
+      page.getByText('Reports are for managers. Your own figures are on Home.'),
+    ).toBeVisible();
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('main').getByRole('link', { name: 'Go to Home' }).click();
+    await expect(page).toHaveURL(/\/home/);
+    for (const slug of ['funnel', 'stock-on-hand', 'job-cost-variance']) {
+      await page.goto(`/reports/${slug}`);
+      await expect(
+        page.getByRole('heading', { name: /^We couldn[’']t find this screen$/ }),
+      ).toBeVisible();
+    }
+  });
+});
+
+test.describe('as the Store Manager, a report that does not open', () => {
+  test.use(signedInAs('storeManager'));
+
+  test('keeps its choices, offers to try again, and opens once one is made', async ({ page }) => {
+    // A place in the list that the report never gave: the read refuses it.
+    await page.goto('/reports/stock-on-hand?cursor=bm90IGEgcGxhY2U');
+    await expect(page.getByRole('heading', { name: 'Stock on hand', level: 1 })).toBeVisible();
+    await expect(page.getByText('This report did not open')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'reports-failed');
+    await (await hydrated(page.getByRole('button', { name: 'Try again' }))).click();
+    await expect(page.getByText('This report did not open')).toBeVisible();
+
+    const row = await choices(page);
+    await row.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Cable' });
+    await expect(page).toHaveURL(/category=cable$/);
+    await done(page);
+    await expect(dataGrid(page, 'Stock on hand')).toBeVisible();
+    await expect(page.getByText('This report did not open')).toHaveCount(0);
+  });
+});
+
 test.describe('as Accounts, the stock valuation', () => {
   test.use(signedInAs('accounts'));
 
