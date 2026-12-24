@@ -10,7 +10,6 @@ import type {
 } from '@shakti/contracts';
 import { Button, cn } from '@shakti/ui';
 import { AddIcon, AskIcon, DoneIcon, ICON_SIZE, OpenIcon } from '@shakti/ui/icons';
-import { Question as Ask } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
@@ -28,7 +27,6 @@ import { DateTime, momentValues } from '../date-time';
 import { ErrorFact, FailureMessage } from '../screens/failure';
 import { signInAfter, useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
-import { PageMore } from '../shell/page-more';
 import { AskBox } from './ask-box';
 import { askQuestion, type AskAnswer } from './ask-question';
 
@@ -36,6 +34,9 @@ import { askQuestion, type AskAnswer } from './ask-question';
 const loadTurn = () => import('./ask-turn');
 const AskTurn = dynamic(() => loadTurn().then((m) => m.AskTurn));
 const Question = dynamic(() => loadTurn().then((m) => m.Question));
+// Only with a conversation open: its menu, and the question before it is deleted.
+const PageMore = dynamic(() => import('../shell/page-more').then((m) => m.PageMore));
+const Ask = dynamic(() => import('@shakti/ui/question').then((m) => m.Question));
 const Arrived = dynamic(() => loadTurn().then((m) => m.Arrived));
 
 interface Open {
@@ -493,15 +494,17 @@ export function AskScreen({
           failure={more.failure}
         />
       </div>
-      <Asked
-        open={confirming !== undefined && confirming === open?.conversation.id}
-        pending={remove.pending}
-        failure={remove.failure}
-        onClose={() => {
-          setConfirming(undefined);
-        }}
-        onDelete={deleteOpen}
-      />
+      {open === undefined ? null : (
+        <Asked
+          open={confirming === open.conversation.id}
+          pending={remove.pending}
+          failure={remove.failure}
+          onClose={() => {
+            setConfirming(undefined);
+          }}
+          onDelete={deleteOpen}
+        />
+      )}
     </Page>
   );
 }

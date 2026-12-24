@@ -10,7 +10,6 @@ import { Button, toast } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { ChangeIcon, CloseIcon, DownloadIcon, LookIcon, TryAgainIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
-import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -30,7 +29,6 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { Page } from '../shell/page';
-import { PageMore } from '../shell/page-more';
 import { FileText } from './file-text';
 import { CORRECT_FORM } from './parts';
 
@@ -40,6 +38,9 @@ const RecordingPlayer = dynamic(() => import('./recording-player').then((m) => m
 const loadStanding = () => import('./file-standing');
 const FileStanding = dynamic(() => loadStanding().then((m) => m.FileStanding));
 const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
+// Only for who may change the vault: the menu, and the question before a file is archived.
+const PageMore = dynamic(() => import('../shell/page-more').then((m) => m.PageMore));
+const Question = dynamic(() => import('@shakti/ui/question').then((m) => m.Question));
 const RulesOfFile = dynamic(() => import('./rules-of-file').then((m) => m.RulesOfFile));
 
 /** How often the file is read again while it is being transcribed and read. */
@@ -303,26 +304,28 @@ export function KnowledgeFileScreen({
           )}
         </div>
       </div>
-      <Question
-        open={archiving}
-        onOpenChange={setArchiving}
-        title={t('file.archive.title')}
-        detail={t('file.archive.detail', { title: file.title })}
-        confirmLabel={t('file.archive.archiveButton')}
-        keepLabel={t('file.archive.keepIt')}
-        serious
-        pending={archive.pending}
-        error={
-          archive.failure === undefined ? undefined : <FailureMessage failure={archive.failure} />
-        }
-        failed={t('file.archive.failed')}
-        onConfirm={() => {
-          archive.run({ entityId: keeper?.entityId, knowledgeFileId: file.id }, () => {
-            toast(t('file.archive.done'));
-            router.push(filesHref());
-          });
-        }}
-      />
+      {keeper !== undefined ? (
+        <Question
+          open={archiving}
+          onOpenChange={setArchiving}
+          title={t('file.archive.title')}
+          detail={t('file.archive.detail', { title: file.title })}
+          confirmLabel={t('file.archive.archiveButton')}
+          keepLabel={t('file.archive.keepIt')}
+          serious
+          pending={archive.pending}
+          error={
+            archive.failure === undefined ? undefined : <FailureMessage failure={archive.failure} />
+          }
+          failed={t('file.archive.failed')}
+          onConfirm={() => {
+            archive.run({ entityId: keeper.entityId, knowledgeFileId: file.id }, () => {
+              toast(t('file.archive.done'));
+              router.push(filesHref());
+            });
+          }}
+        />
+      ) : null}
     </Page>
   );
 

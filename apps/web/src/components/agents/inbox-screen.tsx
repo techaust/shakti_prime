@@ -61,10 +61,10 @@ import {
   type InboxList,
 } from './inbox-list';
 import { useInboxWords } from './inbox-words';
-import { useWroteAgain } from './use-wrote-again';
 
-// The list comes first. The open item and the notice of the ten seconds are fetched once it stands,
-// before they are needed; the rest loads when it is first shown.
+// The list comes first. The open item, the notice of the ten seconds, the question a key asks and
+// what is said of a refusal are fetched once it stands: a refusal often comes with a lost line, when
+// nothing more can be fetched. The rest loads when it is first shown.
 const loadItem = () => import('./inbox-item');
 const loadNotice = () => import('@shakti/ui/held-notice');
 const ListFilters = dynamic(() => import('../shell/list-filters').then((m) => m.ListFilters));
@@ -74,10 +74,11 @@ const loadNotes = () => import('./inbox-notes');
 const Refused = dynamic(() => loadNotes().then((m) => m.Refused));
 const Gone = dynamic(() => loadNotes().then((m) => m.Gone));
 const Nothing = dynamic(() => loadNotes().then((m) => m.Nothing));
+const WatchReplies = dynamic(() => import('./watch-replies').then((m) => m.WatchReplies));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 
-/** The question a deciding key asks loads when a key first asks it. */
-const InboxQuestion = dynamic(() => import('./inbox-question').then((m) => m.InboxQuestion));
+const loadQuestion = () => import('./inbox-question');
+const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 
 /** The question before several calls are added together loads when it is asked. */
 const AddTogether = dynamic(() => import('./add-together').then((m) => m.AddTogether));
@@ -184,7 +185,9 @@ export function InboxScreen({
   const beside = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // One that fails is tried again when it is shown.
-    void Promise.all([loadItem(), loadNotice()]).catch(() => undefined);
+    void Promise.all([loadItem(), loadNotice(), loadQuestion(), loadNotes()]).catch(
+      () => undefined,
+    );
   }, []);
   const several = Object.keys(companies).length > 1;
 
@@ -251,9 +254,6 @@ export function InboxScreen({
   const isGone = (id: string) =>
     left.includes(id) || (opened === null && list.known[id] === undefined);
   const askedItem = asking === undefined ? undefined : list.known[asking.itemId];
-  useWroteAgain(shown, askedItem ?? chosen, (change) => {
-    setList((now) => changeItems(now, change));
-  });
 
   function open(id: string | null, how: 'push' | 'replace' = 'push') {
     if (how === 'push') pushed.current = true;
@@ -422,6 +422,15 @@ export function InboxScreen({
           />
         ) : null}
       </div>
+      {shown.some((i) => i.answers !== null) ? (
+        <WatchReplies
+          items={shown}
+          opened={askedItem ?? chosen}
+          update={(change) => {
+            setList((now) => changeItems(now, change));
+          }}
+        />
+      ) : null}
       {refused.map(([id, refusal]) => (
         <Refused
           key={id}

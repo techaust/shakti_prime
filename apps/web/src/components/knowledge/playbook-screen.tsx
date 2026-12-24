@@ -40,11 +40,12 @@ import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
 import type { AskedOfRule } from './rule-question';
 
-// The list comes first. The open rule is fetched once it stands, before one is chosen; the rest
+// The list comes first. The open rule and its questions are fetched once it stands; the rest
 // loads when it is first shown.
 const loadRule = () => import('./rule-pane');
 const RulePane = dynamic(() => loadRule().then((m) => m.RulePane));
-const RuleQuestion = dynamic(() => import('./rule-question').then((m) => m.RuleQuestion));
+const loadQuestion = () => import('./rule-question');
+const RuleQuestion = dynamic(() => loadQuestion().then((m) => m.RuleQuestion));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
 const DirectiveFormDialog = dynamic(() =>
@@ -209,7 +210,7 @@ export function PlaybookScreen({
   });
   useEffect(() => {
     // One that fails is tried again when a rule is opened.
-    void loadRule().catch(() => undefined);
+    void Promise.all([loadRule(), loadQuestion()]).catch(() => undefined);
   }, []);
   useEffect(() => {
     window.addEventListener('keydown', onKey);

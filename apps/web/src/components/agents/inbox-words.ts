@@ -2,12 +2,12 @@
 
 import type { InboxItemDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { SEGMENTS, TASK_KINDS, TEMPLATE_OCCASION_VALUES } from '../../screens/contract-values';
-import { isOneOf } from '../../screens/customers';
-import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
+import type { SEGMENTS, TASK_KINDS, TEMPLATE_OCCASION_VALUES } from '../../screens/contract-values';
+import type { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
 import { groupOf, kindOf } from '../../screens/inbox';
 
 type Summary = InboxItemDto['summary'][number];
+type One<List extends readonly string[]> = List[number];
 
 /** What the inbox says of an item, from its facts: the list, the item and its question use these. */
 export function useInboxWords() {
@@ -17,7 +17,16 @@ export function useInboxWords() {
   const tasks = useTranslations('customers.tasks.kind');
   const papers = useTranslations('documents');
 
-  const step = (key: string) => (isOneOf(DOCUMENT_STEPS, key) ? papers(`step.${key}`) : key);
+  // The catalogue itself says whether it has a word, so the lists of values stay off the page. A
+  // value it has none for, of a kind this screen does not know yet, is shown as it came.
+  const step = (value: string) => {
+    const key = `step.${value as One<typeof DOCUMENT_STEPS>}` as const;
+    return papers.has(key) ? papers(key) : value;
+  };
+  const requirement = (value: string) => {
+    const key = `requirement.${value as One<typeof DOCUMENT_REQUIREMENT_KEYS>}` as const;
+    return papers.has(key) ? papers(key) : value;
+  };
   const list = (parts: readonly (string | null | undefined)[]) =>
     parts.filter((p) => p !== null && p !== undefined && p !== '').join(', ');
 
@@ -27,10 +36,10 @@ export function useInboxWords() {
     if (fact.label !== null) return fact.label;
     if (fact.kind === 'person' || fact.kind === 'crew') return t('item.someone');
     if (fact.name === 'stepKey') return step(fact.value);
-    if (fact.name === 'kind' && isOneOf(TASK_KINDS, fact.value)) return tasks(fact.value);
-    if (fact.name === 'occasion' && isOneOf(TEMPLATE_OCCASION_VALUES, fact.value)) {
-      return occasions(fact.value);
-    }
+    const kind = fact.value as One<typeof TASK_KINDS>;
+    if (fact.name === 'kind' && tasks.has(kind)) return tasks(kind);
+    const occasion = fact.value as One<typeof TEMPLATE_OCCASION_VALUES>;
+    if (fact.name === 'occasion' && occasions.has(occasion)) return occasions(occasion);
     return fact.value;
   };
   const fact = (item: InboxItemDto, name: string) =>
@@ -42,14 +51,10 @@ export function useInboxWords() {
   const stepOf = (project: NonNullable<InboxItemDto['project']>) =>
     project.stepTitle ?? (project.stepKey === null ? null : step(project.stepKey));
   const missingOf = (project: NonNullable<InboxItemDto['project']>) =>
-    list(
-      project.missing.map((key) =>
-        isOneOf(DOCUMENT_REQUIREMENT_KEYS, key) ? papers(`requirement.${key}`) : key,
-      ),
-    );
+    list(project.missing.map(requirement));
   const segmentOf = (item: InboxItemDto) => {
-    const segment = SEGMENTS.find((s) => s === item.segment);
-    return segment === undefined ? null : segments(segment);
+    const segment = item.segment as One<typeof SEGMENTS> | null;
+    return segment === null || !segments.has(segment) ? null : segments(segment);
   };
 
   return {

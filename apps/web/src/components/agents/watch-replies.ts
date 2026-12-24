@@ -39,11 +39,15 @@ function withAnswers(items: InboxItemDto[], read: ReadonlyMap<string, Recheck>):
  * the waiting chats are, while the page is in view, on coming back to it, when the signal returns,
  * and at once when a question or an edit of one opens (`opened`). No card comes or goes by it, and a missed read waits for the next.
  */
-export function useWroteAgain(
-  items: readonly InboxItemDto[],
-  opened: InboxItemDto | undefined,
-  update: (change: (items: InboxItemDto[]) => InboxItemDto[]) => void,
-): void {
+export function WatchReplies({
+  items,
+  opened,
+  update,
+}: {
+  items: readonly InboxItemDto[];
+  opened: InboxItemDto | undefined;
+  update: (change: (items: InboxItemDto[]) => InboxItemDto[]) => void;
+}): null {
   const waiting = items.some((item) => item.answers !== null);
   const again = useEffectEvent(async () => {
     if (!waiting || document.visibilityState !== 'visible') return;
@@ -68,4 +72,5 @@ export function useWroteAgain(
   useEffect(() => {
     if (replying !== undefined) void again();
   }, [replying]);
+  return null;
 }
