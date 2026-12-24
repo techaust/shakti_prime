@@ -385,7 +385,7 @@ test.describe('as a Sales Team Lead, where leads and orders come from', () => {
     // Every caller of the rows is one of the team; nobody else's leads are counted.
     const callers = await table
       .locator('tbody th')
-      .or(table.locator('li > div:first-child'))
+      .or(table.locator('li .phone-name'))
       .allInnerTexts();
     const people = callers.map((name) => name.trim()).filter((name) => name !== 'All');
     expect(people.length).toBeGreaterThan(0);

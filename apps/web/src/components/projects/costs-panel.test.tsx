@@ -47,10 +47,10 @@ function render(costs: ProjectCostsDto, canWrite = true): string {
   );
 }
 
-/** The phone's card list of the charges: the `md:hidden` list named by the table's caption. */
+/** The phone’s rows of the charges: the `md:hidden` list named by the table's caption. */
 function phoneList(html: string): string {
   const start = html.indexOf(
-    '<ul class="flex flex-col gap-2 md:hidden" aria-label="Charges on this project"',
+    '<ul class="flex flex-col md:hidden" aria-label="Charges on this project"',
   );
   expect(start).toBeGreaterThanOrEqual(0);
   return html.slice(start, html.indexOf('</ul>', start) + 5);
@@ -64,7 +64,7 @@ describe('the Costs tab on a phone (the prep’s phone failure)', () => {
     people: [{ id: PERSON, name: 'Arvind Mehta' }],
   };
 
-  it('shows each charge as a card with every figure and Reverse in view', () => {
+  it('shows each charge as a row with every figure and Reverse in view', () => {
     const list = phoneList(render(costs));
     for (const text of [
       'Labour',

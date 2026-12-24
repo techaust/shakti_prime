@@ -95,7 +95,7 @@ export async function readJobRecords(engine: SyncEngine): Promise<JobRecords> {
     }));
   const companies = await db.get(SYNC_TABLES.reference).query(Q.where('kind', 'company')).fetch();
   const signatures = await db.get<SignatureModel>(SYNC_TABLES.signatures).query().fetch();
-  const waiting = await engine.waitingCommands();
+  const waiting = await engine.unseenCommands();
   const held = new Set(
     (await engine.toCheck())
       .filter((c) => c.name === 'projects.handover.sign')

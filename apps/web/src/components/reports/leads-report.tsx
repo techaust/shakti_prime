@@ -181,7 +181,7 @@ export async function LeadsReport({
       {report.rows.length === 0 ? null : (
         <Section title={t('table.title')}>
           <div className="@container">
-            {/* On a phone the table is cards by itself; with the orders' columns it needs 44rem, and
+            {/* On a phone the table is rows by itself; with the orders' columns it needs 44rem, and
                 between the two each line is a row that opens. */}
             <div className={withOrders ? '@max-[44rem]:@md:hidden' : undefined}>
               <PlainTable

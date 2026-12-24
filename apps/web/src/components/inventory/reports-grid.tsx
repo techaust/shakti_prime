@@ -6,6 +6,9 @@ import type { ReportTable } from '../../screens/inventory-reports';
 
 type Row = ReportTable['rows'][number];
 
+/** What each report is opened for, at the right of its rows on a phone; else its last number. */
+const FIGURES: ReadonlySet<string> = new Set(['free', 'daysSince', 'qty']);
+
 /**
  * A stock report's table (H4): the server's rows as plain text, quantities in each item's stock
  * unit and money in lakh and crore, a date as `<time>`, an order's number a link to the order.
@@ -34,6 +37,7 @@ export function InventoryReportGrid({
     primary: i === named,
     numeric: column.numeric,
     align: column.numeric ? 'end' : 'start',
+    ...(FIGURES.has(column.id) ? { phonePlace: 'end' as const } : {}),
     cell: (row) => {
       const cell = row.cells[i];
       if (cell === undefined) return '';

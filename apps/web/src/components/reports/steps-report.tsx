@@ -72,6 +72,7 @@ export async function StepsReport({
       header: t('table.columns.usual'),
       align: 'end',
       numeric: true,
+      phonePlace: 'end',
       cell: (row) => inTable(row.medianDays),
     },
     {

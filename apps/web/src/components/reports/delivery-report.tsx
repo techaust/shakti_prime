@@ -59,6 +59,7 @@ export async function DeliveryReport({
       header: t(`table.columns.${id}`),
       align: 'end' as const,
       numeric: true,
+      ...(id === 'usual' ? { phonePlace: 'end' as const } : {}),
       cell: (row: FulfilmentRowDto) => FIGURES[id](row),
     })),
   ];

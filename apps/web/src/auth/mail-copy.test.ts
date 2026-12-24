@@ -268,7 +268,7 @@ If it was you
 If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.
 
 If it was not you
-Change your password now, and tell your manager today.
+Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too. If very many were typed within an hour, you may have to wait as long wherever you sign in.
 
 To find the box yourself
 Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then press your name at the foot of the menu and choose "${en.shell.person.password}".
@@ -278,7 +278,13 @@ ${FOOT}`);
   });
 
   it('is true for a person who is locked out: no wait is longer than the hour it names', () => {
-    expect(signInAttemptsMail(meena, at, site).text).toContain('try again in an hour');
+    const { text } = signInAttemptsMail(meena, at, site);
+    // Said to whoever typed the passwords and to whoever did not: the lock holds both at one place,
+    // and the account's cap everywhere.
+    const [itWas, itWasNot] = text.split('If it was not you');
+    expect(itWas).toContain('try again in an hour');
+    expect(itWasNot).toContain('wait up to an hour before you can sign in there');
+    expect(itWasNot).toContain('you may have to wait as long wherever you sign in');
     expect(lockoutDelaySeconds(1000)).toBeLessThanOrEqual(3600);
     expect(SIGN_IN_ACCOUNT_CAP.windowSeconds).toBeLessThanOrEqual(3600);
   });

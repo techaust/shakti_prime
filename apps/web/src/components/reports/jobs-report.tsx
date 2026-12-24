@@ -274,7 +274,7 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
       <ReportAnswer answer={jobGroupsAnswer(answer)} />
       <Section title={title}>
         {/* Eight columns of money need more width than six: under it each line is a row that opens,
-            down to a phone, where the table is cards by itself. */}
+            down to a phone, where the table is rows by itself. */}
         <div className="@container">
           <div className="@max-4xl:@md:hidden">
             <PlainTable
