@@ -401,11 +401,18 @@ export const InboxProjectDto = z
 export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
 /**
- * The customer's message a drafted WhatsApp reply answers: the newest one before the draft, as the
- * chat keeps it (masked). `body` is null for a photo or file sent without words.
+ * The customer's message a drafted WhatsApp reply answers: the newest one the assistant had read, as
+ * the chat keeps it (masked). `body` is null for a photo or file sent without words. `wroteAgainAt`
+ * is when the customer last wrote a message the assistant had not read, null when they have not:
+ * the time alone, since the chat (`threadId`) is where a person reads on.
  */
 export const InboxAnsweredMessageDto = z
-  .object({ body: z.string().nullable(), sentAt: z.iso.datetime() })
+  .object({
+    threadId: IdSchema,
+    body: z.string().nullable(),
+    sentAt: z.iso.datetime(),
+    wroteAgainAt: z.iso.datetime().nullable(),
+  })
   .strict();
 export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
 

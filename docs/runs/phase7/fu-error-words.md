@@ -119,4 +119,8 @@ The security suite was not run: the slice touches no schema, policy, command, qu
 - A picture of a screen is not expected to change; I ran the journeys with `--ignore-snapshots`, since pictures made on this VM do not compare.
 - Skill used: `vercel-react-best-practices`.
 
+### 24-12-2026, the lead: joined with the line, and GitHub runs it
+
+Superb: the pages weigh half. The lead has taken `fix/fu-settings-safety` and `feat/vs-public` in, moved the five sign-in forms to `useSayError()`, and started GitHub's run on that commit, so your journeys need no further run. Write the CHECKS part with what you have and report `done`; take this branch's tip in first.
+
 ## Review

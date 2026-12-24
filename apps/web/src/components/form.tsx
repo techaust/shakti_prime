@@ -37,9 +37,13 @@ export function Field({ label, id, children }: { label: string; id: string; chil
 /**
  * What a form needs to report an answer (AUDIT M50, L15): its own error id (a page can hold two
  * forms), a count of attempts so a repeated error is announced again, and the form element, so
- * focus moves to the first field the answer marks as wrong.
+ * focus moves to the first field the answer marks as wrong, or to the one `focus` names when the
+ * form says what is wrong above its boxes.
  */
-export function useFormFeedback(state: object): {
+export function useFormFeedback(
+  state: object,
+  focus = '[aria-invalid="true"]',
+): {
   errorId: string;
   attempt: number;
   formRef: RefObject<HTMLFormElement | null>;
@@ -47,15 +51,13 @@ export function useFormFeedback(state: object): {
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const first = useRef(true);
+  const seen = useRef(state);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (seen.current === state) return;
+    seen.current = state;
     setAttempt((n) => n + 1);
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [state]);
+    formRef.current?.querySelector<HTMLElement>(focus)?.focus();
+  }, [state, focus]);
   return { errorId, attempt, formRef };
 }
 
@@ -72,14 +74,34 @@ export function validityMessage(
   return t('invalid');
 }
 
+/**
+ * The box of a public page: 44 px on every screen, as the page is about little else, with text of
+ * 16 px, under which an iPhone zooms the page when the box is touched. A wrong one has a red edge
+ * beside its sentence. `CODE_BOX` is the one for a code, larger, its characters set apart.
+ */
+const PUBLIC_BOX =
+  'bg-surface border-border-strong text-text w-full rounded-md border px-3 font-normal aria-invalid:border-danger';
+export const LARGE_BOX = `${PUBLIC_BOX} text-h3 min-h-control-phone`;
+const CODE_BOX = `${PUBLIC_BOX} text-h2 min-h-14 tracking-widest tabular-nums`;
+const INPUT_LOOK = {
+  default: 'bg-surface border-border-strong text-text h-9 rounded-md border px-3 max-md:h-11',
+  large: LARGE_BOX,
+  code: CODE_BOX,
+} as const;
+
 export function TextInput({
   className = '',
   invalid = false,
   errorId,
+  size = 'default',
   onInvalid,
   onInput,
   ...props
-}: ComponentProps<'input'> & { invalid?: boolean; errorId?: string }) {
+}: Omit<ComponentProps<'input'>, 'size'> & {
+  invalid?: boolean;
+  errorId?: string;
+  size?: 'default' | 'large' | 'code';
+}) {
   const t = useTranslations('fields');
   return (
     <input
@@ -95,7 +117,7 @@ export function TextInput({
         e.currentTarget.setCustomValidity('');
         onInput?.(e);
       }}
-      className={`bg-surface border-border-strong text-text h-9 rounded-md border px-3 max-md:h-11 ${className}`}
+      className={`${INPUT_LOOK[size]} ${className}`}
     />
   );
 }

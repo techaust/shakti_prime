@@ -184,7 +184,11 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     ctx,
     typed
       .filter(({ row }) => row.actionType === CONCIERGE_ACTION_TYPES.reply)
-      .map(({ row, proposed }) => ({ item: row.item, threadId: proposed.threadId })),
+      .map(({ row, proposed }) => ({
+        item: row.item,
+        threadId: proposed.threadId,
+        readMessageId: proposed.readMessageId,
+      })),
   );
   return {
     items: typed.map(({ row: r, type, proposed }) => {
@@ -220,48 +224,89 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
   };
 }
 
+/** How long Meta goes on trying to deliver a message: one that comes late keeps when it was sent. */
+const LATE_DELIVERY_DAYS = 7;
+
 /**
- * The newest inbound message on each draft's chat when it was filed; the spike reads its plan. The
- * chat is read first, once, so one the caller may not read has none of its messages looked at.
+ * The message each draft answers, and the time of the newest one the customer has sent since; the
+ * spike reads its plan. A draft names the last message the assistant had read (`read`): each with a
+ * higher id reached the chat after it. A draft without one (filed before it was kept) goes by the
+ * moment it was filed. The chat is read first, once, so one the caller may not read has
+ * none of its messages looked at.
  */
 export function answeredMessagesSql(
-  drafts: readonly { item: string; entity: number; thread: string }[],
+  drafts: readonly { item: string; entity: number; thread: string; read: string | null }[],
 ): SQL {
   return sql`
-    select w.item, asked.body_masked as body, asked.created_at as sent_at
+    select w.item, t.id as thread, asked.body_masked as body, asked.created_at as sent_at,
+           since.created_at as wrote_again_at
       from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
-             as w(item uuid, entity smallint, thread uuid)
+             as w(item uuid, entity smallint, thread uuid, read uuid)
       join inbox_items i on i.id = w.item
       join whatsapp_threads t on t.id = w.thread and t.entity_id = w.entity
       cross join lateral (
         select m.body_masked, m.created_at from whatsapp_messages m
          where m.thread_id = t.id and m.entity_id = t.entity_id
-           and m.direction = 'inbound' and m.created_at <= i.created_at
-         order by m.created_at desc, m.id desc limit 1) asked`;
+           and m.direction = 'inbound'
+           and case when w.read is null then m.created_at <= i.created_at else m.id <= w.read end
+         order by m.created_at desc, m.id desc limit 1) asked
+      left join lateral (
+        select m.created_at from whatsapp_messages m
+         where m.thread_id = t.id and m.entity_id = t.entity_id
+           and m.direction = 'inbound'
+           and m.created_at > case when w.read is null then i.created_at
+                                   else asked.created_at - ${`${String(LATE_DELIVERY_DAYS)} days`}::interval end
+           and (w.read is null or m.id > w.read)
+         order by m.created_at desc limit 1) since on true`;
 }
 
 /**
  * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
- * its chat when the draft was filed, as `replyLaterals()` finds it for the reports. Read under the
- * caller's own policies, so a chat they may not read shows none; by the chat's
+ * its chat that the assistant had read, with when the customer last wrote since. Read under the
+ * caller's own policies, so a chat they may not read shows neither; by the chat's
  * `(thread_id, created_at)` index, one row a draft.
  */
 async function answeredMessages(
   ctx: Ctx,
-  drafts: readonly { item: { id: string; entityId: number }; threadId: unknown }[],
+  drafts: readonly {
+    item: { id: string; entityId: number };
+    threadId: unknown;
+    readMessageId: unknown;
+  }[],
 ): Promise<Map<string, InboxAnsweredMessageDto>> {
-  const wanted = drafts.flatMap(({ item, threadId }) => {
+  const wanted = drafts.flatMap(({ item, threadId, readMessageId }) => {
     const thread = IdSchema.safeParse(threadId);
-    return thread.success ? [{ item: item.id, entity: item.entityId, thread: thread.data }] : [];
+    const read = IdSchema.safeParse(readMessageId);
+    return thread.success
+      ? [
+          {
+            item: item.id,
+            entity: item.entityId,
+            thread: thread.data,
+            read: read.data ?? null,
+          },
+        ]
+      : [];
   });
   if (wanted.length === 0) return new Map();
   const rows = (await ctx.tx.execute(answeredMessagesSql(wanted))) as unknown as {
     item: string;
+    thread: string;
     body: string | null;
     sent_at: Date | string;
+    wrote_again_at: Date | string | null;
   }[];
+  const time = (at: Date | string) => new Date(at).toISOString();
   return new Map(
-    rows.map((r) => [r.item, { body: r.body, sentAt: new Date(r.sent_at).toISOString() }]),
+    rows.map((r) => [
+      r.item,
+      {
+        threadId: r.thread,
+        body: r.body,
+        sentAt: time(r.sent_at),
+        wroteAgainAt: r.wrote_again_at === null ? null : time(r.wrote_again_at),
+      },
+    ]),
   );
 }
 
