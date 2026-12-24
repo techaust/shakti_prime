@@ -1,6 +1,7 @@
 import { DomainError, newId } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { assertAsRead } from './as-read';
 import { defineCommand } from './define-command';
 import { memoryAuditSink } from '../audit/sink';
 import { memoryIdempotencyStore } from '../idempotency/store';
@@ -830,6 +831,54 @@ describe('declared audit fields', () => {
       runCommand(quiet, { context: context(principal()), audit, outbox: memoryOutboxSink() }, {}),
     ).rejects.toMatchObject({ code: 'internal', details: { fields: ['colour'] } });
     expect(audit.records).toEqual([]);
+  });
+});
+
+describe('a command that is sent what its page showed (AGENTS.md §5)', () => {
+  const Facts = z.object({ qty: z.string() });
+  const pay = (holds: boolean) =>
+    defineCommand({
+      ...echo,
+      name: 'test.pay',
+      input: z.object({ seen: Facts.nullable().optional() }).strict(),
+      async handler(ctx, { seen }) {
+        // Within a savepoint, as some commands read their rows.
+        if (holds && seen != null) {
+          await assertAsRead({ ...ctx }, { seen, now: { qty: '10' }, dto: Facts, by: {} });
+        }
+        return { value: 'paid' };
+      },
+    });
+  const run = (command: ReturnType<typeof pay>, input: unknown, audit = memoryAuditSink()) =>
+    runCommand(
+      command,
+      { context: context(principal()), audit, outbox: memoryOutboxSink() },
+      input,
+    );
+
+  it('fails where it never held the press to it, before anything is written', async () => {
+    const audit = memoryAuditSink();
+    await expect(run(pay(false), { seen: { qty: '10' } }, audit)).rejects.toMatchObject({
+      code: 'internal',
+      message: 'test.pay took what its page showed and never checked it',
+    });
+    expect(audit.records).toEqual([]);
+    await expect(run(pay(true), { seen: { qty: '10.0' } })).resolves.toEqual({ value: 'paid' });
+  });
+
+  it('asks nothing of a press that sent none', async () => {
+    for (const input of [{}, { seen: null }]) {
+      await expect(run(pay(false), input)).resolves.toEqual({ value: 'paid' });
+    }
+  });
+
+  it('is not freed by the check of a command it runs', async () => {
+    const outer = defineCommand({
+      ...pay(false),
+      name: 'test.pay_all',
+      handler: (ctx, input) => ctx.run(pay(true), input),
+    });
+    await expect(run(outer, { seen: { qty: '10' } })).rejects.toMatchObject({ code: 'internal' });
   });
 });
 
