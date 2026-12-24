@@ -2,6 +2,7 @@ import {
   DomainError,
   hasGrant,
   IntegrationHealthResponse,
+  type IntegrationHealthStorePart,
   WEBHOOK_PROVIDERS,
   type DeliveryCheck,
   type Principal,
@@ -37,14 +38,25 @@ export function assertIntegrationHealth(principal: Principal): void {
   }
 }
 
-/** A store that did not answer leaves its part of the page empty rather than failing the page. */
-async function fromStore<T>(requestId: string, read: () => Promise<T>): Promise<T | undefined> {
-  try {
-    return await read();
-  } catch (error) {
-    logger.log('warn', 'integrations.store_unavailable', { requestId, error });
-    return undefined;
-  }
+/**
+ * A store that did not answer leaves its part of the page empty rather than failing the page; the
+ * answer names the part in `unread`, so the empty part is never read as nothing wrong.
+ */
+function storeReader(requestId: string) {
+  const unread = new Set<IntegrationHealthStorePart>();
+  const read = async <T>(
+    part: IntegrationHealthStorePart,
+    from: () => Promise<T>,
+  ): Promise<T | undefined> => {
+    try {
+      return await from();
+    } catch (error) {
+      logger.log('warn', 'integrations.store_unavailable', { requestId, part, error });
+      unread.add(part);
+      return undefined;
+    }
+  };
+  return { read, unread };
 }
 
 /**
@@ -96,18 +108,20 @@ export async function readIntegrationHealth(
   const whatsapp = await executeQuery(principal, { requestId }, readWhatsAppCounts, {
     name: 'readWhatsAppCounts',
   });
-  const messaging = await fromStore(requestId, () =>
+  const store = storeReader(requestId);
+  const messaging = await store.read('messaging', () =>
     messagingHealth(keyValue, whatsapp.numbers, now),
   );
   const [lastRun, check, refused] = await Promise.all([
-    fromStore(requestId, () => lastPublisherRun(keyValue)),
-    fromStore(requestId, () => readDeliveryCheck(keyValue, now)),
-    fromStore(requestId, () =>
+    store.read('publisher_run', () => lastPublisherRun(keyValue)),
+    store.read('delivery_check', () => readDeliveryCheck(keyValue, now)),
+    store.read('refused', () =>
       Promise.all(WEBHOOK_PROVIDERS.map((p) => refusedLastDay(keyValue, p, now))),
     ),
   ]);
   return IntegrationHealthResponse.parse({
     generatedAt: now.toISOString(),
+    unread: [...store.unread],
     outbox: { byType: outbox.byType, lastPublisherRun: lastRun ?? null },
     deliveryCheck: check ?? null,
     webhooks: {

@@ -903,6 +903,7 @@ export const API_FIXTURES: Record<
     query: { limit: '50' },
     response: {
       generatedAt: '2026-09-27T05:06:40.000Z',
+      unread: [],
       outbox: {
         byType: [
           {

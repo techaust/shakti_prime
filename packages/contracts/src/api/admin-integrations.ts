@@ -347,9 +347,29 @@ export const DeliveryCheck = z
   .strict();
 export type DeliveryCheck = z.infer<typeof DeliveryCheck>;
 
+/**
+ * The parts of the answer kept in the key-value store, by what the page loses when the store does
+ * not answer: `messaging` (WhatsApp's quality ratings, limit and use), `refused` (the deliveries
+ * turned away at their check), `publisher_run` and `delivery_check`. A part of the database that
+ * cannot be read fails the whole answer.
+ */
+export const INTEGRATION_HEALTH_STORE_PARTS = [
+  'messaging',
+  'refused',
+  'publisher_run',
+  'delivery_check',
+] as const;
+export const IntegrationHealthStorePartSchema = z.enum(INTEGRATION_HEALTH_STORE_PARTS);
+export type IntegrationHealthStorePart = z.infer<typeof IntegrationHealthStorePartSchema>;
+
 export const IntegrationHealthResponse = z
   .object({
     generatedAt: Instant,
+    /**
+     * The parts that could not be read, whose fields here are empty or zero: never to be taken as
+     * nothing wrong.
+     */
+    unread: z.array(IntegrationHealthStorePartSchema),
     outbox: z
       .object({
         byType: z.array(OutboxTypeHealth),
