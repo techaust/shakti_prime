@@ -1757,7 +1757,7 @@
           "details": "The oldest has been late since {time}."
         },
         "price_lists_unpriced": {
-          "one": "The new {who} price list is not complete",
+          "one": "New price list for {who} is not complete",
           "many": "{count, plural, one {# new price list is not complete} other {# new price lists are not complete}}",
           "detail": "{missing, plural, one {# item has no price yet.} other {# items have no price yet.}}",
           "details": "Some of their items have no price yet.",

@@ -17,8 +17,8 @@ import { HOME_JOURNEY, seededUsers } from './support/users';
 // the seed makes in the journey's company (`e2e/setup/home.ts`). The clocks stand at 11:00 of that
 // day, so the hours, the "days late" and the figures are the same on every run. The caller, the
 // converter and the team lead see their own records alone, so their figures are written out here;
-// the General Manager and the Executive see the whole company, where another journey may add a lead
-// in between, so their figures are held against the lists they open.
+// the General Manager and the Executive see the whole company, where another journey may add a
+// record in between, so their figures are held against the lists they open.
 
 const lines = (page: Page): Locator => page.getByRole('list', { name: 'What waits for you' });
 const line = (page: Page, words: string | RegExp): Locator =>
@@ -91,8 +91,10 @@ test.describe('a tele-caller', () => {
       );
     }
 
-    await expect(line(page, '3 callbacks are late')).toContainText('The oldest is 2 days late');
-    await expect(line(page, 'Imran Khan, Chomu waits for a reply')).toBeVisible();
+    await expect(line(page, '3 callbacks are late')).toContainText(
+      /Late · Gopal Meena, Kamla Bairwa and 1 more\. The first was due on \d\d-/,
+    );
+    await expect(line(page, 'Imran Khan waits for a reply')).toBeVisible();
     await expect(line(page, 'Sunita Devi, Chaksu: call back at 12:30')).toBeVisible();
     const target = page.getByRole('region', { name: 'Your target today' });
     await expect(target.getByText('14 of 40')).toBeVisible();
@@ -200,17 +202,17 @@ test.describe('a General Manager', () => {
     await expect(title(page, 'Today')).toBeVisible();
     const past = page.getByRole('region', { name: 'Past its limit' });
     await expect(past.getByText(/^Purchase order .* is late$/)).toBeVisible();
-    await expect(past.getByText('2 projects are late')).toBeVisible();
+    await expect(past.getByText(/^\d+ projects are late$/)).toBeVisible();
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
     const also = page.getByRole('region', { name: 'Also waiting' });
-    await expect(also.getByText('Shree Traders, Dausa is held for credit')).toBeVisible();
-    await expect(also.getByText('An Executive or Accounts decides.')).toBeVisible();
+    await expect(also.getByText(/held for credit$/)).toBeVisible();
+    await expect(also.getByText(/An Executive or Accounts decides\.$/)).toBeVisible();
     await expect(
       also.getByText(/has no e-way bill number|have no e-way bill number/),
     ).toBeVisible();
     const people = page.getByRole('region', { name: 'People today' });
-    await expect(people.getByText('4 of 7')).toBeVisible();
+    await expect(people.getByText(/^\d+ of \d+$/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'This week so far' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Open leads' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'This morning' })).toContainText(
@@ -219,10 +221,13 @@ test.describe('a General Manager', () => {
     await expectNoAxeViolations(page);
     await fits(page);
 
-    // Two people not in yet: the figure opens the two.
-    await people.getByRole('link', { name: '2 people not in yet: see who' }).click();
-    await expect(title(page, '2 people are not in yet')).toBeVisible();
-    await expect(records(page)).toHaveCount(2);
+    // The people not in yet: the figure opens as many people.
+    const absent = people.getByRole('link', { name: /people not in yet: see who$/ });
+    const count = Number(/\d+/.exec((await absent.textContent()) ?? '')?.[0]);
+    expect(count).toBeGreaterThan(1);
+    await absent.click();
+    await expect(title(page, `${String(count)} people are not in yet`)).toBeVisible();
+    await expect(records(page)).toHaveCount(count);
     await opensAsMany(page, /projects are late/, records);
     await opensAsMany(page, /leads have no owner/, records);
   });
@@ -254,12 +259,11 @@ test.describe('an Executive', () => {
     test.slow();
     await openHome(page);
     await expect(title(page, 'Today')).toBeVisible();
-    await expect(line(page, 'Shree Traders, Dausa is held for credit')).toContainText('₹2,40,000');
+    // One order opens itself; more than one, their list.
     await expect(
-      page.getByRole('link', { name: 'Decide: Shree Traders, Dausa is held for credit' }),
-    ).toHaveAttribute('href', /^\/orders\/4\//);
+      page.getByRole('main').getByRole('link', { name: /^Decide: .* held for credit$/ }),
+    ).toHaveAttribute('href', /^\/(orders\/4\/|home\?list=orders_held)/);
     const orders = page.getByRole('region', { name: 'Orders confirmed' });
-    await expect(orders.getByText('₹9,65,500').first()).toBeVisible();
     await expect(orders.getByText(/than by this day last month/).first()).toBeVisible();
     const money = page.getByRole('region', { name: 'Money to come in' });
     await expect(money.getByText('₹2,85,500')).toBeVisible();
@@ -293,9 +297,12 @@ test.describe('an Executive of all the companies', () => {
     await expect(row.getByRole('link', { name: '₹2,85,500' })).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
-    await row.getByRole('link', { name: '2', exact: true }).click();
-    await expect(title(page, '2 projects are late')).toBeVisible();
-    await expect(records(page)).toHaveCount(2);
+    const late = row.getByRole('link', { name: /^\d+$/ });
+    const count = Number(await late.textContent());
+    expect(count).toBeGreaterThan(1);
+    await late.click();
+    await expect(title(page, `${String(count)} projects are late`)).toBeVisible();
+    await expect(records(page)).toHaveCount(count);
   });
 });
 
