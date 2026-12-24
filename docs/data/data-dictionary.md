@@ -4146,7 +4146,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### privacy_request_items
 
-**Catalogue entry** (05-database.md §6.10; created in 0461): `entity_id`, `request_id` (composite key with the company), `kind` (`customer`, `lead`, `site`, `note`, `task`, `document`, `upload`, `chat`, `call`, `enquiry_note`, `quote`), `record_id` (no key: what is erased may be gone), `choice` (`erase`, `keep`; empty for one that only waits), `order_id` (the order under way it waits for) and `done_at` (when that was settled); one row per record of a request; ids and codes only, never a record's words; read with `privacy.read:entity`, written only by `app.choose_privacy_items()`, `app.erase_privacy_subject()` and `app.erase_privacy_left()`
+**Catalogue entry** (05-database.md §6.10; created in 0472): `entity_id`, `request_id` (composite key with the company), `kind` (`customer`, `lead`, `site`, `note`, `task`, `document`, `upload`, `chat`, `call`, `enquiry_note`, `quote`), `record_id` (no key: what is erased may be gone), `choice` (`erase`, `keep`; empty for one that only waits), `order_id` (the order under way it waits for) and `done_at` (when that was settled); one row per record of a request; ids and codes only, never a record's words; read with `privacy.read:entity`, written only by `app.choose_privacy_items()`, `app.erase_privacy_subject()` and `app.erase_privacy_left()`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
