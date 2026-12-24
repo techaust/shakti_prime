@@ -139,4 +139,11 @@ Also on the branch, not part of the early check: the server and stylesheet part 
 - A signed-in cookie that has ended gives a download address an empty 401 page, not the sign-in page (`file/route.ts`, `pdf/route.ts`).
 - Skills loaded: none; the slice adds no command, table or screen.
 
+### 24-12-2026, the lead: the early check is approved, go on
+
+1. The migration, the guard and its ten exceptions stand, each for the reason given. The names `idempotencyKey` and the bare key stay.
+2. **Go on with the frame's part:** `feat/vs-shell` is built and reviewed, only its pictures are still being made; it is on this branch, take its newest in. Point 1 (the tab that hears of the change, and the choice when something is unsaved), the switch of point 3 (it shows what the device gives until the person has chosen), and every journey. `feat/vs-shell-panels` works in the same frame: touch the switcher, the banner and the profile's switch, not the bell, Help or the search.
+3. **The two finds outside this slice belong here after all, since both are about two places at once:** the form for a person's roles gets the fingerprint the role editor has, so that a second save says what changed meanwhile; and a download opened after the sign-in ended leads to the sign-in page and back, never to an empty page.
+4. Report `done` with the journeys, and the pictures that change.
+
 ## Review
