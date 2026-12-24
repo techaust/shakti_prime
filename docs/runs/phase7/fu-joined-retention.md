@@ -5,9 +5,9 @@
 | Branch | `fix/fu-joined-retention` on GitHub, from `main`; the build takes `main` again once both slices it needs are there |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead settles the choices marked below and asks the owner the one in point 6; the build waits for `fix/fu-joined-customers` and `fix/fu-erase-own` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; early check built by seat 4, Opus 5.6 at high, 24-12-2026 |
+| State | early check done, 24-12-2026 |
+| Next step | the lead reads the early check; then point 9 and the documents, with `main` taken in once `fix/fu-erase-own` is on it |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -152,41 +152,68 @@ Every mark (lead to confirm) stands as recommended: the hidden card (1), `merge`
 
 What a person sent on WhatsApp is deleted with the customer at 24 months, as you build it. Decided, no longer a choice.
 
-### 24-12-2026, the builder: the early check is built, and stopped before its last checks
+### 24-12-2026, the builder: early check done
 
-Slice builder, Opus 5.6 at high, seat 4, in the worktree on the cloud VM (Postgres 54332). No skill loaded, no server started.
+Slice builder, Opus 5.6 at high, seat 4, in the worktree on the cloud VM (Postgres 54332, new and empty at the start of this round). No skill loaded, no server started. Points 1 to 8 and 10 with their tests; point 9 and the documents follow.
 
-**Blocked, for the lead.** `git push` was refused as behind: the lead's `3dd16d1d2` (the owner's answer on the WhatsApp files) reached the branch while the build ran. The rule is to stop there, so nothing was merged or pushed after it. Only on this worktree: `b83461261` (the erasure's branch at `7b6582548`, merged without a conflict) and this report. The question: may the builder take the lead's commits on this branch in by a merge commit, push, and finish the checks under "Not run"?
-
-**Also to settle before the next run**
-- The slot's database is behind the tree. `0462_fu_erase_own_rls` was applied before the erasure's branch changed `app.privacy_customer_audit()` in it, so a fresh database is needed.
-- `main` has moved to `bbf2ef661` (#479). It is not merged; it changes nothing under `packages/db`, and a trial merge named no conflict.
-
-**Built** (points 1 to 8 and 10)
+**Built**
 - `0463_fu_joined_retention.sql`: the reason's check with `product` and without `merge`, `NOT VALID`.
-- `0464_fu_joined_retention_rls.sql`, redefined from the latest text in the merged tree: `lead_kept_reason()`, `lead_idle()`, `lead_is_stale()` and `retention_kept_lapse_merge()` from 0142, `customer_idle()` from 0224, `anonymise_stale_leads()` from 0207 (same signature and answer). New, and run by no request role: `retention_customers()`, `retention_papers()`, `retention_takes_chat_files()`. The trigger `customer_merges_retention_kept_lapse` now fires on a join too, and the `merge` marks are cleared.
-- `packages/db/src/schema/opportunities.ts`, `packages/contracts/src/commands/crm/retention.ts` (the reasons), `packages/db/src/testing/shared-writes.ts` (one reason's words), `docs/data/` at the first merge.
-- The erasure's migrations stand as 0461 and 0462 in this tree, moved after `main`'s 0460 by the renumbering script. `main` has fu-joined-customers (0451).
+- `0464_fu_joined_retention_rls.sql`, each function started from its latest text in the merged tree: `lead_kept_reason()`, `lead_idle()`, `lead_is_stale()`, `retention_kept_lapse_merge()` from 0142; `customer_idle()` from 0224; `anonymise_stale_leads()` from 0207, with the same signature and answer. New, and run by no request role: `retention_customers()`, `retention_papers()`, `retention_takes_chat_files()`. The trigger `customer_merges_retention_kept_lapse` fires on a join too, and the `merge` marks are cleared.
+- `LEAD_RETENTION_BATCH` is 250, from 500 (see the first run), with the comments of the command and the worker.
+- The reasons in `packages/db/src/schema/opportunities.ts` and `packages/contracts/src/commands/crm/retention.ts`; one reason's words in `packages/db/src/testing/shared-writes.ts`; `docs/data/`.
+- The files sent on WhatsApp go with the customer, the owner's decision of 24-12-2026. The rule stands in `app.retention_takes_chat_files()` alone.
 
-**Different from the brief, for the review**
-- `app.erase_privacy_projects()` is not touched. The brief opened its guard to the clean-up's permission; `shared-writes.test.ts` then failed, because a job's definer may ask for no permission a person holds. The clean-up has its own part, `app.retention_papers()`, which repeats that function's rules for papers, uploads, papers sent by chat and visit offers. One test compares what both take of like customers. A later change to one must be made in the other.
-- The WhatsApp files' choice is `app.retention_takes_chat_files()` in the database (true), not a workshop default: a parameter would change the signature older tests name.
-- A group whose customers, leads, people or chats another transaction holds is passed by until the next night.
-- The clean-up's separate check for a WhatsApp message within the period is gone: `customer_idle()` asks it.
+**For the review**
+- **The papers' rules stand twice.** `app.erase_privacy_projects()` is not touched, though the brief opened its guard to the clean-up: `shared-writes.test.ts` refuses a job's definer that asks for a permission a person holds. `app.retention_papers()` repeats its rules for papers, uploads, papers sent by chat and visit offers. The migration's comment says that a change to one must be made in the other, and the test "the same papers and files an erasure of the person takes" compares them.
+- **Three checks and the clean-up plan once** (`plan_cache_mode = force_generic_plan`). With a list of customers Postgres planned the whole question again for each lead.
+- **The audit rows are changed one by one, by their key.** The old statement read the whole of `audit_logs` for each customer.
+- A group of which another transaction holds a customer, lead, person or chat waits for the next night.
+- The clean-up's separate check for a WhatsApp message within the period is gone, since `customer_idle()` asks it.
+
+**The branches**
+- Merged: `main` at #483, and `fix/fu-erase-own` at `7b6582548`. Its migrations are 0461 and 0462 here, as on its own branch now, with the same text. `main` has fu-joined-customers (0451).
+- Not merged: `main` since #483 (#479 and later), left for the full build as the lead said, and the erasure's pushes since `7b6582548` (now `b0bdea438`), which hold #479 and changes to its screens and words, with nothing in its migrations or in this slice's files.
 
 **Tests**
-- New: `packages/domain/tests/commands/joined-retention.test.ts`, 33. The first 29 ran before the migration: 26 failed, 3 passed (the stray lead on a joined customer, an order or quote of either, the clean-up's permission erasing no one on request). The 4 added later (a card of two leads, a join undone and made again, a failure on the joined one, the same papers as an erasure) were never run on the old rules.
-- Old, only those named: in `lead-anonymise.test.ts` `merged` moves from kept to eligible, and "is cleared when the merge is undone" now uses the reason `customer`.
-- Each rule taken out in turn on the slot's database, the file run, at least one test failing each time (27 rules): the group read again once held; customers, people and chats held; people counted once; the stray lead (two rules); reasons and idleness asked of the group; privacy requests by person, by lead, in hand and within the period; hidden customer cards; serial; warranty claim; a join clearing marks; what is already erased passed over and not written again (six rules); people shared within the group; papers; consumer number; sizing inputs.
-- **Not shown to fail without their rule:** the hidden lead card (my altered text did not apply), the WhatsApp default either way, and the mark on every joined customer. The run was stopped before the last three.
+- New: `packages/domain/tests/commands/joined-retention.test.ts`, 33. With the old functions, trigger and check put back, 29 fail, the 4 later tests among them. The 4 that pass there: the stray lead on a joined customer; an order or a quote of either (a merge already kept both, as the brief expected); the grants; the clean-up erasing no one on request.
+- Each rule taken out in turn on the slot's database, at least one test failing each time: the 27 of the first round, and now the hidden lead card (the live lead and the one put away, each alone), the WhatsApp files with the rule turned round and with the rule not asked, and the mark on every joined customer. The lead put away was not caught at first; its test now has a case for it.
+- Not seen to fail alone: that an order or a quote is asked of the whole group. The dealer's credit and the company's reason, asked by the same list, do fail.
+- Old, only those named: in `lead-anonymise.test.ts`, `merged` moves from kept to eligible, and "is cleared when the merge is undone" uses the reason `customer`.
 
-**Checks run**
-- `joined-retention.test.ts`: 33 passed (33), before the last merge.
-- `lead-anonymise`, `shared-writes`: 146 passed (146), on the final migration. `lead-anonymise`, `enum-sync`, `shared-writes`, `grants`, `whatsapp` together, before `retention_papers()` replaced the guard change: 604 passed, 1 failed (the shared-writes case above, since passing).
-- Prettier on the touched files, before the last test edits: clean.
+**Checks**
+| Check | Result |
+|---|---|
+| `pnpm db:migrate` from empty | applied. The bodies of four functions in 0464 were tuned after it and put on the same database again, so 0464's last text has not run from empty |
+| `pnpm test:security`, db | 3923 passed (3923) |
+| the same, domain | 3536 passed, **20 failed** (3556), none of this slice (below) |
+| the same, web (run by itself, since the run stops at the domain's failures) | 872 passed, 3 skipped (875) |
+| `joined-retention`, `lead-anonymise`, `lead-anonymise-complete` again, after the last test edit | 37 passed (37) |
+| Unit tests: contracts, db, domain, web | 382; 242; 4440; 3167 and 1 skipped |
+| Typecheck of contracts, db, domain, web; lint of the three packages and `apps/web/src/workers` | clean |
+| `format:check`, `copy-lint`, `db:docs` | clean; `docs/data/` regenerated |
+| `check-doc-links.py` | 1 broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s |
 
-**Not run:** anything after the erasure's last merge; the full `pnpm test:security`; `enum-sync`, `grants` and `whatsapp` on the final migration; the domain's lead-anonymise, joined-erasure and shared-erasure suites; the migrations on an empty database; unit tests; typecheck and lint after the migration was written; `format:check`; `db:docs` after the change; the secret scan. Point 9, the documents and the measurements come after the early check.
+**Faults of the erasure's branch, not mended here** (the two test lists are the same at `b0bdea438`)
+- `agent-refusals.test.ts`, 19 failures: `privacy.request.erase` now needs `seen` (`548d73ce8`), and `packages/domain/tests/security/command-inputs.ts` does not give it.
+- `several-company-reads.test.ts`, 1 failure: `listPrivacyItems` in `apps/web/src/actions/privacy.ts` (`0dd9c48a5`) is not in the list.
 
-**One reading to watch:** on the slot's database, aged by test rows, one window of 500 leads took 3.8 s in `app.stale_leads()`. It was not compared with the old functions, no batch was timed, and no `EXPLAIN` was taken.
+The db unit test also failed once: `docs/05-database.md` named 0459 for `privacy_request_items`. It says 0461 now, the same line as on the erasure's branch.
+
+**The first run**, on made-up rows in a transaction that was rolled back: 21,000 leads, and for each customer one import row and three audit rows; for each group of three a paper and three notes.
+
+| | Old functions | As first built | Now |
+|---|---|---|---|
+| Window of 500 never joined | 0.14 to 0.30 s | 2.3 to 3.0 s | 0.21 to 0.45 s |
+| Batch of 500 never joined | 3.7 to 6.5 s | 10.2 s | 3.5 s |
+| Window of 500 groups of three | not judged: a merge kept them | 3.5 to 4.8 s | 1.5 to 1.8 s |
+| Batch of 500 groups of three | the same | 21.1 s | 12.1 to 13.3 s |
+| Batch of 250 groups of three | the same | not run | 4.5 to 5.1 s |
+
+- The ranges are runs at different times, with another agent working on the VM. In the last run the window of never-joined leads took 0.45 s against 0.20 to 0.24 s: about half a millisecond more a lead, or an eighth of a second for a batch of 250. Set against the 20 s left to the last batch, that is acceptable.
+- Half of a batch's time is the audit rows, most of it the append-only guard working out each blanked row again. This slice may not touch the guard, so the batch is 250.
+- `EXPLAIN (ANALYZE)`: the group's first step reads `customer_merges_kept_idx` (0.05 ms), its walk takes 0.6 ms, the papers read `documents_account_idx` and `files_account_idx` (under 0.3 ms), and the idle check (0.6 ms) and the audit rows (under 3 ms for 9) go by their indexes. The sequential reads in those last two are of empty tables and partitions.
+- Clearing the `merge` marks took under 10 ms over 21,000 leads, with none marked.
+
+**Not run:** 0464's last text from empty; `pnpm build`; the secret scan; any journey (no screen changed); every check against `main` after #483.
 
 ## Review
