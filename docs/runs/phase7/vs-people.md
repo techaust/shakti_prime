@@ -443,6 +443,12 @@ The whole suite and the journeys run on GitHub for this commit, each on an empty
 
 Run `51647492525`: db, domain and web passed whole, each on an empty database; build, lint and unit tests passed; the journeys failed on pictures alone (the claim approved by the manager fails only at its second try, after its picture at the first). So nothing is left to run here: report `vs-people last mends` with what stands, and the lead makes the pictures and opens the pull request at once.
 
+### 25-12-2026, the lead: Money's last points, on this branch
+
+Seat 16's second look at Money stands in [vs-money](vs-money.md) (its commit `37e0edcd0`, the run file alone: merge it in). **Here, on top of the joined code: N1 and N2, both by the reviewer's mends;** N1 with the fingerprint of the records and orders the page listed, by the helper that is on `main` (`markOf()` where it is too long to show: then the page is opened again). **N3 to N8 and N10 to N12** in the same round, each being words or a line; N9 is named in `finance.md`. With each its test. Then `report: vs-people money points`, with the pictures these change.
+
+The full run of the joined code is `51655089494`; what it finds that is not a picture is written here by the lead.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
