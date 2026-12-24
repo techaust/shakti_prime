@@ -184,6 +184,29 @@ test.describe('the salary sheet for the CA', () => {
     await page.context().close();
   });
 
+  test('nobody else is given the sheet, whatever its address', async ({ page, browser }) => {
+    const j = journey();
+    await openMonth(page);
+    const link = page.getByRole('link', { name: 'Download version 1' }).filter({ visible: true });
+    const file = (await link.getAttribute('href')) ?? '';
+    expect((await page.request.get(file)).status()).toBe(200);
+    // Accounts is of company 1 alone, and the team lead of companies 1 and 2.
+    for (const role of [
+      'gm',
+      'journeyManager',
+      'accounts',
+      'teamLead',
+      'teleCaller',
+      'inventoryManager',
+    ] as const) {
+      const other = await browser.newContext({ storageState: storageStatePath(role) });
+      const answer = await other.request.get(new URL(file, page.url()).href);
+      expect(answer.status(), role).toBe(404);
+      expect(await answer.text(), role).not.toContain(j.person);
+      await other.close();
+    }
+  });
+
   test('HR approves the correction, sees the person changed and makes version 2', async ({
     page,
   }) => {
