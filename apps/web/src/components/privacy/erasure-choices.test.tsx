@@ -20,9 +20,10 @@ vi.mock('../../actions/privacy', () => ({ choosePrivacyItem: none, erasePrivacyR
 vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
 // The part of the section that loads beside the page, at once.
-vi.mock('next/dynamic', async () => {
+vi.mock('react', async (original) => {
+  const react = await original<typeof import('react')>();
   const { ErasureChoices } = await import('./erasure-choices');
-  return { default: () => ErasureChoices };
+  return { ...react, lazy: () => ErasureChoices };
 });
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
