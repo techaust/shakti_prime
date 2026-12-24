@@ -95,6 +95,20 @@ describe('recording a month', () => {
     expect(held.action).not.toHaveBeenCalled();
   });
 
+  it('says a lost answer in sight, and keeps what was typed', async () => {
+    const seen = vi.fn();
+    Element.prototype.scrollIntoView = seen;
+    await mount(form());
+    await type('tally-value', '48,50,900');
+    await click(button(words.record));
+    expect(seen).not.toHaveBeenCalled();
+    await held.answer(0, { ok: false, error: 'connection_lost' });
+    expect(page()).toContain(en.errors.connection_lost);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('tally-value')).toHaveProperty('value', '48,50,900');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('asks before another month is opened over what was typed', async () => {
     await mount(form());
     await type('month', '2026-10');
