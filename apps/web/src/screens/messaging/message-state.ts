@@ -1,8 +1,4 @@
-import type {
-  WhatsAppMilestone,
-  WhatsAppTemplateDto,
-  WhatsAppTemplateSettingsDto,
-} from '@shakti/contracts';
+import type { WhatsAppTemplateDto, WhatsAppTemplateSettingsDto } from '@shakti/contracts';
 import { WHATSAPP_LIVE_MILESTONE_VALUES } from '../contract-values';
 
 /** The messages a company sends by itself, one for each update a customer gets. */
@@ -41,7 +37,7 @@ type Settings = Pick<WhatsAppTemplateSettingsDto, 'templates' | 'milestones'>;
 export function companyMessage(
   settings: Settings,
   entityId: number,
-  message: WhatsAppMilestone & CustomerMessage,
+  message: CustomerMessage,
 ): CompanyMessage<Settings['templates'][number]> {
   const set = settings.milestones.find((m) => m.entityId === entityId && m.milestone === message);
   const template = settings.templates.find((t) => t.id === set?.templateId);

@@ -1,6 +1,6 @@
 'use client';
 
-import type { CallerProfileDto } from '@shakti/contracts';
+import type { DialPhoneDto } from '@shakti/contracts';
 import { Button, Field, Input, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
@@ -71,7 +71,7 @@ export function DialPhoneForm({ rows }: { rows: readonly DialPhoneRow[] }) {
   const [saved, setSaved] = useState<Numbers>(start);
   const [typed, setTyped] = useState<Numbers>(start);
   const [failures, setFailures] = useState<Readonly<Record<number, CommandFailure>>>({});
-  const { run, pending } = useCommand<CallerProfileDto>(saveDialPhone);
+  const { run, pending } = useCommand<DialPhoneDto>(saveDialPhone);
   const changed = rows.filter((row) => typed[row.entityId] !== saved[row.entityId]);
   const guard = useLeaveGuard(changed.length > 0);
 

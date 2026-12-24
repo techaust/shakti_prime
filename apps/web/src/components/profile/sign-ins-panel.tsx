@@ -65,7 +65,7 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
                     {s.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
                   </span>
                   <span className={DETAIL}>{t.rich('started', momentValues(s.createdAt))}</span>
-                  {s.ipAddress === null ? null : (
+                  {s.ipAddress === null || s.ipAddress === '' ? null : (
                     <span className={`${DETAIL} break-all`}>
                       {t('address', { address: s.ipAddress })}
                     </span>

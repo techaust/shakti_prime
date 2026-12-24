@@ -51,7 +51,7 @@ export function PersonSessions({
         <span className="text-text-muted text-body-dense block font-normal">
           {t.rich('started', momentValues(s.createdAt))}
         </span>
-        {s.ipAddress === null ? null : (
+        {s.ipAddress === null || s.ipAddress === '' ? null : (
           <span className="text-text-muted text-body-dense block font-normal break-all">
             {t('address', { address: s.ipAddress })}
           </span>
