@@ -87,6 +87,11 @@ const leftovers = (who: Principal, input: Record<string, unknown> = {}) =>
 const sources = (who: Principal, input: Record<string, unknown>) =>
   asPrincipal(who, (ctx) => listReturnSources(ctx, input));
 
+/** Every page of them: other suites deliver and receive goods of these companies later than this one. */
+const allSources = async (who: Principal, input: Record<string, unknown>) => ({
+  items: await everyPage((cursor) => sources(who, { limit: 50, cursor, ...input })),
+});
+
 const items: Record<string, string> = {};
 
 async function delivered(e: number, itemIds: readonly string[], qty = '4') {
@@ -440,7 +445,7 @@ describe('what a return is started from', () => {
       'twoDelivery',
       'threeDelivery',
     ]);
-    const { items: rows } = await sources(both, { kind: 'customer', limit: 50 });
+    const { items: rows } = await allSources(both, { kind: 'customer' });
     expect(nameOf(rows).filter((n) => mine.has(n))).toEqual([
       'twoDelivery',
       'thirdDelivery',
@@ -468,7 +473,7 @@ describe('what a return is started from', () => {
 
   it('says that nothing is left on one that came back whole, as its form would', async () => {
     for (const who of [both, principalFor('executive', [ONE, TWO], { id: exec.id })]) {
-      const { items: rows } = await sources(who, { kind: 'customer', limit: 50 });
+      const { items: rows } = await allSources(who, { kind: 'customer' });
       for (const name of ['firstDelivery', 'secondDelivery', 'thirdDelivery']) {
         const row = rows.find((r) => r.sourceId === ids[name]);
         const form = await asPrincipal(who, (ctx) =>
@@ -488,7 +493,7 @@ describe('what a return is started from', () => {
       }),
     );
     for (const who of [both, principalFor('executive', [ONE, TWO], { id: exec.id })]) {
-      const { items: rows } = await sources(who, { kind: 'customer', limit: 50 });
+      const { items: rows } = await allSources(who, { kind: 'customer' });
       const takes = (name: string) => rows.find((r) => r.sourceId === ids[name])?.orderTakesReturn;
       expect([takes('firstDelivery'), takes('secondDelivery')]).toEqual([false, true]);
     }
@@ -546,12 +551,7 @@ describe('what a return is started from', () => {
       }),
     );
     for (const input of [{ q: String(no?.no) }, {}]) {
-      const { items: rows } = await sources(both, {
-        kind: 'customer',
-        entityId: ONE,
-        limit: 50,
-        ...input,
-      });
+      const { items: rows } = await allSources(both, { kind: 'customer', entityId: ONE, ...input });
       expect(rows.map((r) => r.sourceId)).not.toContain(transfer.dispatchId);
     }
     expect((await sources(both, { kind: 'customer', q: 'Nobody has this name' })).items).toEqual(
@@ -560,7 +560,7 @@ describe('what a return is started from', () => {
   });
 
   it('the last receipts, for goods that go back to a vendor', async () => {
-    const { items: rows } = await sources(both, { kind: 'supplier', limit: 50 });
+    const { items: rows } = await allSources(both, { kind: 'supplier' });
     const mine = rows.filter((r) => [ids.receipt, ids.sentReceipt].includes(r.sourceId));
     expect(nameOf(mine)).toEqual(['sentReceipt', 'receipt']);
     expect(mine[0]).toMatchObject({
@@ -590,7 +590,7 @@ describe('what a return is started from', () => {
       purchaseOrderId: bought.poId,
       reason: 'All of it came',
     });
-    const { items: rows } = await sources(both, { kind: 'supplier', limit: 50 });
+    const { items: rows } = await allSources(both, { kind: 'supplier' });
     expect(rows.find((r) => r.sourceId === bought.receiptId)).toMatchObject({
       nothingLeft: false,
       orderTakesReturn: false,

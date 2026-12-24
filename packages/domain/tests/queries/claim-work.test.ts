@@ -73,6 +73,10 @@ const mine = (rows: readonly { id: string }[]) =>
 
 const list = (who: Principal, input: Record<string, unknown>, now?: Date) =>
   asPrincipal(who, (ctx) => listClaimWork(ctx, { limit: 100, ...input }, now));
+/** Every page of them: these companies hold the claims of other suites too. */
+const all = async (who: Principal, input: Record<string, unknown>, now?: Date) => ({
+  items: await everyPage((cursor) => list(who, { ...input, cursor }, now)),
+});
 const products = (who: Principal, input: Record<string, unknown>, now?: Date) =>
   asPrincipal(who, (ctx) => listCustomerProducts(ctx, input, now));
 const log = (who: Principal, claimId: string, entityId = ONE) =>
@@ -203,7 +207,7 @@ const opens = (who: Principal) => hasGrant(who.permissions, 'inventory.stock.rea
 
 describe('With us', () => {
   it('has the claim raised longest ago first, with what it waits for and what is wrong', async () => {
-    const { items: rows } = await list(both, { view: 'with_us' });
+    const { items: rows } = await all(both, { view: 'with_us' });
     expect(mine(rows)).toEqual(['unknown', 'found', 'replaced', 'two']);
     const row = (name: string) => rows.find((r) => r.id === ids[name]);
     const farm = `Reservation farm ${worldOf(ONE).f.tag}`;
@@ -229,7 +233,7 @@ describe('With us', () => {
   });
 
   it('takes one of its states, as Home opens it, and no other tab’s', async () => {
-    const { items: rows } = await list(both, { view: 'with_us', state: 'serial_identified' });
+    const { items: rows } = await all(both, { view: 'with_us', state: 'serial_identified' });
     expect(mine(rows)).toEqual(['found']);
     expect(new Set(rows.map((r) => r.state))).toEqual(new Set(['serial_identified']));
     await expect(list(both, { view: 'with_us', state: 'closed' })).rejects.toMatchObject({
@@ -238,12 +242,20 @@ describe('With us', () => {
   });
 
   it('pages without repeating or losing a claim while one moves on', async () => {
-    const rows = await everyPage(
-      (cursor) => list(both, { view: 'with_us', limit: 1, cursor }),
-      async (page) => {
-        if (page === 1) await setBack(id('replaced'), 4, 0);
-      },
+    // One at a time from the first of this suite's claims, wherever other suites' stand.
+    const before = (await all(both, { view: 'with_us' })).items.findIndex(
+      (r) => r.id === ids.unknown,
     );
+    const rows: { id: string }[] = [];
+    let cursor =
+      before === 0 ? undefined : (await list(both, { view: 'with_us', limit: before })).nextCursor;
+    while (cursor !== null && !rows.some((r) => r.id === ids.two)) {
+      const page = await list(both, { view: 'with_us', limit: 1, cursor });
+      expect(page.items).toHaveLength(1);
+      rows.push(...page.items);
+      cursor = page.nextCursor;
+      if (rows.length === 1) await setBack(id('replaced'), 4, 0);
+    }
     expect(mine(rows)).toEqual(['unknown', 'found', 'replaced', 'two']);
   });
 });
@@ -251,7 +263,7 @@ describe('With us', () => {
 describe('With the vendor', () => {
   it('counts the days in India since it was sent, and sets no limit', async () => {
     const now = new Date();
-    const [row] = (await list(both, { view: 'with_vendor' }, now)).items.filter(
+    const [row] = (await all(both, { view: 'with_vendor' }, now)).items.filter(
       (r) => r.id === ids.sent,
     );
     expect(row).toMatchObject({
@@ -265,7 +277,7 @@ describe('With the vendor', () => {
     const [y, m, d] = istCalendarDate(sent).split('-').map(Number);
     const nextDay = Date.UTC(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1) - 5.5 * 3_600_000;
     const days = async (at: number) =>
-      (await list(both, { view: 'with_vendor' }, new Date(at))).items.find((r) => r.id === ids.sent)
+      (await all(both, { view: 'with_vendor' }, new Date(at))).items.find((r) => r.id === ids.sent)
         ?.days;
     expect(await days(nextDay - 1000)).toBe(0);
     expect(await days(nextDay)).toBe(1);
@@ -275,7 +287,7 @@ describe('With the vendor', () => {
 
 describe('Finished', () => {
   it('has the last one to end first, with how it ended', async () => {
-    const { items: rows } = await list(both, { view: 'finished' });
+    const { items: rows } = await all(both, { view: 'finished' });
     expect(mine(rows)).toEqual(['turnedDown', 'settled']);
     expect(rows.find((r) => r.id === ids.turnedDown)).toMatchObject({
       rejectedReason: 'It was dropped',
@@ -311,13 +323,13 @@ describe('who reads the claims', () => {
       if (!opens(who)) continue;
       const answers = [
         ...(await Promise.all(
-          ['with_us', 'with_vendor', 'finished'].map((view) => list(who, { view })),
+          ['with_us', 'with_vendor', 'finished'].map((view) => all(who, { view })),
         )),
         await log(who, id('settled')),
       ];
       expect(JSON.stringify(answers), role).not.toMatch(/6321|7654|cost|amount|price|value/i);
       // The customer's name follows who may read the customer.
-      const [row] = (answers[0] as Awaited<ReturnType<typeof list>>).items.filter(
+      const [row] = (answers[0] as Awaited<ReturnType<typeof all>>).items.filter(
         (r) => r.id === ids.unknown,
       );
       expect(row?.customerName !== null, role).toBe(
@@ -327,10 +339,8 @@ describe('who reads the claims', () => {
   });
 
   it('in one company, in all of the request’s, and in none beside', async () => {
-    expect(mine((await list(both, { view: 'with_us', entityId: TWO })).items)).toEqual(['two']);
-    expect(mine((await list(worldOf(THREE).manager, { view: 'with_us' })).items)).toEqual([
-      'three',
-    ]);
+    expect(mine((await all(both, { view: 'with_us', entityId: TWO })).items)).toEqual(['two']);
+    expect(mine((await all(worldOf(THREE).manager, { view: 'with_us' })).items)).toEqual(['three']);
     for (const read of [
       () => list(both, { view: 'with_us', entityId: THREE }),
       () => asPrincipal(both, (ctx) => readClaimTabs(ctx, { entityId: THREE })),
@@ -368,13 +378,17 @@ describe('who reads the claims', () => {
 
   it('the same claims as the list by state, on both pools', async () => {
     for (const pool of ['app_user', 'app_reader'] as const) {
-      const answer = await asPrincipalOn(both, pool, (ctx) =>
-        listClaimWork(ctx, { view: 'with_vendor', entityId: ONE, limit: 100 }),
+      const now = await everyPage((cursor) =>
+        asPrincipalOn(both, pool, (ctx) =>
+          listClaimWork(ctx, { view: 'with_vendor', entityId: ONE, limit: 100, cursor }),
+        ),
       );
-      const before = await asPrincipalOn(both, pool, (ctx) =>
-        listWarrantyClaims(ctx, { state: 'rma_raised', entityId: ONE, limit: 100 }),
+      const before = await everyPage((cursor) =>
+        asPrincipalOn(both, pool, (ctx) =>
+          listWarrantyClaims(ctx, { state: 'rma_raised', entityId: ONE, limit: 100, cursor }),
+        ),
       );
-      expect(answer.items.map((r) => r.id).sort()).toEqual(before.items.map((r) => r.id).sort());
+      expect(now.map((r) => r.id).sort()).toEqual(before.map((r) => r.id).sort());
     }
   });
 });
