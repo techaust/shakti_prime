@@ -444,9 +444,13 @@ With findings 1 to 5, 8 and 9 mended each stands at 9. The differences from the 
 
 **Not checked:** Lighthouse, the Linux baselines (not made yet), the voice and Realtime paths, a session that ends while an outcome is held, and a real phone or provider. Read only: the plans in `calling.md`, the Co-pilot's panel, and the leads board.
 
+### 24-12-2026, the lead: the second review, into the same round
+
+Seven findings, most already mended on `6e31b4c81`: quick work. Still in this round: *Set a call back* is not offered on a lead's page or in Converting for a customer who asked for no calls (D2); `crm.task.create` refuses a call back outside the calling hours, as the outcome's own does (D6); one test for each of the five faults nothing caught. D3, the index's number, is the lead's at the join. D7 goes to `fix/fu-read-then-done`.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
-Tested 24-12-2026 on the code of `d3947c34b`; every commit since, up to `1dbaca183`, changes this file only, so each finding stands on the newest code of that hour. Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.** The planted faults follow.
+Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
 
 ### Findings of review 2
 
@@ -460,7 +464,52 @@ Tested 24-12-2026 on the code of `d3947c34b`; every commit since, up to `1dbaca1
 | D6 | Low, confirmed, this slice's words over `main`'s command | `components/leads/lead-questions.tsx` (`CallBackQuestion`), `commands/crm/tasks.ts` | "Choose a time between 9 AM and 9 PM", and 10:30 PM is taken, by the dialog and by the server; the outcome's own call back refuses it | `crm.task.create` with 22:30 | Refuse it in the dialog; the command is a follow-up |
 | D7 | Low, confirmed, `main`'s command | `commands/crm/move-opportunity-stage.ts` | A page read before the lead moved on sends it back without a word: at Quoted, a page that still says Contacted offers Qualified, and the lead goes there with a new hand-over event | Lead at stage 4, move to 3 | The re-read of finding 6 makes it rare; an expected stage in the command is a follow-up |
 
-### Checks so far
+### The findings on the newest code (`6e31b4c81`)
+
+| No. | Now | Seen how |
+|---|---|---|
+| D1 | Mended | Set by the team lead, the General Manager, the Executive and the owner: each time it is the owner's next call and due in their queue. A lead with nobody gives the setter a task and says so |
+| D2 | Mended, one thing left (low) | Read: Close as lost is offered, Follow up later is not. On a lead's own page and in Converting "Set a call back" is still offered for a customer who asked for no calls: add the same condition to `callBack` |
+| D3 | **Open, for the integration** | `main` ends at 0471 by now. The new journal time is after `main`'s last, so only the number and the snapshot are left. The index changed with D4: a database that already has the first one needs it made again |
+| D4 | Mended | The day's start is now in the index condition of the plan, as the app's role. Its time at volume was not measured again |
+| D5 | Mended | Read: the press is counted by the server's clock |
+| D6 | Mended in the dialog | Read; the command still takes 10:30 PM, a follow-up |
+| D7 | Open, a follow-up in `main`'s command | The open lead is read again now, so it is rare |
+
+After the fixes the 660 reads and the chats were compared once more: the only difference is a lead nobody looks after, whose page shows no next call to other readers though somebody has one set on it. That is the rule as written.
+
+### Planted faults
+
+Twenty-eight, one at a time, each taken out again, on the reviewed code against 13 security files of the slice's reads (305 tests); a control fault failed six. Seven failed a test. Of the twenty-one that did not, most cannot be met: row-level security or a second check stands behind them, or another suite holds them (`dial-rules.test.ts` for the consent). **These have no test in those files and would show a person a wrong number:**
+
+| Fault nothing caught | What a person would see |
+|---|---|
+| `lead-page.ts`, `chatsOf` without the company | A reader of two companies: the other company's chats counted on the lead's page. The one of these seen to happen when tried: 12 wrong answers |
+| `lead-page.ts`, `sizeCountOf`, and `converting-team.ts`, `sizeGroupsSql`, without "made by a person" | An assistant's size counted as a person's |
+| `converting-team.ts`, `heldLeadsSql` without `credit_held_at` | Every draft order counted as held |
+| `converting-team.ts`, `lateCallsSql` without the owner | A colleague's call counted as the owner's late one |
+| `lead-people.ts` without `entityIds` | A person of two companies shown with the other company's count of open leads |
+
+Low; one case for each is enough.
+
+### Plans at volume, once
+
+As the app's role under row-level security: company 1 with 100,000 leads (60,000 open; 40 callers, 10 converters, 4 teams), 150,000 calls, 65,000 tasks, 600,000 timeline rows, 20,000 sizes, 14,300 quotes, 33,345 chats, 266,679 messages. Median of six calls of the whole read, on the reviewed code.
+
+| Read | Time | Grows with |
+|---|---|---|
+| A lead's page | 56 to 57 ms | the lead |
+| Calls to make; Later today | 43 ms; 24 ms | the caller's own leads (1,500 of them read) |
+| Converting, own | 46 ms | the owner's own leads |
+| Calling, the team: team lead; General Manager; Executive | 179; 694; 737 ms | **every open lead of the people shown** (its count alone 922 ms under `EXPLAIN` for 57,500) |
+| Converting, the team: team lead; General Manager | 111; 256 ms | their open leads, the sizes most |
+| People to give a lead to | 14 to 23 ms | their open leads |
+| Chats, Waiting for us: General Manager; caller; team lead | 49; 105; 330 ms | the waiting chats (6,678 in the company, 1,667 of the team) |
+| Chats, Answered today and All: General Manager; caller; team lead | 26 to 28; 65 to 155; about 168 ms | the company's chats, for whoever's page does not fill (D4) |
+
+Nothing here stops the merge. The team's calls are the one to watch as the open leads grow.
+
+### Checks
 
 - **Who reads what:** 22 people of every role that sees leads, of one company, the other and both, on 15 leads (own, another team's, nobody's, team's only, a customer of both companies, lost, set aside, archived): 660 reads of a lead's page agree with the tables in what is shown, counted and allowed. No name, chat or whole number of another company. The three views of the chats hold exactly those each person may answer.
 - **A lead that changed while open:** given away, merged or erased: outcome, move, call back, close, number and page all answer `lead_missing`, and nothing is written.
@@ -468,3 +517,5 @@ Tested 24-12-2026 on the code of `d3947c34b`; every commit since, up to `1dbaca1
 - **At the moment of the call:** the number is refused at 8:59:59 AM and 9:00:00 PM and given at 9:00:00 AM and 8:59:59 PM; a consent ended or a number put on do-not-disturb after the page was read refuses the number.
 - **Agents, the workers, a voice session:** the six agents and the workers are refused every read of the slice, and with a voice session they are refused logging and dialling. A voice session reads what its person reads.
 - **Drafts:** another caller, another team and another company cannot send one; two approvals at once send one message. A draft approved after a person answered is still sent: finding 4, confirmed from the server's side.
+
+**Not checked:** a real phone, provider or WhatsApp number; the messaging worker's own last look at the opt-out and the window (read only); holidays, which the calling hours do not know; whether the hand-over worker takes a lead from its converter after D7 (read only: it keeps the lead while the lock runs); suggestions at each level of trust, beyond the drafts above; a team lead whose role was changed to see calls and not to give leads. The whole security suite, typecheck, lint and journeys were not run by this review, and seat 11's new tests were not run by it either.
