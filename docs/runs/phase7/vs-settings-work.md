@@ -492,6 +492,10 @@ From pictures of my own: the changed pages at 1440 and 400 px in light and dark,
 5. **Rules already stored with a last day** now show the day before the one that was typed, which is the day they always ended on. Whoever set one should look at it.
 6. **Open, of the second review:** 7 (the steps' page is untrue for PM Surya Ghar), 8 (a checklist counts at once for running projects, unsaid), 9 (a wrong commission rule cannot be put right for the day it starts), 10 (a score line for the system size fits no lead).
 
+### 25-12-2026, the lead: made ready while it is checked
+
+Seat 3 looks at the fixes; beside it this branch is made ready for `main`, so that nothing waits afterwards: `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; the page budgets; typecheck, lint, unit tests, build. `changed-meanwhile.ts` stays the one copy: `feat/vs-projects` takes it whole from here. What the check finds comes on top, by the same lane, medium and more before the merge. The suites and journeys run on GitHub: no database is waited for. The report lists the pictures that are new or changed. `report: vs-settings-work ready`, once the check stands and its points are in.
+
 ## Review
 
 24-12-2026, seat 2 (lane 913), Opus 5.6 at high. Branch at `e67ec7bfc`, read against `feat/vs-shell`. Nothing but this section was changed.
