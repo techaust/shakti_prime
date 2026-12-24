@@ -23,6 +23,7 @@ import {
   SurveyKindSchema,
   SurveyStateSchema,
 } from '../projects/surveys';
+import { AttendanceEventTypeSchema } from './attendance';
 import type { SyncCollection } from './sync';
 
 /**
@@ -83,6 +84,8 @@ export const SyncMilestoneRecord = z
     requires: z.array(StepKeySchema),
     doneAt: Instant.nullable(),
     doneBy: IdSchema.nullable(),
+    /** The name of who marked it done, for the Changes to check screen. */
+    doneByName: z.string().nullable(),
   })
   .strict();
 export type SyncMilestoneRecord = z.infer<typeof SyncMilestoneRecord>;
@@ -157,6 +160,22 @@ export const SyncAttendanceSiteRecord = z
   .strict();
 export type SyncAttendanceSiteRecord = z.infer<typeof SyncAttendanceSiteRecord>;
 
+/**
+ * One of the person's own check-ins of today or yesterday: when, whether they came or left, and
+ * where, as the office or hub it was measured against or the job of a visit (neither when no office
+ * was found). Never the photo, the coordinates or the distance.
+ */
+export const SyncAttendanceEventRecord = z
+  .object({
+    entityId: EntityIdSchema,
+    type: AttendanceEventTypeSchema,
+    occurredAt: Instant,
+    attendanceSiteId: IdSchema.nullable(),
+    projectId: IdSchema.nullable(),
+  })
+  .strict();
+export type SyncAttendanceEventRecord = z.infer<typeof SyncAttendanceEventRecord>;
+
 /** F4: one of the person's own expense claims, with its lines. */
 export const SyncExpenseClaimRecord = z
   .object({
@@ -164,6 +183,8 @@ export const SyncExpenseClaimRecord = z
     state: ExpenseClaimStateSchema,
     total: MoneySchema,
     submittedAt: Instant.nullable(),
+    /** Why the claim was turned down, in the words of who did; null for any other claim. */
+    rejectionReason: z.string().nullable(),
     createdAt: Instant,
     lines: z.array(ExpenseLineDto),
   })
@@ -237,6 +258,8 @@ export const SyncSurveyRecord = z
     answers: SurveyAnswersSchema,
     /** When each answer last changed on the server, for the Changes to check screen. */
     answeredAt: z.record(z.string().regex(/^[a-zA-Z]+$/), Instant),
+    /** The name of who last changed each answer; a field nobody is recorded for is left out. */
+    answeredBy: z.record(z.string().regex(/^[a-zA-Z]+$/), z.string()),
     engineerId: IdSchema,
     submittedAt: Instant.nullable(),
     submittedBy: IdSchema.nullable(),
@@ -301,6 +324,7 @@ export const SYNC_RECORD_SCHEMAS = {
   reference: SyncReferenceRecord,
   // F4 attendance and expense capture.
   attendance_sites: SyncAttendanceSiteRecord,
+  attendance_events: SyncAttendanceEventRecord,
   expense_claims: SyncExpenseClaimRecord,
   // F3 field jobs in the app.
   schedule_slots: SyncScheduleSlotRecord,

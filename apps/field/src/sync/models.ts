@@ -45,6 +45,11 @@ export class AttendanceSiteModel extends SyncedRecord {
   static override table = SYNC_TABLES.attendanceSites;
 }
 
+/** One of the person's own check-ins, as the office recorded it. */
+export class AttendanceEventModel extends SyncedRecord {
+  static override table = SYNC_TABLES.attendanceEvents;
+}
+
 export class ExpenseClaimModel extends SyncedRecord {
   static override table = SYNC_TABLES.expenseClaims;
 }
@@ -265,6 +270,7 @@ export const MODEL_CLASSES = [
   ReferenceModel,
   OutboxModel,
   AttendanceSiteModel,
+  AttendanceEventModel,
   ExpenseClaimModel,
   PhotoModel,
   // F3 field jobs in the app.

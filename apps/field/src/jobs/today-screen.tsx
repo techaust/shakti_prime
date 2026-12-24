@@ -1,137 +1,439 @@
-import type { SyncScheduleSlotRecord } from '@shakti/contracts';
 import { Pressable, Text, View } from 'react-native';
-import { Body, Notice, Screen } from '../components/ui';
-import { t, type MessageKey } from '../i18n';
+import { FormLost } from '../capture/not-kept';
+import {
+  ActionRow,
+  Actions,
+  Bones,
+  Button,
+  EmptyState,
+  Icon,
+  OpenRow,
+  Page,
+  Rows,
+  Section,
+  StateLabel,
+} from '../components/ui';
+import { DayLine, DayNow, DayStop } from '../components/day-line';
+import { dayKey, dayOf, hourOf, namedDay } from '../dates';
+import { t } from '../i18n';
+import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { istTime, todaysVisits, useJobRecords, type JobRecords } from './job-records';
+import { useNow } from '../use-now';
+import { todaysVisits, useJobRecords, type JobRecords } from './job-records';
+import type { JobSection } from './job-screen';
+import { jobName, visitName } from './names';
+import { nextWork, onTheWay, passedVisits, sentBack } from './next-work';
 
-/** A step's name: the Executive's words, or the default step's from the catalogue. */
-export function stepName(step: { key: string; title: string | null } | undefined): string {
-  if (step === undefined) return '';
-  if (step.title !== null) return step.title;
-  const key = `jobs.stepNames.${step.key}` as MessageKey;
-  const named = t(key);
-  return named === key ? step.key : named;
+type Project = JobRecords['projects'][number];
+type Visit = ReturnType<typeof todaysVisits>[number];
+
+/** What a visit's job still asks for, in a line, or nothing when the phone sees nothing to do. */
+function workLine(records: JobRecords, slot: Visit['slot'], now: Date): string | undefined {
+  const next = nextWork(records, slot.projectId, now);
+  // Another visit to the job, of a day that has passed, has a line of its own.
+  if (next === undefined || (next.kind === 'visitDone' && next.slot.id !== slot.id)) {
+    return undefined;
+  }
+  if (next.kind === 'closed') {
+    return next.state !== 'on_hold'
+      ? t(`nextWork.${next.state}`)
+      : next.reason === null
+        ? t('nextWork.onHoldPlain')
+        : t('nextWork.onHold', { reason: next.reason });
+  }
+  if (next.kind === 'waits') {
+    return next.for.on === 'decision' || next.for.on === 'material'
+      ? t(`nextWork.waits.${next.for.on}`)
+      : undefined;
+  }
+  return t('today.toDo', { work: t(`nextWork.toDo.${next.kind}`) });
 }
 
-/** What a visit is for: its step's name, or the subsidy stage's for a PM Surya Ghar project. */
-function visitName(
-  slot: Pick<SyncScheduleSlotRecord, 'subsidyStage'>,
-  step: { key: string; title: string | null } | undefined,
-): string {
-  return slot.subsidyStage === null ? stepName(step) : t(`jobs.stageNames.${slot.subsidyStage}`);
-}
-
-/** A job's place, as the person reads it: the customer's village, or the project number. */
-function place(records: JobRecords, projectId: string): string {
-  const project = records.projects.find((p) => p.id === projectId);
-  if (project === undefined) return '';
-  return [project.customerName, project.village].filter((v) => v !== null).join(', ');
+/** Where the person stands at the present hour: on the way, in a visit, late in it, or done. */
+function nowWords(next: Visit | undefined, now: Date): string {
+  if (next === undefined) return t('today.nowAllDone');
+  const { slot, project } = next;
+  if (Date.parse(slot.startsAt) > now.getTime()) {
+    // Only what the office planned; the app works out no travel of its own.
+    if (slot.travelMin === null || slot.travelMin === 0) return t('today.now');
+    return project?.village == null
+      ? t('today.nowTravelThere', { count: slot.travelMin })
+      : t('today.nowTravel', { count: slot.travelMin, place: project.village });
+  }
+  return t(Date.parse(slot.endsAt) > now.getTime() ? 'today.nowVisit' : 'today.nowOver', {
+    end: hourOf(slot.endsAt),
+  });
 }
 
 /**
- * Today (docs/03-roadmap-appendix/phase4.md §8.4, PRD FLD-01): the day's visits in time order,
- * each with its project, customer, village and step, then the person's other live jobs; each
- * opens the job. It works offline from what the phone holds; F1's notice says when it is. It says
- * nothing is planned only once the phone has read what it holds and the office has sent it.
+ * Today (docs/03-roadmap-appendix/phase4.md §8.4, PRD FLD-01): the day's visits as a line down the
+ * screen with the sun at the present hour, the next one in a box and the way to it under the thumb;
+ * then what waits for the person, a visit of a day that has passed too, and their other live jobs, which are reached from nowhere else.
+ * It works from what the phone holds; with no signal one strip says how much is kept. It says there
+ * is no visit only once the phone has read what it holds and the office has sent it.
  */
 export function TodayScreen({
   onOpenJob,
+  onOpenWork = () => undefined,
+  onOpenKept = () => undefined,
   offline = false,
   now = () => new Date(),
 }: {
   onOpenJob: (projectId: string) => void;
+  onOpenWork?: (projectId: string, section: JobSection) => void;
+  /** Where what waits on the phone is listed. */
+  onOpenKept?: () => void;
   /** The session could not reach the office (F1's notice). */
   offline?: boolean;
   now?: () => Date;
 }) {
   const engine = useSyncEngine();
   const records = useJobRecords(engine);
-  const { lastSyncedAt } = useSyncStatus(engine);
-  const visits = todaysVisits(records, now());
+  const status = useSyncStatus(engine);
+  const time = useNow(now);
+  const visits = todaysVisits(records, time);
+  const next = visits.find((v) => !v.done);
+  const waiting = records.projects
+    .filter((p) => p.state === 'active')
+    .sort((a, b) => a.projectNo.localeCompare(b.projectNo))
+    .map((project) => ({
+      project,
+      back: sentBack(records, project),
+      deliveries: onTheWay(records, project),
+      passed: passedVisits(records, project.id, time),
+    }))
+    .filter(({ back, deliveries, passed }) => back.length + deliveries.length + passed.length > 0);
   const visited = new Set(visits.map((v) => v.slot.projectId));
   const others = records.projects
     .filter((p) => (p.state === 'active' || p.state === 'on_hold') && !visited.has(p.id))
     .sort((a, b) => a.projectNo.localeCompare(b.projectNo));
+  const nothing = visits.length === 0 && waiting.length === 0 && others.length === 0;
+  const read = records.read && !(nothing && status.lastSyncedAt === null);
+
+  const waits =
+    waiting.length === 0 ? null : (
+      <Section title={t('today.waitsTitle')}>
+        <Rows label={t('today.waitsTitle')}>
+          {waiting.map((w) => (
+            <WaitsForYou
+              key={w.project.id}
+              {...w}
+              now={time}
+              onOpenJob={onOpenJob}
+              onOpenWork={onOpenWork}
+            />
+          ))}
+        </Rows>
+      </Section>
+    );
 
   return (
-    <Screen title={t('today.title')}>
-      {offline ? <Notice tone="info">{t('today.offline')}</Notice> : null}
-      {!records.read ? (
-        <Body muted>{t('today.reading')}</Body>
-      ) : visits.length === 0 && others.length === 0 && lastSyncedAt === null ? (
-        <Body muted>{t('today.notReached')}</Body>
-      ) : visits.length === 0 && others.length === 0 ? (
-        <View className="gap-2 rounded-lg border border-border bg-surface p-6">
-          <Body>{t('today.emptyTitle')}</Body>
-          <Body muted>{t('today.emptyBody')}</Body>
-        </View>
+    <Page
+      title={t('today.title')}
+      sub={namedDay(time)}
+      actions={
+        next === undefined ? undefined : (
+          <NextVisitActions records={records} next={next} now={time} onOpenJob={onOpenJob} />
+        )
+      }
+    >
+      {offline || status.offline ? <NoSignal waiting={status.waiting} onOpen={onOpenKept} /> : null}
+      <FormLost engine={engine} />
+      {!read ? (
+        !records.read || status.running ? (
+          <Bones label={t('today.reading')} />
+        ) : (
+          <EmptyState title={t('today.notReachedTitle')} detail={t('today.notReached')} />
+        )
       ) : (
         <>
-          <Text accessibilityRole="header" className="text-h2 font-semibold text-text">
-            {t('today.visitsTitle')}
-          </Text>
-          {visits.length === 0 ? <Body muted>{t('today.noVisits')}</Body> : null}
-          {visits.map(({ slot, project, step, done }) => (
-            <JobRow
-              key={slot.id}
-              title={`${t('today.visitTime', { start: istTime(slot.startsAt), end: istTime(slot.endsAt) })} · ${project?.projectNo ?? ''}`}
-              lines={[place(records, slot.projectId), visitName(slot, step)]}
-              badge={done ? t('today.visitDone') : undefined}
-              onPress={() => {
-                onOpenJob(slot.projectId);
-              }}
-            />
-          ))}
-          <Text accessibilityRole="header" className="text-h2 font-semibold text-text">
-            {t('today.otherJobs')}
-          </Text>
-          {others.length === 0 ? <Body muted>{t('today.noJobs')}</Body> : null}
-          {others.map((p) => (
-            <JobRow
-              key={p.id}
-              title={p.projectNo}
-              lines={[place(records, p.id), t(`jobs.state.${p.state}`)]}
-              onPress={() => {
-                onOpenJob(p.id);
-              }}
-            />
-          ))}
+          {/* With no visit today, what waits is the next work. */}
+          {visits.length === 0 ? (
+            <>
+              {waits}
+              <NoVisits records={records} now={time} onOpenJob={onOpenJob} />
+            </>
+          ) : (
+            <>
+              <Day records={records} visits={visits} now={time} onOpenJob={onOpenJob} />
+              {waits}
+            </>
+          )}
+          {others.length === 0 ? null : (
+            <Section title={t('today.otherJobs')}>
+              <Rows label={t('today.otherJobs')}>
+                {others.map((p) => (
+                  <OpenRow
+                    key={p.id}
+                    title={jobName(p)}
+                    number={p.projectNo}
+                    state={
+                      p.state === 'on_hold'
+                        ? {
+                            words: t('jobs.state.on_hold'),
+                            label: (
+                              <StateLabel tone="warning" icon="waits">
+                                {t('jobs.state.on_hold')}
+                              </StateLabel>
+                            ),
+                          }
+                        : undefined
+                    }
+                    hint={t('today.open')}
+                    onPress={() => {
+                      onOpenJob(p.id);
+                    }}
+                  />
+                ))}
+              </Rows>
+            </Section>
+          )}
         </>
       )}
-    </Screen>
+    </Page>
   );
 }
 
-function JobRow({
-  title,
-  lines,
-  badge,
-  onPress,
-}: {
-  title: string;
-  lines: string[];
-  badge?: string | undefined;
-  onPress: () => void;
-}) {
-  const shown = lines.filter((l) => l !== '');
+/** With no signal: that the day goes on, how many changes are kept, and the way to them. */
+function NoSignal({ waiting, onOpen }: { waiting: number; onOpen: () => void }) {
+  const kept = waiting === 0 ? t('today.nothingKept') : t('today.kept', { count: waiting });
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, ...shown, badge].filter((v) => v !== undefined).join(', ')}
-      accessibilityHint={t('today.open')}
-      onPress={onPress}
-      className="min-h-control gap-1 rounded-lg border border-border bg-surface p-4"
+      accessibilityLabel={`${t('today.noSignal')}. ${kept}`}
+      accessibilityHint={t('today.openKept')}
+      onPress={onOpen}
+      className="min-h-control flex-row items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 active:bg-surface-3"
     >
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-body-phone font-medium text-text">{title}</Text>
-        {badge === undefined ? null : <Text className="text-caption text-success">{badge}</Text>}
+      <Icon name="noSignal" color="text-muted" />
+      <View className="flex-1">
+        <Text className="text-body-phone font-semibold text-text">{t('today.noSignal')}</Text>
+        <Text className="text-body-phone text-text-muted">{kept}</Text>
       </View>
-      {shown.map((line) => (
-        <Text key={line} className="text-body-phone text-text-muted">
-          {line}
-        </Text>
-      ))}
+      <Icon name="open" color="text-muted" size={16} />
     </Pressable>
+  );
+}
+
+/**
+ * The next visit's two buttons: the way there, the main one until the visit starts, and its job,
+ * the main one from then on, or where the phone does not know the way.
+ */
+function NextVisitActions({
+  records,
+  next,
+  now,
+  onOpenJob,
+}: {
+  records: JobRecords;
+  next: Visit;
+  now: Date;
+  onOpenJob: (projectId: string) => void;
+}) {
+  const { slot, project } = next;
+  const site = records.sites.find((s) => s.id === project?.siteId);
+  const known = site !== undefined && hasDirections(site);
+  const jobFirst = !known || Date.parse(slot.startsAt) <= now.getTime();
+  const place = jobName(project);
+  const job = (
+    <Button
+      variant={jobFirst ? 'primary' : 'secondary'}
+      label={t('today.open')}
+      name={t('today.openJobOf', { place })}
+      onPress={() => {
+        onOpenJob(slot.projectId);
+      }}
+    />
+  );
+  if (!known) return <Actions main={job} />;
+  const directions = (
+    <Button
+      variant={jobFirst ? 'secondary' : 'primary'}
+      icon="directions"
+      label={t('jobs.directions')}
+      name={t('today.directionsTo', { place })}
+      onPress={() => void openDirections(site)}
+    />
+  );
+  return jobFirst ? (
+    <Actions main={job} other={directions} />
+  ) : (
+    <Actions main={directions} other={job} />
+  );
+}
+
+/** Parts said one after another; one that is a sentence keeps its own stop. */
+const spoken = (parts: readonly string[]): string =>
+  parts
+    .filter((part) => part !== '')
+    .reduce((said, part) => `${said}${said.endsWith('.') ? ' ' : ', '}${part}`);
+
+/** The day's visits on their line, with the sun between those begun and those to come. */
+function Day({
+  records,
+  visits,
+  now,
+  onOpenJob,
+}: {
+  records: JobRecords;
+  visits: readonly Visit[];
+  now: Date;
+  onOpenJob: (projectId: string) => void;
+}) {
+  const next = visits.find((v) => !v.done);
+  const begun = visits.filter((v) => Date.parse(v.slot.startsAt) <= now.getTime());
+  const later = visits.slice(begun.length);
+  const stop = (visit: Visit, last: boolean) => {
+    const { slot, project, step, done } = visit;
+    const title = [visitName(slot, step), project?.village ?? '']
+      .filter((v) => v !== '')
+      .join(', ');
+    const who = project?.customerName ?? project?.projectNo ?? '';
+    const doneAt =
+      slot.doneAt === null
+        ? t('today.doneToday', { who })
+        : t('today.doneAt', { who, time: hourOf(slot.doneAt) });
+    const work = visit === next ? workLine(records, slot, now) : undefined;
+    const lines = done ? [doneAt] : [who, work ?? ''].filter((v) => v !== '');
+    const hour = hourOf(slot.startsAt);
+    return (
+      <DayStop
+        key={slot.id}
+        hour={hour}
+        state={done ? 'done' : visit === next ? 'next' : 'later'}
+        title={title}
+        lines={lines}
+        words={spoken([hour, title, ...lines, project?.projectNo ?? ''])}
+        hint={t('today.open')}
+        last={last}
+        onPress={() => {
+          onOpenJob(slot.projectId);
+        }}
+      />
+    );
+  };
+  return (
+    <DayLine label={t('today.visitsTitle')}>
+      {begun.map((visit) => stop(visit, false))}
+      <DayNow hour={hourOf(now)} words={nowWords(next, now)} last={later.length === 0} />
+      {later.map((visit, i) => stop(visit, i === later.length - 1))}
+    </DayLine>
+  );
+}
+
+/** A day with no visit: when the next one is, from the days the phone holds, and its job. */
+function NoVisits({
+  records,
+  now,
+  onOpenJob,
+}: {
+  records: JobRecords;
+  now: Date;
+  onOpenJob: (projectId: string) => void;
+}) {
+  const [slot] = records.slots
+    .filter((s) => s.state !== 'done' && dayKey(s.startsAt) > dayKey(now))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const project: Project | undefined = records.projects.find((p) => p.id === slot?.projectId);
+  if (slot === undefined || project === undefined) {
+    return <EmptyState title={t('today.emptyTitle')} detail={t('today.emptyBody')} />;
+  }
+  return (
+    <EmptyState
+      title={t('today.emptyTitle')}
+      detail={t('today.nextVisit', {
+        day: dayOf(slot.startsAt),
+        time: hourOf(slot.startsAt),
+        who: jobName(project),
+      })}
+      action={{
+        label: t('today.openThatJob'),
+        onPress: () => {
+          onOpenJob(slot.projectId);
+        },
+      }}
+    />
+  );
+}
+
+/** What came back, what is on its way and a visit left open, for one job: each opened at once. */
+function WaitsForYou({
+  project,
+  back,
+  deliveries,
+  passed,
+  now,
+  onOpenJob,
+  onOpenWork,
+}: {
+  project: Project;
+  back: ReturnType<typeof sentBack>;
+  deliveries: ReturnType<typeof onTheWay>;
+  passed: ReturnType<typeof passedVisits>;
+  now: Date;
+  onOpenJob: (projectId: string) => void;
+  onOpenWork: (projectId: string, section: JobSection) => void;
+}) {
+  const place = jobName(project);
+  const why = (reason: string | null) =>
+    reason === null
+      ? t('today.sentBackPlain', { place })
+      : t('today.sentBackWhy', { place, reason });
+  const left = (at: string | null) =>
+    at === null
+      ? t('today.leftPlain', { place })
+      : dayKey(at) === dayKey(now)
+        ? t('today.leftToday', { place, time: hourOf(at) })
+        : t('today.leftAt', { place, when: dayOf(at) });
+  return (
+    <>
+      {back.map(({ step, reason }) => (
+        <ActionRow
+          key={step.id}
+          icon="checklist"
+          late
+          title={t('today.sentBack')}
+          detail={why(reason)}
+          action={{
+            label: t('today.openRow'),
+            name: t('today.openSentBack', { place }),
+            onPress: () => {
+              onOpenWork(project.id, { kind: 'checklist', stepKey: step.key });
+            },
+          }}
+        />
+      ))}
+      {deliveries.map((d) => (
+        <ActionRow
+          key={d.id}
+          icon="dispatch"
+          title={t('today.onTheWay')}
+          detail={left(d.departedAt)}
+          action={{
+            label: t('today.openRow'),
+            name: t('today.openDelivery', { place }),
+            onPress: () => {
+              onOpenWork(project.id, { kind: 'material' });
+            },
+          }}
+        />
+      ))}
+      {passed.map((slot) => (
+        <ActionRow
+          key={slot.id}
+          icon="today"
+          late
+          title={t('today.visitLeft')}
+          detail={t('today.visitWasOn', { place, day: dayOf(slot.startsAt) })}
+          action={{
+            label: t('today.openRow'),
+            name: t('today.openJobOf', { place }),
+            onPress: () => {
+              onOpenJob(project.id);
+            },
+          }}
+        />
+      ))}
+    </>
   );
 }

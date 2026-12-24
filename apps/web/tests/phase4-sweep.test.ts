@@ -480,6 +480,7 @@ const COLLECTIONS: Readonly<Record<string, string>> = {
   project_milestones: "the steps of the person's projects",
   customer_sites: "the sites of the person's projects",
   attendance_sites: "the person's own company's places to check in",
+  attendance_events: "the person's own check-ins of today and yesterday",
   expense_claims: "the person's own claims",
   schedule_slots: "the person's own confirmed visits",
   checklists: "the company's published checklists",

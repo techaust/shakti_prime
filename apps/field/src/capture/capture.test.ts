@@ -12,14 +12,19 @@ import {
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import {
+  dayTyped,
   draftProblem,
+  lineGaps,
   measure,
   moneyText,
-  recordCheckIn,
   keepReceipt,
   saveClaim,
+  sumOf,
+  toBePaidBack,
+  typedDay,
   type DraftClaim,
 } from './capture';
+import { recordCheckIn } from './check-in';
 
 // F4 on the phone (docs/03-roadmap-appendix/phase4.md §8.5, PRD FLD-01 and HR-01): a check-in and
 // an expense claim made with no signal are kept on the phone with their photos, wait in the outbox
@@ -34,7 +39,10 @@ function phone(office: FakeOffice): SyncEngine {
   const transport = office.transport(PERSON);
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   return withUploads(
-    createSyncEngine(memoryDatabase(`capture-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`capture-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );
@@ -63,7 +71,7 @@ describe('a draft claim', () => {
   const line = {
     id: 'l1',
     category: 'fuel' as const,
-    spentOn: '2026-11-27',
+    spentOn: '27-11-2026',
     amount: '640.5',
     description: 'Diesel',
     receiptFileId: null,
@@ -79,6 +87,36 @@ describe('a draft claim', () => {
     expect(moneyText('ten')).toBeUndefined();
   });
 
+  it('reads an amount typed as the app writes one, with commas, and no other comma', () => {
+    expect(['1,240', '1,24,750.5', '12,34,567.05'].map(moneyText)).toEqual([
+      '1240.00',
+      '124750.50',
+      '1234567.05',
+    ]);
+    // Half a rupee as some write it, or a slip: asked again, never guessed.
+    for (const typed of ['640,50', '1,2', ',500', '1,,240', '1 240']) {
+      expect(moneyText(typed)).toBeUndefined();
+    }
+  });
+
+  it('reads a day as the app writes one, and none that is not in the calendar', () => {
+    expect(dayTyped('28-11-2026')).toBe('2026-11-28');
+    expect(dayTyped(' 5-3-2026 ')).toBe('2026-03-05');
+    expect(typedDay('2026-11-28')).toBe('28-11-2026');
+    for (const typed of ['', '31-11-2026', '2026-11-28', '28-11-26', 'today']) {
+      expect(dayTyped(typed)).toBeUndefined();
+    }
+  });
+
+  it('names what each spend still needs, and adds what can be read', () => {
+    expect(lineGaps(line)).toEqual(['receipt']);
+    expect(lineGaps({ ...line, receiptFileId: 'p1' })).toEqual([]);
+    expect(
+      lineGaps({ ...line, amount: '', category: null, spentOn: '31-11-2026', description: ' ' }),
+    ).toEqual(['amount', 'receipt', 'category', 'description', 'day']);
+    expect(sumOf(['0.10', '0.20', '1240.00'])).toBe('1240.30');
+  });
+
   it('saves without a receipt, and is sent for approval only with one on every line', () => {
     expect(draftProblem(draft, false)).toBeUndefined();
     expect(draftProblem(draft, true)).toBe('receiptMissing');
@@ -86,6 +124,33 @@ describe('a draft claim', () => {
     expect(draftProblem({ ...draft, lines: [{ ...line, amount: '0' }] }, false)).toBe(
       'amountInvalid',
     );
+  });
+});
+
+describe('what is to be paid back', () => {
+  const claim = (state: string, total: string) => ({ state, total });
+
+  it('adds the claims sent and neither paid back nor turned down, to the paisa', () => {
+    expect(
+      toBePaidBack([
+        claim('submitted', '640.50'),
+        claim('manager_approved', '1240.10'),
+        claim('approved', '80.20'),
+        claim('draft', '999.99'),
+        claim('rejected', '500.00'),
+        claim('reimbursed', '2500.00'),
+      ]),
+    ).toBe('1960.80');
+  });
+
+  it('loses no paisa where adding rupees would, and is nothing without a claim', () => {
+    expect(0.1 + 0.2).not.toBe(0.3);
+    expect(toBePaidBack([claim('submitted', '0.10'), claim('submitted', '0.20')])).toBe('0.30');
+    expect(toBePaidBack([claim('approved', '99999999.99'), claim('approved', '0.01')])).toBe(
+      '100000000.00',
+    );
+    expect(toBePaidBack([claim('approved', '0.05')])).toBe('0.05');
+    expect(toBePaidBack([])).toBe('0.00');
   });
 });
 
@@ -118,7 +183,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'fuel',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '410',
             description: 'Diesel for the visit',
             receiptFileId: receipt,
@@ -226,7 +291,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'fuel',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '410',
             description: 'Diesel for the visit',
             receiptFileId: receipt,
@@ -260,7 +325,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
         pull: (since, limit) => transport.pull(since, limit),
         push: (key, commands) => transport.push(key, commands),
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     const at = new Date(office.now()).toISOString();
     const receipt = await keepReceipt(engine, { entityId: ENTITY, photo: photo('bill'), at });
@@ -275,7 +340,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'food',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '90',
             description: 'Lunch at the site',
             receiptFileId: receipt,
