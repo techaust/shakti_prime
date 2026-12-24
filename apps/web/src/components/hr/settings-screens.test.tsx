@@ -203,7 +203,7 @@ const holiday = (date: string, name: string, entityId: number | null = null): Ho
 const holidays = (list: HolidayDto[], over: Partial<Parameters<typeof HolidaysScreen>[0]> = {}) =>
   render(
     <HolidaysScreen
-      initial={{ year: 2026, holidays: list }}
+      initial={{ holidays: list }}
       year={2026}
       now="2026-06-15T04:00:00.000Z"
       companies={[GROUP, ONE, TWO]}
