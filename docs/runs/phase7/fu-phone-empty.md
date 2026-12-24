@@ -5,9 +5,9 @@
 | Branch | `fix/fu-phone-empty` on GitHub, from `main` `7760a9115` (last migration 0414) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
-| Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; the lead's choices confirmed and the owner's questions answered as advised, 23-12-2026 |
-| Next step | the build lane, once everything under "Needs" is on `main` |
+| Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check by seat 2 (lane 866), Opus 5.6 at high, 24-12-2026 |
+| State | the early check is built and reported (points 2, 3, 5, 7 and 10 on the server) |
+| Next step | the lead reads the early check, then the screens, the app and the owner's answers |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -152,6 +152,120 @@ Points 2, 3, 5, 7 and 10 on the server, with their tests; no screen and nothing 
 - `profile.phone.sign_out` and Settings › Profile; the drafts' rules and the job screens (fu-field-jobs).
 - How the engine sends and the uploader works, beyond stopping them; the look of any screen (`vs-field`, `vs-settings`).
 - `package.json`, the lockfile, the workflows.
+
+## Review checklist
+- **Nobody's work goes by mistake:** no path empties a phone without an order standing for that installation: a lost or doubtful answer, an office in trouble, another phone's token, a guessed installation id, a withdrawn order.
+- **Nothing stays:** each store of point 6 read in the code of the packages, not in this brief; the app closed at each step; a write under way.
+- **No sign-in is weakened:** the new route rotates, ends and reveals nothing; the version exception reads no business data; the kept token opens nothing; no order lets anyone in or keeps a person out for good.
+- **The words are true:** no sentence, on either side, promises that a phone was reached or emptied before it said so, or says that all lost work is known.
+- **Who:** each role, company and policy by data, the two other update policies included; no agent; the found phone's three cases by hand.
+- Nothing secret or personal in a log, an audit row or Sentry.
+
+## For the owner
+**Answered by the owner, 23-12-2026: yes, yes, no.** So this slice also builds:
+- **Phones for a General Manager and a Project Manager,** for people of their own companies alone, by `field.device.revoke`, which they hold: a way in to a person's Phones that opens nothing else of Admin › Team members (no role, account, sign-in or invitation, by any read). fu-group-writes' rule stands: a phone of a person who works in a company of the request. INCIDENTS §19 then names them truly.
+- **The register:** Sign out and empty, and a phone marked lost, offer an entry in DP1's register of incidents with what is known of the phone; "emptied on" closes its step when the phone says so. Nothing is sent to anybody by itself.
+- **No phone empties itself** for want of contact.
+
+1. **Should a General Manager and a Project Manager be able to open a person's Phones?** They hold the permission and INCIDENTS sends them there, but the page opens for an Executive only. Until this is answered, every lost phone waits for an Executive. Advice: yes, Phones alone and for their own companies' people, in a small slice of its own; meanwhile INCIDENTS §19 names the Executive.
+2. **Is a lost phone entered in the register of privacy incidents (DP1)?** It can hold customers' places, the last four digits of a phone number, photos and signatures. Advice: yes, each time, with "emptied on" as its closing step; whether the Board and the customers are told is the legal adviser's question, with DP1's periods.
+3. **Should a phone that never calls the office empty itself after some days?** Advice: no. It would destroy the work of an engineer who is long without a signal, which ADR 0012 promises to keep.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-phone-empty <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-phone-empty blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+**Built beside you** ([STATUS](../../10-status.md#in-progress), [the push plan](push-plan.md); each on its branch until it merges):
+
+| Slice | Meets this one in |
+|---|---|
+| `fu-phone-signout` | **merges first**: `src/auth` of the app, `mobile-routes.ts`, `mobile-devices.ts`, SECURITY §2, INCIDENTS §19 and §20 |
+| `fu-field-jobs` | **merges first**: `engine.ts`, `schema.ts`, the drafts, `settings-screen.tsx` |
+| `fu-group-writes` | **merges first**: the sign-out policy on `mobile_devices`, `revoke-device.ts`, `mobile-devices.test.ts`, `field-phones.spec.ts` |
+| `fu-test-suites` | merges before fu-group-writes; the suites' support files |
+| `fu-page-weight`, `fu-shell-search` | `users-screen.tsx`, which this slice leaves alone; the page limits of Admin › Team members |
+| `fu-messaging-controls`, `fu-voice-fallbacks`, `fu-settings-safety` | other sections of INCIDENTS |
+| `vs-field` (part two owns `src/sync` and `src/capture`), `vs-settings` (redraws a person's phones) | not built yet: whichever comes second takes the other's parts. `vs-settings` must keep every button and sentence of points 4 and 8 |
+| `vs-kit` | the question's part, if it is on `main` in time |
+| `g7-go-live` | its guides and the pilot's checks name this action |
+
+## Report
+
+### Early check, 24-12-2026, seat 2 (lane 866)
+Points 2, 3, 5, 7 and 10 on the server. No screen, no server action, nothing in `apps/field`. Skills loaded: `add-command` (`vercel-react-native-skills` is for the app's part).
+
+**Base.** `origin/main` (#475), `feat/vs-field-2` and `fix/fu-stock-lists` taken in by three merge commits, with no conflict; the lockfile did not move. The three slices under "Needs" are in the tree. `main` has moved since (#478, #481): not taken in.
+
+**Built**
+- **The row** (`schema/mobile-devices.ts`, migrations `fu_phone_empty` and `fu_phone_empty_rls`, 0461 and 0462 here): the six columns, three checks added `NOT VALID`, the grants, and the guard trigger `guard_empty` (`app.mobile_devices_guard_empty()`).
+- **The commands** (`commands/field/empty-device.ts`): `field.device.empty` and `field.device.empty.withdraw`, in the registry, with their Activity log words and error sentences.
+- **The route** `POST /api/v1/auth/mobile/check` (`mobileCheckRoute`, `DeviceStore.check`), the audit event `auth.mobile.emptied` and its allow-list.
+- **The sign-in** (`DeviceStore.toEmpty` and `signIn`): refused as `phone_to_empty` before the account's tries, the password or a code, and looked up again in its transaction.
+- **Documents:** API §3.1, DATABASE's `mobile_devices`, SECURITY §2 Mobile (the office's side), the data dictionary. INCIDENTS, ADR 0012, phase 4, ASVS 8.2.3, §3.2's row and the help page wait for the buttons and the app they describe.
+
+**Tests,** committed first (`b20144e95`), each new one seen to fail before the code:
+
+| Suite | New cases | Now |
+|---|---|---|
+| `packages/db` `mobile-devices.test.ts` | 9 | 19 pass |
+| `packages/domain` `empty-device.test.ts` | 7 | 7 pass |
+| `apps/web` `mobile-auth.test.ts` | 18 (10 of the route, 2 of the sign-in, 6 of two things at once) | 78 pass |
+
+Written with or after the code: a case of `phase4-sweep.test.ts` for the route, and one that pins the two shapes of its contract. The new commands stand in the agent refusal sweep and the shared-writes list.
+
+Two faults put into `signIn` on purpose (no second look; the rows not held) each fail the two races of an order and a sign-in.
+
+**Checks**
+- `pnpm typecheck`: 12 of 12. `eslint --max-warnings 0` on every folder touched: clean (`packages/domain` in its touched folders). `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm db:generate`: nothing to migrate.
+- `pnpm test:security`: db 121 files, 3,915 pass; domain 209 of 210 files, 3,457 of 3,458 pass; web, run on its own since the domain's failure stopped it, 79 files, 946 pass, 3 skipped. The one failure is `orders-without-prices.test.ts` ("no money, in any answer"): it took a hub's random id for a figure. Alone it passes (29 of 29). `main` has a fix for ids taken for figures (`2a730ec42`, #481), not in this tree.
+- Unit tests: contracts 384 (and one added since), db 240, domain 4,437, field 659, copy-lint 20, web 3,123 with 1 failure, not this slice's (below).
+- `pnpm build` passes; `js-budget`: every page within its budget (138).
+- `check-doc-links.py`: one broken path, in `fu-label-files.md`, not touched here.
+- Not run: the whole-repository lint (for `done`), and any journey, since no screen changed.
+
+**`EXPLAIN (ANALYZE)`,** 20,000 phones, as the table's owner (the auth module's own policy is `using (true)`): each look-up by installation is an index scan on `mobile_devices_device_idx`: the order told now 0.07 ms, the order standing 0.02 ms, the token 0.03 ms, the guard's "someone since" 0.02 ms. The phones list is not changed yet.
+
+**What moved since the brief**
+- `mobile_devices` gained nothing meanwhile. `revoke-device.ts` answers `device_outside_scope` for a phone the caller sees and may not change; the new commands do the same.
+- The migrator refuses an edited migration that was applied, so while building I took my own 0462 out of this slot's database by hand and let it run again. A fresh database has not run the final files here: CI's will.
+
+**Decisions the brief did not settle**
+1. **The index** is on `device_id` for every row, not only for orders not yet carried out: the phone's token and the refusal of an emptied installation look up signed-out rows by installation too. One index in place of two.
+2. **"Someone else has signed in since"** counts a person signed out again since: the order goes to the last person who used the phone, whose work is the newest on it.
+3. **An installation that was emptied never signs in again** under its old id (`phone_to_empty`). The app has dropped that id, so this only stops a phone that did not.
+4. **"It is done" is recorded only of an order the phone was told.** A phone that says so before is told now instead, since it cannot have carried it out.
+5. **The check needs no key pair:** it signs nothing, and a lost phone should hear even while the keys are missing.
+6. **One sign-in at a time on an installation** (an advisory lock). It closes the last gap for an order, and mends a fault that was there before: two people signing in at once on a new installation got one failure.
+7. An order's refusals have their own sentences (`phone_missing`, `phone_empty_asked`, `phone_empty_not_asked`, `phone_empty_told`, `phone_emptied`, `phone_used_by_another`).
+
+**For the app's part to know**
+- Any 200 answer to `emptied` closes the marker, whatever `empty` says: with a token the office cannot place, nothing is recorded and `empty` stays true for the old id.
+- A sign-in refused with `phone_to_empty` counts no try of the account, but one of the address's 30.
+- The counts are at most 1,000,000 each.
+
+**The owner's answers: what is server work.** None of it is built.
+- **Phones for a General Manager and a Project Manager.** `users_read` shows a person only themselves without `admin.users.write`, so they cannot read whose phones they are. It needs a narrow read (a definer: id, name and phones of people of the request's companies, for `field.device.revoke`), its test, then the menu entry and page. The phones, the commands and the policies already serve them.
+- **The register.** **A question for the lead:** `privacy.incident.record` needs `privacy.write`, which only the Executive holds, and a Project Manager cannot even read the register. Who makes the entry when a Project Manager empties a phone? My advice: the order offers the entry to an Executive, and to the others says to tell one; no permission moves. "Emptied on" closing its step needs a link from the incident to the phone, and a definer the auth module calls when the phone says it is done; an incident is of one company, so the entry asks which.
+- **No phone empties itself:** nothing to build.
+
+**Clashes to expect with `fix/fu-phone-keeps`** (read at `66e127e70`, still being built)
+- It does not touch `mobile_devices`, and none of its contracts are mine. In the app it changes `sync/engine.ts` and `capture/drafts.ts`, as planned.
+- Both add to the ends of the same lists: `en.json`, `screens/audit.ts`, the command registry, `domain/src/index.ts`, `shared-write-commands.ts`. In the documents it changes other lines.
+- Its migrations are 0455 and 0456 on that branch, the numbers the teams' line uses: whichever comes second renumbers.
+
+**Not mine, seen on the way:** `apps/web/src/components/finance/expense-words.test.tsx` fails on this tree. `main` holds the test, and `feat/vs-field-2` gives the phone two more words for a claim (`onPhone`, `toSend`); neither file is changed here.
+
+**Left for the next lane:** the Phones sheet with its question and lines, `listMobileDevices` with the order's state, the two server actions, the role page's words for `field.device.revoke` ("Sign people's phones out of the field app" now says too little), the app, the journey, the owner's answers and the rest of the documents.
 
 ## Review checklist
 - **Nobody's work goes by mistake:** no path empties a phone without an order standing for that installation: a lost or doubtful answer, an office in trouble, another phone's token, a guessed installation id, a withdrawn order.
