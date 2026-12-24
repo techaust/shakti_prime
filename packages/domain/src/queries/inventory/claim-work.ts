@@ -21,10 +21,14 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { istDaysBetween } from '../../projects/sla';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { containsPattern } from '../search-text';
+import { askSentBefore, vendorWait } from './claim-wait';
 import { assertStockReader, dispatchOrders } from './returns';
 import { companiesOf, companyArray } from './work-scope';
+import { holds, serialHolds, workSearch, type WorkSearch } from './work-search';
 
 /**
  * The Warranty claims list and its tabs, the products a claim is started on, and what is recorded
@@ -34,7 +38,6 @@ import { companiesOf, companyArray } from './work-scope';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const TimeCursor = z.tuple([CursorTimeSchema, z.uuid()]);
 
 const WAITS: Readonly<Record<WarrantyClaimState, ClaimWait | null>> = {
@@ -52,23 +55,26 @@ const stateList = (list: readonly WarrantyClaimState[]): SQL =>
     sql`, `,
   );
 
-type ClaimRow = Omit<ClaimWorkRowDto, 'waitsFor' | 'since' | 'days'> & {
+type ClaimRow = Omit<ClaimWorkRowDto, 'waitsFor' | 'since' | 'days' | 'askVendor'> & {
   since: Date | string;
   sortKey: string;
 };
 
-/** The days in India between two instants, by their dates. */
-const daysInIndia = (from: Date, to: Date): number =>
-  Math.max(
-    0,
-    Math.round((Date.parse(istCalendarDate(to)) - Date.parse(istCalendarDate(from))) / DAY_MS),
-  );
+/**
+ * The claims, over the alias `c`, a search finds: by the customer, by the number of the product
+ * that failed or of one given in its place, or by the claim's number, whole or its last part.
+ */
+const claimFound = (find: WorkSearch): SQL => sql`and (
+           c.claim_no ilike ${find.serial ?? null}::text
+           or c.claim_no ~ ${find.number === undefined ? null : `(^|\\D)0*${String(find.number)}$`}::text
+           or exists (select 1 from accounts a where a.id = c.account_id and ${holds(sql`a.name`, find)})
+           or ${serialHolds(sql`c.serial_id, c.replacement_serial_id, c.supplier_serial_id`, find)})`;
 
 /**
  * A page of the claims with us, the one raised longest ago first, of those with the vendor, the one
  * sent longest ago first, or of the finished ones, the last ended first, over a company or every
- * company of the request. The time a tab goes by does not change while a claim is in it, so a step
- * taken while someone pages moves no other row.
+ * company of the request; with a text, those it finds. The time a tab goes by does not change while
+ * a claim is in it, so a step taken while someone pages moves no other row.
  */
 export async function listClaimWork(
   ctx: Ctx,
@@ -83,10 +89,12 @@ export async function listClaimWork(
   const states: readonly WarrantyClaimState[] =
     input.state === undefined ? CLAIM_VIEW_STATES[input.view] : [input.state];
   const after = input.cursor === undefined ? undefined : decodeCursor(TimeCursor, input.cursor);
+  const find = workSearch(input.q, 'claim');
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (
       select c.*, ${at} as sort_at from warranty_claims c
        where c.entity_id = any(${companyArray(companies)}) and c.state in (${stateList(states)})
+         ${find === undefined ? sql`` : claimFound(find)}
          ${
            after === undefined
              ? sql``
@@ -130,7 +138,8 @@ export async function listClaimWork(
         rejectedReason: r.rejectedReason,
         waitsFor: WAITS[r.state],
         since: since.toISOString(),
-        days: finished ? null : daysInIndia(since, now),
+        days: finished ? null : Math.max(0, istDaysBetween(since, now)),
+        askVendor: vendorWait(r.state, since, now)?.ask ?? false,
       };
     }),
     nextCursor:
@@ -141,19 +150,27 @@ export async function listClaimWork(
 }
 
 /** The numbers beside the tabs, each up to `TAB_COUNT_LIMIT`. */
-export async function readClaimTabs(ctx: Ctx, rawInput: unknown): Promise<ClaimTabsDto> {
+export async function readClaimTabs(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<ClaimTabsDto> {
   const input = parseQueryInput(ReadClaimTabsInput, rawInput, 'inventory.warranty.tabs');
   const companies = companiesOf(ctx, input.entityId);
   assertStockReader(ctx, 'inventory.warranty.tabs');
-  const counted = (states: readonly WarrantyClaimState[]): SQL => sql`(
+  const counted = (states: readonly WarrantyClaimState[], also = sql``): SQL => sql`(
       select count(*)::int from (
         select 1 from warranty_claims c
-         where c.entity_id = any(${companyArray(companies)}) and c.state in (${stateList(states)})
+         where c.entity_id = any(${companyArray(companies)}) and c.state in (${stateList(states)}) ${also}
          limit ${TAB_COUNT_LIMIT}) x)`;
   const [row] = (await ctx.tx.execute(sql`
     select ${counted(CLAIM_VIEW_STATES.with_us)} as "withUs",
            ${counted(CLAIM_VIEW_STATES.with_vendor)} as "withVendor",
-           ${counted(CLAIM_VIEW_STATES.finished)} as finished`)) as unknown as ClaimTabsDto[];
+           ${counted(CLAIM_VIEW_STATES.finished)} as finished,
+           ${counted(
+             CLAIM_VIEW_STATES.with_vendor,
+             sql`and c.state_changed_at < ${askSentBefore(now).toISOString()}::timestamptz`,
+           )} as "askVendor"`)) as unknown as ClaimTabsDto[];
   return ClaimTabsDto.parse(row);
 }
 
@@ -166,7 +183,8 @@ type ProductRow = Omit<CustomerProductDto, 'refusal' | 'openClaim'> & {
  * What a customer has from the request's companies by serial number, with the last day of each
  * warranty, for who may start a claim: those a claim can be started on first, the last delivered
  * leading. One whose warranty has ended, that has none, or that has an open claim says so; the
- * command that finds the failed product refuses the same ones.
+ * command that finds the failed product refuses the same ones. With a text, those with it in their
+ * serial number or their name.
  */
 export async function listCustomerProducts(
   ctx: Ctx,
@@ -196,6 +214,11 @@ export async function listCustomerProducts(
       left join warranty_claims c on c.serial_id = s.id and c.state not in ('closed', 'rejected')
      where s.account_id = ${input.accountId} and s.entity_id = any(${companies})
        and s.state = 'with_customer'
+       ${
+         input.q === undefined
+           ? sql``
+           : sql`and (s.serial_no ilike ${containsPattern(input.q)} or i.name ilike ${containsPattern(input.q)})`
+       }
      order by (coalesce(s.warranty_until >= ${today}::date, false) and c.id is null) desc,
               s.delivered_at desc nulls last, s.serial_no, s.id
      limit ${CUSTOMER_PRODUCT_LIMIT + 1}`)) as unknown as ProductRow[];

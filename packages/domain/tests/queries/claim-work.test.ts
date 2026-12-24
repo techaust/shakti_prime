@@ -318,7 +318,10 @@ describe('With the vendor', () => {
     for (const view of ['with_us', 'finished']) {
       const { items: rows } = await all(both, { view }, now);
       expect(rows.length, view).toBeGreaterThan(0);
-      expect(rows.some((r) => r.askVendor), view).toBe(false);
+      expect(
+        rows.some((r) => r.askVendor),
+        view,
+      ).toBe(false);
     }
     const page = await asPrincipal(both, (ctx) =>
       getWarrantyClaim(ctx, { entityId: ONE, claimId: id('settled') }, now),

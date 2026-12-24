@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { BinKindSchema } from './enums';
 import { WorkSearchSchema } from './return-work';
 import { TabCountSchema } from './stock-work';
 import {
@@ -154,6 +155,27 @@ export const CustomerProductsDto = z
   })
   .strict();
 export type CustomerProductsDto = z.infer<typeof CustomerProductsDto>;
+
+/** What a claim's forms choose from, as the person acts in the claim's company. */
+export const ReadClaimChoicesInput = z.object({ entityId: EntityIdSchema }).strict();
+export type ReadClaimChoicesInput = z.input<typeof ReadClaimChoicesInput>;
+
+export const ReadClaimBinsInput = z.object({ entityId: EntityIdSchema, hubId: IdSchema }).strict();
+export type ReadClaimBinsInput = z.input<typeof ReadClaimBinsInput>;
+
+/** The bins in use of one hub, a bin of goods on their way left out. */
+export const ClaimBinsDto = z
+  .object({
+    bins: z.array(z.object({ id: IdSchema, code: z.string(), kind: BinKindSchema }).strict()),
+  })
+  .strict();
+export type ClaimBinsDto = z.infer<typeof ClaimBinsDto>;
+
+/** The vendors a faulty product may go to, by name. */
+export const ClaimVendorsDto = z
+  .object({ vendors: z.array(z.object({ id: IdSchema, name: z.string() }).strict()) })
+  .strict();
+export type ClaimVendorsDto = z.infer<typeof ClaimVendorsDto>;
 
 // --- A claim's page --------------------------------------------------------------------------------
 

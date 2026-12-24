@@ -8,13 +8,14 @@ import {
   type SurplusState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 import { assertStockReader, dispatchOrders } from './returns';
 import { companiesOf, companyArray, hiddenHubsOf, idArray } from './work-scope';
+import { fromCustomer, holds, serialHolds, workSearch, type WorkSearch } from './work-search';
 
 /**
  * The Leftovers tab (vs-returns), for a person who reads the company's stock: where each lot came
@@ -95,20 +96,40 @@ async function usesOf(ctx: Ctx, lots: readonly LotRow[]): Promise<Map<string, Us
 }
 
 /**
+ * The lots, over the alias `p`, a search finds: by the item, its serial, the customer it came back
+ * from as the row names them, or the number of their return.
+ */
+const lotFound = (find: WorkSearch): SQL => sql`and (
+           exists (select 1 from items i where i.id = p.item_id
+                      and (${holds(sql`i.name`, find)} or ${holds(sql`i.sku`, find)}))
+           or ${serialHolds(sql`p.serial_id`, find)}
+           or (p.source_kind = 'dispatch' and ${fromCustomer('dispatch', sql`p.source_id`, find)})
+           or (p.source_kind = 'return' and exists (
+                 select 1 from stock_returns r where r.id = p.source_id
+                    and (r.return_no = ${find.number ?? null}::integer
+                         or ${fromCustomer('dispatch', sql`r.dispatch_id`, find)})))
+           or (p.source_kind = 'order'
+               and (${fromCustomer('order', sql`p.source_id`, find)}
+                    or exists (select 1 from sales_orders so join accounts a on a.id = so.account_id
+                                where so.id = p.source_id and ${holds(sql`a.name`, find)}))))`;
+
+/**
  * One state's lots of leftover stock (those available by default), the oldest first, over a company
- * or every company of the request, of one hub or item or of all.
+ * or every company of the request, of one hub or item or of all; with a text, those it finds.
  */
 export async function listLeftovers(ctx: Ctx, rawInput: unknown): Promise<LeftoverPageDto> {
   const input = parseQueryInput(ListLeftoversInput, rawInput, 'inventory.leftover.list');
   const companies = companiesOf(ctx, input.entityId);
   assertStockReader(ctx, 'inventory.leftover.list');
   const after = input.cursor === undefined ? undefined : decodeCursor(TimeCursor, input.cursor);
+  const find = workSearch(input.q, 'return');
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (
       select p.* from surplus_pool p
        where p.entity_id = any(${companyArray(companies)}) and p.state = ${input.state}
          ${input.hubId === undefined ? sql`` : sql`and p.warehouse_id = ${input.hubId}`}
          ${input.itemId === undefined ? sql`` : sql`and p.item_id = ${input.itemId}`}
+         ${find === undefined ? sql`` : lotFound(find)}
          ${after === undefined ? sql`` : sql`and (p.created_at, p.id) > (${cursorTime(after[0])}, ${after[1]}::uuid)`}
        order by p.created_at, p.id
        limit ${input.limit + 1})

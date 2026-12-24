@@ -22,6 +22,13 @@ vi.mock('../src/auth/current-principal', () => ({
   TWO_FACTOR_PENDING_COOKIE: 'shakti.two_factor',
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
+  // One role in every company, so the person acts in each as in all they view.
+  currentPrincipalIn: (entityId: number) =>
+    Promise.resolve(
+      request.principal?.entityIds.includes(entityId) === true
+        ? { ...request.principal, entityIds: [entityId] }
+        : undefined,
+    ),
   currentSession: () => Promise.resolve(undefined),
   forgetPrincipal: () => Promise.resolve(),
 }));
@@ -52,6 +59,11 @@ const CALLS: Record<keyof typeof actions, () => Promise<Outcome>> = {
   readClaimTabs: () => actions.readClaimTabs({}),
   listCustomerProducts: () => actions.listCustomerProducts({ accountId: newId() }),
   readClaimLog: () => actions.readClaimLog(claim),
+  findClaimCustomers: () => actions.findClaimCustomers({ q: 'Ramesh' }),
+  readClaimHubs: () => actions.readClaimHubs({ entityId: 1 }),
+  readClaimBins: () => actions.readClaimBins({ entityId: 1, hubId: newId() }),
+  readClaimVendors: () => actions.readClaimVendors({ entityId: 1 }),
+  readReturnedItemBins: () => actions.readReturnedItemBins({ entityId: 1, itemId: newId() }),
 };
 
 async function refusals(): Promise<Record<string, string | null>> {
@@ -75,13 +87,19 @@ describe('the returns and claims screens’ reads as actions', () => {
       readReturnWaiters: 'return_missing',
       listCustomerProducts: 'account_missing',
       readClaimLog: 'warranty_claim_missing',
+      readClaimBins: 'hub_missing',
     });
   });
 
   it('give a Store Manager the lists, and not what a return or a claim is started from', async () => {
     request.principal = await createTestPrincipal('store_manager', [1]);
     const refused = Object.entries(await refusals()).filter(([, words]) => words === 'forbidden');
-    expect(refused.map(([name]) => name)).toEqual(['listReturnSources', 'listCustomerProducts']);
+    expect(refused.map(([name]) => name)).toEqual([
+      'listReturnSources',
+      'listCustomerProducts',
+      'findClaimCustomers',
+      'readClaimVendors',
+    ]);
   });
 
   it('refuse a caller of customers all of them', async () => {

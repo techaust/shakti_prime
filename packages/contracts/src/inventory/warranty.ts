@@ -178,6 +178,14 @@ export const WarrantyClaimDto = z
     settlement: WarrantySettlementSchema.nullable(),
     supplierSerial: SerialRef.nullable(),
     rejectedReason: z.string().nullable(),
+    /**
+     * With the vendor: the days in India since it was sent, and whether it has waited so long that
+     * a person has to ask for their answer. Null for a claim that is not with a vendor.
+     */
+    vendorWait: z
+      .object({ days: z.number().int().min(0), ask: z.boolean() })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type WarrantyClaimDto = z.infer<typeof WarrantyClaimDto>;

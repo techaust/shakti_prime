@@ -13,7 +13,7 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { narrowedRead, signedInIn } = await import('./support');
+const { narrowedRead, readAsHeld, signedInIn } = await import('./support');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -59,5 +59,26 @@ describe('narrowedRead', () => {
     const nobody = await companiesOf({ entityId: 2 });
     expect(nobody.answer).toMatchObject({ ok: false });
     expect(nobody.run).not.toHaveBeenCalled();
+  });
+});
+
+describe('readAsHeld', () => {
+  const read = (rawInput: unknown) =>
+    readAsHeld('readWork', rawInput, (who, within) =>
+      Promise.resolve({ who: who.id, entityIds: within.entityIds }),
+    );
+
+  it('acts with the rights of the company its input names, and of the request when it names none', async () => {
+    state.principal = { id: 'u1' };
+    state.held = true;
+    expect(await read({ entityId: 2 })).toEqual({ ok: true, data: { who: 'u1', entityIds: [2] } });
+    state.held = false;
+    expect(await read({ entityId: 2 })).toMatchObject({ ok: false, error: 'forbidden' });
+    expect(await read({})).toEqual({ ok: true, data: { who: 'u1', entityIds: undefined } });
+    state.principal = undefined;
+    for (const input of [{ entityId: 2 }, {}]) {
+      expect(await read(input)).toMatchObject({ ok: false, error: 'unauthorized' });
+    }
+    state.held = true;
   });
 });

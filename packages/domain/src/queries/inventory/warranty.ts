@@ -11,6 +11,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
+import { vendorWait } from './claim-wait';
 
 /**
  * Warranty claims' reads (R3, docs/03-roadmap-appendix/phase3.md §7.5): one claim's page, with
@@ -35,7 +36,7 @@ interface ClaimRow {
   id: string;
   entityId: number;
   claimNo: string;
-  state: string;
+  state: WarrantyClaimState;
   stateChangedAt: string | Date;
   createdAt: string | Date;
   accountId: string;
@@ -89,7 +90,7 @@ const CLAIM_JOINS = sql`
   left join items i on i.id = c.item_id
   left join vendors v on v.id = c.vendor_id`;
 
-function toClaimDto(row: ClaimRow): WarrantyClaimDto {
+function toClaimDto(row: ClaimRow, now: Date): WarrantyClaimDto {
   return WarrantyClaimDto.parse({
     id: row.id,
     entityId: row.entityId,
@@ -111,6 +112,7 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
     settlement: row.settlement,
     supplierSerial: row.supplierSerial,
     rejectedReason: row.rejectedReason,
+    vendorWait: vendorWait(row.state, new Date(row.stateChangedAt), now),
   });
 }
 
@@ -121,7 +123,11 @@ export function claimInState(state: WarrantyClaimState): SQL {
 }
 
 /** One claim's sheet. */
-export async function getWarrantyClaim(ctx: Ctx, rawInput: unknown): Promise<WarrantyClaimDto> {
+export async function getWarrantyClaim(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<WarrantyClaimDto> {
   const input = parseQueryInput(GetWarrantyClaimInput, rawInput, 'inventory.warranty.get');
   readGuard(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
@@ -133,7 +139,7 @@ export async function getWarrantyClaim(ctx: Ctx, rawInput: unknown): Promise<War
       reason: 'warranty_claim_missing',
     });
   }
-  return toClaimDto(row);
+  return toClaimDto(row, now);
 }
 
 /** A claim's costs (`finance.cost.read`): the replacement's cost and the supplier's credit. */

@@ -240,8 +240,9 @@ export const RECEIPT_LINE_LEFT = sql`greatest(0, l.stock_qty - coalesce((
  * delivery or collection's lines, each with what is still with the customer (its picked quantity
  * less other returns; an item's lines together never above what stays with the customer of the
  * dispatch and its order, returns and leftovers logged counted: `app.customer_item_left()`, the
- * definers' one bound, handed down the item's lines in their order) and its serials still with a customer, off any draft return (the definer checks the order's state
- * and customer, which a dispatcher who reads no order cannot read here). A supplier return: a
+ * definers' one bound, handed down the item's lines in their order) and its serials still with a
+ * customer, off any draft return (the definer checks the order's state and customer, which a
+ * dispatcher who reads no order cannot read here). A supplier return: a
  * posted receipt's lines, each with its stock quantity less other returns, its serials still in
  * stock in a bin of the hub (a quarantine bin's too: Send takes them from where they are), and the
  * hub's bins an untracked line may leave from. The definers check all of it again.

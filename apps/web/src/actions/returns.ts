@@ -36,26 +36,34 @@ import {
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  parseInput,
+  readAsHeld,
+  requestMeta,
+  signedInIn,
+  type Schema,
+} from './support';
 
 // Thin wrappers (docs/06-api.md §4) for returns and leftover stock (docs/03-roadmap-appendix/
-// phase3.md §9.1): parse → request context → command or query → DTO. No answer carries a cost; a
-// supplier return's value comes only from its sheet, and only for a holder of procurement.rate.read.
+// phase3.md §9.1): parse → the person as they act in the record's company → command or query → DTO.
+// Over all their companies a person can do there what they can with that company chosen, no more and
+// no less. No answer carries a cost; a supplier return's value comes only from its sheet, and only for a holder of procurement.rate.read.
 
 async function run<T>(
   name: string,
-  schema: Schema<unknown>,
+  schema: Schema<{ entityId: number }>,
   command: AnyCommand,
   rawInput: unknown,
   idempotencyKey: unknown,
 ): Promise<ActionResult<T>> {
   return toResult(name, async () => {
-    const principal = await signedIn();
     const input = parseInput(schema, rawInput);
+    const principal = await signedInIn(input.entityId);
     const meta = await requestMeta();
     return (await executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { entityIds: [input.entityId], requestId: meta.requestId },
       command,
       input,
       commandOptions(meta, idempotencyKey),
@@ -135,35 +143,29 @@ export async function scrapSurplus(
 
 /** One return's sheet. */
 export async function readReturnSheet(rawInput: unknown): Promise<ActionResult<ReturnSheetDto>> {
-  return toResult('readReturnSheet', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => readReturnSheetQuery(c, rawInput), {
+  return readAsHeld('readReturnSheet', rawInput, (who, within) =>
+    executeQuery(who, within, (c) => readReturnSheetQuery(c, rawInput), {
       name: 'readReturnSheet',
-    });
-  });
+    }),
+  );
 }
 
 /** What a new return may take back from a dispatch or a receipt. */
 export async function readReturnSource(rawInput: unknown): Promise<ActionResult<ReturnSourceDto>> {
-  return toResult('readReturnSource', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => readReturnSourceQuery(c, rawInput), {
+  return readAsHeld('readReturnSource', rawInput, (who, within) =>
+    executeQuery(who, within, (c) => readReturnSourceQuery(c, rawInput), {
       name: 'readReturnSource',
-    });
-  });
+    }),
+  );
 }
 
 /** The leftover stock of some items, where they are reserved or picked. */
 export async function listSurplusSuggestions(
   rawInput: unknown,
 ): Promise<ActionResult<SurplusSuggestionsDto>> {
-  return toResult('listSurplusSuggestions', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => listSuggestionsQuery(c, rawInput), {
+  return readAsHeld('listSurplusSuggestions', rawInput, (who, within) =>
+    executeQuery(who, within, (c) => listSuggestionsQuery(c, rawInput), {
       name: 'listSurplusSuggestions',
-    });
-  });
+    }),
+  );
 }

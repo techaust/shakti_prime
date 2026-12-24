@@ -34,6 +34,7 @@ import {
   type DispatchOrder,
 } from './returns';
 import { companiesOf, companyArray } from './work-scope';
+import { fromCustomer, holds, workSearch, type WorkSearch } from './work-search';
 
 /**
  * The Returns screen's list and tabs, what a return is started from, and which of its items other
@@ -78,9 +79,25 @@ interface WorkRow {
   sortKey: string;
 }
 
+/** The returns, over the alias `r`, a search finds: by its party, a serial on it or its number. */
+const returnFound = (find: WorkSearch): SQL => sql`and (
+           ${find.number === undefined ? sql`` : sql`r.return_no = ${find.number} or`}
+           ${
+             find.serial === undefined
+               ? sql``
+               : sql`r.id in (select rs.return_id from stock_return_serials rs
+                       join serials s on s.id = rs.serial_id
+                      where rs.entity_id = r.entity_id and s.serial_no ilike ${find.serial}) or`
+           }
+           ${fromCustomer('dispatch', sql`r.dispatch_id`, find)}
+           or exists (select 1 from goods_receipts g
+                        join purchase_orders po on po.id = g.po_id
+                        join vendors v on v.id = po.vendor_id
+                       where g.id = r.goods_receipt_id and ${holds(sql`v.name`, find)}))`;
+
 /**
  * A page of returns that wait for a person, the oldest first, or of finished ones, the last
- * finished first, over a company or every company of the request. What waits is ordered by when it
+ * finished first, over a company or every company of the request; with a text, those it finds. What waits is ordered by when it
  * was recorded, so a return received while someone pages stays in its place.
  */
 export async function listReturnWork(ctx: Ctx, rawInput: unknown): Promise<ReturnWorkPageDto> {
@@ -98,12 +115,14 @@ export async function listReturnWork(ctx: Ctx, rawInput: unknown): Promise<Retur
       ? sql`r.kind in ('customer', 'supplier')`
       : sql`r.kind = ${input.kind}`;
   const after = input.cursor === undefined ? undefined : decodeCursor(TimeCursor, input.cursor);
+  const find = workSearch(input.q, 'return');
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (
       select r.*, ${at} as sort_at from stock_returns r
        where r.entity_id = any(${companyArray(companies)}) and ${kind}
          and r.state in (${stateList(states)})
          ${input.hubId === undefined ? sql`` : sql`and r.warehouse_id = ${input.hubId}`}
+         ${find === undefined ? sql`` : returnFound(find)}
          ${
            after === undefined
              ? sql``

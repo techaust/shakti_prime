@@ -1,7 +1,6 @@
 'use server';
 
 import {
-  GetWarrantyClaimInput,
   IdentifyWarrantySerialInput,
   RaiseWarrantyClaimInput,
   RaiseWarrantyRmaInput,
@@ -26,10 +25,17 @@ import {
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  parseInput,
+  readAsHeld,
+  requestMeta,
+  signedInIn,
+  type Schema,
+} from './support';
 
-// Thin wrappers (docs/06-api.md §4) for R3's warranty screens: parse → a request narrowed to the
-// claim's company → command or query → DTO. No answer carries a cost but the costs read, which
+// Thin wrappers (docs/06-api.md §4) for R3's warranty screens: parse → the person as they
+// act in the claim's company → command or query → DTO. No answer carries a cost but the costs read, which
 // asks for finance.cost.read itself.
 
 async function claimCommand(
@@ -40,8 +46,8 @@ async function claimCommand(
   idempotencyKey: unknown,
 ): Promise<ActionResult<WarrantyClaimChangedDto>> {
   return toResult(action, async () => {
-    const principal = await signedIn();
     const input = parseInput(schema, rawInput);
+    const principal = await signedInIn(input.entityId);
     const meta = await requestMeta();
     return (await executeCommand(
       principal,
@@ -139,32 +145,20 @@ export async function settleWarrantyClaim(
 
 /** One claim's sheet. */
 export async function getWarrantyClaim(rawInput: unknown): Promise<ActionResult<WarrantyClaimDto>> {
-  return toResult('getWarrantyClaim', async () => {
-    const principal = await signedIn();
-    const input = parseInput(GetWarrantyClaimInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => getWarrantyClaimQuery(context, input),
-      { name: 'getWarrantyClaim' },
-    );
-  });
+  return readAsHeld('getWarrantyClaim', rawInput, (who, within) =>
+    executeQuery(who, within, (context) => getWarrantyClaimQuery(context, rawInput), {
+      name: 'getWarrantyClaim',
+    }),
+  );
 }
 
 /** A claim's costs (`finance.cost.read`). */
 export async function readWarrantyClaimCosts(
   rawInput: unknown,
 ): Promise<ActionResult<WarrantyClaimCostsDto>> {
-  return toResult('readWarrantyClaimCosts', async () => {
-    const principal = await signedIn();
-    const input = parseInput(GetWarrantyClaimInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => readWarrantyClaimCostsQuery(context, input),
-      { name: 'readWarrantyClaimCosts' },
-    );
-  });
+  return readAsHeld('readWarrantyClaimCosts', rawInput, (who, within) =>
+    executeQuery(who, within, (context) => readWarrantyClaimCostsQuery(context, rawInput), {
+      name: 'readWarrantyClaimCosts',
+    }),
+  );
 }
