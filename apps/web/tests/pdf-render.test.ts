@@ -19,6 +19,7 @@ import {
   testPhone,
 } from '@shakti/db/testing';
 import {
+  bankFacts,
   createLead,
   databaseAuditSink,
   databaseOutboxSink,

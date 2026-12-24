@@ -27,7 +27,7 @@ test.describe('a company’s own page, as an Executive', () => {
   }
   const save = (page: Page) => page.getByRole('button', { name: 'Save changes' }).click();
 
-  test('leads from what is missing to Ready, and the list says so', async ({ page }) => {
+  test('leads from what is missing to Ready, and the list says so', async ({ page, context }) => {
     test.skip(projectName() !== 'desktop-light', 'one project changes the company');
     test.setTimeout(120_000);
     const band = page.getByText(/^Quotes print without /);
@@ -87,6 +87,40 @@ test.describe('a company’s own page, as an Executive', () => {
       page.getByRole('region', { name: 'Payments' }).getByText('Recorded', { exact: true }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // The same form open in two windows: the older one is not saved over the newer account (H2).
+    const other = await context.newPage();
+    const form = async (at: Page) => {
+      await openCompany(at, 'RCREF');
+      await chooseFromMore(at, 'Bank account');
+      const dialog = at.getByRole('dialog', { name: 'Bank account of RCREF' });
+      await expect(dialog.getByLabel('Branch')).toBeVisible();
+      return dialog;
+    };
+    const older = await form(page);
+    const newer = await form(other);
+    const account = `9876 5${String(Date.now()).slice(-6)}`;
+    await newer.getByLabel('Account number').fill(account);
+    await newer.getByRole('button', { name: 'Save bank account' }).click();
+    await expect(newer).toHaveCount(0);
+    await other.close();
+    const branch = `Counter ${account.slice(-3)}`;
+    await older.getByLabel('Branch').fill(branch);
+    await older.getByRole('button', { name: 'Save bank account' }).click();
+    const notice = older.getByRole('group', { name: /^This changed while it was open/ });
+    await expect(notice).toBeFocused();
+    await expect(notice).toContainText('Account number');
+    await expect(notice).toContainText('by you');
+    await expect(notice).not.toContainText(/9876/);
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await notice.getByRole('button', { name: 'Open this page again' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(older.getByLabel('Account number')).toHaveValue(account.replace(' ', ''));
+    await expect(older.getByLabel('Account number')).toBeFocused();
+    await expect(older.getByLabel('Branch')).toHaveValue(branch);
+    await older.getByRole('button', { name: 'Save bank account' }).click();
+    await expect(older).toHaveCount(0);
+
     await page.getByRole('main').getByRole('link', { name: 'Companies' }).first().click();
     await expect(rowOf(dataGrid(page, 'Companies'), 'RCREF')).toContainText('Ready');
   });

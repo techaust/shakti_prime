@@ -47,8 +47,8 @@ beforeAll(async () => {
     (m) => m<{ bank: unknown }[]>`select bank_json as bank from entities where id = ${ENTITY}`,
   );
   saved = row?.bank ?? null;
-    // Another suite's account is sealed under another key, which this one cannot open.
-    await asMigrator((m) => m`update entities set bank_json = null where id = ${ENTITY}`);
+  // Another suite's account is sealed under another key, which this one cannot open.
+  await asMigrator((m) => m`update entities set bank_json = null where id = ${ENTITY}`);
 });
 
 afterAll(async () => {
@@ -322,7 +322,8 @@ describe('two people on one bank account (H2, AGENTS.md §5)', () => {
       addressLine2: 'Second floor',
     });
     const [name] = await asMigrator(
-      (m) => m<{ name: string }[]>`select display_name as name from principals where id = ${ravi.id}`,
+      (m) =>
+        m<{ name: string }[]>`select display_name as name from principals where id = ${ravi.id}`,
     );
     const asRead = await refusalOf(press(asha, ACCOUNT, shown.seen));
     expect(asRead.by).toEqual({ kind: 'person', name: name?.name });
