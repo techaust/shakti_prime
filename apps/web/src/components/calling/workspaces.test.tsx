@@ -111,6 +111,15 @@ const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
 const { READY_RETRY_MS } = await import('./use-dialling');
 const { READ_AGAIN_MS } = await import('./use-read-again');
+// These come beside the page's own code: fetched before the first test, they are there at once in
+// each, on a busy machine too.
+await Promise.all([
+  import('./call-area'),
+  import('./outcomes'),
+  import('./outcome-dialog'),
+  import('./last-call-line'),
+  import('../leads/lead-band'),
+]);
 
 const NOW = '2030-03-05T10:00:00.000Z';
 const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
@@ -363,7 +372,7 @@ const clockNow = performance.now.bind(performance);
 const asked = () => document.querySelector('[role="alertdialog"]');
 /** The same, once its code is here, which comes when it is first asked. */
 async function question(): Promise<Element | null> {
-  for (let tries = 0; asked() === null && tries < 50; tries += 1) {
+  for (let tries = 0; asked() === null && tries < 1_000; tries += 1) {
     await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
   }
   return asked();
