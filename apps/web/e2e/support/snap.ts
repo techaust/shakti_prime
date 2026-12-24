@@ -96,7 +96,9 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'TABLE', 'TR'].includes(el.tagName)) continue;
         const display = getComputedStyle(el).display;
         const parent = el.parentElement ? getComputedStyle(el.parentElement).display : '';
-        const textOnlyFlexItem = parent.includes('flex') && el.childElementCount === 0;
+        // A moment holds its day in an element of its own, so that the day never breaks.
+        const textOnlyFlexItem =
+          parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
         if (display.startsWith('inline') || textOnlyFlexItem)
           el.setAttribute('data-snap-fixed', '');
       }
@@ -173,7 +175,9 @@ export async function snap(
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+      // Soft: a changed picture fails the journey, which still goes on to its next picture, so one
+      // run of CI shows every picture that changed and not only the first of each journey.
+      await expect.soft(options.element ?? page).toHaveScreenshot(`${name}.png`, {
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,

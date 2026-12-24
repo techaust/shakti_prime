@@ -23,12 +23,13 @@ import {
   loadSizingSample,
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
+import { freePeriod } from '../fixtures/free-period';
 
 // G6 (docs/runs/phase6/g6-phase6-exit.md point 11): the Sizing & Quote agent's and the Project
 // Orchestrator's shadow figures and review samples on Postgres, as G2's shadow-pack suite seeds
-// its rows: straight into one period of the past no other suite writes (a random month between
-// 2011 and 2017), in company 4, with company 1's rows of the same period beside them that must
-// never be counted. Each proposal is recorded in Shadow; what people did is written beside it as
+// its rows: straight into one period of the past that holds no agent run yet (30 days between 2011
+// and 2017), in company 4, with company 1's rows of the same period beside them that must never be
+// counted. Each proposal is recorded in Shadow; what people did is written beside it as
 // a person's own quote, visit or request for papers. Every name and number here is made up.
 
 const E = 4;
@@ -38,10 +39,10 @@ const { visit: VISIT, documents: DOCUMENTS, sla: SLA } = ORCHESTRATOR_ACTION_TYP
 const SIZING = 'agent:sizing' as const;
 const ORCHESTRATOR = 'agent:orchestrator' as const;
 
-const START = new Date(Date.UTC(2011, 0, 1) + Math.floor(Math.random() * 2300) * 86_400_000);
-const FROM = START.toISOString().slice(0, 10);
-const TO = new Date(START.getTime() + 29 * 86_400_000).toISOString().slice(0, 10);
-const T0 = Date.parse(`${FROM}T00:00:00+05:30`);
+/** 30 days in India in which neither company has an agent run (`shadow-pack.test.ts`'s years). */
+let FROM: string;
+let TO: string;
+let T0: number;
 /** A time `minutes` into the period. */
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
 const DAY_MIN = 24 * 60;
@@ -172,6 +173,13 @@ async function personVisit(p: Project, minutes: number, day: number, hour: numbe
 let ids: Record<string, string>;
 
 beforeAll(async () => {
+  ({ from: FROM, to: TO } = await freePeriod({
+    entityIds: [E, OTHER],
+    days: 30,
+    first: '2011-01-02',
+    last: '2017-04-18',
+  }));
+  T0 = Date.parse(`${FROM}T00:00:00+05:30`);
   executive = await createTestPrincipal('executive');
   gm = await createTestPrincipal('general_manager', [E]);
   caller = await createTestPrincipal('tele_caller_cc', [E]);

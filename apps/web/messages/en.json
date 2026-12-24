@@ -632,8 +632,8 @@
     "leave_outside_scope": "You can decide leave only for the people you manage.",
     "leave_request_decided": "This leave was already decided. Refresh the page to see it.",
     "leave_own_decision": "You cannot decide your own leave. Someone else must approve it.",
-    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back.",
-    "leave_request_transition_not_allowed": "This leave was already decided or taken back. Refresh the page to see it.",
+    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back. HR can take back leave that HR asked for.",
+    "leave_request_transition_not_allowed": "This leave has changed since you opened it. Refresh the page to see how it stands.",
     "employee_own_sign_in": "You cannot change the sign-in on your own staff record. Ask another HR person to change it.",
     "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
     "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
@@ -1043,7 +1043,15 @@
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
-    "not_saved": "This did not go through, so nothing was saved. Please try again."
+    "not_saved": "This did not go through, so nothing was saved. Please try again.",
+    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
+    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
+    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
+    "schedule_conflict_unseen": "Someone on this visit is also away at that time. Check the clashes listed here, then book it again if your reason still holds, or choose another time.",
+    "crew_schedule_conflict_unseen": "Someone you are adding is also away when this crew has a visit. Check the clashes listed here, then save again if your reason still holds, or choose someone else."
   },
   "auth": {
     "signIn": {
@@ -1487,11 +1495,24 @@
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
+      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
       "rank": "Rank",
       "caller": "Caller",
       "queuesHeading": "Queues of your team",
-      "rankBy": "Rank by"
+      "rankBy": "Rank by",
+      "stayNote": "Each person's figures here are for the time they were in this team.",
+      "stay": {
+        "joined": "Joined on {date}",
+        "left": "Left on {date}",
+        "between": "In the team from {from} to {to}",
+        "oneDay": "In the team on {date}",
+        "cameBack": "Came back on {date}"
+      },
+      "noTarget": {
+        "not_set": "No target set",
+        "cannot_sign_in": "Can't sign in now, so no target is shown",
+        "logs_no_calls": "Doesn't log calls now, so no target is shown"
+      }
     },
     "manager": {
       "responseHeading": "First calls",
@@ -3684,10 +3705,12 @@
       "whatsappVoiceNotePlay": "WhatsApp voice note played",
       "whatsappVoiceNoteDelete": "Old WhatsApp voice note removed",
       "mobileSecondFactor": "Authenticator code given again on the field app",
-      "unavailabilityRecordLeave": "Time away recorded for approved leave",
+      "unavailabilityRecordLeave": "Time away updated for leave",
       "teamCreate": "Team added",
       "teamRename": "Team renamed",
-      "teamArchive": "Team archived"
+      "teamArchive": "Team archived",
+      "itemRestore": "Item sold again",
+      "leaveWithdraw": "Approved leave cancelled"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3832,7 +3855,10 @@
       "chiefBriefingRecorded": "Morning briefing ready",
       "teamCreated": "Team added",
       "teamRenamed": "Team renamed",
-      "teamArchived": "Team archived"
+      "teamArchived": "Team archived",
+      "leaveChanged": "Approved leave cancelled or shortened",
+      "staffSignInChanged": "Sign-in changed on a staff record",
+      "visitPeopleChanged": "People who go on visits changed"
     },
     "sheet": {
       "title": "{action}",
@@ -4453,7 +4479,10 @@
       "website": "Website",
       "feature": "Feature",
       "movedCustomers": "Customers moved",
-      "movedInboxItems": "Agent Inbox items moved"
+      "movedInboxItems": "Agent Inbox items moved",
+      "heldBackRows": "Rows left out to check again",
+      "onlyApprover": "Approved by the only person who could",
+      "cancelReasonGiven": "A reason was given"
     },
     "values": {
       "percent": "{value}%",
@@ -4697,12 +4726,13 @@
         "requested": "Waiting for approval",
         "approved": "Approved",
         "rejected": "Turned down",
-        "cancelled": "Taken back"
+        "cancelled": "Taken back or cancelled"
       },
       "leaveMovementKind": {
         "grant": "Days given",
         "use": "Days taken",
-        "adjust": "Correction"
+        "adjust": "Correction",
+        "return": "Days given back"
       },
       "weekday": {
         "1": "Monday",
@@ -5594,7 +5624,8 @@
         "invalid": "Needs correcting",
         "committed": "Added",
         "skipped": "Repeated",
-        "rolled_back": "Taken back"
+        "rolled_back": "Taken back",
+        "kept": "Kept, because it is in use"
       },
       "finding": {
         "field": "{field}: {sentence}",
@@ -5608,7 +5639,8 @@
         "vendor": "Same name as a vendor on your list: {vendor}. If it is the same vendor, take this row out of your file and start the import again, so the vendor is not entered twice.",
         "vendorHidden": "Same name as a vendor you can't see. Ask your manager before adding.",
         "sameNameRow": "Same name as row {row}, and no GSTIN here. This row adds a vendor of its own. If both rows are the same vendor, take one out of your file and start the import again.",
-        "vendorGstin": "GSTIN {gstin}"
+        "vendorGstin": "GSTIN {gstin}",
+        "vendorArchived": "Same name as an archived vendor: {vendor}. This row adds a new vendor. If it is the same vendor, take this row out of your file and start the import again, so the vendor stays archived."
       },
       "empty": "No rows to show here.",
       "notRecorded": "Not in the file",
@@ -5619,7 +5651,13 @@
       "openingHelper": "Correct every row in your own file and start the import again before you add any. Once some of the stock is added, the rest can't be added from a file.",
       "correctRows": "Download rows to correct",
       "correctFileName": "{file} rows to correct.csv",
-      "correctColumn": "What to correct"
+      "correctColumn": "What to correct",
+      "sentBack": {
+        "customer": "A customer who may be in this file came onto your list after the rows were checked. Nothing was added. Look at the rows again before you add them.",
+        "vendor": "A vendor who may be in this file came onto your list after the rows were checked. Nothing was added. Look at the rows again before you add them.",
+        "customerPart": "{count, plural, one {{shown} row was added.} other {{shown} rows were added.}} The rest may be customers who came onto your list in the meantime, so they were not added. Look at them before you add them.",
+        "vendorPart": "{count, plural, one {{shown} row was added.} other {{shown} rows were added.}} The rest may be vendors who came onto your list in the meantime, so they were not added. Look at them before you add them."
+      }
     },
     "progress": {
       "title": "Adding the rows",
@@ -5638,16 +5676,16 @@
       "title": "{kind, select, leads {Leads added} accounts {Customers added} vendors {Vendors added or updated} opening_stock {Opening stock added} installed_base {Installed base added} items {Items added or changed} pin_codes {PIN codes added} other {Rows added}}",
       "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} pin_codes {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}} vendors {{count, plural, one {{shown} vendor was added or updated from this file.} other {{shown} vendors were added or updated from this file.}}} opening_stock {{count, plural, one {Stock was added from {shown} row of this file.} other {Stock was added from {shown} rows of this file.}}} other {{count, plural, one {{shown} row was added from this file.} other {{shown} rows were added from this file.}}}}",
       "rolledBackTitle": "Import undone",
-      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. The vendors it updated have their earlier details back, except any changed or archived since.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
+      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back, except any in use since. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay, and is counted as taken back. The vendors it updated have their earlier details back, except any changed or archived since, which are counted as kept.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
       "another": "Start another import",
       "rollback": "Undo this import",
       "viewAdded": "{kind, select, leads {See the leads} accounts {See the customers} vendors {See the vendors} opening_stock {See the stock} installed_base {See the customers} items {See the catalogue} pin_codes {See the PIN codes} other {See what was added}}"
     },
     "rollbackDialog": {
       "title": "Undo this import?",
-      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added.} other {This takes back the {shown} leads this file added.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. You can't reverse this.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
+      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added, unless it is in use since.} other {This takes back the {shown} leads this file added, except any in use since.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
       "submit": "Undo import",
-      "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
+      "done": "{kind, select, leads {The leads from {file} were taken back, except any in use since.} accounts {The customers from {file} were taken back, except any in use since.} installed_base {The serials from {file} were taken back, except any with a claim since.} items {The items from {file} were taken out of sale, except any in a kit.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
     },
     "fields": {
       "contactName": "Customer name",
@@ -5748,7 +5786,8 @@
         "skipped": "Repeated in the file",
         "refused": "Not added",
         "waiting": "Checked, not added yet",
-        "undone": "Added, then taken back"
+        "undone": "Added, then taken back",
+        "kept": "Kept, because it is in use"
       },
       "reasonsTitle": "Why rows were not added",
       "reasons": {
@@ -6589,7 +6628,8 @@
       "purchaseUnitSame": "The same unit as stock",
       "purchaseUnitHolds": "{bought}, holding {stocked}",
       "serialPattern": "Shape of its serial numbers",
-      "anySerial": "Any serial number"
+      "anySerial": "Any serial number",
+      "undoneNote": "It went out of sale when an import was undone. A file that names it again puts it back on sale, unless you keep it out."
     },
     "kit": {
       "componentsHeading": "Items in the kit",
@@ -6707,7 +6747,13 @@
       "hour": "{count, plural, one {# hour} other {# hours}}"
     },
     "importItems": "Import items",
-    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them."
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
+    "keepOut": {
+      "title": "Keep {name} out of sale?",
+      "intro": "After this no file puts the item back on sale. Quotes already made keep it.",
+      "submit": "Keep out of sale",
+      "done": "{name} stays out of sale."
+    }
   },
   "taxSettings": {
     "title": "Tax rates",
@@ -9780,7 +9826,8 @@
       "openDocument": "Open quote",
       "withdraw": "Withdraw",
       "withdrawFor": "Withdraw the quote for {item}, valid {from} to {until}, for {company}",
-      "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}"
+      "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}",
+      "undoneNote": "It was archived when an import was undone. A file with its GSTIN brings it back to the list, unless you keep it archived."
     },
     "archiveVendor": {
       "title": "Archive {name}?",
@@ -10115,6 +10162,12 @@
       "reversedToast": "Receipt {number} reversed.",
       "returnToSupplier": "Return to supplier",
       "returnLabel": "Return to supplier, receipt {number}"
+    },
+    "keepArchived": {
+      "title": "Keep {name} archived?",
+      "intro": "After this no file brings the vendor back to the list. Its quotes, people and items stay on record.",
+      "submit": "Keep archived",
+      "done": "{name} stays archived."
     }
   },
   "inventory": {
@@ -11278,13 +11331,15 @@
     "movement": {
       "grant": "Days given",
       "use": "Days taken",
-      "adjust": "Correction"
+      "adjust": "Correction",
+      "return": "Days given back"
     },
     "leaveState": {
       "requested": "Waiting",
       "approved": "Approved",
       "rejected": "Turned down",
-      "cancelled": "Taken back"
+      "cancelled": "Taken back",
+      "withdrawn": "Cancelled"
     },
     "people": {
       "title": "People",
@@ -11366,7 +11421,8 @@
         "note": "Note",
         "when": "When",
         "change": "Change",
-        "reason": "Why"
+        "reason": "Why",
+        "actions": "Actions"
       },
       "leftForm": {
         "title": "Mark {name} as left",
@@ -11397,6 +11453,54 @@
       "askForm": {
         "title": "Ask for leave for {name}",
         "intro": "Their approver decides it, as if they had asked themselves. Approved days come off their balance."
+      },
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back the leave from {from}",
+      "cancelLeave": "Cancel leave",
+      "cancelLeaveLabel": "Cancel leave from {from}",
+      "takeBackForm": {
+        "title": "Take back this leave",
+        "intro": "{type} for {name}, {span}, is still waiting for a decision. Taken back, it is no longer asked for. This can't be undone, but the same days can be asked for again.",
+        "submit": "Take back",
+        "saved": "Leave taken back."
+      },
+      "cancelForm": {
+        "title": "Cancel {name}'s leave",
+        "intro": "{type}, {span}: {days}, already approved.",
+        "part": "How much of it",
+        "all": "All of it",
+        "after": "The days after a date",
+        "lastDayKept": "Last day of leave to keep",
+        "lastDayKeptHelper": "As DD-MM-YYYY, from {from} to {to}.",
+        "lastDayMissing": "Type the last day that stays leave, as DD-MM-YYYY.",
+        "reason": "Why",
+        "reasonHelper": "Kept with the leave. {readers, select, both {The person, their manager, the General Manager, HR and the Executive can read it.} person {The person, the General Manager, HR and the Executive can read it.} manager {Their manager, the General Manager, HR and the Executive can read it.} other {The General Manager, HR and the Executive can read it.}}",
+        "reasonMissing": "Say why the leave is cancelled.",
+        "effect": "What happens",
+        "working": "Counting the days.",
+        "chooseDay": "Type the last day to keep to see what is given back.",
+        "tryAgain": "Try again",
+        "cancelledDays": "Cancelled: {from} to {to}.",
+        "cancelledDay": "Cancelled: {day}.",
+        "returned": "Days given back: {days}. The balance of {type} is then {balance}.",
+        "noneReturned": "Only days off are cancelled, so no day is given back. The balance of {type} stays {balance}.",
+        "kept": "Days that stay leave: {days}.",
+        "attendance": "Attendance then goes by the person's own check-ins on the cancelled days.",
+        "absent": {
+          "gone": "A cancelled day that is over, with no check-in, then shows as Absent, on the salary sheet too.",
+          "today": "Today is cancelled: with no check-in by the end of the day, it shows as Absent, on the salary sheet too.",
+          "gone_and_today": "Today and days that are over are cancelled: each one with no check-in then shows as Absent, on the salary sheet too."
+        },
+        "sheets": "The salary sheet is already made for {months} and does not change by itself. Check it afterwards, and make its next version if the figures changed.",
+        "sheetsUnknown": "A salary sheet already made for these days does not change by itself.",
+        "visits": "The days are free for visits again. A visit already moved stays where it is.",
+        "submit": "Cancel leave",
+        "keep": "Keep the leave",
+        "saved": "Leave cancelled. Days given back: {days}.",
+        "savedNone": "Leave cancelled. No day was given back.",
+        "doneTitle": "Leave cancelled",
+        "doneIntro": "Days given back: {days}. The balance of {type} is now {balance}.",
+        "doneSheets": "The salary sheet of these months is already made. Check each month, and make its next version if the figures changed."
       }
     },
     "leave": {
@@ -11425,11 +11529,11 @@
         "leaveType": "Leave type",
         "days": "Days",
         "state": "Status",
-        "decisionNote": "Note from the approver",
         "actions": "Actions",
         "person": "Person",
         "balance": "Their balance",
-        "note": "Their note"
+        "note": "Their note",
+        "ownNote": "Note"
       },
       "form": {
         "company": "Company",
@@ -11456,7 +11560,8 @@
       },
       "takeBackLabel": "Take back the leave from {from}",
       "approveLabel": "Approve {name}'s leave",
-      "rejectLabel": "Turn down {name}'s leave"
+      "rejectLabel": "Turn down {name}'s leave",
+      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
     },
     "shifts": {
       "title": "Shifts",
@@ -11936,7 +12041,8 @@
           "total": "Total"
         }
       }
-    }
+    },
+    "cutShort": "Ended early, it was to {date}. {reason}"
   },
   "holds": {
     "availability": {
@@ -12507,7 +12613,15 @@
         "other": "Other"
       },
       "away": "{person} is away at this time ({kind}).",
-      "awayNoKind": "{person} is away at this time."
+      "awayNoKind": "{person} is away at this time.",
+      "crew": {
+        "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
+        "doubleBooking": "{person} already has a visit when this crew has one.",
+        "doubleBookingProject": "{person} already has a visit for {projectNo} when this crew has one.",
+        "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
+        "away": "{person} is away when this crew has a visit ({kind}).",
+        "awayNoKind": "{person} is away when this crew has a visit."
+      }
     },
     "board": {
       "noEngineers": "No engineers in this company yet. People with the Field Engineer role show here once an administrator adds them.",

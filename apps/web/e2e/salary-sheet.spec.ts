@@ -23,7 +23,8 @@ import { storageStatePath, type SignedInRole } from './support/users';
 // person once, with the seeded figures) and makes the sheet, then downloads its file; Accounts of
 // the company (the Executive where the journeys have no Accounts) downloads the same version; HR
 // approves the correction, checks again, sees the person changed and makes version 2 with a
-// reason; a Sales Lead has no menu entry and is shown the not-found screen. The figures inside the
+// reason, then cancels the day of paid leave and opens the month from the answer, which names the
+// person again; a Sales Lead has no menu entry and is shown the not-found screen. The figures inside the
 // file are the suites' (salary-sheet-file.test.ts, salary-sheets.test.ts), not the journey's.
 
 test.describe.configure({ mode: 'serial' });
@@ -248,6 +249,40 @@ test.describe('the salary sheet for the CA', () => {
     await expect(rowOf(versions, 'Version 2')).toContainText(reason);
     await expect(rowOf(versions, 'Version 1')).toBeVisible();
     await downloadVersion(page, 2);
+  });
+
+  test('HR cancels the paid leave, is told of the sheet and opens the month, which names the person', async ({
+    page,
+  }) => {
+    const j = journey();
+    const day = shownDate(j.days.paidLeave);
+    await page.goto('/hr/people');
+    await (await hydrated(page.getByLabel('Search by name'))).fill(j.person);
+    await rowOf(dataGrid(page, 'Staff'), j.person).getByRole('link', { name: j.person }).click();
+    await (await hydrated(page.getByRole('button', { name: `Cancel leave from ${day}` }))).click();
+    const dialog = page.getByRole('dialog', { name: `Cancel ${j.person}'s leave` });
+    // One day of leave: there is no part of it to keep.
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await expect(dialog).toContainText('Days given back: 1 day.');
+    await expect(dialog).toContainText(`The salary sheet is already made for ${j.label}`);
+    await dialog.getByLabel('Why').fill('Came to work that day');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Cancel leave' }).click();
+    const done = page.getByRole('dialog', { name: 'Leave cancelled' });
+    await expect(done).toContainText('The salary sheet of these months is already made');
+    await expectNoAxeViolations(page);
+    // The month's name moves with the clock.
+    await snap(page, 'leave-cancelled-sheets-dialog', {
+      element: done,
+      mask: [done.getByRole('link')],
+    });
+    await done.getByRole('link', { name: j.label }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/hr/salary-sheets/${j.month}\\?.*check=1`));
+    const people = dataGrid(page, `Each person's figures for ${j.label}`);
+    const row = rowOf(people, j.person);
+    await expect(row).toContainText('Changed since version 2');
+    await expect(await figure(people, row, 'Paid leave'), 'Paid leave').toHaveText('0');
   });
 });
 

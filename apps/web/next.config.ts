@@ -117,6 +117,10 @@ const config: NextConfig = {
     // for the role's guide by a hash of its words, its template and the fonts it embeds.
     '/**': ['./help/*.md', './help/guides/*.md', './src/print/fonts/*.woff2'],
   },
+  // The database package names the repository's `.env` by its path for local scripts
+  // (packages/db/src/env.ts), so a build made beside one would pack it with nearly every route. A
+  // hosted runtime has its settings as variables (e2e/ocr-trace.spec.ts reads the traces).
+  outputFileTracingExcludes: { '**': ['../../.env*', './.env*'] },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
   poweredByHeader: false,
