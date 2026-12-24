@@ -294,3 +294,16 @@ The first of two reviews of the early check, at `67fde44be`, by data: tried on t
 **Suites run here:** the db security suite, whole, on the new empty database: 123 files, 3,978 passed. `person-leaves` and `admin-users` of the domain, on a copy of it: 46 passed. The rest of the domain and web suites were not run again: the builder's report has them, and no code has changed since.
 
 **Not checked:** the screens, the copy on them and their journeys (none yet); the list of what stands in a person's name (point 5, not built); the push on a real phone; the plans, taken from the report.
+
+### 24-12-2026, the check after the build, seat 17 (lane 972)
+
+*Draft, under way: the data is tried, the screens are not yet.* At `4deda4663`, Opus 5.6 at high. The scripts of the first review were run again on fresh copies of a migrated and seeded database, mended where the code moved.
+
+**DR1 to DR16 by data so far:** DR1 to DR12, DR14 and DR15 no longer happen when tried the way they were found; DR13 and DR16 are words, still to be read on the screen.
+
+**New so far**
+
+| # | Severity | Where | What is wrong, as it was seen |
+|---|---|---|---|
+| PC1 | Medium, *confirmed* | `checkSignIn()` in `commands/hr/employees.ts` | The rule that nobody who left puts their own sign-in back on a staff list looks only at the staff records the request may read. It does not hold for a record that ended in a company outside the request. |
+| PC2 | Medium, for `close`, *confirmed* | `lastNight()` in `hr/leaving.ts` | Whom the night closed is named until midnight of that day alone. A closing of Saturday's or a holiday's night is on nobody's list by the next working morning. |
