@@ -144,8 +144,22 @@ function mobileDigits(typed: string): string {
 }
 
 /**
+ * What is wrong with a mobile number as it was typed, as far as a form can tell. A number of
+ * another country (a leading +) is left to the command.
+ */
+export function phoneProblem(
+  typed: string,
+): (BoxProblem & { key: 'phone' | 'phoneDigits' | 'phoneStart' }) | undefined {
+  const digits = mobileDigits(typed);
+  if (digits === '') return { key: 'phone' };
+  if (/^(\+|00)(?!91)/.test(typed.replaceAll(/[\s().-]/g, ''))) return undefined;
+  if (digits.length !== 10) return { key: 'phoneDigits', count: digits.length };
+  return /^[6-9]/.test(digits) ? undefined : { key: 'phoneStart' };
+}
+
+/**
  * Every box that is wrong, all at once (N1), as far as the form can tell; the command checks again
- * and answers what only it knows. A number of another country (a leading +) is left to it.
+ * and answers what only it knows.
  */
 export function leadProblems(
   f: LeadFormFields,
@@ -155,12 +169,8 @@ export function leadProblems(
   if (f.entityId === '') problems.entityId = { key: 'company' };
   if (!known) {
     if (f.name.length < 2) problems.name = { key: 'name' };
-    const digits = mobileDigits(f.phone);
-    const abroad = /^(\+|00)(?!91)/.test(f.phone.replaceAll(/[\s().-]/g, ''));
-    if (digits === '') problems.phone = { key: 'phone' };
-    else if (!abroad && digits.length !== 10) {
-      problems.phone = { key: 'phoneDigits', count: digits.length };
-    } else if (!abroad && !/^[6-9]/.test(digits)) problems.phone = { key: 'phoneStart' };
+    const phone = phoneProblem(f.phone);
+    if (phone !== undefined) problems.phone = phone;
   }
   if (f.pipelineKey === '') problems.pipelineKey = { key: 'wants' };
   if (asksPlace(f)) {

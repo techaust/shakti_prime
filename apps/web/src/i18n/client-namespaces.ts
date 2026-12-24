@@ -142,6 +142,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // What is wrong with a person's number, in the words of the New lead form.
+    'leadNew.problem',
     'messaging',
     'pinLookup',
     'qualification',

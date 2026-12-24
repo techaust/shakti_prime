@@ -5986,7 +5986,8 @@
       "contactRole": "Who they are",
       "contactPhone": "Mobile number",
       "newContactDone": "{name} is added.",
-      "taskNoLead": "A task stands on a lead, and this customer has none here yet. Add a new lead first."
+      "taskNoLead": "A task stands on a lead, and this customer has none here yet. Add a new lead first.",
+      "needName": "Write the person's name."
     }
   },
   "integrations": {
@@ -15826,7 +15827,7 @@
       "late": "Late",
       "due": "Due {when}",
       "forPerson": "For {name}",
-      "last": "Last contact",
+      "last": "What happened last",
       "everything": "Everything so far",
       "noHistory": "Nothing is recorded yet.",
       "closed": "Closed leads",

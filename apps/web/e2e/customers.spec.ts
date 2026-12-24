@@ -115,6 +115,7 @@ test.describe('customers as an Executive', () => {
     await expectNoAxeViolations(page, DIALOG_ONLY);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(phone).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('A mobile number has 10 digits. This one has 5.')).toBeVisible();
     // Closing it now would lose what was typed, so it asks.
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     const leaving = page.getByRole('dialog', { name: 'Leave without saving?' });
@@ -346,7 +347,7 @@ test.describe('the customers of the snapshot company', () => {
     const first = SNAPSHOT_LEADS[0].name;
     await grid.getByRole('link', { name: first, exact: true }).click();
     await expect(page.getByRole('heading', { name: first, level: 1 })).toBeVisible();
-    await expect(section(page, 'Last contact').getByText('Lead added')).toBeVisible();
+    await expect(section(page, 'What happened last').getByText('Lead added')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'customer-account', { mask: [page.getByText(/\b20\d\d\b/)] });
   });

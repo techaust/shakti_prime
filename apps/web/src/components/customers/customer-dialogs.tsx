@@ -58,6 +58,7 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
+import { phoneProblem } from '../../screens/lead-form';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';
@@ -364,6 +365,8 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
   const leadsT = useTranslations('leads');
   const { run, pending, failure } = useCommand(addContact);
   const { fieldError, formFailure } = useFieldFailure(failure, NEW_CONTACT_FIELDS);
+  const problem = useTranslations('leadNew.problem');
+  const [wrong, setWrong] = useState<{ name: boolean; phone: ReturnType<typeof phoneProblem> }>();
   const owned = view.contacts.some((contact) => contact.role === 'owner');
   const offered = CONTACT_ROLES.filter((role) => role !== 'owner' || !owned);
 
@@ -372,13 +375,23 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
     if (pending) return;
     const data = new FormData(e.currentTarget);
     const name = formText(data, 'name');
+    const phone = formText(data, 'phone');
+    // Each wrong box says so, all at once, and the first of them has the keyboard.
+    const found = { name: name.length < 2, phone: phoneProblem(phone) };
+    setWrong(found);
+    if (found.name || found.phone !== undefined) {
+      e.currentTarget
+        .querySelector<HTMLElement>(found.name ? '[name="name"]' : '[name="phone"]')
+        ?.focus();
+      return;
+    }
     run(
       {
         entityId: view.entityId,
         accountId: view.account.id,
         name,
         role: formText(data, 'role'),
-        phone: formText(data, 'phone'),
+        phone,
         preferredLanguage: formText(data, 'preferredLanguage'),
       },
       () => {
@@ -394,7 +407,11 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
         title={t('newContactTitle')}
         intro={t('newContactIntro', { name: view.account.name })}
       />
-      <Field id="new-contact-name" label={t('contactName')} error={fieldError('name')}>
+      <Field
+        id="new-contact-name"
+        label={t('contactName')}
+        error={wrong?.name === true ? t('needName') : fieldError('name')}
+      >
         <Input name="name" required maxLength={120} autoComplete="off" />
       </Field>
       <Field id="new-contact-role" label={t('contactRole')} error={fieldError('role')}>
@@ -406,7 +423,15 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
           ))}
         </Select>
       </Field>
-      <Field id="new-contact-phone" label={t('contactPhone')} error={fieldError('phone')}>
+      <Field
+        id="new-contact-phone"
+        label={t('contactPhone')}
+        error={
+          wrong?.phone === undefined
+            ? fieldError('phone')
+            : problem(wrong.phone.key, { count: wrong.phone.count ?? 0 })
+        }
+      >
         <Input name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="off" />
       </Field>
       <Field
