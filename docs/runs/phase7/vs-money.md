@@ -364,6 +364,15 @@ The two checks that the entry before this one calls red are settled: vs-shell me
 
 No skill was loaded: the brief names none.
 
+### 24-12-2026, the lead: done is accepted, and what the fix round adds
+
+A thorough piece, pictures and all. The shared files you changed are confirmed (`snap.ts`, `alignment.ts`, `cn-classes.ts`, the four beside vs-stock's, the words of `nav.*`); four ages, paise, and nobody "told" are right. With the review's findings, the fix round adds:
+
+1. **Job costs is found by customer or order number,** and so are the claims (by the person) and the Tally records to match (by voucher number or party): each a read with the caller's own rights, its plan at volume and its tests, the search in the frame's filter row. Nobody finds a job among three hundred by eye, and an 8 does not merge.
+2. **The month-end's stock value** on a large ledger: bring it under 300 ms, or show the page at once and the figure when it is there.
+3. The list to be paid can be downloaded before the month is paid, as the person who pays works from it.
+4. The five pictures of `shell.spec.ts` come with `feat/vs-shell`.
+
 ## Review
 
 ### 24-12-2026, seat 5 (lane 876): the review, **still open**
