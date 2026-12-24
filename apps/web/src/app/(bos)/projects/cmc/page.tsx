@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { navRequires } from '../../../../nav';
+import { screenAccess } from '../../../../screens/access';
 import { projectsHref } from '../../../../screens/project-list';
 
 /**
@@ -10,6 +12,7 @@ export default async function CmcRegisterPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await screenAccess(navRequires('projects-cmc'));
   const { company, state } = await searchParams;
   const view = projectsHref('contracts', { company });
   redirect(typeof state === 'string' ? `${view}&contracts=${encodeURIComponent(state)}` : view);

@@ -18,7 +18,7 @@ function withPlace(path: string, { tab, from }: ProjectPlace): Route {
   if (tab !== undefined) params.set('tab', tab);
   if (from !== undefined) params.set('from', from);
   const query = params.toString();
-  return (query === '' ? path : `${path}?${query}`) as Route;
+  return query === '' ? path : `${path}?${query}`;
 }
 
 /** The project page of one project. */

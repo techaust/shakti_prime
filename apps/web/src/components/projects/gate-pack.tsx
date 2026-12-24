@@ -16,6 +16,8 @@ import { useDiscomPacks } from './use-discom-packs';
 
 /** How long a pack may be in preparation before the page says it is taking longer than usual. */
 const PREPARING_MS = 90_000;
+const isStale = (pack: DiscomPackDto) =>
+  Date.now() - new Date(pack.requestedAt).getTime() >= PREPARING_MS;
 
 /**
  * An approval's pack for the electricity company (J10, docs/03-roadmap-appendix/phase4.md §8.3):
@@ -62,7 +64,7 @@ export function GatePack({
     const packId = newest.id;
     waiting.current = packId;
     // A pack asked for before the limit is not waited for again.
-    const stale = Date.now() - new Date(newest.requestedAt).getTime() >= PREPARING_MS;
+    const stale = isStale(newest);
     void (async () => {
       const outcome = stale ? 'slow' : await waitForFile(packId, () => mounted.current);
       if (!mounted.current) return;

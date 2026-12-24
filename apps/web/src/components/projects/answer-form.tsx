@@ -58,8 +58,8 @@ export function AnswerForm({
   const asksLoad = gate.gate === 'feasibility';
   const form = useProjectForm(
     {
-      answer: (own ? 'returned' : 'approved') as Answer,
-      day: today as string | undefined,
+      answer: own ? 'returned' : 'approved',
+      day: today,
       load: '',
       reason: '',
     },

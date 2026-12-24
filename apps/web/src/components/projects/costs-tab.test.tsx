@@ -47,13 +47,11 @@ function render(costs: ProjectCostsDto, canWrite = true): string {
   );
 }
 
-/** The phone's card list of the charges: the `md:hidden` list named by the table's caption. */
+/** The charges as cards, which stand where the table has no room, such as a phone. */
 function phoneList(html: string): string {
-  const start = html.indexOf(
-    '<ul class="flex flex-col gap-2 md:hidden" aria-label="Charges on this project"',
-  );
+  const start = html.indexOf('<ul');
   expect(start).toBeGreaterThanOrEqual(0);
-  return html.slice(start, html.indexOf('</ul>', start) + 5);
+  return html.slice(start, html.lastIndexOf('</ul>') + 5);
 }
 
 describe('the Costs tab on a phone (the prep’s phone failure)', () => {

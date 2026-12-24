@@ -31,7 +31,7 @@ export function Ticks({ label, ticks }: { label: string; ticks: readonly Tick[] 
         const { icon: Icon, tone } = LOOK[state];
         return (
           <li key={id} className="flex min-w-0 gap-2.5">
-            <span className={`flex h-[1lh] shrink-0 items-center ${tone}`}>
+            <span className={`flex h-lh shrink-0 items-center ${tone}`}>
               <Icon aria-hidden className={ICON_SIZE.inline} />
               <span className="sr-only">{t(state)}: </span>
             </span>

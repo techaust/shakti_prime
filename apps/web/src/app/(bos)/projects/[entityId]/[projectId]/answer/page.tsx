@@ -29,12 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function AnswerPage({ params, searchParams }: Props) {
   const opened = await openProject(params, searchParams);
   const t = await getTranslations('projects.answer');
-  const { ref, principal, from } = opened;
+  const { ids, principal, from } = opened;
   if (!opened.project.ok) return <FormUnavailable title={t('title')} failed={opened.project} />;
   const { view, name, rights } = opened.project.data;
   const back = projectBack(opened, name);
   if (!rights.decides) return <FormUnavailable title={t('title')} back={back} why="notYours" />;
-  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ref) : undefined;
+  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ids) : undefined;
   if (subsidy?.ok === false) {
     return <FormUnavailable title={t('title')} back={back} failed={subsidy} />;
   }
@@ -45,13 +45,13 @@ export default async function AnswerPage({ params, searchParams }: Props) {
   const docs = await getTranslations('documents.requirement');
   return (
     <AnswerForm
-      project={{ entityId: ref.entityId, id: ref.projectId }}
+      project={{ entityId: ids.entityId, id: ids.projectId }}
       gate={{ id: gate.id, gate: gate.gate }}
       own={gate.submittedBy === principal.id}
       load={subsidy.data.flow?.sanctionedLoadKw ?? null}
       papers={{
         missing: gate.missingDocuments.map((key) => docs(key)).join(', '),
-        href: projectHref(ref.entityId, ref.projectId, { tab: 'papers', from }),
+        href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
       }}
       sent={await gateSent(gate, subsidy.data.people)}
       today={istToday(new Date())}

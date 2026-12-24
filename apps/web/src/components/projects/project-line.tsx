@@ -27,7 +27,7 @@ export function ProjectLine({
   const day = (at: string | null) =>
     at === null ? {} : { detail: <span data-dynamic>{formatDate(at)}</span> };
 
-  let steps: Step[];
+  let steps: (Step & { name: string })[];
   if (project.flow === 'standard') {
     const now = project.milestones.find((m) => m.state === 'open')?.id;
     steps = project.milestones.map((m) => {
@@ -66,11 +66,9 @@ export function ProjectLine({
       progressText={
         at < 0
           ? t(steps[0]?.state === 'done' ? 'allDone' : 'notStarted', { total: steps.length })
-          : t('progress', { number: at + 1, total: steps.length, step: String(steps[at]?.name) })
+          : t('progress', { number: at + 1, total: steps.length, step: steps[at]?.name ?? '' })
       }
-      nextText={
-        at >= 0 && next !== undefined ? t('following', { step: String(next.name) }) : undefined
-      }
+      nextText={at >= 0 && next !== undefined ? t('following', { step: next.name }) : undefined}
       allLabel={t('all')}
     />
   );

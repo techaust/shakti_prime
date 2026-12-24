@@ -388,7 +388,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: PapersIcon,
+    icon: ProjectsIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {

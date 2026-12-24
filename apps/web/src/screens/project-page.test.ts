@@ -1,4 +1,4 @@
-import type { PermissionKey, Scope } from '@shakti/contracts';
+import { hasGrant, type PermissionKey, type Scope } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { projectMove, projectRights, stageDay, stageState } from './project-page';
 
@@ -14,7 +14,7 @@ function rights(
     key: key as PermissionKey,
     scope,
   }));
-  return projectRights({ id: ME, permissions }, project);
+  return projectRights(ME, (key, scope) => hasGrant(permissions, key, scope), project);
 }
 
 describe('what a person may do on a project', () => {

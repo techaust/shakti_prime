@@ -1,5 +1,6 @@
+import { STAFF_ROLE_KEYS } from '@shakti/contracts';
 import type { Metadata } from 'next';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { loadProjectStaff } from '../../../../../../actions/project-board';
 import { FormUnavailable } from '../../../../../../components/projects/form-unavailable';
 import { PeopleForm } from '../../../../../../components/projects/people-form';
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PeoplePage({ params, searchParams }: Props) {
   const opened = await openProject(params, searchParams);
   const t = await getTranslations('projects.people');
-  const { ref } = opened;
+  const { ids } = opened;
   if (!opened.project.ok) return <FormUnavailable title={t('title')} failed={opened.project} />;
   const { view, name, rights } = opened.project.data;
   const back = projectBack(opened, name);
@@ -35,20 +36,21 @@ export default async function PeoplePage({ params, searchParams }: Props) {
   if (project.state !== 'active' && project.state !== 'on_hold') {
     return <FormUnavailable title={t('title')} back={back} why="ended" />;
   }
-  const staff = await loadProjectStaff(ref);
+  const staff = await loadProjectStaff(ids);
   if (!staff.ok) return <FormUnavailable title={t('title')} back={back} failed={staff} />;
+  const roles = await getTranslations('roles');
   const onIt = new Set([project.ownerId, ...project.assigneeIds]);
   return (
     <PeopleForm
       project={{
-        entityId: ref.entityId,
-        id: ref.projectId,
+        entityId: ids.entityId,
+        id: ids.projectId,
         ownerId: project.ownerId,
         assigneeIds: project.assigneeIds,
       }}
       staff={staff.data}
       chosen={view.people.filter((person) => onIt.has(person.id))}
-      roles={(await getMessages()).roles}
+      roles={Object.fromEntries(STAFF_ROLE_KEYS.map((key) => [key, roles(key)]))}
       name={name}
       back={back}
     />
