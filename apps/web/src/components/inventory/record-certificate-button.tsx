@@ -52,9 +52,9 @@ export function RecordCertificateButton({
           entityId={entityId}
           serials={serials}
           current={current}
+          returnFocusTo={() => [button.current]}
           onClose={() => {
             setOpen(false);
-            button.current?.focus();
           }}
         />
       ) : null}

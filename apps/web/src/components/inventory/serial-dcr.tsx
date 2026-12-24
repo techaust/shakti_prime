@@ -12,6 +12,7 @@ import {
   Input,
   Textarea,
   toast,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -37,11 +38,13 @@ export function CertificateDialog({
   entityId,
   serials,
   current,
+  returnFocusTo,
   onClose,
 }: {
   entityId: number;
   serials: readonly CertificateSerial[];
   current: string | null;
+  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('dispatch.gates.certificate');
@@ -76,7 +79,7 @@ export function CertificateDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
         <form id="dcr-certificate" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>

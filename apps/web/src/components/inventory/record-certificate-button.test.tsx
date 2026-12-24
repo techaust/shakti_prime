@@ -3,7 +3,7 @@ import { toast } from '@shakti/ui';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { button, click, mount, press, settled, unmount } from '../../testing/mount';
+import { acted, button, click, mount, press, settled, unmount } from '../../testing/mount';
 import { RecordCertificateButton } from './record-certificate-button';
 
 vi.mock('../../actions/dispatch-gates', () => ({ setSerialDcrCertificate: vi.fn() }));
@@ -26,7 +26,8 @@ vi.mock('./serial-dcr', async (original) => {
 const LABEL = 'Add certificate number';
 const dialog = () => document.querySelector<HTMLElement>('[role=dialog]');
 const opened = () =>
-  vi.waitFor(() => {
+  vi.waitFor(async () => {
+    await settled();
     expect(dialog()).not.toBeNull();
   });
 
@@ -83,7 +84,7 @@ describe('the form that records a certificate number', () => {
     const waiting = document.querySelector<HTMLButtonElement>('button');
     expect(waiting?.getAttribute('aria-busy')).toBe('true');
     await click(button('Another'));
-    arrive();
+    await acted(arrive);
     await settled();
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(button('Another'));
