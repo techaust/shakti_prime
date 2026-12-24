@@ -266,4 +266,11 @@ Executive and a Lead Converter differ by under 2 ms on the price reads. Kept in 
 
 **Not done:** every screen, journey and picture, which wait for `vs-shell` and `vs-sales`; the definer of point 1.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, and well stopped at R14.
+1. **Yes: one definer that answers for many dealers at once,** built here, held by a test to `app.dealer_credit_position()` dealer by dealer, over every case that function knows (sales matched by GSTIN, invoices linked to unpaid orders, never synced, synced, on account, over the limit, no terms). `app.dealer_credit_position()` itself stays as it is. `homeCredit()` moves to it too. With it the two indexes only if a plan still asks for them. The line stays: 500 ms at 2,000 dealers in Tally.
+2. **They get the items and kits without prices:** `/catalogue` stays the one page for whoever keeps the catalogue and reads no price, in the new form; whoever reads prices is led to Prices and items, where keeping the catalogue has its place too. No price, and no word that one is hidden.
+3. The later of the two moves its number.
+
 ## Review
