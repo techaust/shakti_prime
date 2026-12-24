@@ -368,6 +368,8 @@ describe('attendancePresence', () => {
   it('misses nobody before their shift begins, nor anybody whose hours are not known', () => {
     expect(at11({}, '09:29')).toBe('later');
     expect(at11({}, '09:30')).toBe('not_in');
+    // The morning after a night nobody came is before today's shift, whatever was missed.
+    expect(at11({ shift: NIGHT_SHIFT })).toBe('later');
     expect(at11({ shift: NIGHT_SHIFT }, '21:59')).toBe('later');
     expect(at11({ shift: NIGHT_SHIFT }, '22:00')).toBe('not_in');
     expect(at11({ shift: null })).toBe('no_shift');
