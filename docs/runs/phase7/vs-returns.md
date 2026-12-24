@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high |
-| State | built on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the last journeys run waits for a fresh database |
-| Next step | the lead makes a fresh database on 54331, the builder runs the journeys on it; then a review by another seat, and the pictures in the Linux image |
+| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys |
+| Next step | a review by another seat, then the pictures in the Linux image |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -238,7 +238,7 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 |---|---|
 | `pnpm typecheck`; lint of contracts, db, domain and web, one at a time | passed |
 | `pnpm format:check`, `pnpm copy-lint` | passed |
-| Unit tests | contracts 382, db 240, domain 4,423 passed; web 2,953 passed, 1 skipped, **1 failed, not mine**: `page-actions.test.ts` names `orders/order-without-prices-screen.tsx`, which came with `main`; vs-stock's report has it as its point 2 |
+| Unit tests | contracts 382, db 240, domain 4,423 passed; web 2,953 passed, 1 skipped, **1 failed, not mine**: `page-actions.test.ts` names `orders/order-without-prices-screen.tsx`, which came with `main`; vs-stock's report has it as its point 2. The web suite ran again on 03cd1b124 with the same result |
 | `pnpm db:docs`, `machines:docs` | nothing left to commit |
 | Security suite and dbverify by `integrate.sh`, on its own database | INTEGRATION PARTIAL, both rc=0: db 3,904 in 120 files, domain 3,426 in 209, web 878 passed, 3 skipped in 81 |
 | `pnpm --filter web build`, `js-budget` | passed; all 139 pages within their limits |
@@ -252,10 +252,11 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 | Specs | desktop-light | desktop-dark | phone |
 |---|---|---|---|
 | `returns` (8) and `warranty` (5), whole, in one run with the 19 sign-ins | 32 passed | 32 passed | 32 passed |
-| `inventory-home`, `inventory`, `dispatch`, `dispatch-gates`, `procurement`, `customers`, `orders`, `labels`, `job-costs` | passed | 84 passed, 2 skipped | passed |
+| `inventory-home`, `inventory`, `dispatch`, `dispatch-gates`, `procurement`, `customers`, `orders`, `labels`, `job-costs` | 86 passed | 84 passed, 2 skipped | 84 passed, 2 skipped |
+| CI's whole second half, `loans` to `whatsapp-quotes`, with both specs of this slice in it | 341 passed, 9 skipped | not run here | not run here |
 
-- **The older specs on desktop-light and phone** ran before that, without `inventory`, on this lane's used database: 135 passed, 2 skipped for the two together.
-- **How each run got its database:** one was migrated and seeded, then copied inside the same Postgres before each run. The copies cannot hold `pg_cron`, which lives in the database `postgres` alone, so there a table and four functions stand in for it, as in the plans' measurements.
+- **Skipped:** by the specs' own rules, as the two printing tests of `labels`, which run in one project alone.
+- **How each run got its database:** one was migrated and seeded, then copied inside the same Postgres before each run. The copies cannot hold `pg_cron`, which lives in the database `postgres` alone, so there two tables and three functions stand in for it, as in the plans' measurements. The run of the second half used the database `postgres` itself, newly seeded, with nothing stood in.
 - **No journey needed a second try.** The failures of the runs before were used-up goods: on a new database the same specs passed at the first.
 
 #### Pictures for the lead's prep
