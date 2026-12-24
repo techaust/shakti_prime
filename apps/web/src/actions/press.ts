@@ -14,11 +14,11 @@ export async function pressOutcome(rawInput: unknown): Promise<ActionResult<Pres
     const principal = await signedInQuietly();
     const input = parseInput(PressOutcomeInput, rawInput);
     const { requestId } = await requestMeta();
+    // Where the keys are written: a copy a moment behind would say that nothing was saved.
     return executeQuery(
       principal,
       { entityIds: principal.entityIds, requestId },
       (context) => readPressOutcome(context, input),
-      // Where the keys are written: a copy a moment behind would say that nothing was saved.
       { name: 'pressOutcome', pool: 'app_user' },
     );
   });

@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
-import { ShortTotal, SpokenTotal } from './totals';
+import { ShortTotal, SpokenTotal } from './short-total';
 
 const drawn = (total: Parameters<typeof ShortTotal>[0]) => {
   const html = renderToStaticMarkup(

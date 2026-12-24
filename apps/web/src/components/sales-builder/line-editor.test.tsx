@@ -67,7 +67,9 @@ describe('the quantity of a line', () => {
     expect(drawn(half, { checked: true }).text).toContain(words.wholeOnly);
     const commas = { ...lineOf(1, choice(), '1'), qty: '1,000' };
     expect(drawn(commas, { checked: true }).html).not.toContain('aria-invalid="true"');
-    expect(drawn({ ...commas, qty: '10,00' }, { checked: true }).text).toContain(words.numberWhole);
+    const odd = drawn({ ...commas, qty: '10,00' }, { checked: true });
+    expect(odd.html).toMatch(/<input[^>]*value="10,00"/);
+    expect(odd.text).toContain(words.numberWhole);
     const cable = lineOf(1, choice({ unit: 'metre' }), '1');
     expect(drawn({ ...cable, qty: '1.2345' }, { checked: true }).text).toContain(words.numberParts);
   });
@@ -76,8 +78,8 @@ describe('the quantity of a line', () => {
 describe('the switch for supply and installation as one job', () => {
   it('is on for a kit and off for an item', () => {
     expect(drawn(lineOf(1, choice({ kind: 'kit' }), '1')).html).toMatch(
-      /role="switch"[^>]*aria-checked="true"/,
+      /role="switch"[^>]*checked=""/,
     );
-    expect(drawn(lineOf(1, choice(), '1')).html).toMatch(/role="switch"[^>]*aria-checked="false"/);
+    expect(drawn(lineOf(1, choice(), '1')).html).not.toMatch(/role="switch"[^>]*checked=""/);
   });
 });

@@ -396,14 +396,19 @@ describe('the counts beside an order’s views', () => {
     expect(await ask(without, readOrderViewSizes)).toEqual({
       dispatch: null,
       payments: null,
-      papers: 5,
+      // The quote and its signed copy: the bills and the challan are not theirs to open.
+      papers: 2,
     });
+    for (const who of [without, lc, accounts]) {
+      const { papers } = await ask(who, readOrderPapers);
+      expect((await ask(who, readOrderViewSizes)).papers).toBe(papers.length);
+    }
     await expect(ask(otherLc, readOrderViewSizes)).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 
 describe('whom to call about an order', () => {
-  const phone = testPhone();
+  const phone = `+91${testPhone()}`;
   const people = [newId(), newId()];
   const contact = (change: { dnd: boolean }) =>
     asMigrator(

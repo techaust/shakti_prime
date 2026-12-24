@@ -82,7 +82,7 @@ const credit: DealerOrderCreditDto = {
 /** The page's buttons by name, and which of them are the coloured main one. */
 function page(
   order: SalesOrderDto,
-  wait: OrderViewWait | null | undefined = null,
+  wait: OrderViewWait | 'notRead' | null = null,
   reach: {
     recordsPayments?: boolean;
     sendsGoods?: boolean;
@@ -91,7 +91,12 @@ function page(
 ) {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <OrderScreen initial={order} company="Shakti Supreme" wait={wait} {...reach} />
+      <OrderScreen
+        initial={order}
+        company="Shakti Supreme"
+        wait={wait === 'notRead' ? undefined : wait}
+        {...reach}
+      />
     </NextIntlClientProvider>,
   ).replaceAll('&#x27;', "'");
   const buttons = [
@@ -195,7 +200,7 @@ describe('the page of a confirmed order', () => {
   });
 
   it('says that what it waits for could not be read, and stands no main button on it', () => {
-    const unread = page(confirmed, undefined, { sendsGoods: true });
+    const unread = page(confirmed, 'notRead', { sendsGoods: true });
     expect(unread.html).toContain(band.notRead.title);
     expect(unread.html).not.toContain(band.clear.title);
     expect(unread.names).toEqual([band.readAgain]);

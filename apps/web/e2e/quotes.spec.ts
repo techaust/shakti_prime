@@ -226,6 +226,13 @@ test.describe('as an Executive, the form of a new quote', () => {
     await expect(page.getByText('Choose how many.')).toBeVisible();
     await expect(quantityOf(page, 'Solar module 540 Wp')).toBeFocused();
     await expectNoAxeViolations(page);
+
+    // Half a module stays as it was typed: nothing is rounded at the press, and nothing is made.
+    await quantityOf(page, 'Solar module 540 Wp').fill('2.5');
+    await page.getByRole('button', { name: 'Make the quote' }).click();
+    await expect(page.getByText('Whole pieces only. Write a number such as 2 or 3.')).toBeVisible();
+    await expect(quantityOf(page, 'Solar module 540 Wp')).toHaveValue('2.5');
+    await expect(page).toHaveURL(address);
     await page.getByRole('button', { name: 'Remove Solar module 540 Wp' }).click();
     await expect(quantityOf(page, 'Solar cable 4 sq mm')).toBeFocused();
     await expect(page.getByText('Choose how many.')).toHaveCount(0);
