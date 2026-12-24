@@ -351,12 +351,13 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     codes: ['payload_json', 'dedupe_key', 'channel_sent_json'],
   },
   {
-    // Which of the customer's people asked is not saved with an enquiry: only the join or the step
-    // that brought it can show it.
+    // By the person it names. One that names nobody goes by the join or the step that brought it,
+    // unless a chat or a call of someone else is on it; and either is asked about when somebody
+    // else asked again on it.
     table: 'opportunities',
-    shownBy: ['join', 'step'],
+    shownBy: ['person', 'join', 'step'],
     unclear: { asked: 'lead' },
-    links: ['account_id', 'site_id', 'referral_partner_id'],
+    links: ['account_id', 'site_id', 'contact_id', 'referral_partner_id'],
     holds: ['campaign_json'],
     codes: ['score_reasons_json'],
   },

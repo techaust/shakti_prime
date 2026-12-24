@@ -1076,7 +1076,8 @@ begin
     perform 1 from public.accounts a where a.id = any (v_held) order by a.id for update;
   end loop;
 
-  -- A lead names no one: on a customer with several people it would take them all.
+  -- A request by lead is about its customer: with several people on it, it would take them all,
+  -- whoever the lead names.
   if r.subject_kind = 'lead' and app.privacy_several_people(v_full) then
     raise exception 'privacy request % is about a lead whose customer has several people', p_request
       using errcode = 'check_violation', constraint = 'privacy_lead_several_people';
