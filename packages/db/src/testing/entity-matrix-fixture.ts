@@ -1954,10 +1954,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${holidayE}, ${e}, '2098-08-15', 'matrix holiday', ${ownerId})`;
         await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
           values (${typeE}, ${e}, 'matrix leave', 6, true, false, ${ownerId})`;
-        await tx`insert into employees (id, entity_id, user_id, name, manager_id, shift_id, joined_on, created_by) values
-          (${own}, ${e}, ${ownerId}, 'matrix own employee', null, ${shiftE}, '2090-01-01', ${ownerId}),
-          (${managed}, ${e}, ${otherUserId}, 'matrix managed employee', ${own}, ${groupShift}, '2090-01-01', ${ownerId}),
-          (${unmanaged}, ${e}, null, 'matrix unmanaged employee', null, null, '2090-01-01', ${ownerId})`;
+        await tx`insert into employees (id, entity_id, user_id, name, manager_id, shift_id, joined_on, away_days, created_by) values
+          (${own}, ${e}, ${ownerId}, 'matrix own employee', null, ${shiftE}, '2090-01-01', '{}', ${ownerId}),
+          (${managed}, ${e}, ${otherUserId}, 'matrix managed employee', ${own}, ${groupShift}, '2090-01-01', '{}', ${ownerId}),
+          (${unmanaged}, ${e}, null, 'matrix unmanaged employee', null, null, '2090-01-01', '{[2091-02-01,2091-02-10)}', ${ownerId})`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state, requested_by, decided_by, decided_at) values
           (${ownAsk}, ${e}, ${own}, ${typeE}, '2098-02-02', '2098-02-02', 1, 'requested', ${ownerId}, null, null),
           (${managedAsk}, ${e}, ${managed}, ${groupLeaveType}, '2098-02-02', '2098-02-02', 1, 'approved', ${otherUserId}, ${ownerId}, now()),

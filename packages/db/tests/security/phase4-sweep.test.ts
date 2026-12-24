@@ -738,7 +738,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.close_left_sign_ins(smallint,integer,boolean)': {
     of: 'the closing of the sign-ins of people who left, their phones included',
     control: { by: 'system:workers' },
-    args: () => ({ 1: sql`1` }),
+    args: () => ({ 1: sql`1`, 2: sql`true` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',

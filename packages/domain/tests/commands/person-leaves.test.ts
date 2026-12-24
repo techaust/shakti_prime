@@ -325,7 +325,8 @@ describe('what waits: who left and can still sign in', () => {
       ]);
       await as(workers());
       const closed = await tx<{ user_id: string }[]>`
-        select user_id from app.close_left_sign_ins(${E}::smallint, 1000) where closed`;
+        select user_id from app.close_left_sign_ins(${E}::smallint, 1000, true)
+         where status_after <> status_before`;
       const ids = closed.map((c) => c.user_id);
       expect(people.map((id) => ids.includes(id))).toEqual([true, true, false]);
     });
@@ -1129,7 +1130,8 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
       }
       await as(workers());
       const rows = await tx<{ user_id: string; closed: boolean }[]>`
-        select user_id, closed from app.close_left_sign_ins(${E}::smallint, 1000)`;
+        select user_id, status_after <> status_before as closed
+          from app.close_left_sign_ins(${E}::smallint, 1000, true)`;
       answer = {
         closedUserIds: rows.filter((r) => r.closed).map((r) => r.user_id),
         keptUserIds: rows.filter((r) => !r.closed).map((r) => r.user_id),

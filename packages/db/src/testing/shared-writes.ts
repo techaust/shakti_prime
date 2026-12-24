@@ -184,7 +184,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   close_left_sign_ins: {
     rule: 'platform',
     reason:
-      'One sign-in serves every company, so it is closed only where each company of the person says they left.',
+      'One sign-in serves every company, so it is closed only for a person no company has on its staff list any more, and never an Executive’s.',
   },
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },

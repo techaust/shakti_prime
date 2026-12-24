@@ -1025,6 +1025,10 @@ const RECORD_LISTS: Record<string, () => string[]> = {
  */
 const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> = {
   'app.attach_proforma_pdf(smallint,uuid,uuid)': { p_file: () => uuid(matrixId(1, 0xa4)) },
+  'app.attendance_away_days(uuid[],date,date)': {
+    p_from: () => sql`'2091-02-01'::date`,
+    p_to: () => sql`'2091-02-28'::date`,
+  },
   'app.attendance_leave_days(uuid[],date,date)': {
     p_from: () => sql`'2098-02-01'::date`,
     p_to: () => sql`'2098-02-28'::date`,
