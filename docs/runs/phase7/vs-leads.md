@@ -277,4 +277,8 @@ From `origin/review/vs-shell-1`: **M7**, New lead, Walk-in customer and every ot
 
 From `fix/fu-customers-across` (seat 16, its points 1 to 3), which comes to `main` after the teams: for a lead of several companies each row of the calling queue and each card of Converting names its company; on My team, "Open queue of {name}" names the company too where a caller works in two; and a button with a long name grows with it on a phone (`converting/lead-board.tsx`). Do them when you draw these screens.
 
+### 24-12-2026, the lead: a choice made before the page is ready
+
+GitHub's run showed it in a journey (`uat.spec.ts:232`): the company chosen on New lead before the page's scripts have arrived stays chosen on the screen, while the lines of business stay those of the first company. On a slow phone a person meets the same. When you draw New lead and Walk-in customer, the form reads what the boxes hold once it is ready, or the boxes cannot be used before.
+
 ## Review
