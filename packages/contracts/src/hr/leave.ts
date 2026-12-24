@@ -96,6 +96,13 @@ export const LeaveRequestDto = z
 export type LeaveRequestDto = z.infer<typeof LeaveRequestDto>;
 
 /**
+ * The answer of `hr.leave.approve` and `hr.leave.reject`: the leave as decided, without the note its
+ * approver wrote, since the answer is kept for a repeated press: the words stand on the leave alone.
+ */
+export const LeaveDecidedDto = LeaveRequestDto.omit({ decisionNote: true }).strict();
+export type LeaveDecidedDto = z.infer<typeof LeaveDecidedDto>;
+
+/**
  * The cancelled working days that are gone or today, by India's calendar: without a check-in, each
  * then counts as Absent.
  */
@@ -130,10 +137,11 @@ export type LeaveWithdrawalDto = z.infer<typeof LeaveWithdrawalDto>;
 
 /**
  * `hr.leave.withdraw`'s answer: the leave as it now stands, and what the cancellation did. It leaves
- * the reason out, since the answer is kept for a repeated press: the words stand on the leave alone.
+ * the reason and the approver's note out, since the answer is kept for a repeated press: the words
+ * stand on the leave alone.
  */
 export const LeaveWithdrawnDto = LeaveWithdrawalDto.extend({
-  request: LeaveRequestDto.omit({ withdrawReason: true }),
+  request: LeaveDecidedDto.omit({ withdrawReason: true }),
 }).strict();
 export type LeaveWithdrawnDto = z.infer<typeof LeaveWithdrawnDto>;
 
