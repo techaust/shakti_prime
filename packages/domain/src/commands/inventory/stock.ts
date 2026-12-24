@@ -1,6 +1,8 @@
 import {
   AdjustStockInput,
+  BinStockAsRead,
   DomainError,
+  hasGrant,
   REVERSIBLE_STOCK_REASONS,
   ReverseStockInput,
   StockMovedDto,
@@ -8,7 +10,9 @@ import {
   type StockReason,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertEntityInScope } from '../imports/shared';
@@ -21,6 +25,7 @@ import {
 import { REVERSAL, TRANSFER, type StockMoveLine } from '../../stock/move';
 import { postStockMoves } from '../../stock/post';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { fromMilli, toMilli } from './counts-plan';
 
 /**
  * Moving stock by hand (H1, docs/03-roadmap-appendix/phase3.md §6.2): a move between two bins of
@@ -198,9 +203,58 @@ const ADJUSTMENT_REASON = {
 } as const satisfies Record<string, StockReason>;
 
 /**
+ * Posts an adjustment, held to what its form showed the bin to hold. Only `app.stock_move()` may
+ * lock a balance, so what the bin held is worked back from its balance after the movement, while no
+ * other movement of it can be written; a refusal takes the adjustment back. Who may not read stock
+ * had no such form and is told nothing of it.
+ */
+async function postAdjustment(
+  ctx: CommandContext,
+  input: z.output<typeof AdjustStockInput>,
+  lines: readonly StockMoveLine[],
+  audited: Parameters<typeof postStockMoves>[3],
+): ReturnType<typeof postStockMoves> {
+  const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
+  const reads = hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity');
+  if (input.seen === undefined || !reads) return moved;
+  const b = schema.stockBalances;
+  const [balance] = await ctx.tx
+    .select({ onHand: b.qtyOnHand })
+    .from(b)
+    .where(
+      and(eq(b.entityId, input.entityId), eq(b.binId, input.binId), eq(b.itemId, input.itemId)),
+    )
+    .limit(1);
+  const sum = audited.reduce((milli, move) => milli + toMilli(move.quantity), 0);
+  const onHand = toMilli(balance?.onHand ?? '0') - (input.adjustment === 'gain' ? sum : -sum);
+  const m = schema.stockMovements;
+  const [last] = await ctx.tx
+    .select({ id: m.movedBy, at: m.movedAt })
+    .from(m)
+    .where(
+      and(
+        eq(m.entityId, input.entityId),
+        eq(m.itemId, input.itemId),
+        or(eq(m.fromBinId, input.binId), eq(m.toBinId, input.binId)),
+        notInArray(m.id, moved.movementIds),
+      ),
+    )
+    .orderBy(desc(m.movedAt), desc(m.id))
+    .limit(1);
+  await assertAsRead(ctx, {
+    seen: input.seen,
+    now: { onHand: fromMilli(onHand) },
+    dto: BinStockAsRead,
+    by: last ?? {},
+  });
+  return moved;
+}
+
+/**
  * `inventory.stock.adjust`: a gain, loss or damage in one bin with why, at most 300 characters; a
  * gain enters at the moving average, a loss or damage leaves at it. A tracked item names its
- * serials: a gain makes a new serial, or brings back one written off.
+ * serials: a gain makes a new serial, or brings back one written off. The form sends what it showed
+ * the bin to hold (`seen`), so two people who saw the same broken pieces do not both write them off.
  */
 export const adjustStock = defineCommand({
   name: 'inventory.stock.adjust',
@@ -226,12 +280,11 @@ export const adjustStock = defineCommand({
     };
     if (input.serialNos === undefined) {
       const qty = input.qty ?? '0';
-      return postStockMoves(
+      return postAdjustment(
         ctx,
-        input.entityId,
+        input,
         [{ ...base, qty }],
         [{ stockReason: reason, quantity: qty, serialNo: null }],
-        input.note,
       );
     }
     const known = await serialsByNumber(ctx, input.entityId, item.id, input.serialNos);
@@ -258,12 +311,11 @@ export const adjustStock = defineCommand({
       fire(ctx, serial, 'scrap', input.binId);
       lines.push({ ...base, qty: '1', serialId: serial.id });
     }
-    return postStockMoves(
+    return postAdjustment(
       ctx,
-      input.entityId,
+      input,
       lines,
       input.serialNos.map((serialNo) => ({ stockReason: reason, quantity: '1', serialNo })),
-      input.note,
     );
   },
 });

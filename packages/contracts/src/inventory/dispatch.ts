@@ -166,6 +166,12 @@ export const DispatchPackageInput = z
   .strict();
 export type DispatchPackageInput = z.input<typeof DispatchPackageInput>;
 
+/** What a dispatch's page showed whoever makes it ready: how much of each line is picked. */
+export const DispatchAsRead = z.object({
+  lines: z.array(z.object({ lineId: IdSchema, qtyPicked: StockQtySchema })),
+});
+export type DispatchAsRead = z.infer<typeof DispatchAsRead>;
+
 /** Picked and packed: the challan is numbered and the packages recorded. */
 export const ReadyDispatchInput = z
   .object({
@@ -173,6 +179,7 @@ export const ReadyDispatchInput = z
     dispatchId: IdSchema,
     packages: z.array(DispatchPackageInput).max(999).default([]),
     ...vehicleFields,
+    seen: DispatchAsRead.strict().optional(),
   })
   .strict();
 export type ReadyDispatchInput = z.input<typeof ReadyDispatchInput>;

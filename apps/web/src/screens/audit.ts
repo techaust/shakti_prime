@@ -1517,6 +1517,8 @@ const FIELD_KINDS = [
   ['poNo', 'text'],
   ['expectedAt', 'date'],
   ['poNotes', 'text'],
+  ['poQuantities', 'itemQuantities'],
+  ['poRatesChanged', 'itemQuantities'],
   ['sentVia', 'poSentVia'],
   ['closeReason', 'text'],
   ['grnNo', 'text'],
@@ -1836,6 +1838,17 @@ function specsOf(value: Record<string, unknown>): ChangeValue {
   return entries.length === 0 ? EMPTY : { kind: 'specs', entries };
 }
 
+/** Items by their stock code, each with its quantity where one is recorded: `CB-4: 60, PM-5`. */
+function itemQuantitiesOf(value: unknown): ChangeValue {
+  if (!Array.isArray(value)) return EMPTY;
+  const items = value.flatMap((v: unknown) =>
+    isRecord(v) && typeof v.sku === 'string'
+      ? [typeof v.qty === 'number' ? `${v.sku}: ${String(v.qty)}` : v.sku]
+      : [],
+  );
+  return items.length === 0 ? EMPTY : { kind: 'text', text: items.join(', ') };
+}
+
 function known(field: FieldKey, value: unknown, aggregateType: string | null): ChangeValue {
   const named = KIND_OF.get(field);
   const kind =
@@ -1891,6 +1904,7 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;
   }
+  if (kind === 'itemQuantities') return itemQuantitiesOf(value);
   if (kind === 'specs') return isRecord(value) ? specsOf(value) : EMPTY;
   if (kind === 'viewSettings') return isRecord(value) ? viewSettingsOf(value) : EMPTY;
   if (kind === 'grants' && Array.isArray(value)) {

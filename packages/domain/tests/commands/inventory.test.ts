@@ -11,6 +11,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   archiveBin,
@@ -22,6 +23,8 @@ import {
 } from '../../src/commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../../src/commands/inventory/stock';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
+import { listStockBalances } from '../../src/queries/inventory/stock';
+import { readBefore, toldOf } from '../as-read-press';
 import {
   onHand,
   removeHubAtEnd,
@@ -442,6 +445,72 @@ describe('inventory.stock.adjust', () => {
     );
     expect(again).toEqual(first);
     expect(Number(await onHand(1, f.binB, f.cable))).toBe(Number(before) + 1);
+  });
+});
+
+describe('what the form of an adjustment showed (AGENTS.md §5)', () => {
+  /** What the item's bin holds, as the form says it. */
+  const held = (itemId: string) => async (ctx: Parameters<typeof listStockBalances>[0]) => {
+    const { items } = await listStockBalances(ctx, { entityId: 1, binId: f.binA, itemId });
+    return { onHand: items[0]?.onHand ?? '0.000' };
+  };
+
+  it('the same broken pieces, seen by two people, are written off once', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const start = Number(await onHand(1, f.binA, f.cable));
+    const loss = {
+      entityId: 1,
+      itemId: f.cable,
+      binId: f.binA,
+      adjustment: 'loss' as const,
+      qty: '5',
+      note: 'Five broken in unloading',
+    };
+    await run(manager, adjustStock, {
+      ...loss,
+      adjustment: 'gain',
+      qty: '20',
+      note: 'Stock for the test',
+    });
+    const seen = await readBefore(manager, held(f.cable), {
+      by: other,
+      command: adjustStock,
+      input: loss,
+    });
+    expect(Number(seen.onHand)).toBe(start + 20);
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, adjustStock, { ...loss, seen: shown as typeof seen });
+
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['onHand'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { onHand: (start + 15).toFixed(3) },
+    });
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(start + 15);
+    // Five more, said on purpose of what the bin holds now, are taken off.
+    expect((await press(told.now)).movementIds).toHaveLength(1);
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(start + 10);
+  });
+
+  it('serials count one each, in a gain as in a loss', async () => {
+    const serialNos = [code('AS-'), code('AS-')];
+    const input = (adjustment: 'gain' | 'loss', numbers: string[], holds: number) => ({
+      entityId: 1,
+      itemId: f.pump,
+      binId: f.binA,
+      adjustment,
+      serialNos: numbers,
+      note: 'Counted by the serial',
+      seen: { onHand: holds.toFixed(3) },
+    });
+    const start = Number(await onHand(1, f.binA, f.pump));
+    await executeCommand(manager, {}, adjustStock, input('gain', serialNos, start));
+    await toldOf(
+      executeCommand(manager, {}, adjustStock, input('loss', serialNos.slice(0, 1), start)),
+    );
+    await executeCommand(manager, {}, adjustStock, input('loss', serialNos.slice(0, 1), start + 2));
+    expect(Number(await onHand(1, f.binA, f.pump))).toBe(start + 1);
   });
 });
 

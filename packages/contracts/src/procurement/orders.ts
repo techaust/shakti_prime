@@ -93,6 +93,24 @@ export const CreatePurchaseOrderInput = z
   .strict();
 export type CreatePurchaseOrderInput = z.input<typeof CreatePurchaseOrderInput>;
 
+const LineAsRead = z.object({ itemId: IdSchema, qty: StockQtySchema });
+const LineWithRateAsRead = LineAsRead.extend({ unitRate: RateSchema.nullable() });
+
+/** What a draft's form opened with, for whoever does not read rates: it says nothing of them. */
+export const PurchaseOrderAsRead = z.object({
+  deliverToWarehouseId: IdSchema,
+  expectedAt: CalendarDateSchema.nullable(),
+  notes: z.string().nullable(),
+  lines: z.array(LineAsRead),
+});
+export type PurchaseOrderAsRead = z.infer<typeof PurchaseOrderAsRead>;
+
+/** The same for a reader holding `procurement.rate.read`, each line with its rate. */
+export const PurchaseOrderWithRatesAsRead = PurchaseOrderAsRead.extend({
+  lines: z.array(LineWithRateAsRead),
+});
+export type PurchaseOrderWithRatesAsRead = z.infer<typeof PurchaseOrderWithRatesAsRead>;
+
 /**
  * `procurement.po.update`: a draft's hub, expected date, notes and, when given, its lines as a
  * set (a line's rate kept, typed or filled from the quote as `PurchaseOrderLineInput` says).
@@ -104,6 +122,14 @@ export const UpdatePurchaseOrderInput = z
     expectedAt: CalendarDateSchema.nullable().optional(),
     notes: Notes.nullable().optional(),
     lines: Lines.optional(),
+    seen: z
+      .union([
+        PurchaseOrderWithRatesAsRead.extend({
+          lines: z.array(LineWithRateAsRead.strict()),
+        }).strict(),
+        PurchaseOrderAsRead.extend({ lines: z.array(LineAsRead.strict()) }).strict(),
+      ])
+      .optional(),
   })
   .strict();
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
@@ -139,13 +165,21 @@ export const SendPurchaseOrderInput = z
   });
 export type SendPurchaseOrderInput = z.infer<typeof SendPurchaseOrderInput>;
 
-/** `procurement.po.cancel` (draft, approved or sent) and `.close` (short-closed), with a reason. */
-export const CancelPurchaseOrderInput = z
+/** What an order's page showed whoever cancels it: a draft, or an order the vendor may have. */
+export const PurchaseOrderStateAsRead = z.object({ state: PurchaseOrderStateSchema });
+export type PurchaseOrderStateAsRead = z.infer<typeof PurchaseOrderStateAsRead>;
+
+/** `procurement.po.close`: a partly or fully received order short-closed, with a reason. */
+export const ClosePurchaseOrderInput = z
   .object({ purchaseOrderId: IdSchema, reason: Reason })
   .strict();
+export type ClosePurchaseOrderInput = z.infer<typeof ClosePurchaseOrderInput>;
+
+/** `procurement.po.cancel`: a draft, approved or sent order called off, with a reason. */
+export const CancelPurchaseOrderInput = ClosePurchaseOrderInput.extend({
+  seen: PurchaseOrderStateAsRead.strict().optional(),
+}).strict();
 export type CancelPurchaseOrderInput = z.infer<typeof CancelPurchaseOrderInput>;
-export const ClosePurchaseOrderInput = CancelPurchaseOrderInput;
-export type ClosePurchaseOrderInput = CancelPurchaseOrderInput;
 
 /** What every purchase order command answers: no rate, no amount. */
 export const PurchaseOrderRefDto = z

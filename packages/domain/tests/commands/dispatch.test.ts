@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   cancelDispatch,
@@ -56,6 +57,8 @@ import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import {
@@ -644,6 +647,80 @@ describe('inventory.dispatch.pick', () => {
     expect(await balanceOf(E, s.binB, item)).toEqual({ onHand: '1.000', reserved: '0.000' });
     expect(await balanceOf(E, s.dispatch, item)).toEqual({ onHand: '1.000', reserved: '0.000' });
     expect(await ledgerMismatches(item)).toEqual([]);
+  });
+});
+
+describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
+  /** A dispatch of two lines, 10 of 10 picked of the first and none of the 4 of the second. */
+  async function halfPicked() {
+    const [first, second] = [await freshItem(), await freshItem()];
+    await gain(s.binA, first, '10');
+    await gain(s.binA, second, '4');
+    const { orderId } = await confirmedOrder([
+      { itemId: first, qty: '10', total: '40000.00' },
+      { itemId: second, qty: '4', total: '80000.00' },
+    ]);
+    const { dispatchId } = await create(manager, orderId);
+    const [one, two] = await linesOf(dispatchId);
+    if (!one || !two) throw new Error('two lines expected');
+    await pick(manager, dispatchId, one.id, { qty: '10.000' });
+    return { dispatchId, second: two.id };
+  }
+  const picked = (dispatchId: string) => async (ctx: Parameters<typeof readDispatchSheet>[0]) =>
+    (await readDispatchSheet(ctx, { entityId: E, dispatchId })).lines.map((l) => ({
+      lineId: l.id,
+      qtyPicked: l.qtyPicked,
+    }));
+  const challans = async () =>
+    asMigrator(async (m) => {
+      const [row] = await m<{ n: number }[]>`
+        select coalesce(sum(next_no), 0)::int as n from document_sequences
+         where entity_id = ${E} and doc_type = 'challan'`;
+      return row?.n;
+    });
+
+  it('a piece picked meanwhile is not sent to the challan unread, and no number is used', async () => {
+    const other = await createTestPrincipal('inventory_manager', [E]);
+    const { dispatchId, second } = await halfPicked();
+    const lines = await readBefore(manager, picked(dispatchId), {
+      by: other,
+      command: pickDispatch,
+      input: { entityId: E, dispatchId, lineId: second, qty: '1.000' },
+    });
+    expect(lines.map((l) => l.qtyPicked)).toEqual(['10.000', '0.000']);
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, readyDispatch, {
+        entityId: E,
+        dispatchId,
+        seen: shown as { lines: typeof lines },
+      });
+    const numbered = await challans();
+
+    const told = await toldOf(press({ lines }));
+    expect(told).toMatchObject({
+      changed: ['lines'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { lines: [lines[0], { lineId: second, qtyPicked: '1.000' }] },
+    });
+    expect(await dispatchRow(dispatchId)).toMatchObject({ state: 'draft', consignmentValue: null });
+    expect(await challans()).toBe(numbered);
+    expect(await press(told.now)).toMatchObject({ state: 'ready' });
+  });
+
+  it('a pick being saved is waited for, and then told', async () => {
+    const { dispatchId, second } = await halfPicked();
+    const lines = await executeQuery(manager, {}, picked(dispatchId));
+    const met = await meets(
+      await heldCommand(manager, pickDispatch, {
+        entityId: E,
+        dispatchId,
+        lineId: second,
+        qty: '4.000',
+      }),
+      () =>
+        executeCommand(manager, {}, readyDispatch, { entityId: E, dispatchId, seen: { lines } }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
   });
 });
 

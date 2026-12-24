@@ -3,6 +3,7 @@ import {
   CreateDispatchInput,
   DeliverDispatchInput,
   DepartDispatchInput,
+  DispatchAsRead,
   DispatchChangedDto,
   DispatchPickedDto,
   DomainError,
@@ -13,7 +14,9 @@ import {
   RecordEwayBillInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { nextDocumentNo } from '../../numbering/next-document-no';
@@ -201,10 +204,37 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
 }
 
 /**
+ * Holds the readied dispatch to the picks its page showed. Only `app.dispatch_ready()` may lock a
+ * dispatch, so they are read after it, while it keeps every other pick waiting; a refusal takes back
+ * the number and all it wrote.
+ */
+async function assertPicksAsRead(
+  ctx: CommandContext,
+  dispatchId: string,
+  seen: z.input<typeof DispatchAsRead>,
+): Promise<void> {
+  const l = schema.dispatchLines;
+  const lines = await ctx.tx
+    .select({ lineId: l.id, qtyPicked: l.qtyPicked })
+    .from(l)
+    .where(eq(l.dispatchId, dispatchId))
+    .orderBy(l.position);
+  const p = schema.dispatchPicks;
+  const [last] = await ctx.tx
+    .select({ id: p.createdBy, at: p.createdAt })
+    .from(p)
+    .where(eq(p.dispatchId, dispatchId))
+    .orderBy(desc(p.createdAt), desc(p.id))
+    .limit(1);
+  await assertAsRead(ctx, { seen, now: { lines }, dto: DispatchAsRead, by: last ?? {} });
+}
+
+/**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
  * `challan` series in this transaction (no gaps), the packages recorded, the value set; the
  * challan's PDF prints from `print.document.requested`. The packages' labels are
- * printed on their own, with `inventory.label.print`.
+ * printed on their own, with `inventory.label.print`. The page sends what it showed picked
+ * (`seen`), since the challan names what is picked by then.
  * `inventory.dispatch.write`.
  */
 export const readyDispatch = defineCommand({
@@ -241,6 +271,7 @@ export const readyDispatch = defineCommand({
                  ${input.driverName ?? null}, ${input.driverPhone ?? null}) as "challanId"`,
     );
     if (!row) throw new DomainError('internal', 'the dispatch answered no challan');
+    if (input.seen !== undefined) await assertPicksAsRead(ctx, d.id, input.seen);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,

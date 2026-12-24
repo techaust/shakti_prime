@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   approvePurchaseOrder,
@@ -44,6 +45,7 @@ import {
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { purchaseOrderPdfFileId } from '../../src/procurement/po-pdf';
 import { stockMove } from '../../src/stock/move';
+import { readBefore, toldOf } from '../as-read-press';
 import { orderSeen } from '../fixtures/seen';
 import {
   averageOf,
@@ -302,6 +304,179 @@ describe('procurement.po.create / update', () => {
         notes: 'x',
       }),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('what the page of a purchase order showed (AGENTS.md §5)', () => {
+  /** The facts the form opened with, as the caller's own page has them. */
+  const formOf =
+    (purchaseOrderId: string) => async (ctx: Parameters<typeof getPurchaseOrder>[0]) => {
+      const order = await getPurchaseOrder(ctx, { purchaseOrderId });
+      return {
+        deliverToWarehouseId: order.deliverToWarehouseId,
+        expectedAt: order.expectedAt,
+        notes: order.notes,
+        lines: order.lines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.qty,
+          ...('unitRate' in l ? { unitRate: l.unitRate } : {}),
+        })),
+      };
+    };
+  const twoLines = () =>
+    draft({
+      lines: [
+        { itemId: f.cable, qty: '10', rate: '100' },
+        { itemId: meter, qty: '2', rate: '900' },
+      ],
+    });
+  const trailOf = (who: Principal, command: string, purchaseOrderId: string) =>
+    asMigrator(
+      (m) => m<Record<'outcome' | 'input_json' | 'before_json' | 'after_json', unknown>[]>`
+        select outcome, input_json, before_json, after_json from audit_logs
+         where command = ${command} and actor_principal_id = ${who.id}
+           and input_json ->> 'purchaseOrderId' = ${purchaseOrderId} order by id`,
+    );
+
+  it('a form is not saved over a colleague’s quantity and rate, and the trail says what changed', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, twoLines());
+    const seen = await readBefore(manager, formOf(po.id), {
+      by: checker,
+      command: updatePurchaseOrder,
+      input: {
+        purchaseOrderId: po.id,
+        lines: [
+          { itemId: f.cable, qty: '60', rate: '88' },
+          { itemId: meter, qty: '2', rate: '900' },
+        ],
+      },
+    });
+    expect(seen.lines[0]).toEqual({ itemId: f.cable, qty: '10.000', unitRate: '100.0000' });
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, updatePurchaseOrder, {
+        purchaseOrderId: po.id,
+        notes: 'Deliver before noon',
+        lines: [
+          { itemId: f.cable, qty: '10', rate: '100' },
+          { itemId: meter, qty: '2', rate: '900' },
+        ],
+        seen: shown as typeof seen,
+      });
+
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['lines'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { notes: null, lines: [{ qty: '60.000', unitRate: '88.0000' }, seen.lines[1]] },
+    });
+    expect((await rateRows(po.id)).map((r) => r.unit_rate)).toEqual(['88.0000', '900.0000']);
+
+    // The order as it is now, read, may be written over; the trail says what that did.
+    await press(told.now);
+    expect((await rateRows(po.id)).map((r) => r.unit_rate)).toEqual(['100.0000', '900.0000']);
+    const cable = { itemId: f.cable, sku: expect.any(String) as string };
+    const trail = await trailOf(manager, 'procurement.po.update', po.id);
+    expect(trail).toMatchObject([
+      { outcome: 'failed', before_json: null, after_json: null },
+      {
+        outcome: 'ok',
+        before_json: { poQuantities: [{ ...cable, qty: 60 }] },
+        after_json: { poQuantities: [{ ...cable, qty: 10 }], poRatesChanged: [cable] },
+      },
+    ]);
+    // The other line is not in it, and no rate, no note and none of the facts sent with the press.
+    expect(JSON.stringify(trail)).not.toContain(meter + '","sku');
+    expect(JSON.stringify(trail)).not.toMatch(/seen|unitRate|"88|"900|"100/);
+  });
+
+  it('a line put in or taken out is in the trail with its quantity, an unchanged set is not', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, twoLines());
+    const save = (lines: unknown[]) =>
+      run(manager, updatePurchaseOrder, { purchaseOrderId: po.id, lines });
+    await save([
+      { itemId: meter, qty: '2.000' },
+      { itemId: f.cable, qty: '10' },
+    ]);
+    await save([
+      { itemId: f.cable, qty: '10' },
+      { itemId: f.pump, qty: '3', rate: '1500' },
+    ]);
+    const [same, swapped] = await trailOf(manager, 'procurement.po.update', po.id);
+    expect(same?.before_json).not.toHaveProperty('poQuantities');
+    expect(same?.after_json).not.toHaveProperty('poQuantities');
+    expect(same?.after_json).not.toHaveProperty('poRatesChanged');
+    expect(swapped).toMatchObject({
+      before_json: { poQuantities: [{ itemId: meter, qty: 2 }] },
+      after_json: { poQuantities: [{ itemId: f.pump, qty: 3 }] },
+    });
+    expect(swapped?.after_json).not.toHaveProperty('poRatesChanged');
+  });
+
+  it('whoever does not read rates is told of the quantity alone, never of a rate', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, twoLines());
+    const withoutRates = await createTestPrincipal('inventory_manager', [1], {
+      permissions: manager.permissions.filter((g) => g.key !== 'procurement.rate.read'),
+    });
+    const change = (qty: string, rate: string) => ({
+      by: checker,
+      command: updatePurchaseOrder,
+      input: {
+        purchaseOrderId: po.id,
+        lines: [
+          { itemId: f.cable, qty, rate },
+          { itemId: meter, qty: '2', rate: '900' },
+        ],
+      },
+    });
+    const press = (shown: unknown) =>
+      executeCommand(withoutRates, {}, updatePurchaseOrder, {
+        purchaseOrderId: po.id,
+        notes: 'Deliver before noon',
+        seen: shown as Awaited<ReturnType<ReturnType<typeof formOf>>>,
+      });
+    const seen = await readBefore(withoutRates, formOf(po.id), change('60', '88'));
+    expect(JSON.stringify(seen)).not.toMatch(/rate/i);
+    const told = await toldOf(press(seen));
+    expect(told.now).toEqual({
+      ...seen,
+      lines: [{ ...seen.lines[0], qty: '60.000' }, seen.lines[1]],
+    });
+
+    // A rate alone is no news to somebody who may not read it: the press goes through.
+    const again = await readBefore(withoutRates, formOf(po.id), change('60', '77'));
+    expect(await press(again)).toMatchObject({ state: 'draft' });
+    const trail = await trailOf(withoutRates, 'procurement.po.update', po.id);
+    expect(trail.map((row) => row.outcome)).toEqual(['failed', 'ok']);
+    expect(JSON.stringify(trail)).not.toMatch(/poRatesChanged|seen|"88|"77/);
+  });
+
+  it('a draft sent to the vendor meanwhile is not cancelled as a draft', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const { state } = await readBefore(
+      manager,
+      (ctx) => getPurchaseOrder(ctx, { purchaseOrderId: po.id }),
+      { by: checker, command: approvePurchaseOrder, input: await orderSeen(checker, po.id) },
+    );
+    expect(state).toBe('draft');
+    await run(checker, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
+    const press = (shown: 'draft' | 'sent') =>
+      executeCommand(manager, {}, cancelPurchaseOrder, {
+        purchaseOrderId: po.id,
+        reason: 'Drafted twice',
+        seen: { state: shown },
+      });
+    const told = await toldOf(press('draft'));
+    expect(told).toMatchObject({
+      changed: ['state'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { state: 'sent' },
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ state: string; cancel_reason: string | null }[]>`
+        select state, cancel_reason from purchase_orders where id = ${po.id}`,
+    );
+    expect(row).toEqual({ state: 'sent', cancel_reason: null });
+    expect(await press('sent')).toMatchObject({ state: 'cancelled' });
   });
 });
 
