@@ -40,7 +40,7 @@ import {
 
 const E = 3;
 const OTHER = 4;
-const TAG = testTag(6);
+const TAG = testTag(12);
 const NOW = new Date();
 
 let hr: Principal;
