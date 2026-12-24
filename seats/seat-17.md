@@ -1,7 +1,15 @@
 seat: 17
 max_agents: 2
-updated: 24-12-2026 14:44 UTC
+updated: 24-12-2026 14:52 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 978
+role: review
+branch: feat/vs-kit-rows
+run_file: docs/runs/phase7/vs-kit-rows.md
+wait_for: none
+done_when: review: vs-kit-rows done
+note: First of all, now: the pull request waits for this alone, its pictures are made. Every page that uses a changed part, not only /design. Is anything lost that a card showed; the keyboard, a screen reader's words, twice the text, 320 px, a list of three hundred rows, one that is loading or empty. Findings the same hour, please.
 
 lane: 923
 role: review
