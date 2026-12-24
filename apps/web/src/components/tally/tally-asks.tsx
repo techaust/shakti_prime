@@ -152,7 +152,7 @@ export function LinkMore({
       items={[
         {
           id: 'again',
-          label: t('readAgain.open'),
+          label: t('readAgain.act'),
           // G5: Tally restored from a backup, the company read again (INCIDENTS §40).
           question: (by) =>
             by.open ? (

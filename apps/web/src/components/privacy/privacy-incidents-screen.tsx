@@ -312,7 +312,7 @@ export function PrivacyIncidentScreen({
       {!live ? null : (
         <WaitBand
           tone={canWrite ? 'you' : 'others'}
-          title={t(`waits.${next ?? 'close'}`)}
+          title={t(`waits.${next ?? 'toClose'}`)}
           detail={
             next === undefined ? (
               t('waits.closeDetail')

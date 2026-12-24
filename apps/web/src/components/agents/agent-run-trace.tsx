@@ -31,7 +31,7 @@ export async function AgentRunTrace({
     <>
       <p className="max-w-form">
         {run.filterReason === null
-          ? t(`why.${run.outcome}`)
+          ? t(`why.because_${run.outcome}`)
           : t('whyRefused', { reason: reasons(run.filterReason) })}
       </p>
       <div className="max-w-form">

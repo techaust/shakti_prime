@@ -8122,15 +8122,15 @@
       },
       "whyRefused": "The checks refused it, and nothing was done. {reason}.",
       "why": {
-        "proposed": "It made a suggestion, which went to the Inbox for a person.",
-        "shadowed": "It wrote down what it would do. It practises here, so nothing was done.",
-        "acted": "It did the work on its own, and told the person it was for.",
-        "nothing_to_do": "It found nothing to do.",
-        "filtered": "The checks refused it, and nothing was done.",
-        "switched_off": "It was stopped at that time, so it did nothing.",
-        "cap_reached": "Its daily limit was spent, so it did nothing.",
-        "unavailable": "The AI service did not answer, so it did nothing.",
-        "failed": "Something went wrong on our side, and nothing was done."
+        "because_proposed": "It made a suggestion, which went to the Inbox for a person.",
+        "because_shadowed": "It wrote down what it would do. It practises here, so nothing was done.",
+        "because_acted": "It did the work on its own, and told the person it was for.",
+        "because_nothing_to_do": "It found nothing to do.",
+        "because_filtered": "The checks refused it, and nothing was done.",
+        "because_switched_off": "It was stopped at that time, so it did nothing.",
+        "because_cap_reached": "Its daily limit was spent, so it did nothing.",
+        "because_unavailable": "The AI service did not answer, so it did nothing.",
+        "because_failed": "Something went wrong on our side, and nothing was done."
       }
     },
     "phase6Report": {
@@ -12649,7 +12649,7 @@
     "unlink": "Stop reading it",
     "unlinked": "The Tally company is no longer read.",
     "readAgain": {
-      "open": "Read again from the start",
+      "act": "Read again from the start",
       "title": "Read {tally} again from the start",
       "intro": "Do this only after Tally was restored from a backup. The connector reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
       "reason": "Why it is read again",
@@ -14570,7 +14570,7 @@
       "waits": {
         "board": "Tell the Data Protection Board",
         "people": "Tell the people affected",
-        "close": "Everyone is told. Close it once nothing more is to be done",
+        "toClose": "Everyone is told. Close it once nothing more is to be done",
         "closeDetail": "The last step is recorded with the close. A closed incident cannot change."
       }
     },

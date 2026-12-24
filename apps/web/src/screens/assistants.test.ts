@@ -24,6 +24,8 @@ const kind = (given: Partial<Kind> = {}): Kind => ({
   automaticAvailable: true,
   decided: 0,
   unedited: 0,
+  edited: 0,
+  rejected: 0,
   uneditedShare: null,
   meetsRule: false,
   lastDemotion: null,
