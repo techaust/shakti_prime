@@ -341,4 +341,8 @@ With them went their contracts, their exports, the helpers only they used and th
 #### Seen, not touched
 - `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
 
+### 24-12-2026, the owner: 15 days
+
+A claim that waits 15 days for the vendor's answer asks for a person: one named default in `workshop-defaults.ts`, shown on the claim, first in the list *With the vendor* and among what waits. No notice every day.
+
 ## Review
