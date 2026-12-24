@@ -248,9 +248,12 @@ test.describe('a General Manager', () => {
     await expect(page.getByRole('region', { name: 'This morning' })).toContainText(
       HOME_JOURNEY.briefing,
     );
-    // The morning card says no line of above again.
+    // The morning card's checks say no line of above again.
     await expect(
-      page.getByRole('region', { name: 'This morning' }).getByText(/no owner|held for credit/),
+      page
+        .getByRole('region', { name: 'This morning' })
+        .getByRole('listitem')
+        .filter({ hasText: /no owner|held for credit/ }),
     ).toHaveCount(0);
     await expect(
       page

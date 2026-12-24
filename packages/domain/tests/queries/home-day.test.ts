@@ -490,9 +490,7 @@ describe('homeTeamCallbacks of a full day', () => {
       ]);
       expect(own).toMatchObject({ late: 4, more: 5 });
     } finally {
-      await asMigrator(
-        (m) => m`delete from tasks where id = any(${add.map((x) => x.id)}::uuid[])`,
-      );
+      await asMigrator((m) => m`delete from tasks where id = any(${add.map((x) => x.id)}::uuid[])`);
     }
   });
 });
