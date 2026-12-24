@@ -1663,49 +1663,100 @@
     }
   },
   "mail": {
+    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
+    "ifYou": {
+      "when": "If it was you",
+      "how": "There is nothing to do."
+    },
+    "ifNotYou": {
+      "when": "If it was not you",
+      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
+    },
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "intro": "Choose a password, and you can sign in to Shakti Prime.",
+      "unexpectedHow": "You can ignore it."
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
-      "body": "Hello {name},\n\nOpen this link to choose a new password for Shakti Prime:\n{url}\n\nThe link works for one hour, and only the newest link works. If you didn't ask for this, you can ignore this email; your password stays as it is.\n\nShakti Prime"
+      "heading": "{name}, choose a new password",
+      "intro": "Someone asked for a new password for your Shakti Prime account on {when} (India time).",
+      "choose": "Choose a new password",
+      "until": "This works once, for one hour: until {until} (India time). Only the newest link works.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "You can ignore this email. Your password stays as it is."
     },
     "signInAttempts": {
-      "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: press your name at the foot of the menu on any screen and choose \"Password and devices\".\n\nShakti Prime"
+      "subject": "Someone typed a wrong password for your Shakti Prime account",
+      "heading": "{name}, was this you?",
+      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time). It may have been you.",
+      "changePassword": "Change my password",
+      "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
+      "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
+      "ifNotHow": "Change your password now, and tell your manager today.",
+      "find": "To find the box yourself",
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
-      "body": "Hello {name},\n\nAn Executive has reset the authenticator app on your Shakti Prime account, and you have been signed out everywhere. Sign in again with your password and set up the authenticator app on your phone when Shakti Prime asks you to. If you didn't ask for this, tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, your authenticator app was reset",
+      "intro": "An Executive reset the authenticator app of your Shakti Prime account on {when} (India time). You have been signed out everywhere, and the earlier codes no longer work.",
+      "next": "What to do now",
+      "nextHow": "Sign in again with your password. Set up the authenticator app on your phone when Shakti Prime asks you to.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "Tell your manager today."
     },
     "passwordChanged": {
       "subject": "Your Shakti Prime password was changed",
-      "body": "Hello {name},\n\nThe password of your Shakti Prime account was changed on {when} (India time). Every other device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't change it, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, your password was changed",
+      "intro": "The password of your Shakti Prime account was changed on {when} (India time) by someone who was signed in to it. Every other device has been signed out, from the website and the field app alike."
     },
     "passwordReset": {
-      "subject": "A new Shakti Prime password was chosen",
-      "body": "Hello {name},\n\nA new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "subject": "A new Shakti Prime password was chosen from a link",
+      "heading": "{name}, a new password was chosen from a link",
+      "intro": "A new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device has been signed out, from the website and the field app alike."
     },
     "authenticatorSetUp": {
       "subject": "An authenticator app was set up for Shakti Prime",
-      "body": "Hello {name},\n\nAn authenticator app was set up for your Shakti Prime account on {when} (India time), with a new set of backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.\n\nIf you didn't do this, tell your manager today, so an Executive can reset the app, and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, an authenticator app was set up",
+      "intro": "An authenticator app was set up for your Shakti Prime account on {when} (India time), with new backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.",
+      "ifNotHow": "Tell your manager today, so an Executive can reset the app. Then choose a new password with \"{forgot}\" on the sign-in page."
     },
     "backupCodesNew": {
       "subject": "New Shakti Prime backup codes were made",
-      "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, new backup codes were made",
+      "intro": "New backup codes were made for your Shakti Prime account on {when} (India time). The earlier codes no longer work."
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
+      "heading": "Purchase order {number}",
+      "greeting": "Hello {name},",
+      "attached": "Our purchase order {number} is attached to this email as a PDF.",
+      "reply": "If you have a question about it, reply to this email."
     },
     "invitation": {
       "subject": "{inviter} invited you to Shakti Prime",
-      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "heading": "{name}, your sign-in is ready",
+      "intro": "{inviter} invited you to Shakti Prime, the system used for the daily work of {companies}.",
+      "role": "{count, plural, one {Your role is {role}.} other {Your role in each of them is {role}.}}",
+      "roles": "Your role in each of them:",
+      "roleIn": "{company}: {role}",
+      "choose": "Choose your password",
+      "until": "This works once, for one day: until {until} (India time).",
+      "later": "When you sign in later",
+      "laterHow": "Open {site}, press \"{signIn}\", and use this email address and the password you chose.",
+      "stopped": "If the link has stopped working",
+      "stoppedHow": "Open {site}, press \"{signIn}\", then \"{forgot}\", and type this email address. A new link comes to you.",
+      "unexpected": "If you did not expect this email",
+      "unexpectedHow": "Ask {inviter}. If you don't know them, you can ignore it."
     },
     "authenticatorCodeReused": {
       "subject": "A Shakti Prime authenticator code was used twice",
-      "body": "Hello {name},\n\nA code from your authenticator app was used twice within two minutes for your Shakti Prime account on {when} (India time). The second time was refused.\n\nIf you pressed the button twice, there is nothing to do.\n\nIf you didn't, someone may know your password. Choose a new one with \"Forgot your password?\" on the sign-in screen, and tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, an authenticator code was used twice",
+      "intro": "A code from your authenticator app was used twice within two minutes for your Shakti Prime account. The second time was on {when} (India time), and it was refused.",
+      "twice": "If you pressed the button twice",
+      "ifNot": "If you did not",
+      "ifNotHow": "Someone may know your password. Choose a new one with \"{forgot}\" on the sign-in page, and tell your manager today."
     }
   },
   "roles": {
@@ -4981,14 +5032,12 @@
       "termValidity": "Prices and taxes on this quotation hold until {date}."
     },
     "label": {
+      "challan": "Challan number",
       "serial": "Serial number",
-      "item": "Item code",
       "hub": "Hub",
-      "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
-      "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
-      "challan": "Challan number"
+      "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
     },
     "company": {
       "gstin": "GSTIN",
@@ -5176,6 +5225,8 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print",
+      "foundFrom": "The records had it in bin {bin}, {hub}.",
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock.",
       "empty": "The records held no stock here when this count started."
     },
     "challan": {
@@ -10669,7 +10720,9 @@
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
           "cancelled": "Count cancelled."
-        }
+        },
+        "foundFrom": "The records had it in bin {bin}, {hub}.",
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
       },
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
