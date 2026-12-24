@@ -563,6 +563,10 @@ The database on 54332 holds rows named `R876`, paid months and a recorded month 
 - **Matching:** a record altered in Tally, an order that owes less, an order with a payment waived, two people on one record, one record to two orders, an undo pressed twice and from an old page: nothing is paid or taken back twice, and no sum nobody saw.
 - **Month-end stock:** another value, a double press, a colleague who records first, two corrections of one version: one is kept each time, and what was typed stays on the form.
 
+- **Findings 3, 4, 6, 7, 8, 10, 11, 12, 14, 15 and 16 are mended** (ran, each made again as it was found; 16 read). 13 is still to be looked at.
+- **The sums:** about 192,000 comparisons of my own sums over the raw rows with what the reads answer (Payments due, claims, months and their files, job costs, the Executive's home, the variance report, Tally work, the month's stock), for one, two and all companies and on the edge days. One sum differs, the known nine seed records of company 3.
+- **Between the page and the press:** no signal, a page of the older version and a right taken away while the question stood open: nothing is paid. The neighbours' commands (waive, proforma, plan, terms, dealer's outstanding): nothing happens twice; terms published from an old page replace a colleague's newer version without a word, as on `main`.
+
 **Found so far** (numbers and order may change)
 
 | Severity | Where | What happens |
