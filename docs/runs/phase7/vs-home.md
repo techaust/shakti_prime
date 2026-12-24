@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | the screens of Part A's five roles are built, looked at and pass their journeys on an empty database; the full security suite waits for an empty one |
-| Next step | the lead empties the database on 54331; then `pnpm test:security` and the report `done`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | Part A's five roles are built and reported `done`; their journeys pass on an empty database; GitHub's run 51548976912 on `f4764f414` runs the full suites |
+| Next step | the review, what GitHub's run finds, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -283,8 +283,8 @@ Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no 
 
 **Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
 
-### 24-12-2026, seat 6: a fresh database needed
-**For the lead:** please empty the slot's Postgres on 54331 once more. Only the full security suite waits for it; the journeys have passed on an empty database and the pictures were looked at again.
+### 24-12-2026, seat 6: done
+**The full security suite has not run here on this branch.** The lead asked for `done` without it: GitHub's run 51548976912 on `f4764f414` runs it on an empty database, and had not finished when this was written. The commits after `f4764f414` change this file only.
 
 Opus 5.6 at high. The seats before built the reads (above) and most of the screens (23 and 24-12-2026, `7f7fa922b` to `9c2bba84f`); this seat took the frame in, found why the journeys failed, held every figure against its list, looked at every screen beside the drawing and mended what follows. Skill loaded: `vercel-react-best-practices`.
 
@@ -390,7 +390,7 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 | `pnpm build`; `js-budget` | passed; `/home` 183.3 of 185 kB, `/leads` 189.8 of 194 kB, no limit raised |
 | `home.spec.ts` with `inventory-home.spec.ts`, pictures not compared | 40 of 40 in each of the three projects, on `3ff3913fe` |
 | `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`: the build of `f4764f414`, an empty database seeded once, pictures not compared | 84 of 84 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
-| `pnpm test:security` in full | **not run on this branch**; it needs an empty database |
+| `pnpm test:security` in full | **not run here on this branch**; GitHub's run 51548976912 decides |
 
 **The journeys that failed earlier in the day,** `chief-briefing`'s notice and `orchestrator`'s visit to approve, did so on a database that several runs had used. The code between that run and this one differs only by the line's field app and phone sign-in, so the used database is the cause: the visit's suggestion can be approved once, and the notice gives way to newer ones.
 
@@ -401,7 +401,7 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 - The leave screen shows at most 100 rows, so a longer list is cut there.
 
 **Not done**
-- The full security suite on this branch (below, under Checks). Lighthouse, as CI runs it.
+- The full security suite, here (above, under Checks), and Lighthouse.
 - A person of two companies was not held against the lists marked "one company only".
 - `check-doc-links.py` names one broken link, in `fu-label-files.md`, which came with the line.
 
