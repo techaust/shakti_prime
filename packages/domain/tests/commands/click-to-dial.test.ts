@@ -596,8 +596,8 @@ describe('the number the page showed (AGENTS.md §5)', () => {
       ...input,
     });
     const port = fakeClickToDial();
-    const press = (seen: { phoneLast4: string }) =>
-      placeDial(caller, { entityId: ENTITY, opportunityId: lead.id, seen }, deps(port));
+    const press = (seen: { phoneLast4: string }, now?: Date) =>
+      placeDial(caller, { entityId: ENTITY, opportunityId: lead.id, seen }, deps(port, now));
     const seen = { phoneLast4: lead.e164.slice(-4) };
     await run(exec, updateContact, change({ addPhones: [{ phone: other }] }));
     const [added] = await asMigrator(
@@ -618,6 +618,11 @@ describe('the number the page showed (AGENTS.md §5)', () => {
       by: { kind: 'person' },
       now: { phoneLast4: other.slice(-4) },
     });
+    // The number comes first, before a rule that speaks of one the page never showed.
+    await toldOf(press(seen, LATE));
+    // The command holds a press to it too, whoever runs it.
+    const direct = { entityId: ENTITY, opportunityId: lead.id, seen };
+    await toldOf(executeCommand(caller, {}, dialCall, direct, { now: nextMinute() }));
     expect(port.placed).toHaveLength(1);
     await press({ phoneLast4: other.slice(-4) });
     expect(port.placed.at(-1)?.customerNumber).toBe(`+91${other}`);

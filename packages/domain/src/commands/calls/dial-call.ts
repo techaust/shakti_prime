@@ -57,8 +57,8 @@ async function ownDialPhone(ctx: CommandContext, entityId: number): Promise<stri
  * Holds a call to the number its page showed: a colleague may have made another the main one since.
  * The contact's row is saved with every change of their numbers, so it says who made the last.
  */
-async function assertNumberAsRead(
-  ctx: CommandContext,
+export async function assertNumberAsRead(
+  ctx: Pick<CommandContext, 'tx' | 'principal' | 'heldToPage'>,
   seen: DialledAsRead,
   dialled: { contactPhoneId: string; phoneE164: string },
 ): Promise<void> {

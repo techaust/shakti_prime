@@ -45,6 +45,8 @@ export const confirmIncentiveMonth = defineCommand({
   input: ConfirmIncentiveMonthInput,
   output: IncentiveMonthConfirmedDto,
   auditFields: ['monthEnd', 'releasedCount'],
+  // Never an amount, not the one the page showed either.
+  auditInput: ({ entityId, month }) => ({ entityId, month }),
   constraintReasons: {
     incentive_month_confirmed: 'incentive_month_confirmed',
     incentive_accrual_moved: 'concurrent_change',

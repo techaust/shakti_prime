@@ -4,6 +4,7 @@ import {
   CancelSubsidyInput,
   CreditSubsidyInput,
   GetSubsidyFlowInput,
+  ApproveSubsidyGateInput,
   RejectSubsidyGateInput,
   SubsidyGateInput,
   SubsidyProjectInput,
@@ -267,7 +268,7 @@ export async function approveSubsidyGate(
 ): Promise<ActionResult<SubsidyFlowDto>> {
   return companyCommand(
     'approveSubsidyGate',
-    SubsidyGateInput,
+    ApproveSubsidyGateInput,
     approveSubsidyGateCommand,
     rawInput,
     idempotencyKey,

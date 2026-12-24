@@ -227,15 +227,20 @@ src/
   ids.ts, principal.ts, roles.ts, permissions.ts   IDs, the principal, staff roles and the permission catalogue
   agents.ts, agent-principals.ts, system-principal.ts   the agent runtime's enumerations, the seeded agent principals, and the worker principal's grants
 ```
-Example, from `packages/contracts/src/commands/crm/opportunity.ts`: every opportunity command names the lead and its company, so the request is narrowed to that company, and every input is strict, so an unknown field is refused.
+Example, from `packages/contracts/src/commands/crm/opportunity.ts`: every opportunity command names the lead and its company, so the request is narrowed to that company, and every input is strict, so an unknown field is refused. `seen` holds what the page showed ([AGENTS §5](../AGENTS.md#5-domain-commands), "What the page showed").
 ```ts
 const Lead = {
   entityId: EntityIdSchema,
   opportunityId: IdSchema,
 };
 
+/** The stage a lead stood at on the page it was moved from. */
+export const LeadStageAsRead = z.object({ stageId: IdSchema });
+
 /** `crm.opportunity.stage.move`: to another open stage of the lead's pipeline. */
-export const MoveOpportunityStageInput = z.object({ ...Lead, stageId: IdSchema }).strict();
+export const MoveOpportunityStageInput = z
+  .object({ ...Lead, stageId: IdSchema, seen: LeadStageAsRead.strict().optional() })
+  .strict();
 export type MoveOpportunityStageInput = z.infer<typeof MoveOpportunityStageInput>;
 ```
 The command answers `OpportunityDto` (`packages/contracts/src/dto/lead.ts`).

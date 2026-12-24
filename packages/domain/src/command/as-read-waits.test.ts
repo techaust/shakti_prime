@@ -54,6 +54,8 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 /** Of them, those that also run with no page: `seen` stays optional there for good, and why. */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
+  'projects.slot.confirm': 'a visit booked from its project, in the change that proposes it',
+  'crm.opportunity.stage.move': 'the result of a call, which moves its lead on',
   'crm.opportunity.assign': "an assistant's draft that a person approves, and a voice command",
   'documents.request.create': "an assistant's draft that a person approves",
   'crm.site.upsert': 'the field app, which sends `editedAt` in its place',

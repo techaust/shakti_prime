@@ -78,6 +78,7 @@ export const issueSalarySheet = defineCommand({
   },
   // One word of 43 letters and digits for the month's rows, compared whole.
   unmaskedFields: ['seen.figures'],
+  auditInput: (input) => ({ ...input, seen: undefined }),
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const monthEnd = monthEndOf(input.month);

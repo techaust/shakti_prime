@@ -61,9 +61,17 @@ export async function placeDial(
   const now = deps.now ?? new Date();
   const scope = { entityIds: [input.entityId], requestId: deps.requestId };
   const { seen, ...called } = input;
-  const facts = await executeQuery(principal, scope, (context) => dialFacts(context, called), {
-    name: 'calls.call.dial.facts',
-  });
+  const facts = await executeQuery(
+    principal,
+    scope,
+    async (context) => {
+      const found = await dialFacts(context, called);
+      // Before the calling rules, which would speak of a number the page never showed.
+      if (seen !== undefined) await assertNumberAsRead(context, seen, found);
+      return found;
+    },
+    { name: 'calls.call.dial.facts' },
+  );
   const plan = await prepareDial(facts, now, {
     registry: deps.registry,
     record: async (answer) => {
