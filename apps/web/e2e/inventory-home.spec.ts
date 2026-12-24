@@ -198,7 +198,10 @@ test.describe('the Inventory home', () => {
       );
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main')).not.toContainText('₹');
-      await snap(page, 'inventory-home-gm-view', { mask: [counts(page)] });
+      await snap(page, 'inventory-home-gm-view', {
+        // The day stands under the page's name.
+        mask: [counts(page), page.getByText(/\b20\d\d\b/)],
+      });
       await expectNoAxeViolations(page);
 
       for (const slug of ['ageing', 'movements', 'purchase-orders']) {
