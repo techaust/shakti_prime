@@ -672,6 +672,12 @@ export {
   customerViewsOf,
   listCustomersWithWork,
 } from './queries/crm/customer-views';
+export {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from './queries/crm/customer-page';
 export { loadDuplicatePair } from './queries/crm/duplicate-pair';
 export { listLeadRows } from './queries/crm/list-lead-rows';
 export { countLeadViews, leadViewsOf } from './queries/crm/lead-views';

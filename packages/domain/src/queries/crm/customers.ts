@@ -1,7 +1,6 @@
 import {
   Account360Dto,
   ActivityDto,
-  ConsentDto,
   CUSTOMER_SEARCH_MAX,
   CustomerRowDto,
   DomainError,
@@ -12,8 +11,7 @@ import {
   ListTimelineInput,
   LoadAccount360Input,
   MyTaskDto,
-  TagDto,
-  TaskDto,
+  TIMELINE_KINDS,
   type AccountType,
   type ActivityDto as Activity,
   type CustomerPageDto,
@@ -36,15 +34,21 @@ import {
 } from '../keyset-sort';
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { accountSalesOrders } from '../sales/list-orders';
 import {
-  accountOrdersWithoutPrices,
-  seesOrdersWithoutPrices,
-} from '../sales/orders-without-prices';
+  consentsOf,
+  contactsWith,
+  customerIn,
+  customerRights,
+  leadsWith,
+  openTasksWith,
+  salesWith,
+  sitesOf,
+  tagsFor,
+  taskDto,
+  tierNameOf,
+} from './customer-parts';
 import { customerFacts } from './customer-work';
-import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
-import { requestCoversAllCompanies } from '../tax/tax-settings';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -297,6 +301,23 @@ async function rowDetails(
   };
 }
 
+/**
+ * Whether a timeline row says the typed words: in its note, the name of who did it, the outcome of
+ * its call or the tag it names, each as the reader's own policies show it. The words around them
+ * are the screen's, so they are not looked in; a kind of row is found by its kind.
+ */
+function timelineHolds(q: string): SQL {
+  const act = schema.activities;
+  const pattern = containsPattern(q);
+  // The names are few and read once; the rows keep only their ids.
+  return sql`(${act.body} ilike ${pattern}
+    or ${schema.principals.displayName} ilike ${pattern}
+    or ${act.payloadJson} ->> 'dispositionId' = any(array(
+         select d.id::text from call_dispositions d where d.label ilike ${pattern}))
+    or ${act.payloadJson} ->> 'tagId' = any(array(
+         select t.id::text from tags t where t.name ilike ${pattern})))`;
+}
+
 /** The position after a timeline row: its time as Postgres text (microseconds kept) and id. */
 const TimelineCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
@@ -306,7 +327,8 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
  * `(created_at, id)` (docs/05-database.md §7), which `activities_account_created_idx` and
  * `activities_opportunity_created_idx` serve in every monthly partition. RLS decides the rows: a
  * lead's rows with the lead, a customer's own with the customer (never to an agent through a
- * lead, 0057).
+ * lead, 0057). `kind` keeps the rows of one kind and `q` those whose words hold the text
+ * (`timelineHolds()`); both are tested on that customer's or lead's rows alone.
  */
 export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<TimelinePageDto> {
   const input = parseQueryInput(ListTimelineInput, rawInput, 'crm.timeline.list');
@@ -342,6 +364,8 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
         input.accountId === undefined
           ? eq(act.opportunityId, input.opportunityId ?? '')
           : eq(act.accountId, input.accountId),
+        input.kind === undefined ? undefined : inArray(act.type, [...TIMELINE_KINDS[input.kind]]),
+        input.q === undefined ? undefined : timelineHolds(input.q),
         after === undefined
           ? undefined
           : sql`(${act.createdAt}, ${act.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,
@@ -451,25 +475,6 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
   };
 }
 
-/** The live tags that may go on a lead of the company: its own and the group's. */
-async function tagsFor(ctx: Ctx, entityId: number) {
-  const t = schema.tags;
-  const rows = await ctx.tx
-    .select()
-    .from(t)
-    .where(and(isNull(t.archivedAt), or(eq(t.entityId, entityId), isNull(t.entityId))))
-    .orderBy(asc(t.name))
-    .limit(200);
-  return rows.map((row) =>
-    TagDto.parse({
-      id: row.id,
-      entityId: row.entityId,
-      name: row.name,
-      archivedAt: null,
-    }),
-  );
-}
-
 /**
  * Account 360 (`/customers/[accountId]`, CRM-07): the customer as one company of the request
  * deals with them, the company asked for or else the first where the caller reads the customer:
@@ -480,272 +485,29 @@ async function tagsFor(ctx: Ctx, entityId: number) {
 export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Account360Dto> {
   const input = parseQueryInput(LoadAccount360Input, rawInput, 'crm.account.load360');
   checkCustomerRead(ctx);
-  const a = schema.accounts;
-  const ae = schema.accountEntities;
-  const relationships = await ctx.tx
-    .select({
-      entityId: ae.entityId,
-      ownerId: ae.ownerId,
-      teamId: ae.teamId,
-      account: {
-        id: a.id,
-        name: a.name,
-        type: a.type,
-        gstin: a.gstin,
-        billingStateCode: a.billingStateCode,
-        tierId: a.tierId,
-      },
-      // The tier's name for a caller who reads the price tiers; null otherwise (`pricing.read`).
-      tierName: schema.priceTiers.name,
-    })
-    .from(ae)
-    .innerJoin(a, eq(a.id, ae.accountId))
-    .leftJoin(schema.priceTiers, eq(schema.priceTiers.id, a.tierId))
-    .where(
-      and(
-        eq(ae.accountId, input.accountId),
-        inArray(ae.entityId, [...ctx.entityIds]),
-        isNull(a.archivedAt),
-      ),
-    )
-    .orderBy(asc(ae.entityId));
-  const here =
-    input.entityId === undefined
-      ? relationships[0]
-      : relationships.find((r) => r.entityId === input.entityId);
-  if (here === undefined) {
-    throw new DomainError('not_found', `account ${input.accountId} is not visible`, {
-      reason: 'account_missing',
-    });
-  }
-  const entityId = here.entityId;
+  const { here, otherEntityIds } = await customerIn(ctx, input);
+  const { entityId } = here;
   const accountId = here.account.id;
-
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const ph = schema.contactPhones;
-  const cs = schema.customerSites;
-  const o = schema.opportunities;
-  const pl = schema.pipelines;
-  const ps = schema.pipelineStages;
-  const p = schema.principals;
-  const t = schema.tasks;
-  const con = schema.consents;
-  const ot = schema.opportunityTags;
-  const tg = schema.tags;
-
-  const [
-    contacts,
-    phones,
-    sites,
-    leads,
-    tasks,
-    consents,
-    leadTags,
-    tags,
-    timeline,
-    owner,
-    callsWithdrawn,
-    optedOut,
-  ] = await Promise.all([
-    ctx.tx
-      .select({
-        id: c.id,
-        role: ac.role,
-        name: c.name,
-        email: c.email,
-        preferredLanguage: c.preferredLanguage,
-      })
-      .from(ac)
-      .innerJoin(c, eq(c.id, ac.contactId))
-      .where(and(eq(ac.accountId, accountId), isNull(c.archivedAt)))
-      .orderBy(sql`${ac.role} <> 'owner'`, asc(c.name)),
-    ctx.tx
-      .select({
-        id: ph.id,
-        contactId: ph.contactId,
-        e164: ph.e164,
-        isPrimary: ph.isPrimary,
-        isWhatsapp: ph.isWhatsapp,
-        isDnd: ph.isDnd,
-      })
-      .from(ph)
-      .innerJoin(ac, eq(ac.contactId, ph.contactId))
-      .where(eq(ac.accountId, accountId))
-      .orderBy(desc(ph.isPrimary), asc(ph.createdAt), asc(ph.id)),
-    ctx.tx
-      .select()
-      .from(cs)
-      .where(and(eq(cs.accountId, accountId), isNull(cs.archivedAt)))
-      .orderBy(asc(cs.createdAt), asc(cs.id)),
-    ctx.tx
-      .select({
-        id: o.id,
-        pipelineName: pl.name,
-        stageName: ps.name,
-        state: o.state,
-        ownerId: o.ownerId,
-        ownerName: p.displayName,
-        updatedAt: o.updatedAt,
-      })
-      .from(o)
-      .innerJoin(pl, eq(pl.id, o.pipelineId))
-      .innerJoin(ps, eq(ps.id, o.stageId))
-      .leftJoin(p, eq(p.id, o.ownerId))
-      .where(and(eq(o.accountId, accountId), eq(o.entityId, entityId), isNull(o.archivedAt)))
-      .orderBy(desc(o.updatedAt), desc(o.id))
-      .limit(50),
-    ctx.tx
-      .select({ task: t, assigneeName: p.displayName })
-      .from(t)
-      .leftJoin(p, eq(p.id, t.assigneeId))
-      .where(and(eq(t.accountId, accountId), eq(t.entityId, entityId), eq(t.state, 'open')))
-      .orderBy(asc(t.dueAt), asc(t.id))
-      .limit(50),
-    ctx.tx
-      .select({ consent: con, readableEvidence: schema.files.id })
-      .from(con)
-      .innerJoin(ac, eq(ac.contactId, con.contactId))
-      // The proof file under the files policies: null when the caller may not open it.
-      .leftJoin(schema.files, eq(schema.files.id, con.evidenceFileId))
-      .where(eq(ac.accountId, accountId))
-      .orderBy(desc(con.givenAt), desc(con.id)),
-    ctx.tx
-      .select({ opportunityId: ot.opportunityId, id: tg.id, name: tg.name })
-      .from(ot)
-      .innerJoin(tg, eq(tg.id, ot.tagId))
-      .innerJoin(o, eq(o.id, ot.opportunityId))
-      .where(and(eq(o.accountId, accountId), eq(ot.entityId, entityId)))
-      .orderBy(asc(tg.name)),
-    tagsFor(ctx, entityId),
-    listTimeline(ctx, { entityId, accountId }),
-    here.ownerId === null
-      ? []
-      : ctx.tx.select({ name: p.displayName }).from(p).where(eq(p.id, here.ownerId)).limit(1),
-    callConsentWithdrawn(ctx.tx, accountId),
-    callOptOut(ctx.tx, accountId),
-  ]);
-
-  const coversGroup = await requestCoversAllCompanies(ctx);
-  const perms = ctx.principal.permissions;
-  const covers = (key: 'crm.account.write' | 'crm.lead.write' | 'sales.order.create') =>
-    hasGrant(perms, key, 'entity') ||
-    (hasGrant(perms, key, 'team') &&
-      here.teamId !== null &&
-      here.teamId === ctx.principal.teamId) ||
-    (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
-
-  // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
-  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
-  // whoever sends them without reading every one, without a price.
-  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
-  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
-  const ordersWithoutPrices = withoutPrices
-    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
-    : null;
-
+  // One transaction answers one statement at a time, so these run in turn.
+  const quotesAndOrders = await salesWith(ctx, here);
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
-    account: {
-      ...here.account,
-      tierName: hasGrant(perms, 'pricing.read', 'own') ? here.tierName : null,
-    },
+    account: { ...here.account, tierName: tierNameOf(ctx, here) },
     entityId,
-    otherEntityIds: relationships.map((r) => r.entityId).filter((e) => e !== entityId),
+    otherEntityIds,
     ownerId: here.ownerId,
-    ownerName: owner[0]?.name ?? null,
-    canEdit: covers('crm.account.write'),
-    canWorkLeads: hasGrant(perms, 'crm.lead.write', 'own'),
-    canManageTags: hasGrant(perms, 'crm.lead.assign', 'own'),
-    canArchiveGroupTags: hasGrant(perms, 'crm.lead.assign', 'own') && coversGroup,
-    // A tier decides every price the customer is quoted: an Executive's (`crm.account.tier.set`).
-    canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
-    // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
-    canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
-    readsLeads,
-    canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
-    quotes,
-    canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
-    orders,
-    ordersWithoutPrices,
-    contacts: contacts.map((x) => ({
-      ...x,
-      phones: phones
-        .filter((q) => q.contactId === x.id)
-        .map((q) => ({
-          id: q.id,
-          e164: q.e164,
-          isPrimary: q.isPrimary,
-          isWhatsapp: q.isWhatsapp,
-          isDnd: q.isDnd,
-        })),
-    })),
-    callConsentWithdrawn: callsWithdrawn,
-    callOptOut: optedOut,
-    sites: sites.map((s) => ({
-      id: s.id,
-      type: s.type,
-      address: s.address,
-      village: s.village,
-      tehsil: s.tehsil,
-      district: s.district,
-      pin: s.pin,
-      pinNeedsReview: s.pinNeedsReview,
-      stateCode: s.stateCode,
-      lat: s.lat === null ? null : Number(s.lat),
-      lng: s.lng === null ? null : Number(s.lng),
-    })),
-    leads: leads.map((l) => ({
-      ...l,
-      updatedAt: l.updatedAt.toISOString(),
-      tags: leadTags
-        .filter((x) => x.opportunityId === l.id)
-        .map((x) => ({ id: x.id, name: x.name })),
-    })),
-    tasks: tasks.map((x) => ({
-      ...taskDto(x.task),
-      assigneeName: x.assigneeName,
-    })),
-    consents: consents.map((x) => consentDto(x.consent, x.readableEvidence)),
-    tags,
-    timeline,
-  });
-}
-
-function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
-  return TaskDto.parse({
-    id: row.id,
-    entityId: row.entityId,
-    opportunityId: row.opportunityId,
-    accountId: row.accountId,
-    assigneeId: row.assigneeId,
-    teamId: row.teamId,
-    kind: row.kind,
-    title: row.title,
-    dueAt: row.dueAt.toISOString(),
-    state: row.state,
-    doneAt: row.doneAt?.toISOString() ?? null,
-    updatedAt: row.updatedAt.toISOString(),
-  });
-}
-
-function consentDto(
-  row: typeof schema.consents.$inferSelect,
-  readableEvidence: string | null,
-): ConsentDto {
-  return ConsentDto.parse({
-    id: row.id,
-    contactId: row.contactId,
-    channel: row.channel,
-    purpose: row.purpose,
-    source: row.source,
-    textVersion: row.textVersion,
-    givenAt: row.givenAt.toISOString(),
-    withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
-    hasEvidence: row.evidenceFileId !== null,
-    evidenceFileId: readableEvidence,
+    ownerName: here.ownerName,
+    ...(await customerRights(ctx, here)),
+    ...quotesAndOrders,
+    contacts: await contactsWith(ctx, accountId),
+    callConsentWithdrawn: await callConsentWithdrawn(ctx.tx, accountId),
+    callOptOut: await callOptOut(ctx.tx, accountId),
+    sites: await sitesOf(ctx, accountId),
+    leads: await leadsWith(ctx, here),
+    tasks: await openTasksWith(ctx, here),
+    consents: await consentsOf(ctx, accountId),
+    tags: await tagsFor(ctx, entityId),
+    timeline: await listTimeline(ctx, { entityId, accountId }),
   });
 }
 

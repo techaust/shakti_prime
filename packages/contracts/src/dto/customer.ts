@@ -9,6 +9,7 @@ import {
   CustomerLanguageSchema,
   OpportunityStateSchema,
   SiteTypeSchema,
+  type ActivityType,
 } from '../crm/enums';
 import { E164Schema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
@@ -16,6 +17,7 @@ import { ConsentDto } from '../commands/crm/customer';
 import { TagDto } from '../commands/crm/tags';
 import { TaskDto } from '../commands/crm/tasks';
 import { pageOf } from './reads';
+import { SearchTextSchema } from './search-text';
 
 /** Account 360 (`/customers/[accountId]`): the customer as one company deals with them. */
 export const LoadAccount360Input = z
@@ -101,12 +103,51 @@ export type ActivityDto = z.infer<typeof ActivityDto>;
 export const TimelinePageDto = pageOf(ActivityDto);
 export type TimelinePageDto = z.infer<typeof TimelinePageDto>;
 
+/**
+ * The kinds of row a customer's history is filtered by, each with the rows it holds; every type is
+ * of one kind.
+ */
+export const TIMELINE_KINDS = {
+  calls: ['call_logged'],
+  notes: ['note'],
+  tasks: ['task_created', 'task_done', 'task_rescheduled', 'task_cancelled'],
+  leads: [
+    'lead_created',
+    'enquiry_repeated',
+    'stage_moved',
+    'assigned',
+    'nurtured',
+    'reopened',
+    'won',
+    'lost',
+    'sizing_recorded',
+    'tagged',
+    'untagged',
+    'leads_merged',
+  ],
+  details: [
+    'customer_updated',
+    'site_updated',
+    'consent_recorded',
+    'consent_withdrawn',
+    'customers_merged',
+    'customer_unmerged',
+  ],
+} as const satisfies Record<string, readonly ActivityType[]>;
+export type TimelineKind = keyof typeof TIMELINE_KINDS;
+export const TimelineKindSchema = z.enum(
+  Object.keys(TIMELINE_KINDS) as [TimelineKind, ...TimelineKind[]],
+);
+
 /** A page of a customer's timeline in one company, or of one lead's, newest first. */
 export const ListTimelineInput = z
   .object({
     entityId: EntityIdSchema,
     accountId: IdSchema.optional(),
     opportunityId: IdSchema.optional(),
+    kind: TimelineKindSchema.optional(),
+    /** Words in a note, a person's name, a call's outcome or a tag. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
   })
