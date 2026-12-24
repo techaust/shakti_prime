@@ -149,7 +149,7 @@ test.describe('as the Inventory Manager', () => {
     const card = `/inventory/stock/${String(j.entityId)}/${j.item[projectName()].id}`;
     for (const grid of ['Held for orders', 'Orders that wait']) {
       await page.goto(card);
-      await dataGrid(page, grid).getByRole('link', { name: soNo }).click();
+      await rowOf(dataGrid(page, grid), soNo).getByRole('link').click();
       await expect(page).toHaveURL(new RegExp(`${orderPath()}$`));
       await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     }
