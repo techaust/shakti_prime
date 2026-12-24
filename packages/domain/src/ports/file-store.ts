@@ -1,5 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { link, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -35,7 +35,8 @@ export interface FileStore {
   /** Removes the object, with every earlier version the store kept of it. */
   delete(key: string): Promise<void>;
   /**
-   * One page of the keys stored under `prefix`, in key order after `after`, each with when its
+   * One page of the keys stored under `prefix` (a folder, or the whole store when it is empty), in
+   * key order after `after`, each with when its
    * newest version was stored. Every version counts, so a key whose current object was removed
    * while an older version stayed is listed too (and `delete` removes it all). `next`, when
    * present, is the `after` of the following page.
@@ -66,7 +67,9 @@ export const LIST_PAGE_MAX = 1000;
 /** A folder of keys to list: whole segments of a key, ending with `/`. */
 const PREFIX = /^(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\/)+$/;
 
+/** A folder, or the empty prefix for the whole store (the round of stored files). */
 export function assertListPrefix(prefix: string): void {
+  if (prefix === '') return;
   if (prefix.length > 300 || !PREFIX.test(prefix)) throw new Error('list prefix is not a folder');
 }
 
@@ -332,6 +335,10 @@ export function localDiskFileStore(
       throw e;
     }
   };
+  /** Already stored: the key names the content, so the bytes there are these bytes. */
+  const existing = (e: unknown) => {
+    if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+  };
   const signing = () => {
     if (options.signing === undefined) throw new Error('this store signs no addresses');
     return options.signing;
@@ -343,14 +350,16 @@ export function localDiskFileStore(
     async put(key, bytes, contentType) {
       const path = pathFor(key);
       await mkdir(dirname(path), { recursive: true });
+      // Written beside it and then named in one step, as S3 keeps an object only once it is whole:
+      // a write that stops half way leaves nothing under the key.
+      const partial = `${path}.${randomUUID()}.partial`;
       try {
-        await writeFile(path, bytes, { flag: 'wx' });
-      } catch (e) {
-        // Already stored: the key names the content, so the bytes there are these bytes.
-        if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
-        return;
+        await writeFile(partial, bytes, { flag: 'wx' });
+        await writeFile(`${path}.type`, contentType, { flag: 'wx' }).catch(existing);
+        await link(partial, path).catch(existing);
+      } finally {
+        await rm(partial, { force: true });
       }
-      await writeFile(`${path}.type`, contentType);
     },
     async get(key) {
       const bytes = await read(pathFor(key));
@@ -406,15 +415,15 @@ export function localDiskFileStore(
       }
       const keys: StoredKey[] = [];
       for (const name of names) {
-        if (name.endsWith('.type')) continue;
+        if (name.endsWith('.type') || name.endsWith('.partial')) continue;
         const key = `${prefix}${name.split(sep).join('/')}`;
         try {
           assertFileKey(key);
         } catch {
           continue;
         }
-        const info = await stat(join(folder, name));
-        if (info.isFile()) keys.push({ key, storedAt: info.mtime });
+        const info = await stat(join(folder, name)).catch(() => undefined);
+        if (info?.isFile() === true) keys.push({ key, storedAt: info.mtime });
       }
       return pageOf(keys, prefix, options);
     },

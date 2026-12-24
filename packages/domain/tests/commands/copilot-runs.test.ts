@@ -975,6 +975,8 @@ describe('the summary of a recorded call', () => {
         await store.put(key, bytes, type);
         if (key.includes('/call_transcript/')) throw new Error('the function was stopped');
       },
+      // Nothing runs after that, the clean-up included.
+      delete: () => Promise.reject(new Error('the function was stopped')),
     };
     await expect(
       summariseCall(

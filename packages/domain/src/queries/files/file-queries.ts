@@ -1,4 +1,5 @@
 import {
+  RefusedFilesDto,
   RetiredFileDueDto,
   type FileDto,
   type FilePurpose,
@@ -256,4 +257,19 @@ export async function refusedLeftOvers(
     .orderBy(asc(f.deleteRefusedSince), asc(f.id))
     .limit(limit);
   return rows.map((row) => row.id);
+}
+
+/**
+ * How many files of each company and kind have had bytes due for `REFUSED_TELL_DAYS` days that the
+ * store will not let go, in this bucket (`app.files_refused()`, `files.process` across the
+ * companies): codes and counts, for the notice of the hourly files sweep.
+ */
+export async function refusedFiles(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+): Promise<RefusedFilesDto[]> {
+  const rows = await ctx.tx.execute(
+    sql`select company, kind, files from app.files_refused(${bucket}::text)`,
+  );
+  return rows.map((row) => RefusedFilesDto.parse(row));
 }

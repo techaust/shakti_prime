@@ -135,11 +135,13 @@ describe('files.document.record, a sheet’s row before its bytes', () => {
       (m) => m`update files set created_at = now() - interval '25 hours' where id = ${fileId}`,
     );
     await run(worker, sweepUploads, { olderThanMinutes: 24 * 60 });
-    for (const more of [{}, { awaitingBytes: true }]) {
-      await expect(run(worker, recordRenderedFile, sheet(fileId, more))).rejects.toMatchObject({
-        code: 'conflict',
-      });
-    }
+    await expect(run(worker, recordRenderedFile, sheet(fileId))).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    // Asked to wait for its bytes again, it is told they are not wanted.
+    expect(
+      await run(worker, recordRenderedFile, sheet(fileId, { awaitingBytes: true })),
+    ).toMatchObject({ status: 'rejected' });
     expect((await row(fileId))?.status).toBe('rejected');
   });
 });
