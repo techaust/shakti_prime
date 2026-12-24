@@ -119,10 +119,17 @@ test.describe('as a tele-caller', () => {
     ).toBeVisible();
     await account.close();
     await page.goto('/inbox?view=decided');
-    const decided = rowOf(tableOrCards(page, 'What was decided'), 'Call to Kavita Saini').first();
+    const decided = rowOf(tableOrCards(page, 'What was decided'), 'Call to Kavita Saini')
+      .filter({ hasNotText: 'Added with changes' })
+      .first();
     await expect(decided).toContainText('Added');
     await expect(decided).toContainText('You');
     await expectNoAxeViolations(page);
+    // The list also holds what the other journeys decide beside this one, so only its row is pictured.
+    await snap(page, 'agent-inbox-decided', {
+      element: decided,
+      mask: [page.locator('main time')],
+    });
   });
 
   test('changes the words where they stand; leaving the page sends the answer', async ({

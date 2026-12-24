@@ -83,12 +83,19 @@ export function InboxDecided({
         );
       },
     },
-    { id: 'done', header: t('decided.done'), cell: outcome },
+    {
+      id: 'done',
+      header: t('decided.done'),
+      phonePlace: 'end',
+      phoneLabel: null,
+      cell: outcome,
+    },
     ...(Object.keys(companies).length > 1
       ? [
           {
             id: 'company',
             header: t('decided.company'),
+            phoneLabel: null,
             cell: (item: InboxDecidedItemDto) => companies[item.entityId] ?? '',
           },
         ]
@@ -105,6 +112,7 @@ export function InboxDecided({
       id: 'when',
       header: t('decided.when'),
       align: 'end',
+      phoneLabel: null,
       cell: (item) => <DateTime value={item.decidedAt} />,
     },
   ];

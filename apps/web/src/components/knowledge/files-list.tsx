@@ -109,6 +109,7 @@ export function FilesList({
     {
       id: 'for',
       header: t('list.for'),
+      phoneLabel: null,
       cell: (file) =>
         file.entityId === null
           ? t('list.everyCompany')
