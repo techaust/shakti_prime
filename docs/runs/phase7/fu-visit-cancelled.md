@@ -303,5 +303,24 @@ In the cloud, on 54335. Skill: none new; the change adds no command or table sin
 
 **`main` is in** (#475, `4ca005c5c`). The slice's two migrations are 0455 and 0456, after `main`'s last, and `pnpm db:generate` writes nothing. `app.whatsapp_queue_milestone()` differs from 0380 and `app.whatsapp_send_extras()` from 0296, their latest in the tree, only by the lines of this slice; each of the five checks keeps every value it had and gains one. No key stands twice in a shared list.
 
+#### Seat 10's work, read against the brief
+Read in the code; the look on the screen and the journeys are still to come.
+
+| Part | Verdict |
+|---|---|
+| **Cancel visit** on the schedule | whole: read when the question opens, only for a confirmed visit still to come; the button waits for nothing |
+| The four questions that end a project | whole. The answer is a read of its own (`visitCancelCheck()`), not a field of `visitsToCome()`: that read holds the button back until the count is known, and this answer must not |
+| The order's one sentence | whole |
+| The template in **WhatsApp templates** | whole: the label, the helper, one blank |
+| The client's pack | its new paragraph stood against the table with no empty line, so it was drawn as a row of the table; mended |
+| The help | the schedule, projects and templates pages whole; the **Subsidy approvals** page said nothing of the customer; added |
+| DATABASE | it cited the slice's old migration numbers; mended |
+| The journeys | the Project Manager's whole. The other is the General Manager's, who runs projects too: no role of the seed only books visits, and Admin makes no new role. That person is held by the test of `visitCancelCheck()` on both pools |
+
+`apps/web/tests/no-order-amounts.test.ts`, new on `main`, lists what every milestone sends: it has the cancellation's days now.
+
+#### Checks so far
+`pnpm typecheck`: 11 of 12, `web` failing on that list alone, then `web` passed after the mend. `pnpm build` and `js-budget`: passed, 137 pages. `pnpm test:security`: db passed, 120 files; domain running, none failed; web to come.
+
 
 ## Review
