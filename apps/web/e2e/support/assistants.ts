@@ -25,14 +25,16 @@ export async function openAssistant(page: Page, company: string, name: string): 
  */
 export const companyBox = (page: Page): Locator => page.getByLabel('Company', { exact: true });
 
+/** The views of an assistant's page, as tabs. */
+export const viewsOf = (page: Page): Locator =>
+  page.getByRole('navigation', { name: 'What to see of this assistant' });
+
 /** Turns to one of the views of an assistant's page. */
 export async function openView(
   page: Page,
   view: 'What it may do' | 'Its record' | 'What it did',
 ): Promise<void> {
-  const tab = page
-    .getByRole('navigation', { name: 'What to see of this assistant' })
-    .getByRole('link', { name: view });
+  const tab = viewsOf(page).getByRole('link', { name: view });
   await (await hydrated(tab)).click();
   await expect(tab).toHaveAttribute('aria-current', 'page');
 }

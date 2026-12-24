@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { expectAllInSight } from './support/in-sight';
 import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
 
 // DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
@@ -216,6 +217,10 @@ test.describe('as the Executive, privacy cases', () => {
       page.getByText(`${noOfficerCompany.name} has not named its grievance officer yet`),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add grievance officer' })).toBeVisible();
+    // Every company and every view of its cases, on the smallest phone too.
+    for (const name of ['Company', 'Which cases']) {
+      await expectAllInSight(page, page.getByRole('navigation', { name, exact: true }));
+    }
 
     // RCREF's officer, saved again unchanged (the seed set it), so the landing page stays the same.
     await page.goto(`/admin/privacy?company=${String(contactCompany.entityId)}`);

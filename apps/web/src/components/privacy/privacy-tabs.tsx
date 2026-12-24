@@ -18,13 +18,16 @@ export async function CompanyTabs({
   if (companies.length < 2) return null;
   const t = await getTranslations('privacy');
   return (
-    <PageTabs label={t('companiesLabel')}>
-      {companies.map((c) => (
-        <PageTab key={c.id} asChild current={c.id === entityId}>
-          <Link href={hrefOf(c.id)}>{c.name}</Link>
-        </PageTab>
-      ))}
-    </PageTabs>
+    // Four names are wider than a phone: they go on in a second line, so that all stand in sight.
+    <div className="max-md:[&_ul]:flex-wrap">
+      <PageTabs label={t('companiesLabel')}>
+        {companies.map((c) => (
+          <PageTab key={c.id} asChild current={c.id === entityId}>
+            <Link href={hrefOf(c.id)}>{c.name}</Link>
+          </PageTab>
+        ))}
+      </PageTabs>
+    </div>
   );
 }
 

@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test';
-import { ASSISTANTS, companyBox, openAssistant, openView, workLine } from './support/assistants';
+import {
+  ASSISTANTS,
+  companyBox,
+  openAssistant,
+  openView,
+  viewsOf,
+  workLine,
+} from './support/assistants';
 import {
   expect,
   expectNoAxeViolations,
@@ -10,6 +17,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { expectAllInSight } from './support/in-sight';
 import { pickMore } from './support/more';
 import { AUTONOMY, KILL_SWITCH } from './support/users';
 
@@ -186,6 +194,7 @@ test.describe('what an assistant may do, as an Executive', () => {
 
   test('its page reads the same in every layout', async ({ page }) => {
     await openAssistant(page, 'Agro Solar Hub', NAME);
+    await expectAllInSight(page, viewsOf(page));
     await expectNoAxeViolations(page);
     await snap(page, 'assistant-settings', { element: page.locator('main') });
   });

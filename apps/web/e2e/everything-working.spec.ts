@@ -64,13 +64,24 @@ test.describe('as an Executive', () => {
     await expect(async () => {
       await page.reload();
       await expect(held).toBeVisible({ timeout: 3_000 });
+      // One a project (`failedWebhook()` of the seed); one handled again is away until it fails again.
+      await expect(
+        todo(page).filter({ hasText: '3 messages that came in were not handled' }),
+      ).toHaveCount(1, { timeout: 100 });
       await expect(todo(page).filter({ hasText: 'for a form nobody connected' })).toHaveCount(0, {
         timeout: 100,
       });
     })
       .toPass({ timeout: 20_000 })
       .catch(() => undefined);
-    // Nor is which systems it names: another journey may have just sent one something.
+    // Nor is which systems it names, or whose last message a row tells of: another journey may have
+    // just sent one something. What changes inside a value that is masked whole is left out, or its
+    // own mask would stand wherever the words before it end.
+    await page
+      .locator('main :is([data-dynamic] time, [role="status"] [data-dynamic])')
+      .evaluateAll((inner) => {
+        for (const part of inner) (part as HTMLElement).style.display = 'none';
+      });
     await snap(page, 'everything-working', { mask: [answer] });
   });
 

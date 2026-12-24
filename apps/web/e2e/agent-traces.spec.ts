@@ -11,6 +11,7 @@ import {
   test,
 } from './support/fixtures';
 import { companyBox } from './support/assistants';
+import { expectAllInSight } from './support/in-sight';
 import { pickMore } from './support/more';
 
 // G6 the traces an Executive reads (docs/runs/phase6/g6-phase6-exit.md point 10). The seed records
@@ -45,6 +46,10 @@ test.describe('the agents’ runs, as an Executive', () => {
     const run = rowOf(runs, 'It gave a quantity outside what the sizing allows');
     await expect(run).toHaveCount(1);
     await expect(run).toContainText('Make a draft quote from a sizing');
+    // Both choices and the way to clear them, on the smallest phone too.
+    const filters = page.getByRole('search');
+    await expect(filters.getByRole('button', { name: 'Clear them' })).toBeVisible();
+    await expectAllInSight(page, filters);
     await expectNoAxeViolations(page);
     await snap(page, 'agent-runs', { element: page.locator('main') });
 

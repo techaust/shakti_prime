@@ -79,7 +79,7 @@ export async function AssistantRuns({
     <>
       <div className="flex flex-wrap items-start gap-2">
         {box}
-        <ListFilters label={t('filters')} filters={filters} startsOver={['cursor']} />
+        <ListFilters label={t('filters')} wraps filters={filters} startsOver={['cursor']} />
       </div>
       {page.ok ? (
         <RunsTable rows={page.data.items} entityId={entityId} named={agent === undefined} />

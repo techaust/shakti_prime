@@ -9,6 +9,7 @@ import {
   test,
   showCompany,
 } from './support/fixtures';
+import { expectAllInSight } from './support/in-sight';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS } from './support/users';
 
 test.describe('as an Executive', () => {
@@ -74,6 +75,7 @@ test.describe('as an Executive', () => {
     await expect(grid.getByText('Lead added')).toHaveCount(SNAPSHOT_LEADS.length, {
       timeout: 30_000,
     });
+    await expectAllInSight(page, page.getByRole('search', { name: 'Narrow the activity log' }));
     await expectNoAxeViolations(page);
     // The window's dates are today's and the last week's.
     await snap(page, 'activity-log', {

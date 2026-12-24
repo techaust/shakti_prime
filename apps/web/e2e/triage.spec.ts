@@ -50,9 +50,21 @@ test.describe('as an Executive', () => {
     await expect(page.getByText('Not enough yet to work on its own.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Is it getting better?' })).toBeVisible();
     await expectNoAxeViolations(page);
-    // The period runs to today, so its dates are masked.
+    // The period runs to today, so its dates are masked, and with them the line of weeks at the
+    // chart's foot, whole: its first and last week move every Monday, and so does how many it names.
+    const weeks = page
+      .getByRole('figure')
+      .getByText(/^\d{2}-\d{2}$/)
+      .filter({ visible: true })
+      .first()
+      .locator('..');
+    await expect(weeks).toBeVisible();
     await snap(page, 'triage-proposals', {
-      mask: [page.getByLabel('From', { exact: true }), page.getByLabel('To', { exact: true })],
+      mask: [
+        page.getByLabel('From', { exact: true }),
+        page.getByLabel('To', { exact: true }),
+        weeks,
+      ],
     });
 
     // A period the report refuses is named under the dates, not sent.
