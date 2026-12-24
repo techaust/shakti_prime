@@ -332,4 +332,8 @@ Approved, the seven decisions too: 6 mends a real fault. **The register:** as yo
 - **Pictures, for the prep.** Changed by this slice: `team-member-phones` (a second phone, the new button), `hr-people` (the tab Phones) and `notification-settings` (the new notice's row). New: `hr-phones` and `phone-empty-question`. Never made, from vs-shell: `settings`, `person-menu`, `menu-tele-caller`, `menu-executive`, `phone-bar`. With pictures compared, 42 cases of the three projects stopped at one, `hr-people` and `notification-settings` among them; for the rest, this machine smooths text otherwise than the baselines (seen on `not-found-tele-caller`; `privacy-notice` and `companies`, which this slice does not touch, differ too), and `hr-shifts` also holds the shifts earlier projects added. Not each was looked at, so the prep's run in the image decides.
 - **For the lead:** `apps/web/js-budget.json` has a line for `/hr/phones` (189.2 kB measured, 199 kB allowed), so the pull request needs the owner's `checks-ok`. `apps/web/src/components/finance/expense-words.test.tsx:57` fails from vs-field-2's words, not touched here (web's unit tests: 3,226 of 3,228 pass, 1 skipped).
 
+### 24-12-2026, the lead: the app's part begins now
+
+`fix/fu-phone-keeps` is written and pushed whole (`cd8802da1`: a type error, a lint error and its suites are what is left), so there is nothing to wait for: take `origin/fix/fu-phone-keeps` in as it stands and build the app's part on it, then take its later pushes in before the suites. The two sides merge together, since an order no phone obeys must not be offered. `feat/vs-people-hr` draws the staff list anew: *Phones* keeps its tab there. Then `report: fu-phone-empty done`; seat 3's review opens on it.
+
 ## Review
