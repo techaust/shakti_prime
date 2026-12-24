@@ -640,26 +640,78 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 
 ### fu-as-read-b, seat 11 (lane 1031)
 
-Opus 5.6 at high. Each row is done with its test on two connections (`tests/held-to-page.ts`), left to the area's branch that has mended it, or left with its reason.
+24-12-2026, Opus 5.6 at high. **The command side of this half stands:** 22 commands hold a press to what its page showed, each with a test on two connections, and what the areas had mended already is left to them and named. No screen sends the facts yet, since every one of them is built anew on an area's branch: `seen` stays optional, and [`as-read-waits.test.ts`](../../../packages/domain/src/command/as-read-waits.test.ts) names the 23 presses with their screens and branches. No migration, no new sentence, no agent's prompt, tool or eval set, no change of the helper.
 
-| Row | State | Where |
+#### The rows
+
+| Row | State | What the page sends; who changed it |
 |---|---|---|
-| `projects.slot.confirm` | mended by half a (1d8764adb, 85ac7fa7a on `fix/fu-as-read-a`); the same lines stand here, so the two halves join without a conflict | |
-| `projects.slot.move`, `projects.slot.cancel` | done | the visit's time, people and state |
-| `projects.crew.save` | done | name, lead, people, on the board or not |
-| `crm.account.update`, `crm.contact.update`, `crm.site.upsert` | done | the form's own fields, a person's numbers and a site's point too; the field app keeps `editedAt` |
-| `crm.opportunity.assign`, `crm.opportunity.stage.move` | done | whose lead it was, the stage it stood at; who changed it comes from the timeline |
-| `messaging.message.send` | done | the chat's newest message; a template's name and values too |
-| `calls.call.dial` | done | the last four digits the page showed, in place of the number's id, which no page holds |
-| `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: `feat/vs-projects` | |
-| `projects.subsidy.gate.approve` | done | which sending of the papers was read (the load is frozen while they are out) |
-| `documents.request.create` | done | the documents missing, as the page showed them |
-| `crm.score_rule.set`, `crm.disposition.set`, `crm.stage.reorder`, `crm.stage.update`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`, `projects.template.publish`, `projects.checklist.publish` | mended by the area: `feat/vs-settings-work` | |
-| `crm.commission_rule.set` | done | the rule with no end, that the new one ends |
-| `agents.config.set` | mended by the area: `feat/vs-settings-systems` (`agents.settings.save`) | |
-| `tally.connector.rotate`, `privacy.contact.set` | done | the two keys by their last four characters; the contact or none |
-| `hr.incentive.confirm_month` | done | to how many, and how much |
-| `hr.salary_sheet.issue` | done | one mark of every row, which the check now answers (`figures`) |
-| `knowledge.playbook.approve`, `.edit`, `.retire` | done | the rule's words, and for `.retire` whether it is in force |
-| `knowledge.transcript.correct` | done | the time of the last correction, which can only be named |
-| `notifications.notice.read_all` | done | `seenNewestId`: nothing is refused, one that came since stays unread |
+| `projects.slot.confirm` | mended by half a: 1d8764adb and 85ac7fa7a on `fix/fu-as-read-a`, `schedule-slots.ts`. The same lines stand here | when, and who goes |
+| `projects.slot.move`, `.cancel` | done, af78c4877 | the same, and proposed or booked: a booked one is told to the customer |
+| `projects.crew.save` | done, af78c4877 | name, lead, people in any order, on the board or not |
+| `crm.account.update` | done, eb0f31dc5 | name, type, GSTIN, billing state |
+| `crm.contact.update` | done, eb0f31dc5 | name, email, language, and the numbers with the main one |
+| `crm.site.upsert` | done, eb0f31dc5 | the form's fields and the point on the map |
+| `crm.opportunity.assign`, `.stage.move` | done, 7e5b95b36 | whose lead it was; the stage it stood at. The name comes from the lead's timeline, since its row is saved for other reasons too |
+| `messaging.message.send` | done, 7e5b95b36 | the chat's newest message, of either side; with a template also its name and what each value stands for |
+| `calls.call.dial` | done, 7e5b95b36 and 8fce2ddc2 | the last four digits beside *Call* |
+| `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: 1af4d2e79 on `feat/vs-projects`, `assign-project.ts` and `subsidy-flow.ts` (`shown`) | |
+| `projects.subsidy.gate.approve` | done, 53525fbe5 | which sending of the papers was read; the load cannot change while they are out |
+| `documents.request.create` | done, 53525fbe5 | the documents missing; nobody is named |
+| `crm.score_rule.set`, `crm.disposition.set`, `crm.stage.reorder` and `.update` (by `crm.pipeline.save`), `documents.requirement.set`, `projects.template.publish`, `projects.checklist.publish` | mended by the area: 3cfc51bb6 on `feat/vs-settings-work` (`score-rules.ts`, `set-dispositions.ts`, `save-pipeline.ts`, `requirements.ts`, `publish-template.ts`, `qc-checklist.ts`) | |
+| `crm.source.set`, `crm.referral_partner.set` | mended by the area: 131345c6f on `feat/vs-settings-work` (`ingest-sources.ts`, `referrals.ts`) | |
+| `crm.commission_rule.set` | done, aa9e058c3: the area left it open | the rule with no end that the new one ends |
+| `agents.config.set` | mended by the area: 12d562567 on `feat/vs-settings-systems`, `agents/config.ts` (`agents.settings.save`) | |
+| `tally.connector.rotate` | done, aa9e058c3 | both keys by their last four characters; nobody is named, the office's computer writes its row |
+| `privacy.contact.set` | done, aa9e058c3 | the contact, or that there is none |
+| `hr.incentive.confirm_month` | done, 591cf7be8 | to how many, and how much, as `feat/vs-people-hr` words its question |
+| `hr.salary_sheet.issue` | done, 591cf7be8 | one mark of every person's row, which the check now answers (`figures`) |
+| `knowledge.playbook.approve`, `.edit`, `.retire` | done, e6aeb46f8 | the rule's words; to retire, also whether it is in force. Who, without the time: the check for clashes writes the row after each wording |
+| `knowledge.transcript.correct` | done, e6aeb46f8 | the time of the last correction; when, and not who |
+| `notifications.notice.read_all` | done, e6aeb46f8 | `seenNewestId`: nothing is refused, a notice that came since stays unread |
+
+The rows of `feat/vs-settings-people` and `fix/fu-two-tabs` were given out before and are not of this half.
+
+#### Who calls them
+**A person from a page alone:** all but these.
+
+| Command | Also run by, with nothing to send |
+|---|---|
+| `projects.slot.confirm` | `projects.visit.book`, in the change that proposes the visit |
+| `crm.site.upsert` | the field app's sync, which keeps its own `editedAt`; the demonstration data |
+| `crm.opportunity.assign` | Triage, by itself or approved; a voice command; `crm.lead.reassign_all`; the demonstration data |
+| `crm.opportunity.stage.move` | `calls.call.log`, whose result moves the lead on; the demonstration data |
+| `messaging.message.send` | `messaging.template.request`, the Co-pilot's approved template. The Concierge's reply queues by its own way and is not held to it |
+| `documents.request.create` | the Orchestrator's draft, when a person approves it |
+| `knowledge.playbook.retire` | `knowledge.playbook.resolve_conflict` |
+
+None of these is refused now where it was right before; the suites of the sync, the assistants, the voice commands and the call results ran green. **For these seven `seen` stays optional for good**, also when their screens send it. Half a's list counts `projects.slot.confirm` and `crm.opportunity.stage.move` among those that become required: one line each is due there at the join.
+
+#### What each area does at its screen
+- **All:** the names of the facts are the contract's (`…AsRead` beside each input). Send them as the question or form was opened, make `seen` required but for the seven above, and take the line out of `as-read-waits.test.ts`.
+- **Visits:** a crew from the board is `archived: false`.
+- **Leads:** the newest message is the first of the thread's page. Its id can only be named, so give `useAsRead()` the reading of the chat again as its fourth argument, or what was typed is lost.
+- **Projects:** its branch asks only for the papers a customer gives (`asked`): the press is to be compared with what its page names, `asked` or all that is `missing`.
+- **People and HR:** the two figures are `onConfirm` of its month's summary; `figures` comes with the check.
+- **The shell:** `markAllNoticesRead()` of `actions/notifications.ts` takes only the form's key and has to pass the id on.
+
+#### For the lead
+1. **A gap beside the helper, for seat 9 or you.** Your third mend (N3) stands in `checkedInput()`, which a press from a page does not reach first: `parseInput()` (`apps/web/src/actions/support.ts:119`) refuses a `seen` of another form before it as `validation_failed`, so the person reads "Some details are missing or incorrect. Please check and try again." and not the sentence that asks to refresh. By reading. The mend is the same line there: every issue under `seen` answers `conflict`.
+2. **What will conflict,** by trial merges against what each branch had with this one's start. Half a: `schedule.test.ts` alone (both blocks stay). `feat/vs-projects`, and `feat/vs-visits` which holds it: the contract and command of the gate (`ApproveSubsidyGateInput` exists on both: one input with both sets of fields), `documents/request.ts` and two suites. `feat/vs-settings-work`: `config.ts`, `referrals.ts`, one suite. `feat/vs-people-hr`: the salary sheet's contract, command and query. `phase5.ts` of the tests with the three branches of people. `feat/vs-settings-systems`: one suite. Customers, Leads, Assistants, the shell and `main`: nothing.
+3. `feat/vs-projects` compares the load of an approval too. With `submittedAt` held to, that is a second guard and does no harm.
+
+#### Decided without the brief
+1. `calls.call.dial` takes the last four digits and not the number's id. No page holds the id, and a call by id would ring the old number in silence where a colleague had just put another first. The press is told of the new digits before the calling rules, which would speak of a number the page never showed.
+2. Any newer message holds back an answer, the customer's too. It is what the chat shows; a narrower rule (a colleague's alone) is one condition.
+3. Turns of their own (an advisory lock by name) where no row can be locked first: the commission rules of a partner, a connector's keys, a company's first privacy contact. The three commands on a connector's keys take the same one.
+4. `crm.account.update` locks the customer before it reads, as its update does anyway, so writes about the customer do not wait.
+5. Out of the trail (`auditInput`): the facts of customers, rules and salary sheets, and the amount of a month's incentives.
+6. A new crew or site sent with `seen` is refused: nobody has read it.
+
+#### The tests
+- **`expectHeldToPage()`** (`packages/domain/tests/held-to-page.ts`) runs the whole of step 9 for one command: read while the change stands open, refused with nothing changed, told again of a second change still open, and passed with what it was told. AGENTS §5 names it.
+- **New:** 23 cases in 15 suites on Postgres, the visit's confirmation of half a beside them, and 24 in the list. Three presses do not wait for an open change, since nothing locks what they read, and do what was read: a call, a document asked for, a sheet.
+- **Seen to fail:** with the check made to pass everything, all that rest on it failed (22, and the confirmation); the notices' with its condition taken out; the three with a turn of their own with the turn taken out. For that the helper's last press now goes by what was told and not by a page read anew.
+
+#### Checks
+CHECKS_HERE
