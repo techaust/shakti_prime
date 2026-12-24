@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TaskKindSchema, TaskStateSchema } from '../../crm/enums';
+import { TaskKindSchema, TaskRoutedReasonSchema, TaskStateSchema } from '../../crm/enums';
 import { EntityIdSchema, IdSchema } from '../../ids';
 
 /** A short label a person gives a task, beside its kind (also a spoken title's bound, VC1). */
@@ -49,6 +49,8 @@ export const TaskDto = z
     teamId: IdSchema.nullable(),
     kind: TaskKindSchema,
     title: z.string().nullable(),
+    /** Why it came to this person in place of the one it is meant for; null for every other task. */
+    routedReason: TaskRoutedReasonSchema.nullable(),
     dueAt: z.iso.datetime(),
     state: TaskStateSchema,
     doneAt: z.iso.datetime().nullable(),

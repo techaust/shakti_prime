@@ -1,6 +1,6 @@
 // The field app's Tailwind theme, read from @shakti/tokens (docs/08-design-system.md §2–§5): every
-// colour is a CSS variable whose value the app sets from the tokens for the phone's light or dark
-// setting (src/theme.tsx), and the spacing, radii and type sizes are the tokens' own numbers. No
+// colour is a CSS variable whose value the app sets from the tokens for the look
+// chosen on the phone (src/theme.tsx), and the spacing, radii and type sizes are the tokens' own numbers. No
 // colour is written here. Tailwind (and NativeWind through it) loads this file with jiti, which
 // reads the import syntax and the tokens' TypeScript.
 import { aliases, colors, scale } from '@shakti/tokens';
@@ -26,7 +26,12 @@ export default {
       ]),
     ),
     extend: {
-      minHeight: { control: `${String(scale.control.phone)}px` },
+      minHeight: {
+        control: `${String(scale.control.phone)}px`,
+        // The bar at the foot: an icon, its word and the room of a thumb round them.
+        bar: `${String(scale.control.phone + scale.space[4])}px`,
+      },
+      minWidth: { control: `${String(scale.control.phone)}px` },
     },
   },
 };

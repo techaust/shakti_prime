@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { ErrorKey } from '../i18n/types';
+import { useErrorWords } from '../i18n/use-error-words';
 
 // The button lives in a module of its own, so the root error screen takes it without the forms'
 // translated parts (WEB-1).
@@ -37,9 +37,13 @@ export function Field({ label, id, children }: { label: string; id: string; chil
 /**
  * What a form needs to report an answer (AUDIT M50, L15): its own error id (a page can hold two
  * forms), a count of attempts so a repeated error is announced again, and the form element, so
- * focus moves to the first field the answer marks as wrong.
+ * focus moves to the first field the answer marks as wrong, or to the one `focus` names when the
+ * form says what is wrong above its boxes.
  */
-export function useFormFeedback(state: object): {
+export function useFormFeedback(
+  state: object,
+  focus = '[aria-invalid="true"]',
+): {
   errorId: string;
   attempt: number;
   formRef: RefObject<HTMLFormElement | null>;
@@ -47,15 +51,13 @@ export function useFormFeedback(state: object): {
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [attempt, setAttempt] = useState(0);
-  const first = useRef(true);
+  const seen = useRef(state);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (seen.current === state) return;
+    seen.current = state;
     setAttempt((n) => n + 1);
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [state]);
+    formRef.current?.querySelector<HTMLElement>(focus)?.focus();
+  }, [state, focus]);
   return { errorId, attempt, formRef };
 }
 
@@ -72,14 +74,34 @@ export function validityMessage(
   return t('invalid');
 }
 
+/**
+ * The box of a public page: 44 px on every screen, as the page is about little else, with text of
+ * 16 px, under which an iPhone zooms the page when the box is touched. A wrong one has a red edge
+ * beside its sentence. `CODE_BOX` is the one for a code, larger, its characters set apart.
+ */
+const PUBLIC_BOX =
+  'bg-surface border-border-strong text-text w-full rounded-md border px-3 font-normal aria-invalid:border-danger';
+export const LARGE_BOX = `${PUBLIC_BOX} text-h3 min-h-control-phone`;
+const CODE_BOX = `${PUBLIC_BOX} text-h2 min-h-14 tracking-widest tabular-nums`;
+const INPUT_LOOK = {
+  default: 'bg-surface border-border-strong text-text h-9 rounded-md border px-3 max-md:h-11',
+  large: LARGE_BOX,
+  code: CODE_BOX,
+} as const;
+
 export function TextInput({
   className = '',
   invalid = false,
   errorId,
+  size = 'default',
   onInvalid,
   onInput,
   ...props
-}: ComponentProps<'input'> & { invalid?: boolean; errorId?: string }) {
+}: Omit<ComponentProps<'input'>, 'size'> & {
+  invalid?: boolean;
+  errorId?: string;
+  size?: 'default' | 'large' | 'code';
+}) {
   const t = useTranslations('fields');
   return (
     <input
@@ -95,7 +117,7 @@ export function TextInput({
         e.currentTarget.setCustomValidity('');
         onInput?.(e);
       }}
-      className={`bg-surface border-border-strong text-text h-9 rounded-md border px-3 max-md:h-11 ${className}`}
+      className={`${INPUT_LOOK[size]} ${className}`}
     />
   );
 }
@@ -110,27 +132,48 @@ export function blockWhilePending(pending: boolean) {
 /**
  * A catalogue error under `errors.*`, or nothing. An unexpected failure also shows the reference
  * the person reads to support (docs/08-design-system.md §11). `attempt` remounts the alert, so a screen reader
- * announces the same sentence again after another failed try (AUDIT M50).
+ * announces the same sentence again after another failed try (AUDIT M50). `sentence` is the
+ * failure's own, when the server's page brought it.
  */
 export function FormError({
   errorKey,
-  reference,
-  id,
   attempt = 0,
+  ...alert
 }: {
   errorKey: string | undefined;
+  sentence?: string | undefined;
   reference?: string | undefined;
   id: string;
   attempt?: number;
 }) {
-  const t = useTranslations('errors');
-  const app = useTranslations('app');
   if (errorKey === undefined) return null;
-  // An action answers a string; only a key the catalogue has is shown, never a raw key path.
-  const known: ErrorKey = t.has(errorKey as ErrorKey) ? (errorKey as ErrorKey) : 'internal';
+  return <ErrorAlert key={`${String(attempt)} ${errorKey}`} errorKey={errorKey} {...alert} />;
+}
+
+/**
+ * One failure said once: nothing until its sentence is here, then the alert, which keeps the words
+ * it was first read out with even when the file of sentences comes later.
+ */
+function ErrorAlert({
+  errorKey,
+  sentence,
+  reference,
+  id,
+}: {
+  errorKey: string;
+  sentence?: string | undefined;
+  reference?: string | undefined;
+  id: string;
+}) {
+  const app = useTranslations('app');
+  const words = useErrorWords(sentence === undefined ? errorKey : undefined);
+  const now = sentence ?? words(errorKey, { reference });
+  const [said, setSaid] = useState(now);
+  if (said === undefined && now !== undefined) setSaid(now);
+  if (said === undefined) return null;
   return (
-    <p key={attempt} id={id} role="alert" className="text-danger text-sm">
-      {t(known)}
+    <p id={id} role="alert" className="text-danger text-sm">
+      {said}
       {reference === undefined ? null : (
         <span className="block">{app('reference', { reference })}</span>
       )}

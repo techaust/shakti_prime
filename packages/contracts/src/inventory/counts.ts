@@ -260,6 +260,20 @@ export type StockCountSheetDto = z.infer<typeof StockCountSheetDto>;
 /** A quantity that may be below zero: a variance, or what moved during the count. */
 export const SignedStockQtySchema = z.string().regex(/^-?\d{1,9}\.\d{3}$/);
 
+/**
+ * Where the records had a serial that was found somewhere else: the bin its find takes it out of,
+ * with its hub, and whether that bin has a line of its own for the serial in the same count.
+ */
+export const StockCountFoundFromDto = z
+  .object({
+    binCode: z.string(),
+    hubCode: z.string(),
+    hubName: z.string(),
+    inCount: z.boolean(),
+  })
+  .strict();
+export type StockCountFoundFromDto = z.infer<typeof StockCountFoundFromDto>;
+
 /** One line of the review (`inventory.stock.adjust`). */
 export const StockCountReviewLineDto = z
   .object({
@@ -285,6 +299,12 @@ export const StockCountReviewLineDto = z
     recountOpen: z.boolean(),
     /** Counted less expected; null while uncounted or asked for again. */
     variance: SignedStockQtySchema.nullable(),
+    /**
+     * The other bin the records had this serial in, where the line's find moves it here: what the
+     * post will do while the count is live, what it did once posted. Null on every other line, and
+     * on a cancelled count.
+     */
+    foundFrom: StockCountFoundFromDto.nullable(),
     /**
      * The variance's value, only with `finance.cost.read`: at the cost each movement posted with
      * once the count is posted, else at the moving average now; null where no cost is known.

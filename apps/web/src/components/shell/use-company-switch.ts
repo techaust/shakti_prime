@@ -4,7 +4,9 @@ import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useTransition, type RefObject } from 'react';
 import { switchEntity } from '../../actions/auth';
-import type { ErrorKey } from '../../i18n/types';
+import { errorWords } from '../../i18n/error-words';
+import { useSayError } from '../../i18n/use-error-words';
+import { connectionDropped } from '../screens/settle';
 
 /**
  * The company a change is on its way to. Kept outside the shell, since the change ends in a
@@ -37,7 +39,7 @@ export function useCompanySwitch(): {
   pending: boolean;
   switchTo: (entityId: number | undefined, returnTo: string) => void;
 } {
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   const [pending, startTransition] = useTransition();
   function switchTo(entityId: number | undefined, returnTo: string) {
@@ -46,11 +48,15 @@ export function useCompanySwitch(): {
     form.set('returnTo', returnTo);
     onItsWay = { entityId };
     startTransition(async () => {
-      const result = await switchEntity(form);
+      const result = await switchEntity(form).catch((e: unknown) => {
+        // A press whose answer got lost is said too; the way to the new page is not a failure.
+        if (connectionDropped(e)) return { error: 'connection_lost', reference: undefined };
+        throw e;
+      });
       if (result.error === undefined) return;
+      await errorWords.ready(result.error);
       onItsWay = undefined;
-      const key = result.error as ErrorKey;
-      toast.error(errors(errors.has(key) ? key : 'internal'), {
+      toast.error(sayError(result.error, result.reference), {
         ...(result.reference === undefined
           ? {}
           : { description: app('reference', { reference: result.reference }) }),
