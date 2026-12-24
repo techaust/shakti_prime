@@ -128,7 +128,7 @@ export async function JobNeeds() {
               check === null
                 ? t('checkNone')
                 : check.sent === null || check.sent === 'rejected'
-                  ? t(check.sent === null ? 'checkToFill' : 'checkAgain', { count: check.points })
+                  ? t(check.sent === null ? 'checkToFill' : 'sentBack', { count: check.points })
                   : t(check.sent === 'signed_off' ? 'checkSigned' : 'checkSent'),
           },
         ]}

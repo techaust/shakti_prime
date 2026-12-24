@@ -1612,7 +1612,17 @@
       "titles": {
         "caller": "{count, plural, one {# call to make now} other {# calls to make now}}",
         "converter": "{count, plural, one {# next step for your customers} other {# next steps for your customers}}",
-        "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}"
+        "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}",
+        "store": "The store today",
+        "inventory": "{count, plural, one {# dispatch to pick} other {# dispatches to pick}}",
+        "projectNone": "No visits today",
+        "project": "{count, plural, one {# visit today} other {# visits today}}",
+        "projectClash": "{count, plural, one {# visit today} other {# visits today}}, {clashing, plural, one {# clash} other {# clashes}}",
+        "fieldNow": "{visit}",
+        "fieldUntil": "{visit}, until {time}",
+        "fieldNext": "Next: {visit}, at {time}",
+        "accounts": "Money to settle today",
+        "hr": "{count, plural, one {# answer to give} other {# answers to give}}"
       },
       "when": "{weekday} {date}, {company}",
       "whenAll": "{weekday} {date}, {count} companies",
@@ -1626,18 +1636,34 @@
         "left": "Left",
         "to_leave": "To leave",
         "new_leads": "New leads",
-        "late": "Late"
+        "late": "Late",
+        "coming_in": "Coming in",
+        "eway": "E-way bills",
+        "reminders": "Reminders",
+        "tally": "Tally",
+        "at_work": "At work",
+        "not_in": "Not in yet",
+        "on_leave": "On leave"
       },
       "tone": {
         "done": "Done",
         "to_come": "To come",
-        "late": "Late"
+        "late": "Late",
+        "cameIn": "Came in",
+        "expected": "Expected today",
+        "away": "Not at work",
+        "atWork": "At work",
+        "wentHome": "Checked out",
+        "notYet": "Not yet today"
       },
       "times": {
         "span": "{from} to {to}",
         "at": "At {from}",
         "since": "Since {from}",
-        "allDay": "All day"
+        "allDay": "All day",
+        "until": "Until {to}",
+        "soFar": "So far today",
+        "lastRead": "Last read {when}"
       },
       "visit": "{step}, {place}",
       "visitStep": "Visit, {place}",
@@ -1647,14 +1673,28 @@
       "dispatch": "Dispatch {number}",
       "handedOver": "{count} handed over",
       "firstCalls": "{count, plural, one {# first call} other {# first calls}}",
-      "noCustomer": "A customer"
+      "noCustomer": "A customer",
+      "away": "Away",
+      "morePeople": "{count, plural, one {and # more person on the schedule} other {and # more people on the schedule}}",
+      "checkedIn": "Checked in at {time}",
+      "remindersSent": "{count} sent",
+      "tallyRead": "Read until {time}",
+      "tallyNotToday": "Not read today",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "noNumber": "{who} has none",
+      "noNumbers": "{count} have none"
     },
     "actions": {
       "startCalling": "Start calling",
       "openConverting": "Open Converting",
       "setTargets": "Set targets",
       "openTeam": "Open team queues",
-      "openQueue": "Open {name}’s queue"
+      "openQueue": "Open {name}’s queue",
+      "addWalkIn": "Add a walk-in",
+      "openDispatch": "Open Dispatch",
+      "startPicking": "Start picking",
+      "bookVisit": "Book a visit",
+      "openJob": "Open this job"
     },
     "sections": {
       "nextUp": "Next up",
@@ -1662,7 +1702,9 @@
       "pastLimit": "Past its limit",
       "alsoWaiting": "Also waiting",
       "waits": "Waits for you",
-      "allSteps": "All {count} in Converting"
+      "allSteps": "All {count} in Converting",
+      "customers": "Your customers",
+      "allLeaves": "All {count} to decide"
     },
     "quiet": {
       "plain": "Nothing waits for you right now.",
@@ -1694,7 +1736,8 @@
         "send": "Send",
         "match": "Match",
         "pay": "Pay",
-        "bookVisit": "Book"
+        "bookVisit": "Book",
+        "addNumber": "Add number"
       },
       "buttonFor": "{button}: {what}",
       "days": "{count, plural, one {# day late} other {# days late}}",
@@ -1858,7 +1901,8 @@
           "one": "The count of {who} is ready to check",
           "many": "{count, plural, one {# stock count is ready to check} other {# stock counts are ready to check}}",
           "detail": "Sent {when}.",
-          "details": "The first was sent {when}."
+          "details": "The first was sent {when}.",
+          "differ": "{differ, plural, =0 {Every item is as the records say.} one {# item differs from the records.} other {# items differ from the records.}} Sent {when}."
         },
         "claims_at_supplier": {
           "one": "A warranty claim waits for {who}",
@@ -2066,7 +2110,24 @@
         "money": "the money to come in",
         "stuck": "the late projects",
         "briefing": "this morning’s summary",
-        "list": "this list"
+        "list": "this list",
+        "goodsOut": "the goods going out",
+        "goodsIn": "the goods coming in",
+        "runningLow": "what runs low",
+        "counts": "the stock counts",
+        "toPick": "the goods to pick",
+        "notMoving": "what does not move",
+        "tomorrow": "tomorrow’s visits",
+        "stages": "the subsidy stages",
+        "job": "this job",
+        "nextVisits": "your next visits",
+        "ownWork": "your days and claims",
+        "whoToAsk": "who to ask first",
+        "dealers": "the dealers over their limit",
+        "monthEnd": "the month end",
+        "notIn": "who is not in yet",
+        "clashes": "today’s visits",
+        "leaves": "the leave to decide"
       }
     },
     "roles": {
@@ -2077,6 +2138,202 @@
       "accounts": "Accounts",
       "executive": "The business",
       "inventory": "Stock"
+    },
+    "goodsOut": {
+      "title": "Goods going out",
+      "link": "All goods to send",
+      "empty": "Nothing is packed and waiting to leave.",
+      "for": "For",
+      "order": "Order",
+      "state": "Where it stands",
+      "ready": "Ready to leave",
+      "orderItems": "{number}, {count, plural, one {# item} other {# items}}",
+      "transfer": "To another store, {count, plural, one {# item} other {# items}}",
+      "holdsMore": "{hold} and {count} more"
+    },
+    "goodsIn": {
+      "title": "Goods coming in",
+      "link": "All {count} orders",
+      "empty": "No order is on its way.",
+      "goods": "Goods",
+      "goodsMore": "{item} and {count, plural, one {# more item} other {# more items}}",
+      "vendor": "Supplier",
+      "state": "When",
+      "late": "{count, plural, one {# day late} other {# days late}}",
+      "noDay": "No day given",
+      "today": "Expected today",
+      "dueOn": "Expected {date}",
+      "wasDue": "Was due {date}"
+    },
+    "low": {
+      "title": "Running low",
+      "link": "All that runs low",
+      "at": "{item}, {hub}",
+      "of": "{free} of {level}",
+      "note": "What is free now, of the level to buy more at."
+    },
+    "counts": {
+      "title": "Stock count",
+      "link": "All open counts",
+      "review": "Counted. It waits for its check.",
+      "open": "Not started yet.",
+      "counted": "{counted} of {count, plural, one {# item} other {# items}} counted.",
+      "goOn": "Go on",
+      "of": "the count of {hub}"
+    },
+    "toPick": {
+      "title": "To pick",
+      "caption": "Dispatches to pick, the oldest first",
+      "link": "All {count} to pick",
+      "empty": "Nothing waits to be picked.",
+      "for": "For",
+      "order": "Order",
+      "items": "Items to pick",
+      "since": "Waits since",
+      "transfer": "To another store"
+    },
+    "notMoving": {
+      "title": "Not moving",
+      "note": "No movement in {days} days",
+      "label": "Items",
+      "link": "{count, plural, one {See the item} other {See the # items}}"
+    },
+    "clash": {
+      "word": "Clash",
+      "open": "Open the day",
+      "one": "{names} {count, plural, one {has} other {have}} a visit that clashes",
+      "several": "{names} {people, plural, one {has} other {have}} {count} visits that clash",
+      "visit": "{visit}, {from} to {to}",
+      "detail": "{first}, and {second}.{more, plural, =0 {} one { One more visit clashes with them.} other { # more visits clash with them.}}",
+      "detailOne": "{visit}. They are away then, or cannot get there in time."
+    },
+    "tomorrow": {
+      "title": "Tomorrow",
+      "caption": "Tomorrow’s visits, the first hour first",
+      "link": "Open the schedule",
+      "linkAll": "All {count} visits",
+      "empty": "No visit is booked for tomorrow.",
+      "visit": "Visit",
+      "customer": "Customer",
+      "who": "Who",
+      "time": "Time",
+      "span": "{from} to {to}"
+    },
+    "stages": {
+      "title": "Subsidy, by stage",
+      "caption": "Rooftop projects",
+      "summary": "{count, plural, one {# project is under way.} other {# projects are under way.}}",
+      "link": "All stages",
+      "stage": "Stage",
+      "projects": "Projects"
+    },
+    "job": {
+      "title": "What this job needs",
+      "note": "Fill these in in the field app",
+      "none": "No visit is left today",
+      "next": "Your next visit is {when} at {time}.",
+      "noneNext": "New visits show here as soon as they are booked for you.",
+      "customer": "Customer",
+      "goods": "Goods",
+      "goodsThere": "At the site since {when}",
+      "goodsLeft": "Left the store {when}, on the way",
+      "goodsComing": "On the way",
+      "goodsNone": "No goods have left the store for this job.",
+      "check": "Checklist",
+      "checkNone": "This step has no checklist.",
+      "checkToFill": "{count, plural, one {# point to fill in} other {# points to fill in}}",
+      "sentBack": "Sent back to you. {count, plural, one {# point to fill in again} other {# points to fill in again}}",
+      "checkSent": "Sent. It waits for the Project Manager.",
+      "checkSigned": "Accepted"
+    },
+    "nextVisits": {
+      "title": "Next visits",
+      "link": "All your projects",
+      "visit": "Visit",
+      "customer": "Customer",
+      "day": "Day",
+      "time": "Time",
+      "tomorrow": "Tomorrow",
+      "on": "{weekday} {date}",
+      "span": "{from} to {to}"
+    },
+    "ownWork": {
+      "attendance": "Your days this month",
+      "attendanceLink": "All your days",
+      "present": "Days at work",
+      "leave": "Days on leave",
+      "waits": "Waits to be accepted",
+      "claims": "Your claims",
+      "claimsLink": "All your claims",
+      "toPay": "Approved, to be paid",
+      "waiting": "Waits for an answer"
+    },
+    "sums": {
+      "inAll": "{amount} in all.",
+      "receipts": "{count, plural, one {A receipt} other {# receipts}} of {amount} {count, plural, one {is} other {are}} among them."
+    },
+    "ask": {
+      "title": "Who to ask first",
+      "caption": "Customers whose money is past its date, the longest first",
+      "link": "All {count} customers",
+      "empty": "Nobody’s money is past its date.",
+      "customer": "Customer",
+      "about": "For",
+      "order": "{number}, due on {date}",
+      "orders": "{count} orders, the first due on {date}",
+      "late": "Late by",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "reminder": "Last reminder",
+      "never": "None yet",
+      "owes": "Owes"
+    },
+    "dealers": {
+      "title": "Dealers over their limit",
+      "link": "{count, plural, one {See the dealer} other {See all #}}",
+      "dealer": "Dealer",
+      "limit": "Limit",
+      "noLimit": "None set",
+      "owes": "Owes"
+    },
+    "monthEnd": {
+      "title": "Month end",
+      "ends": "{month} ends {count, plural, =0 {today} one {tomorrow} other {in # days}}. It can be closed from {date}.",
+      "inCompany": "{step} {company}.",
+      "stock": "Month-end stock in Tally",
+      "stockDone": "{month} is recorded.",
+      "stockToRecord": "{month} is not recorded yet.{more, plural, =0 {} one { One later month waits too.} other { # later months wait too.}}",
+      "record": "Record",
+      "incentives": "Incentives",
+      "incentivesOpen": "{month} is not worked out yet.",
+      "incentivesToConfirm": "{month} waits for you to confirm it.",
+      "incentivesDone": "{month} is confirmed.",
+      "look": "Open",
+      "sheet": "Salary sheet",
+      "sheetToMake": "{month} is not made yet.",
+      "sheetAwaited": "{month} has not come from HR yet.",
+      "sheetMade": "{month} was made on {date}.",
+      "make": "Make"
+    },
+    "leaves": {
+      "asked": "{who} asked for leave",
+      "askedDays": "{who} asked for {count, plural, one {# day} other {# days}} of leave",
+      "day": "{from}.",
+      "days": "{from} to {to}.",
+      "left": "{count, plural, one {# day of it left.} other {# days of it left.}}",
+      "nobodyAway": "Nobody else is away then.",
+      "away": "{names} {count, plural, one {is} other {are}} away then.",
+      "awayMore": "{names} and {count} more are away then."
+    },
+    "notIn": {
+      "title": "Not in yet",
+      "link": "The whole day",
+      "linkAll": "All {count} people",
+      "empty": "Everybody whose shift has begun is in.",
+      "person": "Person",
+      "role": "Role",
+      "company": "Company",
+      "shift": "Shift began",
+      "noRole": "Does not sign in"
     }
   },
   "profile": {
