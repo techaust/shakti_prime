@@ -132,6 +132,31 @@ interface WithoutTeam {
   gap: TeamGap;
 }
 
+/** The query `peopleWithoutTeam` runs, unexecuted, so the plan can be read. */
+export function withoutTeamQuery(
+  ctx: AdminContext,
+  roleKeys: readonly StaffRoleKey[],
+  userIds?: readonly string[],
+) {
+  const uer = schema.userEntityRoles;
+  const u = schema.users;
+  const r = schema.roles;
+  return ctx.tx
+    .select({ userId: u.id, displayName: u.name, entityId: uer.entityId, roleKey: r.key })
+    .from(uer)
+    .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
+    .innerJoin(r, eq(r.id, uer.roleId))
+    .where(
+      and(
+        isNull(uer.teamId),
+        inArray(uer.entityId, [...ctx.entityIds]),
+        inArray(r.key, [...roleKeys]),
+        userIds === undefined ? undefined : inArray(u.id, [...userIds]),
+      ),
+    )
+    .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
+}
+
 /**
  * Who works without the team their role wants, a row for each company of the request, by company
  * and name: the one answer for Admin › Teams and for what a person needs in Admin › People.
@@ -143,23 +168,7 @@ export async function peopleWithoutTeam(
 ): Promise<WithoutTeam[]> {
   const gaps = await gapsByRole(ctx);
   if (gaps.size === 0 || userIds?.length === 0) return [];
-  const uer = schema.userEntityRoles;
-  const u = schema.users;
-  const r = schema.roles;
-  const rows = await ctx.tx
-    .select({ userId: u.id, displayName: u.name, entityId: uer.entityId, roleKey: r.key })
-    .from(uer)
-    .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
-    .innerJoin(r, eq(r.id, uer.roleId))
-    .where(
-      and(
-        isNull(uer.teamId),
-        inArray(uer.entityId, [...ctx.entityIds]),
-        inArray(r.key, [...gaps.keys()]),
-        userIds === undefined ? undefined : inArray(u.id, [...userIds]),
-      ),
-    )
-    .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
+  const rows = await withoutTeamQuery(ctx, [...gaps.keys()], userIds);
   return rows.flatMap((row) => {
     const roleKey = StaffRoleKeySchema.parse(row.roleKey);
     const gap = gaps.get(roleKey);

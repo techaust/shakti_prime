@@ -1,5 +1,5 @@
 // The plans of Admin › People: the people of a filter, one page of the list, the refusals by the
-// sign-in lock and the open leads of people who are suspended or gone
+// sign-in lock, who is without a team, and the open leads of people who are suspended or gone
 // (docs/runs/phase7/vs-settings.md, New in the domain):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/people-explain.ts`. Fills the local database
 // with 600 made-up people in the four companies (named `EXPPL person …`; one in eight invited, one
@@ -32,6 +32,7 @@ import {
   peoplePageQuery,
   readUser,
 } from '../../src/queries/admin/list-users';
+import { withoutTeamQuery } from '../../src/queries/admin/teams';
 import { refusedByLockQuery } from '../../src/queries/admin/person-needs';
 
 const PEOPLE = 600;
@@ -120,6 +121,13 @@ async function fill(exec: Principal): Promise<void> {
                select app.uuid_v7(), p.id, 1 + p.n % 4, ${role}::uuid from ${people}
                 union all
                select app.uuid_v7(), p.id, 1 + (p.n + 1) % 4, ${role}::uuid from ${people} where p.n % 5 = 0`;
+      // One in ten of the places without a team, as on a day when some are still to be given one.
+      await tx`insert into teams (id, entity_id, name)
+               select app.uuid_v7(), e, 'EXPPL team ' || e from generate_series(1, 4) e`;
+      await tx`update user_entity_roles uer set team_id = t.id
+                 from teams t, ${people}
+                where t.name = 'EXPPL team ' || uer.entity_id and t.entity_id = uer.entity_id
+                  and p.id = uer.user_id and p.n % 10 <> 0`;
       await tx`insert into accounts (id, type, name, created_by)
                select app.uuid_v7(), 'farm', 'EXPPL customer ' || g, ${exec.id}::uuid
                  from generate_series(1, ${LEADS}::int) g`;
@@ -198,6 +206,13 @@ async function main(): Promise<void> {
       `refused by the lock, of ${String(active.length)} people, ${who}`,
       principal,
       (ctx) => refusedByLockQuery(ctx, active, now),
+    );
+    await explain(`without a team, of ${String(active.length)} people, ${who}`, principal, (ctx) =>
+      withoutTeamQuery(
+        ctx,
+        ['sales_team_lead', 'tele_caller_cc', 'tele_caller_lc', 'store_manager'],
+        active,
+      ),
     );
     await explain(
       `open leads of ${String(left.length)} suspended people, ${who}`,
