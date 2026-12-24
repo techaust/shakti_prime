@@ -248,7 +248,7 @@ export const checkIn = defineCommand({
     entityId: input.entityId,
     type: input.type,
     at: input.at,
-    ...(input.phoneAt === undefined ? {} : { phoneAt: input.phoneAt }),
+    ...(input.deviceAt === undefined ? {} : { deviceAt: input.deviceAt }),
     selfieFileId: input.selfieFileId,
     siteId: input.siteId ?? null,
     projectId: input.projectId ?? null,

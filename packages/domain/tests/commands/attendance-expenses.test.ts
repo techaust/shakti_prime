@@ -519,15 +519,15 @@ describe('hr.attendance.check_in', () => {
 
   it('keeps the phone’s own time beside the office’s, in the audit row alone', async () => {
     const at = new Date().toISOString();
-    const phoneAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const deviceAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
     const event = await run<AttendanceEventDto>(
       engineer,
       checkIn,
-      checkInput(await upload('attendance_selfie', engineer.id), { at, phoneAt }),
+      checkInput(await upload('attendance_selfie', engineer.id), { at, deviceAt }),
     );
     // Recorded at the office's time; the phone's changes neither that nor the mark for review.
     expect(event).toMatchObject({ occurredAt: at });
-    expect(JSON.stringify(event)).not.toContain(phoneAt);
+    expect(JSON.stringify(event)).not.toContain(deviceAt);
     const input = async (id: string) =>
       (
         await asMigrator(
@@ -536,7 +536,7 @@ describe('hr.attendance.check_in', () => {
              where aggregate_id = ${id} and command = 'hr.attendance.check_in'`,
         )
       )[0]?.input;
-    expect(await input(event.id)).toMatchObject({ at, phoneAt });
+    expect(await input(event.id)).toMatchObject({ at, deviceAt });
     // An app that sends none is taken as before.
     const older = await run<AttendanceEventDto>(
       engineer,
@@ -544,7 +544,7 @@ describe('hr.attendance.check_in', () => {
       checkInput(await upload('attendance_selfie', engineer.id), { at }),
     );
     expect(older.needsReview).toBe(event.needsReview);
-    expect(await input(older.id)).not.toHaveProperty('phoneAt');
+    expect(await input(older.id)).not.toHaveProperty('deviceAt');
   });
 });
 
