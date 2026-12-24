@@ -452,6 +452,8 @@ describe('who the check’s warnings are about', () => {
     expect(warnings.undecided).toContainEqual({
       employeeId: unsure.employeeId,
       name: 'hr4 undecided',
+      counted: false,
+      forOthers: false,
     });
     expect(ids(warnings.noShift)).toContain(shiftless.employeeId);
     // Two requests of one person: counted twice, named once.
@@ -459,13 +461,167 @@ describe('who the check’s warnings are about', () => {
     expect(warnings.waitingRegularisations).toBeGreaterThanOrEqual(2);
     for (const people of [warnings.undecided, warnings.noShift, warnings.waiting]) {
       expect(ids(people)).not.toContain(gone.employeeId);
-      expect(people.every((p) => Object.keys(p).sort().join() === 'employeeId,name')).toBe(true);
+      for (const p of people) {
+        expect(['counted', 'employeeId', 'forOthers', 'name']).toEqual(
+          expect.arrayContaining(Object.keys(p)),
+        );
+      }
     }
     // Each list is of the people its count counts, up to the most named.
     const most = (n: number) => Math.min(n, SALARY_SHEET_WARNING_NAMES);
     expect(warnings.undecided).toHaveLength(most(warnings.undecidedPeople));
     expect(warnings.noShift).toHaveLength(most(warnings.noShiftPeople));
     expect(lines.find((l) => l.employeeId === unsure.employeeId)?.undecidedDays).toBe(1);
+  });
+});
+
+describe('what may still change the sheet is all said (a check before it is made)', () => {
+  const M = 11;
+  /** The nth day of the month from the 9th that is (or is not) a Sunday, the shift's day off. */
+  const days = Array.from({ length: 14 }, (_, i) => dayOf(M, 9 + i));
+  const sunday = days.find((d) => isoWeekday(d) === 7) ?? '';
+  const [aDay = '', leaveDay = '', holiday = '', asked = ''] = days.filter(
+    (d) => isoWeekday(d) !== 7,
+  );
+  const holidayId = newId();
+
+  const here = (name: string) => staff(`hr4 ${name}`, dayOf(M, 1), { leftOn: dayOf(M, 27) });
+  const leaveOf = (who: Staff, date: string, state: 'approved' | 'requested', type = paidType) =>
+    asMigrator(
+      (m) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                 to_date, days, state, note, requested_by, decided_by, decided_at)
+               values (${newId()}, ${E}, ${who.employeeId}, ${type}, ${date}, ${date}, 1, ${state},
+                       'hr4 private words', ${who.userId}, ${state === 'approved' ? hr.id : null},
+                       ${state === 'approved' ? `${date}T06:00:00Z` : null})`,
+    );
+  const checkOf = (who: Principal) =>
+    asPrincipal(who, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+  const undecidedOf = async (who: Staff) =>
+    (await checkOf(accounts)).warnings.undecided.find((p) => p.employeeId === who.employeeId);
+
+  beforeAll(async () => {
+    await asMigrator(
+      (m) => m`insert into holidays (id, entity_id, on_date, name, created_by)
+               values (${holidayId}, ${E}, ${holiday}, 'hr4 holiday', ${hr.id})`,
+    );
+  });
+  afterAll(async () => {
+    await asMigrator((m) => m`delete from holidays where id = ${holidayId}`);
+  });
+
+  it('a check-out that waits after a check-in that counts', async () => {
+    const who = await here('late out');
+    await checkIn(who, `${aDay}T09:30:00`, 'office_in');
+    await checkIn(who, `${aDay}T18:00:00`, 'office_out', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a Sunday', async () => {
+    const who = await here('sunday in');
+    await checkIn(who, `${sunday}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a holiday', async () => {
+    const who = await here('holiday in');
+    await checkIn(who, `${holiday}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a check-in on a day of leave', async () => {
+    const who = await here('leave in');
+    await leaveOf(who, leaveDay, 'approved');
+    await checkIn(who, `${leaveDay}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toMatchObject({ counted: true });
+  });
+
+  it('a correction, once for each person and with how many people asked', async () => {
+    const who = await here('correction asker');
+    const before = (await checkOf(accounts)).warnings.waitingPeople;
+    await asMigrator(async (m) => {
+      for (const d of [aDay, leaveDay]) {
+        await m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                             requested_by)
+                values (${newId()}, ${E}, ${who.employeeId}, ${d}, ${`${d}T09:30:00+05:30`},
+                        'hr4 forgot', ${who.userId})`;
+      }
+    });
+    const { warnings } = await checkOf(accounts);
+    expect(warnings.waitingPeople).toBe(before + 1);
+    expect(warnings.waiting.filter((p) => p.employeeId === who.employeeId)).toHaveLength(1);
+  });
+
+  it('leave asked for, without its days, its kind or its reason', async () => {
+    const who = await here('leave asker');
+    const next = await here('leave asker next month');
+    await leaveOf(who, asked, 'requested');
+    await leaveOf(next, dayOf(M + 1, 3), 'requested', unpaidType);
+    for (const reader of [accounts, hr, exec]) {
+      const check = await checkOf(reader);
+      expect(check.warnings.leaveAsked).toContainEqual({
+        employeeId: who.employeeId,
+        name: 'hr4 leave asker',
+        forOthers: false,
+      });
+      expect(check.warnings.leaveAskedPeople).toBe(check.warnings.leaveAsked.length);
+      expect(check.warnings.leaveAsked.map((p) => p.employeeId)).not.toContain(next.employeeId);
+      expect(JSON.stringify(check)).not.toContain('hr4 private words');
+      expect(JSON.stringify(check.warnings)).not.toContain(asked);
+    }
+  });
+
+  it('nothing of a day somebody was not on the staff', async () => {
+    const who = await staff('hr4 joins mid month', dayOf(M, 20), { leftOn: dayOf(M, 27) });
+    await checkIn(who, `${aDay}T09:30:00`, 'office_in', true);
+    expect(await undecidedOf(who)).toBeUndefined();
+  });
+
+  it('says which of them the reader may not decide: their own, and a correction they asked for', async () => {
+    const mine = await staff('hr4 hr herself', dayOf(M, 1), {
+      leftOn: dayOf(M, 27),
+      userId: hr.id,
+    });
+    const other = await here('asked for by hr');
+    await checkIn(mine, `${aDay}T09:30:00`, 'office_in', true);
+    await leaveOf(mine, asked, 'requested');
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at, reason,
+                                            requested_by)
+               values (${newId()}, ${E}, ${other.employeeId}, ${aDay}, ${`${aDay}T09:30:00+05:30`},
+                       'hr4 forgot', ${hr.id})`,
+    );
+    const by = async (reader: Principal) => {
+      const { undecided, waiting, leaveAsked } = (await checkOf(reader)).warnings;
+      const of = (list: { employeeId: string; forOthers: boolean }[], who: Staff) =>
+        list.find((p) => p.employeeId === who.employeeId)?.forOthers;
+      return [of(undecided, mine), of(leaveAsked, mine), of(waiting, other)];
+    };
+    expect(await by(hr)).toEqual([true, true, true]);
+    expect(await by(exec)).toEqual([false, false, false]);
+  });
+});
+
+describe('what the check adds up and says beside a line', () => {
+  it('gives the whole month’s sums, and names the other month a claim was paid with', async () => {
+    const M = 11;
+    const who = await staff('hr4 paid late', dayOf(M, 1), { leftOn: dayOf(M, 27) });
+    await reimbursed(M - 1, [[who, '120.00']]);
+    await reimbursed(M, [[who, '30.00']]);
+    const read = () =>
+      asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+    const check = await read();
+    const line = check.lines.find((l) => l.employeeId === who.employeeId);
+    expect(line).toMatchObject({
+      claimCount: 2,
+      reimbursedAmount: '150.00',
+      claimMonths: [month(M - 1)],
+    });
+    await incentive(who.userId, '70.00', midMonth(M));
+    const after = await read();
+    expect(Number(after.totals.incentives) - Number(check.totals.incentives)).toBeCloseTo(70, 2);
+    expect(Number(after.totals.claims)).toBeGreaterThanOrEqual(150);
   });
 });
 
@@ -484,8 +640,25 @@ describe('a payee not on the staff list', () => {
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
     );
     expect(check.warnings.payeesNotOnStaff).toEqual([
-      { userId: user.id, name: 'hr4 not on staff' },
+      { userId: user.id, name: 'hr4 not on staff', employeeId: null },
     ]);
+    // Somebody of that name is on the list, with no sign-in linked: theirs is the record to open.
+    const unlinked = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, joined_on, created_by)
+               values (${unlinked}, ${E}, 'HR4  not on staff', ${dayOf(1, 1)}, ${hr.id})`,
+    );
+    const again = () =>
+      asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: unlinked });
+    // Two of that name: nobody can say whose it is.
+    const second = newId();
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, joined_on, created_by)
+               values (${second}, ${E}, 'hr4 not on staff', ${dayOf(1, 1)}, ${hr.id})`,
+    );
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: null });
+    await asMigrator((m) => m`delete from employees where id in (${unlinked}, ${second})`);
     // Joined before the month and left before it: paid in it, so on the sheet with no days.
     const added = await staff('hr4 not on staff', dayOf(1, 1), {
       userId: user.id,

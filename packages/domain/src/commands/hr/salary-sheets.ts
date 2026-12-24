@@ -86,7 +86,7 @@ export const issueSalarySheet = defineCommand({
         reason: 'salary_sheet_reason_needed',
       });
     }
-    const month = await salarySheetMonth(ctx.tx, input.entityId, input.month, ctx.now);
+    const month = await salarySheetMonth(ctx, input.entityId, input.month, ctx.now);
     if (month.warnings.payeesNotOnStaff.length > 0) {
       throw new DomainError('validation_failed', 'a payee of the month is not on the staff list', {
         reason: 'salary_sheet_payee_not_on_staff',

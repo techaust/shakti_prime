@@ -184,8 +184,14 @@ export type SalarySheetDownloadDto = z.infer<typeof SalarySheetDownloadDto>;
 
 // The reads (packages/domain/src/queries/hr/salary-sheets.ts), each with hr.export for the company.
 
-/** A payee of the month's incentives who is not on the company's staff list, by sign-in name. */
-export const SalarySheetPayeeDto = z.object({ userId: IdSchema, name: z.string() }).strict();
+/**
+ * A payee of the month's incentives whose sign-in no staff record of the company is linked to, by
+ * sign-in name. `employeeId` is the one record of the month in that name that has no sign-in, which
+ * is where theirs belongs; null when there is none, or more than one.
+ */
+export const SalarySheetPayeeDto = z
+  .object({ userId: IdSchema, name: z.string(), employeeId: IdSchema.nullable() })
+  .strict();
 export type SalarySheetPayeeDto = z.infer<typeof SalarySheetPayeeDto>;
 
 /** The most people each warning names; its count covers everyone. */
@@ -199,20 +205,45 @@ export type SalarySheetWarningPersonDto = z.infer<typeof SalarySheetWarningPerso
 
 const WarningPeople = z.array(SalarySheetWarningPersonDto).max(SALARY_SHEET_WARNING_NAMES);
 
-/** What to look at before making the sheet; only a payee not on the staff list refuses it. */
+/** A person something of the month waits for a decision of. */
+export const SalarySheetWaitingPersonDto = SalarySheetWarningPersonDto.extend({
+  /** All that waits is the viewer's own, or asked for by them: somebody else decides it. */
+  forOthers: z.boolean(),
+}).strict();
+export type SalarySheetWaitingPersonDto = z.infer<typeof SalarySheetWaitingPersonDto>;
+
+const WaitingPeople = z.array(SalarySheetWaitingPersonDto).max(SALARY_SHEET_WARNING_NAMES);
+
+/**
+ * What to look at before making the sheet; only a payee with no staff record refuses it. What waits
+ * is all that may still change the sheet: check-ins, check-outs and corrections not decided on any
+ * day of the month, a day off or of leave too, and leave asked for in it.
+ */
 export const SalarySheetWarningsDto = z
   .object({
-    /** People with a day whose check-in still waits for review. */
+    /** People with a check-in or check-out of the month still waiting for review. */
     undecidedPeople: z.number().int().min(0),
     /** People employed in the month with no shift set. */
     noShiftPeople: z.number().int().min(0),
-    /** Requests to correct a day of the month still waiting for a decision. */
+    /** People who asked to correct a day of the month, still waiting for a decision. */
+    waitingPeople: z.number().int().min(0),
+    /** Their requests, which may be several for one person. */
     waitingRegularisations: z.number().int().min(0),
+    /** People who asked for leave on days of the month, still waiting for an answer. */
+    leaveAskedPeople: z.number().int().min(0),
     payeesNotOnStaff: z.array(SalarySheetPayeeDto),
-    /** The people the three counts above are about, each once, by name. */
-    undecided: WarningPeople,
+    /** The people the counts above are about, each once, by name. */
+    undecided: z
+      .array(
+        SalarySheetWaitingPersonDto.extend({
+          /** Every day of theirs that waits counts as it stands; false when one shows as not decided. */
+          counted: z.boolean(),
+        }).strict(),
+      )
+      .max(SALARY_SHEET_WARNING_NAMES),
     noShift: WarningPeople,
-    waiting: WarningPeople,
+    waiting: WaitingPeople,
+    leaveAsked: WaitingPeople,
   })
   .strict();
 export type SalarySheetWarningsDto = z.infer<typeof SalarySheetWarningsDto>;
@@ -226,6 +257,8 @@ export type CheckSalarySheetMonthInput = z.input<typeof CheckSalarySheetMonthInp
 export const SalarySheetCheckLineDto = SalarySheetLineDto.extend({
   /** True when the figures differ from the current version's (or the person is not on it). */
   changed: z.boolean(),
+  /** The other months whose claims this sheet takes, paid with them after their own sheet. */
+  claimMonths: z.array(SalarySheetMonthSchema),
 }).strict();
 export type SalarySheetCheckLineDto = z.infer<typeof SalarySheetCheckLineDto>;
 
@@ -240,12 +273,37 @@ export const SalarySheetCheckDto = z
     peopleCount: z.number().int().min(0),
     /** People whose figures differ from the current version, or who are on one side alone. */
     changedCount: z.number().int().min(0),
+    /** What the whole month comes to, over everybody and not the page alone. */
+    totals: z.object({ incentives: SignedMoneySchema, claims: MoneySchema }).strict(),
     warnings: SalarySheetWarningsDto,
     lines: z.array(SalarySheetCheckLineDto),
     nextCursor: z.string().nullable(),
   })
   .strict();
 export type SalarySheetCheckDto = z.infer<typeof SalarySheetCheckDto>;
+
+/** The people employed by a company in a month, for finding who is on another company's staff too. */
+export const ReadSalarySheetStaffInput = z
+  .object({ entityId: EntityIdSchema, month: SalarySheetMonthSchema })
+  .strict();
+export type ReadSalarySheetStaffInput = z.input<typeof ReadSalarySheetStaffInput>;
+
+export const SalarySheetStaffDto = z
+  .object({
+    /** Those with a sign-in, by name: the sign-in is what two companies' records share. */
+    people: z.array(SalarySheetWarningPersonDto.extend({ userId: IdSchema }).strict()),
+  })
+  .strict();
+export type SalarySheetStaffDto = z.infer<typeof SalarySheetStaffDto>;
+
+/**
+ * Who of a month is on the staff of another company the viewer makes sheets for too: a day worked
+ * there counts as a day absent here.
+ */
+export const SalarySheetElsewhereDto = z
+  .object({ count: z.number().int().min(0), people: WarningPeople })
+  .strict();
+export type SalarySheetElsewhereDto = z.infer<typeof SalarySheetElsewhereDto>;
 
 /** `listSalarySheets`: a company's months over, newest first, each with its current version. */
 export const ListSalarySheetsInput = z
