@@ -361,6 +361,11 @@ export interface WorkshopDefaults {
     readonly incidentBoardHours: number;
     /** Hours after an incident was found by which the people affected are to be told. */
     readonly incidentPeopleHours: number;
+    /**
+     * The day the public privacy notice is in force since, `YYYY-MM-DD`; null until the client
+     * approves its text (LAW-3), and the notice then shows no date.
+     */
+    readonly noticeInForceOn: string | null;
   };
 }
 
@@ -1021,5 +1026,6 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     exportExpiryDays: 7,
     incidentBoardHours: 72,
     incidentPeopleHours: 72,
+    noticeInForceOn: null,
   },
 };

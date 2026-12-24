@@ -28,6 +28,7 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { fileDocument, unfileDocument } from '../../actions/documents';
 import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from '../../screens/document-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -105,7 +106,7 @@ function UploadForm({
   const t = useTranslations('documents');
   const common = useTranslations('common');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const [requirementKey, setRequirementKey] = useState<DocumentRequirementKey | null>(preset);
   const kinds = kindsFor(view, requirementKey);
   const [kind, setKind] = useState<DocumentKind | ''>(kinds.length === 1 ? (kinds[0] ?? '') : '');
@@ -155,7 +156,7 @@ function UploadForm({
         checkingLong: t('upload.checkingLong'),
         ready: t('upload.ready'),
         failed: files('uploader.failed'),
-        error: (key) => errors(key),
+        error: sayError,
       },
       (id) => {
         recorded.current = id;

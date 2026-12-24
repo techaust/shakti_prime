@@ -10,6 +10,8 @@ import {
   type InboxAnsweredMessageDto,
   type InboxCountDto,
   type InboxPageDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
@@ -22,6 +24,8 @@ import {
   templateLabelKey,
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
@@ -114,6 +118,64 @@ export function inboxPageQuery(
  */
 export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
   const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(input, [await readInbox(ctx, input)]);
+}
+
+/**
+ * The inbox of a whole request (`/inbox`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it holds their teams' items of each.
+ */
+export async function listInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<InboxPageDto> {
+  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(
+    input,
+    await readAcrossCompanies(principal, inboxGrants(), undefined, read, (ctx) =>
+      readInbox(ctx, input),
+    ),
+  );
+}
+
+/**
+ * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
+ * (`decidable()`), and those of the customer and the chat its card names. The list and its count
+ * go by the same ones.
+ */
+const inboxGrants = (): readonly PermissionKey[] => [
+  'agents.inbox.act',
+  'crm.account.read',
+  'crm.lead.read',
+  ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
+    type.requirements.map((r) => r.permission),
+  ),
+];
+
+const INBOX_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type InboxInput = z.output<typeof ListInboxInput>;
+
+interface ListedItems {
+  rows: { place: RowPlace; item: InboxItemDto }[];
+  more: boolean;
+}
+
+function inboxPage(input: InboxInput, parts: readonly ListedItems[]): InboxPageDto {
+  const { rows, more } = mergeParts(INBOX_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of open items after the cursor, in order. */
+async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
   checkInbox(ctx);
   const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
   if (after !== undefined && !PG_TIME.test(after.t)) {
@@ -121,7 +183,6 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
   }
   const rows = await inboxPageQuery(ctx, input, after);
   const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   const typed = page.map((r) => ({
     row: r,
     type:
@@ -184,11 +245,16 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     ctx,
     typed
       .filter(({ row }) => row.actionType === CONCIERGE_ACTION_TYPES.reply)
-      .map(({ row, proposed }) => ({ item: row.item, threadId: proposed.threadId })),
+      .map(({ row, proposed }) => ({
+        item: row.item,
+        threadId: proposed.threadId,
+        readMessageId: proposed.readMessageId,
+      })),
   );
   return {
-    items: typed.map(({ row: r, type, proposed }) => {
-      return InboxItemDto.parse({
+    rows: typed.map(({ row: r, type, proposed }) => ({
+      place: { value: r.createdText, id: r.item.id },
+      item: InboxItemDto.parse({
         id: r.item.id,
         entityId: r.item.entityId,
         kind: r.item.kind,
@@ -211,57 +277,95 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         note: r.item.note,
         consentChannel: r.item.consentChannel,
         createdAt: r.item.createdAt.toISOString(),
-      });
-    }),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.createdText, id: last.item.id })
-        : null,
+      }),
+    })),
+    more: rows.length > input.limit,
   };
 }
 
+/** How long Meta goes on trying to deliver a message: one that comes late keeps when it was sent. */
+const LATE_DELIVERY_DAYS = 7;
+
 /**
- * The newest inbound message on each draft's chat when it was filed; the spike reads its plan. The
- * chat is read first, once, so one the caller may not read has none of its messages looked at.
+ * The message each draft answers, and the time of the newest one the customer has sent since; the
+ * spike reads its plan. A draft names the last message the assistant had read (`read`): each with a
+ * higher id reached the chat after it. A draft without one (filed before it was kept) goes by the
+ * moment it was filed. The chat is read first, once, so one the caller may not read has
+ * none of its messages looked at.
  */
 export function answeredMessagesSql(
-  drafts: readonly { item: string; entity: number; thread: string }[],
+  drafts: readonly { item: string; entity: number; thread: string; read: string | null }[],
 ): SQL {
   return sql`
-    select w.item, asked.body_masked as body, asked.created_at as sent_at
+    select w.item, t.id as thread, asked.body_masked as body, asked.created_at as sent_at,
+           since.created_at as wrote_again_at
       from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
-             as w(item uuid, entity smallint, thread uuid)
+             as w(item uuid, entity smallint, thread uuid, read uuid)
       join inbox_items i on i.id = w.item
       join whatsapp_threads t on t.id = w.thread and t.entity_id = w.entity
       cross join lateral (
         select m.body_masked, m.created_at from whatsapp_messages m
          where m.thread_id = t.id and m.entity_id = t.entity_id
-           and m.direction = 'inbound' and m.created_at <= i.created_at
-         order by m.created_at desc, m.id desc limit 1) asked`;
+           and m.direction = 'inbound'
+           and case when w.read is null then m.created_at <= i.created_at else m.id <= w.read end
+         order by m.created_at desc, m.id desc limit 1) asked
+      left join lateral (
+        select m.created_at from whatsapp_messages m
+         where m.thread_id = t.id and m.entity_id = t.entity_id
+           and m.direction = 'inbound'
+           and m.created_at > case when w.read is null then i.created_at
+                                   else asked.created_at - ${`${String(LATE_DELIVERY_DAYS)} days`}::interval end
+           and (w.read is null or m.id > w.read)
+         order by m.created_at desc limit 1) since on true`;
 }
 
 /**
  * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
- * its chat when the draft was filed, as `replyLaterals()` finds it for the reports. Read under the
- * caller's own policies, so a chat they may not read shows none; by the chat's
+ * its chat that the assistant had read, with when the customer last wrote since. Read under the
+ * caller's own policies, so a chat they may not read shows neither; by the chat's
  * `(thread_id, created_at)` index, one row a draft.
  */
 async function answeredMessages(
   ctx: Ctx,
-  drafts: readonly { item: { id: string; entityId: number }; threadId: unknown }[],
+  drafts: readonly {
+    item: { id: string; entityId: number };
+    threadId: unknown;
+    readMessageId: unknown;
+  }[],
 ): Promise<Map<string, InboxAnsweredMessageDto>> {
-  const wanted = drafts.flatMap(({ item, threadId }) => {
+  const wanted = drafts.flatMap(({ item, threadId, readMessageId }) => {
     const thread = IdSchema.safeParse(threadId);
-    return thread.success ? [{ item: item.id, entity: item.entityId, thread: thread.data }] : [];
+    const read = IdSchema.safeParse(readMessageId);
+    return thread.success
+      ? [
+          {
+            item: item.id,
+            entity: item.entityId,
+            thread: thread.data,
+            read: read.data ?? null,
+          },
+        ]
+      : [];
   });
   if (wanted.length === 0) return new Map();
   const rows = (await ctx.tx.execute(answeredMessagesSql(wanted))) as unknown as {
     item: string;
+    thread: string;
     body: string | null;
     sent_at: Date | string;
+    wrote_again_at: Date | string | null;
   }[];
+  const time = (at: Date | string) => new Date(at).toISOString();
   return new Map(
-    rows.map((r) => [r.item, { body: r.body, sentAt: new Date(r.sent_at).toISOString() }]),
+    rows.map((r) => [
+      r.item,
+      {
+        threadId: r.thread,
+        body: r.body,
+        sentAt: time(r.sent_at),
+        wroteAgainAt: r.wrote_again_at === null ? null : time(r.wrote_again_at),
+      },
+    ]),
   );
 }
 
@@ -326,4 +430,18 @@ export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
   checkInbox(ctx);
   const [row] = await inboxCountQuery(ctx);
   return { open: row?.open ?? 0 };
+}
+
+/** The same count for a whole request: a team reader's is the sum of their companies' counts. */
+export async function countInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+): Promise<InboxCountDto> {
+  const counts = await readAcrossCompanies(principal, inboxGrants(), undefined, read, countInbox);
+  return {
+    open: Math.min(
+      counts.reduce((sum, c) => sum + c.open, 0),
+      INBOX_COUNT_LIMIT,
+    ),
+  };
 }

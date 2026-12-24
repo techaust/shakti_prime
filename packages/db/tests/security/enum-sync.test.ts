@@ -125,6 +125,7 @@ import {
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
+  TaskRoutedReasonSchema,
   TaskStateSchema,
   ThemeSchema,
   ContrastSchema,
@@ -290,6 +291,10 @@ const PAIRS: Record<string, readonly string[]> = {
   import_jobs_state_check: ImportJobStateSchema.options,
   import_mapping_templates_kind_check: ImportKindSchema.options,
   import_rows_created_type_check: ImportCreatedTypeSchema.options,
+  // Only a ready row is held back while the others go in.
+  import_rows_held_back_check: ['valid'],
+  // Only a row the job's undo went through says its record was kept.
+  import_rows_kept_in_use_check: ['rolled_back'],
   import_rows_state_check: ImportRowStateSchema.options,
   items_unit_check: ItemUnitSchema.options,
   lead_score_rules_factor_check: ScoreFactorSchema.options,
@@ -360,6 +365,8 @@ const PAIRS: Record<string, readonly string[]> = {
   // Only a pump sizing names a catalogue pump.
   sizings_item_kind_check: SizingKindSchema.extract(['pump']).options,
   tasks_kind_check: TaskKindSchema.options,
+  // Why a sizing review came to a manager rather than a team lead.
+  tasks_routed_reason_check: TaskRoutedReasonSchema.options,
   targets_scope_check: TargetScopeSchema.options,
   targets_metric_check: TargetMetricSchema.options,
   targets_period_check: TargetPeriodSchema.options,
@@ -542,12 +549,15 @@ const PAIRS: Record<string, readonly string[]> = {
   purchase_orders_close_check: ['closed'],
   goods_receipts_state_check: GOODS_RECEIPT_STATES,
   goods_receipts_reversed_check: ['reversed'],
-  // HR1: a request's state, decided outside `requested`; a balance's movements, `use` and only
-  // `use` from an approval, every other one with its reason.
+  // HR1: a request's state, decided outside `requested`, and cancelled or shortened by HR only
+  // after its approval; a balance's movements, a grant and a return above zero, `use` and `return`
+  // naming the request, every one but `use` with its reason.
   leave_requests_state_check: LEAVE_REQUEST_STATES,
   leave_requests_decided_check: ['requested'],
+  leave_requests_withdrawn_check: ['cancelled', 'approved'],
   leave_balances_kind_check: LEAVE_MOVEMENT_KINDS,
-  leave_balances_source_check: ['use', 'use'],
+  leave_balances_days_check: ['grant', 'return', 'use'],
+  leave_balances_source_check: ['use', 'return', 'use'],
   // F4: an office or hub; a check-in's type, a site check-in naming its visit; a claim's state,
   // submitted outside `draft`; a line's category.
   attendance_sites_kind_check: ATTENDANCE_SITE_KINDS,

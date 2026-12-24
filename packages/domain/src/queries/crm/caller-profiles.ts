@@ -6,7 +6,7 @@ import {
   type CallerPresence,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
 
@@ -64,4 +64,32 @@ export async function loadOwnPresence(
     .where(and(eq(cp.userId, ctx.principal.id), eq(cp.entityId, input.entityId)))
     .limit(1);
   return CallerPresenceSchema.parse(row?.presence ?? 'away');
+}
+
+/** A person's presence in one of their companies. */
+export interface OwnPresence {
+  entityId: number;
+  presence: CallerPresence;
+}
+
+/**
+ * The caller's own presence in every company of the request, in the request's order: away in a
+ * company where they never set it. One read for the person's menu, whatever number of companies
+ * they work in.
+ */
+export async function loadOwnPresences(
+  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
+): Promise<OwnPresence[]> {
+  if (ctx.entityIds.length === 0) return [];
+  const cp = schema.callerProfiles;
+  const rows = await ctx.tx
+    .select({ entityId: cp.entityId, presence: cp.presence })
+    .from(cp)
+    .where(and(eq(cp.userId, ctx.principal.id), inArray(cp.entityId, [...ctx.entityIds])));
+  return ctx.entityIds.map((entityId) => ({
+    entityId,
+    presence: CallerPresenceSchema.parse(
+      rows.find((row) => row.entityId === entityId)?.presence ?? 'away',
+    ),
+  }));
 }

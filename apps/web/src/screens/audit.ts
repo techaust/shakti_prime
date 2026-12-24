@@ -129,6 +129,7 @@ const ACTIONS = {
   'catalogue.item.create': 'itemCreate',
   'catalogue.item.update': 'itemUpdate',
   'catalogue.item.archive': 'itemArchive',
+  'catalogue.item.restore': 'itemRestore',
   'catalogue.kit.create': 'kitCreate',
   'catalogue.kit.update': 'kitUpdate',
   'catalogue.kit.archive': 'kitArchive',
@@ -224,6 +225,9 @@ const ACTIONS = {
   'platform.probe.run': 'deliveryCheck',
   'admin.user.invite': 'userInvite',
   'admin.user.role.set': 'userRoles',
+  'admin.team.create': 'teamCreate',
+  'admin.team.rename': 'teamRename',
+  'admin.team.archive': 'teamArchive',
   'admin.role.permissions.set': 'rolePermissions',
   'admin.user.suspend': 'userSuspend',
   'admin.user.reactivate': 'userReactivate',
@@ -416,6 +420,7 @@ const ACTIONS = {
   'hr.leave.approve': 'leaveApprove',
   'hr.leave.reject': 'leaveReject',
   'hr.leave.cancel': 'leaveCancel',
+  'hr.leave.withdraw': 'leaveWithdraw',
   'hr.leave.adjust': 'leaveAdjust',
   // HR2 attendance review and regularisation.
   'hr.regularisation.request': 'regularisationRequest',
@@ -467,6 +472,8 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
+  'projects.unavailability.record_person_leave': 'unavailabilityRecordLeave',
+  'projects.unavailability.settle_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',
@@ -606,6 +613,9 @@ const EVENT_NAMES = {
   'inventory.stock.moved': 'stockMoved',
   // HR1 people and leave
   'hr.leave.approved': 'leaveApproved',
+  'hr.leave.changed': 'leaveChanged',
+  'hr.employee.sign_in_changed': 'staffSignInChanged',
+  'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
   'catalogue.kit.created': 'kitCreated',
@@ -618,6 +628,9 @@ const EVENT_NAMES = {
   'admin.user.two_factor_reset': 'twoFactorReset',
   'admin.user.reactivated': 'userReactivated',
   'admin.user.roles_changed': 'userRolesChanged',
+  'admin.team.created': 'teamCreated',
+  'admin.team.renamed': 'teamRenamed',
+  'admin.team.archived': 'teamArchived',
   'admin.role.permissions_changed': 'rolePermissionsChanged',
   'imports.job.committed': 'importCommitted',
   'imports.job.failed': 'importFailed',
@@ -789,7 +802,7 @@ export type ChangeValue =
       density: string;
     }
   | { kind: 'endReason'; value: string }
-  | { kind: 'roles'; roles: { entityId: number; roleKey: string }[] }
+  | { kind: 'roles'; roles: { entityId: number; roleKey: string; team: string | null }[] }
   | { kind: 'grants'; grants: { permission: string; scope: string }[] }
   | { kind: 'date'; iso: string }
   | { kind: 'percent'; value: string }
@@ -1239,6 +1252,7 @@ const FIELD_KINDS = [
   ['failedBatch', 'number'],
   ['failedRow', 'number'],
   ['refusedRows', 'number'],
+  ['heldBackRows', 'number'],
   ['errorCode', 'errorCode'],
   // Messages the system sends on
   ['eventType', 'eventType'],
@@ -1307,6 +1321,8 @@ const FIELD_KINDS = [
   ['movedSites', 'number'],
   ['movedRelationships', 'number'],
   ['movedLeads', 'number'],
+  ['movedCustomers', 'number'],
+  ['movedInboxItems', 'number'],
   ['movedTasks', 'number'],
   ['movedTags', 'number'],
   ['movedConsents', 'number'],
@@ -1537,6 +1553,8 @@ const FIELD_KINDS = [
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
+  ['onlyApprover', 'yesNo'],
+  ['cancelReasonGiven', 'yesNo'],
   // F4 attendance and expense capture (never a position, never a line's amount)
   ['siteKind', 'attendanceSiteKind'],
   ['radiusMetres', 'number'],
@@ -1893,7 +1911,13 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
       kind: 'roles',
       roles: value.flatMap((r) =>
         isRecord(r) && typeof r.entityId === 'number' && typeof r.roleKey === 'string'
-          ? [{ entityId: r.entityId, roleKey: r.roleKey }]
+          ? [
+              {
+                entityId: r.entityId,
+                roleKey: r.roleKey,
+                team: typeof r.teamName === 'string' ? r.teamName : null,
+              },
+            ]
           : [],
       ),
     };

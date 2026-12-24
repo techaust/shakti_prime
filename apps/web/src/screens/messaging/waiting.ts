@@ -19,9 +19,29 @@ export interface WaitingList {
   cursor: string | null;
 }
 
-/** The read that covers the rows on screen, from the newest. */
-export function refreshInput(shown: WaitingList): ListWaitingThreadsInput {
-  return { limit: Math.min(Math.max(shown.items.length, PAGE), MOST) };
+/**
+ * Reads the list again from the newest chat, a page at a time, until it covers the rows on screen.
+ * `read` answers one page, or nothing when it failed: what was read before that is kept, and
+ * nothing at all when the first one failed.
+ */
+export async function readAgain(
+  shown: WaitingList,
+  read: (input: ListWaitingThreadsInput) => Promise<WaitingThreadPageDto | undefined>,
+): Promise<WaitingThreadPageDto | undefined> {
+  const wanted = Math.max(shown.items.length, PAGE);
+  let all: WaitingList | undefined;
+  let rows = 0;
+  do {
+    const cursor = all?.cursor ?? undefined;
+    const page = await read({
+      limit: Math.min(wanted - rows, MOST),
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    if (page === undefined) break;
+    all = withNextPage(all ?? { items: [], cursor: null }, page);
+    rows += page.items.length;
+  } while (all.cursor !== null && rows < wanted);
+  return all === undefined ? undefined : { items: all.items, nextCursor: all.cursor };
 }
 
 const isOlder = (a: WaitingThreadDto, b: WaitingThreadDto): boolean => {
@@ -31,8 +51,8 @@ const isOlder = (a: WaitingThreadDto, b: WaitingThreadDto): boolean => {
 
 /**
  * The list after it was read again: what the read answers takes the place of the rows it covers, so
- * an answered chat goes and a new one comes in its order, each chat once; rows older than the read reached stay, with
- * the place their next page starts.
+ * an answered chat goes and a new one comes in its order, each chat once; rows older than the read
+ * reached stay, with the place their next page starts.
  */
 export function refreshed(shown: WaitingList, page: WaitingThreadPageDto): WaitingList {
   const last = page.items.at(-1);
@@ -42,6 +62,11 @@ export function refreshed(shown: WaitingList, page: WaitingThreadPageDto): Waiti
   return older.length === 0
     ? { items: page.items, cursor: page.nextCursor }
     : { items: [...page.items, ...older], cursor: shown.cursor };
+}
+
+/** The list without a chat that was answered. */
+export function without(shown: WaitingList, threadId: string): WaitingList {
+  return { ...shown, items: shown.items.filter((t) => t.id !== threadId) };
 }
 
 /** The list with its next page after it; a chat that moved up meanwhile is not shown twice. */
