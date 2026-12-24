@@ -10,6 +10,7 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { heldCommand, meets } from '../held-command';
+import { seenNow } from './erasure-support';
 import {
   alsoOn,
   ENTITY,
@@ -281,7 +282,12 @@ describe('at the same moment', () => {
         details: 'Asked by letter',
       });
       await run(exec, startPrivacyRequest, { entityId: ENTITY, requestId: made.id });
-      return { entityId: ENTITY, requestId: made.id, confirm: true };
+      return {
+        entityId: ENTITY,
+        requestId: made.id,
+        confirm: true,
+        seen: await seenNow(made.id, exec),
+      };
     };
     const k = await family();
     const sita = k.people[1] ?? '';

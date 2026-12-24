@@ -26,7 +26,7 @@ export function useAnswerDraft() {
       t('answerDraft.line', {
         record: oneOf(TO_THEM, k.record)
           ? t(`answerDraft.records.${k.record}`)
-          : text.kept(k.record),
+          : text.kept(k.record, k.reason),
         why: oneOf(WHY_TO_THEM, k.reason) ? t(`answerDraft.why.${k.reason}`) : text.why(k.reason),
       }),
     );

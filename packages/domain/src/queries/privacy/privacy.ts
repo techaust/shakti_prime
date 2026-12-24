@@ -172,7 +172,29 @@ interface RequestRecord extends RowRecord {
   exportCounts: Record<string, number> | null;
   erasedAt: string | Date | null;
   erasureJson: unknown;
+  subjectCustomer: string | null;
+  subjectPhoneLast4: string | null;
 }
+
+/** What tells a case's person from another of the same name, over the alias `r`. */
+const SUBJECT_TOLD = sql`
+  case r.subject_kind
+    when 'contact' then (select a.name from accounts a join account_contacts x on x.account_id = a.id
+                          where x.contact_id = r.contact_id and a.name <> ''
+                          order by a.created_at limit 1)
+    when 'employee' then (select e.office from employees e where e.id = r.employee_id)
+  end as "subjectCustomer",
+  case r.subject_kind
+    when 'contact' then (select right(p.e164, 4) from contact_phones p where p.contact_id = r.contact_id
+                          order by p.is_primary desc, p.created_at limit 1)
+    when 'lead' then (select right(p.e164, 4)
+                        from opportunities o
+                        join account_contacts x on x.account_id = o.account_id
+                        join contact_phones p on p.contact_id = x.contact_id
+                       where o.id = r.opportunity_id
+                       order by x.created_at, p.is_primary desc, p.created_at limit 1)
+    else (select right(e.phone, 4) from employees e where e.id = r.employee_id)
+  end as "subjectPhoneLast4"`;
 
 const iso = (value: string | Date | null): string | null =>
   value === null ? null : new Date(value).toISOString();
@@ -190,7 +212,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
            r.export_expires_at as "exportExpiresAt",
            coalesce(r.export_expires_at <= pg_catalog.now(), false) as "exportExpired",
            r.export_counts as "exportCounts", r.erased_at as "erasedAt",
-           r.erasure_json as "erasureJson"
+           r.erasure_json as "erasureJson", ${SUBJECT_TOLD}
       from privacy_requests r
      where r.id = ${input.requestId} and r.entity_id = ${input.entityId}`)) as unknown as
     RequestRecord[] | [];
@@ -249,6 +271,8 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     joinedCustomers: joined?.joinedCustomers ?? null,
     leadOfSeveral,
     waitingOrders: waitingOrders.map((o) => o.id),
+    subjectCustomer: r.subjectCustomer,
+    subjectPhoneLast4: r.subjectPhoneLast4,
   });
 }
 

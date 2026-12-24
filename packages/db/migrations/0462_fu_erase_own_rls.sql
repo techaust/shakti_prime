@@ -73,6 +73,19 @@ $$;
 revoke execute on function app.privacy_whose(uuid[], uuid[]) from public, readonly_reporter, app_user;
 --> statement-breakpoint
 
+-- The same of a telephone number's people, where several known people settle it: nothing else says
+-- who wrote or rang on a family's one number, the enquiry least of all (every chat is put on the
+-- customer's newest one), so it is 'unclear' and no later proof is looked at.
+create or replace function app.privacy_whose_number(p_found uuid[], p_people uuid[]) returns text
+  language sql stable set search_path = '' as $$
+  select coalesce(app.privacy_whose(p_found, p_people),
+                  case when pg_catalog.cardinality(p_found) > 0 then 'unclear' end)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_whose_number(uuid[], uuid[])
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
+
 -- Whether words name someone: one of these names (as app.person_name_key() writes them) or the
 -- last ten digits of one of these numbers. A longer name of someone else that holds one of them is
 -- taken out first, so "Ram Kumar" is not read as "Ram".
@@ -163,22 +176,25 @@ begin
   chat as materialized (
     select th.id, th.entity_id, th.account_id, th.opportunity_id, th.created_at, th.wa_id,
            th.last_inbound_at,
-           app.privacy_whose(array(
+           app.privacy_whose_number(array(
              select p.contact_id from public.contact_phones p
               where p.id = th.contact_phone_id or p.e164 = '+' || th.wa_id
                  or p.e164 = (select l.e164 from public.contact_phones l where l.id = th.contact_phone_id)),
              p_people) as by_phone
       from public.whatsapp_threads th where th.account_id = any (p_accounts)),
-  -- So does a call.
+  -- So does a call. One kept as maybe another person's, when somebody with its number was erased,
+  -- has no number since, and is still nobody's by its enquiry.
   call as materialized (
     select pc.id, pc.entity_id, o.account_id, pc.opportunity_id, pc.started_at,
-           app.privacy_whose(array(
+           coalesce(app.privacy_whose_number(array(
              select p.contact_id from public.contact_phones p
               where p.e164 = (select l.e164 from public.contact_phones l where l.id = pc.contact_phone_id)),
-             p_people) as by_phone,
-           exists (select 1 from public.files f
-                    where f.id in (pc.recording_file_id, pc.transcript_file_id) and f.deleted_at is null)
-             or exists (select 1 from public.copilot_notes n where n.provider_call_id = pc.id) as holds
+             p_people),
+             case when pc.contact_phone_id is null
+                   and exists (select 1 from public.privacy_request_items i
+                                where i.kind = 'call' and i.record_id = pc.id and i.choice = 'keep')
+                  then 'unclear' end) as by_phone,
+           app.privacy_call_holds(pc.id) as holds
       from public.provider_calls pc join public.opportunities o on o.id = pc.opportunity_id
      where o.account_id = any (p_accounts)),
   -- An enquiry: of the customer it was made for, then of the person saved in the same step. One a
@@ -294,8 +310,9 @@ begin
       from thread x where x.wa_id is not null
     union all
     select 'call', c.id, c.entity_id, c.account_id, c.started_at,
-           coalesce(c.by_phone, (select l.w from lead l where l.id = c.opportunity_id),
-                    -- Only its time and outcome: nothing to ask about.
+           -- One that holds only its time and outcome leaves nothing to ask about.
+           coalesce(case when c.by_phone = 'unclear' and not c.holds then 'other' else c.by_phone end,
+                    (select l.w from lead l where l.id = c.opportunity_id),
                     case when not c.holds then 'other' end), null
       from call c
     union all
@@ -379,20 +396,42 @@ $$;
 revoke execute on function app.privacy_asked_kinds() from public, readonly_reporter, app_user;
 --> statement-breakpoint
 
--- What is asked about before an erasure, in every company, as the erasure itself goes: the kind,
+-- Whether a call left more than its time and outcome: a recording, a transcript or what the
+-- Co-pilot wrote from it.
+create or replace function app.privacy_call_holds(p_call uuid) returns boolean
+  language sql stable set search_path = '' as $$
+  select exists (select 1 from public.provider_calls pc
+                   join public.files f on f.id in (pc.recording_file_id, pc.transcript_file_id)
+                  where pc.id = p_call and f.deleted_at is null)
+      or exists (select 1 from public.copilot_notes n where n.provider_call_id = p_call)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_call_holds(uuid) from public, readonly_reporter, app_user;
+--> statement-breakpoint
+
+-- What the case shows before an erasure, in every company, as the erasure itself goes: the kind,
 -- the id, the company and the day only. What a record says is read under the viewer's own policies.
+--   whose 'unclear'  a record nothing shows whose it is: asked about, with the choice made;
+--   whose 'asker'    a record that goes without being asked (what a law or an open order needs of
+--                    it stays), each person the erasure takes, and each of their orders under way;
+--   whose 'other'    the other people of their customers.
 -- Two kinds no one who handles a request may be able to open, so what to go by is told of them, or
 -- the request could never be done: a file never filed is its uploader's alone to see (uploaded_by),
 -- and a customer joined into another may have no company left of its own (joined_into, the customer
--- it is part of now).
+-- it is part of now). order_id: the oldest order under way the record waits for, or the order
+-- itself. version: the whole of it but the choices, in one word, the same on every row, so that the
+-- erasure can tell whether it is still what the last question showed.
 create or replace function app.privacy_erasure_items(p_entity smallint, p_request uuid)
   returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
-                 choice text, uploaded_by uuid, joined_into uuid)
+                 choice text, uploaded_by uuid, joined_into uuid, whose text, order_id uuid,
+                 order_no text, version text)
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
   r public.privacy_requests%rowtype;
   v record;
+  v_phones uuid[];
+  v_open uuid[];
 begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -401,25 +440,86 @@ begin
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
   select * into r from public.privacy_requests pr where pr.id = p_request and pr.entity_id = p_entity;
-  if not found or r.kind <> 'erasure' or r.state <> 'in_progress' or r.subject_kind <> 'contact'
+  if not found or r.kind <> 'erasure' or r.state <> 'in_progress' or r.subject_kind = 'employee'
      or r.erased_at is not null then
     return;
   end if;
   select * into v from app.privacy_erasure_reach(p_entity, r.subject_kind, r.opportunity_id, r.contact_id);
+  if r.subject_kind = 'lead' and app.privacy_several_people(v.full_accounts) then
+    return;
+  end if;
+  v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v.people));
+  v_open := app.privacy_open_orders(v.full_accounts || v.person_accounts);
   return query
-    select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, i.choice,
-           case s.kind when 'upload' then (select f.created_by from public.files f where f.id = s.record_id) end,
-           case s.kind when 'customer' then
+    with shown as (
+      -- On the customers others share, by whose each is.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose
+        from app.privacy_shared_records(v.person_accounts, v.people) s
+       where s.whose in ('unclear', 'asker')
+      union all
+      -- On a customer that is theirs alone, everything.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, 'asker'
+        from app.privacy_shared_records(v.full_accounts, v.people) s
+       where s.kind <> 'customer'
+         and (s.kind <> 'lead' or exists (select 1 from public.opportunities o
+                                           where o.id = s.record_id and o.anonymised_at is null))
+      union all
+      select 'customer', a.id, null, a.created_at, false, 'asker'
+        from public.accounts a where a.id = any (v.full_accounts) and a.name <> ''
+      union all
+      -- On any other, by a number that is theirs alone.
+      select 'chat', h.id, h.entity_id, coalesce(h.last_inbound_at, h.created_at), false, 'asker'
+        from public.whatsapp_threads h
+       where h.contact_phone_id = any (v_phones) and h.wa_id is not null
+         and not (coalesce(h.account_id = any (v.full_accounts || v.person_accounts), false))
+         and app.privacy_number_of(h.contact_phone_id, h.wa_id, v.people)
+      union all
+      select 'call', pc.id, pc.entity_id, pc.started_at, false, 'asker'
+        from public.provider_calls pc join public.opportunities o on o.id = pc.opportunity_id
+       where pc.contact_phone_id = any (v_phones)
+         and not (o.account_id = any (v.full_accounts || v.person_accounts))
+         and app.privacy_number_of(pc.contact_phone_id, null, v.people)),
+    listed as (
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose, n.id as order_id
+        from shown s
+        left join lateral (
+          select so.id from public.sales_orders so
+           where s.kind in ('customer', 'lead', 'order') and so.id = any (v_open)
+             and case s.kind when 'order' then so.id = s.record_id
+                             when 'lead' then so.opportunity_id = s.record_id
+                             when 'customer' then s.record_id
+                               in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                             else false end
+           order by so.created_at, so.id limit 1) n on true
+       where (s.kind = any (app.privacy_asked_kinds())
+              and (s.kind <> 'call' or app.privacy_call_holds(s.record_id)))
+          or (s.kind = 'order' and s.whose = 'asker' and n.id is not null)
+      union all
+      select 'person', c.id, null, c.created_at, false,
+             case when c.id = any (v.people) then 'asker' else 'other' end, null
+        from public.contacts c
+       where c.name <> ''
+         and (c.id = any (v.people)
+              or exists (select 1 from public.account_contacts ac
+                          where ac.contact_id = c.id and ac.account_id = any (v.person_accounts))))
+    select l.kind, l.record_id, l.entity_id, l.at, l.names_asker, i.choice,
+           case l.kind when 'upload' then (select f.created_by from public.files f where f.id = l.record_id) end,
+           case l.kind when 'customer' then
              (select a from pg_catalog.unnest(v.person_accounts) a
-               where s.record_id = any (app.joined_customers(array[a]))
+               where l.record_id = any (app.joined_customers(array[a]))
                  and not exists (select 1 from public.customer_merges cm
                                   where cm.merged_account_id = a and cm.undone_at is null)
-               order by a limit 1) end
-      from app.privacy_shared_records(v.person_accounts, v.people) s
+               order by a limit 1) end,
+           l.whose, l.order_id, so.so_no,
+           pg_catalog.md5(pg_catalog.string_agg(
+             pg_catalog.concat_ws(':', l.kind, l.record_id, l.whose, l.order_id), ' ')
+             over (order by l.kind, l.record_id, l.whose
+                   rows between unbounded preceding and unbounded following))
+      from listed l
+      left join public.sales_orders so on so.id = l.order_id
       left join public.privacy_request_items i
-        on i.request_id = p_request and i.kind = s.kind and i.record_id = s.record_id
-     where s.whose = 'unclear' and s.kind = any (app.privacy_asked_kinds())
-     order by pg_catalog.array_position(app.privacy_asked_kinds(), s.kind), s.at, s.record_id;
+        on l.whose = 'unclear' and i.request_id = p_request and i.kind = l.kind and i.record_id = l.record_id
+     order by pg_catalog.array_position(app.privacy_asked_kinds(), l.kind), l.at, l.record_id;
 end
 $$;
 --> statement-breakpoint
@@ -428,14 +528,19 @@ revoke execute on function app.privacy_erasure_items(smallint, uuid) from public
 grant execute on function app.privacy_erasure_items(smallint, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- Records the choice about one of them, and answers how many still have none.
-create or replace function app.choose_privacy_item(p_entity smallint, p_request uuid, p_kind text,
-                                                   p_record uuid, p_choice text)
-  returns integer
+-- Records one choice about records of one kind, and answers each as app.privacy_erasure_items()
+-- told it, with the choice it had before and how many of the request still have none. The caller
+-- shows with it that they may open each, and takes the choice back when they may not.
+create or replace function app.choose_privacy_items(p_entity smallint, p_request uuid, p_kind text,
+                                                    p_records uuid[], p_choice text)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
+                 choice text, uploaded_by uuid, joined_into uuid, order_id uuid, order_no text,
+                 others_left integer)
   language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
 declare
   r public.privacy_requests%rowtype;
-  v_asked record;
+  v_told jsonb;
 begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -453,32 +558,44 @@ begin
     raise exception 'privacy request % asks about nothing now', p_request
       using errcode = 'check_violation', constraint = 'privacy_request_transition_not_allowed';
   end if;
-  select pg_catalog.count(*) filter (where x.kind = p_kind and x.record_id = p_record) as asked,
-         pg_catalog.count(*) filter (where x.kind = p_kind and x.record_id = p_record
-                                       and not (x.entity_id = any (app.entity_ids()))) as outside,
-         pg_catalog.count(*) filter (where x.choice is null
-                                       and not (x.kind = p_kind and x.record_id = p_record)) as others_left
-    into v_asked from app.privacy_erasure_items(p_entity, p_request) x;
-  if v_asked.asked = 0 then
+  v_told := (select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x)), '[]'::jsonb)
+               from app.privacy_erasure_items(p_entity, p_request) x where x.whose = 'unclear');
+  if pg_catalog.cardinality(p_records) = 0
+     or not (p_records <@ array(select (x.value ->> 'record_id')::uuid
+                                  from pg_catalog.jsonb_array_elements(v_told) x
+                                 where x.value ->> 'kind' = p_kind)) then
     raise exception 'privacy request % does not ask about it', p_request
       using errcode = 'check_violation', constraint = 'privacy_item_not_asked';
   end if;
   -- One of a company the caller does not act for is chosen by someone who does.
-  if v_asked.outside > 0 then
-    raise exception 'the record is of a company outside the request' using errcode = '42501';
+  if exists (select 1 from pg_catalog.jsonb_array_elements(v_told) x
+              where x.value ->> 'kind' = p_kind and x.value ->> 'record_id' = any (p_records::text[])
+                and not ((x.value ->> 'entity_id')::integer = any (app.entity_ids()))) then
+    raise exception 'a record is of a company outside the request'
+      using errcode = 'check_violation', constraint = 'privacy_item_elsewhere';
   end if;
   insert into public.privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
-  values (pg_catalog.gen_random_uuid(), p_entity, p_request, p_kind, p_record, p_choice, app.user_id())
+  select pg_catalog.gen_random_uuid(), p_entity, p_request, p_kind, a, p_choice, app.user_id()
+    from (select distinct u.a from pg_catalog.unnest(p_records) u(a)) x
   on conflict on constraint privacy_request_items_record_unique
   do update set choice = excluded.choice, updated_by = app.user_id();
-  return v_asked.others_left;
+  return query
+    select x.kind, x.record_id, x.entity_id, x.at, x.names_asker, x.choice, x.uploaded_by, x.joined_into,
+           x.order_id, x.order_no,
+           (select pg_catalog.count(*)::integer
+              from pg_catalog.jsonb_to_recordset(v_told) as y(kind text, record_id uuid, choice text)
+             where y.choice is null and not (y.kind = p_kind and y.record_id = any (p_records)))
+      from pg_catalog.jsonb_to_recordset(v_told) as x(
+             kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean, choice text,
+             uploaded_by uuid, joined_into uuid, order_id uuid, order_no text)
+     where x.kind = p_kind and x.record_id = any (p_records);
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.choose_privacy_item(smallint, uuid, text, uuid, text)
+revoke execute on function app.choose_privacy_items(smallint, uuid, text, uuid[], text)
   from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.choose_privacy_item(smallint, uuid, text, uuid, text) to app_user;
+grant execute on function app.choose_privacy_items(smallint, uuid, text, uuid[], text) to app_user;
 --> statement-breakpoint
 
 -- 4. The append-only tables' one exception, as it stood, told by the row itself too: on a customer
@@ -814,6 +931,62 @@ revoke execute on function app.privacy_lead_has_several(smallint, uuid) from pub
 --> statement-breakpoint
 grant execute on function app.privacy_lead_has_several(smallint, uuid) to app_user, app_reader;
 --> statement-breakpoint
+-- The audit rows about these customers and their enquiries, since a time or of all time, read by the
+-- indexes of audit_logs (each names its kind of record, or the key it is built over).
+create or replace function app.privacy_customer_audit(p_customers uuid[], p_since timestamptz)
+  returns setof public.audit_logs
+  language sql stable set search_path = '' as $$
+  with ids as (select pg_catalog.array_agg(a::text) as customers,
+                      array(select o.id::text from public.opportunities o where o.account_id = any (p_customers)) as leads
+                 from pg_catalog.unnest(p_customers) a),
+  found as (
+    select x.id, x.created_at from ids, public.audit_logs x
+     where x.aggregate_type = any (array['account', 'customer', 'account_entity'])
+       and x.aggregate_id = any (ids.customers)
+    union
+    select x.id, x.created_at from ids, public.audit_logs x
+     where x.aggregate_type = 'opportunity' and x.aggregate_id = any (ids.leads)
+    union
+    select x.id, x.created_at from ids, public.audit_logs x
+     where x.input_json ? 'accountId' and x.input_json ->> 'accountId' = any (ids.customers)
+    union
+    select x.id, x.created_at from ids, public.audit_logs x
+     where x.input_json ? 'existingAccountId' and x.input_json ->> 'existingAccountId' = any (ids.customers))
+  select l.* from found f join public.audit_logs l on l.id = f.id and l.created_at = f.created_at
+   where p_since is null or l.created_at >= p_since
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_customer_audit(uuid[], timestamptz)
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
+
+-- A customer that stays for others and bore the asker's name, chosen to be erased, is called by the
+-- person who has been on it longest of those who stay: one of its own people, wherever a join took
+-- them since, never someone of another customer the asker was on (p_on: those of the customer). It
+-- runs once the asker's own name is gone, and answers how many customers it named.
+create or replace function app.privacy_name_by_who_stays(p_customers uuid[], p_on uuid[]) returns integer
+  language plpgsql volatile set search_path = '' as $$
+declare
+  v_n integer;
+begin
+  update public.accounts x
+     set name = n.name, gstin = null, updated_by = app.user_id()
+    from (select distinct on (a.id) a.id, c.name
+            from public.accounts a
+            cross join lateral pg_catalog.unnest(app.privacy_people_on(a.id)) p(id)
+            join public.contacts c on c.id = p.id
+            left join public.account_contacts ac on ac.contact_id = c.id and ac.account_id = any (p_on)
+           where a.id = any (p_customers) and c.name <> ''
+           order by a.id, ac.created_at nulls last, c.id) n
+   where x.id = n.id;
+  get diagnostics v_n = row_count;
+  return v_n;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_name_by_who_stays(uuid[], uuid[])
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
 create or replace function app.erase_privacy_subject(p_entity smallint, p_request uuid)
   returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
@@ -851,12 +1024,15 @@ declare
   v_held uuid[];
   v_holding uuid[];
   -- On a customer others share: what is the asker's own, and what waits for an order.
+  v_told_all jsonb;
+  v_seen jsonb;
   v_missing integer;
   v_full_leads uuid[];
   v_shared record;
   v_sites uuid[];
   v_projects uuid[];
   v_open_orders uuid[];
+  v_buyer_orders uuid[];
   v_wait_accounts uuid[];
   v_wait_sites uuid[];
   v_wait_quotes uuid[];
@@ -867,6 +1043,8 @@ declare
   v_audit_rows uuid[] := '{}';
   v_waiting jsonb;
   v_kept_by_choice uuid[];
+  v_kept_chats uuid[];
+  v_kept_calls uuid[];
 begin
   if v_actor is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -934,15 +1112,27 @@ begin
   -- On the customers others share: what is shown to be the asker's goes, what is shown to be
   -- another person's stays, and what shows neither goes or stays as the person who handles the
   -- request chose. Nothing is erased while one of them has no choice (point 4).
-  select pg_catalog.count(*) into v_missing
-    from app.privacy_erasure_items(p_entity, p_request) x where x.choice is null;
+  v_told_all := (select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x)), '[]'::jsonb)
+                   from app.privacy_erasure_items(p_entity, p_request) x);
+  v_missing := (select pg_catalog.count(*) from pg_catalog.jsonb_array_elements(v_told_all) x
+                 where x.value ->> 'whose' = 'unclear' and x.value ->> 'choice' is null);
   if v_missing > 0 then
     raise exception 'privacy request %: % records wait for a choice', p_request, v_missing
       using errcode = 'check_violation', constraint = 'privacy_erasure_choices_missing';
   end if;
   -- Of those asked about now: a choice made before a join or its undoing may be about none.
-  v_kept_by_choice := array(select x.record_id from app.privacy_erasure_items(p_entity, p_request) x
-                             where x.choice = 'keep');
+  v_kept_by_choice := array(select (x.value ->> 'record_id')::uuid
+                              from pg_catalog.jsonb_array_elements(v_told_all) x
+                             where x.value ->> 'choice' = 'keep');
+  -- What this erasure goes by, read once no join, order or choice can change it: the command
+  -- compares it with what the last question showed, and takes all of it back when they differ.
+  v_seen := pg_catalog.jsonb_build_object(
+    'version', v_told_all #>> '{0,version}',
+    'choices', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                         'kind', x.value ->> 'kind', 'recordId', x.value ->> 'record_id',
+                         'choice', x.value ->> 'choice')), '[]'::jsonb)
+                  from pg_catalog.jsonb_array_elements(v_told_all) x
+                 where x.value ->> 'whose' = 'unclear'));
   with own as (
     select s.kind, s.record_id, s.account_id
       from app.privacy_shared_records(v_person_only, v_contacts) s
@@ -975,7 +1165,13 @@ begin
   v_threads := array(select x.id from public.whatsapp_threads x
                       where x.account_id = any (v_full) or x.id = any (v_shared.chats)
                          or (x.contact_phone_id = any (v_phone_ids)
-                             and not (coalesce(x.account_id = any (v_person_only), false))));
+                             and not (coalesce(x.account_id = any (v_person_only), false))
+                             and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts)));
+  -- One there on a number somebody else has too stays, and is told as what may be theirs.
+  v_kept_chats := array(select x.id from public.whatsapp_threads x
+                         where x.contact_phone_id = any (v_phone_ids) and x.wa_id is not null
+                           and not (x.id = any (v_threads))
+                           and not (coalesce(x.account_id = any (v_person_only), false)));
   -- DP1b (review 8): the chats are locked, in id order, before anything on them is erased, so a
   -- message or a paper the WhatsApp path adds at the same time waits for the erasure.
   perform 1 from public.whatsapp_threads x where x.id = any (v_threads) order by x.id for update;
@@ -985,15 +1181,23 @@ begin
                            join public.opportunities o on o.id = pc.opportunity_id
                           where pc.opportunity_id = any (v_full_leads) or pc.id = any (v_shared.calls)
                              or (pc.contact_phone_id = any (v_phone_ids)
-                                 and not (o.account_id = any (v_person_only))));
+                                 and not (o.account_id = any (v_person_only))
+                                 and app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+  v_kept_calls := array(select pc.id from public.provider_calls pc
+                         join public.opportunities o on o.id = pc.opportunity_id
+                        where pc.contact_phone_id = any (v_phone_ids) and not (pc.id = any (v_person_calls))
+                          and not (o.account_id = any (v_person_only))
+                          and app.privacy_call_holds(pc.id));
   v_orders := array(select so.id from public.sales_orders so
                      where so.account_id = any (v_full) or so.id = any (v_shared.orders)
                         or so.opportunity_id = any (v_shared.leads));
   v_projects := array(select pj.id from public.projects pj
                        where pj.account_id = any (v_full) or pj.id = any (v_shared.projects)
                           or pj.sales_order_id = any (v_orders));
-  -- An order holds its rows still until this is done, so none is confirmed or cancelled meanwhile.
-  perform 1 from public.sales_orders so where so.id = any (v_orders) order by so.id for update;
+  -- An order holds its rows still until this is done, so none is confirmed or cancelled meanwhile:
+  -- the other people's too, whose customer may bear the asker's name.
+  perform 1 from public.sales_orders so
+   where so.id = any (v_orders || app.privacy_open_orders(v_full || v_person_only)) order by so.id for update;
   -- What the law keeps, and whose name with it: only the customer's a record was made for
   -- (app.tax_record_customers()), so a customer that has nothing of its own keeps no name because
   -- another was joined into it, and a joined one keeps its own.
@@ -1024,16 +1228,18 @@ begin
 
   -- What an order under way stands on waits for it to close (point 3): the name and GSTIN of the
   -- customer it is of and of the one it was made for, the papers filed for that customer, the site,
-  -- and the printed and signed quote. Everything else goes now.
-  v_open_orders := array(select o from pg_catalog.unnest(app.privacy_open_orders(v_full || v_person_only)) o
-                          where o = any (v_orders));
+  -- and the printed and signed quote. Everything else goes now. A name chosen to be erased is the
+  -- buyer's of every order of its customer, whoever's the order is, so it waits for them all.
+  v_buyer_orders := app.privacy_open_orders(v_full || v_person_only);
+  v_open_orders := array(select o from pg_catalog.unnest(v_buyer_orders) o where o = any (v_orders));
   v_wait_accounts := array(
     select distinct x.a
       from public.sales_orders so
       cross join lateral (values (so.account_id),
                                  (app.customer_of_record(so.account_id, 'allOrders', so.id))) x(a)
-     where so.id = any (v_open_orders) and x.a = any (v_full || v_own)
+     where so.id = any (v_buyer_orders) and x.a = any (v_full || v_own || v_renamed)
        and not (x.a = any (v_kept_accounts)));
+  v_renamed := array(select a from pg_catalog.unnest(v_renamed) a where not (a = any (v_wait_accounts)));
   v_wait_sites := array(select distinct so.site_id from public.sales_orders so
                          where so.id = any (v_open_orders) and so.site_id = any (v_sites));
   v_sites := array(select s from pg_catalog.unnest(v_sites) s where not (s = any (v_wait_sites)));
@@ -1043,15 +1249,23 @@ begin
   v_wait_documents := array(select d.id from public.documents d
                              where d.project_id is null
                                and (d.account_id = any (v_full) or d.id = any (v_shared.documents))
-                               and app.customer_of_record(d.account_id, 'documents', d.id)
-                                   = any (v_wait_accounts));
+                               and (app.customer_of_record(d.account_id, 'documents', d.id)
+                                      = any (v_wait_accounts)
+                                    -- The asker's own, for their own order, on a customer that stays.
+                                    or (d.id = any (v_shared.documents)
+                                        and exists (
+                                          select 1 from public.sales_orders so
+                                           where so.id = any (v_open_orders)
+                                             and app.customer_of_record(d.account_id, 'documents', d.id)
+                                                 in (so.account_id,
+                                                     app.customer_of_record(so.account_id, 'allOrders', so.id))))));
   -- One row for each, with the order it waits for: the oldest, when there are several.
   insert into public.privacy_request_items (id, entity_id, request_id, kind, record_id, order_id, created_by)
   select pg_catalog.gen_random_uuid(), p_entity, p_request, w.kind, w.record_id, w.order_id, v_actor
     from (select distinct on (x.kind, x.record_id) x.kind, x.record_id, x.order_id
             from (select 'customer' as kind, a as record_id, so.id as order_id, so.created_at
                     from pg_catalog.unnest(v_wait_accounts) a
-                    join public.sales_orders so on so.id = any (v_open_orders)
+                    join public.sales_orders so on so.id = any (v_buyer_orders)
                      and a in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
                   union all
                   select 'site', so.site_id, so.id, so.created_at from public.sales_orders so
@@ -1062,9 +1276,10 @@ begin
                   union all
                   select 'document', d.id, so.id, so.created_at
                     from public.documents d
-                    join public.sales_orders so on so.id = any (v_open_orders)
-                     and app.customer_of_record(d.account_id, 'documents', d.id)
-                         in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                    cross join lateral (values (app.customer_of_record(d.account_id, 'documents', d.id))) c(id)
+                    join public.sales_orders so on so.id = any (v_buyer_orders)
+                     and c.id in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                     and (c.id = any (v_wait_accounts) or so.id = any (v_open_orders))
                    where d.id = any (v_wait_documents)) x
            order by x.kind, x.record_id, x.created_at, x.order_id) w
   on conflict on constraint privacy_request_items_record_unique
@@ -1081,7 +1296,8 @@ begin
       array(select d.id from public.documents d
              where d.id = any (v_shared.documents)
                and not (app.customer_of_record(d.account_id, 'documents', d.id)
-                        = any (v_kept_accounts || v_wait_accounts))),
+                        = any (v_kept_accounts || v_wait_accounts))
+               and not (d.id = any (v_wait_documents))),
       v_shared.uploads,
       array(select x from pg_catalog.unnest(v_projects) x
              where not exists (select 1 from public.projects pj where pj.id = x and pj.account_id = any (v_full))),
@@ -1137,15 +1353,8 @@ begin
   select * into v_told from app.privacy_telling(v_person_only, v_contacts);
   if pg_catalog.cardinality(v_person_only) > 0 then
     v_audit_rows := array(
-      select x.id from public.audit_logs x
-       where (x.aggregate_id = any (array(select a::text from pg_catalog.unnest(v_person_only) a))
-              or x.aggregate_id in (select o.id::text from public.opportunities o
-                                     where o.account_id = any (v_person_only))
-              or x.input_json ->> 'accountId'
-                 = any (array(select a::text from pg_catalog.unnest(v_person_only) a))
-              or x.input_json ->> 'existingAccountId'
-                 = any (array(select a::text from pg_catalog.unnest(v_person_only) a)))
-         and (app.privacy_words_name(
+      select x.id from app.privacy_customer_audit(v_person_only, null) x
+       where (app.privacy_words_name(
                 pg_catalog.concat_ws(' ', x.input_json::text, x.before_json::text, x.after_json::text),
                 v_told.asker_names, v_told.asker_numbers, v_told.other_names)
               or exists (select 1 from pg_catalog.unnest(v_renamed_gstins) g
@@ -1216,7 +1425,8 @@ begin
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('sizings', v_n);
 
-  -- A chat that stays because the number is another person's too is theirs from here on.
+  -- A chat that stays because the number is another person's too is theirs from here on. A call's
+  -- number is only ever cleared: app.privacy_shared_records() goes by the choice that kept it.
   update public.whatsapp_threads x
      set contact_phone_id = o.id, updated_by = v_actor
     from (select distinct on (th.id) th.id as thread_id, p.id
@@ -1224,7 +1434,7 @@ begin
             join public.contact_phones mine on mine.id = th.contact_phone_id
             join public.contact_phones p on p.e164 = mine.e164 and not (p.contact_id = any (v_contacts))
             join public.account_contacts ac on ac.contact_id = p.contact_id
-             and ac.account_id = any (v_person_only)
+             and (ac.account_id = any (v_person_only) or ac.account_id = th.account_id)
            where th.contact_phone_id = any (v_phone_ids) and not (th.id = any (v_threads))
            order by th.id, p.created_at, p.id) o
    where x.id = o.thread_id;
@@ -1266,21 +1476,7 @@ begin
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('sites', v_n);
 
-  -- A customer that stays for others and bore the asker's name, chosen to be erased, is called by
-  -- the person who has been on it longest of those who stay: one of its own people, wherever a
-  -- join took them since, never someone of another customer the asker was on.
-  update public.accounts x
-     set name = n.name, gstin = null, updated_by = v_actor
-    from (select distinct on (a.id) a.id, c.name
-            from public.accounts a
-            cross join lateral pg_catalog.unnest(app.privacy_people_on(a.id)) p(id)
-            join public.contacts c on c.id = p.id
-            left join public.account_contacts ac
-              on ac.contact_id = c.id and ac.account_id = any (v_person_only)
-           where a.id = any (v_renamed) and c.name <> '' and not (c.id = any (v_contacts))
-           order by a.id, ac.created_at nulls last, c.id) n
-   where x.id = n.id;
-  get diagnostics v_n = row_count;
+  v_n := app.privacy_name_by_who_stays(v_renamed, v_person_only);
   if v_n <> pg_catalog.cardinality(v_renamed) then
     raise exception 'privacy request %: a customer chosen to lose its name has no one to be called by', p_request
       using errcode = 'data_exception';
@@ -1294,13 +1490,14 @@ begin
          archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
    where x.id = any (v_full || v_own) and not (x.id = any (v_kept_accounts || v_wait_accounts));
   get diagnostics v_n = row_count;
-  v_n := v_n + pg_catalog.cardinality(v_renamed);
   -- Every customer the erasure reached, the kept ones and the ones the person left too: no merge
   -- or undoing touches one again (docs/07-security.md §5).
   update public.accounts x
      set erasure_reached_at = v_now, updated_by = v_actor
    where x.id = any (v_full || v_person_only) and x.erasure_reached_at is null;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('customers', v_n);
+  -- One that only loses the name the asker had given it stays, and is told apart.
+  v_counts := v_counts || pg_catalog.jsonb_build_object(
+    'customers', v_n, 'customer_names', pg_catalog.cardinality(v_renamed));
 
   update public.opportunities x
      set campaign_json = '{}'::jsonb, anonymised_at = coalesce(x.anonymised_at, v_now),
@@ -1425,7 +1622,12 @@ begin
        from public.serials s
       where s.account_id = any (v_full) or s.id = any (v_shared.serials) having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'consents', 'count', pg_catalog.count(*), 'reason', 'consent_proof')
-       from public.consents k where k.contact_id = any (v_contacts) having pg_catalog.count(*) > 0)
+       from public.consents k where k.contact_id = any (v_contacts) having pg_catalog.count(*) > 0),
+    -- On another customer, by a number the asker and somebody else both have.
+    case when pg_catalog.cardinality(v_kept_chats) > 0 then pg_catalog.jsonb_build_object(
+      'record', 'chats', 'count', pg_catalog.cardinality(v_kept_chats), 'reason', 'may_be_others') end,
+    case when pg_catalog.cardinality(v_kept_calls) > 0 then pg_catalog.jsonb_build_object(
+      'record', 'calls', 'count', pg_catalog.cardinality(v_kept_calls), 'reason', 'may_be_others') end
   ], null))::jsonb
     || (select coalesce(pg_catalog.jsonb_agg(k.value order by p.n, k.n), '[]'::jsonb)
           from pg_catalog.jsonb_array_elements(v_parts) with ordinality p(value, n),
@@ -1460,12 +1662,12 @@ begin
                       group by 1, 2) l);
   v_waiting := app.privacy_waiting(p_request);
   v_result := pg_catalog.jsonb_build_object('erased', v_counts, 'kept', v_kept, 'waiting', v_waiting,
-    'files', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+    'seen', v_seen, 'files', (select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                                 'id', f.id, 'entityId', f.entity_id) order by f.entity_id, f.id),
                               '[]'::jsonb)
                 from public.files f where f.id = any (v_files)));
   update public.privacy_requests
-     set erased_at = v_now, erasure_json = v_result - 'files'
+     set erased_at = v_now, erasure_json = v_result - array['files', 'seen']
    where id = p_request;
   return v_result;
 end
@@ -1489,8 +1691,12 @@ declare
   v_kept_orders uuid[];
   v_kept_accounts uuid[];
   v_kept_sites uuid[];
+  v_waited uuid[];
   v_settled uuid[];
   v_customers uuid[];
+  -- Of them, those that stay for their other people and only lose the asker's name.
+  v_renamed uuid[];
+  v_audit_rows uuid[];
   v_sites uuid[];
   v_quotes uuid[];
   v_documents uuid[];
@@ -1530,6 +1736,10 @@ begin
   v_kept_orders := app.tax_kept_orders(v_all);
   v_kept_accounts := app.tax_record_customers(v_all);
 
+  -- The customers whose name waited: a paper filed for one goes and stays with it.
+  v_waited := array(select i.record_id from public.privacy_request_items i
+                     where i.request_id = p_request and i.kind = 'customer' and i.order_id is not null);
+
   -- What each still stands on: another order under way, the oldest first.
   update public.privacy_request_items i
      set order_id = n.order_id, updated_by = v_actor
@@ -1545,7 +1755,12 @@ begin
                    when 'customer' then w.record_id
                      in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
                    else app.customer_of_record(d.account_id, 'documents', d.id)
-                     in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id)) end
+                     in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                     -- On a customer whose name stays, for the asker's own orders alone.
+                     and (app.customer_of_record(d.account_id, 'documents', d.id) = any (v_waited)
+                          or so.opportunity_id is null
+                          or exists (select 1 from public.opportunities o
+                                      where o.id = so.opportunity_id and o.anonymised_at is not null)) end
            order by w.id, so.created_at, so.id) n
    where i.id = n.id;
   v_settled := array(select i.id from public.privacy_request_items i
@@ -1565,6 +1780,12 @@ begin
   v_customers := array(select i.record_id from public.privacy_request_items i
                         where i.id = any (v_settled) and i.kind = 'customer'
                           and not (i.record_id = any (v_kept_accounts)));
+  v_renamed := array(
+    select a.id from public.accounts a
+     where a.id = any (v_customers) and a.name <> ''
+       and exists (select 1 from pg_catalog.unnest(app.privacy_people_on(a.id)) p(id)
+                     join public.contacts c on c.id = p.id where c.name <> ''));
+  v_customers := array(select a from pg_catalog.unnest(v_customers) a where not (a = any (v_renamed)));
   v_sites := array(select i.record_id from public.privacy_request_items i
                     where i.id = any (v_settled) and i.kind = 'site'
                       and not (i.record_id = any (v_kept_sites)));
@@ -1576,7 +1797,8 @@ begin
                         join public.documents d on d.id = i.record_id
                        where i.id = any (v_settled) and i.kind = 'document' and d.project_id is null
                          and not (app.customer_of_record(d.account_id, 'documents', d.id)
-                                  = any (v_kept_accounts)));
+                                  = any (array(select a from pg_catalog.unnest(v_waited) a
+                                                where a = any (v_kept_accounts)))));
 
   v_files := array(
     select q.pdf_file_id from public.quotes q where q.id = any (v_quotes) and q.pdf_file_id is not null
@@ -1599,16 +1821,45 @@ begin
          archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
    where x.id = any (v_sites);
 
-  -- The audit rows written about them since the erasure, as the erasure blanks them.
+  -- The audit rows written about them since the erasure, as the erasure blanks them: of a customer
+  -- that stays, only those that hold the name or GSTIN it loses now.
+  v_audit_rows := array(
+    select l.id from public.accounts a
+      cross join lateral app.privacy_customer_audit(array[a.id], r.erased_at) l
+     where a.id = any (v_renamed)
+       and (app.privacy_words_name(
+              pg_catalog.concat_ws(' ', l.input_json::text, l.before_json::text, l.after_json::text),
+              -- As app.privacy_telling() has it: a name of two letters tells nothing.
+              array(select k from app.person_name_key(a.name) k where pg_catalog.length(k) >= 3), '{}',
+              array(select app.person_name_key(c.name) from public.contacts c
+                     where c.id = any (app.privacy_people_on(a.id)) and c.name <> ''))
+            or pg_catalog.concat_ws(' ', l.input_json::text, l.before_json::text, l.after_json::text)
+                 ilike '%' || a.gstin || '%'));
   insert into app.lead_anonymise_scope (tx, subject_id)
-  select v_tx, s from pg_catalog.unnest(v_customers || v_sites || v_documents) s;
+  select v_tx, s from pg_catalog.unnest(v_customers || v_sites || v_documents || v_audit_rows
+                                        -- The person this erases, for the rows named by their own id.
+                                        || array(select c.id from public.contacts c
+                                                  where c.name = ''
+                                                    and (c.id = r.contact_id
+                                                         or c.id in (select ac.contact_id from public.account_contacts ac
+                                                                      where ac.account_id = any (v_all))))) s;
   update public.audit_logs l
      set input_json = app.audit_blank(l.input_json),
          before_json = app.audit_blank(l.before_json),
          after_json = app.audit_blank(l.after_json)
-   where l.aggregate_id = any (array(select s::text from pg_catalog.unnest(v_customers || v_sites || v_documents) s))
-      or l.input_json ->> 'accountId' = any (array(select a::text from pg_catalog.unnest(v_customers) a));
+   where (l.id, l.created_at) in (
+           select x.id, x.created_at from public.audit_logs x
+            where x.aggregate_type = any (array['account', 'customer', 'account_entity', 'site', 'document'])
+              and x.aggregate_id
+                  = any (array(select s::text from pg_catalog.unnest(v_customers || v_sites || v_documents) s))
+           union
+           select x.id, x.created_at from public.audit_logs x
+            where x.input_json ? 'accountId'
+              and x.input_json ->> 'accountId' = any (array(select a::text from pg_catalog.unnest(v_customers) a))
+           union
+           select x.id, x.created_at from public.audit_logs x where x.id = any (v_audit_rows));
   delete from app.lead_anonymise_scope s where s.tx = v_tx;
+  perform app.privacy_name_by_who_stays(v_renamed, v_all);
 
   -- A customer that still holds a record the law keeps is archived, not marked anonymised, as in
   -- the erasure.
@@ -1636,7 +1887,8 @@ begin
                     from pg_catalog.jsonb_each(r.erasure_json -> 'erased') o
                   union all
                   select x.k, x.n from (values
-                    ('customers', pg_catalog.cardinality(v_customers)), ('sites', pg_catalog.cardinality(v_sites)),
+                    ('customers', pg_catalog.cardinality(v_customers)),
+                    ('customer_names', pg_catalog.cardinality(v_renamed)), ('sites', pg_catalog.cardinality(v_sites)),
                     ('documents', pg_catalog.cardinality(v_documents)), ('files', pg_catalog.cardinality(v_files))) x(k, n)) e
            group by e.key) n;
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -1650,7 +1902,7 @@ begin
                                      when 'quote' then 'quotes' else 'documents' end, 'tax_records', 1, 1000
                     from public.privacy_request_items i
                    where i.id = any (v_settled)
-                     and not (i.record_id = any (v_customers || v_sites || v_quotes || v_documents))
+                     and not (i.record_id = any (v_customers || v_renamed || v_sites || v_quotes || v_documents))
                   union all
                   select 'orders', 'tax_records', 1, 1000
                     from (select distinct i.order_id from public.privacy_request_items i
@@ -1689,6 +1941,11 @@ begin
      and pg_catalog.jsonb_array_length(coalesce(old.erasure_json -> 'waiting', '[]'::jsonb)) > 0 then
     raise exception 'privacy request % still waits for an order', old.id
       using errcode = 'check_violation', constraint = 'privacy_erasure_waiting';
+  end if;
+  -- A request whose records were erased is answered with what was done, never refused.
+  if new.state = 'refused' and old.erased_at is not null then
+    raise exception 'privacy request % was erased', old.id
+      using errcode = 'check_violation', constraint = 'privacy_erased_not_refused';
   end if;
   case
     when old.state = 'received' and new.state = 'in_progress' then
@@ -1787,6 +2044,7 @@ declare
   -- What is shown to be another person's.
   v_others uuid[] := '{}';
   -- On a customer others share: what is shown to be the person's own, and what is not shown to be.
+  -- With the second, on any customer, a chat or a call of a number somebody else has too.
   v_own uuid[] := '{}';
   v_unshown uuid[] := '{}';
   v_own_orders uuid[] := '{}';
@@ -1919,7 +2177,8 @@ begin
     select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id) filter (where s.shared and s.whose = 'asker'), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id)
-                      filter (where s.shared and s.whose in ('unclear', 'held')), '{}'::uuid[]),
+                      filter (where (s.shared and s.whose in ('unclear', 'held'))
+                                or (s.kind in ('chat', 'call') and s.whose = 'unclear')), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id)
                       filter (where s.shared and s.whose = 'asker' and s.kind = 'order'), '{}'::uuid[])
       into v_others, v_own, v_unshown, v_own_orders
@@ -1929,9 +2188,15 @@ begin
     -- The names that tell the person from the customers' other people.
     v_own_names := (select n.asker_names from app.privacy_telling(v_people, v_contacts) n);
   else
-    v_others := array(select s.record_id from app.privacy_shared_records(v_accounts, v_contacts) s
-                       where s.whose = 'other');
+    select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id)
+                      filter (where s.kind in ('chat', 'call') and s.whose = 'unclear'), '{}'::uuid[])
+      into v_others, v_unshown
+      from app.privacy_shared_records(v_accounts, v_contacts) s;
   end if;
+  -- A paper a chat brought is no more shown to be theirs than the chat.
+  v_unshown := v_unshown || array(select i.document_id from public.document_intakes i
+                                   where i.thread_id = any (v_unshown) and i.document_id is not null);
   v_leads := array(select l from pg_catalog.unnest(v_leads) l where not (l = any (v_others))
                    union
                    select o.id from public.opportunities o where o.id = any (v_own) and o.entity_id = p_entity);
@@ -1972,14 +2237,14 @@ begin
                                        where pc.call_id = k.id and pc.contact_phone_id is not null
                                          and not (pc.contact_phone_id = any (v_phones)))
                       and not exists (select 1 from public.provider_calls pc
-                                       where pc.call_id = k.id and pc.id = any (v_unshown))
+                                       where pc.call_id = k.id and pc.id = any (v_others || v_unshown))
                    union
                    select pc.call_id from public.provider_calls pc
                      left join public.opportunities o on o.id = pc.opportunity_id
                     where pc.entity_id = p_entity and pc.call_id is not null
                       and pc.contact_phone_id = any (v_phones)
-                      and not (pc.id = any (v_unshown))
-                      and (not v_customer_wide or o.account_id = any (v_accounts || v_people)
+                      and not (pc.id = any (v_others || v_unshown))
+                      and (o.account_id = any (v_accounts || v_people)
                            or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
   return jsonb_build_object(
     'people', (select coalesce(jsonb_agg(jsonb_build_object(

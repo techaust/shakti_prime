@@ -11,9 +11,11 @@ import {
   PrivacyItemChosenDto,
   PrivacyRequestChangedDto,
   PrivacyRequestRefInput,
+  PrivacySeenSchema,
   RefusePrivacyRequestInput,
   type PrivacyRequestKind,
   type PrivacyRequestState,
+  type PrivacySeen,
   type PrivacySubject,
   type PrivacySubjectKind,
 } from '@shakti/contracts';
@@ -31,7 +33,7 @@ import {
   type PrivacyRequestRecord,
 } from '../../state-machines/machines/privacy-request';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
-import { privacyItemRows } from '../../queries/privacy/items';
+import { privacyItemsFrom, type PrivacyItemRow } from '../../queries/privacy/items';
 import { leadHasSeveralPeople } from '../../queries/privacy/privacy';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -453,15 +455,25 @@ const ErasureAnswer = z
     kept: z.array(z.unknown()),
     waiting: z.array(z.unknown()),
     files: z.array(z.object({ id: z.uuid(), entityId: z.number().int().min(1) }).strict()),
+    /** What the erasure went by; none for the staff, nor for what was left of one done before. */
+    seen: PrivacySeenSchema.optional(),
   })
   .strict();
 
 const ERASED_FILES_PER_EVENT = 200;
 
+/** Whether the erasure went by what its last question showed, whatever the order it was read in. */
+function sameSeen(shown: PrivacySeen | null, done: PrivacySeen): boolean {
+  if (shown === null || shown.version !== done.version) return false;
+  const words = (s: PrivacySeen) =>
+    s.choices.map((c) => `${c.kind}:${c.recordId}:${c.choice}`).sort();
+  return words(shown).join(' ') === words(done).join(' ');
+}
+
 /**
  * `privacy.request.item.choose` (docs/runs/phase7/fu-erase-own.md, point 4): one record of a
- * customer several people share, which nothing shows to be the asker's or another person's, erased
- * with the person or kept. The erasure waits until each has a choice; a choice can change until
+ * customer several people share, or several of a kind, which nothing shows to be the asker's or
+ * another person's, erased with the person or kept. The erasure waits until each has a choice; a choice can change until
  * then. A record of a company the caller does not work in is chosen by someone who does; one that no
  * one who handles a request could open (`PRIVACY_ITEM_CLOSED`) they choose with what is told of it.
  * The audit row names the kind and the choice, never the record's words.
@@ -473,9 +485,10 @@ export const choosePrivacyItem = defineCommand({
   peopleOnly: true,
   input: ChoosePrivacyItemInput,
   output: PrivacyItemChosenDto,
-  auditFields: ['itemKind', 'itemChoice'],
+  auditFields: ['itemKind', 'itemChoice', 'itemCount'],
   constraintReasons: {
     privacy_item_not_asked: 'privacy_item_missing',
+    privacy_item_elsewhere: 'privacy_item_hidden',
     privacy_request_transition_not_allowed: 'privacy_request_transition_not_allowed',
   },
   async handler(ctx, input) {
@@ -489,35 +502,39 @@ export const choosePrivacyItem = defineCommand({
     if (row.erasedAt !== null) {
       throw new DomainError('conflict', 'already erased', { reason: 'privacy_already_erased' });
     }
-    const item = (await privacyItemRows(ctx.tx, input)).find((x) => x.kind === input.kind);
-    if (item === undefined) {
-      throw new DomainError('not_found', 'the request does not ask about this record', {
-        reason: 'privacy_item_missing',
-      });
-    }
-    if (item.closed === 'elsewhere') {
+    // Written, then taken back when one of them is not the caller's to open: whose each record of
+    // the customer is, is read once.
+    const [chosen] = (await ctx.tx.execute(sql`
+      with chosen as materialized (
+        select * from app.choose_privacy_items(${input.entityId}::smallint, ${input.requestId}::uuid,
+          ${input.kind}, ${sql.param(input.recordIds)}::uuid[], ${input.choice}))
+      select (select max(c.others_left) from chosen c) as "left",
+             (select json_agg(i) from (${privacyItemsFrom(sql`chosen`)}) i) as items`)) as unknown as {
+      left: number;
+      items: PrivacyItemRow[];
+    }[];
+    const items = chosen?.items ?? [];
+    if (items.some((x) => x.closed === 'elsewhere')) {
       throw new DomainError('forbidden', 'the caller may not open this record', {
         reason: 'privacy_item_hidden',
       });
     }
-    const rows = (await ctx.tx.execute(sql`
-      select app.choose_privacy_item(${input.entityId}::smallint, ${input.requestId}::uuid,
-        ${input.kind}, ${input.recordId}::uuid, ${input.choice}) as "left"`)) as unknown as {
-      left: number;
-    }[];
     ctx.audit({
       aggregateType: 'privacy_request',
       aggregateId: row.id,
       entityId: row.entityId,
-      before: { itemKind: input.kind, itemChoice: item.choice },
-      after: { itemKind: input.kind, itemChoice: input.choice },
+      before: {
+        itemKind: input.kind,
+        itemChoice: items.length === 1 ? items[0]?.choice : undefined,
+      },
+      after: { itemKind: input.kind, itemChoice: input.choice, itemCount: items.length },
     });
     return {
       requestId: row.id,
       kind: input.kind,
-      recordId: input.recordId,
+      recordIds: input.recordIds,
       choice: input.choice,
-      left: rows[0]?.left ?? 0,
+      left: chosen?.left ?? 0,
     };
   },
 });
@@ -528,7 +545,8 @@ export const choosePrivacyItem = defineCommand({
  * person's other records, keeping what a law requires (the tax and financial records, the
  * consents, the audit trail without its personal details, a staff record) and recording on the
  * request what was erased and what was kept with why. Irreversible: the screen asks for its
- * confirmation (`confirm`). One audit row records the counts, never a value.
+ * confirmation (`confirm`) and sends what its question showed (`seen`), and the command refuses
+ * when that is no longer so (`privacy_erasure_changed`). One audit row records the counts, never a value.
  *
  * Asked for by a lead whose customer has several people, it is refused: the case must name the
  * person. On a customer others share it takes what is shown to be the person's own, and is refused while a
@@ -567,6 +585,13 @@ export const erasePrivacyRequest = defineCommand({
         : sql`select app.erase_privacy_left(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
     )) as unknown as { erasure: unknown }[];
     const answered = ErasureAnswer.parse(rows[0]?.erasure);
+    // Told by the definer under its locks: a choice changed, or a record came or went, since the
+    // question was read. Refusing takes the whole erasure back.
+    if (answered.seen !== undefined && !sameSeen(input.seen, answered.seen)) {
+      throw new DomainError('conflict', 'what the question showed has changed', {
+        reason: 'privacy_erasure_changed',
+      });
+    }
     const erasure = PrivacyErasureSchema.parse({
       erased: answered.erased,
       kept: answered.kept,

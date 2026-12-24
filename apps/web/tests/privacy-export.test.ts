@@ -16,6 +16,7 @@ import {
 import {
   erasePrivacyRequest,
   executeCommand,
+  listPrivacyItems,
   logPrivacyRequest,
   memoryFileStore,
   mergeCustomers,
@@ -301,10 +302,14 @@ describe('the files an erasure removed', () => {
       details: 'Asked by letter',
     });
     await executeCommand(exec, scope, startPrivacyRequest, { entityId: 1, requestId: made.id });
+    const { version } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId: made.id }),
+    );
     await executeCommand(exec, scope, erasePrivacyRequest, {
       entityId: 1,
       requestId: made.id,
       confirm: true,
+      seen: { version, choices: [] },
     });
     const [row] = await asOutboxPublisher(
       (m) => m<{ id: string; payload: DeliveredEvent['payload'] }[]>`

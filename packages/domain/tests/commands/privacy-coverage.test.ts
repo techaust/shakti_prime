@@ -37,7 +37,7 @@ import {
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
-import { onePerson } from './erasure-support';
+import { seenNow, onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -444,6 +444,7 @@ describe('the erasure of a customer’s lead', () => {
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     const after = await snapshot(fx.customerRows);
     const erasedFiles = new Set((await erasedFilesOf(requestId)).map((f) => f.id));
@@ -536,6 +537,7 @@ describe('the erasure of someone on the staff', () => {
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     const after = await snapshot(fx.staffRows);
     expect(done.erasure.erased).toEqual({});
@@ -633,11 +635,16 @@ describe('one person of a customer with others', () => {
         entityId: 1,
         requestId,
         kind: item.kind,
-        recordId: item.recordId,
+        recordIds: [item.recordId],
         choice: 'keep',
       });
     }
-    await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    await run(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId, exec),
+    });
     expect(await snapshot(tables)).toEqual(before);
   });
 });
@@ -691,6 +698,7 @@ describe('a customer erased whole', () => {
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     expect(done.erasure.erased).toMatchObject({ documents: 2, notices: 1, customers: 1 });
     expect(done.erasure.kept).toEqual([{ record: 'audit_trail', count: 1, reason: 'audit_trail' }]);
@@ -766,6 +774,7 @@ describe('a customer two others were joined into, one through the other', () => 
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     const after = await snapshot(tables);
     const erasedFiles = new Set((await erasedFilesOf(requestId)).map((f) => f.id));

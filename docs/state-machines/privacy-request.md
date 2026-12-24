@@ -15,7 +15,7 @@ Every state and transition comes from the governing documents.
 | `received` | initial | Logged as it reached the company, with the day it is due by. |
 | `in_progress` | – | In hand: an access request's export is built here, an erasure request's records erased, and a correction made through each record's own commands. What an order under way still stands on waits here until the order is cancelled or one the law keeps. |
 | `answered` | terminal | The person was told what was done. |
-| `refused` | terminal | The person was told why the request is refused. |
+| `refused` | terminal | The person was told why the request is refused. One whose records were erased is answered instead. |
 
 ## Transitions
 
@@ -24,7 +24,7 @@ Every state and transition comes from the governing documents.
 | `log` | (new) → `received` | `privacy.write` at entity scope or wider | – | – |
 | `start` | `received` → `in_progress` | `privacy.write` at entity scope or wider | – | `set_handler`: record who took the request in hand |
 | `answer` | `in_progress` → `answered` | `privacy.write` at entity scope or wider | what the person is told is given; an access request's export is built; an erasure request's records are erased; nothing of the erasure waits for an order under way | `set_answer`: record what the person was told |
-| `refuse` | `received`, `in_progress` → `refused` | `privacy.write` at entity scope or wider | a reason is given; nothing of the erasure waits for an order under way | `set_reason`: record why, as the person is told |
+| `refuse` | `received`, `in_progress` → `refused` | `privacy.write` at entity scope or wider | a reason is given; nothing of the erasure waits for an order under way; nothing was erased for it | `set_reason`: record why, as the person is told |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `privacy_request_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `privacy_requests.state` and the time to `privacy_requests.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`; it emits no event.
 

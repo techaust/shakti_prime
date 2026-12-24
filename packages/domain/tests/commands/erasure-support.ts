@@ -4,6 +4,8 @@ import {
   type PrivacyErasure,
   type PrivacyItemChoice,
   type PrivacyItemDto,
+  type PrivacyItemsDto,
+  type PrivacySeen,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -78,27 +80,44 @@ export async function inHand(kind: string, subject: { kind: string; id: string }
   return made.id;
 }
 
-/** What the request asks about before it can be done. */
-export async function itemsOf(requestId: string): Promise<PrivacyItemDto[]> {
-  const page = await asPrincipal(exec, (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId }));
-  return page.items;
-}
+/** What the case shows before it can be done. */
+export const pageOf = (requestId: string, who: Principal = exec): Promise<PrivacyItemsDto> =>
+  asPrincipal(who, (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId }));
+
+/** What the request asks about. */
+export const itemsOf = async (requestId: string): Promise<PrivacyItemDto[]> =>
+  (await pageOf(requestId)).items;
+
+/** What the last question sends with the confirmation, from what the page showed. */
+export const seenOf = (page: PrivacyItemsDto): PrivacySeen => ({
+  version: page.version,
+  choices: page.items.flatMap((i) =>
+    i.choice === null ? [] : [{ kind: i.kind, recordId: i.recordId, choice: i.choice }],
+  ),
+});
+
+/** The question of a request, read as the page reads it just before it is asked. */
+export const seenNow = async (requestId: string, who?: Principal): Promise<PrivacySeen> =>
+  seenOf(await pageOf(requestId, who));
 
 export const choose = (requestId: string, item: PrivacyItemDto, choice: PrivacyItemChoice) =>
   run<{ left: number }>(exec, choosePrivacyItem, {
     entityId: 1,
     requestId,
     kind: item.kind,
-    recordId: item.recordId,
+    recordIds: [item.recordId],
     choice,
   });
 
-export const eraseNow = (requestId: string) =>
+export const eraseSeen = (requestId: string, seen: PrivacySeen | null) =>
   run<{ erasure: PrivacyErasure }>(exec, erasePrivacyRequest, {
     entityId: 1,
     requestId,
     confirm: true,
+    seen,
   });
+
+export const eraseNow = async (requestId: string) => eraseSeen(requestId, await seenNow(requestId));
 
 /**
  * The person erased. With `unclear`, every record the request asks about first gets that choice;

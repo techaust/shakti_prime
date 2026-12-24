@@ -1,10 +1,16 @@
-import type { PrivacyErasure, PrivacyItemDto, PrivacyRequestDto } from '@shakti/contracts';
+import type {
+  PrivacyErasure,
+  PrivacyItemDto,
+  PrivacyItemsDto,
+  PrivacyRequestDto,
+} from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { ErasureSection } from './erasure-section';
+import { ErasureAfter, ErasureBefore } from './erasure-told';
 import { ErasePoints } from './privacy-dialogs';
 import { useAnswerDraft } from './use-answer-draft';
 
@@ -57,7 +63,11 @@ const CASE: PrivacyRequestDto = {
   joinedCustomers: null,
   leadOfSeveral: false,
   waitingOrders: [],
+  subjectCustomer: null,
+  subjectPhoneLast4: null,
 };
+
+const ORDER = '01a2a4b1-de10-7043-9c48-dc321fda95c1';
 
 let n = 0;
 function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
@@ -72,26 +82,54 @@ function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
     text: 'Gate is on the left',
     detail: null,
     customer: null,
+    owner: null,
     namesAsker: false,
     choice: null,
+    order: null,
     ...over,
   };
 }
 
+/** The page's reading of a case: these records to choose about, and what is told beside them. */
+const page = (items: PrivacyItemDto[], over: Partial<PrivacyItemsDto> = {}): PrivacyItemsDto => ({
+  items,
+  own: [],
+  theirs: null,
+  people: 1,
+  others: [],
+  orders: [],
+  version: 'v1',
+  ...over,
+});
+
+const COMPANIES = { 1: 'First company', 2: 'Second company' };
+
+/** The section as the page puts it together: what it tells comes drawn, around what it asks. */
 const section = (
   items: PrivacyItemDto[] | undefined,
-  request: Partial<PrivacyRequestDto> = {},
+  over: Partial<PrivacyRequestDto> = {},
   canWrite = true,
-) =>
-  drawn(
+  told: Partial<PrivacyItemsDto> = {},
+) => {
+  const request = { ...CASE, ...over };
+  const before = items === undefined ? undefined : page(items, told);
+  return drawn(
     <ErasureSection
-      request={{ ...CASE, ...request }}
-      items={items}
-      companies={{ 1: 'First company', 2: 'Second company' }}
+      request={request}
+      before={before}
+      told={
+        request.erasure === null && before !== undefined ? (
+          <ErasureBefore request={request} before={before} companies={COMPANIES} />
+        ) : (
+          <ErasureAfter request={request} />
+        )
+      }
+      companies={COMPANIES}
       canWrite={canWrite}
       onErase={() => undefined}
     />,
   );
+};
 
 describe('the records an erasure asks about', () => {
   it('are shown one line each by kind, with what Erase takes, and none chosen for the person', () => {
@@ -176,6 +214,76 @@ describe('the records an erasure asks about', () => {
   });
 });
 
+describe('what a case tells before an erasure', () => {
+  const RAO = { id: '01a2a4b1-de10-7043-9c48-dc321fda95c2', name: 'Rao farm' };
+
+  it('says which customer a record is on, never as its author, and who works an enquiry', () => {
+    const { html, text } = section([
+      item({ customer: RAO }),
+      item({ kind: 'lead', text: 'Farmer pumps', detail: 'open', customer: RAO, owner: 'Meena' }),
+    ]);
+    expect(text).toContain('On the customer Rao farm');
+    expect(text).toContain('Worked by Meena');
+    expect(html).toContain('#account-leads"');
+  });
+
+  it('says on a record that an open order holds it back', () => {
+    const order = { id: ORDER, no: 'SE/12', entityId: 1 };
+    expect(section([item({ kind: 'customer', order })]).text).toContain(
+      'Order SE/12 is open. If you choose Erase, what the order needs stays until it is closed.',
+    );
+  });
+
+  it('counts by kind what goes without being asked about, and who else is on the customer', () => {
+    const { html, text } = section([], {}, true, {
+      own: [
+        { kind: 'lead', count: 1 },
+        { kind: 'note', count: 2 },
+      ],
+      others: Array.from({ length: 12 }, (_, i) => `Person ${String(i + 1)}`),
+    });
+    expect(text).toContain('We can tell that these are theirs: 1 enquiry and 2 notes.');
+    expect(html).toContain('theirs=all"');
+    expect(text).toContain('Person 10, and 2 more');
+    expect(text).not.toContain('Person 11');
+    // Not listed until asked for, and nothing said of a person typed in once.
+    expect(text).not.toContain(en.privacy.erasure.theirsHide);
+    expect(text).not.toContain('typed in');
+  });
+
+  it('lists them when asked to, those the viewer may not open by kind alone', () => {
+    const { text } = section([], {}, true, {
+      own: [{ kind: 'note', count: 3 }],
+      theirs: [item({ text: 'Wants a bigger pump' }), item({ closed: 'elsewhere', text: null })],
+      people: 2,
+    });
+    expect(text).toContain('Wants a bigger pump');
+    expect(text).toContain(en.privacy.choices.theirsHidden);
+    expect(text).toContain('Showing 2 of 3.');
+    expect(text).toContain(en.privacy.erasure.theirsHide);
+    expect(text).toContain('were typed in 2 times');
+  });
+
+  it('names the open orders, as links where the viewer may open them, and says the number goes', () => {
+    const { html, text } = section([], {}, true, {
+      orders: [
+        { id: ORDER, no: 'SE/12', entityId: 1 },
+        { id: CASE.id, no: 'SM/3', entityId: null },
+      ],
+    });
+    expect(text).toContain('They have 2 open orders');
+    expect(text).toContain('SE/12 , SM/3');
+    expect(html).toContain(`href="/orders/1/${ORDER}"`);
+    expect(html).not.toContain(CASE.id + '"');
+    expect(text).toContain('Their phone number goes at once');
+  });
+
+  it('says of someone on the staff that every record is kept', () => {
+    const subject = { ...CASE.subject, kind: 'employee' as const };
+    expect(section([], { subject }).text).toContain(en.privacy.erasure.staffKept);
+  });
+});
+
 type Kept = PrivacyErasure['kept'][number];
 const kept = (record: Kept['record'], reason: Kept['reason']): Kept => ({
   record,
@@ -191,7 +299,6 @@ const ERASURE: PrivacyErasure = {
   ],
   waiting: [],
 };
-const ORDER = '01a2a4b1-de10-7043-9c48-dc321fda95c1';
 
 describe('once erased', () => {
   const done = { erasedAt: '2026-11-26T05:00:00.000Z' };
@@ -236,9 +343,29 @@ describe('the last question before an erasure', () => {
     );
     expect(text).toContain('You chose to erase: 2 notes and 1 WhatsApp chat.');
     expect(text).toContain('You chose to keep: 4 papers.');
-    // Of what cannot be told apart nothing goes but what was chosen, so nothing more is promised.
-    expect(text).toContain(en.privacy.dialogs.eraseRemovesShared);
-    expect(text).not.toContain(en.privacy.dialogs.eraseRemoves);
+  });
+
+  it('says nothing of choices when none was asked for, and tells the rest', () => {
+    const { text } = drawn(
+      <ErasePoints
+        joined={null}
+        page={{
+          own: [{ kind: 'site', count: 2 }],
+          people: 2,
+          orders: [{ id: ORDER, no: 'SE/12', entityId: 1 }],
+        }}
+      />,
+    );
+    expect(text).not.toContain('You chose');
+    expect(text).toContain('These are theirs, so they are erased too: 2 site addresses.');
+    expect(text).toContain('They were typed in 2 times, and all of them are erased.');
+    expect(text).toContain('Order SE/12 is open.');
+    expect(text).toContain(en.privacy.dialogs.eraseWriteFirst);
+  });
+
+  it('says of someone on the staff only that nothing is erased', () => {
+    const { text } = drawn(<ErasePoints joined={null} staff />);
+    expect(text).toBe(en.privacy.dialogs.eraseStaff);
   });
 });
 

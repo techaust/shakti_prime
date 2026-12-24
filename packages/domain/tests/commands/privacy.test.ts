@@ -47,7 +47,7 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
-import { onePerson } from './erasure-support';
+import { seenNow, onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -150,7 +150,7 @@ describe('every privacy command', () => {
     [
       'privacy.request.erase',
       erasePrivacyRequest,
-      { entityId: 1, requestId: newId(), confirm: true },
+      { entityId: 1, requestId: newId(), confirm: true, seen: null },
     ],
     [
       'privacy.incident.record',
@@ -591,7 +591,7 @@ describe('privacy.request.erase', () => {
   it('erases a customer with no transaction whole, keeping the consents and the audit trail', async () => {
     const ids = await customer();
     const requestId = await inHand({ kind: 'lead', id: ids.lead });
-    const ref = { entityId: 1, requestId, confirm: true };
+    const ref = { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) };
     expect(await failure(run(gm, erasePrivacyRequest, ref))).toMatchObject({ code: 'forbidden' });
     expect(
       await failure(
@@ -652,7 +652,7 @@ describe('privacy.request.erase', () => {
     const done = await run<{ erasure: { kept: { record: string; reason: string }[] } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     expect(done.erasure.kept).toEqual(
       expect.arrayContaining([
@@ -714,14 +714,14 @@ describe('privacy.request.erase', () => {
         entityId: 1,
         requestId,
         kind: item.kind,
-        recordId: item.recordId,
+        recordIds: [item.recordId],
         choice: 'keep',
       });
     }
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     // The enquiry was saved in one step with the person: it is theirs, and goes with them.
     expect(done.erasure.erased).toMatchObject({
@@ -778,7 +778,12 @@ describe('privacy.request.erase', () => {
     const requestId = await inHand({ kind: 'lead', id: ids.lead });
     const done = await run<{
       erasure: { erased: Record<string, number>; kept: { record: string }[] };
-    }>(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    }>(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId, exec),
+    });
     expect(done.erasure.erased).toMatchObject({ customers: 1, files: 1 });
     expect(done.erasure.kept.map((k) => k.record)).toEqual(['consents', 'audit_trail']);
     const [row] = await asMigrator(
@@ -843,7 +848,7 @@ describe('privacy.request.erase', () => {
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     expect(done.erasure.erased).toMatchObject({
       qualifications: 1,
@@ -902,7 +907,7 @@ describe('privacy.request.erase', () => {
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     expect(done.erasure.erased).toMatchObject({ people: 1, customers: 1, leads: 2 });
     const [row] = await asMigrator(
@@ -968,7 +973,7 @@ describe('privacy.request.erase', () => {
     const done = await run<{ erasure: { erased: Record<string, number> } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     expect(done.erasure.erased).toMatchObject({ customers: 3, people: 3, phones: 3, leads: 3 });
     expect(await accountsOf([asks.account, second.account, third.account, other.account])).toEqual([
@@ -1002,7 +1007,12 @@ describe('privacy.request.erase', () => {
     await run(exec, unmergeCustomers, { entityId: 1, mergeId: undone.id });
     const live = await join(asks.account, stays.account);
     const requestId = await inHand({ kind: 'lead', id: asks.lead });
-    await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    await run(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId, exec),
+    });
     expect(await accountsOf([asks.account, back.account, stays.account])).toEqual([
       GONE,
       KEPT,
@@ -1029,7 +1039,7 @@ describe('privacy.request.erase', () => {
     const done = await run<{ erasure: { kept: { record: string; count: number }[] } }>(
       exec,
       erasePrivacyRequest,
-      { entityId: 1, requestId, confirm: true },
+      { entityId: 1, requestId, confirm: true, seen: await seenNow(requestId, exec) },
     );
     // The claim was the claimed one's, whichever merge moved it since: the law keeps that name and
     // no other. The customer that asked goes on holding the claim, with no name of its own.
@@ -1057,7 +1067,12 @@ describe('privacy.request.erase', () => {
     );
     await join(stays.account, theirs.account);
     const requestId = await inHand({ kind: 'contact', id: theirs.person });
-    await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    await run(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId, exec),
+    });
     const [imported] = await asMigrator(
       (m) => m<{ raw: unknown }[]>`select raw_json as raw from import_rows where job_id = ${job}`,
     );
@@ -1067,7 +1082,7 @@ describe('privacy.request.erase', () => {
   });
 
   it.each([
-    ['erases what it brought', true],
+    ['erases what it brought once it was shown', true],
     ['takes no one when it brought another person', false],
   ])('waits for a join of the customer it erases, and %s', async (_what, onePersonTwice) => {
     const [asks, late] = [await customer(), await customer()];
@@ -1087,7 +1102,12 @@ describe('privacy.request.erase', () => {
       await released;
     });
     await Promise.race([held, joining]);
-    const erasing = run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    const erasing = run(exec, erasePrivacyRequest, {
+      entityId: 1,
+      requestId,
+      confirm: true,
+      seen: await seenNow(requestId, exec),
+    });
     erasing.catch(() => undefined);
     const deadline = Date.now() + 10_000;
     await asMigrator(async (m) => {
@@ -1101,8 +1121,19 @@ describe('privacy.request.erase', () => {
     });
     release();
     await joining;
-    if (onePersonTwice) await erasing;
-    else expect((await failure(erasing)).reason).toBe('privacy_lead_several_people');
+    // The question was asked before it brought anything: nothing goes that it did not show.
+    expect((await failure(erasing)).reason).toBe(
+      onePersonTwice ? 'privacy_erasure_changed' : 'privacy_lead_several_people',
+    );
+    expect(await accountsOf([asks.account, late.account])).toEqual([KEPT, KEPT]);
+    if (onePersonTwice) {
+      await run(exec, erasePrivacyRequest, {
+        entityId: 1,
+        requestId,
+        confirm: true,
+        seen: await seenNow(requestId, exec),
+      });
+    }
     expect(await accountsOf([asks.account, late.account])).toEqual(
       onePersonTwice ? [GONE, GONE] : [KEPT, KEPT],
     );
@@ -1118,7 +1149,12 @@ describe('privacy.request.erase', () => {
     await run(exec, startPrivacyRequest, { entityId: 1, requestId: access.id });
     expect(
       await failure(
-        run(exec, erasePrivacyRequest, { entityId: 1, requestId: access.id, confirm: true }),
+        run(exec, erasePrivacyRequest, {
+          entityId: 1,
+          requestId: access.id,
+          confirm: true,
+          seen: null,
+        }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'privacy_erasure_not_erasure' });
     const waiting = await run(
@@ -1128,7 +1164,12 @@ describe('privacy.request.erase', () => {
     );
     expect(
       await failure(
-        run(exec, erasePrivacyRequest, { entityId: 1, requestId: waiting.id, confirm: true }),
+        run(exec, erasePrivacyRequest, {
+          entityId: 1,
+          requestId: waiting.id,
+          confirm: true,
+          seen: null,
+        }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'privacy_request_not_in_progress' });
   });

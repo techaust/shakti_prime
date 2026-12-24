@@ -4,6 +4,7 @@ import { EmailSchema } from '../auth/enums';
 import { PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
+import { PrivacySeenSchema } from './items';
 
 /**
  * DP1: a person's rights requests under the DPDP Act and the privacy incident register
@@ -337,6 +338,8 @@ export const PRIVACY_ERASED_RECORDS = [
   'people',
   'sites',
   'customers',
+  // The person's name and GSTIN on a customer that stays for its other people.
+  'customer_names',
   'leads',
   'qualifications',
   'sizings',
@@ -352,10 +355,16 @@ export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;
 
 /**
  * `privacy.request.erase`: the person's records erased, once the Executive confirmed on screen
- * that it cannot be undone (`confirm`).
+ * that it cannot be undone (`confirm`), with what the question showed (`seen`). Null for someone
+ * on the staff, and for what is left of an erasure done before: neither question shows any.
  */
 export const ErasePrivacyRequestInput = z
-  .object({ entityId: EntityIdSchema, requestId: IdSchema, confirm: z.literal(true) })
+  .object({
+    entityId: EntityIdSchema,
+    requestId: IdSchema,
+    confirm: z.literal(true),
+    seen: PrivacySeenSchema.nullable(),
+  })
   .strict();
 export type ErasePrivacyRequestInput = z.input<typeof ErasePrivacyRequestInput>;
 
@@ -510,6 +519,9 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   leadOfSeveral: z.boolean(),
   /** Of the orders the erasure waits for, those the viewer may open in the case's company. */
   waitingOrders: z.array(IdSchema),
+  /** What tells the person from another of the same name, as the finder of a new case does. */
+  subjectCustomer: z.string().nullable(),
+  subjectPhoneLast4: z.string().length(4).nullable(),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 
