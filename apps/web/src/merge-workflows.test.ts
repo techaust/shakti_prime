@@ -2055,6 +2055,8 @@ const ADDED: [string, string][] = [
   ],
   ['snapshots:\n\n  string', 'snapshots:\n\n  fake@1.0.0: {}\n\n  string'],
 ];
+/** It has been there all along, so its commands are no news. */
+const WITH_FAKE = relocked(...ADDED);
 /** The runner names it as a peer, and its snapshot holds it, in either of the two places. */
 const AS_PEER: [string, string] = [RUNNER_PEERS, `${RUNNER_PEERS}      fake: '*'\n`];
 const PEER_HELD: [string, string] = [HELPER, `${HELPER}      fake: 1.0.0\n`];
@@ -2067,20 +2069,24 @@ const OWN_FAKE = (version: string): [string, string] => [
   '    devDependencies:\n',
   `    devDependencies:\n      fake:\n        specifier: ^1.0.0\n        version: ${version}\n`,
 ];
+const HELPER_WITH_COMMANDS: [string, string] = [
+  '    cpu: [x64, arm64]\n',
+  '    cpu: [x64, arm64]\n    hasBin: true\n',
+];
 const PEER_META = '      zod:\n        optional: true\n';
 /** The runner's name stands for another package of the registry, whose entry then names a peer. */
 const aliased = (name: string, peer: boolean) => {
-  const key = name.startsWith('@') ? `'${name}@1.0.0'` : `${name}@1.0.0`;
+  const entry = name.startsWith('@') ? `'${name}@1.0.0'` : `${name}@1.0.0`;
   return relocked(
     ...ADDED,
-    [RUNNER_VERSION, `        version: ${key}\n`],
+    [RUNNER_VERSION, `        version: ${entry}\n`],
     [
       RUNNER_PACKAGE,
-      `  ${key}:\n    resolution: {integrity: ${sha512('v')}}\n${peer ? "    peerDependencies:\n      fake: '*'\n" : ''}\n${RUNNER_PACKAGE}`,
+      `  ${entry}:\n    resolution: {integrity: ${sha512('v')}}\n${peer ? "    peerDependencies:\n      fake: '*'\n" : ''}\n${RUNNER_PACKAGE}`,
     ],
     [
       '  zod@4.1.0: {}\n',
-      `  ${key}:${peer ? '\n    dependencies:\n      fake: 1.0.0' : ' {}'}\n\n  zod@4.1.0: {}\n`,
+      `  ${entry}:${peer ? '\n    dependencies:\n      fake: 1.0.0' : ' {}'}\n\n  zod@4.1.0: {}\n`,
     ],
   );
 };
@@ -2226,7 +2232,8 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
           "      string-width-cjs: '@x/string-width@4.2.3'",
         ],
       ),
-      names: 'string-width-cjs is @x/string-width (new), string-width-cjs is string-width (gone)',
+      names:
+        '@x/string-width has commands (new), string-width-cjs is @x/string-width (new), string-width-cjs is string-width (gone)',
     },
     {
       what: 'our own package’s link pointed elsewhere',
@@ -2274,7 +2281,8 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     {
       what: 'a snapshot of no package',
       pushed: relocked([RUNNER_PACKAGE, '']),
-      names: 'snapshots > vitest@5.1.2 (new), string-width-cjs is string-width (gone)',
+      names:
+        'snapshots > vitest@5.1.2 (new), string-width-cjs is string-width (gone), vitest has commands (gone)',
     },
     {
       what: 'a package with a field pnpm does not write',
@@ -2424,11 +2432,56 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       },
     ].map(({ what, held }) => ({
       what: `a peer that the runner’s entry names and its snapshot holds under ${what}`,
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, AS_PEER, ...held),
       names: 'vitest brings fake (new)',
     })),
+    // pnpm puts the commands of each before the machine's own when it runs an install script.
+    ...[
+      { what: 'a package with commands inside another’s entry', held: PEER_HELD },
+      { what: 'the same under its optional ones', held: PEER_HELD_OPTIONAL },
+    ].map(({ what, held }) => ({
+      what,
+      pushed: relocked(...ADDED, held),
+      names: 'fake has commands (new)',
+    })),
+    ...['node', '@x/node'].map((name) => ({
+      what: `a package with commands that is called ${name}`,
+      pushed: relocked(
+        ...ADDED.map(([from, to]): [string, string] => [
+          from,
+          to.replace('fake@1.0.0', `'${name}@1.0.0'`),
+        ]),
+        [HELPER, `      '${name}': 1.0.0\n${HELPER}`],
+      ),
+      names: `${name} has commands (new)`,
+    })),
+    // pnpm took the first four as true too.
+    ...["'true'", '"true"', 'True', 'yes', 'false', '{a: b}'].map((value) => ({
+      what: `a package that comes to have commands, written as ${value}`,
+      pushed: relocked([
+        HELPER_WITH_COMMANDS[0],
+        HELPER_WITH_COMMANDS[1].replace('hasBin: true', `hasBin: ${value}`),
+      ]),
+      names: 'tinyrainbow has commands (new)',
+    })),
+    {
+      what: 'a package with commands that nothing uses any more',
+      base: relocked(...ADDED, PEER_HELD),
+      pushed: LOCK,
+      names: 'fake has commands (gone)',
+    },
+    {
+      what: 'a pnpm beside the packages, which only its own document has',
+      pushed: relocked([
+        `  tinyrainbow@3.1.0:\n    res`,
+        `  pnpm@9.0.0:\n    resolution: {integrity: ${sha512('q')}}\n    hasBin: true\n\n  tinyrainbow@3.1.0:\n    res`,
+      ]).replace('  tinyrainbow@3.1.0: {}\n', '  pnpm@9.0.0: {}\n\n  tinyrainbow@3.1.0: {}\n'),
+      names: 'pnpm has commands (new)',
+    },
     {
       what: 'a peer brought along at another version than the package’s own',
+      base: WITH_FAKE,
       pushed: relocked(
         ...ADDED,
         [
@@ -2444,12 +2497,17 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'a peer brought along where the package’s own of that name is another package',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, AS_PEER, PEER_HELD, OWN_FAKE('tinyrainbow@3.1.0')),
       names: 'fake is tinyrainbow (new), vitest brings fake (new)',
     },
     {
       what: 'a peer brought along under another package’s name',
-      pushed: relocked(AS_PEER, [HELPER, `${HELPER}      fake: tinyrainbow@3.1.0\n`]),
+      base: relocked(HELPER_WITH_COMMANDS),
+      pushed: relocked(HELPER_WITH_COMMANDS, AS_PEER, [
+        HELPER,
+        `${HELPER}      fake: tinyrainbow@3.1.0\n`,
+      ]),
       names: 'fake is tinyrainbow (new), vitest brings fake (new)',
     },
     ...['tool', '7tool', '@x/tool'].map((name) => ({
@@ -2460,6 +2518,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     })),
     {
       what: 'a peer brought along in one package alone, by a tool only it holds',
+      base: WITH_FAKE,
       pushed: relocked(
         ...ADDED,
         [
@@ -2487,6 +2546,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'the peers on one line, which pnpm takes and does not write',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, [RUNNER_PEERS, "    peerDependencies: {fake: '*'}\n"], PEER_HELD),
       names: 'packages > vitest@5.1.2 > peerDependencies (new)',
     },
@@ -2500,6 +2560,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
         [HELPER, `${HELPER}      '${name}': 1.0.0\n      other: '${name}@1.0.0'\n`],
       ),
       names: [
+        `${name} has commands (new)`,
         `packages > ${name}@1.0.0 (new)`,
         `snapshots > ${name}@1.0.0 (new)`,
         `vitest@5.1.2 > ${name} (new)`,
@@ -2802,14 +2863,17 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'a package held where the runner names no peer',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, PEER_HELD),
     },
     {
       what: 'a peer the runner’s snapshot does not hold',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, AS_PEER),
     },
     {
       what: 'a peer marked optional',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, AS_PEER, PEER_HELD, [
         PEER_META,
         `      fake:\n        optional: true\n${PEER_META}`,
@@ -2817,10 +2881,12 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'a peer that is a direct dependency of the same package',
+      base: WITH_FAKE,
       pushed: relocked(...ADDED, AS_PEER, PEER_HELD, OWN_FAKE('1.0.0')),
     },
     {
       what: 'the same peer, each with the peers of its own in brackets',
+      base: WITH_FAKE,
       pushed: relocked(
         ...ADDED,
         ['  fake@1.0.0: {}\n', '  fake@1.0.0(zod@4.1.0): {}\n\n  fake@1.0.0: {}\n'],
@@ -2831,6 +2897,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     },
     {
       what: 'a peer of a package that no package of ours depends on itself',
+      base: WITH_FAKE,
       pushed: relocked(
         ...ADDED,
         [
@@ -2841,6 +2908,21 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
           '  tinyrainbow@3.1.0: {}\n',
           '  tinyrainbow@3.1.0:\n    dependencies:\n      fake: 1.0.0\n',
         ],
+      ),
+    },
+    {
+      what: 'a bump of a package with commands',
+      pushed: relocked(
+        [RUNNER_VERSION, '        version: 5.2.0(zod@4.1.0)\n'],
+        ['  vitest@5.1.2:', '  vitest@5.2.0:'],
+        ['vitest@5.1.2(zod@4.1.0)', 'vitest@5.2.0(zod@4.1.0)'],
+      ),
+    },
+    {
+      what: 'a peer with no commands, brought along',
+      pushed: relocked(...ADDED, AS_PEER, PEER_HELD).replace(
+        `${sha512('n')}}\n    hasBin: true\n`,
+        `${sha512('n')}}\n`,
       ),
     },
     {
@@ -2920,9 +3002,14 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
         names: 'apps/web > vitest (new)',
       },
       {
+        what: 'a package with commands inside another’s entry',
+        options: since(approvedAnd(...ADDED, PEER_HELD)),
+        names: 'fake has commands (new)',
+      },
+      {
         what: 'a peer brought along by the lockfile',
         options: since(approvedAnd(...ADDED, AS_PEER, PEER_HELD)),
-        names: 'vitest brings fake (new)',
+        names: 'fake has commands (new), vitest brings fake (new)',
       },
       {
         what: 'an approved one pointed elsewhere',
@@ -3132,6 +3219,7 @@ function peersBroughtIn(lockfile: string): string[] {
   const peers = new Set<string>();
   const optional = new Set<string>();
   const held = new Map<string, string>();
+  const commands = new Set<string>();
   for (const [[top, of = '', kind = '', name = '', field], value] of linesOf(
     lockfile.slice(lockfile.lastIndexOf('\n---\n')),
   )) {
@@ -3139,6 +3227,7 @@ function peersBroughtIn(lockfile: string): string[] {
     if (top === 'importers' && field === 'version') {
       own.set(of, (own.get(of) ?? new Map<string, string>()).set(name, value));
     }
+    if (top === 'packages' && kind === 'hasBin') commands.add(of);
     if (top === 'packages' && kind === 'peerDependencies' && name !== '') peers.add(what);
     if (top === 'packages' && field === 'optional' && value === 'true') optional.add(what);
     if (top === 'snapshots' && /^(d|optionalD)ependencies$/.test(kind) && name !== '')
@@ -3153,7 +3242,11 @@ function peersBroughtIn(lockfile: string): string[] {
         .map((pair) => pair.slice(entry.length + 1))
         .filter((peer) => {
           const there = held.get(`${at} ${peer}`)?.replace(/\(.*/, '');
-          return there !== undefined && there !== direct.get(peer)?.replace(/\(.*/, '');
+          return (
+            there !== undefined &&
+            there !== direct.get(peer)?.replace(/\(.*/, '') &&
+            commands.has(`${peer}@${there}`)
+          );
         })
         .map((peer) => `${name} brings ${peer}`);
     }),
@@ -3215,7 +3308,16 @@ describe.skipIf(noJq)('the repository’s own lockfile', () => {
       ...text.matchAll(/^ {6}'?([^\s']+)'?: '?((?:@[^\s/]+\/)?[^\s@/(\d][^\s@/(]*)@\d[^\n]*$/gm),
     ].map(([, name = '', target = '']) => [`${name} is ${target}`, [true]] as const);
     const peers = peersBroughtIn(text).map((pair) => [pair, [true]] as const);
+    // Every entry's name is the last line of its depth before its `hasBin`.
+    const main = text.lastIndexOf('\n---\n');
+    const commands = [
+      ...text.matchAll(/^ {2}'?(\S[^\s']*)@\d[^\n]*\n(?: {4}[^\n]*\n)*? {4}hasBin: true$/gm),
+    ].map(
+      ({ index, 1: name = '' }) =>
+        [`${index < main ? 'document 1 > ' : ''}${name} has commands`, [true]] as const,
+    );
     expect(peers.length).toBeGreaterThan(0);
+    expect(commands.length).toBeGreaterThan(50);
     expect(links.length).toBeGreaterThan(10);
     expect(overrides.length).toBeGreaterThan(0);
     expect(aliases.length).toBeGreaterThan(0);
@@ -3228,7 +3330,7 @@ describe.skipIf(noJq)('the repository’s own lockfile', () => {
       lockfileVersion: ['9.0'],
       'settings > autoInstallPeers': [setting('autoInstallPeers', 'true')],
       'settings > excludeLinksFromLockfile': [setting('excludeLinksFromLockfile', 'false')],
-      ...Object.fromEntries([...links, ...overrides, ...aliases, ...peers]),
+      ...Object.fromEntries([...links, ...overrides, ...aliases, ...commands, ...peers]),
     });
   }, 60_000);
 });

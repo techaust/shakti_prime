@@ -342,7 +342,10 @@ jobs:
               | def entry($at):
                   (if $doc == $main then "" else "document \($doc) > " end) as $where
                   | [$where + ($at | map(if test("[ \"]") then tojson else . end) | join(" > ")), [$path, $value]];
-                def commands: ["\(if $doc == $main then "" else "document \($doc) > " end)\($of | capture("\\A(?<package>\($name))@").package) has commands", true];
+                def commands:
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
+                  | select($kind == "hasBin") | $of | capture("\\A(?<package>\($name))@")
+                  | ["\($where)\(.package) has commands", true];
                 def dependency:
                   ($value // "" | bare) as $to
                   | if ($dep | plain($name) | not) or (pnpms($doc; $dep; $to) | not) then entry([$of, $dep])
@@ -358,7 +361,7 @@ jobs:
                     elif $known and $deep == 5 and $field == "version" then dependency
                     else entry($path) end
                 elif $top == "packages" and $deep > 1 then
-                  if $registry["\($doc) \($of)"].plain | not then entry([$top, $of])
+                  if $registry["\($doc) \($of)"].plain | not then entry([$top, $of]), commands
                   elif $kind == "hasBin" then commands
                   elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "deprecated", "bundledDependencies") then
                     empty
