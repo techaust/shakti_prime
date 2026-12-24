@@ -87,6 +87,7 @@ export interface StageDraft {
   rowId: string;
   id: string | null;
   key: string | null;
+  kind: StageSettingsDto['kind'];
   name: string;
   requiredFields: StageExitField[];
 }
@@ -108,6 +109,7 @@ const stageDraft = (stage: StageSettingsDto, rowId = stage.id): StageDraft => ({
   rowId,
   id: stage.id,
   key: stage.key,
+  kind: stage.kind,
   name: stage.name,
   requiredFields: stage.requiredFields,
 });

@@ -7118,7 +7118,6 @@
     "stages": "Stages",
     "closingNote": "Won and Lost close a lead and always stay last.",
     "stageNumber": "Name of stage {number}",
-    "closingName": "Name of the closing stage {name}",
     "closingStages": "Closing stages",
     "needsNone": "Needs nothing to move on.",
     "needsList": "Needs: {fields}.",
@@ -7154,8 +7153,9 @@
     "listOfCompany": "There is no list for this business line alone, so its callers use the list of {company}.",
     "listSharedForLine": "There is no shared list for {line} alone, so callers use the list every business line shares.",
     "listFromShared": {
-      "all": "{company} has no list of its own here. Its callers use the shared list, or a business line's shared list where there is one.",
-      "line": "{company} has no list of its own here. Its callers use the shared list for {line}."
+      "any": "{company} has no list of its own. Its callers use the shared list, or a business line's shared list where there is one.",
+      "all": "{company} has no list of its own for {line}. Its callers use the shared list.",
+      "line": "{company} has no list of its own for {line}. Its callers use the shared list for that business line."
     },
     "labelShort": "Use a name of two letters or more.",
     "labelTwice": "Another call result has this name. Choose a different one.",
@@ -7202,7 +7202,9 @@
     "ruleDates": "When it counts",
     "commissionDialogTitle": "Add a commission rule",
     "commissionDialogIntro": "A new rule ends the one before it on the day it starts.",
-    "saveCommissionRule": "Save rule"
+    "saveCommissionRule": "Save rule",
+    "wonName": "Name of the stage for won leads",
+    "lostName": "Name of the stage for lost leads"
   },
   "sizing": {
     "title": "Sizing",

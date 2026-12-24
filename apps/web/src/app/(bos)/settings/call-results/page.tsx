@@ -57,7 +57,7 @@ export default async function CallResultsPage({
       return entityId === null && segment === null ? t('listShared') : t('listOwn');
     }
     if (applied.entityId !== null) return t('listOfCompany', { company: companyName ?? '' });
-    const which = applied.segment === null ? 'all' : 'line';
+    const which = segment === null ? 'any' : applied.segment === null ? 'all' : 'line';
     return entityId === null
       ? t('listSharedForLine', { line: line ?? '' })
       : t(`listFromShared.${which}`, { company: companyName ?? '', line: line ?? '' });

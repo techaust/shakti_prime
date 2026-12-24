@@ -240,7 +240,7 @@ export function PipelineForm({
                   ...f,
                   stages: [
                     ...f.stages,
-                    { rowId, id: null, key: null, name: '', requiredFields: [] },
+                    { rowId, id: null, key: null, kind: 'open', name: '', requiredFields: [] },
                   ],
                 }));
                 setTimeout(() => {
@@ -291,7 +291,7 @@ export function PipelineForm({
           <ul aria-label={t('closingStages')} className="flex flex-col gap-3 pt-2">
             {form.closing.map((stage) => (
               <li key={stage.rowId} className="flex flex-col gap-1 pl-7 sm:pl-8">
-                {nameBox(stage, t('closingName', { name: stage.name }))}
+                {nameBox(stage, t(stage.kind === 'won' ? 'wonName' : 'lostName'))}
                 <span className="text-text-muted text-body-dense">{t('closing')}</span>
               </li>
             ))}

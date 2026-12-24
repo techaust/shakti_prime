@@ -255,6 +255,7 @@ describe('a pipeline changed as a whole', () => {
     rowId: 'new-1',
     id: null,
     key: null,
+    kind: 'open' as const,
     name: 'Survey',
     requiredFields: ['pin' as const],
   };

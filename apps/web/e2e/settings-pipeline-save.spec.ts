@@ -131,8 +131,9 @@ test.describe('a pipeline changed by an Executive', () => {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(tableOrCards(page, /^Stages of /)).toBeVisible({ timeout: 30_000 });
 
-    // The other form was opened before that save.
-    const name = second.getByLabel('Name of the closing stage Won');
+    // The second one's form was opened before that save. The two windows stand for two people: what
+    // is compared is what each form showed, never who saved.
+    const name = second.getByLabel('Name of the stage for won leads');
     await name.fill('Order won');
     await second.getByRole('button', { name: 'Save changes' }).click();
     const told = second
@@ -146,7 +147,7 @@ test.describe('a pipeline changed by an Executive', () => {
 
     await openForm(page);
     // Nothing of the second one was saved, and the stage of the first stands.
-    await expect(page.getByLabel('Name of the closing stage Won')).toHaveValue('Won');
+    await expect(page.getByLabel('Name of the stage for won leads')).toHaveValue('Won');
     expect(await names(page)).toContain(stage);
     await removeStage(page, stage);
   });

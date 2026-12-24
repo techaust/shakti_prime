@@ -9,6 +9,7 @@ import {
   test,
   snap,
   tableOrCards,
+  rowOf,
 } from './support/fixtures';
 import { screenReads } from './support/reads';
 
@@ -402,57 +403,49 @@ test.describe('unsaved changes are not thrown away, for the Executive', () => {
 
   const QUESTION = 'Leave without saving?';
 
-  test('Call outcomes ask before another company or business line is shown', async ({ page }) => {
-    await page.goto('/settings/pipelines');
-    const outcomes = page.getByRole('region', { name: 'Call outcomes' });
-    const company = await hydrated(outcomes.getByLabel('Company', { exact: true }));
-    const first = outcomes.getByLabel('Call outcome', { exact: true }).first();
+  test('call results ask before the page is left', async ({ page }) => {
+    await page.goto('/settings/call-results/edit?company=shared');
+    const first = await hydrated(page.getByLabel('Call result', { exact: true }).first());
     const question = page.getByRole('dialog', { name: QUESTION });
     const before = await first.inputValue();
     await first.fill('Spoke to the family');
-    await company.focus();
-    await company.selectOption({ label: 'RCREF' });
+    const back = page.getByRole('main').getByRole('link', { name: 'Call results and scores' });
+    await back.focus();
+    await back.press('Enter');
     await expect(question).toBeVisible();
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Keep editing' }).click();
     await expect(question).toHaveCount(0);
-    await expect(company).toHaveValue('group');
-    await expect(company).toBeFocused();
+    await expect(back).toBeFocused();
     await expect(first).toHaveValue('Spoke to the family');
 
-    await outcomes
-      .getByLabel('Business line', { exact: true })
-      .selectOption({ label: 'Farmer pumps' });
+    await back.click();
     await question.getByRole('button', { name: 'Leave' }).click();
-    await expect(outcomes.getByLabel('Business line', { exact: true })).toHaveValue('farmer_pumps');
-    await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeEnabled();
-    // With nothing typed there is nothing to ask, and the list left behind was never saved.
-    await outcomes
-      .getByLabel('Business line', { exact: true })
-      .selectOption({ label: 'Every business line' });
-    await expect(question).toHaveCount(0);
-    await expect(first).toHaveValue(before);
+    // With nothing typed there is nothing to ask, and what was left behind was never saved.
+    const results = tableOrCards(page, 'Call results');
+    await expect(rowOf(results, before).first()).toBeVisible();
+    await expect(results.getByText('Spoke to the family')).toHaveCount(0);
   });
 
-  test('Lead score asks before another company is shown', async ({ page }) => {
-    await page.goto('/settings/pipelines');
-    const scores = page.getByRole('region', { name: 'Lead score' });
-    const rules = scores.getByRole('group', { name: /^Rule \d+$/ });
-    const company = scores.getByLabel('Company', { exact: true });
-    await (await hydrated(scores.getByRole('button', { name: 'Add rule' }))).click();
+  test('the lead score asks while a line is not saved, and not once it is gone', async ({
+    page,
+  }) => {
+    await page.goto('/settings/call-results/score?company=shared');
+    const rules = page.getByRole('group', { name: /^Line \d+$/ });
+    await (await hydrated(page.getByRole('button', { name: 'Add a line' }))).click();
     const count = await rules.count();
-    await company.selectOption({ label: 'RCREF' });
+    const cancel = page.getByRole('link', { name: 'Cancel' });
+    await cancel.click();
     const question = page.getByRole('dialog', { name: QUESTION });
     await question.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(company).toHaveValue('group');
     await expect(rules).toHaveCount(count);
-    // The rule taken out again leaves nothing to save, so nothing is asked.
+    // The line taken out again leaves nothing to save, so nothing is asked.
     await rules
       .last()
       .getByRole('button', { name: /^Remove / })
       .click();
-    await company.selectOption({ label: 'RCREF' });
-    await expect(company).toHaveValue('4');
+    await cancel.click();
+    await expect(page).toHaveURL(/call-results\?company=shared$/);
     await expect(question).toHaveCount(0);
   });
 
@@ -552,11 +545,18 @@ test.describe('the company on the page, for the Executive', () => {
 
   test('Lead sources opens at the company chosen at the top', async ({ page }) => {
     await page.goto('/settings/lead-sources');
-    const company = page.locator('main').getByLabel('Company', { exact: true });
-    await expect(company).toHaveValue('1');
+    const companies = page.getByRole('navigation', { name: 'Companies' });
+    await expect(companies.getByRole('link', { name: 'Shakti Supreme' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     await showCompany(page, 'Agro Solar Hub');
-    await expect(company).toHaveValue('3');
-    await expect(company.getByRole('option')).toHaveCount(1);
+    // One company has nothing to choose, so no tabs; what is added is added to it.
+    await expect(companies).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Add a source' }).first()).toHaveAttribute(
+      'href',
+      /company=3$/,
+    );
   });
 
   test('Lenders shows the list of the company chosen at the top', async ({ page }) => {

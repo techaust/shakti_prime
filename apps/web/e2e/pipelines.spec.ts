@@ -33,13 +33,13 @@ test.describe('Settings › Pipelines and stages as an Executive', () => {
       page.getByRole('heading', { name: 'Pipelines and stages', level: 1 }),
     ).toBeVisible();
     const lines = page.getByRole('navigation', { name: 'Pipelines' });
-    for (const name of ['Farmer pumps', 'Home rooftop solar', 'Commercial solar projects']) {
-      await expect(lines.getByRole('link', { name })).toBeVisible();
+    // Each with its open leads; a company's own pipeline has the company after the line.
+    const line = (name: string) =>
+      lines.getByRole('link', { name: new RegExp(`^${name} [\\d,]+$`) });
+    for (const name of ['Home rooftop solar', 'Commercial solar projects', 'Dealers']) {
+      await expect(line(name)).toBeVisible();
     }
-    await expect(lines.getByRole('link', { name: 'Farmer pumps' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(line('Farmer pumps')).toHaveAttribute('aria-current', 'page');
     const stages = tableOrCards(page, 'Stages of Farmer pumps');
     for (const stage of ['New', 'Contacted', 'Qualified', 'Quoted']) {
       await expect(rowOf(stages, stage).first()).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('Settings › Pipelines and stages as an Executive', () => {
     await snap(page, 'settings-pipelines');
 
     // The business line stands in the address, so a refresh shows it again.
-    await (await hydrated(lines.getByRole('link', { name: 'Home rooftop solar' }))).click();
+    await (await hydrated(line('Home rooftop solar'))).click();
     await expect(tableOrCards(page, 'Stages of Home rooftop solar')).toBeVisible();
     await expect(page).toHaveURL(/pipeline=residential_rooftop/);
     await page.goBack();
@@ -116,13 +116,15 @@ test.describe('Settings › Call results and scores as an Executive', () => {
     ).click();
     await expect(page).toHaveURL(/company=4/);
     // It has no list of its own: the page says so and shows the one its callers use.
-    await expect(page.getByText('RCREF has no list of its own here.')).toBeVisible();
+    await expect(page.getByText('RCREF has no list of its own.')).toBeVisible();
     await expect(rowOf(results, 'Interested').first()).toBeVisible();
     await (
       await hydrated(page.getByRole('radio', { name: 'Home rooftop solar' }))
     ).check({ force: true });
     await expect(page).toHaveURL(/line=residential_rooftop/);
-    await expect(page.getByText('Its callers use the shared list for Home rooftop')).toBeVisible();
+    await expect(
+      page.getByText('RCREF has no list of its own for Home rooftop solar.'),
+    ).toBeVisible();
   });
 
   test('a call result with a name used twice is not saved, and leaving asks', async ({ page }) => {
@@ -147,7 +149,7 @@ test.describe('Settings › Call results and scores as an Executive', () => {
     const question = page.getByRole('dialog', { name: 'Leave without saving?' });
     await question.getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/settings\/call-results\?company=4$/);
-    await expect(page.getByText('RCREF has no list of its own here.')).toBeVisible();
+    await expect(page.getByText('RCREF has no list of its own.')).toBeVisible();
   });
 });
 

@@ -111,7 +111,7 @@ export function WebsiteKeys({
         </p>
       </div>
       {shown === undefined ? null : (
-        <div role="status">
+        <div>
           <NoticeBand
             tone="done"
             title={t('keyMade', { label: shown.label })}
