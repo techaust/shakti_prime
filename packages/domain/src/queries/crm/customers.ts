@@ -14,6 +14,7 @@ import {
   TIMELINE_KINDS,
   type AccountType,
   type ActivityDto as Activity,
+  type ActivityType,
   type CustomerPageDto,
   type MyTaskPageDto,
   type PermissionKey,
@@ -411,7 +412,12 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
  * lead, 0057). `kind` keeps the rows of one kind and `q` those whose words hold the text
  * (`timelineHolds()`); both are tested on that customer's or lead's rows alone.
  */
-export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<TimelinePageDto> {
+export async function listTimeline(
+  ctx: Ctx,
+  rawInput: unknown,
+  /** Only these kinds; every kind when left out. */
+  only?: readonly ActivityType[],
+): Promise<TimelinePageDto> {
   const input = parseQueryInput(ListTimelineInput, rawInput, 'crm.timeline.list');
   checkCustomerRead(ctx);
   if (!ctx.entityIds.includes(input.entityId)) {
@@ -447,6 +453,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
           : eq(act.accountId, input.accountId),
         input.kind === undefined ? undefined : inArray(act.type, [...TIMELINE_KINDS[input.kind]]),
         input.q === undefined ? undefined : timelineHolds(input.q),
+        only === undefined ? undefined : inArray(act.type, [...only]),
         after === undefined
           ? undefined
           : sql`(${act.createdAt}, ${act.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,

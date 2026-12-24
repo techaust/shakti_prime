@@ -15,7 +15,7 @@ import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCallQueue } from '../../src/queries/calls/call-queue';
-import { loadCallingTeam, countUnownedLeads } from '../../src/queries/calls/calling-team';
+import { loadCallingTeamAcross, countUnownedLeads } from '../../src/queries/calls/calling-team';
 
 // Calling as a team lead opens it (docs/runs/phase7/vs-leads.md, read R3): the leads nobody has
 // and each caller's queue, for a lead of one company and of two. The teams are this run's own;
@@ -35,7 +35,7 @@ let leadOfTwo: Principal;
 const unowned: Record<'team1' | 'team2' | 'none1', string> = {} as never;
 
 const load = (who: Principal, input: object = {}) =>
-  loadCallingTeam(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
+  loadCallingTeamAcross(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
 
 async function person(entityId: number, teamId: string, name: string): Promise<Principal> {
   const user = await createTestUser([{ entityId, roleKey: 'tele_caller_cc', teamId }], { name });
@@ -114,7 +114,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe('loadCallingTeam', () => {
+describe('loadCallingTeamAcross', () => {
   it('shows a lead of two companies both teams, the person most behind first', async () => {
     const team = await load(leadOfTwo);
     expect(team.asOf).toBe(NOW.toISOString());

@@ -255,7 +255,7 @@ function ScoreCell({
       >
         {lead.score}
       </summary>
-      <ul className="text-text-muted mt-1 flex max-w-60 flex-col gap-0.5 text-start text-xs whitespace-normal">
+      <ul className="text-text-muted mt-1 flex max-w-60 flex-col gap-0.5 text-start text-caption whitespace-normal">
         {lines.map((line) => (
           <li key={line}>{line}</li>
         ))}

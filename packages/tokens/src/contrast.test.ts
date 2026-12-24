@@ -122,6 +122,8 @@ describe.each(LEVELS)(
       ['border-strong', 'bg'],
       // The line round the open page in the menu.
       ['border-strong', 'ground'],
+      // And in the list beside a setting.
+      ['border-strong', 'surface-2'],
       ['accent', 'surface'],
       ['focus', 'surface'],
       ['focus', 'bg'],

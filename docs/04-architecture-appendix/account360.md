@@ -75,7 +75,7 @@ The customer's page read a view at a time, its history filtered, and one pair th
 | History, notes only | 5 / 9 | 5 / 7 | 5 / 7 | 7 / 13 | 4 / 6 |
 | History, words that are found | 7 / 8 | 5 / 6 | 5 / 6 | 7 / 8 | 5 / 5 |
 | History, words that no row has (every row read) | 12 / 14 | 11 / 11 | 13 / 14 | 13 / 17 | 11 / 12 |
-| One pair with its place and the next (`loadDuplicatePair`) | 103 / 112 | 73 / 77 | 61 / 80 | 87 / 106 | not theirs |
+| One pair with its place and the next (`loadDuplicatePairAcross`) | 103 / 112 | 73 / 77 | 61 / 80 | 87 / 106 | not theirs |
 
 - A kind and typed words filter the customer's own rows on `activities_account_created_idx` (`activities_opportunity_created_idx` for one lead), so they never search the table.
 - A pair's place reads every open pair the reader sees, 2,533 for the Executive; 60 ms of its time is the policy of the pairs, which asks for both sides of each.

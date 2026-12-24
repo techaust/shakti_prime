@@ -1,5 +1,5 @@
 {
-  "id": "109e56dd-61d1-4b47-826f-6fabf415882d",
+  "id": "65a8e86d-6458-4f8c-aad3-23e8aa257626",
   "prevId": "1c614fc7-9fb5-4891-9763-938baead9ac4",
   "version": "7",
   "dialect": "postgresql",
@@ -47740,33 +47740,6 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "whatsapp_threads_entity_latest_idx": {
-          "name": "whatsapp_threads_entity_latest_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"last_inbound_at\", \"created_at\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

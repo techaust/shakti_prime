@@ -6,7 +6,7 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { loadAccount360, withdrawConsent } from '../../actions/crm';
-import type { ErrorKey } from '../../i18n/types';
+import { useFailureSentence } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /**
@@ -28,7 +28,6 @@ export function StopCallsDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('leadPage.stopCalls');
-  const errors = useTranslations('errors');
   const common = useTranslations('common');
   const { load, failure: unread } = useQuery<Account360Dto>();
   const { run, pending, failure } = useCommand<ConsentDto>(withdrawConsent);
@@ -63,7 +62,7 @@ export function StopCallsDialog({
 
   const none = agreed?.length === 0;
   const refused = failure ?? unread;
-  const key = refused?.error as ErrorKey | undefined;
+  const sentence = useFailureSentence(refused);
   return (
     <Question
       open
@@ -76,7 +75,7 @@ export function StopCallsDialog({
       keepLabel={t('keep')}
       serious
       pending={pending || (agreed === undefined && unread === undefined)}
-      error={key === undefined ? undefined : errors(errors.has(key) ? key : 'internal')}
+      error={sentence}
       failed={common('openFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {

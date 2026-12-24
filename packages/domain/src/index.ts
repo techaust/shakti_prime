@@ -222,7 +222,7 @@ export {
   listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
-export { loadCallingTeam, countUnownedLeads } from './queries/calls/calling-team';
+export { loadCallingTeamAcross, countUnownedLeads } from './queries/calls/calling-team';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
 export { setPrice } from './commands/pricing/set-price';
 export {
@@ -472,6 +472,8 @@ export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
+export { archiveTeam, createTeam, renameTeam } from './commands/admin/teams';
+export { needsTeam } from './auth/needs-team';
 export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
@@ -670,9 +672,9 @@ export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export {
-  countCustomerViews,
+  countCustomerViewsAcross,
   customerViewsOf,
-  listCustomersWithWork,
+  listCustomersWithWorkAcross,
 } from './queries/crm/customer-views';
 export {
   loadCustomerHeader,
@@ -680,11 +682,11 @@ export {
   loadCustomerPeople,
   loadCustomerSales,
 } from './queries/crm/customer-page';
-export { loadDuplicatePair } from './queries/crm/duplicate-pair';
-export { listLeadRows } from './queries/crm/list-lead-rows';
-export { countLeadViews, leadViewsOf } from './queries/crm/lead-views';
+export { loadDuplicatePairAcross } from './queries/crm/duplicate-pair';
+export { listLeadRowsAcross } from './queries/crm/list-lead-rows';
+export { countLeadViewsAcross, leadViewsOf } from './queries/crm/lead-views';
 export {
-  countBoardKinds,
+  countBoardKindsAcross,
   listBoardLeads,
   listBoardLeadsAcross,
   listBoardStageLeads,
@@ -695,7 +697,7 @@ export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
-export { loadConvertingTeam } from './queries/crm/converting-team';
+export { loadConvertingTeamAcross } from './queries/crm/converting-team';
 export { listLeadPeople } from './queries/crm/lead-people';
 export { loadLeadPage } from './queries/crm/lead-page';
 export { latestSizing } from './queries/crm/latest-sizing';
@@ -767,6 +769,12 @@ export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
 export { listUsers, listUserSessions } from './queries/admin/list-users';
+export {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from './queries/admin/teams';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {
@@ -1279,17 +1287,14 @@ export {
   readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
-export { listChats } from './queries/messaging/chats';
+export { listChatsAcross } from './queries/messaging/chats';
 export {
   listAccountThreads,
-  listWaitingThreads,
-  listWaitingThreadsAcross,
   activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
   threadMessagesSql,
-  waitingThreadsSql,
   whatsappChannelEntity,
   whatsappTemplateEntities,
   type SendFactsRow,

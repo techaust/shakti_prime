@@ -16,6 +16,7 @@ import {
   seesOrdersWithoutPrices,
 } from '../sales/orders-without-prices';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
+import { unreviewedSizings } from './latest-sizing';
 
 /*
  * What a customer's page is made of, each part a read of its own under the caller's policies, for
@@ -278,10 +279,18 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere, among?: SQL) {
     .innerJoin(o, eq(o.id, ot.opportunityId))
     .where(and(eq(o.accountId, here.account.id), eq(ot.entityId, here.entityId)))
     .orderBy(asc(tg.name));
+  const unreviewed = await unreviewedSizings(
+    ctx.tx,
+    here.entityId,
+    leads.map((l) => l.id),
+  );
   return leads.map((l) => ({
     ...l,
     updatedAt: l.updatedAt.toISOString(),
     tags: tags.filter((x) => x.opportunityId === l.id).map(({ id, name }) => ({ id, name })),
+    unreviewedSizings: unreviewed
+      .filter((x) => x.opportunityId === l.id)
+      .map(({ kind, why }) => ({ kind, why })),
   }));
 }
 
@@ -345,6 +354,7 @@ export function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
     teamId: row.teamId,
     kind: row.kind,
     title: row.title,
+    routedReason: row.routedReason,
     dueAt: row.dueAt.toISOString(),
     state: row.state,
     doneAt: row.doneAt?.toISOString() ?? null,

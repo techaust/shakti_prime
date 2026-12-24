@@ -8,18 +8,21 @@ import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useRef } from 'react';
-import type { ErrorKey } from '../../i18n/types';
+import { useFailureSentence } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { Key } from './key';
+import { useLoadedAhead } from './loaded-ahead';
 import { useNearMoment } from './near-time';
 import { neverAnswered } from './signal';
 import type { LeadCall } from './use-lead-call';
+import { whenHere } from './when-here';
 
 // The detail dialog loads when an outcome first needs it. Without a `loading` of its own the whole
 // page would give way to its loading screen meanwhile, the open lead and its call with it.
-const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.OutcomeDialog), {
-  loading: () => null,
-});
+const loadDialog = whenHere(() => import('./outcome-dialog').then((m) => m.OutcomeDialog));
+const OutcomeDialog = dynamic(loadDialog, { loading: () => null });
+/** Asked for while the customer is on the line, so it must be here should the signal go. */
+const OPENS_LATER = [loadDialog];
 
 /** What an outcome does to this lead, as the server worked it out. */
 function Effect({ outcome }: { outcome: CallOutcomeDto }) {
@@ -43,7 +46,7 @@ function Effect({ outcome }: { outcome: CallOutcomeDto }) {
 /** Why the call was not saved, where the person pressed; the focus comes here (K2). */
 function NotSaved({ failure }: { failure: CommandFailure }) {
   const t = useTranslations('calling.notSaved');
-  const errors = useTranslations('errors');
+  const sentence = useFailureSentence(failure);
   const app = useTranslations('app');
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -51,7 +54,6 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
     box.current?.scrollIntoView({ block: 'nearest' });
   }, [failure.attempt]);
   const lost = neverAnswered(failure);
-  const key = failure.error as ErrorKey;
   return (
     <div ref={box} tabIndex={-1} className="scroll-my-20 rounded-lg outline-offset-2">
       <NoticeBand
@@ -62,7 +64,7 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
             t('unsureDetail')
           ) : (
             <>
-              {errors(errors.has(key) ? key : 'internal')}
+              {sentence}
               {failure.reference === undefined ? null : (
                 <span className="text-text-subtle text-caption mt-1 block">
                   {app('reference', { reference: failure.reference })}
@@ -94,6 +96,7 @@ export function Outcomes({
   suggestedId?: string | null;
 }) {
   const t = useTranslations('calling.outcomes');
+  useLoadedAhead(OPENS_LATER);
   const suggestedNote = useId();
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;
@@ -120,7 +123,7 @@ export function Outcomes({
       {outcomes.length === 0 ? (
         <p className="text-text-muted">{t('none')}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
           {outcomes.map((outcome) => {
             const suggested = outcome.id === marked;
             return (

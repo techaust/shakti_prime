@@ -36,12 +36,13 @@ describe('ConvertersTable, the team as its lead opens Converting', () => {
     maxOpen: null,
     ...over,
   });
-  const table = (people: ConverterDto[], showCompany = false) =>
+  const table = (people: ConverterDto[], showCompany = false, inTeam = true) =>
     render(
       <ConvertersTable
         people={people}
         companies={{ 1: 'Shakti Supreme' }}
         showCompany={showCompany}
+        inTeam={inTeam}
       />,
     );
   const { team } = en.converting;
@@ -50,6 +51,11 @@ describe('ConvertersTable, the team as its lead opens Converting', () => {
     expect(table([person()])).toContain(`href="/converting?owner=${ID}&amp;company=1"`);
     expect(table([person()])).not.toContain('Shakti Supreme');
     expect(table([person()], true)).toContain('Shakti Supreme');
+  });
+
+  it('says when nobody is listed because the reader is in no team', () => {
+    expect(table([])).toContain(team.emptyTitle);
+    expect(table([], false, false)).toContain(en.common.notInTeam);
   });
 
   it('says who is on time and who is behind, with since when', () => {
@@ -69,10 +75,6 @@ describe('ConvertersTable, the team as its lead opens Converting', () => {
   it('shows the limit of the leads held only where one is set', () => {
     expect(table([person()])).not.toContain('role="meter"');
     expect(table([person({ maxOpen: 40 })])).toContain('12 of 40');
-  });
-
-  it('says so when nobody converts', () => {
-    expect(table([])).toContain(team.emptyTitle);
   });
 });
 

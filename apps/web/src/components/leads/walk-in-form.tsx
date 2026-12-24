@@ -5,7 +5,7 @@ import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { takeEnquiry } from '../../actions/crm';
-import { CUSTOMER_LANGUAGES, pipelinesFor } from '../../screens/lead-form';
+import { chosenCompany, CUSTOMER_LANGUAGES, pipelinesFor } from '../../screens/lead-form';
 import {
   buildWalkInInput,
   WALK_IN_KINDS,
@@ -16,7 +16,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
-import { useFormGuard } from './use-form-guard';
+import { useFormGuard, useTypedEarly } from './use-form-guard';
 
 const FIELDS = [
   'entityId',
@@ -63,9 +63,20 @@ export function WalkInForm({
   const segment = offered.find((p) => p.key === pipelineKey)?.segment;
   const asksPlace = segment === undefined || WALK_IN_KINDS[segment].site !== undefined;
 
-  // The first box takes focus: the company when there is a choice, else the name.
+  // What was chosen before the page was ready counts as if it were chosen now.
+  useTypedEarly(formRef, (form) => {
+    const data = new FormData(form);
+    if (companies.length > 1) setEntityId(chosenCompany(formText(data, 'entityId')));
+    setPipelineKey(formText(data, 'pipelineKey'));
+    setPin(formText(data, 'pin'));
+  });
+
+  // The first box takes focus: the company when there is a choice, else the name. A person who has
+  // begun before the page was ready stays where they are.
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>('select, input:not([type="hidden"])')?.focus();
+    const form = formRef.current;
+    if (form === null || form.contains(document.activeElement)) return;
+    form.querySelector<HTMLElement>('select, input:not([type="hidden"])')?.focus();
   }, []);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -131,8 +142,7 @@ export function WalkInForm({
               required
               value={entityId === undefined ? '' : String(entityId)}
               onChange={(e) => {
-                const next = Number(e.currentTarget.value);
-                setEntityId(Number.isInteger(next) && next > 0 ? next : undefined);
+                setEntityId(chosenCompany(e.currentTarget.value));
                 setPipelineKey('');
               }}
             >
@@ -250,8 +260,8 @@ export function WalkInForm({
         </Field>
         {consent === undefined ? null : (
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-text-muted mb-1 text-sm font-medium">{t('consent')}</legend>
-            <label className="flex items-start gap-2 text-sm">
+            <legend className="text-text-muted mb-1 text-body font-medium">{t('consent')}</legend>
+            <label className="flex items-start gap-2 text-body">
               <input
                 type="checkbox"
                 name="consent"
@@ -261,7 +271,7 @@ export function WalkInForm({
               {consent.text}
             </label>
             {fieldError('consent') === undefined ? null : (
-              <p className="text-danger text-sm">{fieldError('consent')}</p>
+              <p className="text-danger text-body">{fieldError('consent')}</p>
             )}
           </fieldset>
         )}

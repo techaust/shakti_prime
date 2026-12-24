@@ -21,7 +21,6 @@ import {
 } from '../../actions/crm';
 import { listLeadPeople } from '../../actions/leads-page';
 import type { ActionResult } from '../../actions/result';
-import type { ErrorKey } from '../../i18n/types';
 import { defaultCallbackLocal } from '../../screens/calling';
 import {
   OPPORTUNITY_LOST_REASONS,
@@ -30,6 +29,7 @@ import {
 import { dueFromLocal } from '../../screens/customers';
 import { formatCount } from '../../screens/format';
 import { NURTURE_CALL_DAYS, REOPEN_DAYS } from '../../screens/lead-page';
+import { useFailureSentence } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 // The questions a person is asked about a lead, on the lead's page, in Converting and on the leads
@@ -99,9 +99,8 @@ const refOf = (lead: AskedLead) => ({
 /** The words and the ways out every question shares, and the sentence for a refused answer. */
 function useAsk({ returnFocusTo, onCancel }: AskProps, failure: CommandFailure | undefined) {
   const common = useTranslations('common');
-  const errors = useTranslations('errors');
+  const sentence = useFailureSentence(failure);
   const app = useTranslations('app');
-  const key = failure?.error as ErrorKey | undefined;
   return {
     open: true,
     onOpenChange: (open: boolean) => {
@@ -111,9 +110,9 @@ function useAsk({ returnFocusTo, onCancel }: AskProps, failure: CommandFailure |
     failed: common('openFailed'),
     keepLabel: common('cancel'),
     error:
-      failure === undefined || key === undefined
+      failure === undefined || sentence === undefined
         ? undefined
-        : `${errors(errors.has(key) ? key : 'internal')}${
+        : `${sentence}${
             failure.reference === undefined
               ? ''
               : ` ${app('reference', { reference: failure.reference })}`

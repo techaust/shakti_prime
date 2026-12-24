@@ -50,6 +50,8 @@ export default async function MessagesPage({
     <Page
       title={t('title')}
       description={t('intro')}
+      // On a phone an open chat has the screen to itself, without the title and the views.
+      className="max-md:has-[[data-chat-open]]:*:not-last:hidden"
       tabs={
         <PageTabs label={t('viewsLabel')}>
           {CHAT_VIEWS.map((name) => (
@@ -71,16 +73,19 @@ export default async function MessagesPage({
       }
     >
       {page.ok ? (
-        <MessagesScreen
-          // Another view is another list.
-          key={view}
-          view={view}
-          initial={page.data}
-          companies={companyNames(access)}
-          {...(asked?.ok === true && entityId !== undefined
-            ? { initialThread: { entityId, threadId: asked.data.thread.id, view: asked.data } }
-            : {})}
-        />
+        // One part of the page, with what it says of the signal: the rest goes behind an open chat.
+        <div className="flex min-w-0 flex-col gap-5">
+          <MessagesScreen
+            // Another view is another list.
+            key={view}
+            view={view}
+            initial={page.data}
+            companies={companyNames(access)}
+            {...(asked?.ok === true && entityId !== undefined
+              ? { initialThread: { entityId, threadId: asked.data.thread.id, view: asked.data } }
+              : {})}
+          />
+        </div>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}

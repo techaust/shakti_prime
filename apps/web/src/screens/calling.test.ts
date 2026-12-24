@@ -13,6 +13,7 @@ import {
   queueInput,
   shortcutFor,
   suggestedLostReason,
+  withFirstPage,
   withNextPage,
 } from './calling';
 
@@ -185,6 +186,27 @@ describe('memberOf and memberTeamInput', () => {
   it('asks for the member’s name in the company of the address alone', () => {
     expect(memberTeamInput({ callerId: other, entityId: 2 })).toEqual({ entityId: 2 });
     expect(memberTeamInput({ callerId: other })).toEqual({});
+  });
+});
+
+describe('withFirstPage', () => {
+  const page = (nextCursor: string | null, ...ids: string[]) =>
+    ({
+      items: ids.map((opportunityId) => ({ opportunityId })),
+      nextCursor,
+    }) as CallQueuePageDto;
+
+  it('keeps what was loaded below the first page, each lead once', () => {
+    expect(withFirstPage(page('third', 'a', 'b', 'c', 'd'), page('second', 'c', 'e'))).toEqual(
+      page('third', 'c', 'e', 'a', 'b', 'd'),
+    );
+  });
+
+  it('takes the first page as it is when nothing more was loaded, or nothing more is left', () => {
+    expect(withFirstPage(page('second', 'a', 'b'), page('second', 'b', 'c'))).toEqual(
+      page('second', 'b', 'c'),
+    );
+    expect(withFirstPage(page(null, 'a', 'b', 'c'), page(null, 'c'))).toEqual(page(null, 'c'));
   });
 });
 

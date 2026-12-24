@@ -67,7 +67,7 @@ const workOrder = () =>
  * per customer and company, a team reader's company by company. It starts from what is open, never
  * from the customers.
  */
-export async function listCustomersWithWork(
+export async function listCustomersWithWorkAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},
@@ -187,7 +187,7 @@ export function countWithWorkQuery(
  * The views offered to the reader with how many customers each holds under the filters, one read
  * for a reader of whole companies and one per company for a team's.
  */
-export async function countCustomerViews(
+export async function countCustomerViewsAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},

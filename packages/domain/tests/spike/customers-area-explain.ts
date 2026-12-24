@@ -37,25 +37,28 @@ import {
   loadCustomerSales,
 } from '../../src/queries/crm/customer-page';
 import {
-  countCustomerViews,
+  countCustomerViewsAcross,
   countWithWorkQuery,
   customerCountsQuery,
   customerViewsOf,
-  listCustomersWithWork,
+  listCustomersWithWorkAcross,
   withWorkQuery,
 } from '../../src/queries/crm/customer-views';
 import { listCustomersAcross, listTimeline } from '../../src/queries/crm/customers';
-import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
+import { loadDuplicatePairAcross } from '../../src/queries/crm/duplicate-pair';
 import { openPairPlacesQuery } from '../../src/queries/crm/duplicates';
 import {
-  countLeadViews,
+  countLeadViewsAcross,
   leadScope,
   leadViewCountsQuery,
   leadViewSql,
   leadViewsOf,
 } from '../../src/queries/crm/lead-views';
-import { countBoardKinds, listBoardLeadsAcross } from '../../src/queries/crm/list-board-leads';
-import { leadRowsQuery, listLeadRows } from '../../src/queries/crm/list-lead-rows';
+import {
+  countBoardKindsAcross,
+  listBoardLeadsAcross,
+} from '../../src/queries/crm/list-board-leads';
+import { leadRowsQuery, listLeadRowsAcross } from '../../src/queries/crm/list-lead-rows';
 
 const CUSTOMERS = 50_000;
 const COMPANIES = [1, 2, 3, 4] as const;
@@ -273,14 +276,14 @@ async function leads(label: string, who: Principal): Promise<void> {
   for (const view of leadViewsOf(who)) {
     for (const [narrowed, filters] of LEAD_CASES) {
       await time(`R8 ${view}${narrowed}, ${label}`, async () => {
-        const page = await listLeadRows(who, read, { view, ...filters }, now);
+        const page = await listLeadRowsAcross(who, read, { view, ...filters }, now);
         return page.items.length;
       });
     }
     await time(`R8 ${view}, the first page and the second, ${label}`, async () => {
-      const { nextCursor } = await listLeadRows(who, read, { view }, now);
+      const { nextCursor } = await listLeadRowsAcross(who, read, { view }, now);
       if (nextCursor === null) return 0;
-      return (await listLeadRows(who, read, { view, cursor: nextCursor }, now)).items.length;
+      return (await listLeadRowsAcross(who, read, { view, cursor: nextCursor }, now)).items.length;
     });
     await explain(`R8 ${view}, ${label}`, who, async (ctx) =>
       leadRowsQuery({ view, limit: 25 }, leadViewSql(ctx, view, await leadScope(ctx, {}), now)),
@@ -290,7 +293,7 @@ async function leads(label: string, who: Principal): Promise<void> {
     views.reduce((n, v) => n + v.count, 0);
   for (const [narrowed, filters] of LEAD_CASES) {
     await time(`R9 the views' counts${narrowed}, ${label}`, async () =>
-      sum(await countLeadViews(who, read, filters, now)),
+      sum(await countLeadViewsAcross(who, read, filters, now)),
     );
   }
   await explain(`R9 the views' counts, ${label}`, who, async (ctx) =>
@@ -301,16 +304,16 @@ async function leads(label: string, who: Principal): Promise<void> {
     return board.items.length;
   });
   await time(`R9 the board's kinds, ${label}`, async () =>
-    (await countBoardKinds(who, read, {})).reduce((n, k) => n + k.count, 0),
+    (await countBoardKindsAcross(who, read, {})).reduce((n, k) => n + k.count, 0),
   );
 
   await time(
     `R10 with open work, ${label}`,
-    async () => (await listCustomersWithWork(who, read, {}, now)).items.length,
+    async () => (await listCustomersWithWorkAcross(who, read, {}, now)).items.length,
   );
   await time(
     `R10 with open work, a village searched, ${label}`,
-    async () => (await listCustomersWithWork(who, read, { q: VILLAGE }, now)).items.length,
+    async () => (await listCustomersWithWorkAcross(who, read, { q: VILLAGE }, now)).items.length,
   );
   await explain(`R10 with open work, ${label}`, who, (ctx) =>
     Promise.resolve(withWorkQuery(ctx, { limit: 25 }, NO_FILTER)),
@@ -322,7 +325,7 @@ async function leads(label: string, who: Principal): Promise<void> {
     );
   }
   await time(`R10 the views' counts (${customerViewsOf(who).join(', ')}), ${label}`, async () =>
-    sum(await countCustomerViews(who, read, {})),
+    sum(await countCustomerViewsAcross(who, read, {})),
   );
   await explain(`R10 count of with open work, ${label}`, who, (ctx) =>
     Promise.resolve(countWithWorkQuery(ctx, NO_FILTER)),
@@ -425,7 +428,7 @@ async function main(): Promise<void> {
          order by d.confidence limit 1`,
     );
     await time(`R13 one pair, ${label}`, async () => {
-      const page = await loadDuplicatePair(who, reader(who), {
+      const page = await loadDuplicatePairAcross(who, reader(who), {
         entityId: 1,
         candidateId: pair?.id ?? newId(),
       });

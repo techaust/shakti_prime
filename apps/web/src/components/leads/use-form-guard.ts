@@ -1,31 +1,64 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { askBeforeLeaving } from '../screens/unsaved';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+
+type Box = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+const boxesIn = (form: HTMLElement) => [...form.querySelectorAll<Box>('input, select, textarea')];
+const isTick = (box: Box) =>
+  box instanceof HTMLInputElement && (box.type === 'checkbox' || box.type === 'radio');
 
 /** What the boxes of a form hold now, in one string, so two moments can be compared. */
 export function boxesOf(form: HTMLElement): string {
-  const boxes = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-    'input, select, textarea',
-  );
   return JSON.stringify(
-    [...boxes].map((box) =>
-      box instanceof HTMLInputElement && (box.type === 'checkbox' || box.type === 'radio')
-        ? box.checked
-        : box.value,
-    ),
+    boxesIn(form).map((box) => (isTick(box) ? (box as HTMLInputElement).checked : box.value)),
   );
 }
 
+/** What the boxes held as the server wrote them into the page. */
+function boxesAsSent(form: HTMLElement): string {
+  return JSON.stringify(
+    boxesIn(form).map((box) => {
+      if (box instanceof HTMLSelectElement) {
+        const options = [...box.options];
+        return (options.find((option) => option.defaultSelected) ?? options[0])?.value ?? '';
+      }
+      return isTick(box) ? (box as HTMLInputElement).defaultChecked : box.defaultValue;
+    }),
+  );
+}
+
+const nothing = () => () => undefined;
+
 /**
- * Runs `go`, which puts another part, lead or chat in the place of one that may hold words nobody
- * saved, once the person agrees to lose them. Should `go` not get through (no signal), what stays
- * on the page is asked about again.
+ * Runs `take` once, as the page's own code arrives, and only for a form the server wrote: a person
+ * on a slow phone may have chosen and typed before that, which the boxes show and nothing heard.
  */
-export function askFirst(go: () => void): void {
-  askBeforeLeaving((stayed) => {
-    stayed();
-    go();
-  });
+export function useTypedEarly<T extends HTMLElement>(
+  form: RefObject<T | null>,
+  take: (form: T) => void,
+): void {
+  const sent = useSyncExternalStore(
+    nothing,
+    () => false,
+    () => true,
+  );
+  // The first pass over a page the server wrote is the one in which this is true.
+  const early = useRef(sent);
+  const taken = useEffectEvent(take);
+  useEffect(() => {
+    if (!early.current) return;
+    early.current = false;
+    if (form.current !== null) taken(form.current);
+  }, [form]);
 }
 
 /**
@@ -47,6 +80,10 @@ export function useFormGuard<T extends HTMLElement>(
   const [unsaved, setUnsaved] = useState(false);
   const guard = useLeaveGuard(unsaved);
   const timers = useRef(new Set<number>());
+  useTypedEarly(form, (box) => {
+    before.current ??= boxesAsSent(box);
+    if (boxesOf(box) !== before.current) setUnsaved(true);
+  });
   useEffect(() => {
     const waiting = timers.current;
     return () => {

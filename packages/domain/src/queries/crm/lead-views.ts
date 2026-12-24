@@ -225,7 +225,7 @@ export const beforeQualified = () => sql`array(
  * reader's company by company (`readAcrossCompanies()`). Closed leads are counted to
  * `CLOSED_LEADS_COUNTED`, since nothing bounds them.
  */
-export async function countLeadViews(
+export async function countLeadViewsAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},
@@ -255,7 +255,7 @@ export async function countLeadViews(
 }
 
 /**
- * The statement `countLeadViews` runs in one request context, so its plan can be read. The views
+ * The statement `countLeadViewsAcross` runs in one request context, so its plan can be read. The views
  * that are a plain condition are counted in one pass over the open and followed-up leads.
  */
 export function leadViewCountsQuery(

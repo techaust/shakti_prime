@@ -7,6 +7,7 @@ import {
   OpportunityLostReasonSchema,
   OpportunityNurtureReasonSchema,
   OpportunityStateSchema,
+  type ActivityType,
   type LeadLastContactDto,
   type LeadQuoteReadinessDto,
 } from '@shakti/contracts';
@@ -44,6 +45,16 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 const DAY_MS = 86_400_000;
 /** The recent timeline rows the page shows beside the lead. */
 const RECENT_ACTIVITY = 8;
+/**
+ * What passed between the customer and us. One call also writes tasks and a stage, which would
+ * push the calls before it out of the few rows; those stand in the customer's whole timeline.
+ */
+const CONTACT_ACTIVITY: readonly ActivityType[] = [
+  'lead_created',
+  'enquiry_repeated',
+  'call_logged',
+  'note',
+];
 
 /**
  * A lead's own page (`/leads/[entityId]/[opportunityId]`), for everyone who may see leads
@@ -88,11 +99,11 @@ export async function loadLeadPage(
   const sizes = await sizeCountOf(ctx, lead.id);
   const quotes = await quotesOf(ctx, lead.id, now);
   const heldOrder = (await heldOrdersOf(ctx, [lead.id])).get(lead.id) ?? null;
-  const timeline = await listTimeline(ctx, {
-    entityId: lead.entityId,
-    opportunityId: lead.id,
-    limit: RECENT_ACTIVITY,
-  });
+  const timeline = await listTimeline(
+    ctx,
+    { entityId: lead.entityId, opportunityId: lead.id, limit: RECENT_ACTIVITY },
+    CONTACT_ACTIVITY,
+  );
 
   const mayQuote = coversLead(ctx, 'sales.quote.create', lead);
   const readiness = mayQuote ? await readinessOf(ctx, lead.id, now) : null;

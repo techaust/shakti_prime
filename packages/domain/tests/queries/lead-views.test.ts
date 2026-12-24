@@ -30,12 +30,12 @@ import { listCallQueue } from '../../src/queries/calls/call-queue';
 import { customerScope, type CompanyRead } from '../../src/queries/across-companies';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import {
-  countBoardKinds,
+  countBoardKindsAcross,
   listBoardLeadsAcross,
   listBoardStageLeadsAcross,
 } from '../../src/queries/crm/list-board-leads';
-import { listLeadRows } from '../../src/queries/crm/list-lead-rows';
-import { countLeadViews, leadViewsOf } from '../../src/queries/crm/lead-views';
+import { listLeadRowsAcross } from '../../src/queries/crm/list-lead-rows';
+import { countLeadViewsAcross, leadViewsOf } from '../../src/queries/crm/lead-views';
 
 // The leads list by view (docs/runs/phase7/vs-customers.md, reads R8 and R9): what each view holds
 // for a caller, a team lead of one company and of two, and a whole company's reader; that each
@@ -64,9 +64,14 @@ let leadOfTwo: Principal;
 const id: Record<string, string> = {};
 
 const rows = (who: Principal, view: LeadView, input: object = {}) =>
-  listLeadRows(who, (scope, fn) => withRequestContext(who, scope, fn), { view, ...input }, NOW);
+  listLeadRowsAcross(
+    who,
+    (scope, fn) => withRequestContext(who, scope, fn),
+    { view, ...input },
+    NOW,
+  );
 const counts = (who: Principal, input: object = {}) =>
-  countLeadViews(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
+  countLeadViewsAcross(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
 const names = (items: readonly LeadRowDto[]) =>
   items.map((row) => Object.entries(id).find(([, lead]) => lead === row.id)?.[0] ?? row.id);
 const sorted = (list: readonly string[]) => [...list].sort();
@@ -376,7 +381,8 @@ describe('the board', () => {
       withRequestContext(who, scope, fn);
   const board = (who: Principal, input: object = {}) =>
     listBoardLeadsAcross(who, read(who), { pipelineKey: 'farmer_pumps', ...input }, NOW);
-  const kinds = (who: Principal, input: object = {}) => countBoardKinds(who, read(who), input);
+  const kinds = (who: Principal, input: object = {}) =>
+    countBoardKindsAcross(who, read(who), input);
   const BOARD = OPEN.filter((key) => key !== 'lateFirst' && key !== 'inTime');
 
   it('reads a lead of two companies company by company, and counts what it shows', async () => {

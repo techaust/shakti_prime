@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  READ_ACROSS,
   scanSeveralCompanyReads,
   SEVERAL_COMPANY_READS,
   severalCompanyReads,
@@ -49,9 +48,6 @@ describe('the reads of several companies at once', () => {
   });
 
   it('listed as read company by company go through a query or a scope that does', () => {
-    const across = new RegExp(
-      `\\b(\\w+Across|customerPairScope|dismissScope|readAcrossCompanies|(${READ_ACROSS.join('|')})Query)\\(`,
-    );
     const wordOf = (read: FoundRead) =>
       SEVERAL_COMPANY_READS.find((g) => g.calls[read.file]?.includes(read.call) === true);
     const plain = scan.filter((r) => {
@@ -60,7 +56,7 @@ describe('the reads of several companies at once', () => {
       return (
         !wrapper &&
         (group?.word === 'across' || r.call.endsWith(' companyRead')) &&
-        !across.test(r.within)
+        !/\b(\w+Across|customerPairScope|dismissScope|readAcrossCompanies)\(/.test(r.within)
       );
     });
     expect(plain.map((r) => `${r.file} ${r.call}`)).toEqual([]);

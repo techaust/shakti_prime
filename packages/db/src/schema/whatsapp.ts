@@ -115,7 +115,7 @@ export const whatsappThreads = pgTable(
       .on(t.lastInboundAt.desc().nullsFirst(), t.id.desc().nullsFirst())
       .where(sql`${t.needsReply}`),
     // `/messages`, answered today and every chat: a company's chats by when the customer last wrote,
-    // or when the chat began for one they have not written in (`listChats()`). Read backwards, so a
+    // or when the chat began for one they have not written in (`listChatsAcross()`). Read backwards, so a
     // page stops at its last row.
     index('whatsapp_threads_entity_latest_idx').on(
       t.entityId,

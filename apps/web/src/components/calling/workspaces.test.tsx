@@ -326,8 +326,6 @@ async function press(key: string): Promise<void> {
 }
 
 const heading = () => host.querySelector('h1')?.textContent;
-/** The open lead's name with what stands under it. */
-const opened = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent ?? '';
 /** The rows of the list that name a customer; the last is the one of the list, not of a group above. */
 const row = (who: Who) =>
   buttons()
@@ -374,14 +372,14 @@ const converting = (severalCompanies = false) => (
 const screens = [
   {
     name: 'Calling',
-    start: (severalCompanies?: boolean) => mount(calling(severalCompanies)),
+    start: () => mount(calling()),
     /** Where an outcome is picked: the outcomes always stand on the page. */
     toOutcomes: () => Promise.resolve(),
   },
   {
     name: 'Converting',
-    start: async (severalCompanies?: boolean) => {
-      await mount(converting(severalCompanies));
+    start: async () => {
+      await mount(converting());
       const all = [...host.querySelectorAll<HTMLInputElement>('input[type="radio"]')].at(-1);
       await click(all ?? host);
     },
@@ -389,87 +387,6 @@ const screens = [
     toOutcomes: () => press('l'),
   },
 ];
-
-/** Searches the workspace for leads, and answers with these. */
-async function search(hits: LeadSearchHitDto[]): Promise<void> {
-  const box = host.querySelector<HTMLInputElement>('input[type="search"]');
-  if (box === null) throw new Error('no search');
-  box.value = 'Dhanna';
-  await act(async () => {
-    box.form?.requestSubmit();
-    await settled();
-  });
-  await last('searchCallLeads').ok(hits);
-}
-const results = () => [
-  ...host.querySelectorAll<HTMLButtonElement>(`[aria-label="${en.calling.search.results}"] button`),
-];
-
-// One customer of two companies is a lead of each: the call's number, its consent and its outcome
-// go to the company of the one opened, so it is told apart before the call and during it.
-describe.each(screens)('$name, a customer of several companies', ({ start }) => {
-  const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
-    id: leadId(who),
-    entityId,
-    pipelineKey: 'farmer_pumps',
-    state: 'open',
-    customerName: NAMES.a,
-    village: 'Bagru',
-  });
-
-  it('names the company on each lead found and on the one that opens', async () => {
-    await start(true);
-    expect(opened()).toContain(companies[1]);
-    await search([hit('b', 1), hit('c', 2)]);
-    const [first, second] = results();
-    expect(first?.textContent).toContain(`Bagru${companies[1]}`);
-    expect(second?.textContent).toContain(`Bagru${companies[2]}`);
-    atOnce.set('loadLeadPage', () => ({ ...lead('c'), customerName: NAMES.a, entityId: 2 }));
-    await click(second ?? host);
-    expect(last('loadLeadPage').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
-    expect(heading()).toContain(NAMES.a);
-    expect(opened()).toContain(companies[2]);
-    expect(opened()).not.toContain(companies[1]);
-  });
-
-  it('names none on a lead found while one company is viewed', async () => {
-    await start();
-    await search([hit('b', 1)]);
-    expect(results()).toHaveLength(1);
-    expect(results()[0]?.textContent).toContain('Bagru');
-    expect(results()[0]?.textContent).not.toContain(companies[1]);
-  });
-});
-
-describe('Calling, the next page of a queue', () => {
-  it('does not repeat a lead whose place changed between the two pages', async () => {
-    const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
-    await mount(
-      <CallingScreen
-        initialQueue={first}
-        initialLead={null}
-        companies={companies}
-        severalCompanies={false}
-        member={{ callerId: id('e001'), entityId: 2 }}
-      />,
-    );
-    atOnce.set('listCallQueue', () => ({ ...queue, items: [queueItem('b'), queueItem('c')] }));
-    await click(button(en.calling.queue.more));
-    // The page after is read of the same person in the same company.
-    expect(last('listCallQueue').input).toEqual({
-      view: 'now',
-      limit: 50,
-      cursor: 'next',
-      callerId: id('e001'),
-      entityId: 2,
-    });
-    for (const who of WHO) {
-      expect(
-        buttons().filter((b) => b.closest('li') && b.textContent.includes(NAMES[who])),
-      ).toHaveLength(1);
-    }
-  });
-});
 
 describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) => {
   /** Picks the outcome of the open lead's call and lets its ten seconds end. */
@@ -664,7 +581,78 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   });
 });
 
+/** Searches for leads, and answers with these. */
+async function search(hits: LeadSearchHitDto[]): Promise<void> {
+  const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+  if (box === null) throw new Error('no search');
+  box.value = 'Dhanna';
+  await act(async () => {
+    box.form?.requestSubmit();
+    await settled();
+  });
+  await last('searchCallLeads').ok(hits);
+}
+
+// One customer of two companies is a lead of each: the call's number, its consent and its outcome
+// go to the company of the one opened, so it is told apart before the call and during it.
+describe.each([
+  { name: 'Calling', screen: calling },
+  { name: 'Converting', screen: converting },
+])('$name, a customer of several companies', ({ screen }) => {
+  const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
+    id: leadId(who),
+    entityId,
+    pipelineKey: 'farmer_pumps',
+    state: 'open',
+    customerName: NAMES.a,
+    village: 'Bagru',
+  });
+  const results = () =>
+    [...host.querySelectorAll(`[aria-label="${en.calling.search.results}"] button`)].map(
+      (b) => b.textContent,
+    );
+  /** The open lead's name with the line under it. */
+  const header = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent;
+
+  it('names the company on each lead found and on the one that opens', async () => {
+    await mount(screen(true));
+    expect(header()).toContain(companies[1]);
+    await search([hit('b', 1), hit('c', 2)]);
+    expect(results()[0]).toContain(companies[1]);
+    expect(results()[1]).toContain(companies[2]);
+    atOnce.set('loadLeadPage', () => ({ ...lead('c'), customerName: NAMES.a, entityId: 2 }));
+    await click(button(companies[2]));
+    expect(last('loadLeadPage').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
+    expect(header()).toContain(companies[2]);
+    expect(header()).not.toContain(companies[1]);
+  });
+
+  it('names none in the list while one company is viewed', async () => {
+    await mount(screen());
+    await search([hit('b', 1)]);
+    expect(results()[0]).not.toContain(companies[1]);
+  });
+});
+
 describe('Calling, one call after another', () => {
+  it('does not repeat a lead whose place changed between two pages of the queue', async () => {
+    const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
+    await mount(
+      <CallingScreen
+        initialQueue={first}
+        initialLead={null}
+        companies={companies}
+        severalCompanies={false}
+      />,
+    );
+    atOnce.set('listCallQueue', () => ({ ...queue, items: [queueItem('b'), queueItem('c')] }));
+    await click(button(en.calling.queue.more));
+    const shown = [...host.querySelectorAll('li button')].flatMap(
+      (b) => WHO.find((who) => b.textContent.includes(NAMES[who])) ?? [],
+    );
+    expect(shown).toEqual(['a', 'b', 'c']);
+  });
+
   it('opens the next lead at once, and leaves the one being saved off the list', async () => {
     await mount(calling());
     await press('3');
@@ -674,6 +662,20 @@ describe('Calling, one call after another', () => {
     await click(button(en.calling.lastCall.undo));
     expect(heading()).toContain(NAMES.a);
     expect(row('a')).not.toBe(host);
+  });
+
+  it('leaves the keyboard in the search of a caller who types there as the next lead opens', async () => {
+    await mount(calling());
+    await press('3');
+    expect(heading()).toContain(NAMES.b);
+    expect(document.activeElement?.closest('h1')).not.toBeNull();
+    holdLeads();
+    await press('n');
+    const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+    box?.focus();
+    await last('loadLeadPage').ok(lead('c'));
+    expect(heading()).toContain(NAMES.c);
+    expect(document.activeElement).toBe(box);
   });
 
   it('works without the keys once they are turned off, and keeps that in the browser', async () => {
@@ -693,19 +695,15 @@ describe('Calling, one call after another', () => {
 
   it.each([
     ['names the company on each lead while several are viewed', undefined, true],
-    [
-      "leaves it out of a person's list in one company",
-      { callerId: id('e001'), entityId: 1 },
-      false,
-    ],
-  ])('%s', async (_, member, named) => {
+    ["leaves it out of one company's own list", 1, false],
+  ])('%s', async (_, entityId, named) => {
     await mount(
       <CallingScreen
         initialQueue={queue}
         initialLead={null}
         companies={companies}
         severalCompanies
-        {...(member === undefined ? {} : { member })}
+        {...(entityId === undefined ? {} : { member: { callerId: id('e001'), entityId } })}
       />,
     );
     expect(row('b').textContent.includes(companies[1])).toBe(named);

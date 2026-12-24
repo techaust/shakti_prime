@@ -18,8 +18,8 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { dismissDuplicate } from '../../src/commands/crm/duplicates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import type { CompanyRead } from '../../src/queries/across-companies';
-import { countCustomerViews } from '../../src/queries/crm/customer-views';
-import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
+import { countCustomerViewsAcross } from '../../src/queries/crm/customer-views';
+import { loadDuplicatePairAcross } from '../../src/queries/crm/duplicate-pair';
 import { listDuplicates, listDuplicatesAcross } from '../../src/queries/crm/duplicates';
 
 // One pair on its own page (docs/runs/phase7/vs-customers.md, read R13): what tells the two apart,
@@ -41,7 +41,7 @@ const reader =
   (scope, fn) =>
     withRequestContext(who, scope, fn);
 const load = (who: Principal, entityId: number, candidateId: string | undefined) =>
-  loadDuplicatePair(who, reader(who), { entityId, candidateId });
+  loadDuplicatePairAcross(who, reader(who), { entityId, candidateId });
 
 const run = (who: Principal, command: AnyCommand, input: unknown) =>
   asPrincipal(who, (context) => runCommand(command, { context, audit, outbox }, input)) as Promise<{
@@ -136,7 +136,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe('loadDuplicatePair', () => {
+describe('loadDuplicatePairAcross', () => {
   it('shows the pair with its place, the next one, and what tells the two apart', async () => {
     const sure = await load(lead1, 1, pairs.sure);
     expect(sure).toMatchObject({
@@ -170,7 +170,7 @@ describe('loadDuplicatePair', () => {
       expect(page.place).toEqual({ number: n + 1, of: 4 });
       expect(page.next?.candidateId).toBe(inOrder[(n + 1) % 4]);
     }
-    const views = await countCustomerViews(leadOfTwo, reader(leadOfTwo), {});
+    const views = await countCustomerViewsAcross(leadOfTwo, reader(leadOfTwo), {});
     expect(views.find((v) => v.view === 'may_be_same')?.count).toBe(4);
     const across = await listDuplicatesAcross(leadOfTwo, reader(leadOfTwo), {});
     expect(across.items.map((row) => row.id)).toEqual(inOrder);

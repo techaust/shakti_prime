@@ -4,38 +4,57 @@ import type { LeadPageDto, SizingDto } from '@shakti/contracts';
 import { Button, Skeleton } from '@shakti/ui';
 import { BackIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import { Section } from '@shakti/ui/section';
-import { StepLine } from '@shakti/ui/step-line';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import type { MouseEvent } from 'react';
-import { CopilotPanel, type CopilotState } from '../../screens/copilot/copilot-panel';
+import type { CopilotState } from '../../screens/copilot/use-copilot';
 import { sizingKindFor } from '../../screens/converting';
-import { formatCount, formatDate } from '../../screens/format';
+import { formatCount } from '../../screens/format';
 import { LEAD_PAGE_TABS, leadPageHref, type LeadPageTab } from '../../screens/lead-page';
-import { CallArea } from '../calling/call-bar';
-import { Happened } from '../calling/happened';
-import { Outcomes } from '../calling/outcomes';
+import { useLoadedAhead } from '../calling/loaded-ahead';
+import { CallArea, LeadBand, loadLastCall, loadOutcomes, Outcomes } from '../calling/parts-beside';
 import type { LeadCall } from '../calling/use-lead-call';
-import { LeadBand } from './lead-band';
-import { LastContact, LeadFacts } from './lead-side';
+import { whenHere } from '../calling/when-here';
+
+const loadSizing = whenHere(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel));
+const loadQuote = whenHere(() => import('../converting/quote-panel').then((m) => m.QuotePanel));
+const loadChats = whenHere(() =>
+  import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+);
+const loadQualification = whenHere(() =>
+  import('./qualification-card').then((m) => m.QualificationCard),
+);
+const loadCalls = whenHere(() => import('./calls-so-far').then((m) => m.CallsSoFar));
+/** What a tab or a button may open next, which must be here should the signal go. */
+const OPENS_LATER = [
+  loadSizing,
+  loadQuote,
+  loadChats,
+  loadQualification,
+  loadOutcomes,
+  loadLastCall,
+  loadCalls,
+];
 
 // Each part of a tab loads when its tab first opens, so the page's first load carries none. Each
 // names what stands in its place meanwhile: without one the whole page gives way to its loading
 // screen, and a call on the line goes out of sight.
-const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel), {
-  loading: () => <Skeleton className="h-96 w-full" />,
+const SizingPanel = dynamic(loadSizing, { loading: () => <Skeleton className="h-96 w-full" /> });
+const QuotePanel = dynamic(loadQuote, { loading: () => <Skeleton className="h-96 w-full" /> });
+const WhatsAppChats = dynamic(loadChats, { loading: () => <Skeleton className="h-40 w-full" /> });
+const QualificationCard = dynamic(loadQualification, {
+  loading: () => <Skeleton className="h-40 w-full" />,
 });
-const QuotePanel = dynamic(() => import('../converting/quote-panel').then((m) => m.QuotePanel), {
-  loading: () => <Skeleton className="h-96 w-full" />,
-});
-const WhatsAppChats = dynamic(
-  () => import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
-  { loading: () => <Skeleton className="h-40 w-full" /> },
+const CallsSoFar = dynamic(loadCalls, { loading: () => <Skeleton className="h-20 w-full" /> });
+const Stages = dynamic(
+  whenHere(() => import('./lead-stages').then((m) => m.LeadStages)),
+  {
+    loading: () => <Skeleton className="h-16 w-full" />,
+  },
 );
-const QualificationCard = dynamic(
-  () => import('./qualification-card').then((m) => m.QualificationCard),
-  { loading: () => <Skeleton className="h-40 w-full" /> },
+const LeadAside = dynamic(
+  whenHere(() => import('./lead-aside').then((m) => m.LeadAside)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
 );
 
 /**
@@ -65,66 +84,6 @@ export interface LeadBodyProps {
   onChanged: (sizing?: SizingDto) => void;
 }
 
-/** The stages the lead goes through, each with the day it was reached. */
-function Stages({ lead }: { lead: LeadPageDto }) {
-  const t = useTranslations('leadPage.stages');
-  const { stages } = lead;
-  const at = stages.findIndex((stage) => stage.current);
-  const next = stages.slice(at + 1).find((stage) => !stage.reached);
-  const current = stages[at];
-  return (
-    <StepLine
-      label={t('label')}
-      allLabel={t('all')}
-      progressText={t('progress', {
-        n: Math.max(at, 0) + 1,
-        total: stages.length,
-        name: current?.name ?? lead.stageName,
-      })}
-      {...(next === undefined ? {} : { nextText: t('next', { name: next.name }) })}
-      steps={stages.map((stage) => {
-        const state =
-          stage.current && stage.kind !== 'won' ? 'now' : stage.reached ? 'done' : 'next';
-        return {
-          id: stage.id,
-          name: stage.name,
-          state,
-          stateText: t(`state.${state}`),
-          ...(stage.reachedAt === null
-            ? {}
-            : {
-                detail: (
-                  <time dateTime={stage.reachedAt} className="tabular-nums">
-                    {formatDate(new Date(stage.reachedAt))}
-                  </time>
-                ),
-              }),
-        };
-      })}
-    />
-  );
-}
-
-/** The calls of the lead among the last things that happened, and the rest on the customer's page. */
-function CallsSoFar({ lead }: { lead: LeadPageDto }) {
-  const t = useTranslations('leadPage.calls');
-  const calls = lead.recentActivity.filter((item) => item.type === 'call_logged');
-  return (
-    <Section
-      title={t('title')}
-      {...(calls.length > 0 && calls.length < lead.counts.calls
-        ? { note: t('newest', { shown: calls.length, total: lead.counts.calls }) }
-        : {})}
-    >
-      {calls.length === 0 ? (
-        <p className="text-text-muted">{t(lead.counts.calls === 0 ? 'none' : 'earlier')}</p>
-      ) : (
-        <Happened label={t('title')} items={calls} />
-      )}
-    </Section>
-  );
-}
-
 export function LeadBody({
   lead,
   tab,
@@ -137,6 +96,7 @@ export function LeadBody({
   onChanged,
 }: LeadBodyProps) {
   const t = useTranslations('leadPage');
+  useLoadedAhead(OPENS_LATER);
 
   /** The tab opens here; a new window or a shared link opens the lead's own page at it. */
   function choose(event: MouseEvent, next: LeadPageTab) {
@@ -227,15 +187,12 @@ export function LeadBody({
                 <WhatsAppChats entityId={lead.entityId} accountId={lead.accountId} />
               )}
             </div>
-            <div className="flex min-w-0 flex-col gap-8">
-              <CopilotPanel
-                copilot={copilot}
-                leaving={call.logging.leaving}
-                keys={keys.on && lead.can.log}
-              />
-              <LeadFacts lead={lead} />
-              <LastContact lead={lead} />
-            </div>
+            <LeadAside
+              lead={lead}
+              copilot={copilot}
+              leaving={call.logging.leaving}
+              keys={keys.on && lead.can.log}
+            />
           </div>
         </>
       )}

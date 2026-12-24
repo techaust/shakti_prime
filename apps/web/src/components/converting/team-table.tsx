@@ -64,13 +64,23 @@ export function ConvertersTable({
   people,
   companies,
   showCompany,
+  inTeam,
 }: {
   people: readonly ConverterDto[];
   companies: Record<number, string>;
   showCompany: boolean;
+  /** Without a team a team lead sees nobody, which the empty screen says. */
+  inTeam: boolean;
 }) {
   const t = useTranslations('converting.team');
-  if (people.length === 0) return <EmptyState title={t('emptyTitle')} message={t('empty')} />;
+  const common = useTranslations('common');
+  if (people.length === 0) {
+    return inTeam ? (
+      <EmptyState title={t('emptyTitle')} message={t('empty')} />
+    ) : (
+      <EmptyState message={common('notInTeam')} />
+    );
+  }
   return (
     <>
       <PlainTable

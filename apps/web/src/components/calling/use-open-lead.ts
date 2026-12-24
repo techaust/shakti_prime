@@ -3,6 +3,7 @@
 import type { LeadPageDto } from '@shakti/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadLeadPage } from '../../actions/leads-page';
+import { isTypingTarget } from '../../screens/keyboard';
 import { settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 
@@ -93,9 +94,10 @@ export function useOpenLead(initial: LeadPageDto | null) {
     setLead(null);
   }, []);
 
-  // The workspace takes the keyboard back once a lead is open, so the next key is the workspace's.
+  // The workspace takes the keyboard back once a lead is open, so the next key is the workspace's:
+  // not from a caller who went on to look for another lead meanwhile, whose digits would be outcomes.
   useEffect(() => {
-    if (opened > 0) headingRef.current?.focus();
+    if (opened > 0 && !isTypingTarget(document.activeElement)) headingRef.current?.focus();
   }, [opened]);
 
   return {

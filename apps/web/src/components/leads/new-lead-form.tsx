@@ -11,6 +11,7 @@ import { takeHandedPhone, typedPhone } from '../../calls/new-lead-phone';
 import {
   ACCOUNT_TYPES,
   buildLeadInput,
+  chosenCompany,
   CUSTOMER_LANGUAGES,
   pipelinesFor,
   SITE_TYPES,
@@ -19,7 +20,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { LocalityOptions, PinHint, usePinLookup } from './pin-lookup';
-import { useFormGuard } from './use-form-guard';
+import { useFormGuard, useTypedEarly } from './use-form-guard';
 
 const FIELDS = [
   'entityId',
@@ -64,13 +65,20 @@ export function NewLeadForm({
   );
   const formRef = useRef<HTMLFormElement>(null);
   const guard = useFormGuard(formRef);
+  const { setPin, found } = usePinLookup();
+  // A company chosen before the page was ready decides the lines of business too.
+  useTypedEarly(formRef, (form) => {
+    const data = new FormData(form);
+    if (companies.length > 1) setEntityId(chosenCompany(formText(data, 'entityId')));
+    setPin(formText(data, 'pin'));
+  });
   const phoneRef = useRef<HTMLInputElement>(null);
   // The number of a call the screen-pop opened this form for, taken as the form opens: never
   // written into a form already open, which may hold what the person is typing (the page gives
   // each call's form its own key, so a call opens a fresh one).
   useEffect(() => {
     const phone = takeHandedPhone();
-    if (phone !== undefined && phoneRef.current !== null) {
+    if (phone !== undefined && phoneRef.current?.value === '') {
       phoneRef.current.value = typedPhone(phone);
     }
   }, []);
@@ -85,7 +93,6 @@ export function NewLeadForm({
   const accountTypes = mayMakeDealer
     ? ACCOUNT_TYPES
     : ACCOUNT_TYPES.filter((type) => type !== 'dealer');
-  const { setPin, found } = usePinLookup();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -143,8 +150,7 @@ export function NewLeadForm({
                 required
                 value={entityId === undefined ? '' : String(entityId)}
                 onChange={(e) => {
-                  const next = Number(e.currentTarget.value);
-                  setEntityId(Number.isInteger(next) && next > 0 ? next : undefined);
+                  setEntityId(chosenCompany(e.currentTarget.value));
                 }}
               >
                 <option value="">{t('choose')}</option>
@@ -236,7 +242,7 @@ export function NewLeadForm({
 
         <fieldset className="flex flex-col gap-4">
           <legend className="text-h3 mb-1">{t('site')}</legend>
-          <p className="text-text-muted text-sm">{t('siteHelper')}</p>
+          <p className="text-text-muted text-body">{t('siteHelper')}</p>
           <Field id="lead-village" label={t('village')} error={fieldError('site.village')}>
             <Input name="village" maxLength={120} autoComplete="off" list="lead-village-offices" />
           </Field>

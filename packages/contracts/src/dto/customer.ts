@@ -12,6 +12,8 @@ import {
   type ActivityType,
 } from '../crm/enums';
 import { E164Schema } from '../crm/phone';
+import { SizingKindSchema } from '../crm/sizing';
+import { SizingReviewGapSchema } from './sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ConsentDto } from '../commands/crm/customer';
 import { TagDto } from '../commands/crm/tags';
@@ -76,6 +78,10 @@ export const CustomerLeadDto = z
     ownerName: z.string().nullable(),
     updatedAt: z.iso.datetime(),
     tags: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+    /** The kinds whose newest sizing is outside its limits with nobody to review it, and why. */
+    unreviewedSizings: z.array(
+      z.object({ kind: SizingKindSchema, why: SizingReviewGapSchema }).strict(),
+    ),
   })
   .strict();
 export type CustomerLeadDto = z.infer<typeof CustomerLeadDto>;

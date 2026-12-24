@@ -1,13 +1,12 @@
 'use client';
 
 import type { ProviderCallDto } from '@shakti/contracts';
-import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
-import { CallingIcon, DoneIcon } from '@shakti/ui/icons';
+import { StatusBadge, type StatusTone } from '@shakti/ui';
+import { DoneIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatPhone } from '../../screens/format';
-import { Key } from './key';
 import { PartFailure } from './signal';
 import { clock, elapsedSeconds, ENDS } from './use-dialling';
 import type { LeadCall } from './use-lead-call';
@@ -22,39 +21,6 @@ const TONE: Record<ProviderCallDto['status'], StatusTone> = {
   failed: 'danger',
   canceled: 'warning',
 };
-
-/**
- * Call, for the page's header (docs/03-roadmap-appendix/phase2.md §6.3): one button, and `D`, on
- * every screen that calls. It rings the caller's own phone where the company has a line, and shows
- * the number where it has none. Not drawn where no call may be made.
- */
-export function CallButton({
-  call,
-  main = false,
-  keys,
-}: {
-  call: LeadCall;
-  /** It is the page's one main button. */
-  main?: boolean;
-  /** The keys are on, so `D` is shown beside the word. */
-  keys: boolean;
-}) {
-  const t = useTranslations('calling');
-  if (call.way === 'none') return null;
-  return (
-    <Button
-      variant={main ? 'primary' : 'secondary'}
-      pending={call.pressing}
-      disabled={call.waits}
-      aria-keyshortcuts={keys ? 'D' : undefined}
-      onClick={call.press}
-    >
-      <CallingIcon aria-hidden />
-      {t('bar.dial')}
-      {keys ? <Key>{t('keys.dial')}</Key> : null}
-    </Button>
-  );
-}
 
 /** Whether the customer may be called now: one line when they may, every rule in full when not. */
 function MayCall({ call }: { call: LeadCall }) {

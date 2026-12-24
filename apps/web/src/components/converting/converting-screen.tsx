@@ -6,9 +6,10 @@ import type {
   LeadPageDto,
   NextActionDto,
 } from '@shakti/contracts';
-import { EmptyState } from '@shakti/ui';
+import { EmptyState, Skeleton } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadConvertingBoard } from '../../actions/converting';
 import { isTypingTarget, outcomeForKey } from '../../screens/calling';
@@ -21,25 +22,32 @@ import {
   movedIndex,
   tabOfAction,
 } from '../../screens/converting';
-import { useCopilot } from '../../screens/copilot/copilot-panel';
+import { useCopilot } from '../../screens/copilot/use-copilot';
 import type { LeadPageTab } from '../../screens/lead-page';
 import { callableOf } from '../calling/callable-lead';
-import { LastCallLine } from '../calling/last-call-line';
 import { ShortTime } from '../calling/near-time';
-import { LeadSearch, QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
+import { LastCallLine, LeadSearch } from '../calling/parts-beside';
+import { QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
+import { whenHere } from '../calling/when-here';
+import { askFirst } from '../leads/ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
-import { useSizeWords } from '../leads/lead-band';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
-import { askFirst } from '../leads/use-form-guard';
+import { useSizeWords } from '../leads/size-words';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
-import { KeysHelp } from './keys-help';
+
+const KeysHelp = dynamic(
+  whenHere(() => import('./keys-help').then((m) => m.KeysHelp)),
+  {
+    loading: () => <Skeleton className="h-9 w-40" />,
+  },
+);
 
 /** How often the list is read again while the page is in sight. */
 const BOARD_READ_MS = 60_000;
@@ -108,7 +116,6 @@ export function ConvertingScreen({
   severalCompanies: boolean;
   /** A person of the team whose leads a team lead is viewing; absent for the reader's own. */
   ownerId?: string;
-  /** The person's name, with the company where several are viewed. */
   ownerName?: string;
   /** The company the page was opened on (`?company=`), kept when the board is read again. */
   entityId?: number;
@@ -187,17 +194,21 @@ export function ConvertingScreen({
   const stages = groupByStage(board.leads);
   const facts = new Map(board.leads.map((one) => [one.opportunityId, one]));
   // The rows in the order the list shows them, for J and K.
-  const rows: readonly { key: string; opportunityId: string }[] =
+  const rows: readonly { key: string; opportunityId: string; tab?: LeadPageTab }[] =
     view === 'todo'
       ? rules.flatMap((group) =>
           group.actions.map((action) => ({
             key: `${action.rule}:${leadKey(action)}`,
             opportunityId: action.opportunityId,
+            tab: tabOfAction(action),
           })),
         )
       : stages.flatMap((group) =>
           group.leads.map((one) => ({ key: leadKey(one), opportunityId: one.opportunityId })),
         );
+  // A lead with two things to do has two rows; the one of the open tab is the open one.
+  const openRows = rows.filter((row) => row.opportunityId === openId);
+  const openKey = (openRows.find((row) => row.tab === tab) ?? openRows[0])?.key;
   const latest = useRef(rows);
   useEffect(() => {
     latest.current = rows;
@@ -208,7 +219,7 @@ export function ConvertingScreen({
       const all = latest.current;
       const focused = document.activeElement;
       let at = all.findIndex((row) => buttons.current.get(row.key) === focused);
-      if (at < 0) at = all.findIndex((row) => row.opportunityId === openId);
+      if (at < 0) at = all.findIndex((row) => row.key === openKey);
       const to = movedIndex(all.length, at, step);
       const target = to === undefined ? undefined : all[to];
       if (target === undefined) return;
@@ -216,7 +227,7 @@ export function ConvertingScreen({
       button?.focus();
       button?.scrollIntoView({ block: 'nearest' });
     },
-    [openId],
+    [openKey],
   );
   const holdButton = (key: string) => (button: HTMLButtonElement | null) => {
     if (button === null) buttons.current.delete(key);
@@ -343,169 +354,178 @@ export function ConvertingScreen({
     severalCompanies && entityId === undefined ? companies[of.entityId] : undefined;
 
   return (
-    <SignalPlace>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <QueueFrame<View>
-          title={title}
-          foldText={
-            next === undefined ? title : t('queue.fold', { count, name: next.customerName })
-          }
-          current={openId}
-          views={{
-            label: t('queue.views'),
-            value: view,
-            onChange: setView,
-            options: [
-              { value: 'todo', label: t('queue.todo', { count }) },
-              { value: 'all', label: t('queue.all', { count: board.leads.length }) },
-            ],
-          }}
-          search={
-            <LeadSearch
-              inputRef={searchRef}
-              companies={severalCompanies ? companies : undefined}
-              keys={keysOn}
-              onOpen={(hit) => {
-                openLead({ entityId: hit.entityId, opportunityId: hit.id });
+    <div className="flex min-w-0 flex-col gap-5">
+      <SignalPlace>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <QueueFrame<View>
+            title={title}
+            foldText={
+              next === undefined ? title : t('queue.fold', { count, name: next.customerName })
+            }
+            current={openId}
+            views={{
+              label: t('queue.views'),
+              value: view,
+              onChange: setView,
+              options: [
+                { value: 'todo', label: t('queue.todo', { count }) },
+                { value: 'all', label: t('queue.all', { count: board.leads.length }) },
+              ],
+            }}
+            search={
+              <LeadSearch
+                inputRef={searchRef}
+                companies={severalCompanies ? companies : undefined}
+                keys={keysOn}
+                onOpen={(hit) => {
+                  openLead({ entityId: hit.entityId, opportunityId: hit.id });
+                }}
+              />
+            }
+          >
+            <PartFailure failure={boardFailure} onRetry={refreshBoard} />
+            {count === 0 && board.leads.length > 0 ? (
+              <p className="text-text-muted">
+                {t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}
+              </p>
+            ) : null}
+            {board.leads.length === 0 ? (
+              <p className="text-text-muted">{t('board.empty')}</p>
+            ) : view === 'todo' ? (
+              rules.map((group) => (
+                <QueueGroup key={group.rule} title={t(`next.rule.${group.rule}`)}>
+                  {group.actions.map((action) => {
+                    const key = `${action.rule}:${leadKey(action)}`;
+                    const about = facts.get(action.opportunityId);
+                    return (
+                      <QueueRow
+                        key={key}
+                        id={key}
+                        name={action.customerName}
+                        line={about === undefined ? '' : lineOf(about)}
+                        company={companyOf(action)}
+                        {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
+                        late={action.rule === 'callback_due'}
+                        chosen={key === openKey}
+                        buttonRef={holdButton(key)}
+                        onOpen={() => {
+                          openLead(action, tabOfAction(action));
+                        }}
+                      />
+                    );
+                  })}
+                </QueueGroup>
+              ))
+            ) : (
+              stages.map((group) => (
+                <QueueGroup
+                  key={group.key}
+                  title={t('board.stage', { name: group.name, count: group.leads.length })}
+                >
+                  {group.leads.map((one) => {
+                    const key = leadKey(one);
+                    const due = one.nextCall?.dueAt;
+                    return (
+                      <QueueRow
+                        key={key}
+                        id={key}
+                        name={one.customerName}
+                        line={lineOf(one)}
+                        company={companyOf(one)}
+                        {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
+                        late={due !== undefined && Date.parse(due) <= asOf}
+                        chosen={key === openKey}
+                        buttonRef={holdButton(key)}
+                        onOpen={() => {
+                          openLead(one);
+                        }}
+                      />
+                    );
+                  })}
+                </QueueGroup>
+              ))
+            )}
+            {board.truncated ? (
+              <p className="text-text-muted text-body-dense">{t('board.truncated')}</p>
+            ) : null}
+            <KeysHelp open={help} onToggle={setHelp} />
+          </QueueFrame>
+          <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
+            <LastCallLine
+              logging={logging}
+              onUndone={(ref) => {
+                openLead(ref, 'calls');
+              }}
+              onOpen={(ref) => {
+                openLead(ref, 'calls');
               }}
             />
-          }
-        >
-          <PartFailure failure={boardFailure} onRetry={refreshBoard} />
-          {count === 0 && board.leads.length > 0 ? (
-            <p className="text-text-muted">{t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}</p>
-          ) : null}
-          {board.leads.length === 0 ? (
-            <p className="text-text-muted">{t('board.empty')}</p>
-          ) : view === 'todo' ? (
-            rules.map((group) => (
-              <QueueGroup key={group.rule} title={t(`next.rule.${group.rule}`)}>
-                {group.actions.map((action) => {
-                  const key = `${action.rule}:${leadKey(action)}`;
-                  const about = facts.get(action.opportunityId);
-                  return (
-                    <QueueRow
-                      key={key}
-                      id={key}
-                      name={action.customerName}
-                      line={about === undefined ? '' : lineOf(about)}
-                      company={companyOf(action)}
-                      {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
-                      late={action.rule === 'callback_due'}
-                      chosen={action.opportunityId === openId}
-                      buttonRef={holdButton(key)}
-                      onOpen={() => {
-                        openLead(action, tabOfAction(action));
-                      }}
-                    />
-                  );
-                })}
-              </QueueGroup>
-            ))
-          ) : (
-            stages.map((group) => (
-              <QueueGroup
-                key={group.key}
-                title={t('board.stage', { name: group.name, count: group.leads.length })}
+            <PartFailure failure={failure} onRetry={reread} />
+            {lead === null ? (
+              <Page
+                title={nav('converting')}
+                {...(back === undefined ? {} : { back })}
+                tabs={<></>}
               >
-                {group.leads.map((one) => {
-                  const key = leadKey(one);
-                  const due = one.nextCall?.dueAt;
-                  return (
-                    <QueueRow
-                      key={key}
-                      id={key}
-                      name={one.customerName}
-                      line={lineOf(one)}
-                      company={companyOf(one)}
-                      {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
-                      late={due !== undefined && Date.parse(due) <= asOf}
-                      chosen={one.opportunityId === openId}
-                      buttonRef={holdButton(key)}
-                      onOpen={() => {
-                        openLead(one);
-                      }}
-                    />
-                  );
+                {failure !== undefined ? null : (
+                  <EmptyState
+                    icon={<DoneIcon />}
+                    title={t(board.leads.length === 0 ? 'none.title' : 'none.closedTitle')}
+                    message={t(board.leads.length === 0 ? 'none.message' : 'lead.empty')}
+                  />
+                )}
+              </Page>
+            ) : (
+              <Page
+                {...(back === undefined ? {} : { back })}
+                title={
+                  <span ref={headingRef} tabIndex={-1} className="outline-none">
+                    {lead.customerName}
+                  </span>
+                }
+                description={leadPlace(lead, companies[lead.entityId] ?? '')}
+                {...leadHeader({
+                  lead,
+                  call,
+                  keys: keysOn,
+                  quote: {
+                    making: quoting,
+                    onMake: () => {
+                      onQuoting(true);
+                    },
+                  },
+                  messages: {
+                    open: tab === 'messages' && !quoting,
+                    onSelect: () => {
+                      onTab('messages');
+                    },
+                  },
+                  askSummary: copilot.askBrief,
+                  ask: questions.ask,
+                  moreRef: questions.moreRef,
+                  words: actions,
                 })}
-              </QueueGroup>
-            ))
-          )}
-          {board.truncated ? (
-            <p className="text-text-muted text-body-dense">{t('board.truncated')}</p>
-          ) : null}
-          <KeysHelp open={help} onToggle={setHelp} />
-        </QueueFrame>
-        <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
-          <LastCallLine
-            logging={logging}
-            onUndone={(ref) => {
-              openLead(ref, 'calls');
-            }}
-            onOpen={(ref) => {
-              openLead(ref, 'calls');
-            }}
-          />
-          <PartFailure failure={failure} onRetry={reread} />
-          {lead === null ? (
-            <Page title={nav('converting')} {...(back === undefined ? {} : { back })} tabs={<></>}>
-              {failure !== undefined ? null : (
-                <EmptyState
-                  icon={<DoneIcon />}
-                  title={t(board.leads.length === 0 ? 'none.title' : 'none.closedTitle')}
-                  message={t(board.leads.length === 0 ? 'none.message' : 'lead.empty')}
-                />
-              )}
-            </Page>
-          ) : (
-            <Page
-              {...(back === undefined ? {} : { back })}
-              title={
-                <span ref={headingRef} tabIndex={-1} className="outline-none">
-                  {lead.customerName}
-                </span>
-              }
-              description={leadPlace(lead, companies[lead.entityId] ?? '')}
-              {...leadHeader({
-                lead,
-                call,
-                keys: keysOn,
-                quote: {
-                  making: quoting,
-                  onMake: () => {
-                    onQuoting(true);
-                  },
-                },
-                messages: {
-                  onSelect: () => {
-                    onTab('messages');
-                  },
-                },
-                askSummary: copilot.askBrief,
-                ask: questions.ask,
-                moreRef: questions.moreRef,
-                words: actions,
-              })}
-              tabs={<></>}
-            >
-              <div ref={bodyRef}>
-                <LeadBody
-                  lead={lead}
-                  tab={tab}
-                  onTab={onTab}
-                  quoting={quoting}
-                  onQuoting={onQuoting}
-                  call={call}
-                  copilot={copilot}
-                  keys={keys}
-                  onChanged={changed}
-                />
-              </div>
-            </Page>
-          )}
+                tabs={<></>}
+              >
+                <div ref={bodyRef}>
+                  <LeadBody
+                    lead={lead}
+                    tab={tab}
+                    onTab={onTab}
+                    quoting={quoting}
+                    onQuoting={onQuoting}
+                    call={call}
+                    copilot={copilot}
+                    keys={keys}
+                    onChanged={changed}
+                  />
+                </div>
+              </Page>
+            )}
+          </div>
         </div>
-      </div>
-      {questions.dialog}
-    </SignalPlace>
+        {questions.dialog}
+      </SignalPlace>
+    </div>
   );
 }

@@ -30,7 +30,7 @@ function Facts({ title, rows, total }: { title: string; rows: readonly Row[]; to
               total !== undefined && index === rows.length ? 'contents font-semibold' : 'contents'
             }
           >
-            <dt className="text-text-muted text-sm">{label}</dt>
+            <dt className="text-text-muted text-body">{label}</dt>
             <dd className="min-w-0 text-right tabular-nums">{value}</dd>
           </div>
         ))}
@@ -44,7 +44,7 @@ function Reasons({ reasons }: { reasons: readonly SizingReason[] }) {
   const t = useTranslations('sizing');
   if (reasons.length === 0) return null;
   return (
-    <ul className="text-danger flex list-disc flex-col gap-1 pl-5 text-sm">
+    <ul className="text-danger flex list-disc flex-col gap-1 pl-5 text-body">
       {reasons.map((reason) => (
         <li key={reason}>
           {oneOf(SIZING_REASONS, reason) ? t(`reason.${reason}`) : t('result.outOfBounds')}
@@ -62,7 +62,7 @@ function Advice({ advisories }: { advisories: readonly SizingAdvisory[] }) {
   return (
     <section className="flex flex-col gap-1">
       <h5 className="font-semibold">{t('result.advice')}</h5>
-      <ul className="text-text-muted flex list-disc flex-col gap-1 pl-5 text-sm">
+      <ul className="text-text-muted flex list-disc flex-col gap-1 pl-5 text-body">
         {known.map((advisory) => (
           <li key={advisory}>{t(`advisory.${advisory}`)}</li>
         ))}
@@ -93,10 +93,10 @@ function PumpFacts({ result }: { result: PumpSizingResult }) {
         {suction === null ? null : (
           <>
             <dl className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-3 gap-y-1.5">
-              <dt className="text-text-muted text-sm">{t('suctionLift')}</dt>
+              <dt className="text-text-muted text-body">{t('suctionLift')}</dt>
               <dd className="min-w-0 text-right tabular-nums">{m(suction.suctionLiftM)}</dd>
             </dl>
-            <p className="text-text-muted text-sm">
+            <p className="text-text-muted text-body">
               {t('suctionLimit', { max: m(suction.maxSuctionLiftM) })}
             </p>
           </>
@@ -143,11 +143,11 @@ function PumpFacts({ result }: { result: PumpSizingResult }) {
               ],
             ]}
           />
-          <p className="text-text-muted text-sm">
+          <p className="text-text-muted text-body">
             {t('flowBand', { min: lph(dutyPoint.minFlowLph), max: lph(dutyPoint.maxFlowLph) })}
           </p>
           {dutyPoint.minHeadM === null || dutyPoint.shutoffHeadM === null ? null : (
-            <p className="text-text-muted text-sm">
+            <p className="text-text-muted text-body">
               {t('curveRange', { min: m(dutyPoint.minHeadM), max: m(dutyPoint.shutoffHeadM) })}
             </p>
           )}
@@ -174,7 +174,7 @@ function RooftopFacts({ result }: { result: RooftopSizingResult }) {
         ]}
         total={[t('recommendedKwp'), kwp(rooftop.recommendedKwp)]}
       />
-      <p className="text-text-muted text-sm">{t(`boundBy.${rooftop.boundBy}`)}</p>
+      <p className="text-text-muted text-body">{t(`boundBy.${rooftop.boundBy}`)}</p>
     </>
   );
 }
@@ -182,7 +182,8 @@ function RooftopFacts({ result }: { result: RooftopSizingResult }) {
 /**
  * A recorded sizing as the panel shows it (docs/03-roadmap-appendix/phase1.md §6.7): whether it is within its
  * limits, why not in plain sentences, and each part of the result, the head part by part. The
- * figures are the server's; nothing is worked out here.
+ * figures are the server's; nothing is worked out here. One outside its limits that nobody was
+ * there to review says so, at the save and every time it is opened again.
  */
 export function SizingResult({ sizing }: { sizing: SizingDto }) {
   const t = useTranslations('sizing.result');
@@ -196,8 +197,15 @@ export function SizingResult({ sizing }: { sizing: SizingDto }) {
           {sizing.inBounds ? t('inBounds') : t('outOfBounds')}
         </StatusBadge>
       </header>
-      <p className="text-text-muted text-sm">{t.rich('savedAt', momentValues(sizing.createdAt))}</p>
+      <p className="text-text-muted text-body">
+        {t.rich('savedAt', momentValues(sizing.createdAt))}
+      </p>
       <Reasons reasons={sizing.reasons} />
+      {sizing.nobodyToReview === undefined ? null : (
+        <p role="status" className="border-warning bg-warning-soft rounded-lg border p-3 text-body">
+          {t(`nobodyToReview.${sizing.nobodyToReview}`)}
+        </p>
+      )}
       {sizing.kind === 'pump' ? (
         <PumpFacts result={sizing.result} />
       ) : (

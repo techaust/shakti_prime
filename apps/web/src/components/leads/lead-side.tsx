@@ -11,7 +11,7 @@ import { formatRupees } from '../../screens/format';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
 import { Happened } from '../calling/happened';
 import { NearTime } from '../calling/near-time';
-import { useSizeWords } from './lead-band';
+import { useSizeWords } from './size-words';
 
 /** The lead's quotes beside its facts, each with its state in words (V5). */
 function Quotes({ lead }: { lead: LeadPageDto }) {
@@ -59,10 +59,14 @@ export function LastContact({ lead }: { lead: LeadPageDto }) {
             {contact.kind === 'call' ? contact.outcome : t('wrote')}
           </p>
           <p className="text-text-muted break-words">
-            {contact.kind === 'call' && contact.callerName !== null
-              ? `${contact.callerName}, `
-              : null}
-            <NearTime value={contact.at} />
+            {contact.kind === 'call' && contact.callerName !== null ? (
+              <>
+                {`${contact.callerName}, `}
+                <NearTime value={contact.at} />
+              </>
+            ) : (
+              <Moment value={contact.at} />
+            )}
           </p>
         </div>
       )}
@@ -75,6 +79,13 @@ export function LastContact({ lead }: { lead: LeadPageDto }) {
     </Section>
   );
 }
+
+/** A moment that stands alone: "Today at 09:00". */
+const Moment = ({ value }: { value: string }) => (
+  <span className="inline-block first-letter:uppercase">
+    <NearTime value={value} />
+  </span>
+);
 
 /** This lead: who has it, what it is for, and what is next, beside its size, calls and chats. */
 export function LeadFacts({ lead }: { lead: LeadPageDto }) {
@@ -103,7 +114,7 @@ export function LeadFacts({ lead }: { lead: LeadPageDto }) {
               id: 'nextCall',
               label: t('nextCall'),
               value:
-                lead.nextCall === null ? t('noNextCall') : <NearTime value={lead.nextCall.dueAt} />,
+                lead.nextCall === null ? t('noNextCall') : <Moment value={lead.nextCall.dueAt} />,
             },
             { id: 'source', label: t('source'), value: lead.source ?? t('sourceUnknown') },
             { id: 'speaks', label: t('speaks'), value: languages(lead.language) },
@@ -131,7 +142,7 @@ export function AboutLead({ lead }: { lead: LeadPageDto }) {
         items={[
           { id: 'speaks', label: t('speaks'), value: languages(lead.language) },
           { id: 'source', label: t('source'), value: lead.source ?? t('sourceUnknown') },
-          { id: 'since', label: t('since'), value: <NearTime value={lead.createdAt} /> },
+          { id: 'since', label: t('since'), value: <Moment value={lead.createdAt} /> },
           ...(lead.attempts > 0
             ? [
                 {

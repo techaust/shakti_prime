@@ -174,8 +174,10 @@ test.describe('the ? key on Converting', () => {
   test('lists the workspace keys there, as before, and Help still opens the help', async ({
     page,
   }) => {
+    test.skip(projectName() === 'phone', 'a phone has no keys, so it shows no list of them');
     await page.goto('/converting');
-    await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
+    // The open lead's name is the page's heading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // The workspace's own list of keys opens, and the help panel does not.
     await pressUntil(page, '?', () =>
       expect(page.getByText('Show or hide this list', { exact: true })).toBeVisible({

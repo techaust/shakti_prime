@@ -6,7 +6,7 @@ import type { LeadCall } from './use-lead-call';
 
 vi.mock('../../actions/dialling', () => ({}));
 
-const { HowItGoes } = await import('./call-bar');
+const { HowItGoes } = await import('./call-area');
 
 /** Only what these words are chosen by. */
 const call = (allowed: boolean) =>

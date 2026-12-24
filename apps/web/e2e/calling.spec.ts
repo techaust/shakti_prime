@@ -40,7 +40,12 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByRole('region', { name: 'How did the call go?' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /calls? to make$/, level: 2 })).toHaveCount(1);
     await openLead(page, lead);
-    await expect(page.getByText('Farmer Pumps').first()).toBeVisible();
+    await expect(
+      page
+        .getByText(/^Farmer Pumps, /)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Calling team' })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
@@ -55,10 +60,10 @@ test.describe('calling as a tele-caller', () => {
     const lead = await addLead(page, 'Mohan Lal Saini');
     await page.goto('/calling');
     await openLead(page, lead);
-    const area = page.getByRole('region', { name: 'The call' });
+    const area = page.getByRole('region', { name: 'The call', exact: true });
     await expect(area.getByText('This customer cannot be called now')).toBeVisible();
     await expect(area.getByText(HOURS)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Call/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Call( D)?$/ })).toHaveCount(0);
     await page.keyboard.press('d');
     await expect(page.getByText('Number to dial')).toHaveCount(0);
 
@@ -177,6 +182,7 @@ test.describe('calling as a tele-caller', () => {
     await setClocks(context, callingHours('inside'));
     const undone = await addLead(page, 'Bhagwan Das Soni');
     const left = await addLead(page, 'Kesar Bai Gurjar');
+    const closed = await addLead(page, 'Suraj Mal Jangid');
     await page.goto('/calling');
     const sends = await heldSends(page, '/calling');
 
@@ -190,13 +196,15 @@ test.describe('calling as a tele-caller', () => {
     await expectOpen(page, undone);
     await expect(heldLine(page, undone)).toHaveCount(0);
     expect(sends.outcomes()).toEqual([]);
-    await expect(page.getByText('Nobody has been in touch yet.')).toBeVisible();
+    const contact = page.getByRole('list', { name: 'Last contact' });
+    await expect(contact.getByText('Lead added')).toBeVisible();
+    await expect(contact.getByText('Not reachable')).toHaveCount(0);
 
     // The person goes to another screen before the ten seconds are over: the call is saved.
     await openLead(page, left);
     await page.keyboard.press('3');
     await expect(heldLine(page, left)).toBeVisible();
-    await page.goto('/leads');
+    await page.getByRole('link', { name: 'Leads', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     await expect(async () => {
       await page.goto('/calling');
@@ -205,6 +213,23 @@ test.describe('calling as a tele-caller', () => {
         page.getByRole('list', { name: 'Last contact' }).getByText('Not reachable'),
       ).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+
+    // Closing the page sends it too, and the browser asks before the answer is lost.
+    await openLead(page, closed);
+    await page.keyboard.press('3');
+    await expect(heldLine(page, closed)).toBeVisible();
+    const asked: string[] = [];
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.type());
+      void dialog.dismiss();
+    });
+    await page.evaluate(() => {
+      window.setTimeout(() => {
+        window.location.reload();
+      });
+    });
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    await expect(page.getByText(/^Call saved\. Next try /)).toBeVisible();
   });
 
   test('works by hand once the keys are turned off, which this browser remembers', async ({
@@ -331,6 +356,8 @@ test.describe('calling as a Lead Converter', () => {
     await openLead(page, refusedLead);
     const sends = await heldSends(page, '/calling');
     await page.keyboard.press('3');
+    // The next lead opens by itself, and folds the list on a phone.
+    await expect(leadHeading(page, refusedLead)).toHaveCount(0);
     await openLead(page, other);
     // The line drops as the call is sent.
     sends.holdOutcomes();
@@ -367,7 +394,10 @@ test.describe('calling as a sales team lead', () => {
     await table.getByRole('link', { name: 'Neha Saini' }).click();
     await expect(page.getByRole('link', { name: 'Calling team' })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /^Neha Saini: .*calls? to make$/, level: 2 }),
+      page.getByRole('heading', {
+        name: /^Neha Saini in Shakti Supreme: .*calls? to make$/,
+        level: 2,
+      }),
     ).toHaveCount(1);
     await expectNoAxeViolations(page);
     await page.getByRole('link', { name: 'Calling team' }).click();

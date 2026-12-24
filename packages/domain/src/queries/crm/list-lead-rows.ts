@@ -56,7 +56,7 @@ const viewOrder = ({ view, sort }: Pick<Input, 'view' | 'sort'>): KeysetOrder =>
  * is found first, and only its customers and facts are read after (AUDIT M31). For people: Ask and
  * the agents read `listLeads()`.
  */
-export async function listLeadRows(
+export async function listLeadRowsAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown,

@@ -6,7 +6,7 @@ import type {
   CallQueueView,
   LeadPageDto,
 } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge } from '@shakti/ui';
+import { Button, EmptyState, Skeleton, StatusBadge } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -21,34 +21,44 @@ import {
   queueGroups,
   queueInput,
   shortcutFor,
+  withFirstPage,
   withNextPage,
   type MemberQueue,
 } from '../../screens/calling';
-import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
+import { useCopilot } from '../../screens/copilot/use-copilot';
 import { leadPageHref } from '../../screens/lead-page';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
-import { LeadBand } from '../leads/lead-band';
 import { leadPlace } from '../leads/lead-place';
-import { AboutLead, LastThings } from '../leads/lead-side';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
-import { CallArea } from './call-bar';
 import { callableOf } from './callable-lead';
-import { ExitChecks } from './exit-checks';
-import { LastCallLine } from './last-call-line';
+import { useLoadedAhead } from './loaded-ahead';
 import { ShortTime } from './near-time';
-import { Outcomes } from './outcomes';
-import { LeadSearch, QueueFrame, QueueGroup, QueueRow } from './queue-parts';
+import {
+  CallArea,
+  LastCallLine,
+  LeadBand,
+  LeadSearch,
+  loadLastCall,
+  Outcomes,
+} from './parts-beside';
+import { QueueFrame, QueueGroup, QueueRow } from './queue-parts';
 import { PartFailure, SignalPlace } from './signal';
 import { useLeadCall } from './use-lead-call';
 import { useNumberKeys } from './use-number-keys';
 import { useOpenLead } from './use-open-lead';
+import { whenHere } from './when-here';
 
-const StopCallsDialog = dynamic(
-  () => import('../leads/stop-calls').then((m) => m.StopCallsDialog),
-  { loading: () => null },
+const loadStopCalls = whenHere(() => import('../leads/stop-calls').then((m) => m.StopCallsDialog));
+
+/** What stands below the outcomes; its code comes beside the page's own. */
+const CallingDetails = dynamic(
+  whenHere(() => import('./calling-details').then((m) => m.CallingDetails)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
 );
+const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
+const OPENS_LATER = [loadStopCalls, loadLastCall];
 
 /** How often the queue is read again while the page is in sight: new leads come in all day. */
 const QUEUE_READ_MS = 60_000;
@@ -110,11 +120,12 @@ export function CallingScreen({
   severalCompanies: boolean;
   /** The team member whose queue a team lead is viewing; absent for the reader's own. */
   member?: MemberQueue;
-  /** The member's name, with the company where several are viewed. */
+  /** Their name, with their company while several are viewed. */
   callerName?: string;
   back?: PageBack;
 }) {
   const t = useTranslations('calling');
+  useLoadedAhead(OPENS_LATER);
   const nav = useTranslations('nav');
   const actions = useLeadWords();
   const [queue, setQueue] = useState(initialQueue);
@@ -131,7 +142,12 @@ export function CallingScreen({
 
   const readQueue = useCallback(
     (which: CallQueueView) => {
-      loadQueue(() => listCallQueue({ view: which, ...queueInput(member) }), setQueue);
+      loadQueue(
+        () => listCallQueue({ ...queueInput(member), view: which }),
+        (page) => {
+          setQueue((before) => withFirstPage(before, page));
+        },
+      );
     },
     [loadQueue, member],
   );
@@ -224,6 +240,7 @@ export function CallingScreen({
   const chooseView = useCallback(
     (to: CallQueueView) => {
       setView(to);
+      setQueue((page) => ({ ...page, items: [], nextCursor: null }));
       readQueue(to);
     },
     [readQueue],
@@ -262,7 +279,7 @@ export function CallingScreen({
     const cursor = queue.nextCursor;
     if (cursor === null) return;
     moreQuery.load(
-      () => listCallQueue({ view, ...queueInput(member, cursor) }),
+      () => listCallQueue({ ...queueInput(member, cursor), view }),
       (page) => {
         setQueue((before) => withNextPage(before, page));
       },
@@ -299,184 +316,177 @@ export function CallingScreen({
   // One company's list says it in the address it was opened by; a list of several, on each row.
   const rowsNamed = severalCompanies && member?.entityId === undefined;
   return (
-    <SignalPlace>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <QueueFrame
-          title={title}
-          foldText={
-            next === undefined ? title : t('queue.fold', { count: all, name: next.customerName })
-          }
-          current={openId}
-          views={{
-            label: t('queue.views'),
-            value: view,
-            onChange: chooseView,
-            options: [
-              { value: 'now', label: t('queue.now', { count: counts.now }) },
-              { value: 'later', label: t('queue.later', { count: counts.later }) },
-            ],
-          }}
-          search={
-            <LeadSearch
-              inputRef={searchRef}
-              companies={severalCompanies ? companies : undefined}
-              keys={keysOn}
-              onOpen={(hit) => {
-                open({ entityId: hit.entityId, opportunityId: hit.id });
+    <div className="flex min-w-0 flex-col gap-5">
+      <SignalPlace>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <QueueFrame
+            title={title}
+            foldText={
+              next === undefined ? title : t('queue.fold', { count: all, name: next.customerName })
+            }
+            current={openId}
+            views={{
+              label: t('queue.views'),
+              value: view,
+              onChange: chooseView,
+              options: [
+                { value: 'now', label: t('queue.now', { count: counts.now }) },
+                { value: 'later', label: t('queue.later', { count: counts.later }) },
+              ],
+            }}
+            search={
+              <LeadSearch
+                inputRef={searchRef}
+                companies={severalCompanies ? companies : undefined}
+                keys={keysOn}
+                onOpen={(hit) => {
+                  open({ entityId: hit.entityId, opportunityId: hit.id });
+                }}
+              />
+            }
+          >
+            <PartFailure
+              failure={queueQuery.failure ?? moreQuery.failure}
+              onRetry={() => {
+                readQueue(view);
               }}
             />
-          }
-        >
-          <PartFailure
-            failure={queueQuery.failure ?? moreQuery.failure}
-            onRetry={() => {
-              readQueue(view);
-            }}
-          />
-          {shown.length === 0 ? (
-            <p className="text-text-muted py-2">
-              {t(view === 'now' ? 'queue.empty' : 'queue.noneLater')}
-            </p>
-          ) : (
-            queueGroups(shown).map((group) => (
-              <QueueGroup key={group.key} title={t(`group.${group.key}`)}>
-                {group.items.map((item) => (
-                  <CallRow
-                    key={item.opportunityId}
-                    item={item}
-                    company={rowsNamed ? companies[item.entityId] : undefined}
-                    chosen={item.opportunityId === openId}
-                    onOpen={() => {
-                      open(item);
-                    }}
-                  />
-                ))}
-              </QueueGroup>
-            ))
-          )}
-          {queue.nextCursor === null ? null : (
-            <Button
-              variant="secondary"
-              className="self-start"
-              pending={moreQuery.pending}
-              onClick={loadMore}
-            >
-              {t('queue.more')}
-            </Button>
-          )}
-        </QueueFrame>
-        <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
-          <LastCallLine logging={logging} onUndone={open} onOpen={open} />
-          <PartFailure
-            failure={failure}
-            onRetry={() => {
-              if (lead === null) goNext(undefined);
-              else reread();
-            }}
-          />
-          {lead === null ? (
-            <Page title={nav('calling')} {...(back === undefined ? {} : { back })} tabs={<></>}>
-              {failure !== undefined ? null : (
-                <EmptyState
-                  icon={<DoneIcon />}
-                  title={t('done.title')}
-                  message={t(counts.later > 0 ? 'done.later' : 'done.nothing', {
-                    count: counts.later,
-                  })}
-                  {...(counts.later > 0 && view === 'now'
-                    ? {
-                        action: (
-                          <Button
-                            variant="secondary"
-                            onClick={() => {
-                              chooseView('later');
-                            }}
-                          >
-                            {t('done.openLater')}
-                          </Button>
-                        ),
-                      }
-                    : {})}
-                />
-              )}
-            </Page>
-          ) : (
-            <Page
-              {...(back === undefined ? {} : { back })}
-              title={
-                <span ref={headingRef} tabIndex={-1} className="outline-none">
-                  {lead.customerName}
-                </span>
-              }
-              badge={<StatusBadge>{lead.stageName}</StatusBadge>}
-              description={leadPlace(lead, companies[lead.entityId] ?? '')}
-              {...leadHeader({
-                lead,
-                call,
-                keys: keysOn,
-                calling: { first, last },
-                askSummary: copilot.askBrief,
-                messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
-                ask: questions.ask,
-                moreRef: questions.moreRef,
-                words: actions,
-              })}
-              tabs={<></>}
-            >
-              <div className="@container flex min-w-0 flex-col gap-5">
-                <CallArea call={call} />
-                <LeadBand lead={lead} />
-                <Outcomes
-                  call={call}
-                  outcomes={lead.dispositions}
-                  keys={keys}
-                  suggestedId={copilot.preselectId}
-                />
-                <div className="grid min-w-0 grid-cols-1 items-start gap-x-9 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]">
-                  <div className="flex min-w-0 flex-col gap-8">
-                    <ExitChecks
-                      lead={lead}
-                      onAdded={() => {
-                        reread();
+            {shown.length === 0 ? (
+              // With no lead open the page itself says that every call is made.
+              lead === null && view === 'now' ? null : (
+                <p className="text-text-muted py-2">
+                  {t(view === 'now' ? 'queue.empty' : 'queue.noneLater')}
+                </p>
+              )
+            ) : (
+              queueGroups(shown).map((group) => (
+                <QueueGroup key={group.key} title={t(`group.${group.key}`)}>
+                  {group.items.map((item) => (
+                    <CallRow
+                      key={item.opportunityId}
+                      item={item}
+                      company={rowsNamed ? companies[item.entityId] : undefined}
+                      chosen={item.opportunityId === openId}
+                      onOpen={() => {
+                        open(item);
                       }}
                     />
-                    <LastThings lead={lead} />
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-8">
-                    <CopilotPanel
-                      copilot={copilot}
-                      leaving={leaving}
-                      keys={keysOn && lead.can.log}
-                    />
-                    <AboutLead lead={lead} />
-                  </div>
+                  ))}
+                </QueueGroup>
+              ))
+            )}
+            {queue.nextCursor === null ? null : (
+              <Button
+                variant="secondary"
+                className="self-start"
+                pending={moreQuery.pending}
+                onClick={loadMore}
+              >
+                {t('queue.more')}
+              </Button>
+            )}
+          </QueueFrame>
+          <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
+            <LastCallLine logging={logging} onUndone={open} onOpen={open} />
+            <PartFailure
+              failure={failure}
+              onRetry={() => {
+                if (lead === null) goNext(undefined);
+                else reread();
+              }}
+            />
+            {lead === null ? (
+              <Page title={nav('calling')} {...(back === undefined ? {} : { back })} tabs={<></>}>
+                {failure !== undefined ? null : (
+                  <EmptyState
+                    icon={<DoneIcon />}
+                    title={t('done.title')}
+                    message={t(counts.later > 0 ? 'done.later' : 'done.nothing', {
+                      count: counts.later,
+                    })}
+                    {...(counts.later > 0 && view === 'now'
+                      ? {
+                          action: (
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                chooseView('later');
+                              }}
+                            >
+                              {t('done.openLater')}
+                            </Button>
+                          ),
+                        }
+                      : {})}
+                  />
+                )}
+              </Page>
+            ) : (
+              <Page
+                {...(back === undefined ? {} : { back })}
+                title={
+                  <span ref={headingRef} tabIndex={-1} className="outline-none">
+                    {lead.customerName}
+                  </span>
+                }
+                badge={<StatusBadge>{lead.stageName}</StatusBadge>}
+                description={leadPlace(lead, companies[lead.entityId] ?? '')}
+                {...leadHeader({
+                  lead,
+                  call,
+                  keys: keysOn,
+                  calling: { first, last },
+                  askSummary: copilot.askBrief,
+                  messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
+                  ask: questions.ask,
+                  moreRef: questions.moreRef,
+                  words: actions,
+                })}
+                tabs={<></>}
+              >
+                <div className="@container flex min-w-0 flex-col gap-5">
+                  <CallArea call={call} />
+                  <LeadBand lead={lead} />
+                  <Outcomes
+                    call={call}
+                    outcomes={lead.dispositions}
+                    keys={keys}
+                    suggestedId={copilot.preselectId}
+                  />
+                  <CallingDetails
+                    lead={lead}
+                    copilot={copilot}
+                    leaving={leaving}
+                    keys={keysOn && lead.can.log}
+                    onAdded={reread}
+                  />
                 </div>
-              </div>
-            </Page>
-          )}
+              </Page>
+            )}
+          </div>
         </div>
-      </div>
-      {questions.dialog}
-      {lead !== null && stopping ? (
-        <StopCallsDialog
-          key={lead.opportunityId}
-          lead={lead}
-          returnFocusTo={() => [questions.moreRef.current?.querySelector('button') ?? null]}
-          onClose={() => {
-            setStopping(false);
-          }}
-          onStopped={() => {
-            setStopping(false);
-            reread();
-            readQueue(view);
-          }}
-          onLose={() => {
-            setStopping(false);
-            questions.ask('lose');
-          }}
-        />
-      ) : null}
-    </SignalPlace>
+        {questions.dialog}
+        {lead !== null && stopping ? (
+          <StopCallsDialog
+            key={lead.opportunityId}
+            lead={lead}
+            returnFocusTo={() => [questions.moreRef.current?.querySelector('button') ?? null]}
+            onClose={() => {
+              setStopping(false);
+            }}
+            onStopped={() => {
+              setStopping(false);
+              reread();
+              readQueue(view);
+            }}
+            onLose={() => {
+              setStopping(false);
+              questions.ask('lose');
+            }}
+          />
+        ) : null}
+      </SignalPlace>
+    </div>
   );
 }
 

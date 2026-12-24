@@ -5,7 +5,7 @@
 // a quote that runs out within a month, and a held order on some, then prints
 // `EXPLAIN (ANALYZE, BUFFERS)` for the board's lead query and each read of facts for the converter's
 // 150 leads, run under the policies as the Lead Converter, as their team lead and as an Executive;
-// for the counts of the team's view (`loadConvertingTeam`) as the team lead and the Executive; and
+// for the counts of the team's view (`loadConvertingTeamAcross`) as the team lead and the Executive; and
 // the time of the whole board, the team's view, a lead's page and the people to give a lead to. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI; it lives under tests/ for the testing
 // helpers.
@@ -32,7 +32,7 @@ import {
   endingQuotesSql,
   heldLeadsSql,
   lateCallsSql,
-  loadConvertingTeam,
+  loadConvertingTeamAcross,
   sizeGroupsSql,
 } from '../../src/queries/crm/converting-team';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
@@ -258,7 +258,7 @@ async function main(): Promise<void> {
     );
     if (principal === lc) continue;
     await time(`the team, ${who}`, principal, (ctx) =>
-      loadConvertingTeam(principal, (_, fn) => fn(ctx), { entityId: ENTITY }, now),
+      loadConvertingTeamAcross(principal, (_, fn) => fn(ctx), { entityId: ENTITY }, now),
     );
     await time(`people to give a lead to, ${who}`, principal, (ctx) =>
       listLeadPeople(ctx, { entityId: ENTITY }),

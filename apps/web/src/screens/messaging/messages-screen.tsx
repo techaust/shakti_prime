@@ -6,6 +6,7 @@ import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { BackIcon, MessagesIcon } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -16,16 +17,27 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { listChats, recheckChats } from '../../actions/messaging';
+import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { ShortTime } from '../../components/calling/near-time';
 import { PartFailure, SignalPlace } from '../../components/calling/signal';
-import { askFirst } from '../../components/leads/use-form-guard';
+import { whenHere } from '../../components/calling/when-here';
+import { askFirst } from '../../components/leads/ask-first';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
 import { isTypingTarget } from '../calling';
 import { formatPhone } from '../format';
+import { ChatSkeleton } from './chat-skeleton';
 import { chatHref } from './links';
 import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
-import { WhatsAppThread } from './whatsapp-thread';
+
+const loadChat = whenHere(() => import('./whatsapp-thread').then((m) => m.WhatsAppThread));
+/** A phone shows the list alone, so a chat's code comes beside the page's own. */
+const WhatsAppThread = dynamic(
+  whenHere(() => import('./whatsapp-thread').then((m) => m.WhatsAppThread)),
+  { loading: () => <ChatSkeleton /> },
+);
+/** A chat opened next must open with the signal gone. */
+const OPENS_LATER = [loadChat];
 
 /** As wide as the list and a chat need beside the menu. */
 const ROOM_FOR_BOTH = '(min-width: 1024px)';
@@ -58,7 +70,7 @@ function useMinute(): number | undefined {
 function Waited({ since, now }: { since: string; now: number | undefined }) {
   const t = useTranslations('messaging.waited');
   if (now === undefined) return <ShortTime value={since} />;
-  const minutes = Math.max(Math.floor((now - Date.parse(since)) / MINUTE_MS), 0);
+  const minutes = Math.max(Math.floor((now - Date.parse(since)) / MINUTE_MS), 1);
   const hours = Math.floor(minutes / 60);
   return (
     <time dateTime={since} className="whitespace-nowrap">
@@ -168,6 +180,7 @@ export function MessagesScreen({
   const { items, cursor } = list;
   const more = useQuery<ChatPageDto>();
   const reply = useRef<HTMLTextAreaElement>(null);
+  useLoadedAhead(OPENS_LATER);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const now = useMinute();
   const wide = useSyncExternalStore(
@@ -274,17 +287,25 @@ export function MessagesScreen({
   );
   const name = items.find((item) => item.id === asked?.threadId)?.customerName;
 
+  const empty = (
+    <EmptyState
+      icon={<MessagesIcon />}
+      title={t(`none.${view}.title`)}
+      message={t(`none.${view}.message`)}
+    />
+  );
+  // Nothing to choose from: one sentence, not one for the list and one for the chat.
+  if (items.length === 0 && asked === undefined && opened === undefined) {
+    return <SignalPlace>{empty}</SignalPlace>;
+  }
+
   return (
     <SignalPlace>
       <ListBeside
         listLabel={t(`list.${view}`)}
         list={
           items.length === 0 ? (
-            <EmptyState
-              icon={<MessagesIcon />}
-              title={t(`none.${view}.title`)}
-              message={t(`none.${view}.message`)}
-            />
+            empty
           ) : (
             <div className="flex min-w-0 flex-col gap-3">
               <BesideRows label={t(`list.${view}`)}>
@@ -334,7 +355,15 @@ export function MessagesScreen({
             : {
                 id: asked.threadId,
                 label: name == null ? t('thread.sectionTitle') : t('chatOf', { name }),
-                body: chat(asked),
+                body: (
+                  <>
+                    {/* The page's own title is not drawn then (`messages/page.tsx`). */}
+                    <h1 data-chat-open className="sr-only md:hidden">
+                      {t('title')}
+                    </h1>
+                    {chat(asked)}
+                  </>
+                ),
               }
         }
         back={

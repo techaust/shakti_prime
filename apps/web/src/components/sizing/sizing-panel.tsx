@@ -19,7 +19,8 @@ import {
   PUMP_MEASUREMENTS,
   sizingFields,
 } from '../../screens/sizing';
-import { askFirst, useFormGuard } from '../leads/use-form-guard';
+import { askFirst } from '../leads/ask-first';
+import { useFormGuard } from '../leads/use-form-guard';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -192,7 +193,7 @@ function SizingForm({
         </fieldset>
         <FailureMessage failure={formFailure} />
         <div className="flex justify-end">
-          <Button type="submit" pending={pending}>
+          <Button type="submit" variant="secondary" pending={pending}>
             {t('submit')}
           </Button>
         </div>
@@ -258,7 +259,7 @@ export function SizingPanel({
         <h3 id={`${id}-title`} className="text-h3">
           {t('title')}
         </h3>
-        <p className="text-text-muted text-sm">{t('intro')}</p>
+        <p className="text-text-muted text-body">{t('intro')}</p>
       </header>
       <div role="tablist" aria-label={t('tabsLabel')} className="border-border flex gap-1 border-b">
         {SIZING_KINDS.map((kind, index) => (
@@ -298,7 +299,7 @@ export function SizingPanel({
       >
         {data === undefined ? (
           failure === undefined || pending ? (
-            <div aria-busy="true" aria-label={t('loading')} className="flex flex-col gap-3">
+            <div role="status" aria-label={t('loading')} className="flex flex-col gap-3">
               <Skeleton className="h-control w-full" />
               <Skeleton className="h-control w-full" />
               <Skeleton className="h-control w-2/3" />
@@ -325,7 +326,7 @@ export function SizingPanel({
                 }}
               />
             ) : (
-              <p className="text-text-muted text-sm">{t('readOnly')}</p>
+              <p className="text-text-muted text-body">{t('readOnly')}</p>
             )}
             {latest === null ? (
               <EmptyState message={t('empty')} />

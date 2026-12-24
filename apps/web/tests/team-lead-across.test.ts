@@ -39,8 +39,9 @@ vi.mock('../src/files/store', () => ({
 
 const { inboxCount, listInbox } = await import('../src/actions/agents');
 const { readAskConversation } = await import('../src/actions/ask');
-const { listCallQueue, listTeamQueues, searchCallLeads } = await import('../src/actions/calling');
-const { loadConvertingBoard } = await import('../src/actions/converting');
+const { listCallQueue, listTeamQueues, loadCallingTeam, searchCallLeads } =
+  await import('../src/actions/calling');
+const { loadConvertingBoard, loadConvertingTeam } = await import('../src/actions/converting');
 const { archiveTag, createTag, listCustomers, listMyTasks, loadAccount360 } =
   await import('../src/actions/crm');
 const {
@@ -128,6 +129,20 @@ describe('a team lead of two companies with All companies chosen', () => {
       [[1, 4]],
       [[2, 2]],
     ]);
+    const team = async () =>
+      ok(await loadCallingTeam({}))
+        .people.map((q) => [q.entityId, q.waiting])
+        .toSorted();
+    expect(await views(team)).toEqual(await views(queues));
+    const converters = async () =>
+      ok(await loadConvertingTeam({}))
+        .people.map((p) => `${String(p.entityId)} ${p.userId}`)
+        .toSorted();
+    const [every, first = [], second = []] = await views(converters);
+    expect(every).toEqual([...first, ...second].toSorted());
+    const nobody = async () =>
+      ok(await loadCallingTeam({})).unowned.map((company) => company.entityId);
+    expect(await views(nobody)).toEqual([[1, 2], [1], [2]]);
     const found = async () => ok(await searchCallLeads({ q: f.tag })).length;
     expect(await views(found)).toEqual([7, 5, 2]);
     const tasks = async () => ok(await listMyTasks({})).items.map((t) => t.id);

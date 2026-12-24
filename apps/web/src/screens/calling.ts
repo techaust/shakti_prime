@@ -96,6 +96,9 @@ export function defaultCallbackLocal(now: Date): string {
   return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
 }
 
+/** The companies' names by id while several are viewed; undefined while one is, which needs none. */
+export type ViewedCompanies = Readonly<Record<number, string>> | undefined;
+
 /** Whose queue a team lead is viewing, and in which company: what the address of the page names. */
 export interface MemberQueue {
   callerId: string;
@@ -155,6 +158,20 @@ export function withNextPage(shown: CallQueuePageDto, page: CallQueuePageDto): C
   return {
     ...page,
     items: [...shown.items, ...page.items.filter((l) => !ids.has(l.opportunityId))],
+  };
+}
+
+/**
+ * The queue with its first page read again: what the person loaded below it stays, so a list does
+ * not grow shorter under their hand.
+ */
+export function withFirstPage(shown: CallQueuePageDto, page: CallQueuePageDto): CallQueuePageDto {
+  if (page.nextCursor === null || shown.items.length <= page.items.length) return page;
+  const ids = new Set(page.items.map((lead) => lead.opportunityId));
+  return {
+    ...page,
+    items: [...page.items, ...shown.items.filter((l) => !ids.has(l.opportunityId))],
+    nextCursor: shown.nextCursor,
   };
 }
 

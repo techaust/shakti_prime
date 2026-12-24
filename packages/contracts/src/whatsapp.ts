@@ -492,19 +492,6 @@ export type WhatsAppTemplateSettingsDto = z.infer<typeof WhatsAppTemplateSetting
 
 const ListLimit = z.number().int().min(1).max(50);
 
-/**
- * `/messages`: the chats waiting for a reply that the caller may answer, in the request's companies
- * (or one), newest customer message first, keyset on `(last_inbound_at, id)`.
- */
-export const ListWaitingThreadsInput = z
-  .object({
-    entityId: EntityIdSchema.optional(),
-    cursor: z.string().max(300).optional(),
-    limit: ListLimit.default(25),
-  })
-  .strict();
-export type ListWaitingThreadsInput = z.input<typeof ListWaitingThreadsInput>;
-
 /** A chat on `/messages`: the thread, its customer's name when one is matched and readable. */
 export const WaitingThreadDto = WhatsAppThreadDto.extend({
   customerName: z.string().max(200).nullable(),
@@ -512,11 +499,6 @@ export const WaitingThreadDto = WhatsAppThreadDto.extend({
   windowOpen: z.boolean(),
 }).strict();
 export type WaitingThreadDto = z.infer<typeof WaitingThreadDto>;
-
-export const WaitingThreadPageDto = z
-  .object({ items: z.array(WaitingThreadDto), nextCursor: z.string().nullable() })
-  .strict();
-export type WaitingThreadPageDto = z.infer<typeof WaitingThreadPageDto>;
 
 /**
  * The three views of `/messages`: chats waiting for an answer from us, the longest wait first;

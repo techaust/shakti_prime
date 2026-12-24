@@ -20,7 +20,7 @@ import {
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { chatsSql, waitingCountSql } from '../../src/queries/messaging/chats';
-import { threadMessagesSql, waitingThreadsSql } from '../../src/queries/messaging/whatsapp';
+import { threadMessagesSql } from '../../src/queries/messaging/whatsapp';
 
 const ENTITY = 2;
 const CALLERS = 50;
@@ -49,7 +49,7 @@ async function main(): Promise<void> {
   callers.push(newcomer);
   process.stdout.write('filling…\n');
   await asMigrator(async (m) => {
-    await m`insert into teams (id, entity_id, name) values (${team}, ${ENTITY}, 'EXPLW team')`;
+    await m`insert into teams (id, entity_id, name) values (${team}, ${ENTITY}, ${`EXPLW team ${team}`})`;
     for (const id of callers) {
       await m`insert into principals (id, kind, display_name) values (${id}, 'user', 'EXPLW caller')`;
     }
@@ -105,7 +105,6 @@ async function main(): Promise<void> {
   if (!big) throw new Error('no big thread');
   const gm = principalFor('general_manager', [ENTITY]);
   const caller = principalFor('tele_caller_cc', [ENTITY], { id: big.owner, teamId: team });
-  const ctx = (p: Principal) => ({ tx: undefined as never, principal: p, entityIds: [ENTITY] });
 
   try {
     const recent = principalFor('tele_caller_cc', [ENTITY], { id: newcomer, teamId: newId() });
@@ -125,26 +124,6 @@ async function main(): Promise<void> {
       }
       await explain(`the chats, how many wait, ${who}`, principal, waitingCountSql([ENTITY]));
     }
-    await explain(
-      '/messages, first page, General Manager',
-      gm,
-      waitingThreadsSql(ctx(gm), 26, ENTITY, undefined),
-    );
-    await explain(
-      '/messages, first page, caller (own scope)',
-      caller,
-      waitingThreadsSql(ctx(caller), 26, ENTITY, undefined),
-    );
-    const [second] = await asMigrator(
-      (m) => m<{ t: string; id: string }[]>`
-        select last_inbound_at::text as t, id from whatsapp_threads
-         where entity_id = ${ENTITY} and needs_reply order by last_inbound_at desc, id desc offset 24 limit 1`,
-    );
-    await explain(
-      '/messages, second page, General Manager',
-      gm,
-      waitingThreadsSql(ctx(gm), 26, ENTITY, second),
-    );
     await explain(
       'the chat, newest page (2,010 messages), caller',
       caller,

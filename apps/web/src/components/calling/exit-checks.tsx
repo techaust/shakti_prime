@@ -10,11 +10,14 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { customerHref, isOneOf } from '../../screens/customers';
+import { useLoadedAhead } from './loaded-ahead';
+import { whenHere } from './when-here';
 
-const QualificationDialog = dynamic(
-  () => import('../leads/qualification-card').then((m) => m.QualificationDialog),
-  { loading: () => null },
+const loadFacts = whenHere(() =>
+  import('../leads/qualification-card').then((m) => m.QualificationDialog),
 );
+const QualificationDialog = dynamic(loadFacts, { loading: () => null });
+const OPENS_LATER = [loadFacts];
 
 /**
  * What the lead's stage asks before it moves on, each with a tick or what is still missing. A
@@ -23,6 +26,7 @@ const QualificationDialog = dynamic(
  */
 export function ExitChecks({ lead, onAdded }: { lead: LeadPageDto; onAdded: () => void }) {
   const t = useTranslations('calling.checklist');
+  useLoadedAhead(OPENS_LATER);
   const common = useTranslations('common');
   const fields = useTranslations('pipelineSettings.stageField');
   const [adding, setAdding] = useState<LeadQualificationFact>();

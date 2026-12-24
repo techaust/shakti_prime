@@ -161,6 +161,7 @@ export const LeadPageDto = z
     dispositions: z.array(CallOutcomeDto),
     attempts: Count,
     maxAttempts: z.number().int().min(1),
+    /** The last things that passed between the customer and us: calls, enquiries and notes. */
     recentActivity: z.array(ActivityDto),
     /** What the reader may do on this lead as it stands. */
     can: z

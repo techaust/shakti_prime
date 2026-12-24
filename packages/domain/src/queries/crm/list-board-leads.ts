@@ -378,7 +378,7 @@ async function readStage(
  * the board's views (vs-customers point 10). Each count is the sum of what the board of that kind
  * counts in its stages. A team reader's companies are read one by one.
  */
-export async function countBoardKinds(
+export async function countBoardKindsAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},

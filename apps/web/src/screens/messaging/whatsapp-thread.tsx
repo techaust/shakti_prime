@@ -4,37 +4,38 @@ import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { Button, Skeleton, StatusBadge, toast } from '@shakti/ui';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
+import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { nearDay, useToday } from '../../components/calling/near-time';
 import { PartFailure } from '../../components/calling/signal';
+import { whenHere } from '../../components/calling/when-here';
 import { useCommand, useQuery } from '../../components/screens/use-command';
 import { PageMore } from '../../components/shell/page-more';
 import { EndedDraft, SuggestedDraft, useDraft } from '../concierge/draft-line';
 import { draftLineKey } from '../concierge/keys';
-import { VisitOffersLine } from '../concierge/visit-offers';
 import { MESSAGING_REFUSALS, WHATSAPP_MESSAGE_STATUSES } from '../contract-values';
 import { customerHref, isOneOf } from '../customers';
 import { sizeParts } from '../files';
 import { formatDate, formatPhone, formatTime } from '../format';
 import { istDay } from '../ist';
-import { CustomerFile } from './customer-file';
-import { ReadyMessage, ReplyBox, ReplyFrame } from './reply-box';
+import { ChatSkeleton } from './chat-skeleton';
+import { ReplyBox, ReplyFrame } from './reply-box';
 
-/** The shape of a chat while it is read (M7). */
-function ChatSkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex min-w-0 flex-col gap-3">
-      <Skeleton className="h-6 w-48" />
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="mt-4 h-14 w-3/5 rounded-xl" />
-      <Skeleton className="h-14 w-1/2 self-end rounded-xl" />
-      <Skeleton className="h-14 w-2/5 rounded-xl" />
-      <Skeleton className="mt-4 h-28 w-full rounded-xl" />
-    </div>
-  );
-}
+const loadReady = whenHere(() => import('./ready-message').then((m) => m.ReadyMessage));
+const loadFile = whenHere(() => import('./customer-file').then((m) => m.CustomerFile));
+const loadOffers = whenHere(() =>
+  import('../concierge/visit-offers').then((m) => m.VisitOffersLine),
+);
+/** What a chat may show next, which must be here should the signal go. */
+const OPENS_LATER = [loadReady, loadFile];
+
+const ReadyMessage = dynamic(loadReady, { loading: () => <Skeleton className="h-40 w-full" /> });
+const CustomerFile = dynamic(loadFile, { loading: () => <Skeleton className="h-9 w-40" /> });
+/** Reads its own offers, and shows nothing until there are any. */
+const VisitOffersLine = dynamic(loadOffers, { loading: () => null });
 
 /** The messages in order, a line for each day. */
 function byDay(messages: readonly WhatsAppMessageDto[]) {
@@ -77,7 +78,10 @@ export const WhatsAppThread = forwardRef<
     initial?: ThreadViewDto | undefined;
     /** The chat's company, for a reader of several. */
     company?: string | undefined;
-    /** The chat is a screen of its own on a phone, which opens at the newest message. */
+    /**
+     * The chat is a screen of its own on a phone: it opens at the newest message, with the reply box
+     * in sight. On a customer's or a lead's page the page's own buttons stand there.
+     */
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
@@ -91,6 +95,7 @@ export const WhatsAppThread = forwardRef<
   replyRef,
 ) {
   const t = useTranslations('messaging.thread');
+  useLoadedAhead(OPENS_LATER);
   const [view, setView] = useState<ThreadViewDto | undefined>(initial);
   const [earlier, setEarlier] = useState<WhatsAppMessageDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(initial?.nextCursor ?? null);
@@ -151,7 +156,7 @@ export const WhatsAppThread = forwardRef<
 
   if (view === undefined) {
     return failure === undefined ? (
-      <ChatSkeleton label={t('loading')} />
+      <ChatSkeleton />
     ) : (
       <PartFailure failure={failure} onRetry={reload} />
     );
@@ -171,7 +176,15 @@ export const WhatsAppThread = forwardRef<
     found?.decidable === true && !found.visitEnded && thread.windowOpen ? found : undefined;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
+    <div
+      className={`flex min-w-0 flex-col gap-4 ${
+        // What a phone shows between its two bars, less the way back to the list.
+        startsAtEnd
+          ? 'max-md:min-h-[calc(100dvh-var(--spacing-topbar)-var(--spacing-phone-bar)-6rem)]'
+          : ''
+      }`}
+      aria-busy={pending}
+    >
       <div className="border-border flex min-w-0 items-start justify-between gap-3 border-b pb-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Heading className={`min-w-0 break-words ${level === 2 ? 'text-h2' : 'text-h3'}`}>
@@ -180,7 +193,7 @@ export const WhatsAppThread = forwardRef<
             ) : (
               <Link
                 href={customerHref(thread.accountId, entityId)}
-                className="underline decoration-1 underline-offset-4"
+                className="underline underline-offset-4"
               >
                 {name}
               </Link>
@@ -238,7 +251,7 @@ export const WhatsAppThread = forwardRef<
         aria-label={t('messagesLabel')}
         // It scrolls inside itself beside its list, so the keyboard must reach it.
         tabIndex={0}
-        className="flex min-w-0 flex-col gap-2 scroll-pb-4 max-md:scroll-mb-64 md:max-h-[55dvh] md:overflow-y-auto md:pr-1"
+        className={`flex min-w-0 flex-col gap-2 md:max-h-[55dvh] md:overflow-y-auto md:pr-1 ${startsAtEnd ? 'max-md:scroll-mb-64' : ''}`}
       >
         {byDay(messages).flatMap(({ day, messages: ofDay }) =>
           ofDay.map((message, index) => (
@@ -271,7 +284,7 @@ export const WhatsAppThread = forwardRef<
           ) : (
             <SuggestedDraft draft={found} />
           )}
-          <ReplyFrame>
+          <ReplyFrame inSight={startsAtEnd}>
             {thread.windowOpen && !ready ? (
               <ReplyBox
                 ref={replyRef}
@@ -434,8 +447,8 @@ function MessageItem({
       <div
         className={
           inbound
-            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl rounded-bl-sm px-3.5 py-2.5'
-            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl rounded-br-sm px-3.5 py-2.5'
+            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl px-3.5 py-2.5'
+            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl px-3.5 py-2.5'
         }
       >
         {message.templateName === null ? null : (

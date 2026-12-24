@@ -55,6 +55,7 @@ test.describe('as a tele-caller', () => {
     if (phone) {
       // The chat is a screen of its own: the list went, and the browser's way back brings it again.
       await expect(waiting).toBeHidden();
+      await expect(page.getByRole('link', { name: 'Answered today' })).toBeHidden();
       await page.goBack();
       await expect(row(waiting)).toBeVisible();
       await row(waiting).click();

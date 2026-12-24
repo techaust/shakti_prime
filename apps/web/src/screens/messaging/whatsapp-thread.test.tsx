@@ -1,6 +1,8 @@
 import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { prerenderToNodeStream } from 'react-dom/static';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { WhatsAppThread } from './whatsapp-thread';
@@ -17,6 +19,19 @@ vi.mock('../../actions/agents', () => ({
   approveSuggestion: vi.fn(),
   editSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
+}));
+// A part whose code comes beside the page's is waited for, as the browser waits for it.
+vi.mock('next/dynamic', () => ({
+  default: (load: () => Promise<ComponentType>) => {
+    const Part = lazy(async () => ({ default: await load() }));
+    return function Beside(props: object) {
+      return (
+        <Suspense>
+          <Part {...props} />
+        </Suspense>
+      );
+    };
+  },
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../actions/files', () => ({}));
@@ -50,7 +65,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   ...over,
 });
 
-function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
+function chat(messages: WhatsAppMessageDto[], offersHeld = false) {
   const view: ThreadViewDto = {
     thread: {
       id: ID,
@@ -78,18 +93,29 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
     assistantOn: false,
     offersHeld,
   };
-  return renderToStaticMarkup(
+  return (
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <WhatsAppThread entityId={1} threadId={ID} initial={view} />
-    </NextIntlClientProvider>,
-  ).replaceAll('&#x27;', "'");
+    </NextIntlClientProvider>
+  );
+}
+
+const render = (messages: WhatsAppMessageDto[], offersHeld = false): string =>
+  renderToStaticMarkup(chat(messages, offersHeld)).replaceAll('&#x27;', "'");
+
+/** The page as the server sends it, with the code that a file's part waits for. */
+async function renderWhole(messages: WhatsAppMessageDto[]): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(chat(messages));
+  const parts: string[] = [];
+  for await (const part of prelude) parts.push(String(part));
+  return parts.join('').replaceAll('&#x27;', "'");
 }
 
 const { offerHeld: held, offerWaiting, updateHeld } = en.messaging.thread;
 
 /** A chat with one file its customer sent. */
-const file = (over: Partial<WhatsAppMessageDto>): string =>
-  render([
+const file = (over: Partial<WhatsAppMessageDto>): Promise<string> =>
+  renderWhole([
     message(1, {
       direction: 'inbound',
       kind: 'media',
@@ -129,34 +155,34 @@ describe('a WhatsApp chat', () => {
     }
   });
 
-  it('names what the customer sent, and plays a sound or a video where it opens a photo', () => {
+  it('names what the customer sent, and plays a sound or a video where it opens a photo', async () => {
     for (const kind of ['sound', 'video'] as const) {
-      expect(file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
-      expect(file({ fileKind: kind })).toContain('>Play<');
+      expect(await file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
+      expect(await file({ fileKind: kind })).toContain('>Play<');
     }
     for (const kind of ['photo', 'pdf', 'sticker'] as const) {
-      expect(file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
-      expect(file({ fileKind: kind })).toContain('>Open<');
+      expect(await file({ fileKind: kind })).toContain(en.messaging.thread.fileKind[kind]);
+      expect(await file({ fileKind: kind })).toContain('>Open<');
     }
-    expect(file({ fileKind: null, fileState: null })).toContain(en.messaging.thread.file);
+    expect(await file({ fileKind: null, fileState: null })).toContain(en.messaging.thread.file);
   });
 
-  it('offers no button for a file still in its checks or refused by them, and says so', () => {
+  it('offers no button for a file still in its checks or refused by them, and says so', async () => {
     const { fileChecking, fileRefused } = en.messaging.thread;
     for (const fileKind of ['photo', 'pdf', 'sound', 'video', 'sticker'] as const) {
       for (const [fileState, says] of [
         ['checking', fileChecking],
         ['refused', fileRefused],
       ] as const) {
-        const shown = file({ fileKind, fileState });
+        const shown = await file({ fileKind, fileState });
         expect(shown).toContain(says);
         expect(shown).not.toMatch(/>(Play|Open)</);
       }
     }
   });
 
-  it('says a video came and what to ask for, where none is kept', () => {
-    const shown = file({
+  it('says a video came and what to ask for, where none is kept', async () => {
+    const shown = await file({
       fileId: null,
       fileKind: null,
       fileState: null,

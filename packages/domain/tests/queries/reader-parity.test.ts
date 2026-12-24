@@ -111,6 +111,12 @@ import {
 import { fieldAppProfile } from '../../src/queries/field/me';
 import { getRoleGrants, listRoles } from '../../src/queries/admin/roles';
 import { searchPeople } from '../../src/queries/admin/search-people';
+import {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from '../../src/queries/admin/teams';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
@@ -153,7 +159,7 @@ import {
   listTeamQueuesAcross,
   loadCallLead,
 } from '../../src/queries/calls/call-queue';
-import { loadCallingTeam, countUnownedLeads } from '../../src/queries/calls/calling-team';
+import { loadCallingTeamAcross, countUnownedLeads } from '../../src/queries/calls/calling-team';
 import {
   listCustomers,
   listCustomersAcross,
@@ -171,27 +177,30 @@ import {
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
 import {
-  countBoardKinds,
+  countBoardKindsAcross,
   listBoardLeads,
   listBoardLeadsAcross,
   listBoardStageLeads,
   listBoardStageLeadsAcross,
 } from '../../src/queries/crm/list-board-leads';
-import { listLeadRows } from '../../src/queries/crm/list-lead-rows';
+import { listLeadRowsAcross } from '../../src/queries/crm/list-lead-rows';
 import {
   loadCustomerHeader,
   loadCustomerOpen,
   loadCustomerPeople,
   loadCustomerSales,
 } from '../../src/queries/crm/customer-page';
-import { countCustomerViews, listCustomersWithWork } from '../../src/queries/crm/customer-views';
-import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
-import { countLeadViews } from '../../src/queries/crm/lead-views';
+import {
+  countCustomerViewsAcross,
+  listCustomersWithWorkAcross,
+} from '../../src/queries/crm/customer-views';
+import { loadDuplicatePairAcross } from '../../src/queries/crm/duplicate-pair';
+import { countLeadViewsAcross } from '../../src/queries/crm/lead-views';
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
-import { loadConvertingTeam } from '../../src/queries/crm/converting-team';
-import { listChats } from '../../src/queries/messaging/chats';
+import { loadConvertingTeamAcross } from '../../src/queries/crm/converting-team';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listLeadPeople } from '../../src/queries/crm/lead-people';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
@@ -445,8 +454,6 @@ import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
-  listWaitingThreads,
-  listWaitingThreadsAcross,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -584,6 +591,10 @@ const NO_CUSTOMER = newId();
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
+  // Admin › Teams, the choice of a team, and the open leads a change of team takes along.
+  listTeamOptions: (ctx) => listTeamOptions(ctx),
+  listTeamPeople: (ctx) => listTeamPeople(ctx, { teamId: newId() }),
+  countOpenLeads: (ctx) => countOpenLeads(ctx, { userId: ctx.principal.id }),
   // F1: a person's phones and the feature flags.
   listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
   readFeatureFlags: (ctx) => readFeatureFlags(ctx),
@@ -619,8 +630,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
-  countBoardKinds: (ctx) => countBoardKinds(ctx.principal, (_, read) => read(ctx), {}),
-  countLeadViews: (ctx) => countLeadViews(ctx.principal, (_, read) => read(ctx), {}),
+  countBoardKindsAcross: (ctx) => countBoardKindsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  countLeadViewsAcross: (ctx) => countLeadViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardLeadsAcross: (ctx) =>
     listBoardLeadsAcross(ctx.principal, (_, read) => read(ctx), { pipelineKey: PIPELINE }),
@@ -630,8 +641,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       stageId: STAGE,
       cursor: 'bm8',
     }),
-  listLeadRows: (ctx) =>
-    listLeadRows(ctx.principal, (_, read) => read(ctx), { view: 'attention', q: 'ramesh' }),
+  listLeadRowsAcross: (ctx) =>
+    listLeadRowsAcross(ctx.principal, (_, read) => read(ctx), { view: 'attention', q: 'ramesh' }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
   // A lead's own page: the newest lead the caller sees, and one that is not there.
@@ -644,8 +655,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       QUOTES_AT,
     );
   },
-  loadConvertingTeam: (ctx) =>
-    loadConvertingTeam(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
+  loadConvertingTeamAcross: (ctx) =>
+    loadConvertingTeamAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
@@ -681,11 +692,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadCustomerOpen: (ctx) => loadCustomerOpen(ctx, { accountId: newId(), entityId: 1 }),
   loadCustomerPeople: (ctx) => loadCustomerPeople(ctx, { accountId: newId(), entityId: 1 }),
   loadCustomerSales: (ctx) => loadCustomerSales(ctx, { accountId: newId(), entityId: 1 }),
-  listCustomersWithWork: (ctx) =>
-    listCustomersWithWork(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
-  countCustomerViews: (ctx) => countCustomerViews(ctx.principal, (_, read) => read(ctx), {}),
-  loadDuplicatePair: (ctx) =>
-    loadDuplicatePair(ctx.principal, (_, read) => read(ctx), { entityId: 1, candidateId: newId() }),
+  listCustomersWithWorkAcross: (ctx) =>
+    listCustomersWithWorkAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
+  countCustomerViewsAcross: (ctx) =>
+    countCustomerViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  loadDuplicatePairAcross: (ctx) =>
+    loadDuplicatePairAcross(ctx.principal, (_, read) => read(ctx), {
+      entityId: 1,
+      candidateId: newId(),
+    }),
   loadAccount360: (ctx) => loadAccount360(ctx, { accountId: newId(), entityId: 1 }),
   listDuplicates: (ctx) => listDuplicates(ctx, { limit: 20 }),
   listDuplicatesAcross: (ctx) =>
@@ -822,8 +837,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
-  loadCallingTeam: (ctx) =>
-    loadCallingTeam(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
+  loadCallingTeamAcross: (ctx) =>
+    loadCallingTeamAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   countUnownedLeads: (ctx) => countUnownedLeads(ctx),
   listTeamQueuesAcross: (ctx) =>
     listTeamQueuesAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
@@ -934,13 +949,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
   // WhatsApp (W1): /messages, a customer's chats, one chat, Integration Health's counts and the
   // messaging worker's facts (the platform's definer).
-  listWaitingThreads: (ctx) => listWaitingThreads(ctx, { limit: 25 }),
   listLeadPeople: (ctx) => listLeadPeople(ctx, { entityId: ctx.entityIds[0] ?? 1 }),
   // Every chat, with how many wait: the widest of the list's three views.
-  listChats: (ctx) =>
-    listChats(ctx.principal, (_, read) => read(ctx), { view: 'all' }, new Date(NOW)),
-  listWaitingThreadsAcross: (ctx) =>
-    listWaitingThreadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 25 }),
+  listChatsAcross: (ctx) =>
+    listChatsAcross(ctx.principal, (_, read) => read(ctx), { view: 'all' }, new Date(NOW)),
   listAccountThreads: (ctx) => listAccountThreads(ctx, { entityId: 1, accountId: newId() }),
   readWhatsAppThread: (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId: newId() }),
   readWhatsAppCounts: (ctx) => readWhatsAppCounts(ctx),
@@ -1132,6 +1144,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // Admin › Teams.
+  teamsScreen: (ctx) => teamsScreen(ctx),
   // FN5: what paying a month would take.
   previewExpenseReimbursement: (ctx) =>
     previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),

@@ -5,7 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { unsavedParts } from '../screens/unsaved';
-import { askFirst, useFormGuard } from './use-form-guard';
+import { askFirst } from './ask-first';
+import { useFormGuard } from './use-form-guard';
 
 // What a person typed and did not save is asked about before it is lost, and nothing else is.
 

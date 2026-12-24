@@ -22,7 +22,7 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * among the open pairs the reader's list shows and the one that follows. A pair the reader may not
  * see is missing, as for the commands; one that was answered meanwhile is shown with its answer.
  */
-export async function loadDuplicatePair(
+export async function loadDuplicatePairAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown,

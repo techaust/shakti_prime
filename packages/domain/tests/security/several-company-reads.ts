@@ -36,15 +36,12 @@ export interface ReadGroup {
   calls: Record<string, string[]>;
 }
 
-/** The queries that read company by company (`readAcrossCompanies()`) and are not named `…Across`. */
-export const READ_ACROSS = ['listChats', 'loadCallingTeam', 'loadConvertingTeam'];
-
 export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'across',
     reason: 'A list, a count or one record of a team’s rows, read through its `…Across` query.',
     calls: {
-      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'listInbox companyRead'],
+      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'inboxPage companyRead'],
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
@@ -90,13 +87,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
+      'apps/web/src/actions/leads-page.ts': ['loadLeadPage loadLeadPage'],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
         'mergeCustomers companyRead',
         'previewCustomerMerge.read companyRead',
         'unmergeCustomers companyRead',
       ],
-      'apps/web/src/actions/leads-page.ts': ['loadLeadPage loadLeadPage'],
       'apps/web/src/actions/messaging.ts': ['listAccountThreads listAccountThreads'],
       'apps/web/src/screens/messaging/thread-view.ts': [
         'readThreadView readWhatsAppThread, activeWhatsAppNumber',
@@ -246,6 +243,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listTallyConnectors listTallyConnectors',
       ],
       'apps/web/src/actions/tax.ts': ['readTaxSettings readTaxSettings'],
+      // Settings › Teams: `admin.users.write` alone, over the companies of the request.
+      'apps/web/src/actions/teams.ts': [
+        'countOpenLeads countOpenLeads',
+        'listTeamOptions listTeamOptions',
+        'listTeamPeople listTeamPeople',
+        'loadTeams teamsScreen',
+      ],
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
       ],

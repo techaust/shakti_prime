@@ -26,7 +26,7 @@ import {
   executeQuery,
   listCallQueue as listCallQueueQuery,
   listTeamQueuesAcross,
-  loadCallingTeam as loadCallingTeamQuery,
+  loadCallingTeamAcross,
   logCall as logCallCommand,
   searchLeadsAcross,
 } from '@shakti/domain';
@@ -157,7 +157,7 @@ export async function loadCallingTeam(rawInput: unknown): Promise<ActionResult<C
     const input = parseInput(ListTeamQueuesInput, rawInput);
     const { requestId } = await requestMeta();
     const now = await testNow();
-    return loadCallingTeamQuery(
+    return loadCallingTeamAcross(
       principal,
       companyRead(principal, requestId, 'loadCallingTeam'),
       input,

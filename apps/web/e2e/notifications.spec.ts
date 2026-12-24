@@ -79,7 +79,7 @@ test.describe('a lead given to a tele-caller', () => {
     await page.goto('/leads/board?pipeline=farmer_pumps');
     await page.getByRole('button', { name: `Actions for ${name}` }).click();
     await page.getByRole('menuitem', { name: 'Assign to someone' }).click();
-    const dialog = page.getByRole('dialog', { name: `Give ${name} to someone else` });
+    const dialog = page.getByRole('alertdialog', { name: `Give ${name} to someone else` });
     // Each person stands with how many leads they hold, which changes as the journeys run.
     const person = dialog.getByLabel('Person');
     const neha = person.locator('option', { hasText: /^Neha Saini,/ });

@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -7,6 +6,7 @@ import {
   tableOrCards,
   test,
 } from './support/fixtures';
+import { leadHeading, searchFor, unfoldList } from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor } from './support/users';
 import {
@@ -62,67 +62,52 @@ test('sees the customers of both teams, loads more and opens one', async ({ page
   await expectNoAxeViolations(page);
 });
 
-/** The number of leads the queue says it shows. */
-const queueCount = (page: Page, count: number) =>
-  expect(
-    page
-      .getByRole('region', { name: 'Queue' })
-      .getByText(`${String(count)} leads to call`, { exact: false }),
-  ).toBeVisible();
-
-test('opens a caller’s queue from the team, loads more of it and refreshes it', async ({
+test('opens a caller’s calls from the team, loads more of them and keeps them', async ({
   page,
 }) => {
-  await page.goto('/calling?view=team');
-  const team = tableOrCards(page, 'Team queues');
+  await page.goto('/calling');
+  const team = tableOrCards(page, "Your team's calls");
   await expect(rowOf(team, ACROSS_CALLERS.one.name)).toContainText(ACROSS_COMPANIES.one.name);
-  await expect(rowOf(team, ACROSS_CALLERS.two.name)).toContainText(ACROSS_COMPANIES.two.name);
-  await expect(rowOf(team, ACROSS_CALLERS.two.name)).toContainText('53');
+  const theirs = rowOf(team, ACROSS_CALLERS.two.name);
+  await expect(theirs).toContainText(ACROSS_COMPANIES.two.name);
+  await expect(theirs).toContainText('53');
   await expectNoAxeViolations(page);
 
-  await team.getByRole('link', { name: `Open queue of ${ACROSS_CALLERS.two.name}` }).click();
-  await expect(
-    page.getByRole('heading', {
-      name: `${ACROSS_CALLERS.two.name}'s queue in ${ACROSS_COMPANIES.two.name}`,
-      level: 1,
-    }),
-  ).toBeVisible();
-  await queueCount(page, PAGE);
-  const queue = page.getByRole('region', { name: 'Queue' });
-  await queue.getByRole('button', { name: 'Load more' }).click();
-  await queueCount(page, 53);
-  // Read again it is the first page of the same queue, not an empty one.
-  await queue.getByRole('button', { name: 'Refresh' }).click();
-  await queueCount(page, PAGE);
-  await expect(queue.getByRole('button', { name: /Yuvraj farm/ })).toHaveCount(PAGE);
+  await theirs.getByRole('link', { name: ACROSS_CALLERS.two.name }).click();
+  const whose = `${ACROSS_CALLERS.two.name} in ${ACROSS_COMPANIES.two.name}: 53 calls to make`;
+  await expect(page.getByRole('heading', { name: whose, level: 2 })).toBeVisible();
+  await unfoldList(page);
+  const leads = page.getByRole('listitem').getByRole('button', { name: /Yuvraj farm/ });
+  await expect(leads).toHaveCount(PAGE);
+  await page.getByRole('button', { name: 'Show more leads' }).click();
+  await expect(leads).toHaveCount(53);
+  // The list is read again when the page comes back to the front, and nothing is lost of it.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(leads).toHaveCount(53);
   await expectNoAxeViolations(page);
 });
 
 for (const workspace of [
-  { name: 'Calling', address: '/calling' },
-  { name: 'Converting', address: '/converting' },
+  { name: 'Calling', address: '/calling?view=mine' },
+  { name: 'Converting', address: '/converting?view=mine' },
 ]) {
   test(`tells the leads of a shared customer apart in the search of ${workspace.name}`, async ({
     page,
   }) => {
     await page.goto(workspace.address);
     const name = acrossCustomer(shared);
-    const search = async () => {
-      await page.getByRole('searchbox', { name: 'Find a lead' }).fill(name);
-      await page.keyboard.press('Enter');
-    };
     for (const { name: company } of Object.values(ACROSS_COMPANIES)) {
-      await search();
+      await searchFor(page, name);
       // The search is by likeness, so other customers of the like name stand below these two.
       const hits = page.getByRole('list', { name: 'Leads found' }).getByRole('button', { name });
       await expect(hits).toHaveCount(2);
       await expectNoAxeViolations(page);
       await hits.filter({ hasText: company }).click();
       // The lead that opens says whose it is, before a number is asked for or a call saved.
-      const lead = page.getByRole('region', { name });
-      await expect(lead).toContainText(company);
+      const header = leadHeading(page, name).locator('xpath=../..');
+      await expect(header).toContainText(company);
       const others = Object.values(ACROSS_COMPANIES).filter((c) => c.name !== company);
-      for (const other of others) await expect(lead).not.toContainText(other.name);
+      for (const other of others) await expect(header).not.toContainText(other.name);
     }
     await expectNoAxeViolations(page);
   });

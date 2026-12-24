@@ -9,7 +9,7 @@ import {
 import {
   executeQuery,
   loadConvertingBoard as loadConvertingBoardQuery,
-  loadConvertingTeam as loadConvertingTeamQuery,
+  loadConvertingTeamAcross,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { companyRead, parseInput, requestMeta, signedIn, testNow } from './support';
@@ -44,7 +44,7 @@ export async function loadConvertingTeam(
     const input = parseInput(ConvertingTeamInput, rawInput);
     const { requestId } = await requestMeta();
     const now = await testNow();
-    return loadConvertingTeamQuery(
+    return loadConvertingTeamAcross(
       principal,
       companyRead(principal, requestId, 'loadConvertingTeam'),
       input,

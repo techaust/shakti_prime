@@ -1,7 +1,7 @@
 'use client';
 
 import type { LeadPageDto, LeadStageDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button } from '@shakti/ui';
 import { MessagesIcon, QuotesIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -10,17 +10,16 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { customerHref } from '../../screens/customers';
-import { CallButton } from '../calling/call-bar';
-import { useNearTime } from '../calling/near-time';
+import { CallButton } from '../calling/call-button';
+import { useLoadedAhead } from '../calling/loaded-ahead';
 import type { LeadCall } from '../calling/use-lead-call';
+import { whenHere } from '../calling/when-here';
 import { PageMore } from '../shell/page-more';
-import { useAnswerWords } from './answer-words';
 import type { AskedLead, LeadQuestion } from './lead-questions';
 
-const LeadQuestionDialog = dynamic(
-  () => import('./lead-questions').then((m) => m.LeadQuestionDialog),
-  { loading: () => null },
-);
+const loadQuestion = whenHere(() => import('./answered-question').then((m) => m.AnsweredQuestion));
+const LeadQuestionDialog = dynamic(loadQuestion, { loading: () => null });
+const OPENS_LATER = [loadQuestion];
 
 /**
  * The questions of a lead on a page: which one is asked, its dialog, and the sentence once it is
@@ -30,10 +29,9 @@ export function useLeadQuestions(
   lead: (AskedLead & { stages: readonly LeadStageDto[] }) | null,
   onAnswered: (question: LeadQuestion) => void,
 ) {
+  useLoadedAhead(OPENS_LATER);
   const [asked, setAsked] = useState<{ question: LeadQuestion; opportunityId: string }>();
   const moreRef = useRef<HTMLSpanElement>(null);
-  const words = useAnswerWords();
-  const near = useNearTime();
   const opportunityId = lead?.opportunityId;
   const ask = useCallback(
     (question: LeadQuestion) => {
@@ -56,11 +54,6 @@ export function useLeadQuestions(
         }}
         onAnswered={(answer) => {
           setAsked(undefined);
-          const stage =
-            'lead' in answer
-              ? (lead.stages.find((s) => s.id === answer.lead.stageId)?.name ?? '')
-              : '';
-          toast.success(words(answer, lead, stage, near));
           onAnswered(answer.question);
         }}
       />
@@ -71,8 +64,8 @@ export function useLeadQuestions(
 /** The words of the buttons and of More. */
 export const useLeadWords = () => useTranslations('leadPage.actions');
 
-/** Where a customer's messages open: here, as a tab, or on the lead's own page. */
-export type MessagesPlace = { onSelect: () => void } | { href: Route };
+/** Where a customer's messages open: here, as a tab that may be open, or on the lead's own page. */
+export type MessagesPlace = { onSelect: () => void; open: boolean } | { href: Route };
 
 /**
  * What a person can do on a lead, for the page's header (docs/runs/phase7/vs-leads.md, points 2 and
@@ -111,7 +104,8 @@ export function leadHeader({
   const { can } = lead;
   const open = lead.state === 'open';
   const live = open || lead.state === 'nurture';
-  const chats = lead.counts.chats > 0;
+  // While they are open here, nothing offers to open them.
+  const chats = lead.counts.chats > 0 && !('open' in messages && messages.open);
   const quotes = quote !== undefined && can.quote && open;
   const calls = call.way !== 'none';
   const again = lead.state === 'lost' && lead.reopenUntil !== null && can.write;
@@ -136,7 +130,13 @@ export function leadHeader({
       ? []
       : [{ id: 'summary', label: t('summary'), onSelect: askSummary }]),
     ...(chats && !messageBeside
-      ? [{ id: 'message', label: t(can.message ? 'message' : 'readMessages'), ...messages }]
+      ? [
+          {
+            id: 'message',
+            label: t(can.message ? 'message' : 'readMessages'),
+            ...('href' in messages ? messages : { onSelect: messages.onSelect }),
+          },
+        ]
       : []),
     { id: 'customer', label: t('customer'), href: customerHref(lead.accountId, lead.entityId) },
     ...item('callBack', calling === undefined && can.write && live),

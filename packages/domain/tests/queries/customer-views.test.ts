@@ -21,9 +21,9 @@ import { addNote } from '../../src/commands/crm/customer';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { customerScope, type CompanyRead } from '../../src/queries/across-companies';
 import {
-  countCustomerViews,
+  countCustomerViewsAcross,
   customerViewsOf,
-  listCustomersWithWork,
+  listCustomersWithWorkAcross,
 } from '../../src/queries/crm/customer-views';
 import {
   loadCustomerHeader,
@@ -65,10 +65,13 @@ const read =
   (scope, fn) =>
     withRequestContext(who, scope, fn);
 const withWork = (who: Principal, input: object = {}) =>
-  listCustomersWithWork(who, read(who), { q: tag, ...input }, NOW);
+  listCustomersWithWorkAcross(who, read(who), { q: tag, ...input }, NOW);
 const counts = async (who: Principal, input: object = {}) =>
   Object.fromEntries(
-    (await countCustomerViews(who, read(who), { q: tag, ...input })).map((v) => [v.view, v.count]),
+    (await countCustomerViewsAcross(who, read(who), { q: tag, ...input })).map((v) => [
+      v.view,
+      v.count,
+    ]),
   );
 const names = (rows: readonly CustomerRowDto[]) =>
   rows.map(

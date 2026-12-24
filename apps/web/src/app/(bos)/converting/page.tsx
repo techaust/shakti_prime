@@ -6,12 +6,13 @@ import { loadConvertingBoard, loadConvertingTeam } from '../../../actions/conver
 import { loadLeadPage } from '../../../actions/leads-page';
 import { ConvertingScreen } from '../../../components/converting/converting-screen';
 import { ConvertersTable } from '../../../components/converting/team-table';
-import { FailureMessage } from '../../../components/screens/failure';
+import { PartFailure } from '../../../components/calling/signal';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { memberOf, memberTeamInput } from '../../../screens/calling';
+import { memberOf } from '../../../screens/calling';
 import { boardInput, groupByStage, MY_LEADS_HREF } from '../../../screens/converting';
+import { isInTeam } from '../../../screens/in-team';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -37,9 +38,9 @@ export default async function ConvertingPage({
   const canTeam = can('calls.log', 'team');
   const member = canTeam ? memberOf(query.owner, query.company, principal.id) : undefined;
   const { callerId: ownerId, entityId } = member ?? {};
-  const own = typeof query.owner === 'string' && query.owner.toLowerCase() === principal.id;
-  const mine = !canTeam || query.view === 'mine' || own;
+  const mine = !canTeam || query.view === 'mine' || query.owner === principal.id;
   const companies = companyNames(access);
+  const several = principal.entityIds.length > 1;
 
   if (ownerId === undefined && !mine) {
     const team = await loadConvertingTeam({});
@@ -57,10 +58,11 @@ export default async function ConvertingPage({
           <ConvertersTable
             people={team.data.people}
             companies={companies}
-            showCompany={principal.entityIds.length > 1}
+            showCompany={several}
+            inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
-          <FailureMessage failure={firstFailure(team)} />
+          <PartFailure failure={firstFailure(team)} />
         )}
       </Page>
     );
@@ -68,13 +70,15 @@ export default async function ConvertingPage({
 
   const [board, members] = await Promise.all([
     loadConvertingBoard(boardInput({ ownerId, entityId })),
-    member === undefined ? undefined : loadConvertingTeam(memberTeamInput(member)),
+    ownerId === undefined
+      ? undefined
+      : loadConvertingTeam(entityId === undefined ? {} : { entityId }),
   ]);
   const back = canTeam ? { href: '/converting' as const, label: t('backToTeam') } : undefined;
   if (!board.ok) {
     return (
       <Page title={t('title')} back={back}>
-        <FailureMessage failure={firstFailure(board)} />
+        <PartFailure failure={firstFailure(board)} />
       </Page>
     );
   }
@@ -86,22 +90,20 @@ export default async function ConvertingPage({
       : await loadLeadPage({ entityId: first.entityId, opportunityId: first.opportunityId });
   const ownerName =
     members?.ok === true ? members.data.people.find((m) => m.userId === ownerId)?.name : undefined;
-  const names = await getTranslations('calling');
-  const company =
-    entityId === undefined || principal.entityIds.length < 2 ? undefined : companies[entityId];
+  const company = entityId === undefined || !several ? undefined : companies[entityId];
   return (
     <ConvertingScreen
-      key={ownerId ?? 'mine'}
+      key={member === undefined ? 'mine' : `${member.callerId}-${String(entityId)}`}
       initialBoard={board.data}
       initialLead={lead?.ok === true ? lead.data : null}
       companies={companies}
-      severalCompanies={principal.entityIds.length > 1}
+      severalCompanies={several}
       {...(ownerId === undefined ? {} : { ownerId })}
       {...(ownerName === undefined
         ? {}
         : {
             ownerName:
-              company === undefined ? ownerName : names('personIn', { name: ownerName, company }),
+              company === undefined ? ownerName : t('viewingIn', { name: ownerName, company }),
           })}
       {...(entityId === undefined ? {} : { entityId })}
       {...(back === undefined ? {} : { back })}

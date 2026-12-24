@@ -110,13 +110,13 @@ function FactList({ facts }: { facts: LeadQualificationDto }) {
   const t = useTranslations('qualification');
   const recorded = LEAD_QUALIFICATION_FACTS.filter((f) => facts[f] !== null);
   if (recorded.length === 0) {
-    return <p className="text-text-muted text-sm">{t('none')}</p>;
+    return <p className="text-text-muted text-body">{t('none')}</p>;
   }
   return (
     <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
       {recorded.map((fact) => (
         <div key={fact} className="flex flex-col">
-          <dt className="text-text-muted text-sm">{t(`facts.${fact}`)}</dt>
+          <dt className="text-text-muted text-body">{t(`facts.${fact}`)}</dt>
           <dd className="tabular-nums">{shown(fact, facts)}</dd>
         </div>
       ))}

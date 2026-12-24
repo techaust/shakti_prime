@@ -28,7 +28,7 @@ const DAY_MS = 86_400_000;
  * each person. A team lead of several companies is answered company by company, each with the team
  * they lead there (`readAcrossCompanies()`).
  */
-export async function loadConvertingTeam(
+export async function loadConvertingTeamAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},

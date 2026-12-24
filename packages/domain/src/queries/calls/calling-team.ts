@@ -22,7 +22,7 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * company by company, each with the team they lead there (`readAcrossCompanies()`), so a person's
  * numbers are those of the queue the row opens.
  */
-export async function loadCallingTeam(
+export async function loadCallingTeamAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},
