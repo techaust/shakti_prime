@@ -52,7 +52,7 @@ test.describe('as the Inventory Manager, labels', () => {
     await expectNoAxeViolations(page);
 
     const print = page.getByRole('button', { name: `More about ${STOCK_JOURNEY.hub.name}` });
-    await chooseMore(page, `More about ${STOCK_JOURNEY.hub.name}`, 'Print a label for every bin');
+    await chooseMore(page, `More about ${STOCK_JOURNEY.hub.name}`, 'Print the bin labels');
     const dialog = page.getByRole('dialog', { name: `Bin labels for ${STOCK_JOURNEY.hub.name}` });
     await expect(dialog).toBeVisible();
     // The stock journeys' four bins, the warranty journeys' quarantine bin (setup/warranty.ts) and

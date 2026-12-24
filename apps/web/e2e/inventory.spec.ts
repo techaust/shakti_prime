@@ -228,7 +228,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
       await hydrated(page.getByRole('button', { name: `More about ${STOCK_JOURNEY.hub.name}` }))
     ).click();
     await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
-      'Print a label for every bin',
+      'Print the bin labels',
     ]);
     await page.keyboard.press('Escape');
     await expectNoAxeViolations(page);
@@ -311,7 +311,7 @@ test.describe('as an Executive, the stock screens', () => {
     await expect(page.getByRole('heading', { name: `Bins of ${hub.name}` })).toBeVisible();
     // The hub and its bins are read, and their labels printed, as from every company.
     for (const [name, line] of [
-      [hub.name, 'Print a label for every bin'],
+      [hub.name, 'Print the bin labels'],
       [bin, 'Print the label'],
     ] as const) {
       await (await hydrated(menuOf(name))).click();

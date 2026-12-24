@@ -53,7 +53,7 @@ export async function ReviewBand({
         tone="others"
         title={
           progress.recountOpen > 0 && progress.toCount === 0
-            ? t('again', { count: progress.recountOpen })
+            ? t('askedAgain', { count: progress.recountOpen })
             : left === 0
               ? t('toSend')
               : t('left', { count: left, all: progress.itemsInBins })

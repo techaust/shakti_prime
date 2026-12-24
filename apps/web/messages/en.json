@@ -10317,7 +10317,7 @@
       "noMovements": "No movements yet."
     },
     "labels": {
-      "printLabels": "Print a label for every bin",
+      "printLabels": "Print the bin labels",
       "firstLabel": "Print the label",
       "printHubTitle": "Bin labels for {name}",
       "printHubIntro": "{count, plural, one {One label} other {# labels}}, one for each bin of this hub. Open the sheet when it is ready and print it on the hub's label printer.",
@@ -10412,7 +10412,7 @@
         "youFound": "{count, plural, =0 {You found no serial numbers} one {You found # serial number} other {You found # serial numbers}}",
         "countItem": "Count {name}",
         "changeButton": "Change",
-        "change": "Change the count of {name} in bin {bin}",
+        "changeOf": "Change the count of {name} in bin {bin}",
         "qty": "{unit, select, nos {How many are here?} set {How many sets are here?} metre {How many metres are here?} kg {How many kilograms are here?} litre {How many litres are here?} kw {How many kW are here?} hour {How many hours are here?} other {How much is here?}}",
         "qtyHelper": "Enter 0 if there is none.",
         "qtyInvalid": "Enter zero or more, with up to three decimals.",
@@ -10529,7 +10529,7 @@
         "twice": "Counted twice.",
         "band": {
           "cancelled": "This count was cancelled",
-          "again": "{count, plural, one {1 item is being counted again} other {{count, number} items are being counted again}}",
+          "askedAgain": "{count, plural, one {1 item is being counted again} other {{count, number} items are being counted again}}",
           "left": "{count, number} of {all, number} items are left to count",
           "toSend": "Every item is counted",
           "leftNote": "The count can be posted once it is counted and sent for review.",

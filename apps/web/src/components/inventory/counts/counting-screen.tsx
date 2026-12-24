@@ -288,7 +288,7 @@ export function CountingScreen({
                 <Button
                   size="sm"
                   variant="secondary"
-                  aria-label={t('change', { name: line.name, bin: line.bin ?? '' })}
+                  aria-label={t('changeOf', { name: line.name, bin: line.bin ?? '' })}
                   onClick={() => {
                     setChosen(counted.find((row) => keyOf(row) === line.id));
                   }}
