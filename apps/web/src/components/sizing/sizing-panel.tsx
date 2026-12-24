@@ -284,8 +284,8 @@ export function SizingPanel({
             onKeyDown={onTabKey}
             className={
               tab === kind
-                ? 'border-accent text-text -mb-px h-control max-md:h-control-phone border-b-2 px-3 font-medium'
-                : 'text-text-muted hover:text-text -mb-px h-control max-md:h-control-phone border-b-2 border-transparent px-3'
+                ? 'border-accent text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 px-3 font-medium'
+                : 'text-text-muted hover:text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 border-transparent px-3'
             }
           >
             {t(`kind.${kind}`)}
