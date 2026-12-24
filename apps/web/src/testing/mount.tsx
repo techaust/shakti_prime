@@ -100,3 +100,21 @@ export function heldAction<T>() {
     },
   };
 }
+
+/** Types into a box, in place of what it held, as a person does. */
+export async function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  await acted(() => {
+    box.focus();
+    // React listens to its own setter, so the browser's one writes the text.
+    const own = Object.getPrototypeOf(box) as object;
+    Object.getOwnPropertyDescriptor(own, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** The box with this name on the page. */
+export function boxOf(id: string): HTMLInputElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no box "${id}"`);
+  return found;
+}
