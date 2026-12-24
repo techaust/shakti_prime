@@ -265,10 +265,17 @@ async function OrdersConfirmed({
     line: segment === null ? '' : names(segment),
     b: (words: ReactNode) => <strong>{words}</strong>,
   };
-  const said = confirmed.orders === 0 ? 'noneConfirmed' : 'confirmed';
+  const said =
+    segment === null
+      ? confirmed.orders === 0
+        ? 'noneConfirmed'
+        : 'confirmed'
+      : confirmed.orders === 0
+        ? 'noneConfirmedLine'
+        : 'confirmedLine';
   return (
     <ReportNote>
-      {t('ordersOfLeads')} {t.rich(segment === null ? said : `${said}Line`, values)}
+      {t('ordersOfLeads')} {t.rich(said, values)}
       {href === undefined || confirmed.orders === 0 ? null : (
         <>
           {' '}
