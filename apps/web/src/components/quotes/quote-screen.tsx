@@ -177,6 +177,8 @@ export function QuoteScreen({
         pdfFileId === null ? null : (
           <Button
             variant="secondary"
+            // Beside "Record acceptance" and More it is a few pixels too wide for one line on a phone.
+            className="max-md:tracking-tight"
             pending={pdf.opening}
             onClick={() => {
               pdf.open(pdfFileId);
