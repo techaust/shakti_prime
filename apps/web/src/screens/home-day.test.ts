@@ -257,7 +257,7 @@ describe('callerLanes', () => {
     const coming = Array.from({ length: 7 }, (_, i) => person(`Next ${String(i)}`, 0));
     const { lanes, more } = callerLanes(
       [
-        ...coming.map((p, i) => laneOf(p, [mark(`2026-12-23T${String(15 - i)}:00:00Z`)])),
+        ...coming.map((p, i) => laneOf(p, [mark(`2026-12-23T${String(18 - i)}:00:00Z`)])),
         laneOf(late, [lateMark('2026-12-23T04:30:00Z')]),
       ],
       [late, latest],

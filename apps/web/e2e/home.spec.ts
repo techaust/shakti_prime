@@ -236,7 +236,11 @@ test.describe('a General Manager', () => {
     ).toBeVisible();
     // The day line and the list say the same of goods that are stopped.
     await expect(also.getByText('Cannot leave', { exact: true })).toBeVisible();
-    await expect(day(page).getByText(/Cannot leave$/).first()).toBeAttached();
+    await expect(
+      day(page)
+        .getByText(/Cannot leave$/)
+        .first(),
+    ).toBeAttached();
     const people = page.getByRole('region', { name: 'People today' });
     await expect(people.getByText(/^\d+ of \d+$/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'This week so far' })).toBeVisible();
@@ -249,7 +253,9 @@ test.describe('a General Manager', () => {
       page.getByRole('region', { name: 'This morning' }).getByText(/no owner|held for credit/),
     ).toHaveCount(0);
     await expect(
-      page.getByRole('region', { name: 'Open leads' }).getByRole('link', { name: 'Open all leads' }),
+      page
+        .getByRole('region', { name: 'Open leads' })
+        .getByRole('link', { name: 'Open all leads' }),
     ).toHaveAttribute('href', '/leads');
     await expectNoAxeViolations(page);
     await fits(page);

@@ -1,8 +1,4 @@
-import type { MetricProgressDto, PeriodProgressDto } from '@shakti/contracts';
-import { cn } from '@shakti/ui';
-import { getTranslations } from 'next-intl/server';
-import { formatDate } from '../../screens/format';
-import { meterPercent, metricNumber, targetMet } from '../../screens/home';
+import type { MetricProgressDto } from '@shakti/contracts';
 
 /** Whether one measure at least has a target. */
 export function hasTargets(metrics: readonly MetricProgressDto[]): boolean {

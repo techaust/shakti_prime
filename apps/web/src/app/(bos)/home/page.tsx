@@ -95,8 +95,8 @@ async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
 
 /**
  * The day, then what waits with the main part under it and the figures beside: one column where
- * there is less room, counted in the reader's own text size. On a phone a team lead sees what
- * needs them before the team's day (`waitsFirst`).
+ * there is less room, counted in the reader's own text size. In one column, as on a phone, a team
+ * lead sees what needs them before the team's day (`waitsFirst`).
  */
 function Columns({
   day,
@@ -114,23 +114,25 @@ function Columns({
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && 'max-md:order-2')}>
+        <div
+          className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && '@max-[46rem]:order-2')}
+        >
           {day}
         </div>
-        <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:contents')}>
-          <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:order-1')}>
+        <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:contents')}>
+          <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-1')}>
             {waits}
           </div>
           <div
             className={cn(
               'flex min-w-0 flex-col gap-8 empty:hidden',
-              waitsFirst && 'max-md:order-3',
+              waitsFirst && '@max-[46rem]:order-3',
             )}
           >
             {main}
           </div>
         </div>
-        <aside className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:order-4')}>
+        <aside className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-4')}>
           {side}
         </aside>
       </div>
