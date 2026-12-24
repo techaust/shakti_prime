@@ -59,6 +59,8 @@ As in Linear, each theme is generated from three inputs in the LCH colour space.
 | `--brand` | Fixed: `#5E6AD2` (the accent) in light, `#8A91F6` in dark | The Spark S logo's upper half and "Prime" (`apps/web/src/components/brand/logo.tsx`, the files in `apps/web/public/brand`); nothing else |
 | `--brand-deep` | Fixed: `#323C9C` in light, `#5E6AD2` in dark | The Spark S logo's lower half, so each theme's logo uses exactly two indigos; nothing else |
 
+A QR label takes no theme's colours: its words and its code are pure black `#000000` on white `#FFFFFF` (`labelColors` in `packages/tokens/src/tokens.ts`), because a thermal printer prints black or nothing and its driver turns any other shade into loose dots.
+
 ### 2.3 Status
 Status colours are fixed hues, not generated, and pass the same contrast check.
 

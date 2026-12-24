@@ -3218,8 +3218,22 @@
     {
       "idx": 459,
       "version": "7",
+      "when": 1798065840501,
+      "tag": "0459_vs_labels_mail_hub_code_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1798065841501,
+      "tag": "0460_fu_stock_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
       "when": 1798078787542,
-      "tag": "0459_vs_leads_chats_index",
+      "tag": "0461_vs_leads_chats_index",
       "breakpoints": true
     }
   ]
