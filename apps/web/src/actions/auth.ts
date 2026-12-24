@@ -13,6 +13,7 @@ import { toDataURL } from 'qrcode';
 import { auth } from '../auth/auth';
 import { normaliseBackupCode } from '../auth/backup-codes';
 import { requestResetInBackground } from '../auth/create-auth';
+import { putInView } from '../auth/company-in-view';
 import { ACTIVE_ENTITY_COOKIE, currentSession, forgetPrincipal } from '../auth/current-principal';
 import { defaultAuthDeps } from '../auth/deps';
 import { errorKey, toDomainError } from '../auth/errors';
@@ -286,18 +287,8 @@ export async function switchEntity(formData: FormData): Promise<FormState> {
     signedIn = session !== undefined;
     if (session) {
       const raw = field(formData, 'entityId');
-      const jar = await cookies();
       const parsed = EntityIdSchema.safeParse(Number(raw));
-      if (raw === '' || !parsed.success) {
-        jar.delete(ACTIVE_ENTITY_COOKIE);
-      } else if (session.access.entities.some((e) => e.entityId === parsed.data)) {
-        jar.set(ACTIVE_ENTITY_COOKIE, String(parsed.data), {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: process.env.NODE_ENV === 'production',
-          path: '/',
-        });
-      }
+      await putInView(session.access, raw === '' || !parsed.success ? undefined : parsed.data);
     }
   } catch (e) {
     return failure('switchEntity', e);

@@ -9,6 +9,7 @@ import { SignInsSection } from '../../../../components/profile/sign-ins-section'
 import { Page } from '../../../../components/shell/page';
 import { ContrastSwitch, ThemeSwitch } from '../../../../components/theme';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { chosenContrast } from '../../../../theme';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,7 @@ export default async function ProfilePage() {
   // Everyone who is signed in has a profile; it is reached from the profile menu, not the menu.
   const { principal, access } = await screenAccess();
   const t = await getTranslations('profile');
-  const high = access.contrast === 'high';
+  const contrast = chosenContrast(access.contrast);
   // Whoever works on leads is present or away in each company they work in (the handover reads it).
   const names = companyNames(access);
   const presence = hasGrant(principal.permissions, 'crm.lead.write', 'own')
@@ -43,7 +44,7 @@ export default async function ProfilePage() {
     <Page width="form" title={t('title')} description={t('intro')}>
       <section className="bg-surface border-border flex flex-col gap-6 rounded-lg border p-6">
         <ThemeSwitch saved={ThemeSchema.catch('system').parse(access.theme)} />
-        <ContrastSwitch saved={high} />
+        <ContrastSwitch saved={contrast === undefined ? null : contrast === 'high'} />
       </section>
       {presence.length === 0 ? null : (
         <section className="bg-surface border-border rounded-lg border p-6">

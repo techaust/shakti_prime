@@ -212,6 +212,7 @@ describe('server actions (AUDIT M41)', () => {
         {
           userId: target.id,
           entityRoles: [{ entityId: 1, roleKey: 'store_manager' }],
+          rolesRead: [{ entityId: 1, roleKey: 'accounts', teamId: null }],
         },
         { key: newId(), openedFor: [...request.principal.entityIds] },
       ),
@@ -1094,7 +1095,16 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
 
     const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
-    ok(await setUserRoles({ userId: member.id, entityRoles: roles }, crypto.randomUUID()));
+    ok(
+      await setUserRoles(
+        {
+          userId: member.id,
+          entityRoles: roles,
+          rolesRead: [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: team.id }],
+        },
+        { key: newId(), openedFor: [...request.principal.entityIds] },
+      ),
+    );
     // The Activity log says, from the command's own row, which team they left.
     const [row] = await asMigrator(
       (m) => m<{ before: unknown; after: unknown }[]>`

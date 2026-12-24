@@ -3,7 +3,8 @@ import { executeQuery, getPurchaseOrderPdf, type PurchaseOrderPdfState } from '@
 import { createTranslator } from 'next-intl';
 import en from '../../../../../../../messages/en.json';
 import { requestMeta } from '../../../../../../actions/support';
-import { currentPrincipal } from '../../../../../../auth/current-principal';
+import { downloadCaller } from '../../../../../../auth/download-caller';
+import { noFile } from '../../../../../../files/no-file';
 import { fileStore } from '../../../../../../files/store';
 import { purchaseOrderPdfFileName } from '../../../../../../print/purchase-order-file';
 
@@ -35,24 +36,18 @@ function preparing(): Response {
  * Nothing is printed here. The stored file is read as the person who asks: an order's PDF is a
  * `purchase_order_pdf` file, which only a holder of `procurement.rate.read` in its company reads,
  * so anyone else, a draft, an order never approved, or an order the person may not read answers
- * 404, and a signed-out request 401. While the worker has not stored it yet (the order sheet's
- * Download PDF asks for it with `procurement.po.pdf.request`) the answer says it is being prepared
- * and the page asks again a few seconds later. `?download=1` saves the file instead of showing it,
- * so the order sheet stays open.
+ * 404, and a signed-out request goes to the sign-in page (`downloadCaller()`). While the worker has
+ * not stored it yet (the order sheet's Download PDF asks for it with `procurement.po.pdf.request`)
+ * the answer says it is being prepared and the page asks again a few seconds later. `?download=1`
+ * saves the file instead of showing it, so the order sheet stays open.
  */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const { id } = await params;
-  if (!UUID.test(id)) return new Response(null, { status: 404 });
-  let principal;
-  try {
-    principal = await currentPrincipal();
-  } catch {
-    return new Response(null, { status: 401 });
-  }
-  if (principal === undefined) return new Response(null, { status: 401 });
+  if (!UUID.test(id)) return noFile();
+  const principal = await downloadCaller(request);
   const { requestId } = await requestMeta();
   let pdf: PurchaseOrderPdfState;
   try {
@@ -64,7 +59,7 @@ export async function GET(
     );
   } catch (e) {
     if (e instanceof DomainError && (e.code === 'not_found' || e.code === 'forbidden')) {
-      return new Response(null, { status: 404 });
+      return noFile();
     }
     throw e;
   }

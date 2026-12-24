@@ -18,6 +18,7 @@ import { DeferredCompanySwitcher, DeferredProfileMenu, type ShellPerson } from '
 import { SpriteLogo } from './menu-icon';
 import type { CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
+import { OtherTabCompany } from './other-tab-company';
 import { PhoneBar } from './phone-bar';
 import { SettingsBeside } from './settings-beside';
 import { ShellIcon, ShellIconSprite } from './shell-icon';
@@ -318,6 +319,8 @@ export function AppShell({
               <HelpButton />
             </div>
           </header>
+
+          <OtherTabCompany companies={companies} shown={activeCompany} />
 
           <main
             id="main-content"

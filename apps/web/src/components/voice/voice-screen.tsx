@@ -19,6 +19,7 @@ import { sourceHref } from '../../screens/ask';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
 import { signInAfter, useCommand, type CommandFailure } from '../screens/use-command';
+import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
 import { VoiceCommands, withCommands } from './voice-commands';
@@ -114,6 +115,10 @@ export function VoiceScreen({
   const captionId = useRef(0);
   // The room of the talk under way, left when the talk ends or the page closes.
   const roomRef = useRef<VoiceRoom | undefined>(undefined);
+
+  // A company changed in another tab does not cut a talk off: the person is asked first.
+  const talking = starting || live !== undefined;
+  useEffect(() => (talking ? keepTab() : undefined), [talking]);
 
   useEffect(
     () => () => {

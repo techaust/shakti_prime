@@ -105,12 +105,11 @@ export function OrderActionsBar({
   function downloadPdf() {
     if (pdf.pending || preparing) return;
     setPdfSlow(false);
-    // The stored file, saved by the browser (the address answers it as a download).
+    // The stored file: the address answers it as a download, so the browser saves it and the sheet
+    // stays. Without the link's own `download`, which would save the sign-in page as the file when
+    // the sign-in has ended; as it is, that page opens and brings the person back.
     const save = () => {
-      const link = document.createElement('a');
-      link.href = `/procurement/orders/${orderId}/pdf?download=1`;
-      link.download = '';
-      link.click();
+      window.location.assign(`/procurement/orders/${orderId}/pdf?download=1`);
     };
     pdf.run({ purchaseOrderId: orderId }, (answer) => {
       if (answer.ready) {

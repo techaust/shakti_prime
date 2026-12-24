@@ -38,3 +38,7 @@ export const SentWithSchema = z
   .object({ key: IdempotencyKeySchema, openedFor: OpenedForSchema })
   .strict();
 export type SentWith = z.infer<typeof SentWithSchema>;
+
+/** The company in view: one of them, or null for every company the person works in. */
+export const CompanyInViewDto = z.object({ company: EntityIdSchema.nullable() }).strict();
+export type CompanyInViewDto = z.infer<typeof CompanyInViewDto>;

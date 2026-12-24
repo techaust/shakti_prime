@@ -1,7 +1,8 @@
 import { DomainError } from '@shakti/contracts';
 import { downloadSalarySheet, executeCommand } from '@shakti/domain';
 import { commandOptions, requestMeta } from '../../../../../../actions/support';
-import { currentPrincipal } from '../../../../../../auth/current-principal';
+import { downloadCaller } from '../../../../../../auth/download-caller';
+import { noFile } from '../../../../../../files/no-file';
 import { fileStore } from '../../../../../../files/store';
 import { companyParam } from '../../../../../../screens/customers';
 import { salarySheetMonthParam } from '../../../../../../screens/salary-sheets';
@@ -9,8 +10,6 @@ import { salarySheetMonthParam } from '../../../../../../screens/salary-sheets';
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const NOT_FOUND = () => new Response(null, { status: 404 });
 
 /** A file name as a `content-disposition` header carries it: plain ASCII, and in full encoded. */
 function disposition(name: string): string {
@@ -24,8 +23,8 @@ function disposition(name: string): string {
  * when the version was made. `hr.salary_sheet.download` checks `hr.export` for the company and puts
  * the download on the audit trail; the bytes are then read from the store and answered as an
  * attachment that no cache keeps. A person without the grant, a version of another company or of
- * another month than the address names, a version not stored yet or a signed-out request gets no
- * file.
+ * another month than the address names or a version not stored yet gets no file, and a signed-out
+ * request goes to the sign-in page (`downloadCaller()`).
  */
 export async function GET(
   request: Request,
@@ -37,16 +36,10 @@ export async function GET(
   const sheetId = query.get('sheet') ?? '';
   const validMonth = salarySheetMonthParam(month);
   if (validMonth === undefined || entityId === undefined || !UUID.test(sheetId)) {
-    return NOT_FOUND();
+    return noFile();
   }
-  let principal;
-  try {
-    principal = await currentPrincipal();
-  } catch {
-    return new Response(null, { status: 401 });
-  }
-  if (principal === undefined) return new Response(null, { status: 401 });
-  if (!principal.entityIds.includes(entityId)) return NOT_FOUND();
+  const principal = await downloadCaller(request);
+  if (!principal.entityIds.includes(entityId)) return noFile();
   const meta = await requestMeta();
   let file;
   try {
@@ -62,12 +55,12 @@ export async function GET(
       e instanceof DomainError &&
       (e.code === 'not_found' || e.code === 'forbidden' || e.code === 'conflict')
     ) {
-      return NOT_FOUND();
+      return noFile();
     }
     throw e;
   }
   const bytes = await fileStore()?.get(file.key);
-  if (bytes === undefined) return NOT_FOUND();
+  if (bytes === undefined) return noFile();
   return new Response(new Uint8Array(bytes), {
     headers: {
       'content-type': file.contentType,

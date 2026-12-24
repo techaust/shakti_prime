@@ -19,7 +19,7 @@ import {
   type RolePermissionsSetDto,
   RevokeSessionInput,
   SetRolePermissionsInput,
-  SetUserRolesInput,
+  SetUserRolesFormInput,
   SuspendUserInput,
   type RevokedSessionsDto,
   type SessionListDto,
@@ -107,7 +107,7 @@ export async function setUserRoles(
 ): Promise<ActionResult<UserDto>> {
   return toResult('setUserRoles', async () => {
     const principal = await signedIn();
-    const input = parseInput(SetUserRolesInput, rawInput);
+    const input = parseInput(SetUserRolesFormInput, rawInput);
     const meta = await requestMeta();
     const options = commandOptions(meta, idempotencyKey);
     const user = await executeCommand(

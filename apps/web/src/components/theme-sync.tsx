@@ -50,9 +50,13 @@ export function applyContrast(high: boolean | undefined): void {
   }
 }
 
-/** Whether this page shows the higher contrast now; a choice since the page loaded included. */
-export function showsHighContrast(): boolean {
-  return document.documentElement.dataset.contrast === HIGH_CONTRAST;
+/**
+ * What the person has chosen as this page knows it, a choice since the page loaded included; null
+ * when they never chose, and the page follows the device.
+ */
+export function chosenOnThisPage(): boolean | null {
+  const { contrast } = document.documentElement.dataset;
+  return contrast === undefined ? null : contrast === HIGH_CONTRAST;
 }
 
 /**

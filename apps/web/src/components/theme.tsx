@@ -3,14 +3,21 @@
 import type { Theme } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import { saveContrast, saveTheme } from '../actions/profile';
 import { settle } from './screens/settle';
 import type { ErrorKey } from '../i18n/types';
 import { THEMES } from '../screens/theme-values';
 import { FailureMessage } from './screens/failure';
 import { useCommand } from './screens/use-command';
-import { applyContrast, rememberOnThisDevice, showsHighContrast } from './theme-sync';
+import { applyContrast, chosenOnThisPage, rememberOnThisDevice } from './theme-sync';
 
 /**
  * The theme choice behind the switch on the profile screen and the profile menu: the screen
@@ -109,19 +116,36 @@ export function useForgetThemeOnThisDevice(): () => void {
   };
 }
 
+const MORE_CONTRAST = '(prefers-contrast: more)';
+
+function onDeviceContrast(changed: () => void): () => void {
+  const asks = window.matchMedia(MORE_CONTRAST);
+  asks.addEventListener('change', changed);
+  return () => {
+    asks.removeEventListener('change', changed);
+  };
+}
+const deviceAsksMore = () => window.matchMedia(MORE_CONTRAST).matches;
+/** The server does not know the device: its page shows the switch off until it is in the browser. */
+const unknownDevice = () => false;
+
 /**
  * The stronger contrast (docs/08-design-system.md §2.1): darker text and stronger outlines for
  * phones used outdoors. It switches at once and is saved on the person's profile, so it follows
- * them to every device; a refused save puts the previous setting back and says why.
+ * them to every device; a refused save puts the previous setting back and says why. Until the
+ * person chooses, the switch shows what the device asks for, as the page does, and nothing is
+ * saved or kept on the device.
  */
 export function useContrastChoice(
-  /** What the profile keeps; undefined to start from what the screen shows. */
-  saved: boolean | undefined,
+  /** What the profile keeps, null for no choice; undefined to start from what the screen shows. */
+  saved: boolean | null | undefined,
   /** As `useThemeChoice`'s: for the person's menu, which shows a toast. */
   onError?: (key: ErrorKey, reference?: string) => void,
 ) {
   const save = useCommand(saveContrast);
-  const [confirmed, setConfirmed] = useState(saved ?? showsHighContrast);
+  const [confirmed, setConfirmed] = useState(() =>
+    saved === undefined ? chosenOnThisPage() : saved,
+  );
   const [requested, setRequested] = useState<boolean | undefined>();
   const [seenFailure, setSeenFailure] = useState(0);
   const failure = save.failure?.attempt ?? 0;
@@ -130,7 +154,8 @@ export function useContrastChoice(
     setSeenFailure(failure);
     setRequested(undefined);
   }
-  const high = requested ?? confirmed;
+  const chosen = requested ?? confirmed;
+  const device = useSyncExternalStore(onDeviceContrast, deviceAsksMore, unknownDevice);
 
   const first = useRef(true);
   useEffect(() => {
@@ -138,8 +163,8 @@ export function useContrastChoice(
       first.current = false;
       return;
     }
-    applyContrast(high);
-  }, [high]);
+    applyContrast(chosen ?? undefined);
+  }, [chosen]);
 
   const say = useEffectEvent(() => {
     if (save.failure === undefined) return;
@@ -158,11 +183,11 @@ export function useContrastChoice(
     });
   }
 
-  return { high, choose, pending: save.pending, failure: save.failure };
+  return { high: chosen ?? device, choose, pending: save.pending, failure: save.failure };
 }
 
 /** The stronger contrast as a switch on the profile screen. */
-export function ContrastSwitch({ saved }: { saved: boolean }) {
+export function ContrastSwitch({ saved }: { saved: boolean | null }) {
   const t = useTranslations('theme');
   const { high, choose, pending, failure } = useContrastChoice(saved);
 

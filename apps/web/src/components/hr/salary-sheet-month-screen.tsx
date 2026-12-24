@@ -113,9 +113,10 @@ export function SalarySheetMonthScreen({
       cell: (v) =>
         v.fileStored ? (
           <Button asChild variant="ghost" size="sm">
+            {/* The address answers a download by itself. The link does not ask for one: a browser
+                would then save the sign-in page as the file when the sign-in has ended. */}
             <a
               href={salarySheetFileHref(entityId, month, v.id)}
-              download
               aria-label={t('downloadLabel', { version: v.version })}
             >
               {t('download')}

@@ -6,6 +6,7 @@ import type {
   ReassignAllDto,
   TeamOptionsDto,
   UserDto,
+  UserPageDto,
 } from '@shakti/contracts';
 import {
   Button,
@@ -22,6 +23,7 @@ import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react'
 import {
   clearSignInLock,
   inviteUser,
+  listUsers,
   reactivateUser,
   resetTwoFactor,
   setUserRoles,
@@ -29,7 +31,15 @@ import {
 } from '../../actions/admin';
 import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
 import { countOpenLeads, listTeamOptions } from '../../actions/teams';
-import { entityRolesFrom, roleChoicesOf, type RoleChoices } from '../../screens/user-roles';
+import type { RoleNameKey } from '../../i18n/types';
+import {
+  changedMeanwhile,
+  choicesAfter,
+  entityRolesFrom,
+  roleChoicesOf,
+  type ChangedMeanwhile,
+  type RoleChoices,
+} from '../../screens/user-roles';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -164,7 +174,9 @@ export function InviteForm({
 /**
  * Change roles: replaces every role and team of the person, which signs them out everywhere. Their
  * work follows them into a new team, so the form counts their open leads as it opens and says how
- * many go along before anything is saved; it does not wait for the count.
+ * many go along before anything is saved; it does not wait for the count. When somebody else
+ * changed the person's roles meanwhile, the save is refused, and the form says what they changed
+ * and goes on from there with the choices made in it, so that saving again is a choice too.
  */
 export function RolesForm({
   user,
@@ -190,6 +202,10 @@ export function RolesForm({
     roleChoicesOf(user.entityRoles, companies),
   );
   const [needsRole, setNeedsRole] = useState(false);
+  // What the choices were made from, which the save is compared with.
+  const [read, setRead] = useState(user.entityRoles);
+  const [changes, setChanges] = useState<ChangedMeanwhile[]>([]);
+  const fresh = useQuery<UserPageDto>();
   const { load } = useQuery<OpenLeadsDto[]>();
   const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
   useEffect(() => {
@@ -199,10 +215,26 @@ export function RolesForm({
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
-    const entityRoles = entityRolesFrom(choices, companies, user.entityRoles);
+    const entityRoles = entityRolesFrom(choices, companies, read);
     setNeedsRole(entityRoles.length === 0);
     if (entityRoles.length === 0) return;
-    run({ userId: user.id, entityRoles }, onDone);
+    run({ userId: user.id, entityRoles, rolesRead: read }, onDone, {
+      onFailed: ({ error }) => {
+        if (error === 'user_roles_changed_meanwhile') readAgain();
+      },
+    });
+  }
+
+  function readAgain() {
+    fresh.load(
+      () => listUsers({ limit: 1, userId: user.id }),
+      ({ items: [now] }) => {
+        if (now === undefined) return;
+        setChanges(changedMeanwhile(read, now.entityRoles, companies));
+        setChoices((mine) => choicesAfter(mine, read, now.entityRoles, companies));
+        setRead(now.entityRoles);
+      },
+    );
   }
 
   return (
@@ -216,7 +248,7 @@ export function RolesForm({
         companies={companies}
         roleKeys={roleKeys}
         teamOptions={teams}
-        current={user.entityRoles}
+        current={read}
         openLeads={openLeads}
         choices={choices}
         onChange={setChoices}
@@ -224,10 +256,50 @@ export function RolesForm({
         errorRow={needsRole ? undefined : failedRow(failure)}
       />
       <FailureMessage failure={formFailure} />
-      <Footer onCancel={onCancel} pending={pending}>
+      <ChangedList changes={changes} companies={companies} teamOptions={teams} />
+      <FailureMessage failure={fresh.failure} />
+      <Footer onCancel={onCancel} pending={pending || fresh.pending}>
         {t('submit')}
       </Footer>
     </form>
+  );
+}
+
+/** What somebody else changed while the form was open: company by company, what was and what is. */
+function ChangedList({
+  changes,
+  companies,
+  teamOptions,
+}: {
+  changes: readonly ChangedMeanwhile[];
+  companies: Companies;
+  teamOptions: TeamOptionsDto;
+}) {
+  const t = useTranslations('users.rolesDialog');
+  const roles = useTranslations('roles');
+  if (changes.length === 0) return null;
+  const inWords = (row: ChangedMeanwhile['now']) => {
+    if (row === undefined) return t('noAccess');
+    const role = roles(row.roleKey as RoleNameKey);
+    const team = teamOptions.teams.find((x) => x.id === row.teamId)?.name;
+    return team === undefined ? t('roleAlone', { role }) : t('roleInTeam', { role, team });
+  };
+  return (
+    <div role="status" className="bg-surface-2 rounded-lg px-4 py-3">
+      <p className="font-medium">{t('changedMeanwhile')}</p>
+      <ul className="mt-1 list-disc pl-5">
+        {changes.map((c) => (
+          <li key={c.entityId}>
+            {t('changedIn', {
+              company: companies.find((x) => x.id === c.entityId)?.name ?? '',
+              before: inWords(c.before),
+              now: inWords(c.now),
+            })}
+          </li>
+        ))}
+      </ul>
+      <p className="text-text-muted mt-1">{t('yoursKept')}</p>
+    </div>
   );
 }
 

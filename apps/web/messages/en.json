@@ -326,6 +326,7 @@
     "role_group_scope": "A role's permissions apply in every company. Switch to all companies to change them.",
     "permission_not_for_role": "Some of these permissions can't be given to this role. Only the Executive role manages the system, and only the roles that need them see costs or supplier rates.",
     "scope_not_offered": "One of the choices isn't offered for that permission. Reload the page and choose again.",
+    "user_roles_changed_meanwhile": "Someone else changed this person's roles while you were choosing, so nothing was saved. Check what they changed, then save again.",
     "role_changed_meanwhile": "Someone else changed this role while you were editing it. Reload the page to see their changes, then make yours again.",
     "role_holders_kept": "Some people who hold this role could not be signed out, so nothing was saved. Try again in a moment.",
     "import_mapping_incomplete": "Some details this kind of file needs are not matched to a column. Match them and try again.",
@@ -1273,6 +1274,14 @@
     "inboxMore": "99+",
     "inboxMoreLabel": "Agent Inbox, more than 99 waiting",
     "notificationSettings": "Notification settings",
+    "otherTab": {
+      "title": "Another tab now shows {company}",
+      "detail": "This tab still shows {company}, and something in it is not saved or not finished. Go on here, and your other tabs come back to {company} too. If you change this tab, what is not saved is lost.",
+      "all": "all companies",
+      "stay": "Go on here",
+      "change": "Change this tab",
+      "failed": "Your tabs stay with {company}, so what you have here is kept."
+    },
     "incomingCall": {
       "title": "Incoming call",
       "company": "For {company}",
@@ -3190,7 +3199,13 @@
       "title": "Change roles for {name}",
       "intro": "They are signed out on every device and sign in again with the new roles and teams.",
       "submit": "Save roles",
-      "done": "Roles changed for {name}."
+      "done": "Roles changed for {name}.",
+      "changedMeanwhile": "Changed while this was open",
+      "changedIn": "{company}: before, {before}. Now, {now}.",
+      "noAccess": "no access",
+      "roleAlone": "{role}, no team",
+      "roleInTeam": "{role} in {team}",
+      "yoursKept": "What you chose here is kept. What you left alone now shows the change."
     },
     "suspendDialog": {
       "title": "Suspend {name}",

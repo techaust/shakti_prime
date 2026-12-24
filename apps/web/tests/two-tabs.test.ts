@@ -190,6 +190,7 @@ describe('a form opened for the first company', () => {
     const input = {
       userId: colleague.id,
       entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: teamOf(1) }],
+      rolesRead: [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: teamOf(1) }],
     };
     browser.cookie = undefined;
     const answer = await setUserRoles(input, sent([1]));

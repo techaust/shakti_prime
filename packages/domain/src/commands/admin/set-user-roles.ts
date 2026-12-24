@@ -15,14 +15,27 @@ import {
   ROLE_TEAM_REASONS,
 } from './shared';
 
+type RoleRow = { entityId: number; roleKey: string; teamId: string | null };
+
+/** Whether two readings of a person's roles name the same role and team in the same companies. */
+function sameRoles(read: readonly RoleRow[], now: readonly RoleRow[]): boolean {
+  const text = (rows: readonly RoleRow[]) =>
+    rows
+      .map((r) => `${String(r.entityId)}:${r.roleKey}:${r.teamId ?? ''}`)
+      .sort()
+      .join(' ');
+  return text(read) === text(now);
+}
+
 /**
  * `admin.user.role.set`: replaces the user's roles in the companies of the request and signs them
  * out everywhere, so the next request resolves the new grants (docs/07-security.md §2, rotation on
  * privilege change). The caller's request scope must cover every entity the user holds today; a
  * caller narrowed to one company is told to switch to all companies first. The check runs after
  * the lock, so a role given in another company meanwhile is seen, and the replacement touches
- * only rows in the request's companies, so a role elsewhere is never removed. Nobody edits their
- * own roles. Changes that could remove an Executive are serialised and refused when none would
+ * only rows in the request's companies, so a role elsewhere is never removed. A form says which
+ * roles it was filled in from (`rolesRead`), and its save is refused when somebody else changed
+ * them since, so nobody puts a colleague's change back unawares. Nobody edits their own roles. Changes that could remove an Executive are serialised and refused when none would
  * remain, since two Executives could otherwise demote each other at once. A role sent with no word
  * on the team keeps the team the person is in; their leads, customers and open work in each company
  * then take the team the new row names (`moveWorkToTeam()`), while a company whose role is taken
@@ -71,6 +84,11 @@ export const setUserRoles = defineCommand({
     const uer = schema.userEntityRoles;
     const inRequest = and(eq(uer.userId, input.userId), inArray(uer.entityId, [...ctx.entityIds]));
     const before = await readEntityRoles(ctx, input.userId);
+    if (input.rolesRead !== undefined && !sameRoles(input.rolesRead, before)) {
+      throw new DomainError('conflict', "the person's roles changed since the form read them", {
+        reason: 'user_roles_changed_meanwhile',
+      });
+    }
     const rows = await resolveEntityRoles(ctx, input.entityRoles, before);
     await ctx.tx.delete(uer).where(inRequest);
     await insertEntityRoles(ctx, input.userId, rows);

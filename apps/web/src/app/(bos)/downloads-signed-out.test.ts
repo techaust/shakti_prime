@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // §2): the browser shows whatever the address answers, so an answer without a page is an empty tab.
 // It leads to the sign-in page, which brings the person back.
 
+// The first test loads the route with all it imports, slow beside other checks.
+vi.setConfig({ testTimeout: 60_000 });
+
 const session = vi.hoisted((): { caller: () => Promise<Principal | undefined> } => ({
   caller: () => Promise.resolve(undefined),
 }));
@@ -97,5 +100,16 @@ describe('a download opened after the sign-in ended', () => {
     const down = new Error('the database is away');
     session.caller = () => Promise.reject(down);
     await expect(open(d)).rejects.toBe(down);
+  });
+
+  it.each(DOWNLOADS)('says in words from $file that there is no such file', async (d) => {
+    const { GET } = (await d.load()) as {
+      GET: (request: Request, context: { params: Promise<object> }) => Promise<Response>;
+    };
+    const response = await GET(new Request(`http://localhost:3000${d.back}?company=none`), {
+      params: Promise.resolve({ id: 'none', month: 'none' }),
+    });
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("We couldn't find this. It may have been removed.");
   });
 });

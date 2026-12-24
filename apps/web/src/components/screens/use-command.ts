@@ -5,6 +5,7 @@ import { useCallback, useRef, useState, useTransition } from 'react';
 import type { SentWith } from '@shakti/contracts';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
+import { lookAgain } from './company-tabs';
 import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
@@ -150,6 +151,8 @@ export function useCommand<T, I = unknown>(
           return;
         }
         leaveIfSignedOut(result.error);
+        // Another tab changed the company, and this one has not heard of it yet.
+        if (result.error === 'company_changed') lookAgain();
         const failure: CommandFailure = {
           error: result.error,
           reference: result.reference,

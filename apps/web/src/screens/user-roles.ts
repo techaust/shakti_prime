@@ -49,6 +49,57 @@ function teamChanged(
   return choice.teamId !== (current.find((r) => r.entityId === entityId)?.teamId ?? '');
 }
 
+/** A company where somebody else changed the person's role or team since the form read them. */
+export interface ChangedMeanwhile {
+  entityId: number;
+  before: EntityRoleDto | undefined;
+  now: EntityRoleDto | undefined;
+}
+
+/** What somebody else changed between the two readings, in the order the companies are offered. */
+export function changedMeanwhile(
+  read: readonly EntityRoleDto[],
+  now: readonly EntityRoleDto[],
+  companies: readonly { id: number }[],
+): ChangedMeanwhile[] {
+  return companies.flatMap(({ id }) => {
+    const [before, after] = [read, now].map((rows) => rows.find((r) => r.entityId === id));
+    return before?.roleKey === after?.roleKey && before?.teamId === after?.teamId
+      ? []
+      : [{ entityId: id, before, now: after }];
+  });
+}
+
+/**
+ * The form's choices once somebody else changed the roles it was filled in from: what the person
+ * chose stays as they chose it, and what they left alone follows the change, so saving again puts
+ * nothing of the other's back that they did not decide themselves.
+ */
+export function choicesAfter(
+  choices: RoleChoices,
+  read: readonly EntityRoleDto[],
+  now: readonly EntityRoleDto[],
+  companies: readonly { id: number }[],
+): Record<number, RoleChoice> {
+  const was = roleChoicesOf(read, companies);
+  const is = roleChoicesOf(now, companies);
+  return Object.fromEntries(
+    companies.map(({ id }) => {
+      const [mine, before, after] = [choices[id], was[id], is[id]];
+      if (mine === undefined || before === undefined || after === undefined) {
+        return [id, after ?? { roleKey: '', teamId: '' }];
+      }
+      return [
+        id,
+        {
+          roleKey: mine.roleKey === before.roleKey ? after.roleKey : mine.roleKey,
+          teamId: mine.teamId === before.teamId ? after.teamId : mine.teamId,
+        },
+      ];
+    }),
+  );
+}
+
 /** Who sees the work of a person in a team: the person's own role reaches it, its lead, or nobody. */
 export type TeamSight = 'reaches' | 'led' | 'no_lead';
 
