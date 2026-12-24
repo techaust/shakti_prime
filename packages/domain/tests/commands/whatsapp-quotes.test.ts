@@ -458,7 +458,19 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     expect(queued).toMatchObject({ outcome: 'queued', threadId });
     return { dialog, sent: threadId };
   }
-  const READY = { ready: true, reason: null };
+  const nameById = async (contactId: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ name: string }[]>`select name from contacts where id = ${contactId}`,
+    );
+    return row?.name ?? '';
+  };
+  /** The dialog names whose chat it is, and who asked, who need not be the same. */
+  const says = async (chat: Customer, asked: Customer | null, reason: string | null = null) => ({
+    ready: reason === null,
+    reason,
+    to: { name: await nameById(chat.contactId), last4: chat.waId.slice(-4) },
+    askedBy: asked === null ? null : await nameById(asked.contactId),
+  });
 
   it('is the person the lead names, though another of the customer wrote last', async () => {
     const owner = await sizedLead();
@@ -467,10 +479,13 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     await consentOf(owner);
     await consentOf(relative);
     // The lead names the Owner, who made it; the relative's message is the newest.
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: ownerChat });
+    expect(await sendIt(owner)).toEqual({ dialog: await says(owner, owner), sent: ownerChat });
     await asks(owner, relative.contactId);
     await chatOf(owner);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({
+      dialog: await says(relative, relative),
+      sent: relativeChat,
+    });
   });
 
   it('is whoever wrote last where the lead names nobody, or somebody with no chat', async () => {
@@ -478,11 +493,14 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     const relative = await relativeOf(owner);
     const relativeChat = await chatOf(relative);
     await consentOf(relative);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({
+      dialog: await says(relative, owner),
+      sent: relativeChat,
+    });
     await chatOf(owner);
     await chatOf(relative);
     await asks(owner, null);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({ dialog: await says(relative, null), sent: relativeChat });
   });
 
   it('is nobody else when that person stopped messages or never agreed to them', async () => {
@@ -491,15 +509,18 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     const ownerChat = await chatOf(owner);
     await chatOf(relative);
     await consentOf(relative);
-    const refused = (reason: string) => ({ dialog: { ready: false, reason }, sent: reason });
-    expect(await sendIt(owner)).toEqual(refused('whatsapp_quote_no_consent'));
+    const refused = async (reason: string) => ({
+      dialog: await says(owner, owner, reason),
+      sent: reason,
+    });
+    expect(await sendIt(owner)).toEqual(await refused('whatsapp_quote_no_consent'));
     await consentOf(owner);
     await run(workers(), recordWhatsAppOptOut, {
       entityId: E,
       threadId: ownerChat,
       at: new Date().toISOString(),
     });
-    expect(await sendIt(owner)).toEqual(refused('whatsapp_opted_out'));
+    expect(await sendIt(owner)).toEqual(await refused('whatsapp_opted_out'));
   });
 });
 

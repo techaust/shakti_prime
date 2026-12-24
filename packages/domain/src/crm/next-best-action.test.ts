@@ -16,6 +16,7 @@ function lead(over: Partial<ConvertingLeadDto> = {}): ConvertingLeadDto {
     entityId: 1,
     accountId: '0199e2e0-0000-7000-8000-00000000aaaa',
     customerName: `Customer ${String(counter)}`,
+    askedBy: null,
     village: null,
     segment: 'farmer_pumps',
     pipelineName: 'Farmer Pumps',

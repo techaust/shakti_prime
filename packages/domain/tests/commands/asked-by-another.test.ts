@@ -123,6 +123,13 @@ describe('a son who asks from his father’s phone under his own name', () => {
     expect(await asked(requestId)).toEqual(
       ['lead: Farmer Pumps', `note: ${f.son}`, `note: ${f.sons.message}`].sort(),
     );
+    // The handler is told what is known: it names him, and somebody else asked on it.
+    expect((await itemsOf(requestId)).find((i) => i.kind === 'lead')?.enquiry).toEqual({
+      theirs: true,
+      names: f.father,
+      again: null,
+      unnamed: true,
+    });
     expect(await reasonOf(eraseNow(requestId))).toBe('privacy_erasure_choices_missing');
     for (const item of await itemsOf(requestId)) await choose(requestId, item, 'keep');
     await eraseNow(requestId);
@@ -211,8 +218,9 @@ describe('a son who asks from his father’s phone under his own name', () => {
 describe('a person who asked on another customer’s lead while the two were joined', () => {
   /** A and B joined, B's person writes on A's lead by the website, and the join is undone. */
   async function parted() {
+    const ashaName = nameOf('Asha');
     const [a, b] = [
-      await known([{ name: nameOf('Asha'), phone: number() }]),
+      await known([{ name: ashaName, phone: number() }]),
       await known([{ name: nameOf('Bhanu'), phone: number() }]),
     ];
     const lead = (await forKnown(a.account)).id;
@@ -228,7 +236,17 @@ describe('a person who asked on another customer’s lead while the two were joi
     const again = await arrives('website', bhanu ?? { phone: '' }, words);
     expect(again).toMatchObject({ leadId: lead, outcome: 'attached' });
     await undo(merged.id);
-    return { a, b, lead, own, words, asha: a.people[0] ?? '', bhanu: b.people[0] ?? '' };
+    return {
+      a,
+      b,
+      ashaName,
+      bhanuName: bhanu?.name,
+      lead,
+      own,
+      words,
+      asha: a.people[0] ?? '',
+      bhanu: b.people[0] ?? '',
+    };
   }
 
   it('is not in that customer’s copy', async () => {
@@ -248,6 +266,12 @@ describe('a person who asked on another customer’s lead while the two were joi
     expect(await asked(await inHand('erasure', contact(f.asha)))).toEqual(both);
     const requestId = await inHand('erasure', contact(f.bhanu));
     expect(await asked(requestId)).toEqual(both);
+    expect((await itemsOf(requestId)).find((i) => i.kind === 'lead')?.enquiry).toEqual({
+      theirs: false,
+      names: f.ashaName,
+      again: f.bhanuName,
+      unnamed: false,
+    });
     for (const item of await itemsOf(requestId)) {
       await choose(requestId, item, item.kind === 'note' ? 'erase' : 'keep');
     }

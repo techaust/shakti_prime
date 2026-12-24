@@ -90,6 +90,7 @@ function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
     customer: null,
     owner: null,
     namesAsker: false,
+    enquiry: null,
     choice: null,
     order: null,
     ...over,

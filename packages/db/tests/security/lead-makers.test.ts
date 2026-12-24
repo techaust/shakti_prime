@@ -108,6 +108,9 @@ function sources(): Map<string, string> {
   return out;
 }
 
+/** The table as a member of whatever holds the schema: `schema.opportunities`, `schema['opportunities']`. */
+const BY_NAME = `[\\w.]+(?:\\.opportunities\\b|\\[\\s*['"\`]opportunities['"\`]\\s*\\])`;
+
 /** What the source does that the list does not say. */
 function sourceProblems(files: ReadonlyMap<string, string>): string[] {
   const known = listed('source');
@@ -115,11 +118,11 @@ function sourceProblems(files: ReadonlyMap<string, string>): string[] {
   const seen = new Set<string>();
   for (const [name, text] of files) {
     // The table by its name, and by the short names the file gives it.
-    const names = ['schema.opportunities', 'opportunities'];
-    for (const m of text.matchAll(/\bconst (\w+) = schema\.opportunities\b/g))
+    const names = ['\\bopportunities'];
+    for (const m of text.matchAll(new RegExp(`\\bconst (\\w+) = ${BY_NAME}`, 'g')))
       names.push(m[1] ?? '');
     for (const m of text.matchAll(/\bopportunities(?: as|:) (\w+)/g)) names.push(m[1] ?? '');
-    const table = names.map((n) => n.replace('.', '\\.')).join('|');
+    const table = [BY_NAME, ...names].join('|');
     const inserts = [
       ...text.matchAll(new RegExp(`\\.insert\\(\\s*(?:${table})\\s*\\)([^;]*)`, 'g')),
       ...text.matchAll(new RegExp(`\\binto\\s+\\$\\{\\s*(?:${table})\\s*\\}([^;]*)`, 'g')),
@@ -232,6 +235,14 @@ describe('a fourth way', () => {
     expect(found('await tx.execute(sql`insert into ${schema.opportunities} values (1)`);')).toEqual(
       both,
     );
+    for (const table of [
+      "schema['opportunities']",
+      'db.schema["opportunities"]',
+      'schema\n  .opportunities',
+    ]) {
+      expect(found(`await tx.insert(${table}).values({ id });`), table).toEqual(both);
+      expect(found(`const o = ${table};\nawait tx.insert(o).values({ id });`), table).toEqual(both);
+    }
     expect(found('await tx.insert(schema.opportunityTags).values({ id });')).toEqual([]);
   });
 
