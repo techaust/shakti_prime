@@ -70,24 +70,31 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
          ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
       offset 0)`;
 
-/** An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`. */
-const inQuarantine = (hubId: string | undefined): SQL => sql`exists (
-      select 1 from stock_balances b
-       where b.entity_id = e.id and b.item_id = i.id and b.qty_on_hand > 0
-         and b.bin_id in (select bn.id from bins bn where bn.kind = 'quarantine')
-         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
-      offset 0)`;
+/**
+ * An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`.
+ * The quarantine bins' balances are read once and each item looked up among them, so a counter's
+ * blind-count policy is weighed on those alone; asked item by item it was on every balance held.
+ */
+const inQuarantine = (
+  companies: readonly number[],
+  hubId: string | undefined,
+): SQL => sql`(e.id, i.id) in (
+      select b.entity_id, b.item_id from stock_balances b
+       where b.entity_id = any(${companyArray(companies)}) and b.qty_on_hand > 0
+         and b.bin_id = any(array(select bn.id from bins bn where bn.kind = 'quarantine'))
+         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`})`;
 
 /**
  * An item on the All items list, over `i` (items) and `e` (the companies): held, and of what the
  * overview counts when only that is asked for.
  */
 const itemListed = (
+  companies: readonly number[],
   hubId: string | undefined,
   only: StockItemsOnly | undefined,
   now: Date,
 ): SQL => {
-  if (only === 'in_quarantine') return inQuarantine(hubId);
+  if (only === 'in_quarantine') return inQuarantine(companies, hubId);
   return only === 'no_movement'
     ? sql`${heldBy(hubId)} and ${noMovementSince(sql`e.id`, noMovementCutoff(now))}`
     : heldBy(hubId);
@@ -185,7 +192,7 @@ export async function listStockItems(
   const rows = (await ctx.tx.execute(sql`
     select e.id as "entityId", ${ITEM_COLUMNS}
       from items i cross join unnest(${companyArray(companies)}) as e(id)
-     where ${itemListed(input.hubId, input.only, now)} ${itemFilters(input)}
+     where ${itemListed(companies, input.hubId, input.only, now)} ${itemFilters(input)}
        ${
          after === undefined
            ? sql``
@@ -239,7 +246,7 @@ export function listedInStock(
   return list === 'running_low'
     ? sql`(select count(*)::int from ${runningLowItems(ctx, companies)} y)`
     : sql`(select count(*)::int from items i cross join unnest(${companyArray(companies)}) as e(id)
-            where ${itemListed(undefined, list, now)})`;
+            where ${itemListed(companies, undefined, list, now)})`;
 }
 
 /** Where a need stands in the list, for the SQL that ranks it. */
@@ -404,7 +411,7 @@ export async function readStockTabs(ctx: Ctx, rawInput: unknown): Promise<StockT
     ${counted(
       'items',
       sql`select 1 from items i cross join unnest(${companyArray(companies)}) as e(id)
-           where ${itemListed(undefined, undefined, new Date())}`,
+           where ${itemListed(companies, undefined, undefined, new Date())}`,
     )} as items`)) as unknown as StockTabsDto[];
   return StockTabsDto.parse(row);
 }
