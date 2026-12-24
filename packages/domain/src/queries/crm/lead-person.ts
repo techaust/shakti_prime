@@ -1,6 +1,6 @@
 import { DomainError } from '@shakti/contracts';
-import { schema, type RequestContext } from '@shakti/db';
-import { sql, type SQL } from 'drizzle-orm';
+import type { RequestContext } from '@shakti/db';
+import { sql } from 'drizzle-orm';
 
 /**
  * Whom to ask for on a lead, the one place that says it: the person the lead names
@@ -9,22 +9,17 @@ import { sql, type SQL } from 'drizzle-orm';
  * language and the number are always one person's: a person without a number has none here, never
  * the Owner's. Which numbers may be called is not decided here (`app.dial_facts()`).
  *
- * The contact's id for the lead of the row it is read beside, for a join on `contacts.id`.
- */
-function askForSql(lead: { contactId: SQL; accountId: SQL }): SQL {
-  return sql`coalesce(${lead.contactId}, (
-    select ac.contact_id from account_contacts ac
-     where ac.account_id = ${lead.accountId} and ac.role = 'owner'))`;
-}
-
-/**
  * The joins that put that person (`person`) and their main number (`person_phone`) beside a lead
  * read as `o`. One Owner a customer and one main number a person (unique indexes), so a lead is
- * never repeated; one whose person or number is not recorded still comes back.
+ * never repeated; one whose person or number is not recorded still comes back. Written as
+ * a `case` on purpose: Postgres may look a contact up by its key under row security only by an
+ * expression it knows to leak nothing, and `coalesce()` or a subselect is not one, so either
+ * would read every contact the caller sees.
  */
 export const PERSON_TO_ASK_FOR = sql`
+      left join account_contacts owner on owner.account_id = o.account_id and owner.role = 'owner'
       left join contacts person
-        on person.id = ${askForSql({ contactId: sql`o.contact_id`, accountId: sql`o.account_id` })}
+        on person.id = case when o.contact_id is null then owner.contact_id else o.contact_id end
       left join contact_phones person_phone
         on person_phone.contact_id = person.id and person_phone.is_primary`;
 
@@ -48,10 +43,3 @@ export async function numberToCall(
   }
   return { id: row.id, e164: row.e164 };
 }
-
-/** The same id for a query built on the tables themselves. */
-export const personToAskFor = (): SQL =>
-  askForSql({
-    contactId: sql`${schema.opportunities.contactId}`,
-    accountId: sql`${schema.opportunities.accountId}`,
-  });

@@ -1,8 +1,10 @@
 import { newId, type Principal } from '@shakti/contracts';
 import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dialNumber, listCallQueue, loadCallLead } from '../../src/queries/calls/call-queue';
 import { dialFacts } from '../../src/queries/calls/dial-plan';
+import { PERSON_TO_ASK_FOR } from '../../src/queries/crm/lead-person';
 import { listLeads } from '../../src/queries/crm/list-leads';
 import {
   ENTITY,
@@ -193,5 +195,23 @@ describe('the rules of calling, asked of the person the lead names', () => {
       expect(await shown(lead)).toBe('call_consent_withdrawn');
       expect((await listed(lead))?.callConsentWithdrawn).toBe(true);
     }
+  });
+});
+
+describe('the cost of asking', () => {
+  it('finds the person by their key under the caller’s policies, never by reading everybody', async () => {
+    const f = await family();
+    const lead = await worked((await forKnown(f.account, { contactId: f.son.id })).id);
+    const plan = await asPrincipal(caller, async ({ tx }) => {
+      // On a table this small Postgres would read it whole; what counts is that it need not.
+      await tx.execute(sql`set local enable_seqscan = off`);
+      await tx.execute(sql`set local enable_bitmapscan = off`);
+      const rows = (await tx.execute(sql`
+        explain (costs off) select person.name, person_phone.e164 from opportunities o
+        ${PERSON_TO_ASK_FOR} where o.id = ${lead}::uuid`)) as unknown as Record<string, string>[];
+      return rows.map((r) => Object.values(r)[0]?.trim() ?? '');
+    });
+    const person = plan.findIndex((line) => /contacts_pkey on contacts person/.test(line));
+    expect(plan[person + 1]).toMatch(/^Index Cond: \(id = CASE/);
   });
 });

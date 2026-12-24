@@ -20,7 +20,7 @@ import {
 } from '../keyset-sort';
 import { callOptOutSql } from '../calls/consent';
 import { toLeadDto } from './lead-dto';
-import { personToAskFor } from './lead-person';
+import { PERSON_TO_ASK_FOR } from './lead-person';
 
 export interface ListLeadsOptions {
   cursor?: string | undefined;
@@ -206,10 +206,6 @@ async function scoreChangers(
  * do-not-disturb list, and no call consent withdrawn, as Account 360 reads them).
  */
 async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
-  const o = schema.opportunities;
-  const a = schema.accounts;
-  const c = schema.contacts;
-  const p = schema.contactPhones;
   const out = new Map<
     string,
     {
@@ -221,33 +217,34 @@ async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
     }
   >();
   if (leadIds.length === 0) return out;
-  const rows = await ctx.tx
-    .select({
-      leadId: o.id,
-      account: { id: a.id, type: a.type, name: a.name },
-      contactId: c.id,
-      contactName: c.name,
-      phone: p.e164,
-      phoneIsDnd: p.isDnd,
-      callConsentWithdrawn: callOptOutSql(sql`${a.id}`),
-    })
-    .from(o)
-    .innerJoin(a, eq(a.id, o.accountId))
-    // One person a lead and one main phone a person (unique indexes), so these joins never repeat
-    // a lead; one whose person or phone is not recorded yet still comes back.
-    .leftJoin(c, eq(c.id, personToAskFor()))
-    .leftJoin(p, and(eq(p.contactId, c.id), eq(p.isPrimary, true)))
-    .where(inArray(o.id, [...leadIds]));
+  const rows = (await ctx.tx.execute(sql`
+    select o.id as lead_id, a.id, a.type, a.name, person.id as contact_id,
+           person.name as contact_name, person_phone.e164 as phone, person_phone.is_dnd,
+           ${callOptOutSql(sql`a.id`)} as withdrawn
+      from opportunities o
+      join accounts a on a.id = o.account_id
+      ${PERSON_TO_ASK_FOR}
+     where o.id = any(${`{${leadIds.join(',')}}`}::uuid[])`)) as unknown as {
+    lead_id: string;
+    id: string;
+    type: string;
+    name: string;
+    contact_id: string | null;
+    contact_name: string | null;
+    phone: string | null;
+    is_dnd: boolean | null;
+    withdrawn: boolean;
+  }[];
   for (const row of rows) {
-    out.set(row.leadId, {
-      account: row.account,
+    out.set(row.lead_id, {
+      account: { id: row.id, type: row.type, name: row.name },
       contact:
-        row.contactId === null || row.contactName === null
+        row.contact_id === null || row.contact_name === null
           ? null
-          : { id: row.contactId, name: row.contactName },
+          : { id: row.contact_id, name: row.contact_name },
       phone: row.phone,
-      phoneIsDnd: row.phoneIsDnd === true,
-      callConsentWithdrawn: row.callConsentWithdrawn,
+      phoneIsDnd: row.is_dnd === true,
+      callConsentWithdrawn: row.withdrawn,
     });
   }
   return out;
