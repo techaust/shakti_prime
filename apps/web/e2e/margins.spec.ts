@@ -178,7 +178,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
       new RegExp(`^${VARIANCE} \\d{2}-\\d{2}-\\d{4} to \\d{2}-\\d{2}-\\d{4}\\.csv$`),
     );
     const text = await readFile(await file.path(), 'utf8');
-    expect(text.split('\r\n')[0]).toMatch(/^Engineer,Jobs,Material budget,Material used,/);
+    expect(text.split('\r\n')[0]).toMatch(/^Engineer,Jobs,Material budget,Material of budgeted jobs,/);
     expect(text).toContain('Ravi Meena');
     expect(text).toMatch(/\r\nEvery job in the period,\d+,/);
     await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();

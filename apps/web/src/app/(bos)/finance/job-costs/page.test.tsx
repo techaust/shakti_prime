@@ -93,6 +93,7 @@ const group = (over: Partial<JobCostGroupDto>): JobCostGroupDto => ({
   costs: amounts,
   totalCost: '1690000.00',
   budget: '1500000.00',
+  budgetedMaterial: '1500000.00',
   variance: '0.00',
   revenue: '2046000.00',
   margin: '356000.00',
@@ -137,7 +138,7 @@ describe('job costs', () => {
   it('opens on the jobs over their budget, under what the whole period made', async () => {
     const text = await list();
     expect(text).toContain('7 of 8 jobs are billed: ₹20,46,000.00 without GST');
-    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin ₹3,56,000.00 (17.40%)');
+    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin of ₹3,56,000.00 on those (17.40%)');
     expect(text).toContain('Rameshwar Lal');
     expect(text).toContain('SO-1148, PRJ-1148');
     expect(text).toContain('of ₹1,98,000.00');

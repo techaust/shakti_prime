@@ -106,7 +106,7 @@ const JOB_COLUMNS = [
 const GROUP_FIGURES = [
   'jobs',
   'budget',
-  'material',
+  'budgetedMaterial',
   'variance',
   'cost',
   'revenue',
@@ -160,7 +160,7 @@ function groupFigures(g: JobCostGroupDto): ReportCell[] {
   return [
     count(g.jobs),
     money(g.budget),
-    money(g.costs.material),
+    money(g.budgetedMaterial),
     money(g.variance),
     money(g.totalCost),
     money(g.revenue),

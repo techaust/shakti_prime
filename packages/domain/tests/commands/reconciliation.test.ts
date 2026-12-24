@@ -202,7 +202,12 @@ function voucher(
   n: number,
   type: TallyVoucher['type'],
   amount: string,
-  match: { buyerOrderNo?: string | null; partyGstin?: string | null } = {},
+  match: {
+    buyerOrderNo?: string | null;
+    partyGstin?: string | null;
+    voucherNo?: string;
+    partyName?: string;
+  } = {},
 ): TallyVoucher {
   alterId += 1;
   return {
@@ -210,9 +215,9 @@ function voucher(
     alterId,
     type,
     typeName: type,
-    voucherNo: `TC3/${n.toString()}`,
+    voucherNo: match.voucherNo ?? `TC3/${n.toString()}`,
     date: '2026-11-20',
-    partyName: 'Reconciliation test dealer',
+    partyName: match.partyName ?? 'Reconciliation test dealer',
     partyGstin: match.partyGstin ?? null,
     buyerOrderNo: match.buyerOrderNo ?? null,
     amount,
@@ -1080,22 +1085,43 @@ describe('the review queue (finance.recon.write)', () => {
   it('says when Tally was last read, to whoever matches its records and nobody else', async () => {
     const read = (who: Principal, entityId = E) =>
       asPrincipal(who, (ctx) => readTallyLastRead(ctx, { entityId }));
-    const report = (at: string | null, reachable: boolean | null, problem: string | null) =>
+    const report = (
+      at: string | null,
+      reachable: boolean | null,
+      problem: string | null,
+      book = COMPANY,
+    ) =>
       asMigrator(
         (m) => m`update tally_connector_companies
                     set reported_at = ${at}, reachable = ${reachable}, problem = ${problem}
-                  where tally_company = ${COMPANY}`,
+                  where tally_company = ${book} and entity_id = ${E}`,
       );
-    const [before] = await asMigrator(
-      (m) => m<{ at: string | null; reachable: boolean | null; problem: string | null }[]>`
-        select reported_at::text as at, reachable, problem from tally_connector_companies
+    const before = await asMigrator(
+      (m) => m<
+        { book: string; at: string | null; reachable: boolean | null; problem: string | null }[]
+      >`
+        select tally_company as book, reported_at::text as at, reachable, problem
+          from tally_connector_companies where entity_id = ${E}`,
+    );
+    const others = before.filter((b) => b.book !== COMPANY);
+    expect(before).toHaveLength(others.length + 1);
+    const second = `TC3 ${RUN} second book`;
+    const [mine] = await asMigrator(
+      (m) => m<{ connector_id: string; created_by: string }[]>`
+        select connector_id, created_by from tally_connector_companies
          where tally_company = ${COMPANY}`,
     );
-    if (before === undefined) throw new Error('the book is missing');
+    if (mine === undefined) throw new Error('the book is missing');
     try {
-      // Later than any batch of this run.
+      // Every other suite's book is read later than any batch of this run, and then this one.
+      for (const { book } of others) await report('2098-12-01T06:00:00Z', true, null, book);
       await report('2098-11-20T06:00:00Z', true, null);
-      expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: '2098-11-20T06:00:00.000Z' });
+      const named = others.length === 0 ? null : COMPANY;
+      expect(await read(accounts)).toEqual({
+        entityId: E,
+        lastReadAt: '2098-11-20T06:00:00.000Z',
+        book: named,
+      });
       expect(await read(exec)).toEqual(await read(accounts));
       // A look that could not read Tally is no reading: the last records sent are.
       for (const [reachable, problem] of [
@@ -1107,9 +1133,28 @@ describe('the review queue (finance.recon.write)', () => {
         expect(lastReadAt).not.toBeNull();
         expect(Date.parse(lastReadAt ?? '')).toBeLessThan(Date.parse('2098-01-01'));
       }
+      // Of several books the one furthest behind is said, by its name: a second one read five days
+      // before the first, though the first was read a moment ago; and one never read before that.
+      await report('2098-11-20T06:00:00Z', true, null);
+      await asMigrator(
+        (m) => m`insert into tally_connector_companies
+                   (connector_id, tally_company, entity_id, reachable, reported_at, created_by)
+                 values (${mine.connector_id}, ${second}, ${E}, true, '2098-11-15T06:00:00Z',
+                         ${mine.created_by})`,
+      );
+      expect(await read(accounts)).toEqual({
+        entityId: E,
+        lastReadAt: '2098-11-15T06:00:00.000Z',
+        book: second,
+      });
+      await report('2098-11-21T06:00:00Z', false, null, second);
+      expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: null, book: second });
     } finally {
       // Left as it was: the hourly check would raise a book that went back, in the web suite too.
-      await report(before.at, before.reachable, before.problem);
+      await asMigrator(
+        (m) => m`delete from tally_connector_companies where tally_company = ${second}`,
+      );
+      for (const b of before) await report(b.at, b.reachable, b.problem, b.book);
     }
     await expect(read(salesLead)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(read(accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
@@ -1119,6 +1164,54 @@ describe('the review queue (finance.recon.write)', () => {
     await expect(
       asPrincipal(salesLead, (ctx) => readTallyWorkCounts(ctx, { entityId: E })),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('finds the waiting and the matched by part of a number or of a party’s name', async () => {
+    const so = await order();
+    const names = (n: number) => ({
+      voucherNo: `F${RUN}-${String(n)}`,
+      partyName: `Findable ${RUN} ${n % 2 === 0 ? 'Even' : '100%'} Traders`,
+      buyerOrderNo: 'NOT AN ORDER',
+    });
+    await send(...[161, 162, 163].map((n) => voucher(n, 'receipt', '100.00', names(n))));
+    await reconcile();
+    const idOf = async (n: number) => (await voucherState(n))?.id ?? '';
+    const [a, b, c] = [await idOf(161), await idOf(162), await idOf(163)];
+    const found = async (q: string, who = accounts) =>
+      (await asPrincipal(who, (ctx) => listReconQueue(ctx, { entityId: E, q }))).items.map(
+        (v) => v.voucherId,
+      );
+    expect((await found(`f${RUN.toLowerCase()}-`)).sort()).toEqual([a, b, c].sort());
+    expect(await found(`${RUN}-162`)).toEqual([b]);
+    // A percent sign in a name is a percent sign.
+    expect((await found(`${RUN} 100% tr`)).sort()).toEqual([a, c].sort());
+    expect(await found(`${RUN}%Traders`)).toEqual([]);
+    // A page at a time, the search with it.
+    const pages: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await asPrincipal(accounts, (ctx) =>
+        listReconQueue(ctx, { entityId: E, q: `F${RUN}`, limit: 1, cursor }),
+      );
+      pages.push(...page.items.map((v) => v.voucherId));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    expect(pages.sort()).toEqual([a, b, c].sort());
+    await expect(found(`F${RUN}`, accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
+
+    // Matched, it is found among those and no longer among the waiting.
+    await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+      entityId: E,
+      voucherId: b,
+      refType: 'sales_order',
+      refId: so.id,
+      shown: await shownMatch(b, so.id),
+    });
+    expect((await found(`F${RUN}`)).sort()).toEqual([a, c].sort());
+    const matched = await asPrincipal(accounts, (ctx) =>
+      listLinkedVouchers(ctx, { entityId: E, q: `findable ${RUN}` }),
+    );
+    expect(matched.items.map((v) => v.voucherId)).toEqual([b]);
   });
 
   it('is refused without finance.recon.write and in another company', async () => {

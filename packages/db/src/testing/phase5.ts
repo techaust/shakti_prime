@@ -1702,7 +1702,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC3',
     fields: words('entityId heldChecks matched months monthsToRecord oldest toMatch'),
   },
-  TallyLastReadDto: { slice: 'TC3', fields: words('entityId lastReadAt') },
+  TallyLastReadDto: { slice: 'TC3', fields: words('book entityId lastReadAt') },
   ReconQueuePageDto: {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName entityId items method nextCursor
@@ -1854,10 +1854,15 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   JobCostSummaryDto: {
     slice: 'FN6',
-    fields: words(`budget budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
+    fields:
+      words(`budget budgetedMaterial budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
       key labour margin marginShareBp material name noRevenueJobs other revenue to total totalCost
       variance warranty`),
-    restricted: { cost: { keys: [...JOB_COST_FIGURES.filter((k) => k !== 'rollup'), 'total'] } },
+    restricted: {
+      cost: {
+        keys: [...JOB_COST_FIGURES.filter((k) => k !== 'rollup'), 'budgetedMaterial', 'total'],
+      },
+    },
   },
   EmployeePageDto: {
     slice: 'HR1',

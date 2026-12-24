@@ -417,6 +417,12 @@ const NOT_QUERIES = [
   'readProforma',
   'attendanceMonthTotals',
   'salarySheetMonth',
+  'claimsToPay',
+  'claimsPaidMeanwhile',
+  'monthChanged',
+  'principalNames',
+  'readHeldEffect',
+  'readPaymentsOfMarked',
 ];
 
 const QUERY_MODULES = {

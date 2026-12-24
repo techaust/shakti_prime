@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DateOnlySchema } from '../api/common';
 import { ExpenseCategorySchema } from '../api/expenses';
 import { MoneySchema } from '../catalogue/enums';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ExpenseClaimStateSchema } from './expenses';
 import { StockCheckMonthSchema } from './stock-valuation';
@@ -202,6 +203,8 @@ export const ListExpenseClaimsInput = z
   .object({
     entityId: EntityIdSchema,
     view: ExpenseClaimListSchema,
+    /** Part of the name of the person who sent the claim. */
+    q: SearchTextSchema.optional(),
     /** The last row of the page before, as `nextCursor` gave it. */
     cursor: z.string().max(80).nullable().default(null),
   })
@@ -240,7 +243,9 @@ export const ExpenseApprovalPageDto = z
 export type ExpenseApprovalPageDto = z.infer<typeof ExpenseApprovalPageDto>;
 
 /** The three tabs of Expense claims: how many claims each lists for the caller, and their total. */
-export const CountExpenseClaimsInput = z.object({ entityId: EntityIdSchema }).strict();
+export const CountExpenseClaimsInput = z
+  .object({ entityId: EntityIdSchema, q: SearchTextSchema.optional() })
+  .strict();
 export type CountExpenseClaimsInput = z.input<typeof CountExpenseClaimsInput>;
 
 export const ExpenseClaimSumDto = z

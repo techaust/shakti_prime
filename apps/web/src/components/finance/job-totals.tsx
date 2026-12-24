@@ -107,7 +107,7 @@ export async function JobTotals({
           },
           {
             id: 'margin',
-            header: t('columns.margin'),
+            header: t('columns.billedMargin'),
             align: 'end',
             numeric: true,
             cell: (group) => (
@@ -136,16 +136,17 @@ export async function JobTotals({
           },
         }}
       />
-      {view === 'engineer' ? (
-        <p className="text-text-muted text-body-dense">{t('engineerNote')}</p>
-      ) : null}
+      <p className="text-text-muted text-body-dense">
+        {t('totalsNote')}
+        {view === 'engineer' ? ` ${t('engineerNote')}` : ''}
+      </p>
     </div>
   );
 }
 
 /**
- * The budgets of a group's jobs added up, with how the material of those jobs stands to them. A job
- * without a full budget is counted in words, since its material is compared with nothing.
+ * The budgets of a group's jobs that have a full one, with how the material of those same jobs
+ * stands to them. The other jobs stand beside it by their number: they are in neither sum.
  */
 async function Budgets({ group }: { group: JobCostGroupDto }) {
   const t = await getTranslations('jobCosts.budget');

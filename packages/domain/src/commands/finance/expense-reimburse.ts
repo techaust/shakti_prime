@@ -196,6 +196,11 @@ export const exportExpensesToPay = defineCommand({
   auditFields: ['monthEnd', 'rowCount', 'claimsFingerprint'],
   async handler(ctx, input) {
     const file = await readExpensesToPayExport(ctx, input, ctx.now);
+    if (file.rows.length === 0) {
+      throw new DomainError('conflict', `no approved claim waits for month ${input.month}`, {
+        reason: 'expense_reimburse_none',
+      });
+    }
     ctx.audit({
       aggregateType: 'expense_reimbursement_export',
       aggregateId: newId(),

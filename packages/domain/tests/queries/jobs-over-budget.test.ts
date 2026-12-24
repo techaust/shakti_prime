@@ -28,6 +28,8 @@ let accounts: Principal;
 let accountsOther: Principal;
 let exec: Principal;
 const account = newId();
+/** A customer of company 1 alone, whose orders nobody of company 3 reads. */
+const elsewhere = newId();
 const made: Record<string, string> = {};
 
 interface JobSpec {
@@ -39,6 +41,7 @@ interface JobSpec {
   labour?: string;
   state?: 'confirmed' | 'dispatched';
   day?: string;
+  customer?: string;
 }
 
 async function job(key: string, spec: JobSpec): Promise<void> {
@@ -51,7 +54,7 @@ async function job(key: string, spec: JobSpec): Promise<void> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                  round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${orderId}, ${E}, ${`JOB/${RUN}/${key}`}, '2096-97', ${account}, 'farm',
+        values (${orderId}, ${E}, ${`JOB/${RUN}/${key}`}, '2096-97', ${spec.customer ?? account}, 'farm',
                 ${tierId('retail')}, '08', 'intra', ${spec.state ?? 'confirmed'}, 1000, 0, 0, 0, 0, 0,
                 1000, ${at}, ${exec.id}, ${exec.id})`;
       if (spec.budget !== undefined) {
@@ -118,6 +121,10 @@ beforeAll(async () => {
         values (${account}, 'farm', ${`Jobs ${RUN}`}, ${exec.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
         values (${newId()}, ${account}, ${E}, ${exec.id}, ${exec.id})`;
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${elsewhere}, 'farm', ${`Elsewhere ${RUN} 50% off`}, ${exec.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${elsewhere}, 1, ${exec.id}, ${exec.id})`;
     }),
   );
   await job('order', { budget: ['1000.00', 0], onOrder: ['700.00', '400.00'] });
@@ -134,6 +141,12 @@ beforeAll(async () => {
   await job('none', { onOrder: ['9999.00'] });
   await job('partial', { budget: ['100.00', 1], onOrder: ['9999.00'] });
   // Over, and of another month.
+  await job('hidden', {
+    budget: ['1.00', 0],
+    onOrder: ['900.00'],
+    day: '2097-06-02',
+    customer: elsewhere,
+  });
   await job('april', { budget: ['1.00', 0], onOrder: ['900.00'], day: '2097-04-02' });
 });
 afterAll(async () => {
@@ -194,6 +207,54 @@ describe('listJobsOverBudget', () => {
     expect(keysOf(april.items)).toEqual(['april']);
     const none = await over(accounts, { from: '2097-05-01', to: '2097-05-31' });
     expect(none).toMatchObject({ items: [], jobs: 0, jobsOver: 0, nextCursor: null });
+  });
+
+  it('finds jobs by part of the order’s number or of the customer’s name, the counts with them', async () => {
+    const tied = await everyPage({ q: `${RUN}/TIED` });
+    expect(keysOf(tied.items).sort()).toEqual(['tied-a', 'tied-b']);
+    expect(tied).toMatchObject({ jobs: 2, jobsOver: 2 });
+    // Every job of the customer, those not over counted among them.
+    expect(await over(accounts, { q: `jobs ${RUN.toLowerCase()}` })).toMatchObject({
+      jobs: 11,
+      jobsOver: 5,
+    });
+    const listed = (who: Principal, q: string, period = PERIOD, cursor?: string) =>
+      asPrincipal(who, (ctx) =>
+        listJobCosts(ctx, { entityId: E, ...period, q, limit: 1, ...(cursor && { cursor }) }),
+      );
+    // The search goes with the list to its next page.
+    const first = await listed(accounts, `${RUN}/tied`);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await listed(accounts, `${RUN}/tied`, PERIOD, first.nextCursor ?? '');
+    expect(keysOf([...first.items, ...second.items]).sort()).toEqual(['tied-a', 'tied-b']);
+    expect(second.nextCursor).toBeNull();
+    // A wildcard stands for itself.
+    for (const q of ['%%', `${RUN}_tied`]) {
+      expect((await listed(accounts, q)).items).toEqual([]);
+      expect(await over(accounts, { q })).toMatchObject({ jobs: 0, jobsOver: 0 });
+    }
+    await expect(listed(accounts, 'x')).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('finds nothing of an order the reader may not see, by its number or its customer', async () => {
+    const june = { from: '2097-06-01', to: '2097-06-30' };
+    // The customer is company 1's alone, so the order is nobody's to read here.
+    for (const q of [`Elsewhere ${RUN}`, `${RUN}/hidden`]) {
+      expect(await over(accounts, { ...june, q })).toMatchObject({
+        items: [],
+        jobs: 0,
+        jobsOver: 0,
+      });
+    }
+    // Once the customer is this company's too, both find it; a percent sign is a percent sign.
+    await asMigrator(
+      (m) => m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+                 values (${newId()}, ${elsewhere}, ${E}, ${exec.id}, ${exec.id})`,
+    );
+    for (const q of [`Elsewhere ${RUN} 50% off`, `${RUN}/hidden`]) {
+      expect(keysOf((await over(accounts, { ...june, q })).items)).toEqual(['hidden']);
+    }
+    expect((await over(accounts, { ...june, q: `Elsewhere%${RUN}` })).items).toEqual([]);
   });
 
   it('is refused in another company and without finance.cost.read', async () => {

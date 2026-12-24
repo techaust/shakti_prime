@@ -1564,7 +1564,7 @@
     },
     "margins": {
       "heading": "Margin on jobs this financial year",
-      "intro": "The margin is what was invoiced in Tally, without GST, less the jobs' costs. Company overheads are not included.",
+      "intro": "The margin is what was invoiced in Tally, without GST, less the costs of the jobs it was invoiced for. Company overheads are not included.",
       "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
       "caption": "Margin on jobs by business line",
       "groupCaption": "Margin on jobs by company",
@@ -1583,10 +1583,10 @@
       "budgetIncompleteJobs": "{count, plural, one {# job with an incomplete budget} other {# jobs with an incomplete budget}}",
       "empty": "No order has been confirmed this financial year.",
       "projectsHeading": "Project budgets this financial year",
-      "budget": "Material budget",
-      "material": "Material used",
+      "budget": "Budget of jobs with a full budget",
+      "material": "Material used on those jobs",
       "variance": "Material against budget",
-      "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has an incomplete budget.} other {# jobs have an incomplete budget.}}",
+      "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has no budget for some of its items and is not counted.} other {# jobs have no budget for some of their items and are not counted.}}",
       "openJobCosts": "See each job"
     },
     "briefing": {
@@ -13120,7 +13120,7 @@
       "allSegments": "All business lines",
       "noSegment": "No business line",
       "noEngineer": "No engineer visited",
-      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs.",
+      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs. In the totals, the budget and the material against it count only jobs with a full budget, and the margin only jobs with revenue.",
       "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
       "caption": {
         "job": "Jobs confirmed in the period, newest first",
@@ -13149,7 +13149,8 @@
         "share": "Margin share",
         "notes": "Notes",
         "noRevenueJobs": "No revenue yet",
-        "budgetIncompleteJobs": "Budget incomplete"
+        "budgetIncompleteJobs": "Budget incomplete",
+        "budgetedMaterial": "Material of budgeted jobs"
       },
       "flags": {
         "noRevenue": "No revenue yet",
@@ -15627,7 +15628,7 @@
   "jobCosts": {
     "title": "Job costs",
     "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
-    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, margin <sum>{margin}</sum> (<sum>{share}</sum>).}}",
+    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, with a margin of <sum>{margin}</sum> on it (<sum>{share}</sum>).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, with a margin of <sum>{margin}</sum> on those (<sum>{share}</sum>).}}",
     "noneBilled": "{count, plural, one {{jobs} job, not billed yet.} other {{jobs} jobs, none billed yet.}}",
     "tabsLabel": "Job costs by view",
     "views": {
@@ -15658,7 +15659,8 @@
       "billed": "Billed without GST",
       "margin": "Margin",
       "jobs": "Jobs",
-      "budget": "Material budget"
+      "budget": "Material budget",
+      "billedMargin": "Margin of billed jobs"
     },
     "material": {
       "noBudget": "No budget",
@@ -15798,8 +15800,9 @@
       "under": "{by} under",
       "on": "As planned",
       "none": "None",
-      "incompleteJobs": "{count, plural, one {{shown} job without a full budget} other {{shown} jobs without a full budget}}"
-    }
+      "incompleteJobs": "{count, plural, one {{shown} job has no budget for some of its items} other {{shown} jobs have no budget for some of their items}}"
+    },
+    "totalsNote": "Only jobs with a budget for every item are set against their budget. The margin is what was billed, less the costs of the jobs that were billed."
   },
   "pictureViewer": {
     "opening": "The picture is opening.",

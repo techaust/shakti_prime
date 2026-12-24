@@ -125,20 +125,33 @@ const QUEUE_COLUMNS = sql`id, entity_id, tally_company, type, voucher_no,
            (select v.alter_id from tally_vouchers v where v.id = unlinked_vouchers.id)::text
              as version`;
 
+/** What a page of either list asks for. */
+interface RecordsAsked {
+  entityId: number;
+  q?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+/** The vouchers whose number in Tally, or whose party's name there, holds the text. */
+function namesRecord(voucher: SQL, q: string | undefined): SQL {
+  if (q === undefined) return sql``;
+  const pattern = containsPattern(q);
+  return sql`and (${voucher}.voucher_no ilike ${pattern} or ${voucher}.party_name ilike ${pattern})`;
+}
+
 /**
  * The query `listReconQueue` runs, unexecuted, so the plan can be read: one company's waiting
  * vouchers, newest first, keyset by date and id.
  */
-export function reconQueueQuery(
-  ctx: Ctx,
-  input: { entityId: number; cursor?: string | undefined; limit: number },
-) {
+export function reconQueueQuery(ctx: Ctx, input: RecordsAsked) {
   requireQueue(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(QueueCursor, input.cursor);
   return sql`
     select ${QUEUE_COLUMNS}
       from unlinked_vouchers
      where entity_id = ${input.entityId}
+       ${namesRecord(sql`unlinked_vouchers`, input.q)}
        ${
          after === undefined
            ? sql``
@@ -221,10 +234,7 @@ interface LinkedRow {
  * The query `listLinkedVouchers` runs, unexecuted: one company's linked vouchers, newest link
  * first, each with its live link and its order's number as the caller reads orders.
  */
-export function linkedVouchersQuery(
-  ctx: Ctx,
-  input: { entityId: number; cursor?: string | undefined; limit: number },
-) {
+export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
   requireQueue(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(LinkedCursor, input.cursor);
   return sql`
@@ -240,6 +250,7 @@ export function linkedVouchersQuery(
        and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
       left join sales_orders so on so.id = l.sales_order_id
      where v.entity_id = ${input.entityId} and v.state = 'linked'
+       ${namesRecord(sql`v`, input.q)}
        ${
          after === undefined
            ? sql``

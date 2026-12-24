@@ -120,6 +120,8 @@ export type VoucherLinkDto = z.infer<typeof VoucherLinkDto>;
 export const ReconQueueInput = z
   .object({
     entityId: EntityIdSchema,
+    /** Part of the record's number in Tally, or of the party's name there. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
   })

@@ -20,6 +20,7 @@ import {
   inLetters,
   principalFor,
   tierId,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -437,7 +438,11 @@ describe('finance.expense.claim.reject', () => {
 
   it('rejects at either step with the reason, and a rejected claim is final', async () => {
     const first = await submitted(claimant);
-    const rejected = await run<ExpenseClaimDecisionDto>(lead.principal, rejectExpenseClaim, turnedDownAt(first, '  The bill is for a personal trip  '));
+    const rejected = await run<ExpenseClaimDecisionDto>(
+      lead.principal,
+      rejectExpenseClaim,
+      turnedDownAt(first, '  The bill is for a personal trip  '),
+    );
     expect(rejected).toMatchObject({
       state: 'rejected',
       rejectionReason: 'The bill is for a personal trip',
@@ -764,7 +769,11 @@ describe('finance.expense.reimburse and its file', () => {
       code: 'conflict',
       reason: 'expense_month_reimbursed',
     });
-    const run2 = await run<ExpenseReimbursementDto>(accounts2.principal, reimburseExpenses, await monthShown(accounts2, second));
+    const run2 = await run<ExpenseReimbursementDto>(
+      accounts2.principal,
+      reimburseExpenses,
+      await monthShown(accounts2, second),
+    );
     expect(await stateOf(late.id)).toEqual({ state: 'reimbursed', reimbursement_id: run2.id });
     expect(await stateOf(early.id)).toEqual({ state: 'reimbursed', reimbursement_id: run1.id });
     for (const claim of [waiting, halfway, refused]) {
@@ -827,7 +836,11 @@ describe('finance.expense.reimburse and its file', () => {
       previewExpenseReimbursement(context, { entityId: E, month: mine }, new Date()),
     );
     expect(preview.claims.map((c) => c.id)).toEqual(expect.arrayContaining([own.id, theirs.id]));
-    const paid = await run<ExpenseReimbursementDto>(accounts.principal, reimburseExpenses, await monthShown(accounts, mine));
+    const paid = await run<ExpenseReimbursementDto>(
+      accounts.principal,
+      reimburseExpenses,
+      await monthShown(accounts, mine),
+    );
     expect(paid.claimCount).toBe(preview.claimCount);
     expect(await stateOf(own.id)).toEqual({ state: 'reimbursed', reimbursement_id: paid.id });
     expect(await stateOf(theirs.id)).toEqual({ state: 'reimbursed', reimbursement_id: paid.id });
@@ -1269,6 +1282,52 @@ describe('the approvers’ screens', () => {
     }
   });
 
+  it('finds the claims by part of a person’s name, among those the reader reads', async () => {
+    const tag = testTag(8);
+    const mine = await person('field_engineer', `fn5 Meena ${tag}`, lead.employeeId);
+    const theirs = await person('field_engineer', `fn5 Meena_${tag}`, otherLead.employeeId);
+    const waits = await submitted(mine);
+    const next = await managerApproved(mine, lead);
+    const paidNext = await approved(mine);
+    const other = await submitted(theirs);
+    const found = async (who: Person, view: 'waiting' | 'others' | 'approved', q: string) =>
+      (
+        await asPrincipal(who.principal, (context) =>
+          listExpenseClaims(context, { entityId: E, view, q }),
+        )
+      ).items.map((r) => r.id);
+    const counted = (who: Person, q: string) =>
+      asPrincipal(who.principal, (context) => countExpenseClaims(context, { entityId: E, q }));
+    const by = (n: number) => ({ claims: n, total: `${String(n * 120)}.00` }) as const;
+
+    // A company-wide reader finds both people, whatever the case of the letters.
+    expect((await found(gm, 'waiting', tag.toLowerCase())).sort()).toEqual(
+      [waits.id, other.id].sort(),
+    );
+    expect(await found(gm, 'others', tag)).toEqual([next.id]);
+    expect(await found(gm, 'approved', tag)).toEqual([paidNext.id]);
+    expect(await counted(gm, tag)).toEqual({
+      entityId: E,
+      waiting: by(2),
+      others: by(1),
+      toPay: { claims: 1, total: '120.00' },
+    });
+    // A team lead finds the people they manage and nobody else’s, nor their number.
+    expect(await found(lead, 'waiting', tag)).toEqual([waits.id]);
+    expect(await found(otherLead, 'waiting', tag)).toEqual([other.id]);
+    expect(await counted(otherLead, tag)).toMatchObject({
+      waiting: by(1),
+      others: { claims: 0, total: '0.00' },
+      toPay: { claims: 0, total: '0.00' },
+    });
+    // An underscore stands for itself, and nobody is found by a name nobody has.
+    expect(await found(gm, 'waiting', `Meena_${tag}`)).toEqual([other.id]);
+    expect(await found(gm, 'waiting', `nobody ${tag}`)).toEqual([]);
+    await expect(
+      asPrincipal(otherCompany, (context) => countExpenseClaims(context, { entityId: E, q: tag })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
   it('refuses the counts in another company, and answers nothing to a person who reads no claim', async () => {
     await expect(
       asPrincipal(otherCompany, (context) => countExpenseClaims(context, { entityId: E })),
@@ -1405,7 +1464,11 @@ describe('the approvers’ screens', () => {
     );
     expect(preview).toMatchObject({ open: false, paid: false, monthEnd: `${month}-31` });
     expect(preview.claims.map((c) => c.id)).toContain(claim.id);
-    const paid = await run<ExpenseReimbursementDto>(accounts.principal, reimburseExpenses, await monthShown(accounts, month));
+    const paid = await run<ExpenseReimbursementDto>(
+      accounts.principal,
+      reimburseExpenses,
+      await monthShown(accounts, month),
+    );
     expect(paid.claimCount).toBe(preview.claimCount);
     expect(paid.total).toBe(preview.total);
     const after = await asPrincipal(accounts.principal, (context) =>
