@@ -182,10 +182,14 @@ export async function completeDispatch(
   dispatchId: string,
   serials: Readonly<Record<string, readonly string[]>> = {},
 ): Promise<void> {
+  /** How many of an item's numbers its lines before took. */
+  const taken = new Map<string, number>();
   for (const line of await dispatchLinesOf(dispatchId)) {
     const open = Number(line.qty) - Number(line.qtyPicked);
     if (open <= 0) continue;
-    const serialNos = serials[line.itemId];
+    const from = taken.get(line.itemId) ?? 0;
+    taken.set(line.itemId, from + open);
+    const serialNos = serials[line.itemId]?.slice(from, from + open);
     await run(w.manager, pickDispatch, {
       entityId: w.E,
       dispatchId,
@@ -221,7 +225,14 @@ export async function deliveredOrder(
   await completeDispatch(
     w,
     dispatchId,
-    Object.fromEntries(lines.filter((l) => l.serialNos).map((l) => [l.itemId, l.serialNos ?? []])),
+    Object.fromEntries(
+      lines
+        .filter((l) => l.serialNos)
+        .map(({ itemId }) => [
+          itemId,
+          lines.flatMap((l) => (l.itemId === itemId ? (l.serialNos ?? []) : [])),
+        ]),
+    ),
   );
   return { orderId, lineIds, dispatchId };
 }
