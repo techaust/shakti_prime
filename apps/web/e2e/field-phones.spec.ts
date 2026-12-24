@@ -48,6 +48,9 @@ test.describe('as an Executive', () => {
     await expect(people.getByRole('link', { name: owner, exact: true })).toHaveCount(0);
     await showCompany(page, 'Shakti Supreme');
     await page.getByRole('searchbox', { name: 'Name or email' }).fill(owner);
+    // The filter row sends what was typed after a rest, and a link pressed before that is undone by
+    // it (reported to the shell, whose part it is), so the list is waited for as a person reads it.
+    await expect(page).toHaveURL(/[?&]q=/);
     await people.getByRole('link', { name: owner, exact: true }).click();
     const phones = dataGrid(page, 'Phones with the field app');
     const out = phones.getByRole('button', { name: `Sign out ${FIELD_PHONES.ownerModel}` });
