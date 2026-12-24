@@ -102,7 +102,7 @@ export function UsersScreen({
   const common = useTranslations('common');
   const roles = useTranslations('roles');
   const moveNotice = useMoveLeadsNotice();
-  const [rows, setRows] = useState(initial.items);
+  const [rows, setRows] = useState<UserDto[]>(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [open, setOpen] = useState<Open | undefined>(
     startInviting ? { kind: 'invite' } : undefined,
