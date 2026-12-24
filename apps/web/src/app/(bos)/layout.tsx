@@ -12,7 +12,7 @@ import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
-import { NoSignalGuard } from '../../components/screens/no-signal';
+import { NoSignalLater } from '../../components/screens/no-signal-later';
 import { CompaniesInViewProvider } from '../../components/screens/opened-for';
 import type { ShellSettings } from '../../components/shell/staff-menu';
 import { ContrastSync, ThemeSync } from '../../components/theme-sync';
@@ -67,7 +67,7 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
     <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
       <ThemeSync saved={theme} />
-      <NoSignalGuard />
+      <NoSignalLater />
       {contrastStale ? (
         <ContrastSync saved={contrast === undefined ? undefined : contrast === 'high'} />
       ) : null}

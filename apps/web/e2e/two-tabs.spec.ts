@@ -245,6 +245,8 @@ test.describe('a link with no signal', () => {
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     const link = page.getByRole('link', { name: 'New lead' }).first();
     await expect(link).toBeVisible();
+    // What keeps the page comes right after it.
+    await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await link.click();
     await expect(page.getByText('You have no signal.')).toBeVisible();

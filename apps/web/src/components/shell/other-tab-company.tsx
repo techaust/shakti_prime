@@ -1,11 +1,13 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect } from 'react';
 import type { InView } from '../screens/company-tabs';
 import { leftFields, watchFields } from '../screens/typed-fields';
+import { useAfterPage } from '../screens/use-after-page';
 import type { CompanyOption } from './menu-triggers';
-import type { OtherTabProps } from './other-tab-question';
+
+const loadQuestion = () => import('./other-tab-question').then((m) => m.OtherTabQuestion);
 
 /**
  * Keeps this tab in step when the company is changed in another tab of the browser
@@ -33,23 +35,6 @@ function Follow({ companies, shown }: { companies: readonly CompanyOption[]; sho
   useEffect(() => watchFields(), []);
   useEffect(() => leftFields, [pathname]);
 
-  const [Loaded, setLoaded] = useState<ComponentType<OtherTabProps>>();
-  useEffect(() => {
-    if (Loaded !== undefined) return undefined;
-    const load = () => {
-      import('./other-tab-question').then(
-        (m) => {
-          setLoaded(() => m.OtherTabQuestion);
-        },
-        // With no signal it did not come: asked for again when the tab comes back to the front.
-        () => undefined,
-      );
-    };
-    load();
-    document.addEventListener('visibilitychange', load);
-    return () => {
-      document.removeEventListener('visibilitychange', load);
-    };
-  }, [Loaded]);
-  return Loaded === undefined ? null : <Loaded companies={companies} shown={shown} />;
+  const Question = useAfterPage(loadQuestion);
+  return Question === undefined ? null : <Question companies={companies} shown={shown} />;
 }
