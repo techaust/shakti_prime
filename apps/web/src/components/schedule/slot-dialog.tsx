@@ -3,6 +3,7 @@
 import type {
   BoardSlotDto,
   ScheduleConflictDto,
+  SeenAway,
   VisitCheckDto,
   VisitContactDto,
 } from '@shakti/contracts';
@@ -30,7 +31,7 @@ import {
 } from '../../actions/schedule';
 import { formatDate, formatPhone } from '../../screens/format';
 import { projectHref } from '../../screens/projects';
-import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
+import { istTime, seenAwayIn, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -101,6 +102,21 @@ export function SlotDialog({
   // A customer who asked not to be called may still be called about their own cancelled visit.
   const callAboutVisit = tellsOfCancel && customerToBeCalled(told);
 
+  /** Books the visit, or shows what else the save found: approved leave the check does not name. */
+  function book(over?: { overrideReason: string; seenAway: SeenAway[] }) {
+    confirm.run(
+      { ...ref, ...over },
+      () => {
+        onDone(t('confirmed'));
+      },
+      {
+        onFailed: (failure) => {
+          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
+        },
+      },
+    );
+  }
+
   function startConfirm() {
     setAsking('confirm');
     check.load(
@@ -116,11 +132,7 @@ export function SlotDialog({
         }),
       (answer) => {
         setConflicts(answer.conflicts);
-        if (answer.conflicts.length === 0) {
-          confirm.run(ref, () => {
-            onDone(t('confirmed'));
-          });
-        }
+        if (answer.conflicts.length === 0) book();
       },
     );
   }
@@ -144,9 +156,7 @@ export function SlotDialog({
         onDone(t('cancelled'));
       });
     } else {
-      confirm.run({ ...ref, overrideReason: text }, () => {
-        onDone(t('confirmed'));
-      });
+      book({ overrideReason: text, seenAway: seenAwayIn(conflicts) });
     }
   }
 

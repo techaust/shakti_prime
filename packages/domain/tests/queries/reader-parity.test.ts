@@ -86,7 +86,11 @@ import {
   listNotices,
   listNoticesAcross,
 } from '../../src/queries/notifications/notices';
-import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
+import {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+} from '../../src/queries/crm/caller-profiles';
 import {
   loadNotificationSettings,
   loadPushBrowser,
@@ -256,6 +260,7 @@ import {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -711,6 +716,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadPushBrowser(ctx, { endpoint: 'https://fcm.googleapis.com/fcm/send/reader-parity' }),
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
+  loadOwnPresences: (ctx) => loadOwnPresences(ctx),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
   // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
   readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
@@ -982,6 +988,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
   getLeaveScreen: (ctx) => getLeaveScreen(ctx),
+  getLeaveWithdrawal: (ctx) => getLeaveWithdrawal(ctx, { id: newId(), lastDayKept: null }),
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),

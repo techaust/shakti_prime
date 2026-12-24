@@ -16,6 +16,7 @@ import {
   principalFor,
   testPhone,
   whatsappChannel,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -951,13 +952,13 @@ describe('a split order across two hubs', () => {
       orderComplete: true,
     });
     // No value or cost rides in an event or an audit row.
-    for (const e of events) expect(JSON.stringify(e.payload_json)).not.toMatch(/22000|value|cost/i);
+    for (const e of events) expect(withoutIds(e.payload_json)).not.toMatch(/22000|value|cost/i);
     const audits = await asMigrator(
       (m) => m<{ after: unknown }[]>`
         select after_json as after from audit_logs
          where aggregate_id in (${first.dispatchId}, ${second.dispatchId})`,
     );
-    for (const a of audits) expect(JSON.stringify(a.after)).not.toMatch(/22000|3000\.00|cost/i);
+    for (const a of audits) expect(withoutIds(a.after)).not.toMatch(/22000|3000\.00|cost/i);
   });
 });
 
@@ -1292,7 +1293,7 @@ describe('the e-way bill watch (INV-05)', () => {
       new Set(['eway_bill_lapsed/dispatch']),
     );
     // No value rides in the alert.
-    for (const e of await alerts()) expect(JSON.stringify(e.payload_json)).not.toMatch(/67200/);
+    for (const e of await alerts()) expect(withoutIds(e.payload_json)).not.toMatch(/67200/);
   });
 
   it('is the platform’s alone, and only in the company of the request', async () => {
@@ -1388,7 +1389,7 @@ describe('the dispatch screens’ reads', () => {
     expect((await read(manager)).needsEwayBill).toBe(false);
     // Nothing the dispatch emitted or audited carries it.
     for (const e of await eventsOf(made.dispatchId)) {
-      expect(JSON.stringify(e.payload_json)).not.toMatch(/500(\.00)?\b/);
+      expect(withoutIds(e.payload_json)).not.toMatch(/500(\.00)?\b/);
     }
     const audits = await asMigrator(
       (m) => m<{ row: string }[]>`

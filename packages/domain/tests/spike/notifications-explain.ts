@@ -13,6 +13,7 @@ import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   closeDb,
   prepareDatabase,
   principalFor,
@@ -103,6 +104,7 @@ async function cleanUp(): Promise<void> {
                  (select id from pipelines where key = 'expln-sla')`;
       await tx`delete from pipelines where key = 'expln-sla'`;
       await tx`delete from user_entity_roles where user_id in (${people})`;
+      await clearTeamChanges(tx, tx`user_id in (${people})`);
       await tx`delete from users where id in (${people})`;
       await tx`delete from principals where display_name like 'EXPLN person %'`;
     }),
