@@ -214,10 +214,10 @@ export async function listCustomerProducts(
 }
 
 /** The hubs a claim's products leave and come back to, by name. */
-export async function readClaimHubs(rawInput: unknown): Promise<ActionResult<HubNamesDto>> {
-  return read('readClaimHubs', rawInput, (who, within) => {
+export async function readCompanyHubs(rawInput: unknown): Promise<ActionResult<HubNamesDto>> {
+  return read('readCompanyHubs', rawInput, (who, within) => {
     parseInput(ReadClaimChoicesInput, rawInput);
-    return executeQuery(who, within, (ctx) => listHubNames(ctx), { name: 'readClaimHubs' });
+    return executeQuery(who, within, (ctx) => listHubNames(ctx), { name: 'readCompanyHubs' });
   });
 }
 

@@ -200,7 +200,7 @@ const READS: Record<ReadName | keyof typeof reads, Call> = {
   listCustomerProducts: (entityId) =>
     reads.listCustomerProducts({ entityId, accountId: customers.get(entityId)?.id }),
   readClaimLog: (entityId) => reads.readClaimLog({ entityId, claimId: record }),
-  readClaimHubs: (entityId) => reads.readClaimHubs({ entityId }),
+  readCompanyHubs: (entityId) => reads.readCompanyHubs({ entityId }),
   readClaimBins: (entityId) => reads.readClaimBins({ entityId, hubId: record }),
   readClaimVendors: (entityId) => reads.readClaimVendors({ entityId }),
   readReturnedItemBins: (entityId) => reads.readReturnedItemBins({ entityId, itemId: other }),
@@ -285,7 +285,7 @@ describe('a person of two roles, over all their companies', () => {
 
   it('does nothing in a company they do not view, and nothing signed out', async () => {
     choose(ONE);
-    for (const call of [...Object.values(CHANGES), READS.listLeftovers, READS.readClaimHubs]) {
+    for (const call of [...Object.values(CHANGES), READS.listLeftovers, READS.readCompanyHubs]) {
       expect(await call(TWO)).toMatchObject({ ok: false, error: 'forbidden' });
       expect(await call(THREE)).toMatchObject({ ok: false, error: 'forbidden' });
     }

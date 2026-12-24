@@ -60,7 +60,7 @@ const CALLS: Record<keyof typeof actions, () => Promise<Outcome>> = {
   listCustomerProducts: () => actions.listCustomerProducts({ accountId: newId() }),
   readClaimLog: () => actions.readClaimLog(claim),
   findClaimCustomers: () => actions.findClaimCustomers({ q: 'Ramesh' }),
-  readClaimHubs: () => actions.readClaimHubs({ entityId: 1 }),
+  readCompanyHubs: () => actions.readCompanyHubs({ entityId: 1 }),
   readClaimBins: () => actions.readClaimBins({ entityId: 1, hubId: newId() }),
   readClaimVendors: () => actions.readClaimVendors({ entityId: 1 }),
   readReturnedItemBins: () => actions.readReturnedItemBins({ entityId: 1, itemId: newId() }),

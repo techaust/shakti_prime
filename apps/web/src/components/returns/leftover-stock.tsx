@@ -3,17 +3,15 @@
 import type { SurplusSuggestionsDto } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { unholdSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
+import { AskedForm } from '../inventory/asked-form';
 import { useCommand } from '../screens/use-command';
 
 /** The dialog loads on first use, so the picking screen carries none of its code until then. */
-const UseLeftoversDialog = dynamic(() =>
-  import('./use-leftovers-dialog').then((m) => m.UseLeftoversDialog),
-);
+const loadDialog = () => import('./use-leftovers-dialog');
 
 /** A dispatch line as the leftover stock section reads it. */
 export interface LeftoverLine {
@@ -47,6 +45,9 @@ export function LeftoverStock({
   const t = useTranslations('returns.leftovers');
   const router = useRouter();
   const [using, setUsing] = useState<LeftoverLine | undefined>();
+  const close = () => {
+    setUsing(undefined);
+  };
   const unhold = useCommand(unholdSurplus);
   const shown = lines.filter(
     (l) =>
@@ -123,15 +124,22 @@ export function LeftoverStock({
         </p>
       )}
       {using === undefined || usingHere === undefined ? null : (
-        <UseLeftoversDialog
-          entityId={entityId}
-          dispatchId={dispatchId}
-          line={using}
-          lots={usingHere.lots}
-          onClose={() => {
-            setUsing(undefined);
-          }}
-        />
+        <AskedForm
+          load={loadDialog}
+          coming={t('useLabel', { item: using.itemName })}
+          failed={t('notOpened')}
+          onClose={close}
+        >
+          {({ UseLeftoversDialog }) => (
+            <UseLeftoversDialog
+              entityId={entityId}
+              dispatchId={dispatchId}
+              line={using}
+              lots={usingHere.lots}
+              onClose={close}
+            />
+          )}
+        </AskedForm>
       )}
     </section>
   );

@@ -2,17 +2,14 @@
 
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { warrantyClaimHref } from '../../screens/warranty';
+import { AskedForm } from './asked-form';
 import type { RaiseClaimOn } from './raise-claim-dialog';
 
 // The dialog loads on first use, so Account 360 and the serial's page ship only the button.
-const RaiseClaimDialog = dynamic(
-  () => import('./raise-claim-dialog').then((m) => m.RaiseClaimDialog),
-  { loading: () => null },
-);
+const loadDialog = () => import('./raise-claim-dialog');
 
 /**
  * Start a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
@@ -23,6 +20,9 @@ export function RaiseClaimButton({ entityId, on }: { entityId: number; on: Raise
   const router = useRouter();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
   return (
     <>
       <Button
@@ -35,18 +35,25 @@ export function RaiseClaimButton({ entityId, on }: { entityId: number; on: Raise
         {t('raise')}
       </Button>
       {open ? (
-        <RaiseClaimDialog
-          entityId={entityId}
-          on={on}
-          returnFocusTo={() => [button.current]}
-          onClose={() => {
-            setOpen(false);
-          }}
-          onSaved={(claim) => {
-            setOpen(false);
-            router.push(warrantyClaimHref(claim.entityId, claim.id));
-          }}
-        />
+        <AskedForm
+          load={loadDialog}
+          coming={t('raise')}
+          failed={t('ask.notOpened')}
+          onClose={close}
+        >
+          {({ RaiseClaimDialog }) => (
+            <RaiseClaimDialog
+              entityId={entityId}
+              on={on}
+              returnFocusTo={() => [button.current]}
+              onClose={close}
+              onSaved={(claim) => {
+                close();
+                router.push(warrantyClaimHref(claim.entityId, claim.id));
+              }}
+            />
+          )}
+        </AskedForm>
       ) : null}
     </>
   );

@@ -31,8 +31,8 @@ function standingOf(t: Words, row: ClaimWorkRowDto): Standing {
       return { tone: 'warning', badge: t('toSend'), detail: row.itemName };
     case 'vendor_answer':
       return {
-        tone: 'info',
-        badge: t('withVendor', { vendor: row.vendorName ?? '' }),
+        tone: row.askVendor ? 'warning' : 'info',
+        badge: t(row.askVendor ? 'askVendor' : 'withVendor', { vendor: row.vendorName ?? '' }),
         detail: t('sentAgo', {
           days: row.days ?? 0,
           reference: row.supplierRmaRef ?? 'none',
@@ -56,8 +56,8 @@ function standingOf(t: Words, row: ClaimWorkRowDto): Standing {
 /**
  * Warranty claims by who has the next move, the one that waits longest first (docs/03-roadmap-
  * appendix/phase3.md §7.5): the customer, what each waits for, what is wrong, since when, and at
- * most the one button that is the reader's own in that row's company. A finished one says how it
- * ended. No cost: a claim's costs are on its page, for whoever reads costs.
+ * most the one button that is the reader's own in that row's company. One whose vendor has to be
+ * asked for an answer says so, and stands first by its age. A finished one says how it ended. No cost: a claim's costs are on its page, for whoever reads costs.
  */
 export async function ClaimWorkList({
   rows,

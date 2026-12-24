@@ -15,8 +15,11 @@ import { LeftoverMore } from './leftover-more';
 const muted = 'text-text-muted text-body-dense';
 const link = 'text-accent-text hover:underline';
 
-/** The page of what a leftover came from; none for a change of stock, which has no page. */
-function sourceHref(row: LeftoverRowDto): Route | undefined {
+/**
+ * The page of what a leftover came from; none for a change of stock, which has no page, nor for an
+ * order whose page the person does not open.
+ */
+function sourceHref(row: LeftoverRowDto, opensOrders: boolean): Route | undefined {
   const { kind, id } = row.source;
   if (id === null) return undefined;
   switch (kind) {
@@ -25,7 +28,7 @@ function sourceHref(row: LeftoverRowDto): Route | undefined {
     case 'return':
       return returnHref(id);
     case 'order':
-      return orderHref(row.entityId, id);
+      return opensOrders ? orderHref(row.entityId, id) : undefined;
     case 'count':
       return `/inventory/counts/${id}` as Route;
     case 'adjustment':
@@ -45,7 +48,7 @@ export async function LeftoverList({
   now,
 }: {
   rows: readonly LeftoverRowDto[];
-  rightsOf: (entityId: number) => { writesOff: boolean };
+  rightsOf: (entityId: number) => { writesOff: boolean; opensOrders: boolean };
   /** The companies' names, while the list covers several. */
   companies: Readonly<Record<number, string>> | undefined;
   now: Date;
@@ -151,7 +154,7 @@ export async function LeftoverList({
               single: row.serialNo !== null,
             }}
             canWriteOff={row.state === 'available' && rightsOf(row.entityId).writesOff}
-            source={sourceHref(row)}
+            source={sourceHref(row, rightsOf(row.entityId).opensOrders)}
           />
         ),
       }}

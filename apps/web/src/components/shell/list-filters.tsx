@@ -53,7 +53,8 @@ const TYPING_REST_MS = 300;
 /**
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
- * of company keep what was chosen. On a phone the row slides sideways inside itself.
+ * of company keep what was chosen. On a phone the row slides sideways inside itself,
+ * and a search box takes the room there is beside it.
  */
 export function ListFilters({
   label,
@@ -128,7 +129,7 @@ export function ListFilters({
         className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
       >
         {search === undefined ? null : (
-          <span className="relative flex w-60 max-md:w-52">
+          <span className="relative flex w-60 max-md:w-52 max-md:grow">
             <SearchIcon
               aria-hidden
               className="text-text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"

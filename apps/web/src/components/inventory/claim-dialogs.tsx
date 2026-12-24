@@ -1,10 +1,11 @@
 'use client';
 
-import type { HubDto } from '@shakti/contracts';
+import type { ClaimBinsDto, ClaimVendorsDto, CustomerProductsDto, HubNamesDto } from '@shakti/contracts';
 import { Field, Input, Select } from '@shakti/ui';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { readClaimBins, readClaimVendors, readCompanyHubs } from '../../actions/return-work';
 import {
   identifyWarrantySerial,
   raiseWarrantyRma,
@@ -16,46 +17,107 @@ import { FormDialog } from '../dispatch/dispatch-actions';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { ChoicesState } from './choices-state';
 import type { ClaimAskProps } from './claim-tasks';
-import { useProductOptions } from './product-options';
+import { ProductChoice } from './product-choice';
+import { useChoices } from './use-choices';
 
-/** The bins in use of godowns and factories, of one kind, each with its hub's name. */
-function binsOf(hubs: readonly HubDto[], kind: 'storage' | 'quarantine') {
-  return hubs
-    .filter((hub) => hub.kind !== 'transit' && hub.archivedAt === null)
-    .flatMap((hub) =>
-      hub.bins
-        .filter((bin) => bin.kind === kind && bin.archivedAt === null)
-        .map((bin) => ({ id: bin.id, code: bin.code, hub: hub.name })),
-    );
+/** A hub and one of its bins, each empty until the person says it. */
+interface Place {
+  hubId: string;
+  binId: string;
 }
+const NOWHERE: Place = { hubId: '', binId: '' };
 
-function BinSelect({
+/** The hubs a product stands in: none on the road. */
+const standing = (names: HubNamesDto): HubNamesDto['hubs'] =>
+  names.hubs.filter((hub) => hub.kind !== 'transit');
+
+/**
+ * A bin, by its hub: the hubs by name, then the bins of the one that is chosen. Neither is chosen
+ * for the person, since a bin in another town is easily missed.
+ */
+function PlaceFields({
   id,
-  name,
+  entityId,
+  hubs,
+  kind,
   label,
   helper,
-  bins,
+  place,
+  onChange,
+  tried,
   error,
 }: {
   id: string;
-  name: string;
+  entityId: number;
+  hubs: HubNamesDto['hubs'];
+  kind: 'storage' | 'quarantine';
+  /** What the bin is for: "It leaves bin". */
   label: string;
   helper?: string;
-  bins: readonly { id: string; code: string; hub: string }[];
-  error: React.ReactNode;
+  place: Place;
+  onChange: (place: Place) => void;
+  /** The form was sent: what is missing is said. */
+  tried: boolean;
+  /** What the server says of the bin. */
+  error: ReactNode;
 }) {
   const t = useTranslations('warranty.ask');
+  const read = useChoices<ClaimBinsDto>(place.hubId, () =>
+    readClaimBins({ entityId, hubId: place.hubId }),
+  );
+  const bins = read.data?.bins.filter((bin) => bin.kind === kind);
   return (
-    <Field id={id} label={label} helper={helper} error={error}>
-      <Select name={name}>
-        {bins.map((bin) => (
-          <option key={bin.id} value={bin.id}>
-            {t('binOf', { bin: bin.code, hub: bin.hub })}
-          </option>
-        ))}
-      </Select>
-    </Field>
+    <>
+      <Field
+        id={`${id}-hub`}
+        label={t(`hubOf.${kind}`)}
+        error={tried && place.hubId === '' ? t('hubMissing') : undefined}
+      >
+        <Select
+          value={place.hubId}
+          onChange={(event) => {
+            onChange({ hubId: event.target.value, binId: '' });
+          }}
+        >
+          <option value="">{t('chooseHub')}</option>
+          {hubs.map((hub) => (
+            <option key={hub.id} value={hub.id}>
+              {hub.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {place.hubId === '' ? null : bins === undefined ? (
+        <ChoicesState
+          choices={read}
+          waiting={t('binsWaiting')}
+          missing={tried ? t('binMissing') : undefined}
+        />
+      ) : (
+        <Field
+          id={id}
+          label={label}
+          helper={bins.length === 0 ? t(`noBin.${kind}`) : helper}
+          error={tried && place.binId === '' ? t('binMissing') : error}
+        >
+          <Select
+            value={place.binId}
+            onChange={(event) => {
+              onChange({ ...place, binId: event.target.value });
+            }}
+          >
+            <option value="">{t('chooseBin')}</option>
+            {bins.map((bin) => (
+              <option key={bin.id} value={bin.id}>
+                {bin.code}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+    </>
   );
 }
 
@@ -63,15 +125,17 @@ function BinSelect({
 export function FindDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskProps) {
   const t = useTranslations('warranty.ask');
   const find = useCommand(identifyWarrantySerial);
-  const options = useProductOptions(claim.products);
+  const [read, setRead] = useState<CustomerProductsDto>();
   const [serialId, setSerialId] = useState<string>();
   const [tried, setTried] = useState(false);
-  const none = options.every((option) => option.disabled === true);
+  // Those a claim goes on with stand first, so none among the first ones is none at all.
+  const none = read?.products.every((product) => product.refusal !== null) === true;
+  const nothing = read?.products.length === 0;
   return (
     <FormDialog
       id="claim-find"
       title={t('findTitle')}
-      intro={t(options.length === 0 ? 'findNone' : 'findNote', { customer: claim.customer })}
+      intro={t(nothing ? 'findNone' : 'findNote', { customer: claim.customer })}
       confirm={t('findSubmit')}
       pending={find.pending}
       failure={find.failure}
@@ -86,17 +150,20 @@ export function FindDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
         });
       }}
     >
-      {options.length === 0 ? null : (
-        <RadioField
-          legend={t('product')}
-          name="serialId"
-          value={serialId}
-          onValueChange={setSerialId}
-          options={options}
-          error={tried && serialId === undefined ? t('productMissing') : undefined}
-        />
-      )}
-      {none && options.length > 0 ? <p className="text-text-muted">{t('allOver')}</p> : null}
+      <ProductChoice
+        accountId={claim.accountId}
+        entityId={claim.entityId}
+        legend={t('product')}
+        value={serialId}
+        onChange={setSerialId}
+        onRead={setRead}
+        missing={
+          tried && serialId === undefined
+            ? { chosen: t('productMissing'), read: t('productsFirst') }
+            : undefined
+        }
+      />
+      {none && !nothing ? <p className="text-text-muted">{t('allOver')}</p> : null}
     </FormDialog>
   );
 }
@@ -113,7 +180,12 @@ export function ReplaceDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAs
     'fromBinId',
     'faultyBinId',
   ]);
-  const quarantine = binsOf(claim.hubs, 'quarantine');
+  const { entityId } = claim;
+  const hubs = useChoices<HubNamesDto>('hubs', () => readCompanyHubs({ entityId }));
+  const [from, setFrom] = useState(NOWHERE);
+  const [to, setTo] = useState<Place>();
+  // The faulty one comes back to the hub the new one leaves, unless the person says another.
+  const back = to ?? { hubId: from.hubId, binId: '' };
   const [faulty, setFaulty] = useState<'back' | 'customer'>();
   const [tried, setTried] = useState(false);
   const [noSerial, setNoSerial] = useState(false);
@@ -131,15 +203,22 @@ export function ReplaceDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAs
         const replacementSerialNo = formText(data, 'replacementSerialNo');
         setTried(true);
         setNoSerial(replacementSerialNo === '');
-        if (replacementSerialNo === '' || faulty === undefined || replace.pending) return;
+        if (
+          replacementSerialNo === '' ||
+          from.binId === '' ||
+          faulty === undefined ||
+          (faulty === 'back' && back.binId === '') ||
+          replace.pending
+        ) {
+          return;
+        }
         replace.run(
           {
-            entityId: claim.entityId,
+            entityId,
             claimId: claim.id,
-            fromBinId: formText(data, 'fromBinId'),
+            fromBinId: from.binId,
             replacementSerialNo,
-            // Never dropped when chosen: an empty bin is refused, not taken as "not back".
-            ...(faulty === 'back' ? { faultyBinId: formText(data, 'faultyBinId') } : {}),
+            ...(faulty === 'back' ? { faultyBinId: back.binId } : {}),
           },
           () => {
             onDone(t('replaced'));
@@ -155,35 +234,46 @@ export function ReplaceDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAs
       >
         <Input name="replacementSerialNo" autoComplete="off" spellCheck={false} maxLength={100} />
       </Field>
-      <BinSelect
-        id="claim-from-bin"
-        name="fromBinId"
-        label={t('fromBin')}
-        bins={binsOf(claim.hubs, 'storage')}
-        error={fieldError('fromBinId')}
-      />
+      {hubs.data === undefined ? (
+        <ChoicesState
+          choices={hubs}
+          waiting={t('hubsWaiting')}
+          missing={tried ? t('hubMissing') : undefined}
+        />
+      ) : (
+        <PlaceFields
+          id="claim-from-bin"
+          entityId={entityId}
+          hubs={standing(hubs.data)}
+          kind="storage"
+          label={t('fromBin')}
+          place={from}
+          onChange={setFrom}
+          tried={tried}
+          error={fieldError('fromBinId')}
+        />
+      )}
       <RadioField
         legend={t('faultyWhere')}
         name="faulty"
         value={faulty}
         onValueChange={setFaulty}
         options={[
-          {
-            value: 'back',
-            label: t('faultyBack'),
-            detail: quarantine.length === 0 ? t('noQuarantineBin') : t('faultyBackNote'),
-            disabled: quarantine.length === 0,
-          },
+          { value: 'back', label: t('faultyBack'), detail: t('faultyBackNote') },
           { value: 'customer', label: t('faultyWithCustomer'), detail: t('faultyLaterNote') },
         ]}
         error={tried && faulty === undefined ? t('faultyMissing') : undefined}
       />
-      {faulty === 'back' ? (
-        <BinSelect
+      {faulty === 'back' && hubs.data !== undefined ? (
+        <PlaceFields
           id="claim-faulty-bin"
-          name="faultyBinId"
+          entityId={entityId}
+          hubs={standing(hubs.data)}
+          kind="quarantine"
           label={t('faultyBin')}
-          bins={quarantine}
+          place={back}
+          onChange={setTo}
+          tried={tried}
           error={fieldError('faultyBinId')}
         />
       ) : null}
@@ -200,6 +290,13 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
     'supplierRmaRef',
     'faultyBinId',
   ]);
+  const { entityId } = claim;
+  const vendors = useChoices<ClaimVendorsDto>('vendors', () => readClaimVendors({ entityId }));
+  const hubs = useChoices<HubNamesDto>(claim.faultyBack ? '' : 'hubs', () =>
+    readCompanyHubs({ entityId }),
+  );
+  const [place, setPlace] = useState(NOWHERE);
+  const [tried, setTried] = useState(false);
   const [vendorId, setVendorId] = useState('');
   const [missing, setMissing] = useState({ vendor: false, number: false });
   return (
@@ -214,15 +311,23 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
       onClose={onClose}
       onSubmit={(data) => {
         const supplierRmaRef = formText(data, 'supplierRmaRef');
+        setTried(true);
         setMissing({ vendor: vendorId === '', number: supplierRmaRef === '' });
-        if (vendorId === '' || supplierRmaRef === '' || send.pending) return;
+        if (
+          vendorId === '' ||
+          supplierRmaRef === '' ||
+          (!claim.faultyBack && place.binId === '') ||
+          send.pending
+        ) {
+          return;
+        }
         send.run(
           {
-            entityId: claim.entityId,
+            entityId,
             claimId: claim.id,
             vendorId,
             supplierRmaRef,
-            ...(claim.faultyBack ? {} : { faultyBinId: formText(data, 'faultyBinId') }),
+            ...(claim.faultyBack ? {} : { faultyBinId: place.binId }),
           },
           () => {
             onDone(t('sent'));
@@ -230,26 +335,33 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
         );
       }}
     >
-      <Field
-        id="claim-vendor"
-        label={t('vendor')}
-        error={missing.vendor && vendorId === '' ? t('vendorMissing') : fieldError('vendorId')}
-      >
-        <Select
-          name="vendorId"
-          value={vendorId}
-          onChange={(event) => {
-            setVendorId(event.target.value);
-          }}
+      {vendors.data === undefined ? (
+        <ChoicesState
+          choices={vendors}
+          waiting={t('vendorsWaiting')}
+          missing={missing.vendor ? t('vendorMissing') : undefined}
+        />
+      ) : (
+        <Field
+          id="claim-vendor"
+          label={t('vendor')}
+          error={missing.vendor && vendorId === '' ? t('vendorMissing') : fieldError('vendorId')}
         >
-          <option value="">{t('chooseVendor')}</option>
-          {claim.vendors.map((vendor) => (
-            <option key={vendor.id} value={vendor.id}>
-              {vendor.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
+          <Select
+            value={vendorId}
+            onChange={(event) => {
+              setVendorId(event.target.value);
+            }}
+          >
+            <option value="">{t('chooseVendor')}</option>
+            {vendors.data.vendors.map((vendor) => (
+              <option key={vendor.id} value={vendor.id}>
+                {vendor.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       <Field
         id="claim-their-number"
         label={t('theirNumber')}
@@ -258,13 +370,23 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
       >
         <Input name="supplierRmaRef" autoComplete="off" maxLength={100} />
       </Field>
-      {claim.faultyBack ? null : (
-        <BinSelect
+      {claim.faultyBack ? null : hubs.data === undefined ? (
+        <ChoicesState
+          choices={hubs}
+          waiting={t('hubsWaiting')}
+          missing={tried ? t('hubMissing') : undefined}
+        />
+      ) : (
+        <PlaceFields
           id="claim-send-bin"
-          name="faultyBinId"
+          entityId={entityId}
+          hubs={standing(hubs.data)}
+          kind="quarantine"
           label={t('faultyBin')}
           helper={t('faultyBinNote')}
-          bins={binsOf(claim.hubs, 'quarantine')}
+          place={place}
+          onChange={setPlace}
+          tried={tried}
           error={fieldError('faultyBinId')}
         />
       )}

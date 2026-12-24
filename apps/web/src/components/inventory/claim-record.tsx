@@ -39,27 +39,28 @@ const BADGE: Record<WarrantyClaimDto['state'], StatusTone> = {
 export async function ClaimBadge({ claim }: { claim: WarrantyClaimDto }) {
   const t = await getTranslations('warranty.record.badge');
   return (
-    <StatusBadge tone={BADGE[claim.state]}>
-      {t(claim.state, { vendor: claim.vendor?.name ?? '' })}
+    <StatusBadge tone={claim.vendorWait?.ask === true ? 'warning' : BADGE[claim.state]}>
+      {t(claim.vendorWait?.ask === true ? 'ask' : claim.state, {
+        vendor: claim.vendor?.name ?? '',
+      })}
     </StatusBadge>
   );
 }
 
 /**
- * The one thing a claim waits for, with its button for a person who may do it, or who does. How long
- * a vendor has not answered is said in days, with no colour: nobody has set a limit.
+ * The one thing a claim waits for, with its button for a person who may do it, or who does. A vendor
+ * who has not answered for as long as the workshop waits (`warranty.vendorAnswerDays`) is to be
+ * asked: the band then says for how many days. The day it was sent is the day the claim went to the
+ * vendor, which a count of the stock never hides.
  */
 export async function ClaimBand({
   claim,
   customer,
-  sentAt,
   rights,
   now,
 }: {
   claim: WarrantyClaimDto;
   customer: string;
-  /** When the faulty one went to the vendor. */
-  sentAt: string | undefined;
   rights: ClaimRights;
   now: Date;
 }) {
@@ -91,9 +92,12 @@ export async function ClaimBand({
       detail: claim.serial?.state === 'faulty' ? t('faultyHereNote') : t('faultyOutNote'),
     },
     vendor_answer: {
-      title: t('noAnswer', { vendor: claim.vendor?.name ?? '' }),
-      detail: t('noAnswerNote', {
-        when: sentAt === undefined ? '' : day(sentAt),
+      title: t(claim.vendorWait?.ask === true ? 'askVendor' : 'noAnswer', {
+        vendor: claim.vendor?.name ?? '',
+        days: claim.vendorWait?.days ?? 0,
+      }),
+      detail: t(claim.vendorWait?.ask === true ? 'askVendorNote' : 'noAnswerNote', {
+        when: day(claim.stateChangedAt),
         reference: claim.supplierRmaRef ?? '',
       }),
     },
@@ -133,6 +137,9 @@ export async function ClaimSteps({
     at('sent_to_vendor'),
     at('settled'),
   ];
+  // The step it reached last has its day on the claim itself, whatever the log could not tell.
+  const reached = CLAIM_STEPS.findIndex((step) => step === claim.state);
+  if (reached > 1) days[reached] = formatDate(claim.stateChangedAt);
   const after = CLAIM_STEPS[now + 1];
   const stateOf = (i: number) => (i < now ? 'done' : i === now ? 'now' : 'next');
   return (

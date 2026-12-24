@@ -3,13 +3,11 @@
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
+import { AskedForm } from '../inventory/asked-form';
 
-// Few leftovers are ever written off, so its question is fetched when it is asked. It never draws on
-// the server, so React's own lazy does, which weighs nothing on the list.
-const WriteOffQuestion = lazy(() =>
-  import('./write-off-question').then((m) => ({ default: m.WriteOffQuestion })),
-);
+// Few leftovers are ever written off, so its question is fetched when it is asked.
+const loadQuestion = () => import('./write-off-question');
 
 /** The leftover a row stands for. */
 export interface LeftoverLot {
@@ -39,6 +37,9 @@ export function LeftoverMore({
   const shell = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
+  const close = () => {
+    setAsking(false);
+  };
   const items: MoreItem[] = [
     ...(source === undefined ? [] : [{ id: 'source', label: t('seeSource'), href: source }]),
     ...(canWriteOff
@@ -64,15 +65,20 @@ export function LeftoverMore({
         items={items}
       />
       {asking ? (
-        <Suspense fallback={null}>
-          <WriteOffQuestion
-            lot={lot}
-            returnFocusTo={() => [button.current]}
-            onClose={() => {
-              setAsking(false);
-            }}
-          />
-        </Suspense>
+        <AskedForm
+          load={loadQuestion}
+          coming={t('writeOff')}
+          failed={t('writeOffFailed')}
+          onClose={close}
+        >
+          {({ WriteOffQuestion }) => (
+            <WriteOffQuestion
+              lot={lot}
+              returnFocusTo={() => [button.current]}
+              onClose={close}
+            />
+          )}
+        </AskedForm>
       ) : null}
     </>
   );

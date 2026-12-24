@@ -52,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * for with its button, its steps, what is wrong, what happened so far and the product. `?company=`
  * names its company; without it the claim is looked for in the companies the person reads stock in,
  * and one they may not read shows the not-found screen. The costs are read only for a holder of
- * `finance.cost.read`; what a form chooses from, only for whoever takes that step.
+ * `finance.cost.read`; what a form chooses from, it reads when it is opened.
  */
 export default async function WarrantyClaimPage({
   params,
@@ -93,14 +93,11 @@ export default async function WarrantyClaimPage({
   const wait = claimWait(claim.state);
   const act = wait === undefined ? undefined : ACT_OF[wait];
   const mine = act !== undefined && mayAct(act, rights) ? act : undefined;
-  const [log, costs, products, hubs, vendors] = await Promise.all([
+  const [log, costs] = await Promise.all([
     readClaimLog({ entityId, claimId: id }),
     hasGrant(grants, 'finance.cost.read', 'entity')
       ? readWarrantyClaimCosts({ entityId, claimId: id })
       : undefined,
-    mine === 'find' ? listCustomerProducts({ entityId, accountId: claim.account.id }) : undefined,
-    mine === 'replace' || mine === 'send' ? listHubs({}) : undefined,
-    mine === 'send' ? listVendors({ limit: 200 }) : undefined,
   ]);
   const recorded = log.ok ? log.data : undefined;
   const now = new Date();
@@ -117,14 +114,12 @@ export default async function WarrantyClaimPage({
         id,
         entityId,
         claimNo: claim.claimNo,
+        accountId: claim.account.id,
         customer,
         itemName: claim.item?.name ?? null,
         vendor: claim.vendor?.name ?? null,
         faultyBack: claim.serial?.state === 'faulty',
         state: claim.state,
-        products: products?.ok === true ? products.data.products : [],
-        hubs: hubs?.ok === true ? hubs.data.hubs : [],
-        vendors: vendors?.ok === true ? vendors.data.items.filter((v) => v.isActive) : [],
       }}
       start={start}
     >
@@ -159,7 +154,6 @@ export default async function WarrantyClaimPage({
           <ClaimBand
             claim={claim}
             customer={customer}
-            sentAt={recorded?.steps.find((step) => step.kind === 'sent_to_vendor')?.at}
             rights={rights}
             now={now}
           />

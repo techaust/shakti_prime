@@ -6,7 +6,12 @@ import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { listLeftovers, listReturnWork, readReturnTabs } from '../../../../actions/return-work';
+import {
+  listLeftovers,
+  listReturnWork,
+  readCompanyHubs,
+  readReturnTabs,
+} from '../../../../actions/return-work';
 import { listHubNames } from '../../../../actions/stock-work';
 import { HiddenHubs } from '../../../../components/inventory/stock-lists';
 import { LeftoverList } from '../../../../components/returns/leftover-list';
@@ -18,7 +23,7 @@ import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
-import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list';
+import { readGrown, searchParam, stepsParam, withQuery } from '../../../../screens/grown-list';
 import { firstFailure } from '../../../../screens/result';
 import {
   formerReturns,
@@ -32,7 +37,7 @@ import {
 } from '../../../../screens/returns';
 import { tabCount } from '../../../../screens/tab-count';
 import { grantsIn } from '../dispatch/read';
-import { returnGrants, stockCompanies } from './companies';
+import { listedCompany, returnGrants, stockCompanies } from './companies';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,10 +70,11 @@ export default async function ReturnsPage({
     const kind = typeof query.kind === 'string' ? query.kind : undefined;
     redirect(withQuery(RETURNS_PATH, { company, kind, ...former }));
   }
-  const entityId = asked ?? (ids.length === 1 ? ids[0] : undefined);
+  const entityId = listedCompany(asked, ids, principal.entityIds);
   const scope = entityId === undefined ? {} : { entityId };
   const ask = returnsAsk(query);
   const hubId = typeof query.hub === 'string' && UUID.test(query.hub) ? query.hub : undefined;
+  const q = searchParam(query.q);
   const steps = stepsParam(query.show);
   const now = new Date();
   const several = ids.length > 1 && entityId === undefined ? companies : undefined;
@@ -77,10 +83,11 @@ export default async function ReturnsPage({
     ...scope,
     ...(ask.state === undefined ? {} : { state: ask.state }),
     ...(hubId === undefined ? {} : { hubId }),
+    ...(q === undefined ? {} : { q }),
   };
   const [t, hubs, tabs, returns, leftovers] = await Promise.all([
     getTranslations('returns'),
-    listHubNames(),
+    entityId === undefined ? listHubNames() : readCompanyHubs({ entityId }),
     readReturnTabs(scope),
     ask.view === 'leftovers'
       ? undefined
@@ -99,7 +106,7 @@ export default async function ReturnsPage({
   const list = returns ?? leftovers;
   const failure = list === undefined ? undefined : firstFailure(list);
   const shown = list?.ok === true ? list.data.items.length : 0;
-  const kept = { company, view: ask.view, kind: ask.kind, state: ask.state, hub: hubId };
+  const kept = { company, view: ask.view, kind: ask.kind, state: ask.state, hub: hubId, q };
   const counts: Record<ReturnTab, number | null> = tabs.ok
     ? { to_do: tabs.data.toDo, leftovers: tabs.data.leftovers, finished: tabs.data.finished }
     : { to_do: null, leftovers: null, finished: null };
@@ -108,6 +115,7 @@ export default async function ReturnsPage({
     return {
       ...returnGrants(grants),
       writesOff: hasGrant(grants, 'inventory.stock.adjust', 'entity'),
+      opensOrders: hasGrant(grants, 'crm.account.read', 'own'),
     };
   };
   const rights = ids.map((id) => rightsOf(id));
@@ -167,9 +175,15 @@ export default async function ReturnsPage({
     >
       <ListFilters
         label={t('filters.label')}
+        search={{
+          param: 'q',
+          label: t(ask.view === 'leftovers' ? 'filters.findLeftover' : 'filters.findReturn'),
+          least: 1,
+        }}
         filters={await filterRow({
           ask,
           companies: ids.length > 1 ? companies : {},
+          only: entityId !== asked ? entityId : undefined,
           hubs: hubs.ok ? hubs.data.hubs : [],
         })}
       />
@@ -197,7 +211,12 @@ export default async function ReturnsPage({
       {list?.ok === true && shown === 0 ? (
         <Nothing
           view={ask.view}
-          filtered={ask.kind !== undefined || ask.state !== undefined || hubId !== undefined}
+          filtered={
+            ask.kind !== undefined ||
+            ask.state !== undefined ||
+            hubId !== undefined ||
+            q !== undefined
+          }
           company={company}
         />
       ) : null}

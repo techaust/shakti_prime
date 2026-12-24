@@ -1,11 +1,9 @@
 'use client';
 
-import type { CustomerProductDto, HubDto, VendorListRowDto } from '@shakti/contracts';
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { rejectWarrantyClaim } from '../../actions/warranty';
@@ -13,21 +11,18 @@ import type { ClaimAct } from '../../screens/warranty';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { FailureWords } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { AskedForm } from './asked-form';
 import { useInBrowser } from './use-in-browser';
 
-// Each form is fetched when it is first opened.
-const forms = () => import('./claim-dialogs');
-const loading = () => null;
-const FindDialog = dynamic(() => forms().then((m) => m.FindDialog), { loading });
-const ReplaceDialog = dynamic(() => forms().then((m) => m.ReplaceDialog), { loading });
-const SendDialog = dynamic(() => forms().then((m) => m.SendDialog), { loading });
-const AnswerDialog = dynamic(() => forms().then((m) => m.AnswerDialog), { loading });
+// The forms are fetched when one is first opened.
+const loadForms = () => import('./claim-dialogs');
 
-/** The claim's facts its forms need, and what each chooses from. */
+/** The claim's facts its forms need; what one chooses from, it reads when it is opened. */
 export interface ClaimFacts {
   id: string;
   entityId: number;
   claimNo: string;
+  accountId: string;
   /** The customer, or that the reader may not know them. */
   customer: string;
   itemName: string | null;
@@ -36,10 +31,6 @@ export interface ClaimFacts {
   faultyBack: boolean;
   /** Changes with every step, so that the keyboard finds its place again. */
   state: string;
-  /** What the customer has from the company, while the faulty one is still to find. */
-  products: readonly CustomerProductDto[];
-  hubs: readonly HubDto[];
-  vendors: readonly VendorListRowDto[];
 }
 
 type Task = ClaimAct | 'turn_down';
@@ -71,6 +62,7 @@ export function ClaimTasks({
   start: ClaimAct | undefined;
   children: ReactNode;
 }) {
+  const t = useTranslations('warranty');
   const router = useRouter();
   const path = usePathname();
   const { bar: place, acted } = useKeptPlace(claim);
@@ -106,10 +98,27 @@ export function ClaimTasks({
       }}
     >
       {children}
-      {task === 'find' ? <FindDialog {...ask} /> : null}
-      {task === 'replace' ? <ReplaceDialog {...ask} /> : null}
-      {task === 'send' ? <SendDialog {...ask} /> : null}
-      {task === 'answer' ? <AnswerDialog {...ask} /> : null}
+      {task === undefined || task === 'turn_down' ? null : (
+        <AskedForm
+          load={loadForms}
+          coming={t(`record.band.acts.${task}`)}
+          failed={t('ask.notOpened')}
+          onClose={close}
+        >
+          {({ FindDialog, ReplaceDialog, SendDialog, AnswerDialog }) => {
+            switch (task) {
+              case 'find':
+                return <FindDialog {...ask} />;
+              case 'replace':
+                return <ReplaceDialog {...ask} />;
+              case 'send':
+                return <SendDialog {...ask} />;
+              case 'answer':
+                return <AnswerDialog {...ask} />;
+            }
+          }}
+        </AskedForm>
+      )}
       {task === 'turn_down' ? <TurnDownQuestion {...ask} /> : null}
     </TasksContext>
   );
@@ -156,8 +165,9 @@ export function ClaimPlace({ label, children }: { label: string; children: React
       role="group"
       aria-label={label}
       tabIndex={-1}
-      // With nothing to wait for it takes no room, and still holds the keyboard's place.
-      className="rounded-xl empty:absolute"
+      // With nothing to wait for it takes no room and draws no ring, and still holds the
+      // keyboard's place.
+      className="rounded-xl empty:absolute empty:outline-none"
     >
       {children}
     </div>

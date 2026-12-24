@@ -4,20 +4,18 @@ import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { cancelReturn, receiveReturn } from '../../actions/returns';
 import type { ReturnAct } from '../../screens/returns';
 import { useKeptPlace } from '../dispatch/use-kept-place';
+import { AskedForm } from '../inventory/asked-form';
 import { useInBrowser } from '../inventory/use-in-browser';
 import { FailureWords } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
 // The form is fetched when it is first opened.
-const SendDialog = dynamic(() => import('./send-dialog').then((m) => m.SendDialog), {
-  loading: () => null,
-});
+const loadSend = () => import('./send-dialog');
 
 /** The return facts its questions need. */
 export interface ReturnFacts {
@@ -56,6 +54,7 @@ export function ReturnTasks({
   start: ReturnAct | undefined;
   children: ReactNode;
 }) {
+  const t = useTranslations('returns.ask');
   const router = useRouter();
   const path = usePathname();
   const { bar: place, acted } = useKeptPlace(ret);
@@ -91,7 +90,11 @@ export function ReturnTasks({
     >
       {children}
       {task === 'receive' ? <ReceiveQuestion {...ask} /> : null}
-      {task === 'send' ? <SendDialog {...ask} /> : null}
+      {task === 'send' ? (
+        <AskedForm load={loadSend} coming={t('send')} failed={t('notOpened')} onClose={close}>
+          {({ SendDialog }) => <SendDialog {...ask} />}
+        </AskedForm>
+      ) : null}
       {task === 'cancel' ? <CancelQuestion {...ask} /> : null}
     </TasksContext>
   );
@@ -168,8 +171,9 @@ export function ReturnPlace({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       tabIndex={-1}
-      // With nothing to wait for it takes no room, and still holds the keyboard's place.
-      className="rounded-xl empty:absolute"
+      // With nothing to wait for it takes no room and draws no ring, and still holds the
+      // keyboard's place.
+      className="rounded-xl empty:absolute empty:outline-none"
     >
       {children}
     </div>

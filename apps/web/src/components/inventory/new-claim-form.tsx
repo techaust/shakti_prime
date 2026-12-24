@@ -1,6 +1,6 @@
 'use client';
 
-import type { CustomerProductsDto } from '@shakti/contracts';
+import type { CustomerProductDto, CustomerProductsDto } from '@shakti/contracts';
 import { Button, Field, Textarea, toast } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
@@ -8,16 +8,15 @@ import { SuggestBox } from '@shakti/ui/suggest-box';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { listCustomers } from '../../actions/crm';
-import { listCustomerProducts } from '../../actions/return-work';
+import { findClaimCustomers } from '../../actions/return-work';
 import { raiseWarrantyClaim } from '../../actions/warranty';
 import { CLAIMS_PATH, warrantyClaimHref } from '../../screens/warranty';
-import { FailureWords, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
 import { FormFailure } from './form-failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import { useProductOptions } from './product-options';
+import { ProductChoice } from './product-choice';
 
 const FORM = 'claim-new';
 /** The choice of a person who does not know the product: it is found later, on the claim. */
@@ -34,7 +33,7 @@ interface FoundCustomer {
 
 /** The customers the words find, each once however many companies they buy from. */
 async function findCustomers(q: string): Promise<FoundCustomer[]> {
-  const result = await listCustomers({ q, limit: FOUND_MOST });
+  const result = await findClaimCustomers({ q, limit: FOUND_MOST });
   if (!result.ok) throw new Error(result.error);
   const found = new Map<string, FoundCustomer>();
   for (const { accountId, name, village, phoneLast4 } of result.data.items) {
@@ -69,18 +68,14 @@ export function NewClaimForm({
   const [customer, setCustomer] = useState<FoundCustomer>();
   const [found, setFound] = useState<CustomerProductsDto>();
   const [choice, setChoice] = useState<string>();
+  const [product, setProduct] = useState<CustomerProductDto>();
   const [company, setCompany] = useState<string>();
   const [fault, setFault] = useState('');
   const [tried, setTried] = useState(false);
-  const products = useQuery<CustomerProductsDto>(customer?.accountId);
   const raise = useCommand(raiseWarrantyClaim);
   const { fieldError, formFailure } = useFieldFailure(raise.failure, ['reportedFault']);
 
-  const own = (id: number) => id in companies;
-  const shown = (found?.products ?? []).filter((product) => own(product.entityId));
-  const theirs = (found?.entityIds ?? []).filter(own);
-  const options = useProductOptions(shown, theirs.length > 1 ? companies : undefined);
-  const product = shown.find((each) => each.serialId === choice);
+  const theirs = (found?.entityIds ?? []).filter((id) => id in companies);
   const asksCompany = choice === UNKNOWN && theirs.length > 1;
   const entityId =
     product?.entityId ??
@@ -88,7 +83,7 @@ export function NewClaimForm({
     undefined;
   const missing = {
     customer: customer === undefined,
-    product: found !== undefined && choice === undefined,
+    product: customer !== undefined && choice === undefined,
     company: asksCompany && company === undefined,
     fault: fault.trim().length < 3,
   };
@@ -98,13 +93,11 @@ export function NewClaimForm({
     (fault.trim() === '' ? 0 : 1);
   const guard = useLeaveGuard((changes > 0 || text.trim() !== '') && !raise.pending);
 
-  const read = (accountId: string) => {
-    products.load(() => listCustomerProducts({ accountId }), setFound);
-  };
   const clear = () => {
     setCustomer(undefined);
     setFound(undefined);
     setChoice(undefined);
+    setProduct(undefined);
     setCompany(undefined);
   };
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -122,7 +115,7 @@ export function NewClaimForm({
       requestAnimationFrame(() => {
         form.current
           ?.querySelector<HTMLElement>(
-            '[aria-invalid="true"], fieldset[aria-describedby] input:not(:disabled)',
+            '[aria-invalid="true"], fieldset[aria-describedby] input:not(:disabled), [data-ask-again]',
           )
           ?.focus();
       });
@@ -194,7 +187,6 @@ export function NewClaimForm({
               clear();
               setText(each.name);
               setCustomer(each);
-              read(each.accountId);
             }}
             words={{
               list: t('find.list'),
@@ -206,39 +198,30 @@ export function NewClaimForm({
             }}
           />
         </Field>
-        <div aria-live="polite" className="empty:hidden">
-          {products.pending ? <p className="text-text-muted">{t('productsWaiting')}</p> : null}
-          {customer !== undefined && products.failure !== undefined && !products.pending ? (
-            <div className="flex flex-col items-start gap-2">
-              <FailureWords failure={products.failure} />
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  read(customer.accountId);
-                }}
-              >
-                {common('tryAgain')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-        {found === undefined || customer === undefined ? null : (
+        {customer === undefined ? null : (
           <>
-            <RadioField
+            <ProductChoice
+              key={customer.accountId}
+              accountId={customer.accountId}
+              companies={companies}
               legend={t('product')}
-              name="product"
               value={choice}
-              onValueChange={setChoice}
-              options={[
-                ...options,
-                {
-                  value: UNKNOWN,
-                  label: t('unknown'),
-                  detail: shown.length === 0 ? t('noneNote') : t('unknownNote'),
-                },
-              ]}
-              error={tried && missing.product ? t('productMissing') : undefined}
+              onChange={(next, chosen) => {
+                setChoice(next);
+                setProduct(chosen);
+              }}
+              onRead={setFound}
+              unknown={{
+                value: UNKNOWN,
+                label: t('unknown'),
+                detail: t('unknownNote'),
+                none: t('noneNote'),
+              }}
+              missing={
+                tried && missing.product
+                  ? { chosen: t('productMissing'), read: t('productsFirst') }
+                  : undefined
+              }
             />
             {asksCompany ? (
               <RadioField
