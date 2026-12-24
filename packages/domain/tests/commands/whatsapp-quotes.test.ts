@@ -62,6 +62,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
@@ -408,6 +409,96 @@ describe('sales.quote.send by WhatsApp (SAL-05)', () => {
     const cc = await createTestPrincipal('tele_caller_cc', [E]);
     expect(await failure(cc, sendQuote, input)).toMatchObject({ code: 'forbidden' });
     expect(await failure(execOther, sendQuote, input)).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, point 6)', () => {
+  /** Another person of the customer, with a number of their own. */
+  async function relativeOf(customer: Customer): Promise<Customer> {
+    const phone = testPhone();
+    const contactId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by) values (${contactId}, 'S3 test relative', ${lc.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+                 values (${customer.accountId}, ${contactId}, 'family', ${lc.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+                 values (${newId()}, ${contactId}, ${`+91${phone}`}, true, ${lc.id})`;
+      }),
+    );
+    return { ...customer, contactId, waId: `91${phone}` };
+  }
+  const asks = (customer: Customer, contactId: string | null) =>
+    asMigrator(
+      (m) => m`update opportunities set contact_id = ${contactId} where id = ${customer.leadId}`,
+    );
+  /** What the send dialog says of the quote, and then the send, whose chat the event names. */
+  async function sendIt(customer: Customer): Promise<{ dialog: unknown; sent: unknown }> {
+    const draft = await draftQuote(customer);
+    const dialog = await asPrincipal(lc, (ctx) =>
+      readQuoteWhatsAppReadiness(ctx, { entityId: E, quoteId: draft.id }),
+    );
+    const refused = await failure(lc, sendQuote, {
+      entityId: E,
+      quoteId: draft.id,
+      channel: 'whatsapp',
+    });
+    if (refused.reason !== undefined) return { dialog, sent: refused.reason };
+    const event = (await eventsOf(draft.id)).find((e) => e.type === 'sales.quote.sent');
+    const { threadId } = event?.payload as { threadId: string };
+    const queued = await run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'quote_sent',
+      subjectKind: 'quote',
+      subjectId: draft.id,
+      threadId,
+      values: [draft.quoteNo, 'Rs 67,200.00', '01-12-2026'],
+    });
+    expect(queued).toMatchObject({ outcome: 'queued', threadId });
+    return { dialog, sent: threadId };
+  }
+  const READY = { ready: true, reason: null };
+
+  it('is the person the lead names, though another of the customer wrote last', async () => {
+    const owner = await sizedLead();
+    const relative = await relativeOf(owner);
+    const [ownerChat, relativeChat] = [await chatOf(owner), await chatOf(relative)];
+    await consentOf(owner);
+    await consentOf(relative);
+    // The lead names the Owner, who made it; the relative's message is the newest.
+    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: ownerChat });
+    await asks(owner, relative.contactId);
+    await chatOf(owner);
+    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+  });
+
+  it('is whoever wrote last where the lead names nobody, or somebody with no chat', async () => {
+    const owner = await sizedLead();
+    const relative = await relativeOf(owner);
+    const relativeChat = await chatOf(relative);
+    await consentOf(relative);
+    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    await chatOf(owner);
+    await chatOf(relative);
+    await asks(owner, null);
+    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+  });
+
+  it('is nobody else when that person stopped messages or never agreed to them', async () => {
+    const owner = await sizedLead();
+    const relative = await relativeOf(owner);
+    const ownerChat = await chatOf(owner);
+    await chatOf(relative);
+    await consentOf(relative);
+    const refused = (reason: string) => ({ dialog: { ready: false, reason }, sent: reason });
+    expect(await sendIt(owner)).toEqual(refused('whatsapp_quote_no_consent'));
+    await consentOf(owner);
+    await run(workers(), recordWhatsAppOptOut, {
+      entityId: E,
+      threadId: ownerChat,
+      at: new Date().toISOString(),
+    });
+    expect(await sendIt(owner)).toEqual(refused('whatsapp_opted_out'));
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Principal } from '@shakti/contracts';
+import { serializeGrants, type Principal } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -300,6 +300,53 @@ describe('the link tables cannot widen scope by a direct write (review 3)', () =
       cause: { code: '42501', message: 'permission denied for table account_contacts' },
     });
     expect(await visibleIds(fx.principals.a, 'contacts')).not.toContain(foreignContact);
+  });
+
+  it("the link's own policy refuses another entity's contact too, were the column ever granted", async () => {
+    const [own, another, foreign] = [fx.contacts.a[0], fx.contacts.a[1], fx.contacts.d[0]];
+    const undone = new Error('undone');
+    const said: Record<string, unknown> = {};
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          // The right, and being that role, are given in this transaction alone, which never commits.
+          await tx`grant update (contact_id) on account_contacts to app_user`;
+          await tx`grant app_user to current_user with set true, inherit false`;
+          await tx`select set_config('app.user_id', ${fx.principals.a.id}, true),
+                          set_config('app.entity_ids', '{1}', true),
+                          set_config('app.role', ${fx.principals.a.roleKey}, true),
+                          set_config('app.permissions', ${serializeGrants(fx.principals.a.permissions)}, true),
+                          set_config('app.team_id', ${fx.principals.a.teamId ?? ''}, true)`;
+          await tx`set local role app_user`;
+          const link = async (to: string | undefined) => {
+            const rows = await tx`update account_contacts set contact_id = ${to ?? ''}
+              where account_id = ${fx.accounts.a[0] ?? ''} and contact_id = ${own ?? ''} returning contact_id`;
+            return rows.length;
+          };
+          // A person of the caller's own customers passes, so it is the clause that refuses the other.
+          said.another = await tx.savepoint(async () => {
+            const changed = await link(another);
+            await tx`update account_contacts set contact_id = ${own ?? ''}
+              where account_id = ${fx.accounts.a[0] ?? ''} and contact_id = ${another ?? ''}`;
+            return changed;
+          });
+          said.foreign = await tx
+            .savepoint(() => link(foreign))
+            .catch((e: unknown) => (e as Error).message);
+          throw undone;
+        }),
+      ),
+    ).rejects.toBe(undone);
+    expect(said).toEqual({
+      another: 1,
+      foreign: 'new row violates row-level security policy for table "account_contacts"',
+    });
+    await expect(
+      asMigrator(
+        (m) =>
+          m`select has_column_privilege('app_user', 'account_contacts', 'contact_id', 'update') as can`,
+      ),
+    ).resolves.toEqual([{ can: false }]);
   });
 
   it('a contact has one primary phone', async () => {
