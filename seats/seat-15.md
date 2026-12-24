@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 21:43 UTC
+updated: 24-12-2026 23:51 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1007
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/fu-files-certain.md
 wait_for: none
 done_when: report: fu-files-certain done
 note: Start now. A paper stored without its row is found by no erasure and no sweep, and it names a customer. Tests first, with two real runs beside each other.
-
-lane: 1032
-role: review
-branch: fix/fu-as-read-a
-run_file: docs/runs/phase7/fu-read-then-done.md
-wait_for: report: fu-as-read-a done
-done_when: review: fu-as-read-a done
-note: You know the helper best. Each command by its own row: two people, two connections, the change still open; a person without the rates; is the sentence true and the record as the second person left it; and does any caller that is no screen (a worker, the field app, an assistant) now get refused that should not.
 
 lane: 1042
 role: review
