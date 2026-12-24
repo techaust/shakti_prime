@@ -49,7 +49,11 @@ vi.mock('../../actions/messaging', () => ({
   returnThread: vi.fn(),
 }));
 vi.mock('../../actions/files', () => ({}));
-vi.mock('../../actions/agents', () => ({ rejectSuggestion: vi.fn() }));
+vi.mock('../../actions/agents', () => ({
+  approveSuggestion: vi.fn(),
+  editSuggestion: vi.fn(),
+  rejectSuggestion: vi.fn(),
+}));
 vi.mock('../concierge/draft-line', () => ({
   useDraft: () => ({
     draft: null,

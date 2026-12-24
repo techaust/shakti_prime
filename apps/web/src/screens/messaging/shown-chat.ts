@@ -16,11 +16,14 @@ export const lastOf = (view: ThreadViewDto): string =>
   `${view.messages[0]?.id ?? ''} ${view.thread.lastInboundAt ?? ''}`;
 
 /**
- * Whether one of our people has answered the customer's last words: a draft for them comes too late,
- * whenever the assistant filed it. An offer sent to many answers nobody, nor does a reply that did
- * not go out.
+ * Whether one of our people has answered what a draft would answer: the customer's last words,
+ * whenever the assistant filed it, or, where the customer has written again since, the words before
+ * that reply. An offer sent to many answers nobody, nor does a reply that did not go out.
  */
-export function isAnswered({ messages }: ThreadViewDto): boolean {
+export function isAnswered(
+  { messages }: ThreadViewDto,
+  draft?: { createdAt: string } | null,
+): boolean {
   const wrote = messages.findIndex((message) => message.direction === 'inbound');
   const replied = messages.findIndex(
     ({ direction, sentBy, isOffer, status }) =>
@@ -30,7 +33,10 @@ export function isAnswered({ messages }: ThreadViewDto): boolean {
       status !== 'failed' &&
       status !== 'refused',
   );
-  return replied !== -1 && (wrote === -1 || replied < wrote);
+  const reply = messages[replied];
+  if (reply === undefined) return false;
+  if (wrote === -1 || replied < wrote) return true;
+  return draft != null && Date.parse(draft.createdAt) < Date.parse(reply.createdAt);
 }
 
 /**

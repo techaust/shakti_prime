@@ -178,22 +178,37 @@ describe('the assistant’s draft on an open chat', () => {
     expect(box().value).toBe(draft.body);
   });
 
-  it('is set aside when the person has just answered in their own words', async () => {
-    const answered = open(reply(2), message(1, FIRST));
-    reads.load.mockResolvedValue({ ok: true, data: answered });
-    reads.recheck.mockResolvedValue({ ok: true, data: answered });
-    await mount(screen(asked));
-    await type('Our engineer comes on Friday.');
-    // Filed while they wrote; the page has not read of it.
+  it.each([
+    ['', [reply(2), message(1, FIRST)]],
+    [
+      ', also where the customer wrote again meanwhile',
+      [message(3, NEXT), reply(2), message(1, FIRST)],
+    ],
+  ])('is set aside when the person has just answered in their own words%s', async (_, now) => {
+    const read = { ok: true, data: open(...now) };
+    reads.recheck.mockResolvedValue({ ok: true, data: asked });
+    // The message comes into the open chat by itself, and the draft 1.5 seconds after it.
+    await mount(screen(open()));
+    await pass(WAITING_POLL_MS);
+    expect(text()).toContain(FIRST);
+    await pass(1_500);
     filed();
+    assistant.set.mockImplementation(() => {
+      assistant.draft.mockResolvedValue({ ok: true, data: { draft: null } });
+      return Promise.resolve({ ok: true, data: {} });
+    });
+    await type('Our engineer comes on Friday.');
+    reads.load.mockResolvedValue(read);
+    reads.recheck.mockResolvedValue(read);
     await click(button(en.messaging.thread.send));
     await pass(0);
     expect(assistant.own).toHaveBeenCalledOnce();
     // The box is empty, so one more press sends nobody a second answer.
     expect(box().value).toBe('');
     expect(assistant.set.mock.calls[0]?.[0]).toEqual({ entityId: 1, itemId: draft.itemId });
-    await pass(WAITING_POLL_MS);
+    for (let i = 0; i < 3; i += 1) await pass(WAITING_POLL_MS);
     expect(box().value).toBe('');
+    expect(assistant.set).toHaveBeenCalledOnce();
   });
 
   it('is not offered, and is left to its person, where a colleague has answered', async () => {

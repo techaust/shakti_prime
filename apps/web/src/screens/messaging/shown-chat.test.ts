@@ -65,6 +65,14 @@ describe('whether the customer’s last words are answered', () => {
     expect(isAnswered(of())).toBe(false);
   });
 
+  it('is so of a draft from before our reply, though the customer has written again', () => {
+    const replied = { ...ours, createdAt: '2030-03-05T10:02:00.000Z' };
+    const view = of(said, replied, said);
+    expect(isAnswered(view, { createdAt: '2030-03-05T10:01:59.000Z' })).toBe(true);
+    expect(isAnswered(view, { createdAt: '2030-03-05T10:03:20.000Z' })).toBe(false);
+    expect(isAnswered(view, null)).toBe(false);
+  });
+
   it('is not so by an offer sent to many, by the system or by a reply that did not go out', () => {
     for (const over of [
       { isOffer: true },

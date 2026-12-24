@@ -196,9 +196,10 @@ export const WhatsAppThread = forwardRef<
   // here: a draft for it, whenever it was filed, would answer them twice. It is not offered, and
   // where the person answered here it is set aside, so that nobody else sends it either.
   const answeredHere = repliedOn !== undefined;
-  const isOver =
-    view !== undefined && (isAnswered(view) || (answeredHere && repliedOn === (newest ?? null)));
   const { draft: filed, drop } = draft;
+  const isOver =
+    view !== undefined &&
+    (isAnswered(view, filed) || (answeredHere && repliedOn === (newest ?? null)));
   const late = isOver && answeredHere && filed?.decidable === true ? filed.itemId : undefined;
   const { run: setAside } = useCommand(rejectSuggestion, `draft-late:${threadId}`);
   useEffect(() => {
