@@ -509,7 +509,7 @@ The eight failures and the file that did not load, each looked at:
 
 ### Last fixes, 24-12-2026, seat 4 (lane 867)
 
-N1, N2, N6 and N7 of seat 6's check are mended. N3 and N5 stay as `main` has them, and N4 changes nothing here. Built from `652de37e1`; the code is complete at `bc68560eb`. **The journeys were still running when this was written:** see "Still running, or not run".
+N1, N2, N6 and N7 of seat 6's check are mended. N3 and N5 stay as `main` has them, and N4 changes nothing here. Built from `652de37e1`; the code is complete at `bc68560eb`. The journeys ended after the first version of this report: see "The journeys". They show no fault of the slice, but **one journey on the phone still fails here, and it is not shown to pass on `main`**.
 
 | # | What was done | Where | Test, and whether it failed first |
 |---|---|---|---|
@@ -529,7 +529,7 @@ N2's bounds were taken out alone too: the row, busy times gone by, the save gone
 | `format:check`; copy lint | passed |
 | Unit suites, forced | passed, 12 of 12 tasks; domain 4,438, web 2,813 with 1 skipped |
 | `pnpm test:security`, one workspace at a time, on this used database | db 3,911 passed; domain 3,376 passed; web 863 passed, 3 skipped |
-| Lint of `apps/web/src`, `apps/web/e2e`, `packages/domain`, `contracts` and `db` | clean on `f861961e4`. `phase4-sweep.test.ts` gained one line after it and is not linted yet |
+| Lint of `apps/web/src`, `apps/web/e2e`, `packages/domain`, `contracts` and `db` | clean on `f861961e4`; `phase4-sweep.test.ts`, changed after it, clean too |
 | `db:generate`; `db:docs` | no schema change; made again and committed |
 | Production build; `js-budget` | passed, no limit changed |
 | Document links | one broken, `main`'s own (the run file of fu-label-files) |
@@ -538,10 +538,22 @@ An earlier run of `visits.test.ts` failed, 44 cases with those of its file, beca
 
 **`EXPLAIN (ANALYZE)`** with 6,000 rows of time away in one company, 60 of them leave under way: `app.leave_under_way()` 3.9 ms, its query 1.7 ms on `unavailability_entity_starts_idx`; the direct read of the list as a scheduler 2.9 ms on the same index.
 
-#### Still running, or not run
-- **Still running:** the journeys `hr`, `schedule`, `salary-sheet`, `visits`, `project-visits` and `field-notices`, in the three projects, pictures not compared. No result yet. Their result follows in a commit of its own.
-- **Not run:** N1 in a real browser with leave the schedule does not hold. No committed journey makes such leave.
-- **Not run:** the whole-repository `pnpm lint`, every other journey, Lighthouse, any picture.
+#### The journeys
+The first version of this report said that no result was there yet. That was wrong: two phone failures already stood in the log.
+
+| Run, pictures not compared, on this used database | Result |
+|---|---|
+| `hr`, `schedule`, `salary-sheet`, `visits`, `project-visits`, `field-notices`, three projects | 75 passed, 3 failed, 1 did not run. Both desktop projects passed whole. The three failures are on the phone, in `schedule`, `visits` and `project-visits`, each twice |
+| `schedule`, `visits`, `project-visits` on the phone, with 60 projects the privacy suite had left set aside | The three that failed now pass. The one that had not run, `visits.spec.ts:92`, fails |
+| `visits` and `project-visits` on the phone, twice more, no retry | 23 passed, 1 failed, both times: `visits.spec.ts:92` again |
+
+- **The first three failures come from the used database.** The long numbers of the privacy suite's projects widen the queue's page beyond the phone's screen, as seat 6 found, and presses miss.
+- **`visits.spec.ts:92` on the phone, "holds the visit's confirmation once…", is open.** It waits to see one confirmation in the customer's chat and counts none for 30 seconds. The worker did queue the confirmation in each run, and the page at the last failure shows it. The test counts at once after each page load, so it probably counts before the chat is drawn; that was not shown. It passed on both desktop projects. This slice changes nothing in messages, chats or the workers, but the test was not run on `main`'s code here. Look at it on the fresh database.
+
+**N1 in the browser**, on the production build, with approved leave the schedule did not hold, by a script that is not committed: a visit moved over another clash is asked about again with "Ravi Meena is away at this time (Leave)." and keeps the reason typed; somebody on leave joining a crew is named, and the crew is saved after a reason; a visit moved onto leave alone names it, asks for a reason and is then moved. The confirmation from a visit's details was tried only in the mounted test.
+
+#### Not run
+The whole-repository `pnpm lint`, every other journey, Lighthouse, any picture.
 
 #### The merge, for the prep
 - **A dry merge with `origin/main` (`c02a70fa5`, #481) is not clean.** `main` was not taken in. Clashes: `en.json`, `actions/result.ts` and its test, `use-command.ts`, `copy-lint.config.json`, the snapshots and journal of 0455 to 0458, and `docs/data`.
@@ -558,7 +570,7 @@ An earlier run of `visits.test.ts` failed, 44 cases with those of its file, beca
 3. The schedulers' own direct read shows no row of leave begun before today; only the function tells it.
 4. Two new sentences say that somebody is also away (`schedule_conflict_unseen`, `crew_schedule_conflict_unseen`).
 
-**On this slot's database** I deleted three rows of time away my own tests had left, took the Field Engineer role from the suites' test staff several times, and added and removed the 6,000 rows measured above. It is used up.
+**On this slot's database** I deleted three rows of time away my own tests had left, took the Field Engineer role from the suites' test staff several times, and added and removed the 6,000 rows measured above. For the journeys I set 60 projects of the privacy suite to cancelled, and wrote three days of approved leave and a crew, which are still there. It is used up: the prep needs a fresh one.
 
 **Skills loaded:** none; the brief names none.
 
