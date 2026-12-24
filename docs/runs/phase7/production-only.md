@@ -363,4 +363,18 @@ Nothing is built beside this slice: it changes what every other one stands on. I
 Read whole: this is how we go live. L1 to L7: yes to each, as recommended. Point 0: CL1 is not waited for, as the owner's plan has it ("whenever the client's answers arrive"). Point 6's release outside office hours for a migration that drops, renames or rewrites rows: yes. Point 9's lines in `CLAUDE.md`, STATUS and DECISIONS are the lead's, with the day's documents.
 O1 to O10 are with the owner; nothing of O1 to O3 is built before the owner's answer.
 
+### 24-12-2026, the owner decides O1, and what it changes
+
+**The owner, 24-12-2026:** production is the only environment and has one database, never a second project. All testing happens on it, and then every made-up record is cleaned out, so that the group starts fresh. This takes the place of alternative A in point 4 and of every line that names a *live project*.
+
+**How it is built, so that it can never run on real work (the lead):**
+1. **The clean start empties the whole database in place:** in the same project, everything the app has made is dropped, and the migrations and the seed run again, as on the first day. It is not a script that deletes rows by choice: the ledgers refuse that by design, and a row picked wrongly would stay or go unseen. After it nothing made-up can be left, accounts of testers among it.
+2. **The mark of point 2.3 is what allows it.** The owner sets it by hand on the empty database on the first day. The clean start refuses without it, removes it as its last step, and nothing in the repository can set it. So once the group has started, neither the clean start, nor the demo data, nor the load test can run again.
+3. **It refuses besides:** while the site serves (the app is put on its maintenance answer first), without a copy made within the hour and named by its key, without the project's reference typed by the owner, and when a mark of go-live stands. It says first how many customers, leads, orders, payments and files it will remove, and by whom the last ones were made.
+4. **What goes with it, in order:** the schedules paused and the queue emptied, the files bucket emptied, the Redis store emptied, new secrets for sign-in and the field app (every tester's session and phone ends), the vendors' test values taken out, the copies of the test time deleted or struck out in the record.
+5. **The owner runs it once;** the lead prepares and reads back: migrations and seed as expected, no customer, no lead, no file, no person but the first Executive, the mark gone, each of the three tools refusing. The code of the clean start is taken out of the repository with the first release after it.
+6. **Its rehearsal** runs on the local Postgres and in CI: a database with demo, load and test rows, emptied, compared table by table with a fresh one; and each refusal of 2 and 3.
+
+`O2` to `O10` wait for the owner's word; what they say of the *live project* is read as "after the clean start".
+
 ## Review
