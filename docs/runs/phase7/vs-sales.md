@@ -394,6 +394,7 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 2. On a phone the space above the Back link is larger than drawn.
 3. The kit has no short-row list for phones (above).
 4. The colour of a held order's band (above).
+5. `e2e/support/snap.ts` lays a table that holds a changing value out from its heads alone. The kit's column of buttons has a head of one pixel, so in such a picture the button stands outside the table (`order-page-payments`); in the browser it stands in its place.
 
 **Two shared test lists became shorter,** with the coordinator's agreement: `components/shell/page-actions.test.ts` (`orders/order-screen.tsx`, `quotes/quote-screen.tsx`) and `style-rules.test.ts` (`components/quotes`). Both list screens still to convert, and these are converted.
 
@@ -409,7 +410,7 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 | Salespeople to choose from | 2 | 0.1 | | | |
 | One order: history; paid; papers | 2; 0.2; 5 | | 2; 0.3; 6 | | |
 
-A team lead's counts stay near the target, as the early check said. The plans of the dealers and of the salespeople are new in the script.
+**Open point: a team lead's counts, 197 ms of 200.** The orders are found in some 35 ms; the rest goes to the orders still to send, 1,600 here: the lines of each, and `app.order_dispatch_payment_gate()`, a function asked once for every order that neither stock nor a ready dispatch settled. The time grows with the orders still to send and not with all orders. No cheap way was seen: the gate would have to answer for many orders at once, a definer of its own. The plans of the dealers and of the salespeople are new in the script.
 
 ### 24-12-2026, seat 18, lane 856: where it stands at 13:00 UTC
 - `feat/vs-shell` taken in at `6c1708547` ("report: vs-shell pictures"). It has moved since, with `main` and new migrations: that is the integration's, where our two migrations move again.
@@ -417,6 +418,19 @@ A team lead's counts stay near the target, as the early check said. The plans of
 - `order-views.test.ts` again after a change of form in `order-views.ts`: 11 of 12 on a used database. The twelfth counts the orders of customers named "Gopal", and the journeys' seed has four more there; two others need more than 20 seconds with some 1,300 orders of earlier runs.
 - The journeys mended since the first run, on a computer in light, on the used database: 43 passed, 5 failed, 16 not started behind them. Each failure is a row an earlier run used up: two seeded orders already have their dispatch, the serials are back already, a lender is on the company's list, and the dealers' page is full. They run again on a fresh database.
 - Found in the pictures and mended: the button over a proforma's total, the held stock's button out of sight, a button to the view already open, two buttons on two lines on a phone.
+
+**Journeys on a fresh database, one project a database**
+| Project | Specs | Result |
+|---|---|---|
+| Computer, light | `quotes`, `orders`, `sales-start` | 38 passed |
+| | `collections`, `converting`, `customers`, `dispatch-gates`, `dispatch`, `finance`, `loans`, `orders-without-prices` | 64 passed |
+| | `projects`, `reservations`, `returns`, `sizing-agent`, `uat`, `whatsapp-quotes` | 47 passed |
+| | `shell`, `leave-guard` | 76 passed, 10 skipped, 2 failed: the frame's journey looked for an order's number as the page's title, which is now the customer (points 4 and 6). Mended; "changing company" again, 24 passed |
+| | `reconciliation`, `job-costs`, `margins`, `incentives`, `error-words`, outside the list but near an order's page | 45 passed. `reconciliation` was mended before its run: the same title, and the payments now stand in the Payments view |
+
+The sign-ins of the set-up are in every count. The five failures of the used database passed at the first try, `returns` among them, and none needed a second one.
+
+`order-views.test.ts` on the same database, before the seed: 12 of 12. Its searched customers now have a name no other data holds, and the two cases that read every view to its end have time for a used database.
 
 ### 24-12-2026, the lead: what a person read is what happens
 

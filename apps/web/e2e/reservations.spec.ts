@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -52,6 +53,7 @@ test.describe('as the General Manager, an order’s stock', () => {
       `${String(RESERVATION_JOURNEY.orderQty)} held`,
     );
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'reservations-order-holds', {
       element: page.locator('section[aria-labelledby="reservations-heading"]'),
     });
