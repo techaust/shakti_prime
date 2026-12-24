@@ -17,7 +17,7 @@ import {
 } from 'react';
 import { setTarget } from '../../actions/targets';
 import type { ErrorKey } from '../../i18n/types';
-import { formatCount, formatDate } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import type { TargetsChosen } from '../../screens/target-address';
 import {
   changesIn,
@@ -34,6 +34,7 @@ import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { TargetBars } from './target-bars';
 import { TargetChoices } from './target-choices';
+import type { TargetDays } from './target-days';
 import { boxId, TargetRow, type RefusedBoxes } from './target-row';
 
 type Asked = 'copy' | 'remove';
@@ -52,7 +53,7 @@ export function TargetsGrid({
   data,
   chosen,
   companies,
-  company,
+  days,
   tabs,
   bars,
   nobody,
@@ -61,8 +62,8 @@ export function TargetsGrid({
   data: TargetsGridDto;
   chosen: TargetsChosen;
   companies: readonly { value: string; label: string }[];
-  /** The company's name. */
-  company: string;
+  /** The grid's days in words, written on the server. */
+  days: TargetDays;
   tabs: ReactNode;
   /** What was done against each target, drawn on the server. */
   bars: TargetBars;
@@ -93,7 +94,7 @@ export function TargetsGrid({
   useEffect(() => {
     newest.current = data;
   }, [data]);
-  const { period, startsOn, lastStartsOn, gone } = data;
+  const { period, startsOn, gone } = data;
   const rows = useMemo(
     () => (saved.since === data ? withSaved(data.rows, saved.targets) : data.rows),
     [data, saved],
@@ -221,7 +222,7 @@ export function TargetsGrid({
   return (
     <FormPage
       title={t('title')}
-      description={t('about', { company, days: daysWords(t, data) })}
+      description={t('about', { company: days.company, days: days.words })}
       width="full"
       // Under the title stand the tabs with a line of their own; once the page is scrolled the
       // header's line parts it from the rows that pass under it.
@@ -254,7 +255,7 @@ export function TargetsGrid({
                   else {
                     toast(
                       t(copy.stood === 0 ? 'copy.none' : 'copy.nothing', {
-                        date: formatDate(lastStartsOn),
+                        date: days.lastStart,
                       }),
                     );
                   }
@@ -319,11 +320,11 @@ export function TargetsGrid({
         failed={t('remove.failed')}
         {...(asked === 'copy'
           ? {
-              title: t(`copy.ask.${period}`, { when: lastWords(t, data) }),
+              title: t(`copy.ask.${period}`, { when: days.lastWords }),
               detail: t('copy.detail', {
                 filled: copy.filled,
                 filledText: formatCount(copy.filled),
-                date: formatDate(lastStartsOn),
+                date: days.lastStart,
               }),
               confirmLabel: t('copy.confirm'),
               keepLabel: t('copy.keep'),
@@ -341,7 +342,7 @@ export function TargetsGrid({
             }
           : {
               title: t('remove.ask', { count: removed.length, shown: formatCount(removed.length) }),
-              detail: t('remove.detail', { names: names(removed), date: formatDate(startsOn) }),
+              detail: t('remove.detail', { names: names(removed), date: days.start }),
               confirmLabel: t('remove.confirm'),
               keepLabel: t('remove.keep'),
               onConfirm: send,
@@ -351,8 +352,6 @@ export function TargetsGrid({
     </FormPage>
   );
 }
-
-type Words = ReturnType<typeof useTranslations<'targets'>>;
 
 const onScroll = (changed: () => void) => {
   window.addEventListener('scroll', changed, { passive: true });
@@ -367,24 +366,3 @@ const useScrolled = () =>
     () => window.scrollY > 0,
     () => false,
   );
-
-const month = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', ...options }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
-
-/** The period in words: "December 2026", "the week from 21-12-2026", a day's date. */
-const daysWords = (t: Words, { period, startsOn }: TargetsGridDto) =>
-  period === 'month'
-    ? month(startsOn, { year: 'numeric' })
-    : period === 'week'
-      ? t('weekOf', { date: formatDate(startsOn) })
-      : formatDate(startsOn);
-
-/** The period before, as Copy names it: "November", "the week from 14-12-2026", a day's date. */
-const lastWords = (t: Words, { period, lastStartsOn }: TargetsGridDto) =>
-  period === 'month'
-    ? month(lastStartsOn, {})
-    : period === 'week'
-      ? t('weekOf', { date: formatDate(lastStartsOn) })
-      : formatDate(lastStartsOn);

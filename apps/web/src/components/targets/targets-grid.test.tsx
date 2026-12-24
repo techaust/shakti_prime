@@ -76,7 +76,13 @@ function Page() {
       data={data}
       chosen={{ company: '', period: 'month', which: 'current' }}
       companies={[]}
-      company="Shakti Supreme"
+      days={{
+        company: 'Shakti Supreme',
+        words: 'December 2026',
+        lastWords: 'November',
+        start: '01-12-2026',
+        lastStart: '01-11-2026',
+      }}
       tabs={null}
       bars={{}}
       nobody={null}

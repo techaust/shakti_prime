@@ -11,6 +11,7 @@ import { ChangedLately } from '../../../components/targets/changed-lately';
 import { NobodyHere } from '../../../components/targets/nobody-here';
 import { targetBars } from '../../../components/targets/target-bars';
 import { TargetChoices } from '../../../components/targets/target-choices';
+import { targetDays } from '../../../components/targets/target-days';
 import { TargetsGrid } from '../../../components/targets/targets-grid';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -80,7 +81,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       data={answer.data}
       chosen={chosen}
       companies={companies}
-      company={names[entityId] ?? ''}
+      days={await targetDays(answer.data, names[entityId] ?? '')}
       tabs={tabs}
       bars={await targetBars(answer.data)}
       nobody={

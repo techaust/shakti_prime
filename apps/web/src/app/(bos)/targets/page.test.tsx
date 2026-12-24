@@ -20,7 +20,11 @@ vi.mock('../../../screens/access', () => ({
   companyNames: () => ({}),
 }));
 vi.mock('../../../actions/targets', () => ({
-  targetsGrid: () => Promise.resolve({ ok: true, data: { startsOn: '2026-12-01', history: [] } }),
+  targetsGrid: () =>
+    Promise.resolve({
+      ok: true,
+      data: { period: 'month', startsOn: '2026-12-01', lastStartsOn: '2026-11-01', history: [] },
+    }),
 }));
 vi.mock('../../../components/targets/target-bars', () => ({ targetBars: () => ({}) }));
 vi.mock('../../../components/targets/target-choices', () => ({ TargetChoices: () => null }));
