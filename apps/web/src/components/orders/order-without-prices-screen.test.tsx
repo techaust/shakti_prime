@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { OrderWithoutPricesScreen } from './order-without-prices-screen';
+import { ItemsToPack, OrderWithoutPricesScreen } from './order-without-prices-screen';
 import { OrdersList } from './orders-list';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -56,12 +56,9 @@ const markup = (node: ReactNode) =>
   ).replaceAll('&#x27;', "'");
 const page = (over: Partial<OrderWithoutPricesDto> = {}) =>
   markup(
-    <OrderWithoutPricesScreen
-      order={{ ...order, ...over }}
-      company="Shakti Supreme"
-      availability={undefined}
-      stock={undefined}
-    />,
+    <OrderWithoutPricesScreen order={{ ...order, ...over }} company="Shakti Supreme">
+      <ItemsToPack lines={order.lines} availability={undefined} />
+    </OrderWithoutPricesScreen>,
   );
 
 describe('the order page without prices', () => {
@@ -91,6 +88,15 @@ describe('the order page without prices', () => {
     expect(page({ state: 'draft', creditHeld: true, waits: ['credit'] })).toContain(
       en.orders.heldForCredit,
     );
+  });
+});
+
+describe('an order without prices that nothing stops', () => {
+  it('offers its dispatch, and one that waits does not', () => {
+    const { makeDispatch } = en.orders.page;
+    expect(page()).toContain(makeDispatch);
+    expect(page({ waits: ['stock'] })).not.toContain(makeDispatch);
+    expect(page({ state: 'dispatched' })).not.toContain(makeDispatch);
   });
 });
 

@@ -19,6 +19,12 @@ const reads = vi.hoisted(() => ({
   listSalespeople: vi.fn(),
   getOrder: vi.fn(),
   getOrderWithoutPrices: vi.fn(),
+  orderWait: vi.fn(),
+  orderPaid: vi.fn(),
+  orderPapers: vi.fn(),
+  orderHistory: vi.fn(),
+  orderHistoryWithoutPrices: vi.fn(),
+  dealerOrderCredit: vi.fn(),
 }));
 const availability = vi.hoisted(() => ({ getLineAvailability: vi.fn() }));
 const forbidden = vi.hoisted(() => () => Promise.resolve({ ok: false, error: 'forbidden' }));
@@ -118,13 +124,26 @@ const pageOf = (items: unknown[]) => ({
 });
 const list = (params: Record<string, string> = { show: 'held' }) =>
   OrdersPage({ searchParams: Promise.resolve(params) });
-const page = () => OrderPage({ params: Promise.resolve({ entityId: '1', orderId }) });
+const page = (params: Record<string, string> = {}) =>
+  OrderPage({
+    params: Promise.resolve({ entityId: '1', orderId }),
+    searchParams: Promise.resolve(params),
+  });
 
 beforeEach(() => {
   availability.getLineAvailability.mockReset().mockResolvedValue({ ok: false, error: 'forbidden' });
   reads.listOrderView.mockReset().mockResolvedValue(pageOf([full]));
   reads.listOrderViewWithoutPrices.mockReset().mockResolvedValue(pageOf([without]));
   reads.listSalespeople.mockReset().mockResolvedValue({ ok: true, data: [] });
+  for (const read of [
+    reads.orderWait,
+    reads.orderPaid,
+    reads.orderPapers,
+    reads.orderHistory,
+    reads.dealerOrderCredit,
+  ]) {
+    read.mockReset().mockResolvedValue({ ok: false, error: 'forbidden' });
+  }
   reads.getOrder.mockReset().mockResolvedValue({ ok: false, error: 'order_missing' });
   reads.getOrderWithoutPrices.mockReset().mockResolvedValue({ ok: true, data: without });
 });
@@ -200,18 +219,38 @@ describe('several companies whose roles share no read of orders', () => {
 });
 
 describe('the order page', () => {
-  it('shows no stock for a cancelled order, whose lines have no answer', async () => {
-    const answer = { lines: [] };
-    availability.getLineAvailability.mockResolvedValue({ ok: true, data: answer });
+  /** The views the page offers, as its tabs name them. */
+  const views = async (params?: Record<string, string>) =>
+    (await page(params)) as { props: { tabs: { props: { views: string[]; open: string } } } };
+
+  it('asks for no stock of a cancelled order, whose lines have no answer', async () => {
     as(DISPATCH);
-    expect(find(await page(), OrderWithoutPricesScreen)?.props.availability).toEqual(answer);
+    for (const [state, times] of [
+      ['confirmed', 1],
+      ['cancelled', 0],
+    ] as const) {
+      availability.getLineAvailability.mockClear();
+      reads.getOrderWithoutPrices.mockResolvedValue({ ok: true, data: { ...without, state } });
+      const items = (await page()) as { props: { children: { props: object; type: unknown } } };
+      const { type, props } = items.props.children;
+      await (type as (props: object) => Promise<unknown>)(props);
+      expect(availability.getLineAvailability, state).toHaveBeenCalledTimes(times);
+    }
+  });
+
+  it('offers the views the order and the reader have, and opens the one of the address', async () => {
+    as(DISPATCH);
+    expect((await views({ view: 'dispatch' })).props.tabs.props).toMatchObject({
+      views: ['items', 'dispatch', 'history'],
+      open: 'dispatch',
+    });
+    // A view they do not have, by its address, opens the items and reads nothing of it.
+    expect((await views({ view: 'payments' })).props.tabs.props.open).toBe('items');
     reads.getOrderWithoutPrices.mockResolvedValue({
       ok: true,
-      data: { ...without, state: 'cancelled' },
+      data: { ...without, state: 'draft' },
     });
-    expect(find(await page(), OrderWithoutPricesScreen)?.props.availability).toBeUndefined();
-    reads.getOrder.mockResolvedValue({ ok: true, data: { ...full, state: 'cancelled' } });
-    expect(find(await page(), OrderScreen)?.props.availability).toBeUndefined();
+    expect((await views()).props.tabs.props.views).toEqual(['items', 'history']);
   });
 
   it('opens without prices when the full read gives none, and hands on that read alone', async () => {

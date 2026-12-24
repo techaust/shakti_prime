@@ -175,7 +175,7 @@ export function ReservationsPanel({
             : {
                 actions: {
                   label: t('columns.actions'),
-                  cell: (r) => (
+                  cell: (r: ReservationRowDto) => (
                     <PageMore
                       label={more(r)}
                       items={changes(r).map((change) => ({
@@ -343,7 +343,7 @@ function ChangeDialog({
 export function BackordersPanel({ entityId, list }: { entityId: number; list: BackorderListDto }) {
   const t = useTranslations('holds.backorders');
   const holds = useTranslations('holds.reservations');
-  const columns: DataGridColumn<BackorderRowDto>[] = [
+  const columns: PlainTableColumn<BackorderRowDto>[] = [
     {
       id: 'order',
       header: t('columns.order'),
@@ -391,13 +391,16 @@ export function BackordersPanel({ entityId, list }: { entityId: number; list: Ba
         {t('heading')}
       </h2>
       <p className="text-text-muted text-sm">{t('intro')}</p>
-      <DataGrid
-        caption={t('caption')}
-        columns={columns}
-        rows={list.items}
-        rowKey={(b) => `${b.orderId}:${String(b.linePosition ?? 0)}:${b.queuedAt}`}
-        empty={<EmptyState message={t('empty')} />}
-      />
+      {list.items.length === 0 ? (
+        <p className="text-text-muted">{t('empty')}</p>
+      ) : (
+        <PlainTable
+          caption={t('caption')}
+          columns={columns}
+          rows={list.items}
+          rowKey={(b) => `${b.orderId}:${String(b.linePosition ?? 0)}:${b.queuedAt}`}
+        />
+      )}
       {list.more ? <p className="text-text-muted text-sm">{t('more')}</p> : null}
     </section>
   );

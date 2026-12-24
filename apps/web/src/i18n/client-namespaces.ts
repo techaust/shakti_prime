@@ -180,6 +180,7 @@ export const CLIENT_SCOPES = {
   '/quotes': [
     'common',
     'files',
+    'formPage',
     'holds',
     'orders',
     'paperGaps',

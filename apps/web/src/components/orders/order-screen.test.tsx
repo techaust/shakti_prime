@@ -1,4 +1,4 @@
-import type { SalesOrderDto } from '@shakti/contracts';
+import type { OrderViewWait, SalesOrderDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -66,18 +66,24 @@ const creditHold: SalesOrderDto['creditHold'] = {
 };
 
 /** The page's buttons by name, and which of them are the coloured main one. */
-function page(order: SalesOrderDto) {
+function page(
+  order: SalesOrderDto,
+  wait: OrderViewWait | null = null,
+  reach: { recordsPayments?: boolean; sendsGoods?: boolean } = {},
+) {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <OrderScreen initial={order} company="Shakti Supreme" />
+      <OrderScreen initial={order} company="Shakti Supreme" wait={wait} {...reach} />
     </NextIntlClientProvider>,
   ).replaceAll('&#x27;', "'");
-  const buttons = [...html.matchAll(/<button[^>]*class="([^"]*)"[^>]*>(.*?)<\/button>/g)].map(
-    ([, classes = '', inner = '']) => ({
-      name: inner.replace(/<[^>]*>/g, ''),
+  const buttons = [
+    ...html.matchAll(/<(?:button|a)[^>]*class="([^"]*)"[^>]*>(.*?)<\/(?:button|a)>/g),
+  ]
+    .filter(([tag]) => /rounded-md|bg-accent/.test(tag))
+    .map(([tag, classes = '', inner = '']) => ({
+      name: /aria-label="([^"]*)"/.exec(tag)?.[1] ?? inner.replace(/<[^>]*>/g, ''),
       main: /(^|\s)bg-accent(\s|$)/.test(classes),
-    }),
-  );
+    }));
   return {
     html,
     names: buttons.map((b) => b.name),
@@ -85,35 +91,75 @@ function page(order: SalesOrderDto) {
   };
 }
 
-const words = en.orders.page;
+const { page: words, band } = en.orders;
+const more = words.more.replace('{number}', draft.soNo);
 
-describe('the main button of an order', () => {
-  it('is Confirm for a draft that is not held', () => {
-    expect(page(draft)).toMatchObject({
-      names: [words.cancel, words.confirmOrder],
-      main: [words.confirmOrder],
-    });
+describe('the page of an order that is a draft', () => {
+  it('has Confirm as its main button, and Cancel under More, never beside it', () => {
+    const shown = page(draft);
+    expect(shown.main).toEqual([words.confirmOrder]);
+    expect(shown.names).toEqual([words.confirmOrder, more]);
+    expect(shown.html).toContain(band.confirm.detail);
+    expect(page({ ...draft, canCancel: false }).names).toEqual([words.confirmOrder]);
   });
 
-  it('is Release for an Executive on a held order, and Confirm is not offered', () => {
+  it('held for credit, has Release in its band for an Executive, and offers no Confirm', () => {
     const held = page({ ...draft, creditHold, canConfirm: false, canRelease: true });
-    expect(held.names).toEqual([words.cancel, words.release]);
-    expect(held.main).toEqual([words.release]);
-    expect(held.html).toContain(words.releaseIntro);
-    expect(held.html).not.toContain(words.holdLifted);
+    expect(held.main).toEqual([band.release]);
+    expect(held.names).not.toContain(words.confirmOrder);
+    expect(held.html).toContain('Marwar Pumps would owe ₹13,440.00');
+    expect(held.html).toContain('limit is ₹1,000.00');
+    expect(held.html).not.toContain(band.held.who);
   });
 
-  it('is none for a person who may only confirm, whom the note sends to an Executive', () => {
+  it('held, tells anyone else who decides, with no button', () => {
     const held = page({ ...draft, creditHold, canConfirm: false, canCancel: false });
     expect(held.names).toEqual([]);
-    expect(held.html).toContain('ask an Executive to release the order');
+    expect(held.html).toContain(band.held.who);
   });
 
-  it('is Confirm again once the credit check would pass, and the page says so', () => {
+  it('has Confirm again once the credit check would pass, and says so', () => {
     const lifted = page({ ...draft, creditHold, canConfirm: true, canRelease: true });
-    expect(lifted.names).toEqual([words.cancel, words.release, words.confirmOrder]);
     expect(lifted.main).toEqual([words.confirmOrder]);
-    expect(lifted.html).toContain(words.holdLifted);
-    expect(lifted.html).not.toContain(words.releaseIntro);
+    expect(lifted.names).toContain(band.release);
+    expect(lifted.html).toContain(band.holdLifted.title);
+  });
+
+  it('names who released it and why, for the person who confirms it', () => {
+    const released = page({
+      ...draft,
+      creditRelease: { byName: 'Arvind', reason: 'Paid today', releasedAt: draft.createdAt },
+    });
+    expect(released.html).toContain('released by Arvind: Paid today');
+  });
+});
+
+describe('the page of a confirmed order', () => {
+  const confirmed: SalesOrderDto = {
+    ...draft,
+    state: 'confirmed',
+    canConfirm: false,
+    canCancel: false,
+  };
+
+  it('says the one thing it waits for and who moves it on', () => {
+    const payment = page(confirmed, 'payment');
+    expect(payment.html).toContain(band.payment.title);
+    expect(payment.html).toContain(band.payment.who);
+    expect(payment.names).toEqual([]);
+    expect(page(confirmed, 'payment', { recordsPayments: true }).names).toEqual([
+      band.payment.step,
+    ]);
+    expect(page(confirmed, 'stock').html).toContain(band.stock.who);
+    // The loan is on the Payments view, whose part the link lands on.
+    expect(page(confirmed, 'loan').html).toMatch(/view=payments#order-loan"/);
+  });
+
+  it('offers its dispatch to whoever sends the goods, once nothing stops it', () => {
+    const sends = { sendsGoods: true };
+    expect(page(confirmed, null, sends).main).toEqual([words.makeDispatch]);
+    expect(page(confirmed, 'payment', sends).main).toEqual([]);
+    expect(page(confirmed).names).toEqual([]);
+    expect(page({ ...confirmed, state: 'dispatched' }, null, sends).main).toEqual([]);
   });
 });
