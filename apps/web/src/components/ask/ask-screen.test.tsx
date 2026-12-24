@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   readAskConversation: vi.fn(),
 }));
 vi.mock('../../actions/ask', () => actions);
+vi.mock('next/navigation', () => import('../../testing/navigation'));
 
 const A = '01990000-0000-7000-8000-00000000000a';
 const B = '01990000-0000-7000-8000-00000000000b';
@@ -60,7 +61,7 @@ const answerIn = (id: string, title: string): Response =>
 
 const list = [conversation(A, 'Leads'), conversation(B, 'Stock')];
 const address = () => `${window.location.pathname}${window.location.search}`;
-const heading = () => document.getElementById('ask-open')?.textContent;
+const heading = () => document.querySelector('h1')?.textContent;
 const box = () => document.querySelector('textarea') ?? document.createElement('textarea');
 
 function screen(open?: AskConversationDetailDto, conversations = list) {
@@ -87,9 +88,27 @@ async function ask(words: string): Promise<void> {
   await click(button(en.ask.composer.askButton));
 }
 
+/** Opens More and chooses to delete; the menu and the question load when first used. */
+async function askToDelete(): Promise<void> {
+  const more = document.querySelector<HTMLElement>(`[aria-label="${en.ask.more}"]`);
+  if (more === null) throw new Error('no More button');
+  await acted(() => {
+    more.focus();
+    more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    more.click();
+  });
+  const item = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>('[role="menuitem"]');
+    if (found === null) throw new Error('no menu');
+    return found;
+  });
+  await click(item);
+  await vi.waitFor(() => button(en.ask.delete.deleteForGood));
+}
+
 const choose = (title: string) =>
   click(
-    [...document.querySelectorAll('nav button')].find((b) =>
+    [...document.querySelectorAll('nav[aria-label="Earlier questions"] button')].find((b) =>
       b.textContent.startsWith(title),
     ) as HTMLElement,
   );
@@ -146,10 +165,10 @@ describe('an answer of Ask that comes late', () => {
     window.history.replaceState(null, '', '/ask');
     await mount(screen());
     await ask('Which leads?');
-    await click(button(en.ask.conversations.newConversation));
+    await click(button(en.ask.newQuestion));
     await route.answer(0, answerIn(A, 'Leads'));
     await settled();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
     expect(address()).toBe('/ask');
   });
 
@@ -174,7 +193,7 @@ describe('Ask shown again by Back, as the server first read it', () => {
     await settled();
     expect(actions.readAskConversation).toHaveBeenCalledExactlyOnceWith({ conversationId: B });
     expect(heading()).toBe('Stock');
-    expect(document.querySelector('nav')?.textContent).toContain('Stock');
+    expect(document.querySelector('nav[aria-label="Earlier questions"]')?.textContent).toContain('Stock');
     expect(address()).toBe(`/ask?conversation=${B}`);
   });
 
@@ -182,7 +201,7 @@ describe('Ask shown again by Back, as the server first read it', () => {
     window.history.replaceState(null, '', '/ask');
     await mount(screen(detail(A, 'Leads')));
     await settled();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
   });
 
   it('reads nothing again when the address names what the server read', async () => {
@@ -197,11 +216,10 @@ describe('Ask shown again by Back, as the server first read it', () => {
     actions.readAskConversation.mockImplementation(read.action);
     window.history.replaceState(null, '', `/ask?conversation=${B}`);
     await mount(screen());
-    await click(button(en.ask.conversations.newConversation));
+    await ask('Which leads?');
     await read.answer(0, { ok: true, data: detail(B, 'Stock') });
     await settled();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
-    expect(address()).toBe('/ask');
+    expect(heading()).toBe('Which leads?');
   });
 });
 
@@ -214,7 +232,7 @@ describe('a conversation of Ask deleted', () => {
     actions.deleteAskConversation.mockImplementation(removal.action);
     window.history.replaceState(null, '', `/ask?conversation=${A}`);
     await mount(screen(detail(A, 'Leads')));
-    await click(button(en.ask.delete.deleteButton));
+    await askToDelete();
     await click(button(en.ask.delete.deleteForGood));
     expect(removal.action.mock.calls[0]?.[0]).toEqual({ conversationId: A });
   }
@@ -222,12 +240,12 @@ describe('a conversation of Ask deleted', () => {
     await removal.answer(0, { ok: true, data: { conversationId: A } });
     await settled();
   };
-  const listed = () => document.querySelector('nav ul')?.textContent ?? '';
+  const listed = () => document.querySelector('nav[aria-label="Earlier questions"] ul')?.textContent ?? '';
 
   it('gives its place to a new one, in the address too, when nothing else was done', async () => {
     await deleteLeads();
     await deleted();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
     expect(address()).toBe('/ask');
     expect(listed()).not.toContain('Leads');
     expect(listed()).toContain('Stock');
@@ -239,7 +257,7 @@ describe('a conversation of Ask deleted', () => {
     await choose('Stock');
     await settled();
     await type('How many pumps?');
-    await click(button(en.ask.delete.deleteButton));
+    await askToDelete();
     await deleted();
     expect(heading()).toBe('Stock');
     expect(box().value).toBe('How many pumps?');
@@ -247,7 +265,7 @@ describe('a conversation of Ask deleted', () => {
     expect(listed()).not.toContain('Leads');
     // Named, so nobody reads it as the one on the screen, whose own question still stands.
     expect(document.body.textContent).toContain('The conversation “Leads” is deleted.');
-    expect(document.body.textContent).toContain(en.ask.delete.question);
+    expect(document.body.textContent).toContain(en.ask.delete.title);
   });
 
   it('gives way to the conversation still being read when the answer comes', async () => {
@@ -264,7 +282,7 @@ describe('a conversation of Ask deleted', () => {
 
   it('leaves a new conversation begun meanwhile, and the answer it waits for', async () => {
     await deleteLeads();
-    await click(button(en.ask.conversations.newConversation));
+    await click(button(en.ask.newQuestion));
     await ask('Which stock is low?');
     await deleted();
     await route.answer(0, answerIn(B, 'Stock'));
@@ -279,10 +297,10 @@ describe('a conversation of Ask deleted', () => {
     await deleteLeads();
     await ask('And now?');
     await deleted();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
     await route.answer(0, answerIn(A, 'Leads'));
     await settled();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
     expect(address()).toBe('/ask');
     expect(listed()).not.toContain('Leads');
   });
@@ -295,7 +313,7 @@ describe('a conversation of Ask deleted', () => {
     await deleted();
     await read.answer(0, { ok: true, data: detail(A, 'Leads') });
     await settled();
-    expect(heading()).toBe(en.ask.conversations.newConversation);
+    expect(heading()).toBe(en.ask.newTitle);
     expect(address()).toBe('/ask');
   });
 
@@ -307,6 +325,65 @@ describe('a conversation of Ask deleted', () => {
     expect(document.querySelectorAll('article')).toHaveLength(1);
     expect(address()).toBe(`/ask?conversation=${A}`);
     expect(listed()).toContain('Leads');
-    expect(document.body.textContent).toContain(en.ask.delete.question);
+    expect(document.body.textContent).toContain(en.ask.delete.title);
+  });
+});
+
+describe('a question on its way', () => {
+  it('leaves the box, is the heading, and its steps and its answer are said aloud', async () => {
+    let send: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const body = new ReadableStream<Uint8Array>({ start: (c) => void (send = c) });
+    window.history.replaceState(null, '', '/ask');
+    await mount(screen());
+    await ask('Which leads?');
+    expect(box().value).toBe('');
+    expect(heading()).toBe('Which leads?');
+    await route.answer(0, new Response(body));
+    const line = (event: AskStreamEvent) =>
+      send?.enqueue(new TextEncoder().encode(`${JSON.stringify(event)}\n`));
+    const said = () => [...document.querySelectorAll('[role="status"]')].map((s) => s.textContent);
+    line({ type: 'lookup', lookup: 'list_leads' });
+    await settled();
+    expect(said()).toContain(en.ask.lookup.list_leads);
+    line({
+      type: 'answer',
+      turn: { conversation: conversation(A, 'Leads'), message: message(A, 'Which leads?') },
+      sources: [],
+    });
+    send?.close();
+    await settled();
+    expect(said()).toContain('The answer: Answer to Which leads?');
+    // The focus is where the person left it.
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+  });
+
+  it('comes back to the box when it fails, unless the next one is being typed there', async () => {
+    await mount(screen());
+    await ask('Which leads?');
+    await route.answer(0, Response.json({ error: { code: 'rate_limited' } }, { status: 429 }));
+    await settled();
+    expect(box().value).toBe('Which leads?');
+    await ask('Which leads?');
+    await type('And the orders?');
+    await route.answer(1, Response.json({ error: { code: 'rate_limited' } }, { status: 429 }));
+    await settled();
+    expect(box().value).toBe('And the orders?');
+  });
+
+  it('one of the questions to begin with is asked as it stands', async () => {
+    window.history.replaceState(null, '', '/ask');
+    await mount(
+      <AskScreen
+        initial={{ conversations: [], nextCursor: null }}
+        companyNames={{ 1: 'Shakti Supreme' }}
+        start={['leadsByStage']}
+      />,
+    );
+    await click(button(en.ask.start.leadsByStage));
+    const [, sent] = route.action.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(sent.body)).toEqual({
+      conversationId: null,
+      question: en.ask.start.leadsByStage,
+    });
   });
 });

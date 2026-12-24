@@ -1178,7 +1178,7 @@
     "quotes": "Quotes",
     "inbox": "Agent Inbox",
     "adminAgents": "Agents",
-    "knowledge": "Knowledge",
+    "knowledge": "Files",
     "knowledgePlaybook": "Playbook",
     "orders": "Orders",
     "dealerCredit": "Dealer credit",
@@ -1187,7 +1187,7 @@
     "converting": "Converting",
     "messages": "Messages",
     "settingsLeadSources": "Lead sources",
-    "ask": "Ask the Business",
+    "ask": "Ask",
     "settingsWhatsAppTemplates": "WhatsApp templates",
     "voice": "Talk to Shakti",
     "procurement": "Procurement",
@@ -9594,34 +9594,56 @@
     "dialogIntro": "What the customer told us about their site and needs. A stage may need some of these before a lead moves on."
   },
   "ask": {
-    "title": "Ask the Business",
-    "intro": "Ask about your leads, quotes, orders, targets and the business's own files. Each answer shows the records it comes from, and only what you can see yourself.",
-    "conversations": {
-      "heading": "Your conversations",
+    "title": "Ask",
+    "newTitle": "What would you like to know?",
+    "intro": "Ask about your leads, quotes, orders, targets and the company’s files. An answer uses only what you can see yourself.",
+    "asked": "Asked <time>{when}</time>, answered from the records you can see.",
+    "askedNow": "Answered from the records you can see.",
+    "covers": "For {companies}.",
+    "newQuestion": "New question",
+    "more": "More for this question",
+    "earlier": {
+      "heading": "Earlier questions",
+      "open": "Earlier questions",
+      "back": "Back to the question",
       "empty": "You have not asked anything yet.",
-      "newConversation": "New conversation",
       "loadMore": "Show older",
-      "kept": "Conversations are removed 90 days after you last use them.",
-      "covers": "Covers {companies}"
+      "kept": "A question is kept for 90 days after you last open it."
     },
     "composer": {
       "label": "Your question",
-      "askButton": "Ask",
-      "working": "Finding the answer",
-      "followUp": "Ask a follow-up question in this conversation."
+      "more": "Ask something more about this",
+      "next": "You can type your next question",
+      "askButton": "Ask"
     },
+    "working": "Finding the answer",
+    "arrived": "The answer: {answer}",
     "lookup": {
-      "search_vault": "Searching the Knowledge Vault",
+      "search_vault": "Searching the files",
       "read_playbook": "Reading the Playbook",
       "pipeline_by_stage": "Counting open leads by stage",
       "list_leads": "Reading leads",
       "list_quotes": "Reading quotes",
       "list_orders": "Reading orders",
-      "sales_this_month": "Reading this month's sales",
+      "sales_this_month": "Reading this month’s sales",
       "targets_progress": "Reading targets",
       "dealer_credit": "Reading dealer credit",
-      "find_items": "Finding catalogue items"
+      "find_items": "Finding items"
     },
+    "writing": "Writing the answer",
+    "start": {
+      "dealerCredit": "How much credit does each dealer have left?",
+      "salesThisMonth": "How much have we sold this month?",
+      "targets": "How far are we towards this month’s targets?",
+      "leadsByStage": "How many open leads are in each stage?",
+      "quotesWaiting": "Which quotes have been sent and not answered?",
+      "newestOrders": "Which orders are our newest, and what state are they in?",
+      "newestLeads": "Which leads changed last?",
+      "item": "Which pumps are in our item list?",
+      "rule": "What do our rules say about calling a customer back?",
+      "file": "What do our files say about the pump warranty?"
+    },
+    "startHeading": "To start with",
     "answer": {
       "you": "You asked",
       "unsourcedFigure": "a figure not found in the records",
@@ -9633,22 +9655,24 @@
       "sourceGone": "A record you can no longer open"
     },
     "kind": {
-      "knowledge_file": "Knowledge Vault file",
+      "knowledge_file": "File",
       "playbook_directive": "Playbook rule",
-      "pipeline_stage": "Pipeline stage",
+      "pipeline_stage": "Stage of a lead",
       "opportunity": "Lead",
       "quote": "Quote",
       "sales_order": "Order",
-      "account": "Dealer",
-      "item": "Catalogue item"
+      "account": "Customer",
+      "item": "Item"
     },
     "delete": {
-      "deleteButton": "Delete",
-      "deleteForGood": "Delete for good",
+      "deleteButton": "Delete this question",
+      "title": "Delete this question?",
+      "detail": "The question and all its answers are removed for good. The records it read stay as they are.",
+      "deleteForGood": "Delete it",
       "keepIt": "Keep it",
-      "question": "Delete this conversation and all its answers?",
-      "done": "Conversation deleted.",
-      "doneNamed": "The conversation “{title}” is deleted."
+      "done": "The question is deleted.",
+      "doneNamed": "The question “{title}” is deleted.",
+      "failed": "This did not open. Check your connection and try again."
     }
   },
   "whatsappTemplates": {
@@ -15946,5 +15970,11 @@
       "projectName": "project {project}",
       "notNeeded": "Not needed"
     }
+  },
+  "knowledgePages": {
+    "label": "Pages beside this one",
+    "ask": "Ask",
+    "files": "Files",
+    "playbook": "Playbook"
   }
 }

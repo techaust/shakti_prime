@@ -50,7 +50,6 @@ const listed = () =>
   [...document.querySelectorAll('[data-beside-row]')].map((r) =>
     ['Asha', 'Bina', 'Chetan', 'Divya'].find((n) => r.textContent.includes(n)),
   );
-const heading = () => document.querySelector('section > div h2, section h2.text-h2')?.textContent;
 const openItem = () => document.querySelector('h2.text-h2')?.textContent;
 const box = () => document.querySelector<HTMLTextAreaElement>('textarea');
 const page = () => document.body.textContent;
@@ -317,7 +316,7 @@ describe('a key', () => {
     await open('Asha');
     await press('j');
     // The rows hold no focus once an item is open, so the open one moves.
-    expect([openItem(), heading()]).toContain('Bina');
+    expect(openItem()).toBe('Bina');
   });
 
   it('typed in the reply is a letter, never a decision', async () => {

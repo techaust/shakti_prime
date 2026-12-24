@@ -8,21 +8,27 @@ import type {
   AskMessageDto,
   AskSourceLabelDto,
 } from '@shakti/contracts';
-import { Button, cn, EmptyState, Field, Textarea } from '@shakti/ui';
+import { Button, cn, Field, Textarea } from '@shakti/ui';
+import { AddIcon, AskIcon, DoneIcon, ICON_SIZE, OpenIcon } from '@shakti/ui/icons';
+import { Question as Ask } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   deleteAskConversation,
   listAskConversations,
   readAskConversation,
 } from '../../actions/ask';
-import { askedConversation, askHref } from '../../screens/ask';
-import { formatDateTime } from '../../screens/format';
+import { askedConversation, askHref, spokenAnswer, type SourceReader } from '../../screens/ask';
+import type { StartQuestion } from '../../screens/ask-start';
+import { RelatedPages, type RelatedPage } from '../assistants/related-pages';
+import { DateTime, momentValues } from '../date-time';
+import { ErrorFact, FailureMessage } from '../screens/failure';
+import { signInAfter, useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { Page } from '../shell/page';
+import { PageMore } from '../shell/page-more';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
-import { AskTurn } from './ask-turn';
-import { signInAfter } from '../screens/use-command';
-import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { AskTurn, Question } from './ask-turn';
 
 interface Open {
   conversation: AskConversationDto;
@@ -70,6 +76,10 @@ export function AskScreen({
   initialOpen,
   initialFailure,
   companyNames,
+  brought = '',
+  start = [],
+  reader = { playbook: false },
+  related = [],
 }: {
   initial: AskConversationPageDto;
   /** The conversation the address named when the server read the page. */
@@ -79,22 +89,32 @@ export function AskScreen({
   /** Why the conversation the address names could not be opened. */
   initialFailure?: CommandFailure | undefined;
   companyNames: Readonly<Record<number, string>>;
+  /** A question the address brings, from Files, in the box for the person to ask. */
+  brought?: string;
+  /** Questions to begin with, each one Ask can look up for this person. */
+  start?: readonly StartQuestion[];
+  reader?: SourceReader;
+  related?: readonly RelatedPage[];
 }) {
   const t = useTranslations('ask');
   const [conversations, setConversations] = useState(initial.conversations);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [open, setOpen] = useState(() => opened(initialOpen));
-  const [question, setQuestion] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [lookups, setLookups] = useState<AskLookup[]>([]);
+  const [question, setQuestion] = useState(brought);
+  // The question on its way with the lookups run for it so far, and the view it was asked in.
+  const [asking, setAsking] = useState<{ question: string; lookups: AskLookup[]; view: number }>();
+  const [shownView, setShownView] = useState(0);
+  const [arrived, setArrived] = useState('');
+  const earlier = useSearchParams().get('view') === 'earlier';
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const [notOpened, setNotOpened] = useState(initialFailure);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string | undefined>();
   const [notice, setNotice] = useState('');
   const read = useQuery<AskConversationDetailDto | undefined>();
   const more = useQuery<AskConversationPageDto>();
   const remove = useCommand(deleteAskConversation);
   const box = useRef<HTMLTextAreaElement>(null);
+  const thread = useRef<HTMLElement>(null);
   // Counts what the person has opened or asked here, so an answer that comes late knows whether the
   // conversation it belongs to is still the one shown.
   const view = useRef(0);
@@ -109,6 +129,8 @@ export function AskScreen({
   function show(next: Open | undefined) {
     if (view.current === GONE) return;
     view.current += 1;
+    setShownView(view.current);
+    setArrived('');
     setOpen(next);
     keepInAddress(next?.conversation.id);
   }
@@ -134,6 +156,7 @@ export function AskScreen({
       (detail) => {
         if (view.current !== 0) return;
         view.current = 1;
+        setShownView(1);
         setNotOpened(undefined);
         setOpen(opened(detail));
         if (detail === undefined) return;
@@ -152,7 +175,7 @@ export function AskScreen({
 
   function choose(conversation: AskConversationDto) {
     setNotice('');
-    setConfirming(false);
+    setConfirming(undefined);
     setFailure(undefined);
     setNotOpened(undefined);
     read.load(
@@ -160,14 +183,15 @@ export function AskScreen({
       (detail) => {
         if (deleted.current.has(conversation.id)) return;
         show(opened(detail));
-        box.current?.focus();
+        // On its answer, which a phone's keyboard would cover if the box took the focus.
+        thread.current?.focus();
       },
     );
   }
 
   function startNew() {
     show(undefined);
-    setConfirming(false);
+    setConfirming(undefined);
     setFailure(undefined);
     setNotOpened(undefined);
     setNotice('');
@@ -186,38 +210,42 @@ export function AskScreen({
         current?.conversation.id === conversation.id ? [...current.messages, message] : [message],
       sources: new Map([...(current?.sources ?? []), ...byId(event.sources)]),
     }));
+    setArrived(t('arrived', { answer: message.outcome === 'no_answer' ? t('answer.noAnswer') : spokenAnswer(message.answer) }));
     keepInAddress(conversation.id);
-    setQuestion('');
   }
 
-  async function ask(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const text = question.trim();
-    if (text === '' || asking) return;
-    setAsking(true);
-    setLookups([]);
-    setFailure(undefined);
-    setNotOpened(undefined);
-    setNotice('');
+  async function ask(typed: string) {
+    const text = typed.trim();
+    if (text === '' || asking !== undefined) return;
     // Asking counts as acting here: a conversation still being read for Back no longer opens.
     view.current += 1;
     const askedIn = view.current;
+    setShownView(askedIn);
+    setAsking({ question: text, lookups: [], view: askedIn });
+    setQuestion('');
+    setArrived('');
+    setFailure(undefined);
+    setNotOpened(undefined);
+    setNotice('');
     try {
       await askQuestion(
         { conversationId: open?.conversation.id ?? null, question: text },
         {
           onLookup: (lookup) => {
-            setLookups((all) => [...all, lookup]);
+            setAsking((now) => now && { ...now, lookups: [...now.lookups, lookup] });
           },
           onAnswer: (event) => {
             answered(event, askedIn);
           },
-          onFailure: fail,
+          onFailure: (error) => {
+            fail(error);
+            // Its words go back to the box, unless the next question is being typed there.
+            setQuestion((now) => (now === '' ? text : now));
+          },
         },
       );
     } finally {
-      setAsking(false);
-      setLookups([]);
+      setAsking(undefined);
     }
   }
 
@@ -236,7 +264,7 @@ export function AskScreen({
         return;
       }
       show(undefined);
-      setConfirming(false);
+      setConfirming(undefined);
       setNotice(t('delete.done'));
     });
   }
@@ -252,145 +280,321 @@ export function AskScreen({
     );
   }
 
+  function showEarlier(on: boolean) {
+    const params = new URLSearchParams(window.location.search);
+    if (on) params.set('view', 'earlier');
+    else params.delete('view');
+    const search = params.toString();
+    window.history.pushState(null, '', search === '' ? askHref() : `${askHref()}?${search}`);
+  }
+
+  // A question asked in what is shown; one asked before another was opened goes on unseen.
+  const working = asking?.view === shownView ? asking : undefined;
+  const several = Object.keys(companyNames).length > 1;
   const covers = (c: AskConversationDto) =>
     c.entityIds.map((e) => companyNames[e] ?? String(e)).join(', ');
+  // The question on its way becomes the heading at once, and leaves the box for the next one.
+  const heading =
+    open?.conversation.title ?? (working === undefined ? t('newTitle') : working.question);
+  const started = open !== undefined || working !== undefined;
+  const steps = working?.lookups ?? [];
 
   return (
-    <div className="grid min-w-0 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <nav aria-labelledby="ask-conversations" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="ask-conversations" className="text-h3">
-            {t('conversations.heading')}
-          </h2>
-          <Button variant="secondary" size="sm" onClick={startNew}>
-            {t('conversations.newConversation')}
-          </Button>
-        </div>
-        <FailureMessage failure={more.failure} />
-        {conversations.length === 0 ? (
-          <EmptyState message={t('conversations.empty')} />
+    <Page
+      width="detail"
+      title={
+        earlier ? (
+          <>
+            <span className="lg:hidden">{t('earlier.heading')}</span>
+            <span className="max-lg:hidden">{heading}</span>
+          </>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {conversations.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    choose(c);
-                  }}
-                  aria-current={open?.conversation.id === c.id ? 'true' : undefined}
-                  className={cn(
-                    'hover:bg-highlight focus-visible:outline-focus flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2',
-                    open?.conversation.id === c.id && 'bg-highlight',
-                  )}
-                >
-                  <span className="line-clamp-2 text-sm font-medium break-words">{c.title}</span>
-                  <span className="text-text-muted text-xs">
-                    <time dateTime={c.updatedAt}>{formatDateTime(c.updatedAt)}</time>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {cursor === null ? null : (
-          <Button variant="ghost" size="sm" onClick={loadMore} disabled={more.pending}>
-            {t('conversations.loadMore')}
-          </Button>
-        )}
-        <p className="text-text-muted text-xs">{t('conversations.kept')}</p>
-      </nav>
-
-      <section aria-labelledby="ask-open" className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id="ask-open" className="text-h3 break-words">
-              {open?.conversation.title ?? t('conversations.newConversation')}
-            </h2>
-            {open === undefined ? null : (
-              <p className="text-text-muted text-sm">
-                {t('conversations.covers', { companies: covers(open.conversation) })}
-              </p>
-            )}
-          </div>
-          {open === undefined ? null : confirming ? (
-            <div
-              role="group"
-              aria-label={t('delete.question')}
-              className="flex flex-wrap items-center gap-2"
-            >
-              <span className="text-sm">{t('delete.question')}</span>
-              <Button variant="danger" size="sm" onClick={deleteOpen} disabled={remove.pending}>
-                {t('delete.deleteForGood')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setConfirming(false);
-                }}
-              >
-                {t('delete.keepIt')}
-              </Button>
-            </div>
+          heading
+        )
+      }
+      description={
+        open === undefined ? (
+          started ? (
+            t('askedNow')
           ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setConfirming(true);
-              }}
-            >
-              {t('delete.deleteButton')}
-            </Button>
+            t('intro')
+          )
+        ) : (
+          <>
+            {t.rich('asked', momentValues(open.conversation.updatedAt))}
+            {several ? ` ${t('covers', { companies: covers(open.conversation) })}` : ''}
+          </>
+        )
+      }
+      {...(started
+        ? {
+            primary: (
+              <Button onClick={startNew}>
+                <AddIcon aria-hidden />
+                {t('newQuestion')}
+              </Button>
+            ),
+          }
+        : {})}
+      secondary={
+        <Button
+          variant="secondary"
+          className="lg:hidden"
+          onClick={() => {
+            showEarlier(!earlier);
+          }}
+        >
+          {earlier ? t('earlier.back') : t('earlier.open')}
+        </Button>
+      }
+      {...(open === undefined
+        ? {}
+        : {
+            more: (
+              <PageMore
+                label={t('more')}
+                items={[
+                  {
+                    id: 'delete',
+                    label: t('delete.deleteButton'),
+                    serious: true,
+                    onSelect: () => {
+                      setConfirming(open.conversation.id);
+                    },
+                  },
+                ]}
+              />
+            ),
+          })}
+    >
+      <RelatedPages pages={related} />
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <section
+          ref={thread}
+          tabIndex={-1}
+          aria-label={heading}
+          className={cn('flex min-w-0 flex-col gap-7 outline-none', earlier && 'max-lg:hidden')}
+        >
+          <p role="status" className="text-text-muted empty:hidden">
+            {notice}
+          </p>
+          <FailureMessage failure={notOpened ?? read.failure} />
+          {open === undefined ? null : (
+            <ol className="flex flex-col gap-7">
+              {open.messages.map((m, at) => (
+                <li key={m.id}>
+                  <AskTurn
+                    message={m}
+                    sources={open.sources}
+                    reader={reader}
+                    asHeading={at === 0 && m.question.trim() === open.conversation.title}
+                  />
+                </li>
+              ))}
+            </ol>
           )}
-        </div>
-        <p role="status" className="text-text-muted text-sm empty:hidden">
-          {notice}
-        </p>
-        <FailureMessage failure={notOpened ?? read.failure ?? remove.failure} />
-
-        {open === undefined ? null : (
-          <ol className="flex flex-col gap-6">
-            {open.messages.map((m) => (
-              <li key={m.id}>
-                <AskTurn message={m} sources={open.sources} />
-              </li>
-            ))}
-          </ol>
-        )}
-
-        <form onSubmit={(e) => void ask(e)} className="flex flex-col gap-3">
-          <Field
-            id="ask-question"
-            label={t('composer.label')}
-            {...(open === undefined ? {} : { helper: t('composer.followUp') })}
+          {working === undefined ? null : (
+            <div className="flex flex-col gap-4">
+              {open === undefined ? null : <Question text={working.question} />}
+              <ul className="text-text-muted flex flex-col gap-2">
+                {steps.map((step, at) => (
+                  <li key={at} className="flex items-center gap-2.5">
+                    {at === steps.length - 1 ? <Pulse /> : <Done />}
+                    {t(`lookup.${step}`)}
+                  </li>
+                ))}
+                {steps.length === 0 ? (
+                  <li className="flex items-center gap-2.5">
+                    <Pulse />
+                    {t('working')}
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          )}
+          {/* Read out as it goes: each step, then the answer. The focus stays where it is. */}
+          <p role="status" className="sr-only">
+            {working === undefined
+              ? arrived
+              : steps.length === 0
+                ? t('working')
+                : t(`lookup.${steps.at(-1) ?? 'list_leads'}`)}
+          </p>
+          {started ? null : (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-text-muted font-medium">{t('startHeading')}</h2>
+              <ul className="border-border max-w-form flex flex-col border-t">
+                {start.map((key) => (
+                  <li key={key} className="border-border border-b">
+                    <button
+                      type="button"
+                      onClick={() => void ask(t(`start.${key}`))}
+                      className="hover:bg-surface-2 max-md:min-h-control-phone flex w-full items-center gap-2.5 rounded-sm px-2 py-2.5 text-left focus-visible:-outline-offset-2"
+                    >
+                      <AskIcon aria-hidden className={`${ICON_SIZE.inline} text-text-muted shrink-0`} />
+                      <span className="min-w-0 flex-1 break-words">{t(`start.${key}`)}</span>
+                      <OpenIcon aria-hidden className={`${ICON_SIZE.inline} text-text-muted shrink-0`} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void ask(question);
+            }}
+            className="max-w-form flex flex-col gap-3"
           >
-            <Textarea
-              ref={box}
-              rows={3}
-              maxLength={QUESTION_MAX}
-              value={question}
-              onChange={(e) => {
-                setQuestion(e.target.value);
-              }}
-            />
-          </Field>
-          <FailureMessage failure={failure} />
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={asking || question.trim() === ''}>
-              {t('composer.askButton')}
-            </Button>
-            <p role="status" aria-live="polite" className="text-text-muted text-sm">
-              {asking
-                ? lookups.length === 0
-                  ? t('composer.working')
-                  : t(`lookup.${lookups.at(-1) ?? 'list_leads'}`)
-                : ''}
-            </p>
-          </div>
-        </form>
-      </section>
-    </div>
+            <FailureMessage failure={failure} />
+            <Field
+              id="ask-question"
+              label={t(started ? 'composer.more' : 'composer.label')}
+              {...(asking === undefined ? {} : { helper: t('composer.next') })}
+              actions={
+                <Button type="submit" disabled={asking !== undefined || question.trim() === ''}>
+                  {t('composer.askButton')}
+                </Button>
+              }
+            >
+              <Textarea
+                ref={box}
+                rows={2}
+                maxLength={QUESTION_MAX}
+                value={question}
+                onChange={(event) => {
+                  setQuestion(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  // Enter asks, as in a chat; Shift and Enter begin a new line.
+                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  void ask(question);
+                }}
+              />
+            </Field>
+          </form>
+        </section>
+        <EarlierQuestions
+          className={earlier ? '' : 'max-lg:hidden'}
+          conversations={conversations}
+          openId={open?.conversation.id}
+          onChoose={choose}
+          more={
+            cursor === null ? null : (
+              <Button variant="ghost" size="sm" onClick={loadMore} disabled={more.pending}>
+                {t('earlier.loadMore')}
+              </Button>
+            )
+          }
+          failure={more.failure}
+        />
+      </div>
+      <Asked
+        open={confirming !== undefined && confirming === open?.conversation.id}
+        pending={remove.pending}
+        failure={remove.failure}
+        onClose={() => {
+          setConfirming(undefined);
+        }}
+        onDelete={deleteOpen}
+      />
+    </Page>
+  );
+}
+
+const Pulse = () => (
+  <span
+    aria-hidden
+    className="bg-accent size-2.5 shrink-0 animate-pulse rounded-full motion-reduce:animate-none"
+  />
+);
+const Done = () => <DoneIcon aria-hidden className={`${ICON_SIZE.inline} text-success shrink-0`} />;
+
+/** The question before an earlier one is deleted for good. */
+function Asked({
+  open,
+  pending,
+  failure,
+  onClose,
+  onDelete,
+}: {
+  open: boolean;
+  pending: boolean;
+  failure: CommandFailure | undefined;
+  onClose: () => void;
+  onDelete: () => void;
+}) {
+  const t = useTranslations('ask.delete');
+  return (
+    <Ask
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !pending) onClose();
+      }}
+      title={t('title')}
+      detail={t('detail')}
+      confirmLabel={t('deleteForGood')}
+      keepLabel={t('keepIt')}
+      serious
+      pending={pending}
+      error={failure === undefined ? undefined : <ErrorFact reason={failure.error} />}
+      onConfirm={onDelete}
+      failed={t('failed')}
+    />
+  );
+}
+
+/** The person's own questions, the last used first: beside the answer, or on a phone a page of its own. */
+function EarlierQuestions({
+  className,
+  conversations,
+  openId,
+  onChoose,
+  more,
+  failure,
+}: {
+  className: string;
+  conversations: readonly AskConversationDto[];
+  openId: string | undefined;
+  onChoose: (conversation: AskConversationDto) => void;
+  more: ReactNode;
+  failure: CommandFailure | undefined;
+}) {
+  const t = useTranslations('ask.earlier');
+  return (
+    <nav aria-label={t('heading')} className={cn('flex min-w-0 flex-col gap-3', className)}>
+      <h2 className="text-h3 max-lg:sr-only">{t('heading')}</h2>
+      {conversations.length === 0 ? (
+        <p className="text-text-muted">{t('empty')}</p>
+      ) : (
+        <ul className="flex flex-col gap-0.5">
+          {conversations.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChoose(c);
+                }}
+                aria-current={openId === c.id ? 'true' : undefined}
+                className={cn(
+                  'max-md:min-h-control-phone flex w-full flex-col justify-center gap-0.5 rounded-md px-3 py-2 text-left',
+                  openId === c.id ? 'bg-accent-soft' : 'hover:bg-surface-3',
+                )}
+              >
+                <span className="line-clamp-2 font-medium break-words">{c.title}</span>
+                <span className="text-text-muted text-caption">
+                  <DateTime value={c.updatedAt} />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FailureMessage failure={failure} />
+      {more}
+      <p className="text-text-muted text-body-dense">{t('kept')}</p>
+    </nav>
   );
 }

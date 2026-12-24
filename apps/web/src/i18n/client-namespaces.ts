@@ -56,7 +56,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask'],
+  '/ask': ['ask', 'knowledgePages'],
   '/voice': ['ask', 'playbook', 'voice'],
   '/calling': [
     'activity',
@@ -138,7 +138,7 @@ export const CLIENT_SCOPES = {
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
   '/inbox': ['activity', 'agentInbox', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
+  '/knowledge': ['common', 'files', 'knowledge', 'knowledgePages', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
   '/orders': [

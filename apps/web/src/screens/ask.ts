@@ -6,6 +6,11 @@
 // types from the contracts.
 
 import type { AskSourceKind, AskSourceLabelDto } from '@shakti/contracts';
+import type { Route } from 'next';
+import { customerHref } from './customers';
+import { fileHref, ruleHref } from './knowledge';
+import { orderHref } from './orders';
+import { quoteHref } from './quotes';
 
 /** The filter's mark for what it took out (`UNSOURCED`). */
 export const UNSOURCED_MARK = '[unsourced]';
@@ -48,21 +53,37 @@ export function citationNumbers(answer: string): Map<string, number> {
   return numbers;
 }
 
-/** Where a cited record opens, as the person may open it; none for a record with no screen of its own. */
-export function sourceHref(source: AskSourceLabelDto): string | undefined {
+/** Which pages the reader opens, where that is not said by the record's own label. */
+export interface SourceReader {
+  /** They read the Playbook's own page (`knowledge.playbook.draft`). */
+  playbook: boolean;
+}
+
+/**
+ * Where a cited record opens, as the person may open it: its own page, or for an item and a stage
+ * the list it stands in. None for a record they no longer read, or one with no page for them, which
+ * is then shown as text.
+ */
+export function sourceHref(source: AskSourceLabelDto, reader: SourceReader): Route | undefined {
   if (source.label === null) return undefined;
-  const byKind: Readonly<Record<AskSourceKind, string | undefined>> = {
-    quote: source.entityId === null ? undefined : `/quotes/${String(source.entityId)}/${source.id}`,
-    sales_order:
-      source.entityId === null ? undefined : `/orders/${String(source.entityId)}/${source.id}`,
-    opportunity: source.accountId === null ? undefined : `/customers/${source.accountId}`,
-    account: source.accountId === null ? undefined : `/customers/${source.accountId}`,
-    knowledge_file: '/knowledge',
-    playbook_directive: undefined,
+  const { kind, id, entityId, accountId } = source;
+  const customer =
+    accountId === null
+      ? undefined
+      : entityId === null
+        ? (`/customers/${accountId}` as Route)
+        : customerHref(accountId, entityId);
+  const byKind: Readonly<Record<AskSourceKind, Route | undefined>> = {
+    quote: entityId === null ? undefined : quoteHref(entityId, id),
+    sales_order: entityId === null ? undefined : orderHref(entityId, id),
+    opportunity: customer,
+    account: customer,
+    knowledge_file: fileHref(id),
+    playbook_directive: reader.playbook ? ruleHref(id) : undefined,
     pipeline_stage: '/leads/board',
     item: '/catalogue',
   };
-  return byKind[source.kind];
+  return byKind[kind];
 }
 
 /** A figure the answer gives, as a card: its words and the record its sentence cites, if any. */
@@ -103,6 +124,19 @@ const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}
 export const askHref = (conversationId?: string): string =>
   conversationId === undefined ? '/ask' : `/ask?conversation=${conversationId}`;
 
+/** Ask with a question typed in its box, for the person to look at and ask. */
+export const askAboutHref = (question: string): Route =>
+  `/ask?question=${encodeURIComponent(question)}` as Route;
+
+/** The question an address of Ask brings, no longer than the box takes. */
+export function broughtQuestion(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+  max: number,
+): string {
+  const { question } = params;
+  return typeof question === 'string' ? question.slice(0, max) : '';
+}
+
 /** The conversation an address of Ask names, if it names one. */
 export function askedConversation(
   params: Readonly<Record<string, string | string[] | undefined>>,
@@ -110,3 +144,11 @@ export function askedConversation(
   const id = params.conversation;
   return typeof id === 'string' && CONVERSATION_ID.test(id) ? id : undefined;
 }
+
+/** An answer as plain words, for a screen reader's one sentence that it has come. */
+export const spokenAnswer = (answer: string): string =>
+  answer
+    .replace(/\s*\[ref:[0-9a-f-]{36}\]/gi, '')
+    .replaceAll(UNSOURCED_MARK, '…')
+    .replace(/\s+/g, ' ')
+    .trim();
