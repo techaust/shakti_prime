@@ -898,7 +898,7 @@ test.describe("the person's menu", () => {
         route.request().method() === 'POST' ? route.abort() : route.fallback();
       await page.route('**/home', lose);
       await line.click();
-      await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+      await expect(page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' })).toBeVisible();
       await expect(line).toHaveAttribute('aria-checked', before ?? '');
 
       await page.keyboard.press('Escape');
@@ -1030,7 +1030,7 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await page.route('**/admin/roles/**', lose);
     await choose();
     await question.getByRole('button', { name: 'Leave' }).click();
-    await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' })).toBeVisible();
     await expect(seeLeads).toHaveValue(other);
     await page.unroute('**/admin/roles/**', lose);
     await choose();
@@ -1371,7 +1371,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(21);
+      await expect(settings(page)).toHaveCount(22);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;
