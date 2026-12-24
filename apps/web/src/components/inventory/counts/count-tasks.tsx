@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { getStockCountReview } from '../../../actions/stock-counts';
-import { SaveFailure } from '../../screens/failure';
+import { SaveFailure } from '../../screens/save-failure';
 import { useQuery } from '../../screens/use-command';
 import type { MissingSerial } from './post-count-dialog';
 

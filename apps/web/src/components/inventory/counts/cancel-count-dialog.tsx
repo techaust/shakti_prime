@@ -16,7 +16,8 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { cancelStockCount } from '../../../actions/stock-counts';
-import { SaveFailure, useFieldFailure } from '../../screens/failure';
+import { useFieldFailure } from '../../screens/failure';
+import { SaveFailure } from '../../screens/save-failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 

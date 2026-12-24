@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { createDispatch } from '../../actions/dispatch';
 import { pickHref } from '../../screens/dispatch';
-import { SaveFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 
 /**

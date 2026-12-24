@@ -12,7 +12,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
-import { SaveFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import type { CommandFailure } from '../screens/use-command';
 
 /**

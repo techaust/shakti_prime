@@ -5,7 +5,7 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { submitStockCount } from '../../../actions/stock-counts';
-import { FailureWords } from '../../screens/failure';
+import { FailureWords } from '../../screens/save-failure';
 import { useCommand } from '../../screens/use-command';
 
 /** Asks before a finished count goes to the manager, after which nothing of it changes. */

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { use, useRef, useState, type ReactNode } from 'react';
 import { recountStockCount } from '../../../actions/stock-counts';
-import { FailureWords } from '../../screens/failure';
+import { FailureWords } from '../../screens/save-failure';
 import { useCommand } from '../../screens/use-command';
 import { CountTasksContext } from './count-tasks';
 

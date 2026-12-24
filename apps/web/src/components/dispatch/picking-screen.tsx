@@ -14,7 +14,7 @@ import type { ScanResolution } from '../../screens/scan/scan-state';
 import { WorkCard, WorkLines, WorkProgress, type WorkLine } from '../inventory/bin-work';
 import { SerialEntry } from '../inventory/serial-entry';
 import { useSerialFailure } from '../inventory/use-serial-failure';
-import { SaveFailure } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
