@@ -18,7 +18,7 @@ export function isLocalDatabase(url: string): boolean {
 export function connectionOptions(
   url: string,
   applicationName: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): Pick<Options<Record<string, never>>, 'ssl' | 'connection'> {
   const connection = { application_name: applicationName };
   if (isLocalDatabase(url)) return { ssl: false, connection };

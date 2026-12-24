@@ -4,7 +4,7 @@
 // (`agents.killswitch.set`, as Admin › Agents does) before it writes, records which companies it
 // switched off in its state, and switches them on again afterwards, whatever ends the writes
 // (`guard.ts`): on a developer machine once its events have been delivered there (`drain.ts`), and on
-// staging once no `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, or at the
+// the hosted site once no `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, or at the
 // time limit, past which it is switched on anyway and the person is told. A company whose Triage
 // was already off is left as it was.
 import type { Principal } from '../../../packages/contracts/src/index';
@@ -24,7 +24,7 @@ export const LEAD_CREATED = 'crm.lead.created';
 
 export interface TriageDeps {
   operator: Principal;
-  kind: 'local' | 'staging';
+  kind: 'local' | 'hosted';
   log: (line: string) => void;
   save: () => void;
 }
@@ -82,7 +82,7 @@ async function leadEventsWaiting(operator: Principal): Promise<number> {
 export const SETTLE_MINUTES = 15;
 
 /**
- * Switches Triage on again where the seed switched it off. On staging it first waits until no
+ * Switches Triage on again where the seed switched it off. On the hosted site it first waits until no
  * `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, for at most `drainMinutes`;
  * past that, Triage is switched on anyway and the person is told that load leads still in the
  * queue may reach it.
@@ -93,7 +93,7 @@ export async function resumeTriage(
   drainMinutes: number,
 ): Promise<void> {
   if (state.volume.triagePaused.length === 0) return;
-  if (deps.kind === 'staging') {
+  if (deps.kind === 'hosted') {
     const answer = await waitForDelivery({
       waiting: () => leadEventsWaiting(deps.operator),
       settleMs: SETTLE_MINUTES * 60_000,

@@ -33,5 +33,5 @@ test('only the callers’ clocks move, and a second time replaces the first', ()
 });
 
 test('a hosted run’s file is refused', () => {
-  assert.throws(() => insideCallingHours({ ...input, kind: 'staging' }, 0), /on this machine/);
+  assert.throws(() => insideCallingHours({ ...input, kind: 'hosted' }, 0), /on this machine/);
 });

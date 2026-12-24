@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // The load test of the BOS (docs/04-architecture-appendix/load-test.md): k6 runs this file, with
-//   LOAD_BASE_URL       the preview site (https://preview.shaktiprime.com), another hosted site that
-//                       is not production, or a local `next start` (anything else is refused)
+//   LOAD_BASE_URL       the site (https://shaktiprime.com, only while its database holds made-up data
+//                       alone), or a local `next start` (anything else is refused)
 //   LOAD_ACCOUNTS_FILE  the absolute path of the file `tools/load/seed/load-data.ts accounts` wrote
 //   LOAD_SCENARIO       ingestion (this machine only), callers, sales, import, search, or all
 //                       (several, comma-separated; on a hosted site, all is every scenario but ingestion)
@@ -13,6 +13,7 @@
 /* global __ENV */
 import {
   BASE_OPTIONS,
+  checkFirstSession,
   checkSite,
   durationMinutes,
   measureBaseline,
@@ -61,7 +62,7 @@ function chosen() {
     }
     if (TARGET.kind !== 'local' && LOCAL_ONLY.includes(name)) {
       throw new Error(
-        `The ${name} scenario runs on this machine only: staging checks every enquiry with a real Turnstile secret, which a load run cannot answer.`,
+        `The ${name} scenario runs on this machine only: the hosted site checks every enquiry with a real Turnstile secret, which a load run cannot answer.`,
       );
     }
   }
@@ -100,11 +101,12 @@ export const options = {
 };
 
 /**
- * Before the first scenario: the site's health, the network baseline from this runner, then the
+ * Before the first scenario: the site's health, the file's first session, the network baseline from this runner, then the
  * actions each scenario calls.
  */
 export function setup() {
   checkSite();
+  checkFirstSession();
   return {
     startedAt: new Date().toISOString(),
     baselineMs: measureBaseline(),

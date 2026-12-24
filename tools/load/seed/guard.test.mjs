@@ -1,5 +1,5 @@
 // `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: Triage comes back on whatever
-// ends the volume, and on staging only once the queue is quiet or the time limit has passed.
+// ends the volume, and on the hosted site only once the queue is quiet or the time limit has passed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {

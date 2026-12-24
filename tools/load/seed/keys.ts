@@ -10,6 +10,7 @@ import {
   newIngestKey,
 } from '../../../packages/domain/src/index';
 import { join } from 'node:path';
+import type { DemoTarget } from '../../../apps/web/scripts/demo-data-target';
 import type { LoadAuth } from './auth';
 import { LOAD_MARK } from './fixtures';
 import { SEED_OPTIONS } from './options';
@@ -67,7 +68,7 @@ export async function prepareKeys(
 }
 
 /** Where `accounts` writes the file k6 reads (`LOAD_ACCOUNTS_FILE`). */
-export function k6InputPath(kind: 'local' | 'staging'): string {
+export function k6InputPath(kind: 'local' | 'hosted'): string {
   return join(OUT_DIR, `k6-input-${kind}.json`);
 }
 
@@ -84,9 +85,10 @@ export async function writeK6Input(
   auth: LoadAuth,
   password: string,
   state: LoadState,
-  kind: 'local' | 'staging',
+  target: DemoTarget,
   log: (line: string) => void,
 ): Promise<string> {
+  const { kind } = target;
   if (state.items === null || (kind === 'local' && state.ingestKeys.length === 0)) {
     throw new Error('the load data is not prepared here: run prepare first');
   }
@@ -101,6 +103,8 @@ export async function writeK6Input(
   const input = {
     origin: state.origin,
     kind,
+    // The project whose database was asked for its mark just now (`checkAccounts` in lib/target.js).
+    ...(target.kind === 'hosted' ? { projectRef: target.projectRef } : {}),
     madeAt: madeAt.toISOString(),
     idleLimit: new Date(madeAt.getTime() + SESSION_HOURS * 3_600_000).toISOString(),
     items: state.items,

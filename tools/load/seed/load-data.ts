@@ -1,6 +1,5 @@
 // The load test's data (docs/04-architecture-appendix/load-test.md §3), on a database on this
-// machine or a hosted project that is not production (preview's; its BOS_ENVIRONMENT is staging)
-// only. From the repository root:
+// machine, or on production's while it carries the owner's mark for made-up data, only. From the repository root:
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts [options]
@@ -8,9 +7,9 @@
 // scenario runs) and the quote scenario's catalogue and leads;
 // run again, it changes only what is missing. `volume` adds website enquiries and imported lead
 // lists up to the numbers given. `accounts` signs every load account in afresh and writes the file
-// k6 reads (`tools/load/.out/k6-input-<local|staging>.json`), good for 12 hours of idleness.
-// Options: --email-domain <domain> (example.com), --staging-ref <project ref> (a hosted
-// project only),
+// k6 reads (`tools/load/.out/k6-input-<local|hosted>.json`), good for 12 hours of idleness.
+// Options: --email-domain <domain> (example.com), --pre-launch-ref <project ref> (on production's
+// database only),
 // --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
 // --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long the seed
 // waits for the volume's events to be delivered before Triage is on again: by the queue on a hosted
@@ -21,11 +20,15 @@
 //
 // The environment comes from the repository's .env, as for every script: the database package
 // loads it when imported and opens no connection before the first query, so the target is decided
-// below before anything connects.
+// below, and a hosted database asked for its mark, before anything is written.
 import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
 import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
-import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
-import { checkTarget, PREVIEW_FILES_BUCKET, TargetRefused } from '../lib/target';
+import {
+  DemoTargetRefused,
+  madeUpDataTarget,
+  type DemoTarget,
+} from '../../../apps/web/scripts/demo-data-target';
+import { checkTarget, FILES_BUCKET, TargetRefused } from '../lib/target';
 import { actor, loadAuth } from './auth';
 import { drainLocalOutbox } from './drain';
 import { prepareCatalogue, prepareConverters } from './fixtures';
@@ -59,35 +62,29 @@ function log(line: string): void {
 const action = process.argv[2];
 if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
   console.error(
-    'usage: load-data.ts prepare|volume|accounts [--email-domain <domain>] [--staging-ref <ref>] [--callers <n>] [--converters <n>] [--sized-leads <n>] [--leads <n>] [--import-rows <n>] [--drain-minutes <n>]',
+    'usage: load-data.ts prepare|volume|accounts [--email-domain <domain>] [--pre-launch-ref <ref>] [--callers <n>] [--converters <n>] [--sized-leads <n>] [--leads <n>] [--import-rows <n>] [--drain-minutes <n>]',
   );
   process.exit(1);
 }
 
-// Where the data may go: the demo data loader's rule for the database (a database on this machine,
-// or the hosted project named with --staging-ref, the preview environment's or another that is not
-// production), and the k6 scripts' rule for the site the sessions are for (BETTER_AUTH_URL: a local
-// server or a hosted site that is not production).
-let kind: 'local' | 'staging';
+// Where the data may go: the demo data loader's rule for the database (one on this machine, or the
+// project named with --pre-launch-ref, whose database is asked for the owner's mark each time), and
+// the k6 scripts' rule for the site the sessions are for (BETTER_AUTH_URL).
+let target: DemoTarget;
 let origin: string;
 
 try {
-  const database = demoTarget(process.env, arg('staging-ref'));
+  target = await madeUpDataTarget(process.env, arg('pre-launch-ref'), log);
   const site = checkTarget(process.env.BETTER_AUTH_URL);
-  if (site.kind !== database.kind) {
+  if (site.kind !== target.kind) {
     throw new TargetRefused('BETTER_AUTH_URL and the database are not the same environment.');
   }
-  kind = site.kind;
   origin = site.origin;
-  if (kind === 'staging') {
-    // Every database address is on the project named with --staging-ref (demoTarget), and the
-    // files bucket is the preview environment's, the one the scripts may upload to, so a `.env`
-    // that mixes another environment's bucket in is refused (review finding 7).
-    if (process.env.FILES_BUCKET !== PREVIEW_FILES_BUCKET) {
-      throw new TargetRefused(
-        `FILES_BUCKET must be the preview environment's bucket, ${PREVIEW_FILES_BUCKET}, so the import's list goes there.`,
-      );
-    }
+  // The files bucket is the site's, the one the scripts may upload to (review finding 7).
+  if (target.kind === 'hosted' && process.env.FILES_BUCKET !== FILES_BUCKET) {
+    throw new TargetRefused(
+      `FILES_BUCKET must be the site's bucket, ${FILES_BUCKET}, so the import's list goes there.`,
+    );
   }
 } catch (error) {
   if (error instanceof DemoTargetRefused || error instanceof TargetRefused) {
@@ -96,7 +93,8 @@ try {
   }
   throw error;
 }
-console.log(kind === 'local' ? `target: ${origin}, on this machine` : `target: ${origin}`);
+const { kind } = target;
+console.log(`site: ${origin}`);
 
 const password = process.env.LOAD_TEST_PASSWORD ?? '';
 if (password.length < 16) {
@@ -199,7 +197,7 @@ try {
         // Triage is off in the load companies while the volume is written, and on again after. On
         // this machine it is off with nothing to write too, since the events that wait are delivered.
         pause: async () => {
-          if (leads + rows === 0 && kind === 'staging') return;
+          if (leads + rows === 0 && kind === 'hosted') return;
           const companies = [...new Set(state.accounts.map((a) => a.entityId))];
           await pauseTriage(triage, state, companies);
         },
@@ -254,7 +252,7 @@ try {
       `the load data now holds ${String(state.volume.ingested)} website enquiries and ${String(state.volume.imported)} imported leads`,
     );
   } else {
-    await writeK6Input(auth, password, state, kind, log);
+    await writeK6Input(auth, password, state, target, log);
   }
 } finally {
   save();

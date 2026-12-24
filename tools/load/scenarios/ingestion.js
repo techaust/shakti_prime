@@ -6,8 +6,8 @@
 // time from ingestion to assignment, held to NFR-01's 10 seconds; every answer is also checked.
 //
 // It runs on this machine only (the owner's decision of 30-11-2026; `run.js` refuses it on
-// staging): the Turnstile answer is Cloudflare's published dummy answer, which only Cloudflare's
-// test secret accepts, and a local `next start` holds that secret while staging holds a real one
+// a hosted site): the Turnstile answer is Cloudflare's published dummy answer, which only Cloudflare's
+// test secret accepts, and a local `next start` holds that secret while a hosted site holds a real one
 // (docs/04-architecture-appendix/load-test.md §5).
 /* global __ENV, __VU, __ITER */
 import { check } from 'k6';

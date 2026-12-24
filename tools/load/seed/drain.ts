@@ -24,7 +24,7 @@ import { LEAD_CREATED } from './triage';
 
 export interface DrainDeps {
   operator: Principal;
-  kind: 'local' | 'staging';
+  kind: 'local' | 'hosted';
   log: (line: string) => void;
   stop: StopSignal;
 }

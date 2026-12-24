@@ -2,7 +2,7 @@
 // the writes run inside `withTriagePaused`, which switches Triage on again after an
 // error or a stop asked for with Ctrl-C (SIGINT), SIGTERM or a closed terminal (SIGHUP) as well as
 // after success; and on
-// staging the switch waits for the queue (`waitForDelivery`), with a time limit after which Triage
+// the hosted site the switch waits for the queue (`waitForDelivery`), with a time limit after which Triage
 // is switched on anyway and the person is told. On this machine the same wait drives the delivery
 // itself (`drain.ts`). No import, so `node --test` checks it directly (`guard.test.mjs`).
 

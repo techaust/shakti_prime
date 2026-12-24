@@ -30,7 +30,7 @@ import { inTurns } from './people';
 import type { LoadState } from './state';
 
 export interface VolumeDeps {
-  kind: 'local' | 'staging';
+  kind: 'local' | 'hosted';
   log: (line: string) => void;
   /** Keeps the state after each step, so a stopped run carries on where it stopped. */
   save: () => void;
@@ -51,7 +51,7 @@ function segmentOf(n: number): 'farmer_pumps' | 'residential_rooftop' {
  * the command takes a company's intake one lead at a time (an advisory lock), so the companies run
  * side by side and each company's leads one after another, as the route would take them. Where
  * this machine made the company's load key (locally, for the ingestion scenario), the enquiry names
- * it as the route does; on staging there is none, and the enquiry is the website's without one.
+ * it as the route does; on the hosted site there is none, and the enquiry is the website's without one.
  */
 export async function ingestVolume(
   deps: VolumeDeps,
@@ -128,7 +128,7 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 
 /**
  * Waits for the file's checks: run here on this machine, where no queue delivers them (as the dev
- * server runs them in process), and on staging by the site's own worker, which the queue calls
+ * server runs them in process), and on the hosted one by the site's own worker, which the queue calls
  * once the upload is complete.
  */
 async function checkedFile(

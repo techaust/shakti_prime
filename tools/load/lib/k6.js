@@ -14,7 +14,7 @@ import {
   scriptPaths,
 } from './next-action.js';
 import { BASELINE_TRIPS, CLIENT_TIME, median, netOfBaseline, requirement } from './nfr.js';
-import { allowedFollowUp, BLOCKED_HOSTNAMES, checkTarget } from './target.js';
+import { allowedFollowUp, BLOCKED_HOSTNAMES, checkAccounts, checkTarget } from './target.js';
 
 // The address check runs as the script loads, before any request: a refused address stops k6
 // with the reason, and there is no option that skips it.
@@ -27,17 +27,13 @@ function readAccounts() {
     throw new Error('LOAD_ACCOUNTS_FILE is not set: name the file the load seed wrote.');
   }
   const input = JSON.parse(open(path));
-  if (input.origin !== TARGET.origin) {
-    throw new Error(
-      `The accounts file is for ${String(input.origin)}, not ${TARGET.origin}: make it for this site.`,
-    );
-  }
+  checkAccounts(input, TARGET, Date.now());
   return input;
 }
 
 export const ACCOUNTS = readAccounts();
 
-/** The options every run starts from: no redirects followed, and production refused by name. */
+/** The options every run starts from: no redirects followed, no other name under the domain. */
 export const BASE_OPTIONS = {
   maxRedirects: 0,
   blockHostnames: BLOCKED_HOSTNAMES,
@@ -103,6 +99,18 @@ export function checkSite() {
     ok = false;
   }
   if (!ok) fail(`${TARGET.origin} did not answer its health check (status ${String(res.status)})`);
+}
+
+/**
+ * The first account of the file opens its home screen, before any scenario starts: a site whose
+ * database was started fresh knows no session of an earlier file, and sends it to sign in.
+ */
+export function checkFirstSession() {
+  const [first] = [...ACCOUNTS.callers, ...ACCOUNTS.converters, ...ACCOUNTS.importers];
+  const status = first === undefined ? 0 : openPage(first.cookie, '/home').status;
+  if (status !== 200) {
+    fail(`the site refused the first session (status ${String(status)}): nothing was started`);
+  }
 }
 
 /**
@@ -215,7 +223,7 @@ export function callAction(cookie, page, ids, name, args, options = {}) {
   return result ?? { ok: false, error: `status ${String(res.status)}` };
 }
 
-/** Sends bytes to the signed address an upload was given: the target itself, or preview's S3. */
+/** Sends bytes to the signed address an upload was given: the target itself, or the site's bucket. */
 export function sendUpload(upload, body) {
   if (!allowedFollowUp(TARGET, upload.uploadUrl)) {
     fail('the upload address is neither this site nor its files bucket: refusing to send there');

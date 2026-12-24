@@ -1,7 +1,7 @@
 // What the load seed keeps between its steps, on the machine that runs it and never in git
 // (`tools/load/.out/`, ignored): the load accounts and their authenticator secret, the website keys
 // it made, the catalogue and the fixtures of the quote scenario, and how far the volume has got.
-// One file per target, so a local run never mixes with the staging copy.
+// One file per target, so a local run never mixes with the hosted site's.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +61,7 @@ export interface LoadState {
   };
 }
 
-export function statePath(kind: 'local' | 'staging'): string {
+export function statePath(kind: 'local' | 'hosted'): string {
   return join(OUT_DIR, `state-${kind}.json`);
 }
 
@@ -81,7 +81,7 @@ export function emptyState(origin: string, emailDomain: string, operatorId: stri
 
 /** The state of an earlier run against the same site and database, or a fresh one. */
 export function readState(
-  kind: 'local' | 'staging',
+  kind: 'local' | 'hosted',
   origin: string,
   emailDomain: string,
   operatorId: string,
@@ -112,7 +112,7 @@ export function readState(
   };
 }
 
-export function writeState(kind: 'local' | 'staging', state: LoadState): void {
+export function writeState(kind: 'local' | 'hosted', state: LoadState): void {
   writeJson(statePath(kind), state);
 }
 
