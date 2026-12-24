@@ -11,6 +11,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  onFormerNumber,
   principalFor,
   testPhone,
   testTag,
@@ -955,17 +956,6 @@ describe('nothing is sent once the time the customer was told has passed', () =>
 });
 
 describe('a chat on a number the company no longer uses', () => {
-  /** The customer's chat moved to a number of the company that is out of use. */
-  async function onOldNumber(c: Customer): Promise<void> {
-    const old = newId();
-    await asMigrator(async (m) => {
-      await m`insert into entity_channels (id, entity_id, channel, number_e164, provider_ref,
-                                           is_active, created_by)
-        values (${old}, ${E}, 'whatsapp', ${`+91${testPhone()}`}, ${`old${testTag(12)}`}, false,
-                ${owner.id})`;
-      await m`update whatsapp_threads set channel_id = ${old} where id = ${c.threadId}`;
-    });
-  }
   const question = async (project: Project) =>
     (
       await executeQuery(manager, { entityIds: [E], requestId: newId() }, (ctx) =>
@@ -978,7 +968,7 @@ describe('a chat on a number the company no longer uses', () => {
     const project = await projectOf(c);
     const visit = await visitOf(project, 3 * DAY_MS);
     expect(await question(project)).toBe('queued');
-    await onOldNumber(c);
+    await onFormerNumber(c.threadId ?? '');
     expect(await question(project)).toBe('no_chat');
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]), 2);
@@ -986,11 +976,27 @@ describe('a chat on a number the company no longer uses', () => {
     expect(await notTold(project)).toEqual([manager.id]);
   });
 
+  it('nor does a booking or a reminder go to it, where nobody is told', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await visitOf(
+      project,
+      new Date(`${istDay(daysLater(new Date(), 1))}T10:30:00+05:30`),
+      'proposed',
+    );
+    await onFormerNumber(c.threadId ?? '');
+    await confirmVisit(visit);
+    await deliver(await bookings(visit));
+    await run(workers(), remindVisits, { entityId: E });
+    expect(await messagesOf(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
   it('gives way to the customer’s chat on the number in use', async () => {
     const c = await customer();
     const project = await projectOf(c);
     const visit = await toldVisit(project, 3 * DAY_MS);
-    await onOldNumber(c);
+    await onFormerNumber(c.threadId ?? '');
     const again = await run<{ threadId: string }>(workers(), recordInboundWhatsApp, {
       phoneNumberId: channel.phoneNumberId,
       waId: c.waId,

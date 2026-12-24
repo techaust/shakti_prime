@@ -8,6 +8,7 @@ import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import { PIPELINE_SEED, stageId } from '../../seeds/pipelines';
 import { asMigrator, createTestPrincipal } from './index';
 import { testPhone } from './phone';
+import { testTag } from './tag';
 
 /** The company's active WhatsApp number and how Meta names it (`provider_ref`). */
 export interface WhatsAppChannelFixture {
@@ -40,6 +41,22 @@ export async function whatsappChannel(entityId: number): Promise<WhatsAppChannel
         values (${id}, ${entityId}, 'whatsapp', ${`+9190000000${entityId.toString().padStart(2, '0')}`},
                 ${phoneNumberId}, ${owner.id})`;
       return { channelId: id, phoneNumberId };
+    }),
+  );
+}
+
+/** The chat moved to a number of its company that is out of use. */
+export async function onFormerNumber(threadId: string): Promise<void> {
+  const channelId = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const made = await tx`insert into entity_channels
+          (id, entity_id, channel, number_e164, provider_ref, is_active, created_by)
+        select ${channelId}, t.entity_id, 'whatsapp', ${`+91${testPhone()}`}, ${`former${testTag(12)}`},
+               false, t.created_by
+          from whatsapp_threads t where t.id = ${threadId} returning id`;
+      if (made.length !== 1) throw new Error('no such chat');
+      await tx`update whatsapp_threads set channel_id = ${channelId} where id = ${threadId}`;
     }),
   );
 }

@@ -87,6 +87,7 @@ afterEach(async () => {
 
 const ANSWERS: readonly [VisitCancelAnswer, string][] = [
   ['queued', words.queued],
+  ['not_due', words.not_due],
   ['not_mapped', words.not_mapped],
   ['held', words.not_mapped],
   ['no_chat', words.no_chat],
@@ -119,6 +120,7 @@ describe('Cancel visit on the board', () => {
     expect(actions.visitCancelCheck).toHaveBeenCalledExactlyOnceWith({
       entityId: 1,
       projectId: PROJECT,
+      slotId: slot.id,
     });
     expect(document.querySelector('[role="status"]')?.textContent).toBe(sentence);
   });
