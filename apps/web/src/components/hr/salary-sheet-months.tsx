@@ -30,6 +30,14 @@ export async function MonthDue({
   const words = monthName(month);
   const href = salarySheetMonthHref(param, month);
   const changed = check !== undefined && check.changedCount > 0;
+  const open = check === undefined ? 0 : thingsToLookAt(check.warnings);
+  const said =
+    check === undefined
+      ? [t(current === null ? 'dueUnread' : 'dueUnchecked')]
+      : [
+          ...(current !== null && changed ? [t('dueChanged', { count: check.changedCount })] : []),
+          ...(current === null || open > 0 ? [t('dueLook', { count: open })] : []),
+        ];
   return (
     <Section title={words}>
       <PlainTable
@@ -70,13 +78,11 @@ export async function MonthDue({
                     </span>
                   </>
                 )}
-                {check === undefined || (current !== null && check.changedCount === 0) ? null : (
-                  <span className="text-text-muted text-body-dense block">
-                    {current === null
-                      ? t('dueLook', { count: thingsToLookAt(check.warnings) })
-                      : t('dueChanged', { count: check.changedCount })}
+                {said.map((line) => (
+                  <span key={line} className="text-text-muted text-body-dense block">
+                    {line}
                   </span>
-                )}
+                ))}
               </>
             ),
           },

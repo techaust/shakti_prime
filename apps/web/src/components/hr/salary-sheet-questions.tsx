@@ -8,24 +8,28 @@ import { useState } from 'react';
 import { issueSalarySheet, makeSalarySheetFile } from '../../actions/salary-sheets';
 import { monthName } from '../../screens/calendar-days';
 import { SALARY_SHEET_REASON_MAX, SALARY_SHEET_REASON_MIN } from '../../screens/contract-values';
+import { formatRupees } from '../../screens/format';
 import { useAsking } from '../finance/use-asking';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
 /**
  * Make a month's sheet for the CA (HR4, `hr.salary_sheet.issue`): it asks first, saying the sheet
- * is never changed afterwards; a version after the first asks what changed, which the CA reads.
+ * is never changed afterwards, whom and what it takes and what is still open; a version after the first asks what changed, which the CA reads.
  * `seenVersion` is the version the page showed, so one somebody made meanwhile refuses this one.
  */
 export function MakeSheet({
   entityId,
   month,
   seenVersion,
+  takes,
   main,
 }: {
   entityId: number;
   month: string;
   seenVersion: number;
+  /** What the sheet would take now, over the whole month, and what is still open. */
+  takes: { people: number; incentives: string; claims: string; open: number };
   /** The page's main action; a sheet that still holds good is made again from a quiet button. */
   main: boolean;
 }) {
@@ -36,6 +40,12 @@ export function MakeSheet({
   const later = seenVersion > 0;
   const version = seenVersion + 1;
   const name = monthName(month);
+  const sums = {
+    people: takes.people,
+    incentives: formatRupees(takes.incentives),
+    claims: formatRupees(takes.claims),
+    open: takes.open,
+  };
   return (
     <>
       <Button
@@ -52,7 +62,7 @@ export function MakeSheet({
         title={
           later ? t('questionVersion', { version, month: name }) : t('question', { month: name })
         }
-        detail={later ? t('detailVersion', { previous: seenVersion }) : t('detail')}
+        detail={later ? t('detailVersion', { ...sums, previous: seenVersion }) : t('detail', sums)}
         confirmLabel={t('confirm')}
         keepLabel={common('notNow')}
         error={short ? t('reasonInvalid') : question.error}

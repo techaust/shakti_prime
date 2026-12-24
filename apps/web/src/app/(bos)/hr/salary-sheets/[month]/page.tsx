@@ -8,8 +8,10 @@ import { notFound } from 'next/navigation';
 import {
   checkSalarySheetMonth,
   listSalarySheetVersions,
+  readSalarySheetElsewhere,
 } from '../../../../../actions/salary-sheets';
 import {
+  AlsoElsewhere,
   LookFirst,
   MonthByPerson,
   SheetVersions,
@@ -28,6 +30,7 @@ import {
   salarySheetMonthHref,
   salarySheetMonthParam,
   salarySheetsHref,
+  thingsToLookAt,
 } from '../../../../../screens/salary-sheets';
 
 export const dynamic = 'force-dynamic';
@@ -61,9 +64,10 @@ export default async function SalarySheetMonthPage({
   const query = await searchParams;
   const { entityId, name, param } = moneyCompany(screen, query.company);
   const steps = stepsParam(query.show);
-  const [t, versions, check] = await Promise.all([
+  const [t, versions, elsewhere, check] = await Promise.all([
     getTranslations('salarySheet'),
     listSalarySheetVersions({ entityId, month }),
+    readSalarySheetElsewhere({ entityId, month }),
     readGrown<SalarySheetCheckLineDto, SalarySheetCheckDto & { items: SalarySheetCheckLineDto[] }>(
       steps,
       async ({ cursor }) => {
@@ -86,6 +90,11 @@ export default async function SalarySheetMonthPage({
         entityId={entityId}
         month={month}
         seenVersion={current?.version ?? 0}
+        takes={{
+          people: now.peopleCount,
+          ...now.totals,
+          open: thingsToLookAt(now.warnings),
+        }}
         main={mainAction}
       />
     ) : null;
@@ -140,12 +149,15 @@ export default async function SalarySheetMonthPage({
           <LookFirst
             company={param}
             warnings={now.warnings}
+            monthOver={now.monthOver}
             settles={{
               staff: screen.can('hr.employee.write', 'all'),
               attendance: screen.can('hr.attendance.manage', 'all'),
+              leave: screen.can('hr.leave.approve', 'team'),
             }}
           />
           <Section title={t('byPerson')}>
+            {elsewhere.ok ? <AlsoElsewhere {...elsewhere.data} /> : null}
             {now.items.length === 0 ? (
               <p className="text-text-muted">{t('nobody')}</p>
             ) : (

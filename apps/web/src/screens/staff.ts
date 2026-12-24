@@ -8,17 +8,20 @@ import { withQuery } from './grown-list';
 
 export const STAFF_HREF: Route = '/hr/people';
 export const NEW_PERSON_HREF: Route = '/hr/people/new';
-/** The form for somebody new, in the company as the address names it. */
-export const newPersonHref = (company: string | undefined): Route =>
-  withQuery(NEW_PERSON_HREF, { company });
+/** The form for somebody new, in the company as the address names it, with their sign-in chosen. */
+export const newPersonHref = (company: string | undefined, signIn?: string): Route =>
+  withQuery(NEW_PERSON_HREF, { company, 'sign-in': signIn });
 export const personHref = (id: string): Route => `${STAFF_HREF}/${id}` as Route;
 
 /** What the person's form can be opened on: the box the reader came to fill in. */
-export const PERSON_FORM_PLACES = ['shift', 'manager'] as const;
+export const PERSON_FORM_PLACES = ['shift', 'manager', 'sign-in'] as const;
 export type PersonFormPlace = (typeof PERSON_FORM_PLACES)[number];
 
 export const editPersonHref = (id: string, place?: PersonFormPlace): Route =>
   withQuery(`${STAFF_HREF}/${id}/edit`, { for: place });
+/** The same form with a sign-in chosen for the person, to be looked at and saved. */
+export const linkSignInHref = (id: string, signIn: string): Route =>
+  withQuery(`${STAFF_HREF}/${id}/edit`, { for: 'sign-in', 'sign-in': signIn });
 
 export const personFormPlace = (
   value: string | string[] | undefined,

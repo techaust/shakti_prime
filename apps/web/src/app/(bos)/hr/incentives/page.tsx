@@ -1,6 +1,7 @@
 import type { IncentivePayeeWaitDto, IncentiveStatementDto } from '@shakti/contracts';
 import { EmptyState } from '@shakti/ui';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
+import { WaitBand } from '@shakti/ui/wait-band';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -14,7 +15,11 @@ import {
 import { MonthFigures, MonthPayees, MonthWaits } from '../../../../components/hr/incentive-month';
 import { CancelCommissions, ConfirmMonth } from '../../../../components/hr/incentive-questions';
 import { IncentiveStatement } from '../../../../components/hr/incentive-statement';
-import { StatementsDownload } from '../../../../components/reports/statements-download';
+import { IncentivesMore } from '../../../../components/hr/incentives-more';
+import {
+  StatementsDownload,
+  type StatementsDownloadProps,
+} from '../../../../components/reports/statements-download';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';
@@ -76,6 +81,8 @@ export default async function IncentivesPage({
   const months = closed.ok ? closed.data.months.map((m) => m.month) : [];
   const asked = monthParam(query.month);
   const month = asked !== undefined && months.includes(asked) ? asked : months[0];
+  /** The month the address asks for, when it is not worked out and another stands in its place. */
+  const missing = asked === month ? undefined : asked;
   const payee = payeeParam(query.payee);
   const failure = firstFailure(closed);
   if (month === undefined) {
@@ -98,6 +105,7 @@ export default async function IncentivesPage({
         company={company}
         month={month}
         payee={payee}
+        missing={missing}
         confirms={confirms}
         back={incentivesHref({ ...place, kind: payee.kind })}
       />
@@ -130,6 +138,10 @@ export default async function IncentivesPage({
   const summaryFailure = firstFailure(summary);
   const listFailure = firstFailure(payees);
   const waits = summary.ok && summary.data.closed && !summary.data.confirmed;
+  const file =
+    can('reports.read', 'team') && can('reports.export', 'team')
+      ? await statementsFile(entityId, month)
+      : undefined;
   const latest = months[0] ?? month;
   // The month after the newest closed one, while it still runs.
   const runs = monthsLater(latest, 1);
@@ -139,20 +151,32 @@ export default async function IncentivesPage({
       description={t('intro')}
       primary={
         waits && confirms ? (
-          <ConfirmMonth
-            key={`${String(entityId)}/${month}`}
-            entityId={entityId}
-            month={month}
-            {...summary.data.onConfirm}
-          />
+          <>
+            {/* On a phone the file is under More, so that this button has the bar's whole width. */}
+            {file === undefined ? null : (
+              <div className="mr-2 max-md:hidden">
+                <StatementsDownload {...file} />
+              </div>
+            )}
+            <ConfirmMonth
+              key={`${String(entityId)}/${month}`}
+              entityId={entityId}
+              month={month}
+              {...summary.data.onConfirm}
+            />
+          </>
         ) : null
       }
       secondary={
-        can('reports.read', 'team') && can('reports.export', 'team') ? (
-          <Download entityId={entityId} month={month} />
-        ) : null
+        file === undefined || (waits && confirms) ? null : <StatementsDownload {...file} />
       }
-      more={<Rules shown={confirms} />}
+      more={
+        file !== undefined && waits && confirms ? (
+          <IncentivesMore label={t('more')} rules={t('rules')} download={file} />
+        ) : (
+          <Rules shown={confirms} />
+        )
+      }
       tabs={
         <PageTabs label={t('tabsLabel')}>
           {KINDS.map((name) => (
@@ -171,6 +195,7 @@ export default async function IncentivesPage({
       }
     >
       <MonthFilters company={company} months={months} month={month} finds={kind} />
+      <MonthMissing asked={missing} shown={month} />
       {summaryFailure === undefined ? null : (
         <ReadFailed title={t('failed')} failure={summaryFailure} />
       )}
@@ -273,28 +298,39 @@ async function MonthFilters({
   );
 }
 
-/** The month's statements as a file, through the reports' audited download (RP1b). */
-async function Download({ entityId, month }: { entityId: number; month: string }) {
-  const reports = await getTranslations('reports');
+/** Said when the address asks for a month nothing is worked out for: which one stands here. */
+async function MonthMissing({ asked, shown }: { asked: string | undefined; shown: string }) {
+  if (asked === undefined) return null;
+  const t = await getTranslations('incentiveMonth');
   return (
-    <StatementsDownload
-      entityId={entityId}
-      month={month}
-      labels={{
-        download: reports('download'),
-        downloaded: reports('downloaded'),
-        fileName: reports('incentiveStatements.fileName', { month: monthName(month) }),
-        headings: Object.fromEntries(
-          STATEMENT_COLUMNS.map((c) => [c, reports(`incentiveStatements.columns.${c}`)]),
-        ),
-        kinds: {
-          person: reports('incentiveStatements.kinds.person'),
-          partner: reports('incentiveStatements.kinds.partner'),
-        },
-        unnamed: reports('incentiveStatements.unnamed'),
-      }}
+    <WaitBand
+      tone="others"
+      title={t('missing', { month: monthName(asked) })}
+      detail={t('missingNote', { month: monthName(shown) })}
     />
   );
+}
+
+/** The month's statements as a file, through the reports' audited download (RP1b). */
+async function statementsFile(entityId: number, month: string): Promise<StatementsDownloadProps> {
+  const reports = await getTranslations('reports');
+  return {
+    entityId,
+    month,
+    labels: {
+      download: reports('download'),
+      downloaded: reports('downloaded'),
+      fileName: reports('incentiveStatements.fileName', { month: monthName(month) }),
+      headings: Object.fromEntries(
+        STATEMENT_COLUMNS.map((c) => [c, reports(`incentiveStatements.columns.${c}`)]),
+      ),
+      kinds: {
+        person: reports('incentiveStatements.kinds.person'),
+        partner: reports('incentiveStatements.kinds.partner'),
+      },
+      unnamed: reports('incentiveStatements.unnamed'),
+    },
+  };
 }
 
 /** One person's or partner's month, with the way back to everybody's. */
@@ -302,12 +338,14 @@ async function StatementPage({
   company: { entityId, name: companyName },
   month,
   payee: asked,
+  missing,
   confirms,
   back: backTo,
 }: {
   company: MoneyCompany;
   month: string;
   payee: NonNullable<ReturnType<typeof payeeParam>>;
+  missing: string | undefined;
   confirms: boolean;
   back: Route;
 }) {
@@ -348,6 +386,7 @@ async function StatementPage({
         ) : null
       }
     >
+      <MonthMissing asked={missing} shown={month} />
       <IncentiveStatement statement={read.data} confirms={confirms} />
     </Page>
   );

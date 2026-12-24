@@ -11703,8 +11703,8 @@
       "makeVersion": "Make version {version}",
       "question": "Make the sheet for {month}?",
       "questionVersion": "Make version {version} for {month}?",
-      "detail": "It takes the month's figures as they stand now and is never changed afterwards.",
-      "detailVersion": "It takes the month's figures as they stand now and replaces version {previous} for the CA.",
+      "detail": "{people, plural, one {# person} other {# people}}, {incentives} of incentives released and {claims} of paid claims. {open, plural, =0 {} one {# thing is still open. } other {# things are still open. }}The sheet is never changed afterwards: a correction is made as version 2.",
+      "detailVersion": "{people, plural, one {# person} other {# people}}, {incentives} of incentives released and {claims} of paid claims. {open, plural, =0 {} one {# thing is still open. } other {# things are still open. }}It replaces version {previous} for the CA.",
       "reason": "What changed",
       "reasonHelper": "The CA reads this on the sheet. Use 3 to 300 characters.",
       "reasonInvalid": "Write what changed in 3 to 300 characters.",
@@ -11752,7 +11752,8 @@
       "save": "Save the details",
       "added": "{name} is on the staff list.",
       "saved": "Details saved.",
-      "choicesFailed": "The managers, shifts and offices of this company did not load."
+      "choicesFailed": "The managers, shifts and offices of this company did not load.",
+      "shiftHelperChange": "The hours their days are counted against. With another shift, days of a month whose salary sheet is not made yet are counted anew."
     }
   },
   "holds": {
@@ -16254,7 +16255,9 @@
         "withdrawn": "Taken back, as the order is no longer paid in full.",
         "cancelled": "Cancelled by HR."
       }
-    }
+    },
+    "missing": "Nothing is worked out for {month}",
+    "missingNote": "A month is worked out the day after it ends. This is {month}."
   },
   "salarySheet": {
     "title": "Salary sheets",
@@ -16296,28 +16299,37 @@
       "title": "To look at first",
       "label": "What to look at before the sheet is made",
       "none": "Nothing waits. The sheet can be made as the month stands.",
-      "payee": "{name} is not on the staff list",
-      "payeeNote": "They were paid an incentive this month. The sheet cannot be made until HR adds them.",
+      "payee": "No staff record is linked to {name}'s sign-in",
+      "payeeNote": "An incentive was released to them this month, so the sheet cannot be made until HR adds them. If they are on the staff list already, link the sign-in on their own record.",
       "add": "Add them",
       "addLabel": "Add {name} to the staff",
       "waiting": "A correction {name} asked for waits",
       "waitingNote": "The day counts as it stands until it is decided.",
       "decide": "Decide",
       "decideLabel": "Decide on the correction for {name}",
-      "undecided": "A check-in of {name} waits to be looked at",
+      "undecided": "A check-in or check-out of {name} waits to be looked at",
       "undecidedNote": "The day shows as not decided on the sheet.",
-      "undecidedLabel": "Decide on the check-in of {name}",
+      "undecidedLabel": "Decide on the check-in or check-out of {name}",
       "noShift": "{name} has no shift set",
-      "noShiftNote": "Their days are counted against the standard working day.",
+      "noShiftNote": "Days they do not come are not counted as absent until a shift is set.",
       "setShift": "Set the shift",
       "setShiftLabel": "Set the shift of {name}",
-      "more": "{count, plural, one {# more person has something waiting.} other {# more people have something waiting.}}"
+      "more": "{count, plural, one {# more person has something waiting.} other {# more people have something waiting.}}",
+      "noneYet": "Nothing waits.",
+      "payeeLinkNote": "An incentive was released to them this month. The sheet cannot be made until the sign-in is linked to the record that is there.",
+      "link": "Link the sign-in",
+      "linkLabel": "Link the sign-in of {name}",
+      "leaveAsked": "Leave {name} asked for waits",
+      "leaveAskedNote": "The days count as they stand until it is answered.",
+      "leaveAskedLabel": "Answer the leave {name} asked for",
+      "answer": "Answer",
+      "forOthers": "Somebody else in HR decides it."
     },
     "byPerson": "The month, person by person",
     "byPersonCaption": "{month}, person by person",
     "nobody": "Nobody was on the staff list or paid in this month.",
     "person": "Person",
-    "incentives": "Incentives",
+    "incentives": "Incentives released",
     "claims": "Claims paid",
     "present": "Present",
     "notIn": "Not in",
@@ -16395,6 +16407,10 @@
         "total": "Total"
       }
     },
-    "aside": " · "
+    "aside": " · ",
+    "claimWith": "with {months}",
+    "elsewhere": "{names}{more, plural, =0 {} other { and # more}} {count, plural, one {is} other {are}} on the staff of another company too: a day worked there counts as absent here.",
+    "dueUnchecked": "It could not be checked whether anything has changed since.",
+    "dueUnread": "What is still open could not be checked."
   }
 }

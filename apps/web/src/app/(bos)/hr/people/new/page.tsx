@@ -6,7 +6,7 @@ import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
-import { moneyCompany } from '../../../../../screens/money-company';
+import { moneyCompany, oneParam } from '../../../../../screens/money-company';
 import { firstFailure } from '../../../../../screens/result';
 import { STAFF_HREF } from '../../../../../screens/staff';
 import { requestCompanies } from '../../companies';
@@ -22,14 +22,18 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-/** Somebody new on the staff of `?company=`, as a page of its own (docs/runs/phase7/vs-people.md point 18). */
+/**
+ * Somebody new on the staff of `?company=`, as a page of its own (docs/runs/phase7/vs-people.md
+ * point 18), with the sign-in the reader came to link chosen (`?sign-in=`).
+ */
 export default async function NewPersonPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const screen = await screenAccess([...navRequires('hr-people'), WRITES]);
-  const { entityId } = moneyCompany(screen, (await searchParams).company);
+  const query = await searchParams;
+  const { entityId } = moneyCompany(screen, query.company);
   const [t, choices] = await Promise.all([
     getTranslations('hr.staffForm'),
     readPersonChoices(entityId),
@@ -47,6 +51,7 @@ export default async function NewPersonPage({
       companies={requestCompanies(screen.principal, screen.access)}
       first={entityId}
       choices={choices.data}
+      signIn={oneParam(query['sign-in'])}
     />
   );
 }

@@ -76,6 +76,7 @@ export function PersonForm({
   first,
   choices: given,
   place,
+  signIn,
 }: {
   employee?: EmployeeDto;
   /** The names of the saved shift and manager, which the choices may no longer hold. */
@@ -87,6 +88,8 @@ export function PersonForm({
   choices: PersonChoices;
   /** The box the reader came to fill in. */
   place?: PersonFormPlace | undefined;
+  /** The sign-in the reader came to link; one the company does not offer is left out. */
+  signIn?: string | undefined;
 }) {
   const t = useTranslations('hr.staffForm');
   const common = useTranslations('common');
@@ -96,7 +99,11 @@ export function PersonForm({
   const [choices, setChoices] = useState<PersonChoices | undefined>(given);
   const { load, failure: unread } = useQuery<PersonChoices>();
   const [start] = useState(() => (employee === undefined ? NEW_PERSON : fieldsOf(employee)));
-  const [fields, setFields] = useState(start);
+  const [fields, setFields] = useState(() => {
+    const linked = given.people.find((p) => p.id === signIn);
+    if (linked === undefined) return start;
+    return { ...start, userId: linked.id, ...(start.name === '' ? { name: linked.name } : {}) };
+  });
   const [tried, setTried] = useState(false);
   const create = useCommand(createEmployee);
   const update = useCommand(updateEmployee);
@@ -254,7 +261,7 @@ export function PersonForm({
         <Field
           id="person-shift"
           label={t('shift')}
-          helper={t('shiftHelper')}
+          helper={t(employee === undefined ? 'shiftHelper' : 'shiftHelperChange')}
           error={wrong('shiftId')}
         >
           <Select name="shiftId" {...box('shiftId')}>

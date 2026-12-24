@@ -2,9 +2,10 @@ import type {
   SalarySheetCheckDto,
   SalarySheetCheckLineDto,
   SalarySheetDto,
+  SalarySheetElsewhereDto,
 } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
-import { AttendanceIcon, PeopleIcon } from '@shakti/ui/icons';
+import { AttendanceIcon, LeaveIcon, PeopleIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
@@ -16,8 +17,9 @@ import { teamAttendanceHref } from '../../screens/attendance';
 import { monthName } from '../../screens/calendar-days';
 import { formatCount, formatDate, formatDateTime, formatRupees } from '../../screens/format';
 import { isNothing, rupeesTogether } from '../../screens/incentives';
+import { LEAVE_TO_DECIDE_HREF } from '../../screens/leave';
 import { salarySheetFileHref, thingsToLookAt } from '../../screens/salary-sheets';
-import { editPersonHref, newPersonHref } from '../../screens/staff';
+import { editPersonHref, linkSignInHref, newPersonHref } from '../../screens/staff';
 import { MakeFileAgain } from './salary-sheet-questions';
 
 // A month of the salary inputs for the CA (docs/runs/phase7/vs-people.md point 20): what to look at
@@ -27,23 +29,32 @@ import { MakeFileAgain } from './salary-sheet-questions';
 export interface SheetSettles {
   staff: boolean;
   attendance: boolean;
+  leave: boolean;
 }
 
 /** What to look at first, each by name with the button that settles it. */
 export async function LookFirst({
   company,
   warnings,
+  monthOver,
   settles,
 }: {
   /** The company as the address names it. */
   company: string | undefined;
   warnings: SalarySheetCheckDto['warnings'];
+  /** While the month runs its sheet cannot be made, whatever waits. */
+  monthOver: boolean;
   settles: SheetSettles;
 }) {
   const t = await getTranslations('salarySheet.look');
   const count = thingsToLookAt(warnings);
-  const { payeesNotOnStaff, waiting, undecided, noShift } = warnings;
-  const named = payeesNotOnStaff.length + waiting.length + undecided.length + noShift.length;
+  const { payeesNotOnStaff, waiting, undecided, leaveAsked, noShift } = warnings;
+  const named =
+    payeesNotOnStaff.length +
+    waiting.length +
+    undecided.length +
+    leaveAsked.length +
+    noShift.length;
   const decide = teamAttendanceHref({ view: 'decide', company });
   const button = (may: boolean, href: Route, label: string, words: string): ReactNode =>
     may ? (
@@ -53,46 +64,81 @@ export async function LookFirst({
         </Link>
       </Button>
     ) : undefined;
+  /** What it does to the sheet, and who decides it when the reader may not. */
+  const decided = (may: boolean, forOthers: boolean, words: string): string =>
+    may && forOthers ? `${words} ${t('forOthers')}` : words;
   return (
     <Section title={t('title')} {...(count === 0 ? {} : { note: formatCount(count) })}>
       {count === 0 ? (
-        <p className="text-text-muted">{t('none')}</p>
+        <p className="text-text-muted">{t(monthOver ? 'none' : 'noneYet')}</p>
       ) : (
         <TodoList label={t('label')}>
-          {payeesNotOnStaff.map(({ userId, name }) => (
+          {payeesNotOnStaff.map(({ userId, name, employeeId }) => (
             <TodoItem
               key={userId}
               icon={<PeopleIcon />}
               title={t('payee', { name })}
-              detail={t('payeeNote')}
-              action={button(
-                settles.staff,
-                newPersonHref(company),
-                t('addLabel', { name }),
-                t('add'),
-              )}
+              detail={t(employeeId === null ? 'payeeNote' : 'payeeLinkNote')}
+              action={
+                employeeId === null
+                  ? button(
+                      settles.staff,
+                      newPersonHref(company, userId),
+                      t('addLabel', { name }),
+                      t('add'),
+                    )
+                  : button(
+                      settles.staff,
+                      linkSignInHref(employeeId, userId),
+                      t('linkLabel', { name }),
+                      t('link'),
+                    )
+              }
             />
           ))}
-          {waiting.map(({ employeeId, name }) => (
+          {waiting.map(({ employeeId, name, forOthers }) => (
             <TodoItem
               key={`waiting ${employeeId}`}
               icon={<AttendanceIcon />}
               title={t('waiting', { name })}
-              detail={t('waitingNote')}
-              action={button(settles.attendance, decide, t('decideLabel', { name }), t('decide'))}
+              detail={decided(settles.attendance, forOthers, t('waitingNote'))}
+              action={button(
+                settles.attendance && !forOthers,
+                decide,
+                t('decideLabel', { name }),
+                t('decide'),
+              )}
             />
           ))}
-          {undecided.map(({ employeeId, name }) => (
+          {undecided.map(({ employeeId, name, counted, forOthers }) => (
             <TodoItem
               key={`undecided ${employeeId}`}
               icon={<AttendanceIcon />}
               title={t('undecided', { name })}
-              detail={t('undecidedNote')}
-              action={button(
+              detail={decided(
                 settles.attendance,
+                forOthers,
+                t(counted ? 'waitingNote' : 'undecidedNote'),
+              )}
+              action={button(
+                settles.attendance && !forOthers,
                 decide,
                 t('undecidedLabel', { name }),
                 t('decide'),
+              )}
+            />
+          ))}
+          {leaveAsked.map(({ employeeId, name, forOthers }) => (
+            <TodoItem
+              key={`leave ${employeeId}`}
+              icon={<LeaveIcon />}
+              title={t('leaveAsked', { name })}
+              detail={decided(settles.leave, forOthers, t('leaveAskedNote'))}
+              action={button(
+                settles.leave && !forOthers,
+                LEAVE_TO_DECIDE_HREF,
+                t('leaveAskedLabel', { name }),
+                t('answer'),
               )}
             />
           ))}
@@ -116,6 +162,21 @@ export async function LookFirst({
         <p className="text-text-muted text-body-dense">{t('more', { count: count - named })}</p>
       ) : null}
     </Section>
+  );
+}
+
+/** The most names the line about another company's staff says. */
+const ELSEWHERE_NAMES = 3;
+
+/** Who is on the staff of another company too, where a day worked there counts as absent. */
+export async function AlsoElsewhere({ people, count }: SalarySheetElsewhereDto) {
+  if (count === 0) return null;
+  const t = await getTranslations('salarySheet');
+  const names = people.slice(0, ELSEWHERE_NAMES).map((p) => p.name);
+  return (
+    <p className="text-text-muted text-body-dense">
+      {t('elsewhere', { names: names.join(t('separator')), more: count - names.length, count })}
+    </p>
   );
 }
 
@@ -219,6 +280,13 @@ export async function MonthByPerson({
                 <span className="text-text-muted text-body-dense block font-normal">
                   {t('claimCount', { count: l.claimCount })}
                 </span>
+                {l.claimMonths.length === 0 ? null : (
+                  <span className="text-text-muted text-body-dense block font-normal">
+                    {t('claimWith', {
+                      months: l.claimMonths.map(monthName).join(t('separator')),
+                    })}
+                  </span>
+                )}
               </>
             ),
         },

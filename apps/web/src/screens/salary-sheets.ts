@@ -39,7 +39,8 @@ export const thingsToLookAt = (warnings: SalarySheetWarningsDto): number =>
   warnings.payeesNotOnStaff.length +
   warnings.undecidedPeople +
   warnings.noShiftPeople +
-  Math.max(warnings.waitingRegularisations > 0 ? 1 : 0, warnings.waiting.length);
+  warnings.waitingPeople +
+  warnings.leaveAskedPeople;
 
 /**
  * The workbook's file name from the catalogue's words (the company's name, "salary inputs", the

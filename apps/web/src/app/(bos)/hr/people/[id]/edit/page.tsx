@@ -8,7 +8,7 @@ import { ReadFailed } from '../../../../../../components/screens/read-failed';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
-import { recordId } from '../../../../../../screens/money-company';
+import { oneParam, recordId } from '../../../../../../screens/money-company';
 import { firstFailure } from '../../../../../../screens/result';
 import { personFormPlace, STAFF_HREF } from '../../../../../../screens/staff';
 
@@ -25,8 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One person's details as a form (docs/runs/phase7/vs-people.md point 18), opened on the box the
- * reader came to fill in (`?for=shift`, `?for=manager`). The record of somebody who has left stays
- * as it is.
+ * reader came to fill in (`?for=shift`, `?for=manager`, or `?for=sign-in` with the one to link in
+ * `?sign-in=`). The record of somebody who has left stays as it is.
  */
 export default async function EditPersonPage({
   params,
@@ -65,6 +65,7 @@ export default async function EditPersonPage({
       first={employee.entityId}
       choices={choices.data}
       place={personFormPlace(query.for)}
+      signIn={oneParam(query['sign-in'])}
     />
   );
 }
