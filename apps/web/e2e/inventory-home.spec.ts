@@ -30,9 +30,9 @@ function figure(page: Page, label: string | RegExp): Locator {
 /** Opens the line that folds the figures of zero, where the figure of these words stands in it. */
 async function unfold(page: Page, label: RegExp): Promise<void> {
   // The figures of stock health come after the page.
-  const link = page.locator('main li > a').filter({ hasText: label }).first();
-  await expect(link).toBeAttached({ timeout: 30_000 });
-  if (!(await link.isVisible())) {
+  const link = page.locator('li > a').filter({ hasText: label });
+  await expect(link.first()).toBeAttached({ timeout: 30_000 });
+  if (!(await link.first().isVisible())) {
     await page.locator('details').filter({ has: link }).locator('summary').click();
   }
 }

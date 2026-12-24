@@ -62,7 +62,8 @@ async function dispatchOrder(page: Page, orderId: string, serial: string | null)
 async function expectHeld(page: Page, waitsFor: string, who: string): Promise<void> {
   await expect(page.getByText('Cannot leave yet', { exact: true })).toBeVisible();
   await expect(page.getByText(waitsFor, { exact: true })).toBeVisible();
-  await expect(page.getByText(who)).toBeVisible();
+  // In the band, and for some again under what it needs before it leaves.
+  await expect(page.getByText(who).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
 }
 
