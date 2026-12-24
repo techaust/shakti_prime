@@ -7,19 +7,21 @@ import {
   EmptyState,
   Field,
   Input,
-  Sheet,
-  SheetContent,
   StatusBadge,
   useFocusTargets,
   type DataGridColumn,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { listPhonePeople } from '../../actions/field';
 import { formatDateTime } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { PhonesSheet } from '../users/phones-sheet';
+
+const PersonPhonesSheet = dynamic(() =>
+  import('./person-phones-sheet').then((m) => m.PersonPhonesSheet),
+);
 
 const PAGE_SIZE = 50;
 
@@ -43,6 +45,8 @@ export function PhonesScreen({
   const [nextCursor, setNextCursor] = useState(initialPage.nextCursor);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<PhonePersonDto | undefined>();
+  // The sheet loads when a name is first opened, and then stays, so that it can close by itself.
+  const [opened, setOpened] = useState(false);
   const { load, pending, failure } = useQuery<PhonePeoplePageDto>();
   const [loadingMore, setLoadingMore] = useState(false);
   // Whether the rows held answer the search asked last: the rows of another are not shown.
@@ -108,6 +112,7 @@ export function PhonesScreen({
           onClick={() => {
             opener.current = r.userId;
             setOpen(r);
+            setOpened(true);
           }}
         >
           {r.name}
@@ -190,24 +195,17 @@ export function PhonesScreen({
           </Button>
         </div>
       )}
-      <Sheet
-        open={open !== undefined}
-        onOpenChange={(isOpen) => {
-          if (isOpen) return;
-          setOpen(undefined);
-          // The list says what was done in the sheet.
-          if (answered) readFirstPage(wanted.current, true);
-        }}
-      >
-        {open === undefined ? null : (
-          <SheetContent
-            closeLabel={common('close')}
-            returnFocusTo={() => [places.get(opener.current)]}
-          >
-            <PhonesSheet user={{ id: open.userId, displayName: open.name }} />
-          </SheetContent>
-        )}
-      </Sheet>
+      {opened ? (
+        <PersonPhonesSheet
+          person={open}
+          onClose={() => {
+            setOpen(undefined);
+            // The list says what was done in the sheet.
+            if (answered) readFirstPage(wanted.current, true);
+          }}
+          returnFocusTo={() => [places.get(opener.current)]}
+        />
+      ) : null}
     </div>
   );
 }

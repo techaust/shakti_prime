@@ -493,6 +493,10 @@
       "maxKb": 210,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a person's details and their balance, leave and balance-change grids, with HR's dialogs to mark them as left and change a balance; the employee form loads when first opened. Measured 199.3 kB on 22-12-2026, plus 5 %."
     },
+    "/hr/phones": {
+      "maxKb": 199,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and People › Phones: the grid of the people with a phone, with its search and Load more; a person's phones load when first opened (fu-phone-empty). Measured 189.2 kB on 24-12-2026, plus 5 %."
+    },
     "/hr/leave": {
       "maxKb": 210,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the leave form with its date fields, the person's balance and leave grid, and an approver's grid of leave waiting for a decision with its dialog. Measured 199.4 kB on 22-12-2026, plus 5 %."
