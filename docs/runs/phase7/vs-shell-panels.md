@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
 | State | built, points 10 to 14 and the lead's notes on the bar and the filter row; `feat/vs-kit-rows` is in |
-| Next step | `pnpm test:security` and the journeys on the final code, each on a database of its own; the done report |
+| Next step | the journeys on the final code, on a database of their own; the done report |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -182,7 +182,8 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 
 | Run | Result |
 |---|---|
-| `pnpm test:security`, whole, first on a fresh database, on `869ae5795` | db 3,906 and domain 3,469 passed; web 886 passed, **3 failed**. Two in `record-place.test.ts`: a form for a new quote named a missing lead to a role that may not open the form (a real fault, mended with a test), and a wrong expectation. One in `settings-page.test.ts`: the line for Teams, missing on the base and mended on `feat/vs-shell` in the same words. The two files then passed alone (15). **The suite has not been green as a whole yet** |
+| `pnpm test:security`, whole, first on a fresh database, on `869ae5795` | db 3,906 and domain 3,469 passed; web 886 passed, **3 failed**. Two in `record-place.test.ts`: a form for a new quote named a missing lead to a role that may not open the form (a real fault, mended with a test), and a wrong expectation. One in `settings-page.test.ts`: the line for Teams, missing on the base and mended on `feat/vs-shell` in the same words. The two files then passed alone (15) |
+| **`pnpm test:security`, whole, first on a fresh database, on the final code** (`eb485ca6c`) | **green, exit 0:** db 3,906, domain 3,480, web 921 passed and 3 skipped |
 | `fail-closed.test.ts`, which failed at the early check | passed: my single-file runs had left the agents it counted |
 | Journeys, 32 files in three projects, on the database that suite had filled | 650 passed, **33 failed, 4 flaky**, 55 skipped. Two were my own (a phone's menu closed by a reload; the words for a tab), mended |
 | The eleven files that failed, on a database no suite had touched | **139 passed, none flaky.** So the suite's rows were the cause, and nothing had to run on the base |
@@ -191,13 +192,15 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 
 **For the next seat:** `pnpm test:security` and the journeys each need a database of their own, as CI gives them. After the suite, eleven journeys fail that have no fault.
 
-**7. The checks on `53b8e7cb7`**
+**7. The checks on the final code** (`cdf5385b0`; after it only this page changed)
 
-| Check | Result |
+| Check | Result, each with exit 0 |
 |---|---|
-| Build with its types; js-budget | passed; 139 pages inside, no limit moved. **`/calling` stands at 198.9 of 199 kB:** `fix/fu-two-tabs`, which adds to the shell, must give weight back |
-| Unit tests | web 3,185 passed, 1 skipped, before the last change of a style; ui 257 passed. The first ui run failed twice on a class its table did not know, so the rule moved to `globals.css` |
-| Lint of the folders touched, format, copy-lint | clean. The whole lint passed on `869ae5795` |
+| Typecheck, whole, nothing from the cache | 12 of 12 |
+| Build with its types; js-budget | passed; 139 pages inside, no limit moved. **`/calling` stands at 198.8 of 199 kB** and an order's page at 211.9 of 212: `fix/fu-two-tabs`, which adds to the shell, must give weight back |
+| Whole lint; format; copy-lint | clean |
+| Unit tests, whole | web 3,255 (1 skipped), domain 4,437, contracts 383, ui 275 |
+| Document links | one finding, not of this slice (`fu-label-files.md`) |
 
 **8. What a trial merge clashes on** (`git merge-tree`; nothing taken in)
 
