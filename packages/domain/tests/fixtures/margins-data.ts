@@ -74,16 +74,38 @@ async function staff(roleKey: StaffRoleKey, entityIds: number[], name: string) {
   return createTestPrincipal(roleKey, entityIds, { id: user.id });
 }
 
+/**
+ * A year no other suite uses, and in which neither company has an order or a closed month yet: the
+ * suites never clean these tables, and two suites make this fixture, so a year drawn blind from
+ * these 700 met another run's about once in 700 for each run before it.
+ */
+async function freeYear(companies: readonly number[]): Promise<number> {
+  const taken = new Set(
+    (
+      await asMigrator(
+        (m) => m<{ year: number }[]>`
+          select left(fy, 4)::int as year from sales_orders where entity_id = any(${[...companies]})
+          union
+          select extract(year from month)::int from incentive_closes
+           where entity_id = any(${[...companies]})`,
+      )
+    ).map((r) => r.year),
+  );
+  const free = Array.from({ length: 700 }, (_, n) => 2200 + n).filter((y) => !taken.has(y));
+  const picked = free[Math.floor(Math.random() * free.length)];
+  if (picked === undefined) throw new Error('no year is free: this suite needs a fresh database');
+  return picked;
+}
+
 /** Makes the fixture; `capJobs` and `capPayees` are one past the reports' row caps. */
 export async function seedMarginsData(caps: {
   jobs: number;
   payees: number;
 }): Promise<MarginsData> {
   const tag = testTag(8);
-  // A year no other suite uses, drawn per run: the suites never clean these tables.
-  const year = 2200 + Math.floor(Math.random() * 700);
   const E = 4;
   const F = 1;
+  const year = await freeYear([E, F]);
   const people = {} as Record<MarginRole, Principal>;
   for (const role of MARGIN_ROLES) {
     people[role] =

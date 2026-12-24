@@ -196,7 +196,7 @@ async function makeInspection(
   return id;
 }
 
-let dispatchNo = 900_000 + Math.floor(Math.random() * 90_000);
+let dispatchNo = 500_000_000 + Math.floor(Math.random() * 90_000_000);
 
 /** A dispatch of the kind given that left its hub, for the order given (none for a transfer). */
 async function makeDispatch(

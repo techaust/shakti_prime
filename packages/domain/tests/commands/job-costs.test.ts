@@ -447,7 +447,7 @@ describe('the backfill', () => {
         await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
                    state, vehicle_no, consignment_value, departed_at, delivered_at, arrival_photo_file_id,
                    created_by, updated_by)
-          values (${dispatchId}, ${E}, ${900_000 + Math.floor(Math.random() * 99_999)}, 'delivery',
+          values (${dispatchId}, ${E}, ${400_000_000 + Math.floor(Math.random() * 90_000_000)}, 'delivery',
                   ${orderId}, ${s.hub}, 'delivered', 'RJ14AB1234', 1000, now(), now(), ${arrival},
                   ${manager.id}, ${manager.id})`;
         await tx`insert into dispatch_lines (id, entity_id, dispatch_id, position, item_id, qty, qty_picked,
