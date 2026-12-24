@@ -453,6 +453,56 @@ After the journeys, which ran on `104b3c023`, only words and one test changed: t
 - `phase4-identity.test.ts`: "reads no eight digits of the number off a kept copy, a picture the model saw or a page printed";
 - `customer-documents.test.ts`: "keeps a photo of an identity paper only masked, with its last four digits" and "keeps a scanned PDF of an identity paper only as its masked pages".
 
+### 24-12-2026 (UTC), seat 15, lane 938: the fix round
+In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every finding the lead marked is mended: S1 to S17, D1 to D9 and the five unused reads. D10 is only to be watched. Each mend has a test that was seen to fail with the mend taken out again, but for the two named under *Not proven by a failing test*.
+
+**Where the branch stands.** `feat/vs-kit-rows` at `82286b6a1` is taken in by one merge commit (`1a6c0ab50`), and with it all of `main` and of `feat/vs-shell` as they stood at 14:00 UTC, so the branch is behind neither. This slice's migrations moved after `main`'s last, 0473: `0474_vs_projects_handed_in`, `0475_vs_projects_reads` and the new `0476_vs_projects_fix_round`. None of the thirteen taken in redefines a function of this slice. The kit's review was still under way: what it changes in the rows comes with the next take.
+
+| Finding | What it is now | Where |
+|---|---|---|
+| S1 | A day's box starts from the form's own value each time it is drawn, on all three forms with a day; the manager's box has a choice for a manager who is not among the names. A test walks every form of the slice and compares what its boxes show with what it sends | `answer-form`, `send-form`, `details-form`, `people-form`, `form-boxes.test.tsx` |
+| S2, D5, S5 | `mayFile` on the papers: `documents.write` over the company, or the customer's owner, the same question the filing itself asks. Everybody else reads what is missing and that the Project Manager files it. "The engineer adds it from the site" is said of the site's photos alone, and only until the survey is sent in. The band and the lists offer *Check the papers* by the same rule | `project-papers.ts`, `project-facts.ts`, `papers-tab` |
+| S3 | The ask names only papers a customer gives (`PAPER_GIVERS`), and its answer names what it left out (`leftOut`); the question says it before it is sent. With none of the customer's missing the button is *File it*, and the command refuses with a sentence of its own | `request.ts`, `waiting.ts`, `ask-papers` |
+| S4 | Each later step keeps its last ask, with its day and what came of it, and its button goes for that day | `project-papers.ts` (`asks`), `papers-tab` |
+| S6 | "Need you", "end soon" and the red counts are for who can act there; a reader has the plain number | `view-tabs`, `tabWaits()` in `screens/project-page.ts` |
+| S7 | The project's two columns, the two halves of *By step* and a lane's own two columns follow the room they have, in rem | `[projectId]/page.tsx`, `lanes` |
+| S8, D2 | *Portal details* and *People on the project* send what they were opened on (`shown`, optional). When any of it is another by then, nothing is saved, and the form says who changed what and offers the page as it is now | `subsidy-flow.ts`, `assign-project.ts`, `app.project_changed_by()`, `changed-meanwhile` |
+| S9 | The lines on a phone are the kit's `CardList`, whose names are 44 px high; my own `phone-rows.tsx` is gone. The names in the section on hold have the same height | `board-list`, `finished-list`, `contracts-list`, `held-list` |
+| S10 | The way to send an approval's papers is offered to who writes the project | `steps-tab` |
+| S11 | A person's own words end with a full stop, unless they end with a mark of their own | `use-waiting-words` |
+| S12 | `milestone_already_done`: "Somebody has already marked this step done." | `project-standard.ts`, `move-project.ts` |
+| S13 | The count is of other projects | `project-staff.ts` |
+| S14 | "The customer has not signed for this handover." and "The customer's signature could not be read just now." are two lines | `handover-tab` |
+| S15 | A pack or a kit that takes long tells a reader to come back later; the first part of the send page is headed "The papers this approval needs" | `gate-pack`, `handover-tab`, `en.json` |
+| S16 | After an act the lines read since the first page stay, and are read again behind it. Other filters make another list, which starts at its first line | `use-more-rows` |
+| S17 | A step not needed has no tick: it keeps its number and says "Not needed", and it is not counted among the steps done. **The kit's `StepState` has no mark for it**, so the drawing's broken ring waits for one | `project-line` |
+| D1 | The gate's answer takes the application's lock and writes its own day, with an audit row of its own, and nothing else | `subsidy-gates.ts` |
+| D3, D9 | A visit kept for a step that is done, skipped or passed asks nothing | `waiting.ts`, `project-facts.ts` |
+| D4, D9 | An order with goods still to send is `waiting` | `app.projects_goods()`, 0476 |
+| D6 | "The sanctioned load is not entered yet" comes before the papers can be sent, with the way to enter it; the send page holds its button, and the answer page says so where there is none | `waiting.ts`, `send-form`, `answer-form` |
+| D7 | The comment stands over `people` | `reads.ts` |
+| D8 | No day of the flow before 13-02-2024, when the scheme began, and no answer dated before the day the papers were handed in | `subsidy-shared.ts`, `subsidy-gates.ts` |
+
+**The five reads that only tests called are out**, with their contracts and `projects-explain.ts`. What their tests proved is asked now of the reads in their place: the list by state, kind, person and step, its pages, an engineer's own projects and the refusal in another company of `readProjectBoard`; the names to narrow by of `listProjectBoardPeople`; the register's order, pages, reminder day and count of `listContracts` and the tab; a project's asks and what waits of `readProjectPapers`. The sweep that asks every read as every principal now holds the board, the finished ones, the people, the papers and the contracts too, with a control that the engineer on a project does read them.
+
+**Taken in from `main` with a change of behaviour here:** the question that ends a project (complete, cancel, the subsidy received) now also says whether the customer of a confirmed visit is told on WhatsApp or is to be called (`fu-visit-cancelled`). `main` had it in the two panels this slice replaced; it stands in the slice's own questions, with `main`'s tests asked of them.
+
+#### Not proven by a failing test
+- **S7:** journeys hold the columns at twice the text. still to be measured with the old rule put back, beside the journeys.
+- **S9:** a journey on a phone holds the 44 px; the review measured the old 22 px.
+- **D7** is a comment.
+
+#### For the lead
+- **The kit:** a mark for a step not needed in `StepLine` (S17).
+- **`feat/vs-settings-work`** holds the same `changed-meanwhile.ts` in the contracts and the same additions to `actions/result.ts` and `use-command.ts`; here they are word for word its own, beside `main`'s `conflicts`. Of its domain helper only `changedMeanwhile()` is here: take its whole file when the two meet.
+- **The Orchestrator** may still propose an ask for papers that are not the customer's; the command then refuses it with its own sentence. Its file is an assistant's, so I left it.
+- **A customer's photo of the site,** sent by itself after an ask, now waits for a person: the ask no longer names it, and a paper nobody asked for is never filed by the assistant alone.
+- `projects.subsidy.gate.submit` itself still takes a feasibility with no load, as a test on `main` asserts; the rule and the pages ask for it first.
+- **D8's first day** is the public one of the scheme, not a client's figure. An older application under another scheme would need it moved (`SURYA_GHAR_BEGAN`).
+- `projects_entity_updated_idx` served the list that is gone. I found no other read of it here and left it: dropping an index is a migration of its own.
+
+**Still to come:** the journeys on a fresh database, the pictures, the scores and the one whole security suite.
+
 ### First review, the screens (seat 2)
 24-12-2026 (UTC), lane 905. **Two high findings block the merge; seven medium and eight low do not.** The code judged is `cb4996161`, the slice's own changes against `feat/vs-shell`.
 
