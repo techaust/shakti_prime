@@ -492,12 +492,16 @@ export function createSession(
     const deviceId = await store.deviceId();
     const answer = await api.check(refreshToken, deviceId);
     if (!answer.ok) return notTaken(answer);
+    await emptying;
     // Emptied meanwhile: the answer was for the installation as it was.
     if (timesEmptied !== before) return { kind: 'done' };
+    // Someone signed in or out meanwhile. The office lets nobody in while its order stands, so this
+    // one may be withdrawn, and the work here somebody's who has just begun: it is asked again.
+    if (signIn !== at) return ask();
     if (answer.data.empty) {
       return (await emptyHere({ refreshToken, deviceId })) ? tellEmptied() : { kind: 'offline' };
     }
-    if (answer.data.ended && held !== null && signIn === at) {
+    if (answer.data.ended && held !== null) {
       await signOutHere('errors.device_revoked', 'knows');
     }
     return { kind: 'done' };

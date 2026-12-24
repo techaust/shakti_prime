@@ -66,6 +66,17 @@ async function settle(): Promise<void> {
   }
 }
 
+/**
+ * Once the office has answered, the token that ended is owed to it no more. It stays, marked told,
+ * and nowhere else, to ask with whether the phone is to empty itself (`empty-phone.test.ts`).
+ */
+async function toldOnly(token: string): Promise<void> {
+  expect(await tokenStore.owedSignOut()).toBeNull();
+  expect(await tokenStore.endedSignIn()).toMatchObject({ refreshToken: token, told: true });
+  const holding = [...values].filter(([, value]) => value.includes(token)).map(([key]) => key);
+  expect(holding).toEqual(['shakti.owed_sign_out']);
+}
+
 beforeEach(() => {
   values.clear();
   writeStore();
@@ -95,7 +106,7 @@ describe('a sign-out the office has not heard of', () => {
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
     expect(office.row).toEqual({ live: false, told: 1 });
     expect(api.revoke).toHaveBeenCalledWith(TOKEN, await tokenStore.deviceId());
-    expect([...values.values()].join(' ')).not.toContain(TOKEN);
+    await toldOnly(TOKEN);
     // Told once: nothing is sent again.
     const sent = api.revoke.mock.calls.length;
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
@@ -143,7 +154,7 @@ describe('a sign-out the office has not heard of', () => {
         expect(await tokenStore.refreshToken()).toBeNull();
         expect(await next.sendOwedSignOut()).toEqual({ kind: 'done' });
         expect(office.row).toEqual({ live: false, told: 1 });
-        expect([...values.values()].join(' ')).not.toContain(TOKEN);
+        await toldOnly(TOKEN);
         if (!app.closed) break;
         closedDuringSignOut += 1;
       }
@@ -153,7 +164,7 @@ describe('a sign-out the office has not heard of', () => {
     expect(steps).toBeGreaterThan(closedDuringSignOut);
   });
 
-  it('forgets the token on an answer that the sign-in has ended, and tries again on any other', async () => {
+  it('owes nothing after an answer that the sign-in has ended, and tries again on any other', async () => {
     for (const reason of ['device_revoked', 'refresh_reused', 'refresh_expired']) {
       const s = await open(fakeApi({ revoke: jest.fn(() => no(reason)) }));
       await s.signOut();
@@ -187,7 +198,7 @@ describe('a sign-out the office has not heard of', () => {
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'refused', reason: 'internal' });
     clock.at = START + LIFETIME;
     expect(await s.sendOwedSignOut()).toEqual({ kind: 'done' });
-    expect([...values.values()].join(' ')).not.toContain(TOKEN);
+    await toldOnly(TOKEN);
   });
 
   it('is sent once the clock has been put right by years, however long ago it says it ended', async () => {
