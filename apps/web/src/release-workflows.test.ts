@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { AMPLIFY_VARIABLES, SECRET_VARIABLES } from './config/hosted-secrets';
 
 // The ways into production (G1; docs/14-reviews/2026-09-audit.md M45): the migrate workflow's
@@ -145,8 +145,21 @@ const FAKES = [
 const faked = (text: string, name: string): string => `${FAKES}\n${script(text, name)}`;
 
 describe('the migrate workflow', () => {
-  it('offers production and preview', () => {
-    expect(MIGRATE).toContain('options: [preview, production]');
+  it('offers no environment: production is the one hosted database there is', () => {
+    const inputs = MIGRATE.slice(MIGRATE.indexOf('inputs:'), MIGRATE.indexOf('permissions:'));
+    expect([...inputs.matchAll(/^ {6}(\w+):$/gm)].map((m) => m[1])).toEqual([
+      'seed',
+      'rotate_passwords',
+    ]);
+    expect([...MIGRATE.matchAll(/^ {4}environment: (.+)$/gm)].map((m) => m[1])).toEqual([
+      'production',
+    ]);
+    const jobs = MIGRATE.slice(MIGRATE.indexOf('\njobs:'));
+    expect([...jobs.matchAll(/^ {2}([a-z-]+):$/gm)].map((m) => m[1])).toEqual([
+      'guard',
+      'migrate-production',
+    ]);
+    expect(MIGRATE).not.toMatch(/preview/i);
   });
 
   it('refuses any ref but main before production asks for approval', () => {
@@ -155,22 +168,15 @@ describe('the migrate workflow', () => {
     for (const ref of ['refs/heads/feat/g1-production', 'refs/tags/release-1', '']) {
       expect(bash(guard, { REF: ref })).toBe(1);
     }
-    expect(job(MIGRATE, 'migrate-preview')).toContain('needs: guard');
     expect(job(MIGRATE, 'migrate-production')).toContain('needs: guard');
   });
 
-  it('migrates each database in its own environment, with its own secrets and project', () => {
+  it('migrates production in its own environment, with its own secrets and project', () => {
     const production = job(MIGRATE, 'migrate-production');
-    const preview = job(MIGRATE, 'migrate-preview');
-    expect(production).toContain(
-      "if: inputs.environment == 'production' && github.ref == 'refs/heads/main'",
-    );
-    expect(preview).toContain("if: inputs.environment == 'preview'");
+    expect(production).toContain("if: github.ref == 'refs/heads/main'");
     expect(production).toMatch(/\n {4}environment: production\n/);
-    expect(preview).toMatch(/\n {4}environment: preview\n/);
     expect(production).toContain('group: production');
-    expect(preview).toContain('group: migrate-preview');
-    for (const each of [production, preview]) {
+    for (const each of [production]) {
       expect(each).toContain('project-ref: ${{ vars.SUPABASE_PROJECT_REF }}');
       for (const name of [
         'DATABASE_URL_MIGRATOR',
@@ -193,9 +199,9 @@ describe('the migrate workflow', () => {
       expect(text).not.toMatch(/(?<!\/)\bdev\b|\bstaging\b/);
     }
     // The backup login's password is never in GitHub: the owner's script sets it (deploy §1).
-    for (const text of [MIGRATE, RELEASE, ACTION]) {
-      expect(text).not.toMatch(/backup/i);
-    }
+    for (const text of [MIGRATE, ACTION]) expect(text).not.toMatch(/backup/i);
+    // A release asks for the name of the copy made before it, never for the login that makes it.
+    expect(RELEASE).not.toMatch(/app_backup|secrets\.\w*backup|backup-database/i);
   });
 
   it('migrates production only to the commit its newest release tagged, never past it', () => {
@@ -239,8 +245,6 @@ describe('the migrate workflow', () => {
     expect(production.indexOf('The commit production was released at')).toBeLessThan(
       production.indexOf('uses: actions/checkout@'),
     );
-    // Preview migrates to main's head.
-    expect(job(MIGRATE, 'migrate-preview')).not.toMatch(/\n\s+ref:/);
     // Seven runs of the step, each a shell, which is slow on Windows under load.
   }, 30_000);
 
@@ -304,6 +308,68 @@ describe('the migration action', () => {
     expect(ACTION).toContain('package-manager-cache: false');
     expect(ACTION).not.toMatch(/\n\s*cache:/);
     expect(ACTION).not.toContain('actions/cache');
+  });
+});
+
+describe('the copy before a release', () => {
+  const NAME = 'A copy made just before this release';
+  const folder = mkdtempSync(join(tmpdir(), 'release-'));
+  const summary = join(folder, 'summary').replaceAll('\\', '/');
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  /** The line a copy's build prints, made so many minutes ago. */
+  const line = (minutes: number, place = 'production') => {
+    const at = new Date(Date.now() - minutes * 60_000).toISOString();
+    const stamp = `${at.slice(0, 19).replace(/[-:]/g, '')}Z`;
+    return `Kept backups/${place}/${at.slice(0, 10).replaceAll('-', '/')}/${stamp}-41.dump, version aVersion.1 (SHA-256 ${'0'.repeat(64)}), the data of 229 tables, 1.2M.`;
+  };
+  const given = (BACKUP: string, FAKE_TAGS = `refs/tags/release-1 ${SHA}`) => ({
+    REPO: 'techaust/shakti_prime',
+    GITHUB_STEP_SUMMARY: summary,
+    BACKUP,
+    FAKE_TAGS,
+  });
+  const check = faked(RELEASE, NAME);
+
+  it('is a required input that reaches the shell as a variable, checked before any approval', () => {
+    expect(RELEASE).toMatch(
+      /\n {6}backup:\n {8}description: [^\n]+\n {8}type: string\n {8}required: true\n/,
+    );
+    expect(job(RELEASE, 'check')).toContain(NAME);
+    expect(step(RELEASE, NAME)).toContain('BACKUP: ${{ inputs.backup }}');
+    expect(check).not.toContain('${{');
+    expect(RELEASE.split('inputs.backup').length - 1).toBe(1);
+  });
+
+  it('takes the last line of a copy made within two hours, and writes it down', () => {
+    for (const minutes of [0, 45, 118]) {
+      const taken = run(check, given(line(minutes)));
+      expect(taken.status, String(minutes)).toBe(0);
+      expect(taken.stdout).toContain('The copy before this release: Kept backups/production/');
+    }
+    expect(readFileSync(summary, 'utf8')).toContain('Kept backups/production/');
+  });
+
+  it('refuses an older one, one of another place, and anything else that is typed', () => {
+    for (const typed of [
+      line(121),
+      line(-10),
+      line(5, 'local'),
+      line(5).replace('Kept ', ''),
+      line(5).replace(/SHA-256 0{10}/, 'SHA-256 '),
+      '$(touch /tmp/never)',
+      'None',
+      '',
+    ]) {
+      expect(bash(check, given(typed)), typed).toBe(1);
+    }
+  });
+
+  it('takes none for the first release alone', () => {
+    expect(bash(check, given('none', ''))).toBe(0);
+    expect(run(check, given('none')).stdout).toContain('Production has been released before');
+    expect(bash(check, given('none'))).toBe(1);
   });
 });
 
@@ -809,66 +875,35 @@ describe('the release workflow', () => {
 
 describe('the load test workflow', () => {
   const LOAD = read('.github/workflows/load-test.yml');
-  const guard = script(
-    LOAD,
-    'Only from main, to a hosted site that is not production, and no ingestion',
-  );
-  const given = { REF: 'refs/heads/main', SCENARIO: 'callers' };
+  const guard = script(LOAD, 'Only from main, and no ingestion');
+  const given = {
+    REF: 'refs/heads/main',
+    SCENARIO: 'callers',
+    LOAD_BASE_URL: 'https://shaktiprime.com',
+  };
 
-  it('takes the site from a required input, the preview site by default', () => {
-    expect(LOAD).toMatch(
-      /\n {6}site:\n {8}description: [^\n]+\n {8}type: string\n {8}default: https:\/\/preview\.shaktiprime\.com\n {8}required: true\n/,
-    );
-    expect(LOAD).toContain('LOAD_BASE_URL: ${{ inputs.site }}');
-    // The input reaches the shell as a variable, never written into the script.
+  it('goes to the one hosted site, written in the file and never typed, in an environment of its own', () => {
+    const inputs = LOAD.slice(LOAD.indexOf('inputs:'), LOAD.indexOf('permissions:'));
+    expect([...inputs.matchAll(/^ {6}(\w+):$/gm)].map((m) => m[1])).toEqual([
+      'scenario',
+      'duration',
+    ]);
+    expect(LOAD).toContain('LOAD_BASE_URL: https://shaktiprime.com\n');
+    expect(LOAD).toMatch(/\n {4}environment: load-test\n/);
+    // One secret, the accounts file; production's own never reach it.
+    expect([...LOAD.matchAll(/secrets\.(\w+)/g)].map((m) => m[1])).toEqual(['LOAD_TEST_ACCOUNTS']);
+    expect(LOAD).not.toMatch(/preview|staging/i);
+    // An input reaches the shell as a variable, never written into the script.
     expect(guard).not.toContain('${{');
-    expect(LOAD).toContain('environment: load-test-preview');
-    expect(LOAD).not.toMatch(/vercel|load-test-staging/);
   });
 
-  it('runs against the preview site or another https site the owner types', () => {
-    for (const site of [
-      'https://preview.shaktiprime.com',
-      'https://preview.shaktiprime.com/',
-      'HTTPS://Preview.ShaktiPrime.com',
-      'https://trial.example.net',
-    ]) {
-      expect(bash(guard, { ...given, LOAD_BASE_URL: site })).toBe(0);
+  it('runs from main only, and never the ingestion', () => {
+    expect(bash(guard, given)).toBe(0);
+    expect(bash(guard, { ...given, SCENARIO: 'all' })).toBe(0);
+    expect(bash(guard, { ...given, SCENARIO: 'ingestion' })).toBe(1);
+    for (const REF of ['refs/heads/feat/x', 'refs/tags/release-1', '']) {
+      expect(bash(guard, { ...given, REF })).toBe(1);
     }
-  });
-
-  it('refuses production, any name under its domain, and anything but a bare https address', () => {
-    for (const site of [
-      'https://shaktiprime.com',
-      'https://www.shaktiprime.com',
-      'https://SHAKTIPRIME.COM/',
-      'https://api.shaktiprime.com',
-      'http://preview.shaktiprime.com',
-      'https://preview.shaktiprime.com/home',
-      'https://preview.shaktiprime.com:8443',
-      'https://user@preview.shaktiprime.com',
-      'https://203.0.113.9',
-      'https://intranet',
-      'http://localhost:3000',
-      'https://example.net; echo',
-      '',
-    ]) {
-      expect(bash(guard, { ...given, LOAD_BASE_URL: site }), site).toBe(1);
-    }
-    // Production answers on its Amplify and CloudFront default addresses too.
-    for (const site of [
-      'https://main.d1a2b3c4d5e6f7.amplifyapp.com',
-      'https://production.d1a2b3c4d5e6f7.amplifyapp.com',
-      'https://D1A2B3C4D5E6F7.CloudFront.net/',
-    ]) {
-      const refused = run(guard, { ...given, LOAD_BASE_URL: site });
-      expect(refused.status, site).toBe(1);
-      expect(refused.stdout).toContain('Amplify or CloudFront default address');
-    }
-    expect(bash(guard, { ...given, LOAD_BASE_URL: 'https://notamplifyapp.com' })).toBe(0);
-    const ingestion = { LOAD_BASE_URL: 'https://preview.shaktiprime.com', REF: 'refs/heads/main' };
-    expect(bash(guard, { ...ingestion, SCENARIO: 'ingestion' })).toBe(1);
-    expect(bash(guard, { ...ingestion, REF: 'refs/heads/feat/x', SCENARIO: 'callers' })).toBe(1);
   });
 });
 
