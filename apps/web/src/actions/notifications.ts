@@ -31,6 +31,7 @@ import {
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
 } from '@shakti/domain';
+import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
 import { actionTypeName } from '../screens/agents';
 import { agentNameKey } from '../screens/contract-values';
@@ -66,6 +67,7 @@ export async function listNotices(
       (context) => listNoticesQuery(context, input),
       { name: 'listNotices' },
     );
+    const t = createTranslator({ locale: 'en', messages: en, namespace: 'notifications' });
     return {
       ...page,
       items: page.items.map((n) => {
@@ -76,10 +78,11 @@ export async function listNotices(
           agentLine:
             n.agent === null || action === undefined
               ? null
-              : en.notifications.agentLine
-                  .replace('{agent}', en.agents.names[agentNameKey(n.agent)])
-                  .replace('{action}', en.agents.actionTypes[action])
-                  .replace('{company}', n.companyName ?? ''),
+              : t('agentLine', {
+                  agent: en.agents.names[agentNameKey(n.agent)],
+                  action: en.agents.actionTypes[action],
+                  company: n.companyName ?? '',
+                }),
         };
       }),
     };

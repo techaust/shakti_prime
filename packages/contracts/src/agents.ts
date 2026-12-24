@@ -3,6 +3,7 @@ import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
 import { DocumentRequirementKeySchema } from './documents/index';
+import { VoiceSpend } from './voice-spend';
 
 // The agent runtime and the Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1, BLUEPRINT §9.3, SECURITY §6).
 
@@ -61,6 +62,15 @@ export const AGENT_ACTION_STATES = [
 ] as const;
 export const AgentActionStateSchema = z.enum(AGENT_ACTION_STATES);
 export type AgentActionState = z.infer<typeof AgentActionStateSchema>;
+
+/**
+ * `agent_actions.overtaken_by`: what happened after a suggestion was made that had its approval
+ * refused, on the rejection that followed: the step got a visit, or the project ended. Such a
+ * rejection is left out of the agent's record.
+ */
+export const AGENT_ACTION_OVERTAKEN = ['step_visit', 'project_end'] as const;
+export const AgentActionOvertakenSchema = z.enum(AGENT_ACTION_OVERTAKEN);
+export type AgentActionOvertaken = z.infer<typeof AgentActionOvertakenSchema>;
 
 /**
  * Why the deterministic output filter refused what the model proposed (`agent_runs.filter_reason`):
@@ -390,6 +400,15 @@ export const InboxProjectDto = z
   .strict();
 export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
+/**
+ * The customer's message a drafted WhatsApp reply answers: the newest one before the draft, as the
+ * chat keeps it (masked). `body` is null for a photo or file sent without words.
+ */
+export const InboxAnsweredMessageDto = z
+  .object({ body: z.string().nullable(), sentAt: z.iso.datetime() })
+  .strict();
+export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
+
 /** An open inbox item as the Agent Inbox lists it. Strict. */
 export const InboxItemDto = z
   .object({
@@ -414,8 +433,15 @@ export const InboxItemDto = z
       .string()
       .regex(/^[a-z_]{1,64}$/)
       .nullable(),
+    /**
+     * The Concierge's reply offers times for a visit, or gives thanks for one, whose project has
+     * ended since: it is not sent (`visit_reply_project_ended`), and the card says so.
+     */
+    visitEnded: z.boolean(),
     /** AG2: the project a suggestion is about, when the viewer reads it; null otherwise. */
     project: InboxProjectDto.nullable(),
+    /** The message a drafted reply answers, when the viewer reads the chat; null otherwise. */
+    answers: InboxAnsweredMessageDto.nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */
@@ -567,6 +593,8 @@ export const AgentSettingsDto = z
       .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
       .strict(),
     agents: z.array(AgentSettingDto),
+    /** Talk to Shakti: what it cost at this level, and whether the group's stop switch is on. */
+    voice: VoiceSpend.extend({ stopped: z.boolean() }).strict(),
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;

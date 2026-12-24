@@ -125,6 +125,41 @@ While a 10,000-row list committed (20 batches), the same reads one after another
 
 What still bounds it: the lookup checks every name and village that holds the text's trigrams, so the surnames of one customer in seven are the slowest reads (an Executive's ⌘K by surname, 150 ms at the median); a tele-caller whose own leads hold none of the matches goes through every pass (a village of the imported lists, 102 ms at the median); and with eight searches at once on four processors the 95th percentile of ⌘K is 312 ms. The quote and order searches of ⌘K add about 12 ms, nearly all of it planning.
 
+## Records at volume
+The record search (`searchRecords()`) finds customers, quotes, orders, projects, dispatches, purchase orders, vendors and serials in one statement, and team members beside it for a user administrator. Measured on 23-12-2026 on a cloud development VM (4 processors, 16 GB, Docker Postgres 17) with `pnpm --filter @shakti/domain exec tsx tests/spike/records-explain.ts`: 70,000 made-up customers of the same invented syllables over the four companies (one in fifty a dealer with no lead, one in twenty dealing with two companies), about 64,000 leads, 35,000 orders with a project each, 60,000 dispatches with a challan, 60,000 purchase orders and 2,000 vendors.
+
+The server-side times through `executeQuery`, 8 hits a kind, 40 timed runs one after another; p50 / p95 / max in ms. "Before" is the lead search with the quote, order, serial and team-member searches beside it, on the same texts (names, villages and four digits):
+
+| Caller | Before | Record search | "Ra" | A document number |
+|---|---|---|---|---|
+| Executive, 4 companies | 74.8 / 118.5 / 127.1 | 103.0 / 137.4 / 160.2 | 254.4 / 274.2 / 305.6 | 89.9 / 128.0 / 131.8 |
+| Tele-caller, 1,750 own customers | 69.4 / 110.5 / 116.5 | 71.6 / 85.8 / 88.8 | 62.5 / 71.6 / 82.0 | 68.3 / 76.5 / 87.5 |
+| Sales Team Lead, one company | 40.6 / 102.9 / 108.6 | 35.3 / 112.1 / 116.9 | 75.7 / 79.9 / 83.5 | 24.6 / 32.0 / 36.5 |
+| Inventory Manager, one company | 10.1 / 13.1 / 15.1 | 57.2 / 137.9 / 144.6 | 96.8 / 103.8 / 123.6 | 43.9 / 57.7 / 58.5 |
+| Field Engineer, own projects | 7.5 / 12.0 / 12.4 | 30.1 / 35.0 / 36.7 | 36.7 / 39.2 / 42.6 | 20.9 / 28.3 / 28.4 |
+
+Every 95th percentile in this run is under 300 ms; in the later run below, an Executive's "Ra" reached 306 ms. The slowest is an Executive's two letters, which begin the first name of one customer in thirteen: too short for spelling, so every match is scored, and one call of 40 took 306 ms.
+
+The box reads through `searchRecordsAcross()`: one read for a person whose reads need no team, and with All companies chosen one read per company for a person who reads by team, joined best first. Measured on the same VM and data in a later run of the same script:
+
+| Caller | Names, villages, digits | "Ra" | A document number |
+|---|---|---|---|
+| Sales Team Lead of two companies, both read | 50.5 / 154.8 / 184.9 | 102.3 / 134.9 / 143.3 | 37.1 / 50.9 / 64.0 |
+| Executive, one read | 86.1 / 136.7 / 150.1 | 274.1 / **306.4** / 355.7 | 85.8 / 111.6 / 122.6 |
+
+An Executive's two letters stand at the target: the 95th percentile was 274 ms in the first run, and 298 ms and 306 ms in this one; names, villages and numbers are well under it.
+
+Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), and the indexes its definer reads:
+
+| Kind | Execution, ms | Indexes |
+|---|---|---|
+| Customers | 6 to 109 for an Executive, 33 to 67 for a tele-caller | the trigram and lower-case indexes on `accounts.name`, `contacts.name` and `customer_sites.village`, `contact_phones(e164_reversed)`; an own-scope caller's customers by `account_entities_entity_owner_idx` and `opportunities_entity_owner_idx`, then by key |
+| Projects | 7 to 38 for an Executive, 7 to 11 for a Field Engineer | `projects_project_no_trgm_idx`, the indexes on `accounts.name`, `projects_account_idx` |
+| Dispatches | 5 to 10 | `dispatches_entity_no_unique`, `delivery_challans_challan_no_trgm_idx` |
+| Purchase orders | 0.4 to 4 | `purchase_orders_po_no_trgm_idx` |
+| Vendors | 10 | none: 2,000 rows are scanned |
+| The whole statement, an Executive's full name | 67, and 24 to plan | |
+
 ## Not covered
 - The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.
 - Concurrent callers: every read ran alone, one after another, on one connection.

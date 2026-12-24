@@ -3,19 +3,15 @@
 import { Button } from '@shakti/ui';
 import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { helpScreenOf } from '../../help/registry';
+import { useEffect, useEffectEvent } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
 
 /** The panel is not part of a page's first load: it is fetched when Help is first opened. */
-const HelpPanel = dynamic(() => import('./help-panel').then((m) => m.HelpPanel));
-
-function preloadPanel(): void {
-  void import('./help-panel');
-}
+const loadPanel = () => import('./help-panel').then((m) => m.HelpPanel);
+const preloadPanel = preload(loadPanel);
 
 /**
  * Help in the top bar (HP1, docs/03-roadmap-appendix/phase7.md §4): the button and the `?` key open
@@ -28,27 +24,17 @@ function preloadPanel(): void {
  */
 export function HelpButton() {
   const t = useTranslations('help');
-  const [open, setOpen] = useState(false);
-  // Mounted from the first opening on, so the panel behaves like any sheet.
-  const [wanted, setWanted] = useState(false);
-  // The screen the person is on now, read by the one key listener.
+  const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
   const pathname = usePathname();
-  const screen = useRef(helpScreenOf(pathname));
-  useEffect(() => {
-    screen.current = helpScreenOf(pathname);
-  }, [pathname]);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!isHelpShortcut(event, otherDialogOpen(), pathname)) return;
+    event.preventDefault();
+    if (open) setOpen(false);
+    else show();
+  });
+  const onOpen = useEffectEvent(show);
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!isHelpShortcut(event, otherDialogOpen(), screen.current)) return;
-      event.preventDefault();
-      setWanted(true);
-      setOpen((current) => !current);
-    }
-    function onOpen() {
-      setWanted(true);
-      setOpen(true);
-    }
     window.addEventListener('keydown', onKey);
     window.addEventListener(OPEN_HELP_EVENT, onOpen);
     return () => {
@@ -70,14 +56,11 @@ export function HelpButton() {
         className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={() => {
-          setWanted(true);
-          setOpen(true);
-        }}
+        onClick={show}
       >
         <CircleHelp aria-hidden />
       </Button>
-      {wanted ? <HelpPanel open={open} onOpenChange={setOpen} /> : null}
+      {draw({ open, onOpenChange: setOpen })}
     </>
   );
 }

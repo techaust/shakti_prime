@@ -1,0 +1,816 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Locator, Page } from '@playwright/test';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+
+/*
+ * The shared parts of docs/08-design-system.md §6 on their view of the design preview: pictured,
+ * checked for accessibility, worked by the keyboard alone, and drawn on the smallest phone with
+ * text at twice its size.
+ */
+test.use(signedInAs('executive'));
+
+/** The light panel, where each part stands once; the other three hold the same. */
+const light = (page: Page) => page.getByRole('region', { name: 'Light', exact: true });
+
+const THEMES = ['Light', 'Dark', 'Light, higher contrast', 'Dark, higher contrast'] as const;
+
+/** The rows of a small table, or its cards on a phone, whichever the screen shows. */
+const rowsHeld = (panel: Locator, caption: string) =>
+  panel
+    .getByRole('table', { name: caption })
+    .locator('tbody tr')
+    .or(panel.getByRole('list', { name: caption }).getByRole('listitem'))
+    .filter({ visible: true });
+
+/** Opens the page and waits until its parts answer: their code comes after the page itself. */
+async function openParts(page: Page): Promise<void> {
+  await page.goto('/design?view=parts');
+  const mine = light(page).getByRole('button', { name: 'Mine' });
+  await expect(async () => {
+    await mine.press('Enter');
+    await expect(mine).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
+  }).toPass();
+}
+
+test('the shared parts in the four themes', async ({ page }) => {
+  // Every part in four themes gives axe much to read, as the design preview does.
+  test.slow();
+  await page.goto('/design?view=parts');
+  await expect(page.getByRole('link', { name: 'Shared parts', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await snap(page, 'design-parts');
+  await expectNoAxeViolations(page);
+});
+
+test('a question is asked, answered and left by the keyboard', async ({ page }) => {
+  await openParts(page);
+  const cancel = light(page).getByRole('button', { name: 'Cancel the order' });
+  await cancel.focus();
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('alertdialog', { name: /^Cancel order SO-1184/ });
+  await expect(question).toHaveAccessibleDescription(/pumps go back to stock/);
+  // The way out has the focus, so a hurried Enter changes nothing.
+  await expect(question.getByRole('button', { name: 'Keep the order' })).toBeFocused();
+  // Without the reason it asks for it, and puts the person in the box.
+  await question.getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  const reason = question.getByRole('textbox', { name: 'Reason' });
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveAccessibleDescription(/Write the reason first/);
+  await reason.fill('The customer chose another size');
+  await question.getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  await expect(question.getByRole('alert')).toContainText('no longer be cancelled');
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(cancel).toBeFocused();
+});
+
+test('More opens by the keyboard, says why an action is not there, and gives the focus back', async ({
+  page,
+}) => {
+  await openParts(page);
+  const more = light(page).getByRole('button', { name: 'More actions for SO-1184' });
+  await more.focus();
+  await page.keyboard.press('ArrowDown');
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Print the order' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  const release = menu.getByRole('menuitem', { name: /Release the order/ });
+  await expect(release).toBeFocused();
+  await expect(release).toContainText('An Executive releases it');
+  // It cannot be done, so Enter leaves the menu as it is.
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  // The serious one is last, and opens the question instead of acting.
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'Cancel the order' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'Keep the order' }).press('Enter');
+  await expect(question).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
+test('the choices answer to the keys the browser gives them', async ({ page }) => {
+  await openParts(page);
+  const panel = light(page);
+  const leads = panel.getByRole('switch', { name: 'Taking new leads' });
+  await leads.press('Space');
+  await expect(leads).not.toBeChecked();
+  const week = panel.getByRole('radio', { name: 'Week' });
+  await week.press('ArrowRight');
+  await expect(panel.getByRole('radio', { name: 'Month' })).toBeChecked();
+  const mine = panel.getByRole('button', { name: 'Mine' });
+  await mine.press('Space');
+  await expect(mine).toHaveAttribute('aria-pressed', 'false');
+
+  const pumps = panel.getByRole('textbox', { name: 'Pumps' });
+  const less = panel.getByRole('button', { name: 'One less' });
+  await expect(less).toHaveAttribute('aria-disabled', 'true');
+  await panel.getByRole('button', { name: 'One more' }).press('Enter');
+  await expect(pumps).toHaveValue('2');
+  await pumps.press('ArrowUp');
+  await expect(pumps).toHaveValue('3');
+  // Past the end of the range it comes back when the box is left.
+  await pumps.fill('50');
+  await pumps.press('Tab');
+  await expect(pumps).toHaveValue('20');
+});
+
+/** The view with the parts for lists, searching, waiting and limits, once they answer. */
+async function openMore(page: Page): Promise<void> {
+  await page.goto('/design?view=more');
+  await hydrated(light(page).getByRole('button', { name: 'Send the reply' }));
+}
+
+/** The parts drawn at a page's width, above the panels. */
+const atPageWidth = (page: Page) => page.getByRole('region', { name: 'With the width of a page' });
+
+/** A finger's press on the phone, the mouse's elsewhere. */
+const press = (target: Locator) => (projectName() === 'phone' ? target.tap() : target.click());
+
+/** The app's own code from now on waits until the answer is called, as on a weak signal. */
+async function holdDownloads(page: Page): Promise<() => void> {
+  await page.waitForLoadState('networkidle');
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_next/static/**', async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
+test('a question is fetched before anybody asks it, so it opens with no connection', async ({
+  page,
+}) => {
+  await openParts(page);
+  await page.waitForLoadState('networkidle');
+  await page.route('**/_next/static/**', (route) => route.abort('internetdisconnected'));
+  await light(page).getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+});
+
+test('a question still on its way says that it is coming, and Escape calls it off', async ({
+  page,
+}) => {
+  // The page never comes to rest, so nothing is fetched before it is asked.
+  await page.addInitScript(() => {
+    window.requestIdleCallback = () => 0;
+  });
+  await openParts(page);
+  const arrive = await holdDownloads(page);
+  const cancel = light(page).getByRole('button', { name: 'Cancel the order' });
+  await cancel.press('Enter');
+  const coming = page.getByRole('status').filter({ hasText: /^Cancel order SO-1184/ });
+  await expect(coming).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(coming).toBeHidden();
+  await cancel.press('Enter');
+  await expect(coming).toBeVisible();
+  arrive();
+  await expect(page.getByRole('button', { name: 'Keep the order' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cancel).toBeFocused();
+});
+
+test('a number goes with its form only once it is allowed', async ({ page }) => {
+  await openParts(page);
+  const pumps = light(page).getByRole('textbox', { name: 'Pumps' });
+  // The preview has no form, so the box is given one, which keeps what Enter sends.
+  await pumps.evaluate((box) => {
+    const form = document.createElement('form');
+    form.id = 'journey-order';
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      form.dataset.sent = (box as HTMLInputElement).value;
+    });
+    document.body.append(form);
+    box.setAttribute('form', form.id);
+  });
+  const sent = page.locator('#journey-order');
+  await pumps.fill('50');
+  await pumps.press('Enter');
+  await expect(sent).toHaveAttribute('data-sent', '20');
+  await expect(pumps).toHaveValue('20');
+  await pumps.fill('2.5');
+  await pumps.press('Enter');
+  await expect(sent).toHaveAttribute('data-sent', '3');
+  // What is no number is dropped, and the one before it stays.
+  await pumps.fill('many');
+  await pumps.press('Tab');
+  await expect(pumps).toHaveValue('3');
+});
+
+test('the links of the parts are high enough for a finger', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openParts(page);
+  const panel = light(page);
+  for (const link of [
+    panel.getByRole('link', { name: /Pumps for Dudu/ }),
+    panel.getByRole('link', { name: 'See all' }),
+    panel.getByRole('link', { name: 'Set the prices' }),
+  ]) {
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('a contrast theme of the system keeps the side of a switch and the bars', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openParts(page);
+  const panel = light(page);
+  const thumb = panel.getByRole('switch', { name: 'Taking new leads' }).locator('~ span').last();
+  await expect(thumb).toHaveCSS('border-top-width', '1px');
+  await expect(thumb).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  const ground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const bar = panel.getByRole('table', { name: 'Past due by village' }).locator('.bg-chart-1');
+  await expect(bar.first()).not.toHaveCSS('background-color', ground);
+  await expect(panel.locator('.bg-accent.rounded-full').first()).not.toHaveCSS(
+    'background-color',
+    ground,
+  );
+});
+
+/** What stands past the edge of the light panel, but for what slides inside its own box. */
+function pastTheEdge(page: Page): Promise<string[]> {
+  return light(page).evaluate((panel) => {
+    const edge = panel.getBoundingClientRect().right;
+    const slides = (el: Element | null): boolean =>
+      el !== null &&
+      el !== panel &&
+      (getComputedStyle(el).overflowX !== 'visible' || slides(el.parentElement));
+    return [...panel.querySelectorAll('*')]
+      .filter((el) => el.getBoundingClientRect().right > edge + 1 && !slides(el.parentElement))
+      .map((el) => `${el.tagName} ${el.textContent.slice(0, 60)}`);
+  });
+}
+
+/** The amounts of the figures that take more than one line or more room than they have. */
+function brokenAmounts(page: Page): Promise<string[]> {
+  return light(page)
+    .locator('dd.text-figure')
+    .evaluateAll((values) =>
+      values
+        .filter((value) => {
+          const text = document.createRange();
+          text.selectNodeContents(value);
+          const lines = new Set([...text.getClientRects()].map((line) => Math.round(line.top)));
+          return lines.size > 1 || value.scrollWidth > value.clientWidth;
+        })
+        .map((value) => value.textContent),
+    );
+}
+
+/** Nothing runs past the edge and no amount breaks, from 320 to 430 px and with large text. */
+async function holdsOnEveryPhone(page: Page): Promise<void> {
+  // The page's own part of the screen: the bar above it is the shell's.
+  const tooWide = () =>
+    page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth);
+  for (const text of ['100%', '200%']) {
+    await page.addStyleTag({ content: `html { font-size: ${text} }` });
+    for (const width of [320, 360, 400, 430]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect.poll(tooWide, `${String(width)} px, text at ${text}`).toBeLessThanOrEqual(0);
+      expect(await pastTheEdge(page), `${String(width)} px, text at ${text}`).toEqual([]);
+      expect(await brokenAmounts(page), `${String(width)} px, text at ${text}`).toEqual([]);
+    }
+  }
+}
+
+test('long names, an email and crores hold on every phone, with large text too', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openParts(page);
+  // They are what this journey is about, so it says when one of them leaves the preview.
+  const panel = light(page);
+  await expect(panel.getByText('solar.pump.installations.rajasthan@').first()).toBeVisible();
+  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
+  await expect(panel.getByText('Shri Ramdev Ji Ki Dhani, Khatu Shyamji').first()).toBeVisible();
+  await holdsOnEveryPhone(page);
+  await panel.getByRole('button', { name: 'Cancel the order' }).press('Enter');
+  const question = page.getByRole('alertdialog', { name: /Khatu Shyamji/ });
+  await expect(question).toBeVisible();
+  expect(await question.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('the further shared parts in the four themes', async ({ page }) => {
+  test.slow();
+  await openMore(page);
+  await expect(page.getByRole('link', { name: 'More shared parts' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await snap(page, 'design-more');
+  await expectNoAxeViolations(page);
+  // A screen reader lists the regions by name, so no two of them share one.
+  const { violations } = await new AxeBuilder({ page }).withRules(['landmark-unique']).analyze();
+  expect(violations.flatMap((v) => v.nodes.map((node) => node.html))).toEqual([]);
+});
+
+/** How far the words of a link or a button stand from the middle of its box. */
+const offTheMiddle = (part: Locator) =>
+  part.evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const [inner, box] = [words.getBoundingClientRect(), el.getBoundingClientRect()];
+    return Math.abs((inner.top + inner.bottom - box.top - box.bottom) / 2);
+  });
+
+/** The headings of the callers' table that sort stand level with the one that does not. */
+async function headingsLevel(wide: Locator): Promise<void> {
+  const middle = async (words: string) => {
+    const place = await wide.locator('thead').getByText(words, { exact: true }).boundingBox();
+    return (place?.y ?? 0) + (place?.height ?? 0) / 2;
+  };
+  const plain = await middle('Calls made');
+  expect(Math.abs((await middle('Late calls')) - plain)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs((await middle('Caller')) - plain)).toBeLessThanOrEqual(1.5);
+}
+
+test('a small table sorts by its headings, and by the same choice above its cards', async ({
+  page,
+}) => {
+  await openMore(page);
+  // Half a page has room for the cards alone, a whole page for the table too.
+  const cards = light(page);
+  const rows = rowsHeld(cards, 'Callers this week');
+  await expect(rows.first()).toContainText('Dealer desk');
+  const chosen = cards.getByRole('button', { name: 'Late calls, most first' });
+  await expect(chosen).toHaveAttribute('aria-current', 'true');
+  await chosen.press('Enter');
+  await expect(rows.first()).toContainText('South desk');
+  await expect(cards.getByRole('button', { name: 'Late calls, fewest first' })).toBeFocused();
+  await cards.getByRole('button', { name: 'Caller', exact: true }).click();
+  await expect(cards.getByRole('button', { name: 'Caller, Z to A' })).toBeVisible();
+  await expect(rows.first()).toContainText('South desk');
+
+  const wide = atPageWidth(page);
+  if (projectName() === 'phone') {
+    await expect(wide.getByRole('table', { name: 'Callers this week' })).toBeHidden();
+    // The orders above the cards are links here and buttons in the panels, and each holds its
+    // words in the middle.
+    for (const order of [
+      wide.getByRole('link', { name: 'Late calls, most first' }),
+      wide.getByRole('link', { name: 'Caller', exact: true }),
+      cards.getByRole('button', { name: 'Caller, Z to A' }),
+    ]) {
+      expect(await offTheMiddle(order)).toBeLessThanOrEqual(1.5);
+    }
+    return;
+  }
+  const heading = wide.getByRole('columnheader', { name: 'Late calls' });
+  await headingsLevel(wide);
+  await expect(heading).toHaveAttribute('aria-sort', 'descending');
+  await expect(wide.getByRole('columnheader', { name: 'Caller' })).toHaveAttribute(
+    'aria-sort',
+    'none',
+  );
+  await heading.getByRole('link').press('Enter');
+  await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+  await expect(heading.getByRole('link')).toBeFocused();
+  await expect(rowsHeld(wide, 'Callers this week').first()).toContainText('South desk');
+});
+
+test('a heading that sorts is high enough for a finger on a phone held sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 400 });
+  await openMore(page);
+  const wide = atPageWidth(page);
+  for (const name of ['Late calls', 'Caller']) {
+    const link = wide.getByRole('columnheader', { name }).getByRole('link');
+    await link.scrollIntoViewIfNeeded();
+    expect((await link.boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+    // All of it can be pressed: neither the table's edge nor the first row covers a part.
+    expect(
+      await link.evaluate((el) => {
+        const { left, width, top, bottom } = el.getBoundingClientRect();
+        return [top + 1, bottom - 1].every((y) =>
+          el.contains(document.elementFromPoint(left + width / 2, y)),
+        );
+      }),
+      name,
+    ).toBe(true);
+  }
+  await headingsLevel(wide);
+});
+
+test('the search finds, chooses and says so, by the keyboard alone', async ({ page }) => {
+  await openMore(page);
+  const box = light(page).getByRole('combobox', { name: 'Add an item' });
+  await expect(box).toHaveAccessibleDescription(/two letters or more/);
+  await box.press('p');
+  await expect(box).toHaveAttribute('aria-expanded', 'false');
+  await box.pressSequentially('ump');
+  const list = page.getByRole('listbox', { name: 'Items' });
+  await expect(list.getByRole('option')).toHaveCount(6);
+  await expect(light(page).getByRole('status').filter({ hasText: '6 items' })).toBeAttached();
+  await expectNoAxeViolations(page, { include: '[role="listbox"]' });
+
+  await box.press('ArrowDown');
+  await box.press('ArrowDown');
+  const second = list.getByRole('option', { name: /7\.5 HP/ });
+  await expect(second).toHaveAttribute('aria-selected', 'true');
+  await expect(box).toHaveAttribute(
+    'aria-activedescendant',
+    (await second.getAttribute('id')) ?? '',
+  );
+  // A space more is the same word: the list stays, and so does the mark.
+  await box.press('Space');
+  await expect(box).toHaveValue('pump ');
+  await expect(second).toHaveAttribute('aria-selected', 'true');
+  await box.press('Enter');
+  await expect(light(page).getByText('Added: Submersible pump, 7.5 HP')).toBeVisible();
+  await expect(list).toBeHidden();
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+
+  // The mouse or a finger chooses as well, and the focus stays in the box.
+  await box.fill('panel');
+  await press(list.getByRole('option', { name: /540 W/ }));
+  await expect(light(page).getByText('Added: Solar panel, 540 W')).toBeVisible();
+  await expect(box).toBeFocused();
+});
+
+for (const [height, scrolls] of [
+  [290, 'the list alone scrolls'],
+  [230, 'its last line scrolls with it'],
+] as const) {
+  test(`Tab goes on from the search to the next field where ${scrolls}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height });
+    await openMore(page);
+    const panel = light(page);
+    const box = panel.getByRole('combobox', { name: 'Add an item' });
+    await box.fill('pump');
+    const list = page.getByRole('listbox', { name: 'Items' });
+    await expect(list.getByRole('option')).toHaveCount(6);
+    await box.press('ArrowDown');
+    expect(
+      await list.evaluate((el) =>
+        [el, el.closest('[popover]')].some((part) => part && part.scrollHeight > part.clientHeight),
+      ),
+    ).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: /^Chomu/ })).toBeFocused();
+    await expect(list).toBeHidden();
+  });
+}
+
+test('with large text and little room the first suggestion can still be read', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 380 });
+  await openMore(page);
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  const panel = light(page);
+  const box = panel.getByRole('combobox', { name: 'Add an item' });
+  // In the middle, so that there is little room on either side.
+  await box.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+  });
+  await box.pressSequentially('pump');
+  const options = page.getByRole('listbox', { name: 'Items' }).getByRole('option');
+  await expect(options).toHaveCount(6);
+  // Two lines of the name at least, of what the list and the screen show of it.
+  const seen = await options.first().evaluate((el) => {
+    const own = el.getBoundingClientRect();
+    const list = el.closest('[popover]')?.getBoundingClientRect() ?? own;
+    const screen = window.visualViewport;
+    const top = screen?.offsetTop ?? 0;
+    const foot = Math.min(own.bottom, list.bottom, top + (screen?.height ?? 0));
+    return foot - Math.max(own.top, list.top, top);
+  });
+  expect(seen).toBeGreaterThanOrEqual(120);
+  // The line under the list is still there to scroll to, and the keys bring each row in sight.
+  await box.press('ArrowUp');
+  await expect(options.last()).toBeInViewport();
+  await panel.locator('[popover]').getByText('6 items').scrollIntoViewIfNeeded();
+  await expect(panel.locator('[popover]').getByText('6 items')).toBeInViewport({ ratio: 1 });
+});
+
+test('the marked suggestion can be read in each of the four themes', async ({ page }) => {
+  await openMore(page);
+  for (const name of THEMES) {
+    const panel = page.getByRole('region', { name, exact: true });
+    const box = panel.getByRole('combobox', { name: 'Add an item' });
+    await box.fill('pump');
+    await expect(panel.getByRole('option')).toHaveCount(6);
+    await box.press('ArrowDown');
+    await expect(panel.getByRole('option', { selected: true })).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="listbox"]' });
+    await box.press('Escape');
+  }
+});
+
+test('the search shows the answer to the last words alone, and what to do without one', async ({
+  page,
+}) => {
+  await openMore(page);
+  const box = light(page).getByRole('combobox', { name: 'Add an item' });
+  const list = page.getByRole('listbox', { name: 'Items' });
+  await box.fill('slow');
+  await expect(page.getByText('Looking for items').filter({ visible: true }).first()).toBeVisible();
+  // Past the pause, so that the slow answer is on its way when the words change.
+  await page.waitForTimeout(500);
+  await box.fill('panel');
+  await expect(list.getByRole('option')).toHaveText([/Solar panel/]);
+  await page.waitForTimeout(2600);
+  await expect(list.getByRole('option')).toHaveText([/Solar panel/]);
+
+  await box.fill('tank');
+  await expect(list).toBeHidden();
+  await expect(
+    page.getByText('Try a shorter word').filter({ visible: true }).first(),
+  ).toBeVisible();
+  await box.fill('lost');
+  const again = light(page).locator('[popover]').getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  await box.press('Tab');
+  await expect(again).toBeFocused();
+  await again.press('Enter');
+  await expect(box).toBeFocused();
+  await expect(again).toBeVisible();
+  await box.press('Escape');
+  await expect(again).toBeHidden();
+  await expect(box).toHaveValue('lost');
+});
+
+test('in a question the search stays whole, and Escape closes the list before the question', async ({
+  page,
+}) => {
+  await openMore(page);
+  await light(page).getByRole('button', { name: 'Send another item' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Which item goes in its place?' });
+  const box = question.getByRole('combobox', { name: 'The new item' });
+  await expect(box).toBeFocused();
+  // Without a choice it says what is missing.
+  await box.press('Enter');
+  await expect(box).toHaveAccessibleDescription(/Choose an item/);
+  await box.fill('pump');
+  const options = question.getByRole('option');
+  await expect(options).toHaveCount(6);
+  // The last one can be seen and pressed: the dialog cuts nothing off.
+  await box.press('ArrowUp');
+  await expect(options.last()).toBeInViewport({ ratio: 1 });
+  await box.press('Escape');
+  await expect(options.first()).toBeHidden();
+  await expect(question).toBeVisible();
+  await box.press('ArrowDown');
+  await press(options.filter({ hasText: 'Surface pump' }));
+  await expect(box).toHaveValue('Surface pump, 3 HP');
+  await expect(box).not.toHaveAccessibleDescription(/Choose an item/);
+  await box.press('Escape');
+  await expect(question).toBeHidden();
+});
+
+test('a question takes the one thing it needs, and says all that is missing at once', async ({
+  page,
+}) => {
+  await openMore(page);
+  const ready = light(page).getByRole('button', { name: 'Mark it ready' });
+  await ready.press('Enter');
+  const question = page.getByRole('alertdialog', { name: 'Is dispatch D-0451 ready?' });
+  const weight = question.getByRole('textbox', { name: 'Weight of the packages' });
+  const reason = question.getByRole('textbox', { name: 'Reason' });
+  await expect(weight).toBeFocused();
+  await expect(question.getByText('Write the weight first.')).toBeHidden();
+  await weight.press('Enter');
+  await expect(weight).toBeFocused();
+  await expect(weight).toHaveAccessibleDescription(/Write the weight first/);
+  await expect(reason).toHaveAccessibleDescription(/Write the reason first/);
+  // The focus was in the box already, so the sentences are read out by themselves, at each try.
+  const said = question.getByRole('alert');
+  await expect(said).toHaveText(['Write the weight first.', 'Write the reason first.']);
+  const first = await said.first().elementHandle();
+  await weight.press('Enter');
+  await expect(said).toHaveText(['Write the weight first.', 'Write the reason first.']);
+  expect(await first.evaluate((el) => el.isConnected)).toBe(false);
+  await weight.fill('42');
+  await expect(question.getByText('Write the weight first.')).toBeHidden();
+  await weight.press('Enter');
+  await expect(reason).toBeFocused();
+  await reason.fill('Both boxes are packed');
+  await question.getByRole('button', { name: 'Mark it ready' }).press('Enter');
+  await expect(question).toBeHidden();
+  await expect(ready).toBeFocused();
+});
+
+test('an item opens beside its list, and the way back keeps the place and the focus', async ({
+  page,
+}) => {
+  await page.goto('/design?view=more');
+  const wide = atPageWidth(page);
+  const row = wide.getByRole('link', { name: /^Bassi/ });
+  await hydrated(row);
+  await row.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  await row.press('Enter');
+  const reply = wide.getByRole('region', { name: 'Reply for Bassi' });
+  await expect(reply).toBeFocused();
+  await expect(page).toHaveURL(/reply=bassi/);
+  await expect(reply).toBeInViewport();
+  const list = wide.getByRole('region', { name: 'Replies to decide' });
+  const alone = projectName() === 'phone';
+  if (alone) await expect(list).toBeHidden();
+  else await expect(row).toHaveAttribute('aria-current', 'true');
+
+  // From the item, the next stop of the Tab key is the way back, on a wide screen too.
+  await page.keyboard.press('Tab');
+  await expect(reply.getByRole('link', { name: 'All replies' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(row).toBeFocused();
+  await expect(page).not.toHaveURL(/reply=/);
+  if (alone) expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(place, -1);
+
+  // The browser's own Back closes an item just as well.
+  await row.press('Enter');
+  await expect(reply).toBeFocused();
+  await page.goBack();
+  await expect(row).toBeFocused();
+});
+
+test('what waits can be taken back, and its clock stands still for the person', async ({
+  page,
+}) => {
+  await openMore(page);
+  const panel = light(page);
+  const undo = panel.getByRole('button', { name: 'Undo' });
+  await undo.press('Enter');
+  await expect(undo).toBeHidden();
+  const send = panel.getByRole('button', { name: 'Send the reply' });
+  await expect(send).toBeFocused();
+
+  await page.clock.install();
+  await send.press('Enter');
+  const said = panel.getByRole('status').filter({ hasText: 'The reply goes in' });
+  await expect(said).toHaveText('The reply goes in 10 seconds. Undo');
+  await page.clock.runFor(3000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  // It was read out once: the words for a screen reader have not moved with the seconds.
+  await expect(said).toHaveText('The reply goes in 10 seconds. Undo');
+
+  await undo.focus();
+  await page.clock.runFor(60_000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  await send.focus();
+  await page.clock.runFor(6500);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 1 second');
+  await page.clock.runFor(1000);
+  await expect(undo).toBeHidden();
+  await expect(panel.getByText('The reply is on its way.')).toBeVisible();
+});
+
+for (const how of ['the keyboard', 'the pointer'] as const) {
+  test(`after Undo by ${how} nothing is said to be sent, and the next press goes in its time`, async ({
+    page,
+  }) => {
+    await openMore(page);
+    const panel = light(page);
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    const send = panel.getByRole('button', { name: 'Send the reply' });
+    const sent = panel.getByText('The reply is on its way.');
+    await page.clock.install();
+    await send.press('Enter');
+    await page.clock.runFor(2000);
+    if (how === 'the keyboard') await undo.press('Enter');
+    else await press(undo);
+    await expect(undo).toBeHidden();
+    await page.mouse.move(5, 5);
+    // Longer than a press waits: the one taken back is never sent.
+    await page.clock.runFor(12_000);
+    await expect(sent).toBeHidden();
+
+    await send.press('Enter');
+    await expect(undo).toHaveAccessibleDescription('The reply goes in 10 seconds');
+    await page.clock.runFor(9500);
+    await expect(undo).toHaveAccessibleDescription('The reply goes in 1 second');
+    await page.clock.runFor(1000);
+    await expect(undo).toBeHidden();
+    await expect(sent).toBeVisible();
+  });
+}
+
+test('the clock goes on only when the pointer and the focus have both left the notice', async ({
+  page,
+}) => {
+  await openMore(page);
+  const panel = light(page);
+  const undo = panel.getByRole('button', { name: 'Undo' });
+  await page.clock.install();
+  const send = panel.getByRole('button', { name: 'Send the reply' });
+  await send.press('Enter');
+  await page.clock.runFor(3000);
+  await undo.focus();
+  await undo.hover();
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(60_000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  // The other way about: the focus leaves first.
+  await undo.hover();
+  await send.focus();
+  await page.clock.runFor(60_000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(7500);
+  await expect(undo).toBeHidden();
+});
+
+test('the notice says that its clock waits only where a pointer can rest on it', async ({
+  page,
+}) => {
+  await openMore(page);
+  const hint = light(page).getByText('The clock stands still while you are here.');
+  if (projectName() === 'phone') await expect(hint).toBeHidden();
+  else await expect(hint).toBeVisible();
+});
+
+test('a fold opens by its name and for a link to what is inside', async ({ page }) => {
+  await openMore(page);
+  const panel = light(page);
+  const july = panel.getByText('From 01-07-2025');
+  await expect(july).toBeHidden();
+  await panel.getByRole('link', { name: 'See July 2025' }).press('Enter');
+  await expect(july).toBeInViewport();
+  await panel.locator('summary', { hasText: 'Earlier rates' }).press('Enter');
+  await expect(july).toBeHidden();
+});
+
+test('the list stays in sight above a phone keyboard, in a question too', async ({ page }) => {
+  await openMore(page);
+  // What an open keyboard leaves of the screen.
+  await page.setViewportSize({ width: 400, height: 380 });
+  const inSight = async (options: Locator) => {
+    await expect(options).toHaveCount(6);
+    await expect(options.first()).toBeInViewport({ ratio: 1 });
+    const list = await options.first().locator('xpath=..').boundingBox();
+    expect(list?.height ?? 0).toBeGreaterThanOrEqual(90);
+    expect((list?.y ?? 0) + (list?.height ?? 0)).toBeLessThanOrEqual(380);
+  };
+  const box = light(page).getByRole('combobox', { name: 'Add an item' });
+  // At the foot of the screen, where the list has to go above it.
+  await box.evaluate((el) => {
+    el.scrollIntoView({ block: 'end' });
+  });
+  await box.pressSequentially('pump');
+  await inSight(page.getByRole('listbox', { name: 'Items' }).getByRole('option'));
+  await expect(box).toBeInViewport({ ratio: 1 });
+  await box.press('Escape');
+
+  await press(light(page).getByRole('button', { name: 'Send another item' }));
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('combobox').pressSequentially('pump');
+  await inSight(question.getByRole('option'));
+});
+
+test('what a finger presses in the further parts is 44 px high', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openMore(page);
+  const panel = light(page);
+  const tall = async (part: Locator, what: string) => {
+    expect((await part.boundingBox())?.height ?? 0, what).toBeGreaterThanOrEqual(44);
+  };
+  await tall(panel.getByRole('button', { name: 'Late calls, most first' }), 'an order');
+  await tall(panel.getByRole('button', { name: 'Undo' }), 'Undo');
+  await tall(panel.locator('summary').first(), 'a fold');
+  await tall(panel.getByRole('button', { name: /^Bassi/ }), 'a row');
+  await press(panel.getByRole('button', { name: /^Bassi/ }));
+  await tall(panel.getByRole('button', { name: 'All replies' }), 'the way back');
+  await panel.getByRole('combobox', { name: 'Add an item' }).pressSequentially('pump');
+  await tall(page.getByRole('option').first(), 'a suggestion');
+});
+
+test('a contrast theme keeps the bars and the chosen row', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openMore(page);
+  const panel = light(page);
+  const ground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(panel.locator('.bg-chart-1').first()).not.toHaveCSS('background-color', ground);
+  await expect(panel.locator('.bg-danger').first()).not.toHaveCSS('background-color', ground);
+  const wide = atPageWidth(page);
+  await wide.getByRole('link', { name: /^Bassi/ }).click();
+  const row = wide.locator('[data-beside-row="bassi"]');
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row).toHaveCSS('border-left-width', '2px');
+  await expect(wide.locator('[data-beside-row="chomu"]')).toHaveCSS('border-left-width', '0px');
+});
+
+test('the further parts hold on every phone, with large text too', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openMore(page);
+  const panel = light(page);
+  // The open item holds the long email, and its place has the long name.
+  await panel.getByRole('button', { name: /^Shri Ramdev/ }).press('Enter');
+  await expect(panel.getByText('solar.pump.installations.rajasthan@')).toBeVisible();
+  await expect(panel.getByText('₹21,40,00,000')).toBeVisible();
+  await holdsOnEveryPhone(page);
+  await panel.getByRole('button', { name: 'All replies' }).press('Enter');
+  await holdsOnEveryPhone(page);
+});

@@ -11,6 +11,7 @@ import {
   PIPELINE_SEED,
   principalFor,
   stageId,
+  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1, the FN1 row
@@ -513,7 +514,7 @@ describe('finance.read and the gates', () => {
         /finance.milestones.process is required/,
       ],
       [
-        sql`select app.milestones_fall_due(${orderId}::uuid, '{}'::uuid[], current_date) as x`,
+        sql`select app.milestones_fall_due(${orderId}::uuid, '{}'::uuid[], ${INDIA_TODAY}) as x`,
         /finance.milestones.process is required/,
       ],
       [

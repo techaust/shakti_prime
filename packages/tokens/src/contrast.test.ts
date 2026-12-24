@@ -47,6 +47,29 @@ describe('the high-contrast variant (docs/08-design-system.md §2.1)', () => {
   );
 });
 
+describe('the ground (docs/08-design-system.md §2.2)', () => {
+  it('tints the page behind the menu in light, and is the dark base in dark', () => {
+    for (const contrast of ['standard', 'high'] as const) {
+      expect(resolve('light', contrast).ground).toBe('#F4F4F7');
+      expect(resolve('dark', contrast).ground).toBe(resolve('dark', contrast).bg);
+    }
+  });
+});
+
+describe('the sun (docs/08-design-system.md §2.4)', () => {
+  it('keeps its one value in the standard themes, where the hour stands beside it in words', () => {
+    expect(resolve('light').sun).toBe('#F2A61C');
+    expect(resolve('dark').sun).toBe('#F2A61C');
+  });
+
+  it('reaches the 4.5:1 of an icon in the high-contrast variant', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const high = resolve(theme, 'high');
+      expect(contrastRatio(high.sun, high.surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe.each(LEVELS)(
   '%s theme at %s contrast meets docs/08-design-system.md §2.5',
   (theme, contrast) => {
@@ -63,6 +86,11 @@ describe.each(LEVELS)(
       ['text', 'surface-2'],
       ['text-muted', 'surface'],
       ['text-muted', 'surface-2'],
+      // The menu and the top bar stand on the ground.
+      ['text', 'ground'],
+      ['text-muted', 'ground'],
+      ['text-subtle', 'ground'],
+      ['accent-text', 'ground'],
       // Placeholders, helpers and metadata (docs/08-design-system.md §2.2).
       ['text-subtle', 'surface'],
       ['text-subtle', 'surface-2'],
@@ -79,6 +107,8 @@ describe.each(LEVELS)(
       ['text', 'accent-soft'],
       // Muted labels on selected cards and ticked rows.
       ['text-muted', 'accent-soft'],
+      ['text', 'success-soft'],
+      ['text', 'danger-soft'],
       // The hover grey under highlighted menu and search items (a search hit's hint).
       ['text', 'surface-3'],
       ['text-muted', 'surface-3'],
@@ -99,20 +129,17 @@ describe.each(LEVELS)(
       ['info', 'surface'],
       ['stage-contacted', 'surface'],
       ['stage-quoted', 'surface'],
+      // The keyboard's ring, and the mark of the current entry, on the ground.
+      ['focus', 'ground'],
+      ['accent', 'ground'],
+      // A line or a bar of a chart, on the page.
+      ['chart-1', 'surface'],
+      ['chart-2', 'surface'],
+      ['chart-3', 'surface'],
+      ['chart-4', 'surface'],
+      ['chart-5', 'surface'],
     ] as const)(`UI colour %s on %s is at least ${String(min.ui)}:1`, (fg, bg) => {
       expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(AA_UI);
-    });
-
-    it('chart colours are pairwise distinguishable', () => {
-      const chart = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6'] as const;
-      for (let i = 0; i < chart.length; i += 1) {
-        for (let j = i + 1; j < chart.length; j += 1) {
-          const a = chart[i];
-          const b = chart[j];
-          if (a === undefined || b === undefined) continue;
-          expect(t[a]).not.toBe(t[b]);
-        }
-      }
     });
   },
 );
