@@ -20,13 +20,22 @@ import { solidPng } from './support/png';
 // claim opened since. Each run's amount is its own, so the claim is found by its total on
 // a database earlier runs used.
 
+/**
+ * An amount no other project of the run has, nor any run of the last eight hours: drawn from 800,
+ * two projects had the same one about once in 270 runs, and the list then holds two such claims.
+ */
+function ownRupees(): number {
+  const project = { 'desktop-light': 0, 'desktop-dark': 1, phone: 2 }[projectName()];
+  return 10_000 + (Math.floor(Date.now() / 1000) % 29_000) * 3 + project;
+}
+
 test.describe('My expenses', () => {
   test.use(signedInAs('accounts'));
 
   test('an office person sends a claim for approval once every spend has its receipt', async ({
     page,
   }) => {
-    const rupees = 100 + Math.floor(Math.random() * 800);
+    const rupees = ownRupees();
     const amount = `${String(rupees)}.50`;
     await page.goto('/expenses');
     await expect(page.getByRole('heading', { name: 'My expenses', level: 1 })).toBeVisible();
@@ -60,7 +69,7 @@ test.describe('My expenses', () => {
     await expect(page.getByText('Claim sent for approval.')).toBeVisible();
 
     const grid = dataGrid(page, 'Your expense claims, newest first');
-    const row = rowOf(grid, `₹${String(rupees)}.50`);
+    const row = rowOf(grid, `₹${rupees.toLocaleString('en-IN')}.50`);
     await expect(row.getByText('Waiting for approval')).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -82,7 +91,7 @@ test.describe('My expenses', () => {
   });
 
   test('a claim saved twice keeps the last change', async ({ page }) => {
-    const rupees = 1000 + Math.floor(Math.random() * 8000);
+    const rupees = ownRupees();
     await page.goto('/expenses');
     await (await hydrated(page.getByRole('button', { name: 'New claim' }))).click();
     await expect(page.getByRole('heading', { name: 'New expense claim' })).toBeFocused();
