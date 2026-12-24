@@ -635,16 +635,24 @@ Nothing here stops the merge. The team's calls are the one to watch as the open 
 
 ## The check of the fixes, 24-12-2026, seat 12 (lane 1029)
 
-Under way. On the code of `8c9e2b153`: the production build, the slot's own database with the journeys' seed and fifty leads for each of three tele-callers, the clocks at 11 AM in India. Rows are added as they are confirmed.
+On the code of `8c9e2b153`: the production build, the slot's own database with the journeys' seed and fifty leads for each of three tele-callers, the clocks at 11 AM in India. All calls were the simulated provider's.
+
+**Verdict: yes, it may be prepared for the merge, once N1 is mended, with N2's one line beside it. Nothing high is open.**
+
+| | Closed | In part | Open | Left on purpose, not counted |
+|---|---|---|---|---|
+| The first review's fourteen | 13 | 1 (finding 4, now N1) | 0 | |
+| The two from outside | 2 | 0 | 0 | |
+| The second review's seven, and its five untested faults | 5, and the five | 0 | 0 | D3, D7 |
 
 ### Fifty calls in a row
 
-**Twice fifty wanted, twice fifty in `calls`: each on the customer it was meant for with the outcome that was meant, none twice, none lost, and the two outcomes that were taken back nowhere.** The scripts press what a hand presses and compare the rows at the end.
+**Twice fifty wanted, twice fifty in `calls`: each on the customer it was meant for with the outcome that was meant, none twice, none lost, and the three outcomes that were taken back nowhere.** The scripts press what a hand presses and compare the rows at the end. The fifty by keyboard went in several scripts over one list of fifty: twice a script stopped by a mistake of its own, and the next went on from the lead that stood there.
 
 | | By keyboard, 1280 px | By thumb, 400 px (28) and 360 px (22) | The first review |
 |---|---|---|---|
 | Calls, wanted and stored | 50 and 50 | 50 and 50 | 50 and 50 |
-| From the press to the next lead, its outcomes ready | 166 ms, 242 at most | 180 ms, 313 at most | 185 ms, 333 at most |
+| From the press to the next lead, its outcomes ready | 166 ms, 242 at most (28 presses) | 180 ms, 313 at most (24 presses at 400 px); 193 with those at 360 px | 185 ms, 333 at most |
 | From there until Call can be pressed | 99 ms, 127 at most | 85 ms, 195 at most | not given |
 
 | In between | What happened |
@@ -655,29 +663,19 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | Words half typed, a time half typed | Both stay while a customer rings, the held outcome goes and the list is read again |
 | A customer rings during a call | The page, the call and the open lead stay; the card names who rings |
 | The signal lost in the middle of a save | The call is named as perhaps not saved. The same outcome pressed again is one row, also where the server had saved it and only its answer was lost |
-| A slow answer | The next lead opens at once. Whatever is pressed next waits for the save: with an answer of 9 seconds the next call was placed after 9. The browser sends one change at a time (Next.js); nothing is lost |
+| A slow answer | Whatever is asked of the server next waits for the save, since the browser sends one change at a time (Next.js): with an answer of 9 seconds the next call was placed after 9, and with one of 6 seconds a next lead opened after 6.2, as its press sent the outcome before it. The page says "Saving the call with …"; nothing is lost |
+| An outcome that asks for a detail | 492 ms to the next lead, as the save is waited for; once 5.5 seconds, while this machine's own process handed on 505 events the seed had left, which a hosted environment does elsewhere |
 | A call left on the line by `N` | Named at the top, its lead one press away |
 | The end of the list | "Every call is made", and the last outcome still has its Undo |
-
-### New findings so far
-
-| No. | Weight | Where | What happens |
-|---|---|---|---|
-| N1 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:37` (`way`, `reading`) | Where the company's line is set up, `D` or Call pressed in the first moment after Calling opens shows the number to dial by hand and does not place the call: Call can be pressed once the rules are read, and whether there is a line is asked after that. The call then goes from the caller's own number. Smallest fix: `reading` waits for that answer too |
-| N2 | **Medium**, confirmed: finding 4 is closed in part | `screens/messaging/whatsapp-thread.tsx:129` (`reads`), `reply-box.tsx:109` (`done`) | The assistant writes its draft some seconds after the customer's message. Where the open chat was read in between, the page does not know of the draft: it is not shown (not in 34 seconds). The person answers in their own words, the reply is stored, the chat is read again, and the draft fills the emptied box: one more press sends the customer a second answer. The comment that says a chat with nothing new has no other draft is untrue. Seen with a draft filed 1.5 seconds after the message stood in the open chat: reply sent, box "Thank you for writing to us. How deep is the bore…", its inbox item still open. Smallest fix: read the draft with each read of the chat, and after an own reply set aside whatever draft the next read brings that is older than the reply |
-
-| N3 | Low, confirmed, this round's words | `components/leads/lead-questions.tsx:267` | A caller who sets a call back on their own lead reads "It comes up in the calls of Neha Saini at this time", which is herself. Smallest fix: "It comes up in your calls" where the owner is the reader |
-| N4 | Low, confirmed | `use-call-logging.ts:125` (`number`), `calling-screen.tsx` | A customer called by hand (the number shown) and left by `N` is named nowhere, unlike a call on the line, and back on the lead an outcome says "You have not called … from here", which is untrue. Until the phone line is set up every call is of this kind. The lead's rule says "since it opened", so nothing is stored wrong. Smallest fix: keep the moment a number was shown per lead, as `undone` keeps it |
-| N5 | Low, confirmed | `calling-screen.tsx:307`, `converting-screen.tsx` (the two columns at `lg`) | On a computer with the browser's letters larger, the list keeps its place beside the lead and the lead has what is left. At 1280 px Converting runs 20 px off the side at one and a half times (More is cut) and 446 at twice; Calling 141 at twice, a name broken inside its words. A zoom of 200 % is sound. Smallest fix: let the page's own width in letters, not in pixels, decide on two columns |
 
 ### The first review's findings, taken again as they were found
 
 | # | Now | How it was taken again |
 |---|---|---|
-| 1 | **Closed** | On Calling, by the rows of `calls`: `3` held 1.8 seconds and `8` held 1.5 seconds, 1 call on 1 customer each; `3` held with nobody called, the question and no call; Enter and Space held on an outcome's button, 1 on 1; two presses 120, 200, 300, 450, 700 and 1,000 ms apart by key and by mouse, 1 on 1 each time, and by thumb at 150, 350 and 600 ms |
+| 1 | **Closed** | On Calling, by the rows of `calls`: `3` held 1.8 seconds and `8` held 1.5 seconds, 1 call on 1 customer each; `3` held with nobody called, the question and no call; Enter and Space held on an outcome's button, 1 on 1; two presses 120, 200, 300, 450, 700 and 1,000 ms apart by key and by mouse, 1 on 1 each time, and by thumb at 150, 350 and 600 ms. On a lead's own page held, twice by key and twice by mouse: 1 each. Converting has the same code and was not pressed so |
 | 2 | **Closed** | On a lead's page a customer rang with the call on the line, with it ended and no outcome given, with a question open and a time typed, and with an outcome held: the page stayed each time, the card names who rings with Open customer |
 | 3 | **Closed** | Answered today: shown after 30 seconds (the list's 15 and then the chat's own 15, so not "within 15"). A lead's Messages: 13 seconds, the half typed reply kept |
-| 4 | **In part** | As it was found, with a draft that comes together with a message while the person writes: the words stay, the draft is set aside, the box stays empty. With a draft that comes after that read: N2 |
+| 4 | **In part** | As it was found, with a draft that comes together with a message while the person writes: the words stay, the draft is set aside, the box stays empty. With a draft that comes after that read: N1 |
 | 5 | **Closed** | Scripts 9 seconds late, Save pressed: `POST /leads/new` and `POST /leads/walk-in`, nothing in an address. What was typed is lost, as said |
 | 6 | **Closed** | A lead given to a colleague: after 60 seconds the page says it could not be found and may have moved; `D` shows no number. At 21:00 "You may call" and Call go by themselves, at 9:00 in the morning they come; an outcome after nine is refused with the reason and not stored |
 | 7 | **Closed** | More open on Calling, Converting and a lead's page: `N`, `3`, `D`, `Q`, `J` do nothing under it |
@@ -685,8 +683,9 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | 9 | **Closed** | axe finds nothing on Size at 1280, 400 and 320 px, pump and rooftop, nor in Converting; Pump and Rooftop solar are 44 px high on a phone; no box's text is cut at any of the widths |
 | 10 | **Closed** here | Letters twice their size at 400 and 360 px: the badge wraps, neither team's page moves sideways, no outcome's name breaks. Calling still moves sideways by 33 to 47 px, by the bell's "99+" alone: the shell's, and more than the 3 to 9 px the report gives |
 | 11 | **Closed** | The team lead's Calling: those on time first, then the four away |
+| 12 | **Closed** | One number, 0459, in `docs/05-database.md` and in this file |
 | 13 | **Closed** | The computer's clock 120 minutes slow, 120 fast and 3 slow: the call is stored 2 seconds before the server's now each time |
-| 14 | **Closed**, see the planted faults | |
+| 14 | **Closed** | Each rule taken out of the code: a test fails (the planted faults, below) |
 
 **The two from outside.** No `tel:` is left in the leads list: a number opens the lead at its calls. A call on the line that was left is named, on Calling and after the page was left, until it has its result. Both closed.
 
@@ -697,7 +696,56 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | D1 | **Closed** | A call back set by a team lead, the General Manager and the caller on a caller's lead: the words name her, and the task is hers each time |
 | D2 | **Closed** | A customer with an agreement to calls on record, "Customer asked for no more calls": Close as lost is asked at once; the outcomes are off; More has neither a call back nor Follow up later and has Close as lost, on Calling and on the lead's page |
 | D3 | Left by the lead for the join | Not counted |
+| D4 | **Closed**, by reading | The index in the database and the query have the same `case`; the plan and its time at volume are the report's |
 | D5 | **Closed** | With 13: a clock 3 minutes slow |
 | D6 | **Closed** | 22:30 is refused in the dialog with the hours, the box keeps the keyboard; 15:00 is taken |
 | D7 | Left: `fix/fu-read-then-done` | Not counted |
+| The five faults nothing caught | **Closed** | Planted again, one at a time (the size in both its places): a test fails for each |
 
+### New findings
+
+| No. | Weight | Where | What happens, to whom, and how it was seen | Smallest fix |
+|---|---|---|---|---|
+| N1 | **Medium**, confirmed. What is left of finding 4 | `screens/messaging/whatsapp-thread.tsx:130` (`reads`), `reply-box.tsx:111` (`done`) | The assistant files its draft some seconds after the customer's message. Where the open chat was read in between, the page never learns of the draft: 34 seconds later the box was still empty. Whoever answers in their own words sends the reply, the chat is read again, and the draft fills the emptied box: one more press sends the customer a second answer, and its inbox item is still open for others. Seen with a draft filed 1.5 seconds after the message stood in the open chat. The comment "has no other draft either" is untrue | Read the draft with every read of the chat, and set aside a draft that is older than the reply the person has just sent |
+| N2 | Low, confirmed, brought by this round | `screens/messaging/whatsapp-thread.tsx:183` | The chat on a customer's page and on a lead's Messages is read by itself now, and a new message scrolls the whole page to it, wherever the person is. On a phone a customer's page moved by 638 px and a lead's by 217, on a computer a lead's by 101, under the hand of whoever is reading or about to press. In Messages, whoever reads back in a chat on a phone is taken to its end | One line: scroll only where the last message was in sight before, or after a reply of one's own |
+| N3 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:39` (`way`, `reading`) | Where the company has a phone line, Call or `D` pressed in the first moment after Calling opens shows the number to dial by hand and places no call: the button works once the rules are read, and whether there is a line is asked after that. The call then goes out from the caller's own number. The journeys' `callFromHere` takes either, so none notices | `reading` waits for that answer too, unless it failed |
+| N4 | Low, confirmed, this round's words | `components/leads/lead-questions.tsx:267` | A caller who sets a call back on their own lead reads "It comes up in the calls of Neha Saini at this time", which is herself | "It comes up in your calls" where the owner is the reader |
+| N5 | Low, confirmed, this round's words | `use-call-logging.ts:122` (`number`), `calling-screen.tsx` | A customer called by hand (the number shown) and left by `N` is named nowhere, unlike one called on the line. Back on that lead an outcome says "You have not called … from here", which is untrue. Until a phone line is set up every call is of this kind. It is the rule as the lead gave it ("since it opened"), and nothing is stored wrong | Keep the moment a number was shown for each lead, as `undone` does |
+| N6 | Low, confirmed, older than this round | `calling-screen.tsx:293`, `converting-screen.tsx:331` (two columns from `lg`) | On a computer whose browser has larger letters, the list keeps its place and the lead has what is left. At 1280 px Converting runs 20 px off the side at one and a half times (More is cut) and 446 at twice; Calling 141 at twice, with a name broken inside a word (Converting). The browser's zoom, which the first review found sound, was not tried again | Let the width measured in letters decide on two columns |
+| N7 | Low, confirmed, older than this round | `components/calling/outcomes.tsx` | On a lead's own page an outcome pressed with Enter on its button turns the button off, and the keyboard falls to the start of the page. With the number keys it stays | Focus the line that counts the ten seconds, or the lead's name |
+| N8 | Low, confirmed | `workspaces.test.tsx` | That an outcome given after Undo asks no question has no test: taken out (`takenBack`), 877 tests pass | One case |
+
+**The shell's, not counted here.** With letters twice their size a phone's page moves sideways by 33 to 47 px where the bell says "99+" (the report gives 3 to 9), and at the foot "Call" runs out of its box and over Make a quote. The card of an incoming call covers Undo and part of the header on a computer, and the Call bar on a phone, until it is closed; closing it leaves the keyboard at the page's start.
+
+**Looked at and found sound:** the quiet reads (they stop while the page is out of sight, and extend no session, by reading); the rule for call backs at night (the assistant's own proposals are inside the hours already, and a lead given out at night keeps its call back for 9 AM, with a test); presence for whoever called today; the rights, which no change widens; the migration, still one index; the tests that were changed, of which none is looser. **Who asked:** nothing of it is here, and `fix/fu-lead-asker` is still not on `main`: it goes to the join, as the report says.
+
+### Planted faults
+
+Thirty-two, one at a time, each taken out again: 21 on the screens' code against their 877 unit tests, 11 on the domain's against its database tests. A test fails for 28. The other four: Undo and then another outcome (N8); a lead's page that no longer keeps itself, and `method="post"`, for which a journey stands (read, not run with the fault); and the end of the hours, where the fault only left the old line standing until the new answer came.
+
+### Scores beside the drawing
+
+Ten addresses at 1280 px light and dark, 400 light and dark and 360, and at 1280 and 400 with letters twice their size; axe finds nothing on any at the usual size. What is only the kit's or the shell's is named and not mended here.
+
+| Screen | Report | Now | What keeps it from 10 |
+|---|---|---|---|
+| Calling, a lead | 9 | 9 | the list's head (the kit's); N3 and N5; on a phone an outcome is one scroll away once the number stands |
+| Calling, the team | 9 | 9 | the target's bar (the kit's) |
+| Converting, a lead | 9 | 8 | N6; This lead stands under the work at 1280 px; numbered stages (the kit's) |
+| Converting, the team | 9 | 9 | as Calling's team |
+| Messages | 9 | 7 | N1, N2; the list's width (the kit's) |
+| A lead's own page | 9 | 8 | N1 and N2 on its Messages; N7 |
+| No signal | 9 | 9 | as the report says |
+| New lead, Walk-in customer | 9 | 9 | what is typed before the scripts is lost by an early Save (`fix/fu-early-press`) |
+
+With N1 and N2 mended, Messages and a lead's page stand at 9; with N6, Converting too.
+
+### Checks
+
+| Check | On `8c9e2b153` | Result |
+|---|---|---|
+| `pnpm build`; `js-budget` | | passes; 140 pages within, Calling 198.2 of 199 kB |
+| Web unit tests of the calling, converting, leads and message screens | | 877 passed |
+| Domain on the slot's database: chats, the teams, a lead's page and people, tasks, dial rules, handover | | 144 passed |
+
+**Not checked:** the whole of the unit, security and journey suites, lint and typecheck on their own (the report's results stand), Lighthouse, the Linux pictures, a real phone, provider or WhatsApp number, the plans at volume, a session that ends while an outcome is held, the Co-pilot's `A` and `R` held down, finding 1 pressed on Converting, and an open chat's own reads on a bad line.
