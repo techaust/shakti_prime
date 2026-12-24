@@ -410,3 +410,10 @@ The stop of one assistant moved from `agents.spec.ts` to `assistants.spec.ts`. T
 **Unfinished:** nothing of the brief but what the lead's answers left for a follow-up (the last message of a connection, the files waiting, the cost of one lead).
 
 ## Review
+
+### 24-12-2026, seat 16, lane 983: the first review (in progress)
+Read so far, still to be tried on the running app:
+1. A Tally that is closed or cannot be read on the office computer (`reachable` false, no problem named) shows "Up to date" on Tally and counts as working in "Yes. All connections are working." (`observability/connections.ts`, `components/tally/tally-overview.tsx` `Reading`).
+2. Updates that wait and are never sent (the sender stopped) leave "Updates between screens" at Working: only held-back updates are asked (`tasksOf()`).
+3. Records a computer set aside (`heldRows`), for which the owner has an alert, are not in the verdict.
+4. A connection whose every message is turned away, or that has no key, reads Quiet and counts as working.
