@@ -295,4 +295,12 @@ The whole review with 500 finds: 39 ms live, 23 to 31 ms posted.
 
 ### 23-12-2026, seat 9 (a cloud VM), the review
 
-**In progress.** Read so far: the whole diff, both functions against `main`'s latest text (`0391_r2_returns_surplus_rls.sql`). Run so far: 400 random batches through both texts of `app.stock_move()`, two and three sessions at once on the same bins in opposite order, and 125 orders walked through every stage against figures taken from the tables. No fault found yet in either function; the browser is next.
+**In progress; this is what stands so far.** No critical, high or medium finding yet.
+
+- **The diff** is read whole. `app.stock_move()` and `app.line_availability()` differ from `main`'s latest text (`0391_r2_returns_surplus_rls.sql`) in the lines the report shows and no other; owner, security definer, `search_path` and grants were read in the database.
+- **`app.stock_move()`, by run:** 400 random batches through the old and the new text side by side: 200 accepted by both with the same movements, balances, serials and costs, 200 refused by both alike. 300 rounds of three sessions over the same four bins, two of them in opposite order: 900 accepted, no deadlock, every balance equal to its movements. A batch that waited for the locks took later ids in 20 of 20 tries. Two sessions on one serial: one wins, 60 of 60.
+- **`app.line_availability()`, by run:** 25 orders, each walked through up to 40 random steps (dispatch made, picked, leftovers reused, ready, sent, delivered, cancelled, returned, put back, filled, released), 4,065 lines read against figures counted from the tables: 0 wrong in held, waiting or dispatched, and the three always come to what was ordered. The old text was wrong on 459 of them.
+- **The tests fail without the change:** with the old text of both functions back in the database, 7 failed and 47 passed of 54; with the query's posted and cancelled branches taken out, 2 failed of 17. All was put back, checked by checksum; then 14 files, 186 passed.
+- **Journeys:** 208 passed, on a database the probes had run on.
+
+**Not finished:** looking at the screens as the counter, the Inventory Manager and Accounts.
