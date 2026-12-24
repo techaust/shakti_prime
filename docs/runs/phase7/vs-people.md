@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write |
 | Usage | the brief drafted by seat 10 (lane 546) as part 2 of [vs-money](vs-money.md), Opus 5.6; moved here by seat 17 (lane 706) |
-| State | early check reported 24-12-2026 (seat 20, lane 815): reads 11 to 17 with their tests and plans; no screen built |
-| Next step | the lead reads the early check and answers its three questions; the screens wait for vs-money and vs-shell |
+| State | points 12 to 17 complete with their journeys, 24-12-2026 (seat 20, lane 846); 18 Staff, 19 Incentives and 20 Salary sheets not started |
+| Next step | the lead decides whether points 18 to 20 are a lane of this slice or a slice of their own; the review of 12 to 17; the Linux pictures |
 
 ## Brief
 This is part 2 of the brief of [vs-money](vs-money.md), moved here word for word; the points and the reads keep their numbers. What both parts share stays in that file and binds this slice too: the approval and what to read first, points 1, 2, 21 and 22, the rules of the reads, what the drawing shows that the product cannot do, the journeys and their weight, what not to touch, the files two slices want, the review checklist and how the slice runs. Its reports are `report: vs-people <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money`, which hold where this brief says otherwise.
@@ -138,5 +138,102 @@ All on the real Postgres as `app_user` or `app_reader` with the request's settin
 
 Approved: the reads and their four decisions stand. 1. Neither: whoever is an Executive needs no manager, so nothing is missing for them; no new field. 2. Right: Accounts makes the sheet and has to know whom to ask; the name and that something waits, never what it says. 3. Leave it, written down as the first thing to change if HR's queue is ever slow.
 Go on with the screens. `/hr/leave/[id]` gets its read here, by the rule of who reads the request today.
+
+### The screens, points 12 to 17, 24-12-2026, seat 20 (lane 846), a cloud VM shared with lane 807
+
+**`report: vs-people blocked`: points 12 to 17 are complete; points 18 Staff, 19 Incentives (the company's) and 20 Salary sheets are not started.** Their reads (14 to 17) stand since the early check, and their pages are the ones of before. More than one lane could finish well, so this one stopped where the brief says to cut. **For the lead:** a lane for 18 to 20, or a slice of their own after this one.
+
+#### What was built
+| Point | Pages | Files |
+|---|---|---|
+| 12 Overview | `/my-work`: the day and the check-in, what waits (a day with no check-out, a claim turned down, a claim not sent), leave left, the month so far, money to come; each part waits for its own read | `app/(bos)/my-work`, `components/my-work/{my-work-page,overview,actions}.tsx`, `screens/my-work.ts` |
+| 13 Attendance | `/my-work/attendance`: the month as a calendar walked with the arrow keys, the day chosen, the days to look at, the corrections, Correct the day | `attendance-month`, `correct-day*`, `corrections`, `take-back`; `components/hr/month-calendar.tsx`, `screens/calendar-days.ts` |
+| 14 Leave | `/my-work/leave`, `/my-work/leave/new`: the days on the calendar or typed, the working days counted by the server and what then remains | `my-leave`, `ask-leave-form`; `components/hr/leave-days.tsx` |
+| 15 Claims | `/my-work/claims`, `/new`, `/[id]`: who has each claim, a form with an address of its own, everything it lacks said at once, the receipts in the viewer of vs-money | `my-claims`, `components/expenses/*` |
+| Incentives of one's own | `/my-work/incentives`, the tab only for a person with a line | `my-incentives` |
+| 16 Attendance | `/hr/attendance/team` (To decide, Today, This month), `/hr/attendance/team/[kind]/[id]` | `components/hr/{attendance-to-decide,team-day,team-month,attendance-questions,where-phone-was}*` |
+| 17 Leave to decide | `/hr/leave` with the two-week strip, `/hr/leave/[id]` | `components/hr/{leave-to-decide,away-strip,leave-questions}*`, `screens/leave.ts` |
+
+- **Addresses of before:** `/expenses`, `/hr/attendance` (with its month), `/hr/leave` for a person who decides none and `/hr/incentives` for a person who reads only their own lead on; each has a case.
+- **The three answers and the read of one request** are in, with tests by role and company: an Executive with no manager is not "missing" one; Accounts gets the name and that something waits, never what it says; HR's queue stays as it is.
+- **HR's queue is the first thing to change if it is ever slow** (96.8 ms at 2.46 million check-ins, about 40 ms more for each 12,000 check-ins ever marked for a look).
+- **A record of another company:** leave, a check-in, a correction and one's own claim now say whose they are after a change of company, as other records do (`shell/record-place.ts`, three new kinds in `RecordKind` and `recordIsHere`; row security answers, as before). These four files are shared; the change only adds.
+- **What the journeys found, now mended:** a claim left while it was being saved kept the person on it, and then showed a list without it; a day of the calendar and "Correct the day" had a spoken name that did not hold the words seen; leave farther away than the calendar shows could not be typed.
+
+#### Tests
+- Unit, new or rewritten: `my-work/page.test.tsx` 28, `hr/people-pages.test.tsx` (attendance, one decision, the queue, one leave, the addresses of before), `components/expenses` 28, `screens/{leave,my-work,calendar-days,attendance}.test.ts`, `unsaved.test.ts` one more.
+- Real Postgres: `attendance-review` one more case (where the first check-in was); those of the answers and of `readLeaveRequest` by role and company.
+- Journeys: `my-work.spec.ts` new (4); `expenses` (6), `attendance` (4), `hr` (its leave parts), `expense-approval`, `incentives`, `salary-sheet`, `shell` on the new pages.
+- Lists that must name every page and read: `testing/phase5.ts`, `several-company-reads.ts`, `record-place.test.ts`, `phase5-isolation.test.ts` (an address of before has a rule of its own there: it reads nothing and only leads on).
+- Changed under `components/shell`: `staff-menu.test.ts`, a test only.
+
+#### Plans
+The lists of these pages are the reads 11 to 14 and 16, measured in the early check above; the read of one request takes its row by its key.
+
+#### Pictures for the lead to make (none was made here)
+- **New:** `my-work-overview`, `my-work-claims-empty`.
+- **Changed:** `attendance-ask-dialog`, `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`, `incentive-statement-own`, `expense-claim-turned-down`; each in the three projects.
+
+#### Beside the drawing
+Looked at in light, dark and on a phone, with much, little and nothing on them. What differs, and why:
+- No read holds a person's job title, the time their shift starts, who decided leave, or how many days a year a kind of leave gives; so these are not shown.
+- Today and This month have no search by person and no choice of place; the strip does not hatch Sundays and holidays; no line says how many working days have passed.
+- "What each result pays" shows only the step reached, since the rules are read only with `hr.incentive.manage`.
+- The buttons of a form are in its header, as `FormPage` puts them, and not at its foot.
+- **For the kit:** on a phone `TodoItem` puts a button of two words under its text (about 6 px too wide), `PlainTable` draws cards where the drawing has flat rows with a full-width button, and `Figures` stands one under the other where the drawing has two in a row.
+
+#### Scores on the ten points of `visual-build.md`, by my own eye
+| Point | Overview | My attendance | Leave and its form | Claims and their form | Attendance, one decision | Leave to decide |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 9 | 10 | 10 | 10 | 9 |
+| 2 The one layout | 10 | 10 | 10 | 10 | 10 | 10 |
+| 3 One place for actions | 10 | 10 | 9 | 9 | 10 | 10 |
+| 4 The way in and back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 10 | 10 | 10 | 10 | 9 | 9 |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 | 9 | 8 | 8 |
+| 10 The eye | 9 | 9 | 9 | 9 | 9 | 9 |
+| **All in all** | **9.4** | **9.3** | **9.3** | **9.3** | **9.2** | **9.1** |
+
+What keeps each from 10: the calendar and the strip are drawn here and not in the kit (1); the form's buttons at the top (3); on Attendance and Leave the company is chosen in a box of its own when all companies are shown (5); axe is clean, but no screen reader and no real phone was used (6); inside the limits, but Lighthouse was not run (7); the Linux pictures are not made (8); the differences above (9, 10).
+
+#### Decisions taken
+- Days off for the calendar of the form come from a read of their own, and the form goes without them if it fails.
+- A claim turned down waits on the Overview for 30 days, and a day without a check-out is looked for 7 days back into the month before.
+- "Accept all" is gone, as drawn. The tab To decide is not shown to who reads the company and decides nothing.
+- Turning leave down asks for a reason on the screen; the command still takes it as optional.
+- A saved receipt is a line with Replace; the one spend left on a claim has no Remove.
+- The total in the claim form is the sum of what is typed, in the form, before anything is saved; every other figure comes from a read.
+- The day of a team also says at which place each person came in, two more fields of the read, `placeName` and `atSite`.
+- A person who leaves a form while it is being saved goes where they asked once the answer has come; React holds the move until then on every form of the app.
+
+#### What points 18 to 20 need
+- **Ready:** their reads, in the domain with tests by role and company and with plans: 14 today's state of each person for the staff list and 15 the staff list itself, with what is missing and those who left (`listStaff`); 16 the month's totals and its payees by name (`readIncentiveMonthSummary`, `listIncentivePayees`); 17 the names behind the salary check's warnings (`checkSalarySheetMonth`). The pages do not show what 14 to 17 add yet; the part of 16 that says whether a person has a line is in use for the tab.
+- **To build:** 18 Staff (`/hr/people`, `/hr/people/new`, `/hr/people/[id]` and `/edit`), where `fu-leave-cancel`'s question before approved leave is cancelled must stay; 19 Incentives for HR (`/hr/incentives`); 20 Salary sheets. The pages of before work meanwhile, and their journeys pass.
+- **Ready to use again:** `AwayStrip`, `MonthCalendar`, `LeaveDays`, the questions of leave and attendance, `use-still-shown.ts`.
+
+#### Merges
+- `fix/fu-leave-cancel` at `bc68560eb` (its fixes after the check: leave under way told from today on, and the clash named at the save), in `9e01bf932`. **An earlier merge of vs-money had dropped its lines and those of the reads from `phase5.md`** (§6.4, §7.3, §9.2, §9.3); they are back, one text with the new screens.
+- `feat/vs-money` at `7c802e96b`, in `39869ca50`. Its migrations go up to 0460, so the four of the leave slice are 0461 to 0464, their SQL byte for byte as it was, their journal times after 0460's and their snapshots in one chain; `db:generate` finds no change, and `db:migrate` ran from empty. No function, policy or constraint of theirs is redefined by these four, nor the other way round. Of its line, `en.json` was compared key by key with both sides: nothing lost.
+- `feat/vs-shell` at `db8f2abb4`, in `42644ca41`. `fix/fu-team-day` is not on their line.
+
+#### Checks, all on `42644ca41` (the merged tree; only this report was written after it)
+| Check | Result |
+|---|---|
+| Whole typecheck, lint, format, copy lint | passed |
+| Unit tests, every package | passed: domain 4,466, web 3,417 and 1 skipped, contracts 382, ui 253, db 242, tokens 218, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20 |
+| `pnpm build` and `js-budget` | passed, 153 pages inside their limits |
+| Security suite, whole, on a new and empty database, before any journey's seed | passed: db 3,919; domain 3,652; web 892 and 3 skipped |
+| Journeys (`my-work expenses attendance hr expense-approval incentives salary-sheet shell margins`), without pictures | light 110 passed and **1 failed**, dark 110 and **1**, phone 112 and **1**: the same one each time, below |
+| `schedule.spec.ts`, for what `fu-leave-cancel` changed on the visit form | passed, light only |
+| Document links | one broken, in `fu-label-files.md`, not of this slice |
+
+- **The journey that fails here:** `incentives.spec.ts`, "reads the Lead Converter's statement", on this database only. The seed closes each month for everybody who can earn; the suites, run before it as asked, had left 53 more such people, so the person looked for is number 54 of 54 in each of the three months and the page shows 50, in the order of their ids. A copy of the journey that opens the next page first (not committed) passes to its end in the three projects, and the journey itself passed on `7b340aad0`. **It has not passed as written on `42644ca41`**; CI, where no suite runs before the journeys, is to show it. That HR finds nobody by name on that page is point 19's to mend.
+- **The failures on the used database** (`7b340aad0`: 3 in db, 18 in domain, 3 in web) are gone on the new one, `leave-withdrawal` and `schedule` among them. They were not traced one by one: the database, and for leave the fixes of `fu-leave-cancel`, both changed between the two runs.
+- **`settings-page`:** the line too many was `teams /admin/teams`, which came with the Teams page (`015328ad6`); vs-shell added it to the test in `53883b6ef`, which is in, and it passes. Nothing left to do.
+- **Limits of `js-budget.json`:** ten new routes, and lower limits for `/expenses`, `/hr/attendance`, `/hr/leave` and `/hr/attendance/team`; none raised.
+- **Not run:** Linux pictures, Lighthouse, a screen reader, a real phone, the journeys of other modules, the secret scan (it needs docker).
 
 ## Review
