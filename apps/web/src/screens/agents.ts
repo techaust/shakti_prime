@@ -1,7 +1,7 @@
 // The Agent Inbox's and the agents screen's reading of agents (docs/03-roadmap-appendix/phase1.md §7.1). Pure
 // functions, so the screens and their tests share them; browser code, so no contracts values.
 
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import type en from '../../messages/en.json';
 
 /** An action type's name under `agents.actionTypes`. */

@@ -2,7 +2,7 @@
 // DTO carries: no screen compares or computes a rate; the comparison's lowest mark is the query's.
 
 import type { StatusTone } from '@shakti/ui';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import { groupIndian } from '../print/format';
 
 const RATE = /^(\d+)\.(\d{4})$/;

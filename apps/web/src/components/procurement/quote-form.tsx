@@ -19,7 +19,7 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { recordVendorQuote } from '../../actions/procurement';

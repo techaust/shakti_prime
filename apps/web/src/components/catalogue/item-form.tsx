@@ -15,7 +15,7 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { createItem, updateItem } from '../../actions/catalogue';

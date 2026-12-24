@@ -2,7 +2,7 @@
 // forms' reading of what was typed. The server checks everything again (`@shakti/contracts`).
 
 import type { SpecField } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 
 export interface CurvePoint {
   flowLph: string;

@@ -16,6 +16,7 @@
     "./beside-row": "./src/beside-row.tsx",
     "./changed-facts": "./src/changed-facts.tsx",
     "./checkbox": "./src/checkbox.tsx",
+    "./commas": "./src/commas.ts",
     "./day-line": "./src/day-line.tsx",
     "./deferred-menu": "./src/deferred-menu.tsx",
     "./facts": "./src/facts.tsx",

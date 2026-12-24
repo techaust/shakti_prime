@@ -30,7 +30,8 @@ vi.mock('./serial-count', async (original) => {
   await new Promise((resolve) => setTimeout(resolve, 150));
   return original();
 });
-vi.mock('./count-tasks', () => ({ CountFailure: () => null, CountMore: () => null }));
+vi.mock('./count-tasks', () => ({ CountFailure: () => null }));
+vi.mock('./count-more', () => ({ CountMore: () => null }));
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock('@shakti/ui', async (original) => ({ ...(await original<object>()), toast: said }));
 

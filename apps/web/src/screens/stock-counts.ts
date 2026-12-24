@@ -9,7 +9,7 @@ import type {
   StockCountState,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 
 /** The counting screen of a count, in its company, on one bin when one is named. */

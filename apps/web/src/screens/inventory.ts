@@ -1,7 +1,7 @@
 // H1's stock screens (docs/03-roadmap-appendix/phase3.md §6.2): links, and reading what a person
 // types. Pure functions, so the screens and their tests share them.
 
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 import { groupIndian } from '../print/format';
 import { withQuery } from './grown-list';

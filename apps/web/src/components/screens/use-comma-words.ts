@@ -1,4 +1,4 @@
-import { commaProblem } from '@shakti/ui/number-value';
+import { commaProblem } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 
 /**

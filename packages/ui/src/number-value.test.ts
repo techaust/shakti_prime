@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boxText, commaProblem, typedNumber, typedValue, withoutCommas } from './number-value';
+import { commaProblem, withoutCommas } from './commas';
+import { boxText, typedNumber, typedValue } from './number-value';
 
 /** What is typed, the number it is (undefined where it is none), and how it is asked for again. */
 const TYPED: readonly (readonly [

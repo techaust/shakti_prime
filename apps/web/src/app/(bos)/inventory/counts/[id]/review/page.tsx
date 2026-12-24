@@ -7,11 +7,8 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStockCountReview } from '../../../../../../actions/stock-counts';
-import {
-  CountFailure,
-  CountMore,
-  CountTasks,
-} from '../../../../../../components/inventory/counts/count-tasks';
+import { CountMore } from '../../../../../../components/inventory/counts/count-more';
+import { CountFailure, CountTasks } from '../../../../../../components/inventory/counts/count-tasks';
 import {
   CountMovements,
   ReviewBand,

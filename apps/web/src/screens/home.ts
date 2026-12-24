@@ -4,7 +4,7 @@ import type {
   TargetMetric,
   TargetPeriod,
 } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 import { formatDate } from './format';
 

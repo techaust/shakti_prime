@@ -2,12 +2,10 @@
 
 import type { StockCountReviewDto, StockCountState } from '@shakti/contracts';
 import { toast, type ReturnFocusTo } from '@shakti/ui';
-import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, use, useState, type ReactNode } from 'react';
 import { getStockCountReview } from '../../../actions/stock-counts';
 import { SaveFailure } from '../../screens/save-failure';
 import { useQuery } from '../../screens/use-command';
@@ -120,47 +118,6 @@ export function CountTasks({
         />
       ) : null}
     </CountTasksContext>
-  );
-}
-
-/** The rest of what a person may do with the count: other pages of it, and cancelling it last. */
-export function CountMore({
-  label,
-  links,
-  cancels,
-}: {
-  label: string;
-  links: readonly { id: string; label: string; href: string }[];
-  /** The person may cancel it, and it is not finished. */
-  cancels: boolean;
-}) {
-  const t = useTranslations('inventory.counts');
-  const shell = useTranslations('shell');
-  const { cancel } = use(CountTasksContext);
-  const button = useRef<HTMLButtonElement>(null);
-  if (links.length === 0 && !cancels) return null;
-  return (
-    <MoreMenu
-      label={label}
-      failed={shell('moreFailed')}
-      linkAs={Link as NonNullable<ComponentProps<typeof MoreMenu>['linkAs']>}
-      buttonRef={button}
-      items={[
-        ...links,
-        ...(cancels
-          ? [
-              {
-                id: 'cancel',
-                label: t('cancelCount'),
-                serious: true,
-                onSelect: () => {
-                  cancel(() => [button.current]);
-                },
-              } satisfies MoreItem,
-            ]
-          : []),
-      ]}
-    />
   );
 }
 

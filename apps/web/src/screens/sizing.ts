@@ -2,7 +2,7 @@
 // panel and its tests share them; the calculators themselves run only on the server.
 
 import type { SizingDto, SizingKind, StaleSizingDto } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 
 /** The measurements of a pump sizing, in the order the panel asks for them. */
 export const PUMP_MEASUREMENTS = [

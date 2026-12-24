@@ -19,7 +19,7 @@ import { SaveFailure } from '../../screens/save-failure';
 import { useCommaWords } from '../../screens/use-comma-words';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
-import { CountFailure, CountMore } from './count-tasks';
+import { CountFailure } from './count-tasks';
 import { COUNT_FORM, keyOf, useSaveCount, type CountFormProps, type Row } from './use-save-count';
 
 // Most items have no serial numbers, so a sheet of those carries none of the scanning.
@@ -27,6 +27,8 @@ const loadSerialCount = () => import('./serial-count').then((m) => m.SerialCount
 const SerialCount = dynamic(loadSerialCount);
 const loadSendQuestion = () => import('./send-count-question').then((m) => m.SendCountQuestion);
 const SendCountQuestion = dynamic(loadSendQuestion);
+// For whoever reviews the count too; nobody needs it to count.
+const CountMore = dynamic(() => import('./count-more').then((m) => m.CountMore));
 const UnlistedItemDialog = dynamic(() =>
   import('./unlisted-item-dialog').then((m) => m.UnlistedItemDialog),
 );

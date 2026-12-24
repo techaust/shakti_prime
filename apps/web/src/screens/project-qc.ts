@@ -3,7 +3,7 @@
 // types only from the contracts. No screen computes an amount: the commands do.
 
 import type { ChecklistItem, QcInspectionDto } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/number-value';
+import { withoutCommas } from '@shakti/ui/commas';
 
 const QUANTITY_TYPED = /^\d{1,9}(\.\d{1,3})?$/;
 

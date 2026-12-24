@@ -3,7 +3,7 @@ import en from '../../messages/en.json';
 import { paiseFromRupees } from './agents';
 import { curveNumber, specNumber } from './catalogue';
 import { twoDecimals } from './finance';
-import { moneyFromTyped } from './format';
+import { moneyFromTyped } from './typed-money';
 import { parseTargetValue } from './home';
 import { quantityFromTyped } from './inventory';
 import { rateFromTyped } from './procurement';

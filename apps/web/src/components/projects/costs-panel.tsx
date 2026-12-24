@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { addCostLine, reverseCostLine } from '../../actions/project-qc';
 import { COST_LINE_KINDS } from '../../screens/contract-values';
-import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import {
   costProblemAfterEdit,
   quantityFromTyped,

@@ -11,8 +11,8 @@ import { UnitInput } from './unit-input';
  * on an order line. It can be typed, and the up and down arrows change it. The steps are for the
  * two buttons and the arrows: a number that is typed stays as it was typed and is handed over as it
  * is, one outside the range too. The caller refuses such a number in words, with the field's
- * `error` (`numberProblem()` and `commaProblem()` in `number-value.ts` find it). It stands inside a `Field`, which
- * names it.
+ * `error` (`numberProblem()` in `number-value.ts` and `commaProblem()` in `commas.ts` find it). It
+ * stands inside a `Field`, which names it.
  */
 export function NumberStepper({
   value,
