@@ -47,8 +47,6 @@ export async function readPressOutcome(
   if (call === 'running') return { state: 'running' };
   const command = getCommand(call.command);
   checkMayRun(ctx.principal, command);
-  return PressOutcomeDto.parse({
-    state: 'saved',
-    answer: storedAnswer(command, ctx.entityIds, call.response, undefined),
-  });
+  const answer: unknown = storedAnswer(command, ctx.entityIds, call.response, undefined);
+  return PressOutcomeDto.parse({ state: 'saved', answer });
 }

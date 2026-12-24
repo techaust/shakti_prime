@@ -63,7 +63,9 @@ async function refused(pressed: Promise<unknown>) {
     () => undefined,
     (e: unknown) => e,
   );
-  if (!(error instanceof DomainError)) throw error ?? new Error('the press was not refused');
+  if (!(error instanceof DomainError)) {
+    throw new Error('the press was not refused', { cause: error });
+  }
   const { reason, asRead } = error.details as { reason?: unknown; asRead?: unknown };
   return { code: error.code, reason, asRead };
 }

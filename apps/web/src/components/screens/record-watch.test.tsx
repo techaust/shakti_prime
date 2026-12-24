@@ -1,6 +1,6 @@
 import type { PressOutcomeDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
-import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -36,29 +36,29 @@ afterEach(() => {
 async function record(action: () => Promise<ActionResult<string>>) {
   const onUnsure = vi.fn();
   const done = vi.fn();
-  const inWords = (part: ReactNode) =>
-    createElement(NextIntlClientProvider, {
-      locale: 'en',
-      messages: en,
-      timeZone: 'Asia/Kolkata',
-      children: part,
-    });
-  const page = await mountHook(
-    (_: Page) => ({
-      standing: useRecord().standing,
-      step: useRecordCommand<string>(action, { onUnsure }),
-      // What the notice would draw, as an element: this page draws nothing.
-      notice: RecordNotice(),
-    }),
+  const inWords = (part: ReactNode) => (
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      {part}
+    </NextIntlClientProvider>
+  );
+  const usePage = () => ({
+    standing: useRecord().standing,
+    step: useRecordCommand<string>(action, { onUnsure }),
+    // What the notice would draw, as an element: this page draws nothing.
+    notice: RecordNotice(),
+  });
+  const page = await mountHook<Page, ReturnType<typeof usePage>>(
+    usePage,
     draft,
     (part, { version, now }) =>
       inWords(
-        createElement(RecordWatch, {
-          version,
-          now,
-          lastChange: { at: '2026-12-24T04:45:00.000Z', byName: 'Meera' },
-          children: part,
-        }),
+        <RecordWatch
+          version={version}
+          now={now}
+          lastChange={{ at: '2026-12-24T04:45:00.000Z', byName: 'Meera' }}
+        >
+          {part}
+        </RecordWatch>,
       ),
   );
   const drawn = async (what: () => void) => {

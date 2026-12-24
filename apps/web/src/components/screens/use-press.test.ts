@@ -10,8 +10,8 @@ vi.mock('../../actions/press', () => ({ pressOutcome }));
 const { usePress } = await import('./use-press');
 
 type Answer = ActionResult<string>;
-const lost = (_input: string, _key?: unknown) =>
-  Promise.reject<Answer>(new TypeError('Failed to fetch'));
+const lost: (input: string, key?: unknown) => Promise<Answer> = () =>
+  Promise.reject(new TypeError('Failed to fetch'));
 const outcome = (data: PressOutcomeDto) => Promise.resolve({ ok: true as const, data });
 
 let kept: Map<string, string>;

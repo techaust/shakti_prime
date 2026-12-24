@@ -14,7 +14,7 @@ describe('a list that grows on Load more', () => {
       { ok: true, data: { items: ['c'], nextCursor: '2' } },
       { ok: true, data: { items: ['d'], nextCursor: null } },
     ];
-    const more = vi.fn((_: string) =>
+    const more = vi.fn<(cursor: string) => Promise<ActionResult<ListPage<string>>>>(() =>
       Promise.resolve(answers.shift() ?? { ok: false as const, error: 'internal' as const }),
     );
     const list = await mountHook(
