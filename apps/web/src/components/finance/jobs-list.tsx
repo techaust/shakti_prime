@@ -117,6 +117,7 @@ export async function JobsList({
         {
           id: 'material',
           header: t('columns.material'),
+          phonePlace: 'own',
           cell: (job) => <MaterialAgainstBudget rollup={job.rollup} />,
         },
         {
