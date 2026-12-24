@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
-import { createItem, updateItem } from '../../actions/catalogue';
+import { createItem, getItem, updateItem } from '../../actions/catalogue';
 import { specNumber } from '../../screens/catalogue';
 import {
   BARCODE_MAX_LENGTH,
@@ -19,7 +19,7 @@ import {
 } from '../../screens/catalogue-values';
 import { ITEM_CATEGORIES, ITEM_UNITS } from '../../screens/contract-values';
 import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
-import { setsWhatStands } from '../sales-lists/after-lost';
+import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
@@ -78,7 +78,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
   const { form, changes, onInput, toFirstWrong } = useFormChanges();
   const text = useCatalogueText();
   const create = useCommand(createItem);
-  const update = useCommand(updateItem);
+  const update = useSetsWhatStands(updateItem);
   const { pending, failure } = item === undefined ? create : update;
   // After a lost answer the old details typed back are a change too.
   const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
@@ -195,13 +195,16 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
     };
     if (item === undefined) create.run(input, done);
     else {
-      const change = { itemId: item.id, ...input };
       update.run(
-        change,
-        done,
-        setsWhatStands(change, () => {
-          router.refresh();
-        }),
+        { itemId: item.id, ...input },
+        {
+          onDone: done,
+          readAgain: () => {
+            router.refresh();
+          },
+          read: () => getItem({ itemId: item.id }),
+          stands: sameRecord,
+        },
       );
     }
   }

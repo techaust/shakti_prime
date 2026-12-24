@@ -17,13 +17,12 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { setPrice } from '../../actions/pricing';
+import { readPriceSheet, setPrice } from '../../actions/pricing';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
 import { listNameOf } from '../../screens/price-words';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
-import { setsWhatStands } from '../sales-lists/after-lost';
+import { useSetsWhatStands } from '../sales-lists/after-lost';
 
 type ListWithPrice = PricesOnListsDto['lists'][number];
 
@@ -97,7 +96,7 @@ function SetPriceForm({
   const router = useRouter();
   const [listId, setListId] = useState(lists[0]?.id ?? '');
   const [typedWrong, setTypedWrong] = useState(false);
-  const { run, pending, failure } = useCommand(setPrice);
+  const { run, pending, failure } = useSetsWhatStands(setPrice);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const list = lists.find((l) => l.id === listId);
   const meaning =
@@ -116,6 +115,7 @@ function SetPriceForm({
     setTypedWrong(wrong);
     if (wrong) return;
     const reason = formText(data, 'reason').trim();
+    const rowId = 'itemId' in target.key ? target.key.itemId : target.key.kitId;
     const input = {
       priceListId: list.id,
       ...target.key,
@@ -124,24 +124,22 @@ function SetPriceForm({
       // What the form said of a draft is not true of a list approved meanwhile.
       ...(list.state === 'draft' ? { draftOnly: true } : {}),
     };
-    const again = setsWhatStands(input, () => {
-      router.refresh();
-    });
-    run(
-      input,
-      (saved: PriceListItemDto) => {
+    run(input, {
+      onDone: (saved: PriceListItemDto) => {
         toast.success(t('done', { price: formatRupees(saved.price), item: target.name }));
         onClose();
         router.refresh();
       },
-      {
-        ...again,
-        onFailed: (failure) => {
-          again.onFailed(failure);
-          if (failure.error === 'price_list_not_draft') router.refresh();
-        },
+      readAgain: () => {
+        router.refresh();
       },
-    );
+      onRefused: (error) => {
+        // Approved meanwhile: the form says what a price on it means now.
+        if (error === 'price_list_not_draft') router.refresh();
+      },
+      read: () => readPriceSheet({ priceListId: list.id, view: 'all', rowId, limit: 1 }),
+      stands: (now, saved) => now.items[0]?.price === saved.price,
+    });
   }
 
   return (

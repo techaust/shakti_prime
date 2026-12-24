@@ -17,12 +17,12 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
+import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
 import { moneyFromTyped } from '../../screens/format';
-import { setsWhatStands } from '../sales-lists/after-lost';
+import { useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
 export type CreditFormKind = 'terms' | 'dues';
@@ -98,7 +98,7 @@ interface FormProps {
 function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: FormProps) {
   const t = useTranslations('dealerCredit.terms');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(setDealerTerms);
+  const { run, pending, failure } = useSetsWhatStands(setDealerTerms);
   const { fieldError, formFailure } = useFieldFailure(failure, ['creditLimit', 'creditDays']);
   const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
 
@@ -124,14 +124,16 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
       creditLimit,
       creditDays: daysText === '' ? null : Number(daysText),
     };
-    run(
-      input,
-      () => {
+    run(input, {
+      onDone: () => {
         toast.success(t('saved'));
         onSaved();
       },
-      setsWhatStands(input, onMaybeSaved),
-    );
+      readAgain: onMaybeSaved,
+      read: () => readDealerStanding({ entityId: dealer.entityId, accountId: dealer.accountId }),
+      stands: (now, saved) =>
+        now.creditLimit === saved.creditLimit && now.creditDays === saved.creditDays,
+    });
   }
 
   return (
@@ -185,7 +187,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
 function DuesForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: FormProps) {
   const t = useTranslations('dealerCredit.outstanding');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(recordDealerOutstanding);
+  const { run, pending, failure } = useSetsWhatStands(recordDealerOutstanding);
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'outstanding',
     'oldestUnpaidInvoiceDate',
@@ -224,14 +226,22 @@ function DuesForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: F
       oldestUnpaidInvoiceDate: invoiceDate === '' ? null : invoiceDate,
       oldestUnpaidInvoiceNo: invoice === '' ? null : invoice,
     };
-    run(
-      input,
-      () => {
+    run(input, {
+      onDone: () => {
         toast.success(t('saved'));
         onSaved();
       },
-      setsWhatStands(input, onMaybeSaved),
-    );
+      readAgain: onMaybeSaved,
+      read: () => readDealerStanding({ entityId: dealer.entityId, accountId: dealer.accountId }),
+      stands: (now, saved) =>
+        now.asOf !== null &&
+        // The newest day counts; an entry for a day before it is kept, and never stood.
+        (now.asOf > saved.asOf ||
+          (now.asOf === saved.asOf &&
+            now.outstanding === saved.outstanding &&
+            now.oldestUnpaidInvoiceNo === saved.oldestUnpaidInvoiceNo &&
+            now.oldestUnpaidInvoiceDate === saved.oldestUnpaidInvoiceDate)),
+    });
   }
 
   return (

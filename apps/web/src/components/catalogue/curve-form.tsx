@@ -17,13 +17,12 @@ import { LessIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import { setPumpCurve } from '../../actions/catalogue';
+import { getItem, setPumpCurve } from '../../actions/catalogue';
 import { readCurve, type CurveProblem } from '../../screens/catalogue';
 import { FailureMessage } from '../screens/failure';
 import { mayBeSaved } from '../screens/settle';
-import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
-import { setsWhatStands } from '../sales-lists/after-lost';
+import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 
 const row = (flow: string, head: string): Row => ({ key: crypto.randomUUID(), flow, head });
 
@@ -48,7 +47,7 @@ export function CurveFormDialog({
   const t = useTranslations('catalogue.curveForm');
   const common = useTranslations('common');
   const router = useRouter();
-  const { run, pending, failure } = useCommand(setPumpCurve);
+  const { run, pending, failure } = useSetsWhatStands(setPumpCurve);
   const [rows, setRows] = useState<Row[]>(() =>
     item.curve.length >= 2
       ? item.curve.map((p) => row(p.flowLph, p.headM))
@@ -76,16 +75,19 @@ export function CurveFormDialog({
     const read = readCurve(rows);
     setProblem(read.ok ? undefined : read.problem);
     if (!read.ok) return;
-    const input = { itemId: item.id, points: read.points };
     run(
-      input,
-      (saved) => {
-        toast.success(t('saved', { name: item.name }));
-        onSaved(saved);
+      { itemId: item.id, points: read.points },
+      {
+        onDone: (saved) => {
+          toast.success(t('saved', { name: item.name }));
+          onSaved(saved);
+        },
+        readAgain: () => {
+          router.refresh();
+        },
+        read: () => getItem({ itemId: item.id }),
+        stands: (now, saved) => sameRecord(now.curve, saved.curve),
       },
-      setsWhatStands(input, () => {
-        router.refresh();
-      }),
     );
   }
 

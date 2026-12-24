@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import { createKit, updateKit } from '../../actions/catalogue';
+import { createKit, getKit, updateKit } from '../../actions/catalogue';
 import { kitQuantity } from '../../screens/catalogue';
 import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
-import { setsWhatStands } from '../sales-lists/after-lost';
+import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
@@ -45,7 +45,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
   const router = useRouter();
   const text = useCatalogueText();
   const create = useCommand(createKit);
-  const update = useCommand(updateKit);
+  const update = useSetsWhatStands(updateKit);
   const { pending, failure } = kit === undefined ? create : update;
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [lines, setLines] = useState<Line[]>(
@@ -98,13 +98,16 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
     };
     if (kit === undefined) create.run(input, done);
     else {
-      const change = { kitId: kit.id, ...input };
       update.run(
-        change,
-        done,
-        setsWhatStands(change, () => {
-          router.refresh();
-        }),
+        { kitId: kit.id, ...input },
+        {
+          onDone: done,
+          readAgain: () => {
+            router.refresh();
+          },
+          read: () => getKit({ kitId: kit.id }),
+          stands: sameRecord,
+        },
       );
     }
   }

@@ -148,7 +148,8 @@ async function press(name: string): Promise<void> {
   const button = [...document.querySelectorAll('button')].filter((b) => b.textContent === name);
   await act(async () => {
     button.at(-1)?.click();
-    await Promise.resolve();
+    // The question's code is loaded as it is asked.
+    await new Promise((resolve) => setTimeout(resolve, 40));
   });
 }
 
