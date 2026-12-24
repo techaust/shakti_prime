@@ -193,7 +193,7 @@ describe('the review of a sizing, among what is open', () => {
 
 describe('the people of a customer', () => {
   const phone = { id: id(6), e164: '+919876543210', isPrimary: true, isWhatsapp: false };
-  const people = (isDnd: boolean, logsCalls: boolean, change: Partial<CustomerHeaderDto> = {}) => {
+  const people = (isDnd: boolean, change: Partial<CustomerHeaderDto> = {}) => {
     const view = CustomerPeopleDto.parse({
       contacts: [
         {
@@ -217,26 +217,27 @@ describe('the people of a customer', () => {
         header={header(change)}
         view={view}
         companies={{ 1: 'Shakti Supreme' }}
-        logsCalls={logsCalls}
         joined={undefined}
       />,
       change,
     );
   };
 
-  it('has a number to press only for whoever logs no calls, and never one on do not disturb', () => {
-    expect(people(false, false)).toContain('href="tel:+919876543210"');
-    expect(people(false, true)).not.toContain('href="tel:');
-    expect(people(true, false)).not.toContain('href="tel:');
+  it('has each number to read and none that dials, and says which may not be called', () => {
+    const html = people(false);
+    expect(html).toContain('+91 98765 43210');
+    expect(html).not.toContain('tel:');
+    expect(html).not.toContain(en.customers.contacts.dnd);
+    expect(people(true)).toContain(en.customers.contacts.dnd);
   });
 
   it('asks nothing about tags where the company has none', () => {
-    expect(people(false, true)).not.toContain('Tags');
-    expect(people(false, true, { canManageTags: true })).toContain('Add a tag');
+    expect(people(false)).not.toContain('Tags');
+    expect(people(false, { canManageTags: true })).toContain('Add a tag');
   });
 
   it('says how it is read, for whoever may change nothing', () => {
-    const html = people(false, false, { canEdit: false, canWorkLeads: false, readsLeads: false });
+    const html = people(false, { canEdit: false, canWorkLeads: false, readsLeads: false });
     expect(html).toContain(en.customerPage.people.readOnly);
     expect(html).not.toContain('Add a person');
   });

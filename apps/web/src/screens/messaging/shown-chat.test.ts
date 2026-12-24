@@ -1,0 +1,54 @@
+import type { ThreadViewDto } from '@shakti/contracts';
+import { describe, expect, it } from 'vitest';
+import { lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
+
+/** A page of a chat whose messages are named by a number, newest first. */
+const page = (ids: number[], nextCursor: string | null = null, lastInboundAt = 't1') =>
+  ({
+    thread: { lastInboundAt },
+    messages: ids.map((id) => ({ id: String(id) })),
+    nextCursor,
+  }) as unknown as ThreadViewDto;
+const ids = (chat: ShownChat | undefined) =>
+  [...(chat?.view.messages ?? []), ...(chat?.earlier ?? [])].map((message) => Number(message.id));
+
+describe('an open chat read again', () => {
+  it('shows the newest page, and where the earlier ones start', () => {
+    const chat = readAgain(undefined, page([5, 4, 3], 'before 3'));
+    expect(ids(chat)).toEqual([5, 4, 3]);
+    expect(chat.cursor).toBe('before 3');
+    expect(ids(readAgain(chat, page([6, 5, 4], 'before 4')))).toEqual([6, 5, 4]);
+  });
+
+  it('keeps the earlier messages a person opened, each once and none left out', () => {
+    const opened = withEarlier(
+      readAgain(undefined, page([5, 4, 3], 'before 3')),
+      page([2, 1], 'before 1'),
+    );
+    const chat = readAgain(opened, page([7, 6, 5], 'before 5'));
+    expect(ids(chat)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+    expect(chat.cursor).toBe('before 1');
+  });
+
+  it('starts again from the newest page when more came than it holds', () => {
+    const opened = withEarlier(
+      readAgain(undefined, page([5, 4, 3], 'before 3')),
+      page([2, 1], null),
+    );
+    const chat = readAgain(opened, page([9, 8, 7], 'before 7'));
+    expect(ids(chat)).toEqual([9, 8, 7]);
+    expect(chat.cursor).toBe('before 7');
+  });
+
+  it('puts a message that moved to the next page on the screen once', () => {
+    const chat = readAgain(undefined, page([5, 4, 3], 'before 3'));
+    expect(ids(withEarlier(chat, page([3, 2])))).toEqual([5, 4, 3, 2]);
+    expect(withEarlier(undefined, page([3, 2]))).toBeUndefined();
+  });
+
+  it('tells a new message, or a customer who wrote, from a read with nothing new', () => {
+    expect(lastOf(page([5]))).toBe(lastOf(page([5])));
+    expect(lastOf(page([6]))).not.toBe(lastOf(page([5])));
+    expect(lastOf(page([5], null, 't2'))).not.toBe(lastOf(page([5])));
+  });
+});

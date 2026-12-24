@@ -75,6 +75,32 @@ export const outcomeButton = (page: Page, label = 'Not reachable'): Locator =>
     .getByRole('region', { name: 'How did the call go?' })
     .getByRole('button', { name: new RegExp(`^${label}`) });
 
+/** The question about a result for a customer nobody called from here. */
+export const notCalled = (page: Page): Locator =>
+  page.getByRole('alertdialog', { name: /^You have not called .+ from here\.$/ });
+
+/** Says that the result is meant: the customer was called from another phone. */
+export async function saveAnyway(page: Page): Promise<void> {
+  await expect(notCalled(page)).toBeVisible();
+  // As long as a person takes to read it: a press quicker than that is taken for the last one.
+  await page.waitForTimeout(700);
+  await notCalled(page).getByRole('button', { name: 'Save it' }).click();
+  await expect(notCalled(page)).toHaveCount(0);
+}
+
+/**
+ * Calls the open lead from the page: the number is shown, or the company's line places the call,
+ * again while an earlier call of the same person still rings.
+ */
+export async function callFromHere(page: Page): Promise<void> {
+  const area = page.getByRole('region', { name: 'The call', exact: true });
+  const called = area.getByText('Number to dial').or(area.getByLabel('Time on the call'));
+  await expect(async () => {
+    await page.getByRole('button', { name: /^Call( D)?$/ }).click({ timeout: 2_000 });
+    await expect(called).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
 /** The line that counts the ten seconds of the last outcome, for one customer. */
 export const heldLine = (page: Page, name: string): Locator =>
   page.getByText(new RegExp(`^${name}, .+\\. Saves in \\d+ seconds?$`));

@@ -133,6 +133,37 @@ for (const form of [
         .click();
       await keep(page, name, 'Kamla Devi Meena');
     });
+
+    test('puts no name and no number in an address when Save is pressed before then', async ({
+      page,
+    }) => {
+      const words = { name: 'Kamla Devi Meena', phone: '98765 40199' };
+      const letThrough = await holdScripts(page);
+      const asked: string[] = [];
+      page.on('request', (request) => asked.push(request.url()));
+      await page.goto(form.path, { waitUntil: 'commit' });
+      await page.getByLabel('Customer name').fill(words.name);
+      await page.getByLabel('Mobile number').fill(words.phone);
+      const answer = page.waitForResponse(
+        (response) =>
+          response.request().isNavigationRequest() && response.request().method() === 'POST',
+      );
+      await page.locator('form button[type="submit"]').last().click();
+      const sent = await answer;
+      // The same form again, and nothing of what was typed in what the server answers.
+      expect(sent.status()).toBe(200);
+      const body = await sent.text();
+      letThrough();
+      await expect(page.getByRole('heading', { name: form.title, level: 1 })).toBeVisible();
+      const typed = [words.name, words.phone, words.phone.replace(' ', '')];
+      for (const word of typed) {
+        expect(body).not.toContain(word);
+        for (const address of [...asked, page.url()]) {
+          expect(decodeURIComponent(address).replaceAll('+', ' ')).not.toContain(word);
+        }
+      }
+      await expect(page).toHaveURL(new RegExp(`${form.path}$`));
+    });
   });
 }
 

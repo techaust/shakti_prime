@@ -24,8 +24,8 @@ import { whenHere } from '../../components/calling/when-here';
 import { askFirst } from '../../components/leads/ask-first';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
-import { isTypingTarget } from '../calling';
 import { formatPhone } from '../format';
+import { isPageKey } from '../page-key';
 import { ChatSkeleton } from './chat-skeleton';
 import { chatHref } from './links';
 import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
@@ -251,8 +251,7 @@ export function MessagesScreen({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (!isPageKey(e)) return;
       const key = e.key.toLowerCase();
       const at = items.findIndex((i) => i.id === chosenId);
       if (key === 'j' || key === 'k') {

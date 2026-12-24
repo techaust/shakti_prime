@@ -6,7 +6,7 @@ import { BackIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import type { MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import type { CopilotState } from '../../screens/copilot/use-copilot';
 import { sizingKindFor } from '../../screens/converting';
 import { formatCount } from '../../screens/format';
@@ -72,6 +72,8 @@ export interface LeadBodyProps {
    */
   quoting: boolean;
   onQuoting: (open: boolean) => void;
+  /** Make a quote, in the page's header, which goes while the quote is made. */
+  quoteButton: RefObject<HTMLButtonElement | null>;
   /**
    * The call of the page, which outlives a change of tab and of lead: it stays mounted above the
    * tabs, and only the Call button stands in the page's header.
@@ -90,6 +92,7 @@ export function LeadBody({
   onTab,
   quoting,
   onQuoting,
+  quoteButton,
   call,
   copilot,
   keys,
@@ -97,6 +100,17 @@ export function LeadBody({
 }: LeadBodyProps) {
   const t = useTranslations('leadPage');
   useLoadedAhead(OPENS_LATER);
+
+  // The button that opened or closed the quote goes with its press, and the keyboard would be left
+  // at the start of the page: it goes to the one that takes its place.
+  const closeQuote = useRef<HTMLButtonElement>(null);
+  const wasQuoting = useRef(quoting);
+  useEffect(() => {
+    if (wasQuoting.current === quoting) return;
+    wasQuoting.current = quoting;
+    if (document.activeElement === document.body)
+      (quoting ? closeQuote : quoteButton).current?.focus();
+  }, [quoting, quoteButton]);
 
   /** The tab opens here; a new window or a shared link opens the lead's own page at it. */
   function choose(event: MouseEvent, next: LeadPageTab) {
@@ -119,6 +133,7 @@ export function LeadBody({
       {quoting ? (
         <section aria-label={t('actions.quote')} className="flex min-w-0 flex-col gap-3">
           <Button
+            ref={closeQuote}
             variant="link"
             onClick={() => {
               onQuoting(false);
@@ -166,6 +181,7 @@ export function LeadBody({
             <div key={`${lead.opportunityId}:${tab}`} className="flex min-w-0 flex-col gap-8">
               {tab === 'size' ? (
                 <>
+                  <h2 className="sr-only">{t('tab.size')}</h2>
                   <SizingPanel
                     entityId={lead.entityId}
                     opportunityId={lead.opportunityId}

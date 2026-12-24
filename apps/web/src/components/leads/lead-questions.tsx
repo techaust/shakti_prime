@@ -21,7 +21,7 @@ import {
 } from '../../actions/crm';
 import { listLeadPeople } from '../../actions/leads-page';
 import type { ActionResult } from '../../actions/result';
-import { defaultCallbackLocal } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,
@@ -49,8 +49,11 @@ export interface AskedLead {
   customerName: string;
   state: OpportunityState;
   stageId: string;
-  /** Who looks after it now, whom Give to someone else leaves out; null for nobody. */
-  owner: { id: string } | null;
+  /**
+   * Who looks after it now, whom Give to someone else leaves out and whose calls a call back comes
+   * up in; null for nobody.
+   */
+  owner: { id: string; name?: string | null } | null;
 }
 
 /** What was answered, once the server has taken it, for the sentence that says so. */
@@ -243,7 +246,11 @@ function GiveQuestion(props: AskProps) {
   );
 }
 
-/** A call back at a time, for the person who sets it (`crm.task.create`). */
+/**
+ * A call back at a time (`crm.task.create`), in the calls of whoever looks after the lead: set by
+ * a team lead for themselves it would come up in nobody's. A lead nobody has yet leaves it with the
+ * person who sets it, as a task of theirs.
+ */
 function CallBackQuestion(props: AskProps) {
   const { lead, onAnswered } = props;
   const t = useTranslations('leadBoard.callBackDialog');
@@ -254,7 +261,11 @@ function CallBackQuestion(props: AskProps) {
     <Question
       {...useAsk(props, failure)}
       title={t('title', { name: lead.customerName })}
-      detail={t('intro')}
+      detail={
+        lead.owner === null
+          ? t('introTask')
+          : t('intro', { person: lead.owner.name ?? t('theirPerson') })
+      }
       confirmLabel={t('submit')}
       pending={pending}
       field={{
@@ -268,13 +279,23 @@ function CallBackQuestion(props: AskProps) {
             }}
           />
         ),
-        problem: dueAt === undefined ? t('needTime') : undefined,
+        problem:
+          dueAt === undefined ? t('needTime') : inCallingHours(at) ? undefined : t('outside'),
       }}
       onConfirm={() => {
         if (dueAt === undefined) return;
-        run({ ...refOf(lead), kind: 'callback', dueAt }, (task) => {
-          onAnswered({ question: 'callBack', dueAt: task.dueAt });
-        });
+        const { owner } = lead;
+        run(
+          {
+            ...refOf(lead),
+            kind: 'callback',
+            dueAt,
+            ...(owner === null ? {} : { assigneeId: owner.id }),
+          },
+          (task) => {
+            onAnswered({ question: 'callBack', dueAt: task.dueAt });
+          },
+        );
       }}
     />
   );

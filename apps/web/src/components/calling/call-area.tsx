@@ -188,6 +188,7 @@ export function CallArea({ call }: { call: LeadCall }) {
         />
       )}
       <PartFailure failure={logging.dial.failure ?? dialling.failure} />
+      <PartFailure failure={dialling.unread} onRetry={dialling.askNow} />
     </section>
   );
 }

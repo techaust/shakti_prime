@@ -1,18 +1,13 @@
 'use client';
 
-import type {
-  ConvertingBoardDto,
-  ConvertingLeadDto,
-  LeadPageDto,
-  NextActionDto,
-} from '@shakti/contracts';
+import type { ConvertingBoardDto, LeadPageDto, NextActionDto } from '@shakti/contracts';
 import { EmptyState, Skeleton } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { loadConvertingBoard } from '../../actions/converting';
-import { isTypingTarget, outcomeForKey } from '../../screens/calling';
+import { loadConvertingBoard, recheckConvertingBoard } from '../../actions/converting';
+import { outcomeForKey } from '../../screens/calling';
 import {
   boardInput,
   convertingShortcut,
@@ -24,33 +19,35 @@ import {
 } from '../../screens/converting';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import type { LeadPageTab } from '../../screens/lead-page';
+import { isPageKey } from '../../screens/page-key';
 import { callableOf } from '../calling/callable-lead';
-import { ShortTime } from '../calling/near-time';
 import { LastCallLine, LeadSearch } from '../calling/parts-beside';
-import { QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
+import { QueueFrame } from '../calling/queue-parts';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
+import { useReadAgain } from '../calling/use-read-again';
 import { whenHere } from '../calling/when-here';
 import { askFirst } from '../leads/ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
-import { useSizeWords } from '../leads/size-words';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
 
+/** The rows of the list; their code comes beside the page's own. */
+const ConvertingList = dynamic(
+  whenHere(() => import('./converting-list').then((m) => m.ConvertingList)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
+);
 const KeysHelp = dynamic(
   whenHere(() => import('./keys-help').then((m) => m.KeysHelp)),
   {
     loading: () => <Skeleton className="h-9 w-40" />,
   },
 );
-
-/** How often the list is read again while the page is in sight. */
-const BOARD_READ_MS = 60_000;
 
 type View = 'todo' | 'all';
 
@@ -67,28 +64,6 @@ function focusSoon(root: HTMLElement | null, selector: string): void {
     else if ((tries += 1) < 20) window.setTimeout(attempt, 100);
   };
   window.requestAnimationFrame(attempt);
-}
-
-/** Where a lead stands, in the line under its name. */
-function useLeadLine(): (lead: ConvertingLeadDto) => string {
-  const t = useTranslations('converting.board');
-  const states = useTranslations('quotes.state');
-  const sizeWords = useSizeWords();
-  return (lead) => {
-    const size = sizeWords(lead.size);
-    const quote = lead.quote;
-    return [
-      lead.village,
-      size ?? lead.pipelineName,
-      lead.heldOrder !== null
-        ? t('orderHeld')
-        : quote === null
-          ? undefined
-          : t('quoteIs', { number: quote.quoteNo, state: states(quote.state) }),
-    ]
-      .filter((part) => part !== undefined && part !== null)
-      .join(', ');
-  };
 }
 
 /**
@@ -133,26 +108,20 @@ export function ConvertingScreen({
   const bodyRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const keys = useNumberKeys();
-  const lineOf = useLeadLine();
 
   const { load: loadBoard, failure: boardFailure } = useQuery<ConvertingBoardDto>();
-  const { lead, leaving, open, close, reread, headingRef, pending, failure } =
+  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
     useOpenLead(initialLead);
 
+  const readBoard = useCallback(
+    (by: typeof loadConvertingBoard) => {
+      loadBoard(() => by(boardInput({ ownerId, entityId })), setBoard);
+    },
+    [loadBoard, ownerId, entityId],
+  );
   const refreshBoard = useCallback(() => {
-    loadBoard(() => loadConvertingBoard(boardInput({ ownerId, entityId })), setBoard);
-  }, [loadBoard, ownerId, entityId]);
-  useEffect(() => {
-    const read = () => {
-      if (document.visibilityState === 'visible') refreshBoard();
-    };
-    const timer = window.setInterval(read, BOARD_READ_MS);
-    document.addEventListener('visibilitychange', read);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', read);
-    };
-  }, [refreshBoard]);
+    readBoard(loadConvertingBoard);
+  }, [readBoard]);
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
@@ -179,6 +148,12 @@ export function ConvertingScreen({
   const call = useLeadCall(callable, leaving, { onSaved: changed });
   const { logging, press } = call;
   const { pick, picked } = logging;
+  useReadAgain(logging, {
+    list: () => {
+      readBoard(recheckConvertingBoard);
+    },
+    lead: recheck,
+  });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
   const questions = useLeadQuestions(lead, (question) => {
     if (question === 'give' || question === 'lose' || question === 'later') {
@@ -192,7 +167,6 @@ export function ConvertingScreen({
   const openId = lead?.opportunityId;
   const rules = groupByRule(board.actions);
   const stages = groupByStage(board.leads);
-  const facts = new Map(board.leads.map((one) => [one.opportunityId, one]));
   // The rows in the order the list shows them, for J and K.
   const rows: readonly { key: string; opportunityId: string; tab?: LeadPageTab }[] =
     view === 'todo'
@@ -263,8 +237,7 @@ export function ConvertingScreen({
   useEffect(() => {
     if (!keysOn) return undefined;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = convertingShortcut(event);
       if (shortcut === undefined) return;
       const needsLead = !['search', 'help', 'move', 'next'].includes(shortcut.kind);
@@ -348,7 +321,6 @@ export function ConvertingScreen({
       ? t('queue.count', { count })
       : t('queue.countOf', { count, name: ownerName });
   const next = board.actions.find((action) => action.opportunityId !== openId);
-  const asOf = Date.parse(board.asOf);
   // One company's list was opened by its name; in a list of several each lead says whose it is.
   const companyOf = (of: { entityId: number }) =>
     severalCompanies && entityId === undefined ? companies[of.entityId] : undefined;
@@ -384,70 +356,14 @@ export function ConvertingScreen({
             }
           >
             <PartFailure failure={boardFailure} onRetry={refreshBoard} />
-            {count === 0 && board.leads.length > 0 ? (
-              <p className="text-text-muted">
-                {t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}
-              </p>
-            ) : null}
-            {board.leads.length === 0 ? (
-              <p className="text-text-muted">{t('board.empty')}</p>
-            ) : view === 'todo' ? (
-              rules.map((group) => (
-                <QueueGroup key={group.rule} title={t(`next.rule.${group.rule}`)}>
-                  {group.actions.map((action) => {
-                    const key = `${action.rule}:${leadKey(action)}`;
-                    const about = facts.get(action.opportunityId);
-                    return (
-                      <QueueRow
-                        key={key}
-                        id={key}
-                        name={action.customerName}
-                        line={about === undefined ? '' : lineOf(about)}
-                        company={companyOf(action)}
-                        {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
-                        late={action.rule === 'callback_due'}
-                        chosen={key === openKey}
-                        buttonRef={holdButton(key)}
-                        onOpen={() => {
-                          openLead(action, tabOfAction(action));
-                        }}
-                      />
-                    );
-                  })}
-                </QueueGroup>
-              ))
-            ) : (
-              stages.map((group) => (
-                <QueueGroup
-                  key={group.key}
-                  title={t('board.stage', { name: group.name, count: group.leads.length })}
-                >
-                  {group.leads.map((one) => {
-                    const key = leadKey(one);
-                    const due = one.nextCall?.dueAt;
-                    return (
-                      <QueueRow
-                        key={key}
-                        id={key}
-                        name={one.customerName}
-                        line={lineOf(one)}
-                        company={companyOf(one)}
-                        {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
-                        late={due !== undefined && Date.parse(due) <= asOf}
-                        chosen={key === openKey}
-                        buttonRef={holdButton(key)}
-                        onOpen={() => {
-                          openLead(one);
-                        }}
-                      />
-                    );
-                  })}
-                </QueueGroup>
-              ))
-            )}
-            {board.truncated ? (
-              <p className="text-text-muted text-body-dense">{t('board.truncated')}</p>
-            ) : null}
+            <ConvertingList
+              board={board}
+              view={view}
+              openKey={openKey}
+              companyOf={companyOf}
+              holdButton={holdButton}
+              onOpen={openLead}
+            />
             <KeysHelp open={help} onToggle={setHelp} />
           </QueueFrame>
           <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
@@ -503,6 +419,7 @@ export function ConvertingScreen({
                   askSummary: copilot.askBrief,
                   ask: questions.ask,
                   moreRef: questions.moreRef,
+                  quoteRef: questions.quoteRef,
                   words: actions,
                 })}
                 tabs={<></>}
@@ -514,6 +431,7 @@ export function ConvertingScreen({
                     onTab={onTab}
                     quoting={quoting}
                     onQuoting={onQuoting}
+                    quoteButton={questions.quoteRef}
                     call={call}
                     copilot={copilot}
                     keys={keys}

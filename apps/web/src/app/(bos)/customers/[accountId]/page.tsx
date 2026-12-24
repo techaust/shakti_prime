@@ -118,7 +118,7 @@ export default async function CustomerPage({
       ) : view === 'papers' ? (
         <Papers header={header.data} />
       ) : view === 'people' ? (
-        <People header={header.data} companies={companies} logsCalls={can('calls.log', 'own')} />
+        <People header={header.data} companies={companies} />
       ) : (
         <History header={header.data} query={query} />
       )}
@@ -214,11 +214,9 @@ async function Papers({ header }: { header: CustomerHeaderDto }): Promise<ReactN
 async function People({
   header,
   companies,
-  logsCalls,
 }: {
   header: CustomerHeaderDto;
   companies: Record<number, string>;
-  logsCalls: boolean;
 }): Promise<ReactNode> {
   const [people, joined] = await Promise.all([
     loadCustomerPeople(here(header)),
@@ -230,7 +228,6 @@ async function People({
       header={header}
       view={people.data}
       companies={companies}
-      logsCalls={logsCalls}
       joined={joined.ok ? joined.data : undefined}
     />
   );

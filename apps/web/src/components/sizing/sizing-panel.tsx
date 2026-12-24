@@ -127,7 +127,7 @@ function SizingForm({
           </legend>
           {kind === 'pump' ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
                 {choice(
                   'pumpType',
                   t('pump.pumpType'),
@@ -147,7 +147,7 @@ function SizingForm({
                   })),
                 )}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 @sm:grid-cols-2">
                 {PUMP_MEASUREMENTS.map((name) =>
                   measurement(
                     name,
@@ -176,7 +176,7 @@ function SizingForm({
               </Field>
             </>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 @sm:grid-cols-2 @3xl:grid-cols-3">
               {measurement(
                 'monthlyUnitsKwh',
                 t('rooftop.monthlyUnitsKwh'),
@@ -254,7 +254,8 @@ export function SizingPanel({
 
   const latest = data?.latest[tab] ?? null;
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+    // The panel goes by its own width: beside a list it is half of the page.
+    <section aria-labelledby={`${id}-title`} className="@container flex min-w-0 flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h3 id={`${id}-title`} className="text-h3">
           {t('title')}
@@ -283,8 +284,8 @@ export function SizingPanel({
             onKeyDown={onTabKey}
             className={
               tab === kind
-                ? 'border-accent text-text -mb-px h-control border-b-2 px-3 font-medium'
-                : 'text-text-muted hover:text-text -mb-px h-control border-b-2 border-transparent px-3'
+                ? 'border-accent text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 px-3 font-medium'
+                : 'text-text-muted hover:text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 border-transparent px-3'
             }
           >
             {t(`kind.${kind}`)}

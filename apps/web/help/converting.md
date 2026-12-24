@@ -17,6 +17,8 @@ What to do next on the leads you look after, and the lead itself beside it. A te
 
 ## Good to know
 
+- If you called from another phone, the page asks whether to save the result. Press **Save it**.
+- When you go on before you choose how a call went, a message names the customer until you do.
 - If a call is not saved after you have gone on, a message names the customer. Open the lead from it to save the call.
 - Sizes are worked out from what was measured at the site, never guessed.
 - Prices come from the customer's price list, and tax is worked out for you.

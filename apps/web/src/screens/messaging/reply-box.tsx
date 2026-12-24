@@ -5,7 +5,7 @@ import { Button, Textarea, toast } from '@shakti/ui';
 import { GoodToKnowIcon, SendIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
-import { forwardRef, useId, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { approveSuggestion, editSuggestion, rejectSuggestion } from '../../actions/agents';
 import { sendWhatsAppMessage } from '../../actions/messaging';
 import { useNearMoment } from '../../components/calling/near-time';
@@ -84,14 +84,17 @@ export const ReplyBox = forwardRef<
   const { id: threadId, windowOpenUntil } = view.thread;
   const [body, setBody] = useState('');
   const [taken, setTaken] = useState<Draft>();
-  // A draft goes into a box nobody has written in, in the place of the one before it, and leaves an
-  // untouched box again when it was decided elsewhere. Words of the person's own stay.
-  const untouched = body.trim() === '' || body === taken?.body;
-  if (untouched && read?.itemId !== taken?.itemId) {
-    setTaken(read);
-    setBody(read?.body ?? '');
+  // The draft a person's own reply took the place of: it never comes into the box again.
+  const [passed, setPassed] = useState<string>();
+  const offered = read?.itemId === passed ? undefined : read;
+  // A draft goes into an empty box, in the place of the one before it, and leaves an untouched box
+  // again when it was decided elsewhere. Words of the person's own stay, whatever comes.
+  const untouched = body === '' || body === taken?.body;
+  if (untouched && offered?.itemId !== taken?.itemId) {
+    setTaken(offered);
+    setBody(offered?.body ?? '');
   }
-  const draft = read !== undefined && read.itemId === taken?.itemId ? read : undefined;
+  const draft = offered !== undefined && offered.itemId === taken?.itemId ? offered : undefined;
   const way = replyWay(body, draft);
   const guard = useLeaveGuard(!untouched);
 
@@ -100,30 +103,64 @@ export const ReplyBox = forwardRef<
   const edit = useCommand(editSuggestion, `draft-edit:${threadId}`);
   const reject = useCommand(rejectSuggestion, `draft-discard:${threadId}`);
   const pending = send.pending || approve.pending || edit.pending || reject.pending;
-  const failure = send.failure ?? approve.failure ?? edit.failure ?? reject.failure;
+  // Why a draft could not be set aside is said until the person's own reply has gone.
+  const [told, setTold] = useState<CommandFailure>();
+  const undecided = reject.failure === told ? undefined : reject.failure;
+  const failure = send.failure ?? approve.failure ?? edit.failure ?? undecided;
 
   function done() {
     setBody('');
+    setTold(reject.failure);
     onDraftGone();
     toast.success(thread('sent'));
     onSent();
   }
+  // A draft may come while the reply is on its way, so the one of that moment is asked for.
+  const latest = useRef(offered);
+  useEffect(() => {
+    latest.current = offered;
+  });
+  /**
+   * Sets the draft aside, for the person's own reply answers the customer: were it to stay, it would
+   * come into the box, or someone else could send it, and the customer be answered twice.
+   */
+  function passOver(item: Draft, then: () => void) {
+    reject.run(
+      { entityId, itemId: item.itemId },
+      () => {
+        setPassed(item.itemId);
+        onDraftGone();
+        then();
+      },
+      {
+        subject: item.itemId,
+        // It was decided elsewhere: the reply stays in the box, and the next press sends it.
+        onFailed: (failure) => {
+          if (neverAnswered(failure)) return;
+          setPassed(item.itemId);
+          onDraftGone();
+        },
+      },
+    );
+  }
   function sendOwn() {
-    send.run({ entityId, threadId, kind: 'text', body }, done);
+    send.run({ entityId, threadId, kind: 'text', body }, () => {
+      const late = latest.current;
+      if (late !== undefined) {
+        setPassed(late.itemId);
+        passOver(late, () => undefined);
+      }
+      done();
+    });
   }
   function submit() {
     if (pending || body.trim() === '') return;
     const item = { entityId, itemId: draft?.itemId };
     if (way === 'draft') approve.run(item, done);
     else if (way === 'changed') edit.run({ ...item, changes: { body } }, done);
-    else if (draft === undefined) sendOwn();
-    // The draft is set aside first: were it to stay, someone could still send it after this reply.
-    else {
-      reject.run(item, () => {
-        onDraftGone();
-        sendOwn();
-      });
-    }
+    // One that came while they wrote waits too, though the box does not show it.
+    else if (offered !== undefined) passOver(offered, sendOwn);
+    else sendOwn();
   }
   function clear() {
     if (draft === undefined) {

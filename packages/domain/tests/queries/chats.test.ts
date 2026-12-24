@@ -18,6 +18,7 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listChatsAcross } from '../../src/queries/messaging/chats';
+import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 
 // The three views of `/messages` (docs/runs/phase7/vs-leads.md, reads R5 and R6), by role and
 // company. Each team is this run's own, so a team's chats are the ones made here; a manager's list
@@ -246,6 +247,27 @@ describe('listChatsAcross', () => {
     }
     expect(await answered(caller)).not.toContain(unmatched);
     expect(await answered(leadOfTwo)).not.toContain(unmatched);
+  });
+
+  it('leaves out a chat the person may read and not answer, in every view and in the count', async () => {
+    const reader: Principal = {
+      ...caller,
+      permissions: caller.permissions.map((grant) =>
+        grant.key === 'crm.account.read' || grant.key === 'crm.lead.read'
+          ? { ...grant, scope: 'team' }
+          : grant,
+      ),
+    };
+    // The colleague's chat opens for them, with no way to answer it.
+    const { thread, canSend } = await withRequestContext(reader, { entityIds: [2] }, (ctx) =>
+      readWhatsAppThread(ctx, { entityId: 2, threadId: chats['waits a day'] ?? '' }),
+    );
+    expect(thread.needsReply).toBe(true);
+    expect(canSend).toBe(false);
+    for (const view of ['waiting', 'answered', 'all'] as const) {
+      expect(await everyPage(reader, view)).toEqual(MINE[view]);
+    }
+    expect((await load(reader)).waiting).toBe(2);
   });
 
   it('shows a store manager the chats of their own customers alone', async () => {

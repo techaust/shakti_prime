@@ -11,10 +11,10 @@ import { PartFailure } from '../../components/calling/signal';
 import { momentValues } from '../../components/date-time';
 import { useCommand } from '../../components/screens/use-command';
 import { actionTypeName } from '../agents';
-import { isTypingTarget } from '../calling';
 import { COPILOT_FACT_VALUES, TEMPLATE_OCCASION_VALUES } from '../contract-values';
 import { isOneOf } from '../customers';
 import { formatCount } from '../format';
+import { isPageKey } from '../page-key';
 import type { CopilotState } from './use-copilot';
 
 // The Caller Co-pilot's panel in the Cold Caller and Lead Converter workspaces
@@ -84,11 +84,6 @@ function SuggestionBody({ item, facts }: { item: InboxItemDto; facts: CopilotFac
   );
 }
 
-/** Whether a dialog is open over the workspace, which keeps its keys to itself. */
-function dialogOpen(): boolean {
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
-}
-
 /**
  * What the Co-pilot has for the open lead: its brief, the summary of the last recorded call, and
  * its suggestions with Approve (`A`) and Reject (`R`) for the first one that needs approval, and
@@ -137,8 +132,7 @@ export function CopilotPanel({
   useEffect(() => {
     if (first === undefined || !keys) return undefined;
     function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      if (isTypingTarget(e.target) || dialogOpen()) return;
+      if (!isPageKey(e)) return;
       const key = e.key.toLowerCase();
       if (key !== 'a' && key !== 'r') return;
       e.preventDefault();

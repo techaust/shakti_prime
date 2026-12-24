@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { converterHref } from '../../screens/converting';
 import { formatCount } from '../../screens/format';
-import { NearTime } from '../calling/near-time';
+import { BADGE_WRAPS } from '../calling/badge-wraps';
+import { NearTime } from '../calling/time-beside';
 
 /** What waits for the converter, in one badge, and since when their oldest call back is due. */
 function Behind({ person }: { person: ConverterDto }) {
@@ -26,7 +27,9 @@ function Behind({ person }: { person: ConverterDto }) {
             <StatusBadge tone="success">{t('onTime')}</StatusBadge>
           )
         ) : (
-          <StatusBadge tone={urgent ? 'danger' : 'warning'}>{parts.join(', ')}</StatusBadge>
+          <StatusBadge tone={urgent ? 'danger' : 'warning'} className={BADGE_WRAPS}>
+            {parts.join(', ')}
+          </StatusBadge>
         )}
         {away ? <StatusBadge>{t('away')}</StatusBadge> : null}
       </span>

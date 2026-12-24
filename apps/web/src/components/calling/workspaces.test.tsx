@@ -74,15 +74,20 @@ const { sent, atOnce, action } = vi.hoisted(() => {
 vi.mock('../../actions/calling', () => ({
   dialNumber: action('dialNumber'),
   listCallQueue: action('listCallQueue'),
+  recheckCallQueue: action('recheckCallQueue'),
   logCall: action('logCall'),
   planCall: action('planCall'),
   searchCallLeads: action('searchCallLeads'),
 }));
 vi.mock('../../actions/leads-page', () => ({
   loadLeadPage: action('loadLeadPage'),
+  recheckLeadPage: action('recheckLeadPage'),
   listLeadPeople: action('listLeadPeople'),
 }));
-vi.mock('../../actions/converting', () => ({ loadConvertingBoard: action('loadBoard') }));
+vi.mock('../../actions/converting', () => ({
+  loadConvertingBoard: action('loadBoard'),
+  recheckConvertingBoard: action('recheckBoard'),
+}));
 vi.mock('../../actions/dialling', () => ({
   dialCall: action('dialCall'),
   dialReadiness: action('dialReadiness'),
@@ -100,10 +105,12 @@ vi.mock('../../actions/agents', () => ({
 vi.mock('../../screens/messaging/whatsapp-chats', () => ({ WhatsAppChats: () => null }));
 vi.mock('../leads/qualification-card', () => ({ QualificationCard: () => null }));
 vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => null }));
+vi.mock('../converting/quote-panel', () => ({ QuotePanel: () => null }));
 
 const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
 const { READY_RETRY_MS } = await import('./use-dialling');
+const { READ_AGAIN_MS } = await import('./use-read-again');
 
 const NOW = '2030-03-05T10:00:00.000Z';
 const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
@@ -243,6 +250,24 @@ const PLAN = {
   allowed: true,
   refusals: [],
 };
+const HOUR = 3_600_000;
+/** The plan of a call as the server answers it now, by a clock `ahead` of the browser's. */
+const planNow = (ahead = 0, hoursLeft = 8 * HOUR) => ({
+  ...PLAN,
+  asOf: new Date(Date.now() + ahead).toISOString(),
+  hoursTurnAt: new Date(Date.now() + ahead + hoursLeft).toISOString(),
+});
+/** A call placed on the company's line. */
+const placed = (who: Who) => ({
+  id: id(`b00${who}`),
+  entityId: 1,
+  opportunityId: leadId(who),
+  status: 'in_progress',
+  startedAt: NOW,
+  answeredAt: NOW,
+  endedAt: null,
+  durationS: null,
+});
 const SAVED = { nextCall: null, attemptsUsedUp: false, nextAction: 'retry' };
 
 let root: Root;
@@ -250,18 +275,22 @@ let host: HTMLElement;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  readFor = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clockNow() + readFor);
   sent.clear();
   atOnce.clear();
   window.localStorage.clear();
   // jsdom lays nothing out, so it does not scroll either.
   Element.prototype.scrollIntoView = () => undefined;
-  atOnce.set('planCall', () => PLAN);
+  atOnce.set('planCall', () => planNow());
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>
     lead(WHO.find((who) => leadId(who) === opportunityId) ?? 'a'),
   );
   atOnce.set('loadBoard', () => board);
   atOnce.set('dialReadiness', () => READY);
+  // The calls the tests before this one left were saved elsewhere meanwhile.
+  atOnce.set('providerCallStatus', () => ({ ...placed('a'), callId: id('b0ff') }));
   atOnce.set('loadCopilotPanel', ({ opportunityId }) => ({
     ...copilotPanel('a'),
     opportunityId,
@@ -277,6 +306,7 @@ afterEach(async () => {
     root.unmount();
   });
   host.remove();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -318,11 +348,40 @@ async function click(target: HTMLElement): Promise<void> {
     await settled();
   });
 }
-async function press(key: string): Promise<void> {
+async function press(key: string, { repeat = false } = {}): Promise<void> {
   await act(async () => {
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true }));
     await settled();
   });
+}
+
+const NOT_CALLED = en.calling.notCalled;
+/** How long questions were read in this test, in milliseconds, which no test waits for. */
+let readFor = 0;
+const clockNow = performance.now.bind(performance);
+/** The question about a result for a customer nobody called, which stands outside the page. */
+const asked = () => document.querySelector('[role="alertdialog"]');
+/** The same, once its code is here, which comes when it is first asked. */
+async function question(): Promise<Element | null> {
+  for (let tries = 0; asked() === null && tries < 50; tries += 1) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+  return asked();
+}
+/** Answers it, by the words of its button, once a person has read it (or `after` so long). */
+async function answer(words: string, after = 1_000): Promise<void> {
+  await question();
+  readFor += after;
+  const found = [...(asked()?.querySelectorAll('button') ?? [])].find(
+    (b) => b.textContent === words,
+  );
+  if (found === undefined) throw new Error(`the question has no ${words}`);
+  await click(found);
+}
+/** Picks an outcome on a lead called from another phone, and says that it is meant. */
+async function pick(key = '3'): Promise<void> {
+  await press(key);
+  await answer(NOT_CALLED.save);
 }
 
 const heading = () => host.querySelector('h1')?.textContent;
@@ -389,10 +448,10 @@ const screens = [
 ];
 
 describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) => {
-  /** Picks the outcome of the open lead's call and lets its ten seconds end. */
+  /** Picks the outcome of a call made from another phone and lets its ten seconds end. */
   const save = async () => {
     await toOutcomes();
-    await press('3');
+    await pick();
     await sendNow();
   };
 
@@ -402,7 +461,11 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await press('d');
     await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
     expect(text()).toContain(en.calling.lead.numberLabel);
-    await save();
+    await toOutcomes();
+    await press('3');
+    // Whoever called from here is asked nothing.
+    expect(asked()).toBeNull();
+    await sendNow();
     expect(last('logCall').input).toMatchObject({ opportunityId: leadId('a'), startedAt: NOW });
   });
 
@@ -433,13 +496,212 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   it('sends nothing while an outcome can be taken back, and nothing after Undo', async () => {
     await start();
     await toOutcomes();
-    await press('3');
+    await pick();
     expect(calls('logCall')).toHaveLength(0);
     expect(text()).toContain(NAMES.a);
     await click(button(en.calling.lastCall.undo));
     expect(heading()).toContain(NAMES.a);
     await sendNow();
     expect(calls('logCall')).toHaveLength(0);
+  });
+
+  // An outcome belongs to a customer somebody was called about (the review of vs-leads, finding 1).
+  it.each([
+    ['a key', () => press('3')],
+    ['the pointer or a thumb', () => click(button('Not reachable'))],
+  ])('asks before it saves a result of a customer nobody called, by %s', async (_, choose) => {
+    await start();
+    await toOutcomes();
+    await choose();
+    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
+    await answer(NOT_CALLED.keep);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
+    // Called from another phone, the result is meant, and is saved.
+    await choose();
+    await answer(NOT_CALLED.save);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(1);
+    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
+  });
+
+  it('takes a key once, however long it is held', async () => {
+    await start();
+    await toOutcomes();
+    await press('3', { repeat: true });
+    await press('d', { repeat: true });
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('3');
+    for (let i = 0; i < 20; i += 1) await press('3', { repeat: true });
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
+  });
+
+  it('asks nothing after Call, and links the call to its result', async () => {
+    await start();
+    await toOutcomes();
+    await press('d');
+    // While the line is being called no outcome can be picked, and the buttons say so.
+    expect(button('Not reachable').disabled).toBe(true);
+    await press('3');
+    expect(asked()).toBeNull();
+    expect(text()).not.toContain(en.calling.lastCall.undo);
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input).toMatchObject({ providerCallId: placed('a').id });
+  });
+
+  it('asks nothing once Call is pressed, though the number is still on its way', async () => {
+    atOnce.set('dialReadiness', () => NO_LINE);
+    await start();
+    await toOutcomes();
+    await press('d');
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(1);
+  });
+
+  it('counts a call from the press by the server’s clock, however wrong the computer’s is', async () => {
+    atOnce.set('planCall', () => planNow(2 * HOUR));
+    await start();
+    await save();
+    const started = Date.parse(String(last('logCall').input.startedAt));
+    expect(Math.abs(started - (Date.now() + 2 * HOUR))).toBeLessThan(5_000);
+  });
+
+  it('names a call left without its result until that is saved, on the next page too', async () => {
+    const note = en.calling.lastCall.left.replace('{name}', NAMES.a);
+    await start();
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    expect(text()).not.toContain(note);
+    await open('b');
+    expect(text()).toContain(note);
+    // The page is left and another that calls is opened: the server says that nobody saved it.
+    await act(async () => {
+      root.unmount();
+      await settled();
+    });
+    root = createRoot(host);
+    atOnce.delete('providerCallStatus');
+    await start();
+    await toOutcomes();
+    // Until the server has said so, no result is taken for its lead beside the call.
+    expect(button('Not reachable').disabled).toBe(true);
+    await last('providerCallStatus').ok({ ...placed('a'), callId: null });
+    expect(button('Not reachable').disabled).toBe(false);
+    await open('b');
+    expect(text()).toContain(note);
+    await click(button(en.calling.unsaved.open));
+    expect(heading()).toContain(NAMES.a);
+    expect(text()).not.toContain(note);
+    await toOutcomes();
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input).toMatchObject({ providerCallId: placed('a').id });
+    await last('logCall').ok(SAVED);
+    await open('b');
+    expect(text()).not.toContain(note);
+  });
+
+  it('names no call that was saved elsewhere meanwhile', async () => {
+    await start();
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await act(async () => {
+      root.unmount();
+      await settled();
+    });
+    root = createRoot(host);
+    atOnce.delete('providerCallStatus');
+    await start();
+    await last('providerCallStatus').ok({ ...placed('a'), callId: id('b0ff') });
+    await open('b');
+    expect(text()).not.toContain(en.calling.lastCall.left.replace('{name}', NAMES.a));
+  });
+
+  describe('as time passes', () => {
+    const pass = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+
+    it('reads the open lead again each minute, and not while an outcome waits', async () => {
+      vi.useFakeTimers();
+      atOnce.set('recheckLeadPage', () => ({ ...lead('a'), consentWithdrawn: true }));
+      atOnce.set('recheckCallQueue', () => queue);
+      atOnce.set('recheckBoard', () => board);
+      await start();
+      await pass(READ_AGAIN_MS);
+      expect(calls('recheckLeadPage')).toHaveLength(1);
+      expect(last('recheckLeadPage').input).toEqual({ entityId: 1, opportunityId: leadId('a') });
+      // What a colleague changed meanwhile stands on the page before anything is pressed.
+      expect(text()).toContain(en.calling.plan.doNotCall);
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      document.body.append(dialog);
+      await pass(READ_AGAIN_MS);
+      dialog.remove();
+      expect(calls('recheckLeadPage')).toHaveLength(1);
+    });
+
+    it('takes “You may call” from the page as the calling hours end', async () => {
+      vi.useFakeTimers();
+      atOnce.set('planCall', () => planNow(0, 5 * 60_000));
+      await start();
+      expect(text()).toContain(en.calling.plan.mayCall);
+      const already = calls('planCall').length;
+      await pass(4 * 60_000);
+      expect(calls('planCall')).toHaveLength(already);
+      atOnce.set('planCall', () => ({
+        ...planNow(0, 12 * HOUR),
+        allowed: false,
+        refusals: ['outside_calling_hours'],
+      }));
+      await pass(60_000);
+      expect(calls('planCall')).toHaveLength(already + 1);
+      expect(text()).not.toContain(en.calling.plan.mayCall);
+      expect(text()).toContain(en.calling.plan.refusal.outside_calling_hours);
+    });
+  });
+
+  it('leaves the keys to an open menu', async () => {
+    await start();
+    await toOutcomes();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    document.body.append(menu);
+    await press('3');
+    await press('d');
+    await press('n');
+    menu.remove();
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
+  });
+
+  it('leaves the keys to a box the person types in', async () => {
+    await start();
+    await toOutcomes();
+    const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+    await act(async () => {
+      for (const key of ['3', 'd', 'n']) {
+        box?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      await settled();
+    });
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
   });
 
   it('names the customer whose call was not saved until it is saved', async () => {
@@ -461,7 +723,11 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(heading()).toContain(NAMES.a);
     expect(text()).not.toContain(note);
     expect(text()).toContain(en.errors.outside_calling_hours);
-    await save();
+    // The person meant it the first time, so the same result again is asked nothing.
+    await toOutcomes();
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
     expect(last('logCall').input.opportunityId).toBe(leadId('a'));
     await last('logCall').ok(SAVED);
     expect(text()).not.toContain(en.errors.outside_calling_hours);
@@ -489,6 +755,8 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
       act(async () => {
         await vi.advanceTimersByTimeAsync(ms);
       });
+    // Past the moment after the page opens at which it reads again what it missed.
+    await pass(1_000);
     const already = calls('dialReadiness').length;
     await last('dialReadiness').lose();
     await pass(READY_RETRY_MS - 1_000);
@@ -502,6 +770,18 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await pass(3 * READY_RETRY_MS);
     await open('a');
     expect(calls('dialReadiness')).toHaveLength(already + 2);
+    expect(text()).toContain(en.calling.bar.howItWorks);
+  });
+
+  it('asks again whether Call is offered by the one press that reads the page again', async () => {
+    atOnce.delete('dialReadiness');
+    await start();
+    const already = calls('dialReadiness').length;
+    await last('dialReadiness').lose();
+    await click(button(en.signal.retry));
+    expect(calls('dialReadiness')).toHaveLength(already + 1);
+    await last('dialReadiness').ok(READY);
+    expect(text()).not.toContain(en.signal.title);
     expect(text()).toContain(en.calling.bar.howItWorks);
   });
 
@@ -635,6 +915,31 @@ describe.each([
 });
 
 describe('Calling, one call after another', () => {
+  it.each([
+    ['a key', () => press('3')],
+    ['the pointer or a thumb', () => click(button('Not reachable'))],
+  ])(
+    'asks at a second press on the next customer, and saves the first alone, by %s',
+    async (_, choose) => {
+      atOnce.set('dialReadiness', () => NO_LINE);
+      await mount(calling());
+      await press('d');
+      await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
+      await choose();
+      expect(heading()).toContain(NAMES.b);
+      await choose();
+      expect((await question())?.textContent).toContain(
+        NOT_CALLED.title.replace('{name}', NAMES.b),
+      );
+      // A third press of the same finger, on the question that has just come, leaves it standing.
+      await answer(NOT_CALLED.save, 0);
+      expect(asked()).not.toBeNull();
+      await answer(NOT_CALLED.keep);
+      await sendNow();
+      expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
+    },
+  );
+
   it('does not repeat a lead whose place changed between two pages of the queue', async () => {
     const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
     await mount(
@@ -653,9 +958,38 @@ describe('Calling, one call after another', () => {
     expect(shown).toEqual(['a', 'b', 'c']);
   });
 
+  it('never opens a lead by itself whose own call still waits for its result', async () => {
+    await mount(calling());
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('n');
+    expect(heading()).toContain(NAMES.b);
+    await pick();
+    expect(heading()).toContain(NAMES.c);
+    await pick();
+    // Only the first is left, and it is named with its button, not opened under the finger.
+    expect(heading()).not.toContain(NAMES.a);
+    expect(text()).toContain(en.calling.lastCall.left.replace('{name}', NAMES.a));
+    await press('3');
+    expect(asked()).toBeNull();
+    await click(button(en.calling.unsaved.open));
+    expect(heading()).toContain(NAMES.a);
+  });
+
+  it('asks again on a lead whose outcome was taken back, once it was left', async () => {
+    await mount(calling());
+    await pick();
+    await click(button(en.calling.lastCall.undo));
+    expect(heading()).toContain(NAMES.a);
+    await open('b');
+    await open('a');
+    await press('3');
+    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
+  });
+
   it('opens the next lead at once, and leaves the one being saved off the list', async () => {
     await mount(calling());
-    await press('3');
+    await pick();
     expect(heading()).toContain(NAMES.b);
     expect(row('a')).toBe(host);
     // Undo opens it again, in its place.
@@ -666,7 +1000,7 @@ describe('Calling, one call after another', () => {
 
   it('leaves the keyboard in the search of a caller who types there as the next lead opens', async () => {
     await mount(calling());
-    await press('3');
+    await pick();
     expect(heading()).toContain(NAMES.b);
     expect(document.activeElement?.closest('h1')).not.toBeNull();
     holdLeads();
@@ -689,6 +1023,7 @@ describe('Calling, one call after another', () => {
     expect(calls('dialCall')).toHaveLength(0);
     // The outcome itself still saves.
     await click(button('Not reachable'));
+    await answer(NOT_CALLED.save);
     expect(heading()).toContain(NAMES.b);
     window.localStorage.clear();
   });
@@ -720,8 +1055,21 @@ describe('Calling, one call after another', () => {
         severalCompanies={false}
       />,
     );
-    await press('3');
+    await pick();
     expect(text()).toContain(en.calling.done.title);
+  });
+});
+
+describe('Converting, a quote in place', () => {
+  it('keeps the keyboard’s place as the quote opens and closes', async () => {
+    await mount(converting());
+    const make = button(en.leadPage.actions.quote);
+    make.focus();
+    await click(make);
+    const back = button(en.leadPage.closeQuote);
+    expect(document.activeElement).toBe(back);
+    await click(back);
+    expect(document.activeElement).toBe(button(en.leadPage.actions.quote));
   });
 });
 
@@ -743,7 +1091,7 @@ describe('Converting, a lead on its way', () => {
   it('keeps the lead open once its call is saved', async () => {
     await mount(converting());
     await press('l');
-    await press('3');
+    await pick();
     await sendNow();
     await last('logCall').ok(SAVED);
     expect(heading()).toContain(NAMES.a);

@@ -29,6 +29,7 @@ import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import { sendWhatsAppReply } from '../../src/commands/messaging/reply';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // A3 WhatsApp Concierge, its proposals (docs/03-roadmap-appendix/phase2.md §7.2): the Concierge
 // records an in-window reply (`messaging.reply.send`), the lead's qualification facts
@@ -159,7 +160,7 @@ const callbackProposal = (c: Chat) => ({
     entityId: 1,
     opportunityId: c.opportunityId,
     kind: 'callback',
-    dueAt: new Date(Date.now() + 26 * 3_600_000).toISOString(),
+    dueAt: callBackIn(26),
     assigneeId: c.caller.id,
   },
   subjectType: 'opportunity',

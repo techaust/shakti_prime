@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -303,6 +303,39 @@ describe('loadConvertingTeamAcross', () => {
         openLeads: row.openLeads,
       });
     }
+  });
+
+  it('counts no size an assistant made, no draft order that nobody holds and no colleague’s call', async () => {
+    const team = await createTestTeam(2, 'converting team, near misses');
+    const converter = await person(2, team, 'Near Misses', { presence: 'present', maxOpen: null });
+    const mate = await person(2, team, 'Near The Mate', { presence: 'present', maxOpen: null });
+    const teamLead = await createTestPrincipal('sales_team_lead', [2], { teamId: team });
+    const sized = await leadOf(converter, { size: 'today' });
+    const ordered = await leadOf(converter, {
+      size: 'today',
+      quotes: [['sent', 40]],
+      held: true,
+    });
+    const called = await leadOf(converter, { stage: 1 });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`alter table sizings disable trigger sizings_append_only`;
+        await tx`update sizings set created_by = ${AGENT_PRINCIPAL_IDS['agent:sizing']}
+                  where opportunity_id = ${sized}`;
+        await tx`alter table sizings enable trigger sizings_append_only`;
+        await tx`update sales_orders set credit_held_at = null, credit_hold_reason = null,
+                                         credit_hold_json = null where opportunity_id = ${ordered}`;
+        await tx`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id,
+                                    kind, due_at, created_by)
+                 select ${newId()}, o.entity_id, o.id, o.account_id, ${mate.id}, o.team_id, 'callback',
+                        ${new Date(NOW.getTime() - HOUR)}, ${mate.id}
+                   from opportunities o where o.id = ${called}`;
+      }),
+    );
+    expect((await load(teamLead)).people).toMatchObject([
+      { userId: converter.id, openLeads: 3, unsized: 1, held: 0, late: 0, lateSince: null },
+      { userId: mate.id, openLeads: 0, unsized: 0, held: 0, late: 0, lateSince: null },
+    ]);
   });
 
   it('narrows to one company, and a lead of another team sees nobody of this one', async () => {

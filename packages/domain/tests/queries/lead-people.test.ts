@@ -142,6 +142,42 @@ describe('listLeadPeople', () => {
     expect(await load(both, 2)).toEqual([]);
   });
 
+  it('counts the leads a person has in the company asked for alone', async () => {
+    const user = await createTestUser(
+      [
+        { entityId: 4, roleKey: 'tele_caller_cc', teamId: team },
+        {
+          entityId: 2,
+          roleKey: 'tele_caller_cc',
+          teamId: await createTestTeam(2, 'lead people 2'),
+        },
+      ],
+      { name: 'Tara Two Companies' },
+    );
+    for (const entityId of [4, 2, 2]) {
+      const account = newId();
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into accounts (id, type, name, created_by)
+                   values (${account}, 'farm', 'Lead people account', ${user.id})`;
+          await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+                   values (${newId()}, ${account}, ${entityId}, ${user.id}, ${user.id})`;
+          await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
+                                              state, created_by)
+                   select ${newId()}, ${entityId}, ${account}, s.pipeline_id, s.id, ${user.id}, 'open', ${user.id}
+                     from pipeline_stages s where s.id = ${stageId(1, 1)}`;
+        }),
+      );
+    }
+    const both = await createTestPrincipal('general_manager', [2, 4]);
+    const people = (entityId: number) =>
+      withRequestContext(both, { entityIds: [2, 4] }, (ctx) => listLeadPeople(ctx, { entityId }));
+    const open = async (entityId: number) =>
+      (await people(entityId)).find((p) => p.id === user.id)?.openLeads;
+    expect(await open(4)).toBe(1);
+    expect(await open(2)).toBe(2);
+  });
+
   it.each([
     'tele_caller_cc',
     'tele_caller_lc',

@@ -12,13 +12,11 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listCallQueue } from '../../actions/calling';
+import { listCallQueue, recheckCallQueue } from '../../actions/calling';
 import {
   inShownOrder,
-  isTypingTarget,
   nextLead,
   outcomeForKey,
-  queueGroups,
   queueInput,
   shortcutFor,
   withFirstPage,
@@ -27,6 +25,7 @@ import {
 } from '../../screens/calling';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { leadPageHref } from '../../screens/lead-page';
+import { isPageKey } from '../../screens/page-key';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
@@ -34,7 +33,6 @@ import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
 import { callableOf } from './callable-lead';
 import { useLoadedAhead } from './loaded-ahead';
-import { ShortTime } from './near-time';
 import {
   CallArea,
   LastCallLine,
@@ -43,58 +41,28 @@ import {
   loadLastCall,
   Outcomes,
 } from './parts-beside';
-import { QueueFrame, QueueGroup, QueueRow } from './queue-parts';
+import { QueueFrame } from './queue-parts';
 import { PartFailure, SignalPlace } from './signal';
 import { useLeadCall } from './use-lead-call';
 import { useNumberKeys } from './use-number-keys';
 import { useOpenLead } from './use-open-lead';
+import { useReadAgain } from './use-read-again';
 import { whenHere } from './when-here';
 
 const loadStopCalls = whenHere(() => import('../leads/stop-calls').then((m) => m.StopCallsDialog));
 
-/** What stands below the outcomes; its code comes beside the page's own. */
+/** The rows of the queue; their code comes beside the page's own, as what stands below does. */
+const CallList = dynamic(
+  whenHere(() => import('./call-list').then((m) => m.CallList)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
+);
+/** What stands below the outcomes. */
 const CallingDetails = dynamic(
   whenHere(() => import('./calling-details').then((m) => m.CallingDetails)),
   { loading: () => <Skeleton className="h-60 w-full" /> },
 );
 const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
 const OPENS_LATER = [loadStopCalls, loadLastCall];
-
-/** How often the queue is read again while the page is in sight: new leads come in all day. */
-const QUEUE_READ_MS = 60_000;
-
-/** One lead in the queue: when its call is due, or when it came in, and what it wants. */
-function CallRow({
-  item,
-  company,
-  chosen,
-  onOpen,
-}: {
-  item: CallQueueItemDto;
-  company: string | undefined;
-  chosen: boolean;
-  onOpen: () => void;
-}) {
-  const t = useTranslations('calling');
-  return (
-    <QueueRow
-      id={item.opportunityId}
-      name={item.customerName}
-      company={company}
-      chosen={chosen}
-      onOpen={onOpen}
-      time={<ShortTime value={item.dueAt ?? item.createdAt} />}
-      late={item.reason === 'first_call_late'}
-      line={[
-        item.consentWithdrawn ? t('doNotCall') : undefined,
-        item.village,
-        item.attempts > 0 ? t('tries', { count: item.attempts }) : t(`wants.${item.segment}`),
-      ]
-        .filter((part) => part !== undefined && part !== null)
-        .join(', ')}
-    />
-  );
-}
 
 /**
  * Calling (PRD TEL-01, docs/08-design-system.md §6, Caller workspace; docs/runs/phase7/vs-leads.md,
@@ -130,7 +98,7 @@ export function CallingScreen({
   const actions = useLeadWords();
   const [queue, setQueue] = useState(initialQueue);
   const [view, setView] = useState<CallQueueView>('now');
-  const { lead, leaving, open, close, reread, headingRef, pending, failure } =
+  const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
     useOpenLead(initialLead);
   const [stopping, setStopping] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -141,9 +109,9 @@ export function CallingScreen({
   const { load: loadQueue } = queueQuery;
 
   const readQueue = useCallback(
-    (which: CallQueueView) => {
+    (which: CallQueueView, by = listCallQueue) => {
       loadQueue(
-        () => listCallQueue({ ...queueInput(member), view: which }),
+        () => by({ ...queueInput(member), view: which }),
         (page) => {
           setQueue((before) => withFirstPage(before, page));
         },
@@ -152,37 +120,35 @@ export function CallingScreen({
     [loadQueue, member],
   );
 
-  useEffect(() => {
-    const read = () => {
-      if (document.visibilityState === 'visible') readQueue(view);
-    };
-    const timer = window.setInterval(read, QUEUE_READ_MS);
-    document.addEventListener('visibilitychange', read);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', read);
-    };
-  }, [readQueue, view]);
-
   // The queue as the page lists it, held for the callbacks that open the next lead.
-  const latest = useRef<{ items: readonly CallQueueItemDto[]; openId: string | undefined }>({
-    items: [],
-    openId: undefined,
-  });
+  const latest = useRef<{
+    items: readonly CallQueueItemDto[];
+    openId: string | undefined;
+    named: readonly string[];
+  }>({ items: [], openId: undefined, named: [] });
   /** Opens the lead after `from`, or none when that was the last. */
   const goNext = useCallback(
     (from: string | undefined) => {
       const next = nextLead(latest.current.items, from);
       if (next !== undefined) open(next);
-      return next !== undefined;
     },
     [open],
   );
+  /**
+   * The same by itself, once `from` has its result, and never to a lead whose own call still waits
+   * for one: a second press would give it that. The page names it, one press away.
+   */
   const leave = useCallback(
-    (opportunityId: string) => {
-      if (!goNext(opportunityId)) close();
+    (from: string) => {
+      const { items, named } = latest.current;
+      const next = nextLead(
+        items.filter((item) => !named.includes(item.opportunityId)),
+        from,
+      );
+      if (next === undefined) close();
+      else open(next);
     },
-    [goNext, close],
+    [open, close],
   );
 
   const callable = useMemo(() => (lead === null ? null : callableOf(lead)), [lead]);
@@ -199,6 +165,12 @@ export function CallingScreen({
   });
   const { logging, press } = call;
   const { pick, picked, held, sending } = logging;
+  useReadAgain(logging, {
+    list: () => {
+      readQueue(view, recheckCallQueue);
+    },
+    lead: recheck,
+  });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
   const questions = useLeadQuestions(lead, (question) => {
     if (question === 'reopen') reread();
@@ -223,6 +195,7 @@ export function CallingScreen({
           item.opportunityId === lead?.opportunityId || !hidden.includes(item.opportunityId),
       ),
       openId: lead?.opportunityId,
+      named: [...logging.left, ...logging.unsaved].map((one) => one.opportunityId),
     };
   });
   const gone = queue.items.length - listed.length;
@@ -253,8 +226,7 @@ export function CallingScreen({
   useEffect(() => {
     if (!keysOn) return undefined;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = shortcutFor(event);
       if (shortcut === undefined) return;
       event.preventDefault();
@@ -351,40 +323,20 @@ export function CallingScreen({
                 readQueue(view);
               }}
             />
-            {shown.length === 0 ? (
+            <CallList
+              items={shown}
+              view={view}
               // With no lead open the page itself says that every call is made.
-              lead === null && view === 'now' ? null : (
-                <p className="text-text-muted py-2">
-                  {t(view === 'now' ? 'queue.empty' : 'queue.noneLater')}
-                </p>
-              )
-            ) : (
-              queueGroups(shown).map((group) => (
-                <QueueGroup key={group.key} title={t(`group.${group.key}`)}>
-                  {group.items.map((item) => (
-                    <CallRow
-                      key={item.opportunityId}
-                      item={item}
-                      company={rowsNamed ? companies[item.entityId] : undefined}
-                      chosen={item.opportunityId === openId}
-                      onOpen={() => {
-                        open(item);
-                      }}
-                    />
-                  ))}
-                </QueueGroup>
-              ))
-            )}
-            {queue.nextCursor === null ? null : (
-              <Button
-                variant="secondary"
-                className="self-start"
-                pending={moreQuery.pending}
-                onClick={loadMore}
-              >
-                {t('queue.more')}
-              </Button>
-            )}
+              saidElsewhere={lead === null && view === 'now'}
+              openId={openId}
+              companies={rowsNamed ? companies : undefined}
+              onOpen={open}
+              more={
+                queue.nextCursor === null
+                  ? undefined
+                  : { load: loadMore, pending: moreQuery.pending }
+              }
+            />
           </QueueFrame>
           <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
             <LastCallLine logging={logging} onUndone={open} onOpen={open} />
@@ -478,6 +430,8 @@ export function CallingScreen({
               setStopping(false);
               reread();
               readQueue(view);
+              // Nobody may call them, so the lead would only stand in the list as due.
+              if (lead.state === 'open' || lead.state === 'nurture') questions.ask('lose');
             }}
             onLose={() => {
               setStopping(false);

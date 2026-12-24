@@ -33,21 +33,18 @@ const ROW =
 /**
  * People and places of a customer (docs/runs/phase7/vs-customers.md, point 13): the people with
  * their numbers and Add a person, the places with a way to the map, what was agreed to, and the
- * details with the tags. A call is made from the lead it is logged on; whoever logs none keeps the
- * number as a link, where it may be called at all.
+ * details with the tags. A number is there to be read: a customer is called one way alone, by Call
+ * on the lead the call is logged on, which asks the hours, the consent and the do-not-disturb list.
  */
 export function PeopleView({
   header,
   view,
   companies,
-  logsCalls,
   joined,
 }: {
   header: CustomerHeaderDto;
   view: CustomerPeopleDto;
   companies: Readonly<Record<number, string>>;
-  /** The reader logs calls, so a number is called from its lead alone. */
-  logsCalls: boolean;
   /** The records joined with this one, for whoever may undo it. */
   joined: AccountDuplicatesDto | undefined;
 }) {
@@ -57,7 +54,7 @@ export function PeopleView({
       {header.canEdit ? null : <p className="text-text-muted">{t('readOnly')}</p>}
       <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-8">
-          <People header={header} view={view} logsCalls={logsCalls} />
+          <People header={header} view={view} />
           <Agreed canEdit={header.canEdit} view={view} />
         </div>
         <div className="flex min-w-0 flex-col gap-8">
@@ -74,15 +71,7 @@ export function PeopleView({
   );
 }
 
-function People({
-  header,
-  view,
-  logsCalls,
-}: {
-  header: CustomerHeaderDto;
-  view: CustomerPeopleDto;
-  logsCalls: boolean;
-}) {
+function People({ header, view }: { header: CustomerHeaderDto; view: CustomerPeopleDto }) {
   const t = useTranslations('customerPage.people');
   const { ask } = useCustomerAsk();
   return (
@@ -90,13 +79,7 @@ function People({
       {view.contacts.length === 0 ? <p className="text-text-muted">{t('nobody')}</p> : null}
       <ul className="empty:hidden">
         {view.contacts.map((contact) => (
-          <Person
-            key={contact.id}
-            contact={contact}
-            header={header}
-            optedOut={view.callOptOut}
-            logsCalls={logsCalls}
-          />
+          <Person key={contact.id} contact={contact} header={header} optedOut={view.callOptOut} />
         ))}
       </ul>
       {header.canEdit ? (
@@ -120,12 +103,10 @@ function Person({
   contact,
   header,
   optedOut,
-  logsCalls,
 }: {
   contact: CustomerContactDto;
   header: CustomerHeaderDto;
   optedOut: boolean;
-  logsCalls: boolean;
 }) {
   const t = useTranslations('customerPage.people');
   const page = useTranslations('customerPage');
@@ -149,23 +130,9 @@ function Person({
           </p>
           <ul>
             {contact.phones.map((phone) => {
-              const stopped = phone.isDnd || optedOut;
-              const number = formatPhone(phone.e164);
               return (
                 <li key={phone.id} className="text-body-dense flex flex-wrap items-center gap-x-2">
-                  {stopped || logsCalls ? (
-                    // A number on the do-not-disturb list, or of a customer who asked for no calls,
-                    // is shown and never offered (CRM-10, `app.call_opt_out()`); a caller's calls
-                    // go through the lead, which checks the hours and what was agreed.
-                    <span className="tabular-nums">{number}</span>
-                  ) : (
-                    <a
-                      href={`tel:${phone.e164}`}
-                      className="text-accent-text max-md:min-h-control-phone inline-flex items-center tabular-nums underline-offset-4 hover:underline"
-                    >
-                      {number}
-                    </a>
-                  )}
+                  <span className="tabular-nums">{formatPhone(phone.e164)}</span>
                   {phone.isPrimary && contact.phones.length > 1 ? (
                     <span className="text-text-muted">{words('main')}</span>
                   ) : null}

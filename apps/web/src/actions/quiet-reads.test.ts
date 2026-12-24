@@ -37,6 +37,9 @@ const { noticeCount } = await import('./notifications');
 const { getImportJob } = await import('./imports');
 const { recheckKnowledgeFiles } = await import('./knowledge');
 const { recheckChats } = await import('./messaging');
+const { recheckCallQueue } = await import('./calling');
+const { recheckConvertingBoard } = await import('./converting');
+const { recheckLeadPage } = await import('./leads-page');
 const { ringingTicket } = await import('./screen-pop');
 
 describe('the background reads never extend the session (WEB-8)', () => {
@@ -49,6 +52,12 @@ describe('the background reads never extend the session (WEB-8)', () => {
     ['the vault’s re-read', () => recheckKnowledgeFiles()],
     ['the drafted replies’ re-read', () => recheckAnsweredMessages()],
     ['the waiting chats’ re-read', () => recheckChats({ view: 'waiting', limit: 25 })],
+    ['the calling queue’s re-read', () => recheckCallQueue({ limit: 50 })],
+    ['the converters’ list’s re-read', () => recheckConvertingBoard({})],
+    [
+      'the open lead’s re-read',
+      () => recheckLeadPage({ entityId: 1, opportunityId: '01990000-0000-7000-8000-00000000c003' }),
+    ],
   ])('%s resolves its caller quietly', async (_name, read) => {
     resolvers.loud.mockClear();
     resolvers.quiet.mockClear();

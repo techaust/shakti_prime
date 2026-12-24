@@ -47786,7 +47786,7 @@
               "nulls": "last"
             },
             {
-              "expression": "coalesce(\"last_inbound_at\", \"created_at\")",
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

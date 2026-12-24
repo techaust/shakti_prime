@@ -32,6 +32,7 @@ import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // Nothing of an anonymised person is left anywhere (BLUEPRINT §7.9; the owner's decision of
 // 13-10-2026 on the audit trail): a lead made through the real commands, so its audit rows,
@@ -125,7 +126,7 @@ beforeAll(async () => {
     entityId: E,
     opportunityId: lead.id,
     kind: 'callback',
-    dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+    dueAt: callBackIn(24),
     title: `Call ${MARK} back`,
   });
 

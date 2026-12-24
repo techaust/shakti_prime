@@ -96,6 +96,15 @@ export function defaultCallbackLocal(now: Date): string {
   return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
 }
 
+/**
+ * Whether a time of a `datetime-local` box, which is India's, lies in the calling hours, 9 AM to
+ * 9 PM (`withinCallingHours()`, which the server asks).
+ */
+export function inCallingHours(local: string): boolean {
+  const time = local.slice(11, 16);
+  return time >= '09:00' && time < '21:00';
+}
+
 /** The companies' names by id while several are viewed; undefined while one is, which needs none. */
 export type ViewedCompanies = Readonly<Record<number, string>> | undefined;
 

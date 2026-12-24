@@ -2913,7 +2913,10 @@
     "stages": "Lead stages",
     "callBackDialog": {
       "title": "Call {name} back",
-      "intro": "The lead comes up in your calls at this time. Choose a time between 9 AM and 9 PM.",
+      "intro": "It comes up in the calls of {person} at this time. Choose a time between 9 AM and 9 PM.",
+      "introTask": "Nobody looks after this lead yet, so it becomes a task of yours. Choose a time between 9 AM and 9 PM.",
+      "theirPerson": "the person who looks after the lead",
+      "outside": "Choose a time between 9 AM and 9 PM.",
       "at": "Call back at",
       "needTime": "Choose the day and the time.",
       "submit": "Set the call back",
@@ -7265,6 +7268,12 @@
       "lost": "Call saved. The lead is marked as lost.",
       "saved": "Call saved."
     },
+    "notCalled": {
+      "title": "You have not called {name} from here.",
+      "detail": "Save this result anyway?",
+      "save": "Save it",
+      "keep": "Not now"
+    },
     "unsaved": {
       "refused": "The call with {name} is not saved.",
       "refusedDetail": "Open the lead to see why, and choose the outcome again.",
@@ -7380,7 +7389,9 @@
       "held": "{name}, {outcome}. Saves in {seconds, plural, one {# second} other {# seconds}}",
       "hint": "The clock stands still while you are here.",
       "undo": "Undo",
-      "sending": "Saving the call with {name}."
+      "sending": "Saving the call with {name}.",
+      "left": "The call with {name} has no result yet.",
+      "leftDetail": "Open the lead and choose how the call went."
     },
     "myCalls": "My calls",
     "skip": "Skip for now",
