@@ -26,3 +26,11 @@ table[data-snap-table] {
   white-space: nowrap;
   overflow: hidden;
 }
+
+/*
+ * The counts on the bell and the Agent Inbox stand past the edge of their buttons, which are masked:
+ * a sliver of the number would change from run to run, and be there or not. They are left out.
+ */
+header [data-dynamic] {
+  display: none;
+}
