@@ -75,7 +75,14 @@ describe('onRequestError', () => {
 describe('register', () => {
   // Shaped like real values; none of them is a real credential.
   const ARN =
-    'arn:aws:secretsmanager:ap-south-1:123456789012:secret:shakti-prime/staging/app-AbC123';
+    'arn:aws:secretsmanager:ap-south-1:123456789012:secret:shakti-prime/production/app-AbC123';
+  /** Shaped as the field app's P-256 key; a stand-in, never a real one. */
+  const MOBILE_KEY = {
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'point-x-of-the-test',
+    y: 'point-y-of-the-test',
+  };
   const SECRET = {
     BETTER_AUTH_SECRET: 'a private value of forty characters okay',
     TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecretkeyvalue',
@@ -85,21 +92,26 @@ describe('register', () => {
     QSTASH_TOKEN: 'qstash-private-value',
     QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-private-value',
     QSTASH_NEXT_SIGNING_KEY: 'qstash-next-private-value',
+    BACKUP_BUCKET: 'shakti-prime-production-backups',
+    MOBILE_JWT_PRIVATE_KEY: JSON.stringify({ ...MOBILE_KEY, d: 'private-part-of-the-test' }),
+    MOBILE_JWT_PUBLIC_KEY: JSON.stringify(MOBILE_KEY),
   };
 
-  /** A hosted staging instance whose plain variables are set and whose secrets are not. */
-  function hostedStaging(read: SecretRead): void {
+  /** A hosted instance whose plain variables are set and whose secrets are not. */
+  function hostedInstance(read: SecretRead): void {
     for (const name of [...AMPLIFY_VARIABLES, ...SECRET_VARIABLES, ...BUILD_AND_LOCAL_VARIABLES]) {
       vi.stubEnv(name, '');
     }
     vi.stubEnv('NEXT_RUNTIME', 'nodejs');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('BOS_HOSTING', 'amplify');
-    vi.stubEnv('BOS_ENVIRONMENT', 'staging');
+    vi.stubEnv('BOS_ENVIRONMENT', 'production');
     vi.stubEnv('BOS_SECRETS_ARN', ARN);
-    vi.stubEnv('BETTER_AUTH_URL', 'https://staging.example.in');
+    vi.stubEnv('BETTER_AUTH_URL', 'https://bos.example.in');
     vi.stubEnv('TURNSTILE_SITE_KEY', '0x4AAAAAAAsitekeyvalue');
-    vi.stubEnv('MAILER', 'log');
+    vi.stubEnv('MAILER', 'ses');
+    vi.stubEnv('SES_FROM', 'no-reply@shakti.example.in');
+    vi.stubEnv('SENTRY_DSN', 'https://publickey@o4501.ingest.us.sentry.io/4502');
     vi.mocked(readSecretsManager).mockReset().mockImplementation(read);
   }
 
@@ -110,25 +122,25 @@ describe('register', () => {
 
   it('loads the secret on a hosted runtime before the configuration check, and logs only a count', async () => {
     const log = vi.spyOn(logger, 'log').mockImplementation(() => undefined);
-    hostedStaging(() => Promise.resolve(JSON.stringify(SECRET)));
+    hostedInstance(() => Promise.resolve(JSON.stringify(SECRET)));
     // Without the secret's values the configuration check refuses; with them the instance starts.
     await expect(register()).resolves.toBeUndefined();
     expect(readSecretsManager).toHaveBeenCalledWith(ARN, expect.any(AbortSignal));
     expect(process.env.QSTASH_TOKEN).toBe(SECRET.QSTASH_TOKEN);
-    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 8 }]]);
+    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 11 }]]);
     const written = JSON.stringify(log.mock.calls);
     for (const value of Object.values(SECRET)) expect(written).not.toContain(value);
   });
 
   it('refuses to start when the secret cannot be read, before the configuration is checked', async () => {
-    hostedStaging(() => Promise.reject(new Error('no route to the service')));
+    hostedInstance(() => Promise.reject(new Error('no route to the service')));
     await expect(register()).rejects.toThrow(
       'the hosted secrets could not be loaded: the read failed (Error)',
     );
   });
 
   it('refuses to start without the secret, naming what is missing and no value', async () => {
-    hostedStaging(() => Promise.resolve(JSON.stringify(SECRET)));
+    hostedInstance(() => Promise.resolve(JSON.stringify(SECRET)));
     vi.stubEnv('BOS_SECRETS_ARN', '');
     await expect(register()).rejects.toThrow(
       /this deployment cannot start: missing BETTER_AUTH_SECRET/,
@@ -137,7 +149,7 @@ describe('register', () => {
   });
 
   it('reads no secret where the runtime is not hosted', async () => {
-    hostedStaging(() => Promise.resolve(JSON.stringify(SECRET)));
+    hostedInstance(() => Promise.resolve(JSON.stringify(SECRET)));
     vi.stubEnv('NODE_ENV', 'development');
     await expect(register()).resolves.toBeUndefined();
     expect(readSecretsManager).not.toHaveBeenCalled();

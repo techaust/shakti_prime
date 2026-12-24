@@ -8,9 +8,9 @@ describe('starting Sentry', () => {
     expect(startSentry({})).toBe(false);
     expect(startSentry({ dsn: ' ' })).toBe(false);
     expect(Sentry.init).not.toHaveBeenCalled();
-    expect(startSentry({ dsn: 'https://key@o1.ingest.sentry.io/2', environment: 'staging' })).toBe(
-      true,
-    );
+    expect(
+      startSentry({ dsn: 'https://key@o1.ingest.sentry.io/2', environment: 'production' }),
+    ).toBe(true);
     const options = (Sentry.init as unknown as jest.Mock).mock.calls[0]?.[0] as {
       sendDefaultPii?: boolean;
       beforeSend: (event: object) => object;
@@ -20,7 +20,7 @@ describe('starting Sentry', () => {
       attachScreenshot: false,
       attachViewHierarchy: false,
       enableCaptureFailedRequests: false,
-      environment: 'staging',
+      environment: 'production',
       release: 'shakti-field@1.0.0',
     });
     expect(options.beforeSend({ extra: { refreshToken: 'r'.repeat(43) } })).toEqual({

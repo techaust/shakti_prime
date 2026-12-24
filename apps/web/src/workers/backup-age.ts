@@ -74,7 +74,7 @@ export function s3BackupListing(bucket: string, region: string, client?: S3Clien
 
 /**
  * The backup check of this runtime: with `BACKUP_BUCKET` set (production, where it is required),
- * the bucket's listing for `BOS_ENVIRONMENT`; otherwise none, as on dev and staging.
+ * the bucket's listing for `BOS_ENVIRONMENT`; otherwise none, as on a developer's machine.
  */
 export function configuredBackupCheck(
   env: NodeJS.ProcessEnv = process.env,

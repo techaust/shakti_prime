@@ -16,7 +16,7 @@ describe('amplify.jsonc', () => {
     expect(json).not.toMatch(/,\s*[}\]]/);
   });
 
-  it('names the app, its two environments and the adapter’s output, and no backend', () => {
+  it('names the app, its one environment and the adapter’s output, and no backend', () => {
     expect(JSON.parse(json)).toEqual({
       name: 'shakti-prime',
       deploy: {
@@ -24,7 +24,7 @@ describe('amplify.jsonc', () => {
         build: 'npx @aws-amplifygen3/adapter-nextjs',
         output_directory: '.amplify',
       },
-      env: { production: {}, preview: {} },
+      env: { production: {} },
     });
   });
 

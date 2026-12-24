@@ -1031,14 +1031,16 @@ describe('what deploys and where the field app points', () => {
     }
   });
 
-  it('builds the field app for the developer’s server, preview and production', () => {
+  it('builds the field app for the developer’s server, the testers and production', () => {
     const eas = JSON.parse(read('apps/field/eas.json')) as {
       build: Record<string, { env?: Record<string, string> }>;
     };
     const address = (profile: string) => eas.build[profile]?.env?.EXPO_PUBLIC_API_BASE_URL;
     // The Android emulator reaches the developer's own computer at 10.0.2.2.
     expect(address('development')).toBe('http://10.0.2.2:3000/api/v1');
-    expect(address('preview')).toBe('https://preview.shaktiprime.com/api/v1');
+    // The testers' build calls the one site there is.
+    expect(address('internal')).toBe('https://shaktiprime.com/api/v1');
+    expect(Object.keys(eas.build)).toEqual(['development', 'internal', 'production']);
     expect(address('production')).toBe('https://shaktiprime.com/api/v1');
     expect(read('apps/field/eas.json')).not.toMatch(/vercel/i);
   });

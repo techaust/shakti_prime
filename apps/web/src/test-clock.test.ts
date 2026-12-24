@@ -45,7 +45,7 @@ describe('the journeys’ test clock', () => {
       },
       {
         NODE_ENV: 'production',
-        BOS_ENVIRONMENT: 'staging',
+        BOS_ENVIRONMENT: 'production',
         BETTER_AUTH_URL: 'http://localhost:3031',
       },
       // The marker with an address that is not this machine, or none.

@@ -310,7 +310,7 @@ export const API_FIXTURES: Record<
     response: {
       fileId: IDS.audio,
       method: 'PUT',
-      uploadUrl: `https://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com/1/knowledge/${IDS.audio}.wav?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900`,
+      uploadUrl: `https://shakti-prime-production-files.s3.ap-south-1.amazonaws.com/1/knowledge/${IDS.audio}.wav?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900`,
       headers: {
         'content-type': 'audio/wav',
         'x-amz-checksum-sha256': 'tOLD1OW2p5gBEiM0RVZneImaq7zN7v8AESIzRFVmd3k=',
@@ -428,12 +428,12 @@ export const API_FIXTURES: Record<
     response: {
       fileId: IDS.photo,
       method: 'PUT',
-      uploadUrl: `https://shakti-prime-staging-files.s3.ap-south-1.amazonaws.com/1/signed_quote/${IDS.photo}.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost%3Bx-amz-checksum-sha256%3Bx-amz-server-side-encryption%3Bx-amz-server-side-encryption-aws-kms-key-id`,
+      uploadUrl: `https://shakti-prime-production-files.s3.ap-south-1.amazonaws.com/1/signed_quote/${IDS.photo}.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=900&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost%3Bx-amz-checksum-sha256%3Bx-amz-server-side-encryption%3Bx-amz-server-side-encryption-aws-kms-key-id`,
       headers: {
         'content-type': 'image/jpeg',
         'x-amz-checksum-sha256': 'o/HC1OW2p5gBEiM0RVZneImaq7zN3u/wARIjNEVWZ3g=',
         'x-amz-server-side-encryption': 'aws:kms',
-        'x-amz-server-side-encryption-aws-kms-key-id': 'alias/shakti-prime-staging-files',
+        'x-amz-server-side-encryption-aws-kms-key-id': 'alias/shakti-prime-production-files',
       },
       expiresAt: '2026-09-27T05:21:40.000Z',
     },

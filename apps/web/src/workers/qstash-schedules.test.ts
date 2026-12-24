@@ -36,14 +36,11 @@ describe('the QStash schedules of an environment', () => {
   });
 
   it('has one schedule per timed route, so the schedules and the monitors never drift', () => {
-    for (const environment of ['dev', 'staging', 'production'] as const) {
-      const routes = qstashSchedules(environment, SITE).map((s) => s.route);
-      expect(routes.sort()).toEqual(Object.keys(JOB_SCHEDULES).sort());
-    }
-    const dev = qstashSchedules('dev', 'https://dev.shaktiprime.com');
-    expect(dev.every((s) => s.scheduleId.endsWith('-dev'))).toBe(true);
-    expect(dev.find((s) => s.route === 'quote-expire')?.destination).toBe(
-      'https://dev.shaktiprime.com/api/v1/workers/quotes/expire',
+    const schedules = qstashSchedules('production', SITE);
+    expect(schedules.map((s) => s.route).sort()).toEqual(Object.keys(JOB_SCHEDULES).sort());
+    // QStash updates a schedule by its id: each keeps the ending it was made with.
+    expect(schedules.map((s) => s.scheduleId)).toEqual(
+      schedules.map((s) => `${s.route}-production`),
     );
   });
 
@@ -73,10 +70,9 @@ describe('the QStash schedules of an environment', () => {
     });
   });
 
-  it('accepts only the three hosted environments', () => {
+  it('accepts only the one hosted environment', () => {
     expect(hostedEnvironment('production')).toBe('production');
-    expect(hostedEnvironment('staging')).toBe('staging');
-    for (const value of ['local', 'prod', 'Production', '', undefined]) {
+    for (const value of ['local', 'dev', 'staging', 'prod', 'Production', '', undefined]) {
       expect(hostedEnvironment(value)).toBeUndefined();
     }
   });

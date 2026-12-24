@@ -20,8 +20,8 @@ import {
 } from './qstash';
 import { JOB_SCHEDULES, type ScheduledRoute } from './schedules';
 
-/** The hosted environments, each with its own schedules on the one QStash account. */
-export const HOSTED_ENVIRONMENTS = ['dev', 'staging', 'production'] as const;
+/** The one hosted environment; every schedule's id ends in its name, by which QStash updates it. */
+export const HOSTED_ENVIRONMENTS = ['production'] as const;
 export type HostedEnvironment = (typeof HOSTED_ENVIRONMENTS)[number];
 
 export function hostedEnvironment(value: string | undefined): HostedEnvironment | undefined {
@@ -42,7 +42,7 @@ export function unsetBlankQStashUrl(env: NodeJS.ProcessEnv): boolean {
 
 /** One QStash schedule, as `apps/web/scripts/qstash-schedule.ts` creates or updates it. */
 export interface QStashSchedule {
-  /** `<route>-<environment>`, so one environment's run never overwrites another's. */
+  /** `<route>-production`: QStash updates a schedule by its id, so an id never changes. */
   scheduleId: string;
   route: ScheduledRoute;
   destination: string;
@@ -85,7 +85,7 @@ const ROUTES: Record<ScheduledRoute, { path: string; retries: number; timeout: n
 };
 
 /**
- * Every schedule an environment needs, on its site (`siteUrl` is any address there, such as the
+ * Every schedule the environment needs, on its site (`siteUrl` is any address there, such as the
  * publisher's), on the crons of `JOB_SCHEDULES` that the routes' Sentry check-ins also read.
  */
 export function qstashSchedules(environment: HostedEnvironment, siteUrl: string): QStashSchedule[] {

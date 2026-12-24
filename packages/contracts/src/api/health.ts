@@ -3,8 +3,7 @@ import { z } from 'zod';
 /**
  * `GET /api/v1/health`: liveness only, no dependencies touched. `commit` is the git commit the
  * deployment was built from (`BOS_COMMIT_SHA`, which the release sets), null for a build made
- * without it: a release checks with it that staging serves the commit it is about to put on
- * production, and that production serves it afterwards. The repository is public, so the commit tells no one more than
+ * without it: a release checks with it that production serves the commit it deployed. The repository is public, so the commit tells no one more than
  * the code does.
  */
 export const HealthResponse = z
