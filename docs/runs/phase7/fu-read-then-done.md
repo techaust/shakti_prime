@@ -570,8 +570,57 @@ H1 first, then M1 and M2, which stand in every screen and every list. M3 and M4 
 
 ### Look at the helper's mends (seat 6, lane 1026)
 
-Judged on 799e91bde. The first of it: H1, M1 and M5; the rest follows.
+Judged on 799e91bde, by repeating seat 15's scenarios: the helper and the runner called with probes of my own (not kept), the hook mounted, the tests on a fresh database on 54332. **No critical and no high finding. The helper may merge as it is; N1 comes before the first screen is wired, and its mend is one sentence.** *Confirmed* means run by me, or read from end to end where it says so.
 
-- **H1, mended but for one way round it (N1).** A fact that is only named keeps the page's value over any number of refusals and other failures. It moves on when the page is read again **under** the open question: *confirmed on the hook*, page `prices: old`, refused, then a `router.refresh()` of anything: `seen.prices` is the new mark, the notice is gone, and the next press approves prices that nobody was shown.
-- **M1, mended.** What the notice says now and what is sent came from one record in every order I tried. One untrue sentence is left (N2).
-- **M5, mended.** Early return, a check only in a command run inside, a check only outside: each `internal`.
+#### The mends, one by one
+
+| | Verdict | Evidence |
+|---|---|---|
+| H1 | **Mended, with one way round left: N1** | A fact that is only named keeps the page's value over refusal after refusal and over another failure in between; the value moves on for a fact with a `show` alone |
+| M1 | **Mended**; an untrue sentence is left: N2 | Page read again after a refusal: notice and `seen` go together. Another failure in between: both stay. Page 10, 70 and 10 again: the notice of 60 comes back and 60 is sent, so they agree, and the command refuses it. The button's reload starts from nothing |
+| M2 | **Mended** for what the reviewer tried; N4 beside it | The child row alone names its changer, on Postgres. Equal times: the first row given, the header, wins; two people cannot write locked rows in one instant. A time Postgres writes with microseconds is read. Lines of a sales order, which keep no `updated_by`, do not fit the type, so nobody names them by mistake |
+| M3 | **Mended** | The letter is `internal` at the first call. Not refused, as they should not be: `z.coerce.date()` over a `Date` or a text with microseconds, a `Date` turned into its text, a sort, `trim`, lower case, `-0`, `1e21`. A bare `z.date()` is refused, rightly: the next press sends text |
+| M4 | **Mended in the helper**; the runner answers first: N3 | A `Set`, a `Map`, `{}`, half a `seen` and an unknown name are all refused |
+| M5 | **Mended** | `internal` for an early return, for a check only in a command run inside, and for one only outside. A command that throws first tells its own refusal and writes nothing. A person in production meets nothing of it, by design. What it cannot see is listed below |
+| L1 | **Partly: N3** | Rights that grew: "Refresh". A new version of the app: still the old sentence |
+| L2 | **Mended** | Names, `bigint`, a time that is none: `internal` before anything is compared |
+| L3, L4 | **Mended** | "you", "What you read" |
+| L5, L7 | **Mended** in steps 3 and 2 of the recipe | Read |
+| L6 | **Mended** | A refused row holds nothing of `seen` at any depth, on Postgres too. The log has the names of facts, the kept answer is the command's own, the key keeps a hash |
+
+#### Findings
+
+| | Severity | What, where | Mend |
+|---|---|---|---|
+| N1 | **Medium**, *confirmed on the hook* | **A page read again under an open question agrees to what was only named.** `use-as-read.ts:64, 82, 121`; AGENTS §5 step 7. Page `prices: old`, refused, notice "Prices, open this page again". Then the page is read again beneath the question (a `router.refresh()` as the refusal lands, or of another part): `seen.prices` is the new mark, the notice is gone, and the next press approves prices that nobody was shown. Step 7 tells only a **form** to keep the facts it was opened with. `feat/vs-prices` does refresh on a refusal and is safe only because its approval keeps a copy (`asked`) of its own accord | Step 7: "A question and a form give the facts they were opened with, kept as they open, never the page's as it is read again under them." |
+| N2 | Low, *confirmed on the hook* | **The notice can call the old value "Now".** `use-as-read.ts:94, 103-114` ask for `show` at each drawing, while `seen` was decided at the refusal. A `show` given only when the list is short: refused, only named; then `connection_lost`, and the notice says "What you read: old. Now: old", without the button, and "press the button again". That press is refused, so nothing is written. `feat/vs-prices` met it and works around it with a state of its own (`tooMany`). Beside it: a `show` that says less than the fact (a time to the minute, "12 prices") shows the same twice and moves `seen` on | Keep the names shown in `Told` and draw from them. Step 7: "`show` says the whole fact, or is left out" |
+| N3 | Low, *confirmed through the runner* | **L1 and the lead's word on M4 stop at the runner.** `run-command.ts:337-346`: a recipe-like input (`seen: Facts.strict()`, as every command on the three branches has it) refuses `{}`, a `seen` without a newer fact and one with a fact too many before the helper is asked: `validation_failed`, `seen.place`, "Some details are missing or incorrect. Please check and try again.", at every press until the page is loaded again | In `checkedInput()`: when every issue's path begins with `seen`, `conflict` with `reason: 'conflict'`. No caller changes |
+| N4 | Low, *confirmed by reading* | **`lastChangeOf()` is wrong where the database or a worker writes a row and leaves `updated_by`.** The trigger moves `updated_at` all the same. `app.record_order_milestone_failure()` (0268) does it to `sales_orders`: Suresh changes the order at 14:00, the worker marks it at 14:54, and the notice says "Last changed 14:54 by Suresh"; with a line's change by another in between it names the wrong person. The commands of the high rows call it on `sales_orders` already (`sales.order.cancel`) | Step 3, to the cases of `{}`: "or is written by a worker or a function of the database that leaves `updated_by` as it was" |
+| N5 | Low, *confirmed* | **Two gaps in the recipe.** It names `src/command/changed-meanwhile.ts`, which is neither here nor on `main` (only on `vs-settings-work`, `vs-visits`, `vs-projects`, `vs-home-work`). And step 2 says that the runner fails an unchecked command, but not what a command with a comparison of its own does: `ctx.heldToPage?.()` stands in no document | Merge near one of those four; half a sentence in step 2 |
+| N6 | Low, *confirmed by reading* | `docs/05-database.md:457` says the runner removes "the same fields" as the function; it now leaves out `seen` as well | A few words |
+
+#### What M5 cannot see
+Tried, and each wrote in silence: a check that is not awaited (the lint's rule on promises should find it; not tried), `ctx.heldToPage()` called alone, a `seen` of each line (`lines[].seen`), a schema that is not strict and does not know `seen`, and a fact that is sent and forgotten in the DTO, which `z.object` drops without a word. A check after the first write is not seen either, but a refusal there still takes the write back. All need step 9's test, and M5 itself speaks only in a test that sends `seen`.
+
+#### The 12 faults, and 15 more
+Each put in alone, run, and taken out. *Which twelve seat 15 meant is my reading, as it was the builder's.*
+
+| Where | The fault | Caught by |
+|---|---|---|
+| `result.ts` | `asRead` let through of any code; passed on unparsed | `result.test.ts`, "only of a conflict and only whole" (both) |
+| `use-command.ts` | `asRead` not handed on | `use-command.hook.test.ts`, "as it came" |
+| `use-as-read.ts` | `seen` takes every fact; a second refusal is told from the page; the record stands after the page was read again; it stays after the press passed | "never agrees to a fact it can only name"; "says who, when and what"; "goes by the page once that is read anew"; "keeps showing what it sends" |
+| The kit | the notice does not take the focus; it is not made anew at a second refusal | **No unit test.** By reading, both `/design` journeys (`toBeFocused()` after each press); I did not run them |
+| The kit | it is not described by its words | `choices.test.tsx`, "is a group named by what happened" |
+| The contract | a detail of its own let through; a changed fact not given | `as-read.test.ts`, "refuses a detail of its own", "refuses a changed fact that is not given" |
+
+The 15 more, all caught: in the hook, a second refusal not taken; in the kit, the values the wrong way round and the dialog without the notice; in the contract, a sentence for a name; in the helper, `undefined` counted as sent (the one that nothing caught before), a missing fact let through, the old sentence, no second run through the DTO, the oldest row for the newest, the maker named though changed since, a `Map` compared as nothing; in the runner, no look at all, a check that does not say so, a press without `seen` refused; in the redaction, `seen` kept.
+
+#### For the six areas
+- **The recipe to the letter** leads right on the command's side but for N4. On the page's side it leads to N1 in a question.
+- **The builder's claims about other branches,** checked where a wrong one could let a write pass: `finance.expense.claim.update` does stand behind `!sameSpends()`, and `privacy.request.erase` does compare in its own way; both fail loudly, neither in silence. `fix/fu-joined-retention` and `fix/fu-lead-asker` carry the erasure's `seen` too and are not named: the same line is due there. On `feat/vs-prices` a person without the prices is now refused before the check.
+- **A question for the lead:** a person who may read none of the facts is refused with "Refresh the page" for ever if the page sends `seen` for them (`sales.credit.release` and `inventory.stock.adjust` on the session's branch do so with a DTO of nothing). Such a page has to send none; that will clash with "`seen` is required of a person" once the list is empty.
+- **`main`,** 68 commits ahead, touches `en.json` and `docs/08-design-system.md` of these files, nothing of the helper; a trial merge has no conflict.
+
+#### Run, and not run
+Green, each through the lock: the helper, the runner and the redaction (135), `tests/commands/as-read.test.ts` on a fresh database (15). The hook, `use-command` and `result` (27), the kit's choices (27) and the contract (9). **Not run:** the `/design` journeys and any other (nobody to sign in with), the pictures, the build, lint, typecheck, and the whole `pnpm test:security`, which is GitHub's; no finding hangs on them.
