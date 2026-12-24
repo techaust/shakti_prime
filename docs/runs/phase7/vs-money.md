@@ -373,6 +373,21 @@ A thorough piece, pictures and all. The shared files you changed are confirmed (
 3. The list to be paid can be downloaded before the month is paid, as the person who pays works from it.
 4. The five pictures of `shell.spec.ts` come with `feat/vs-shell`.
 
+### 24-12-2026, the lead: the review of the money area
+
+717 sums held against the rows, and the three that matter found where nobody had looked: between the page and the press. **All sixteen are mended in one round,** with the three points of the lead's own answer above. The rule behind 1, 2 and 9, for every command of this area: **what is paid, matched or decided is exactly what stood on the page, or nothing happens and the person is shown what changed.**
+
+1. **Finding 1:** *Pay a month* sends a fingerprint of the claims it showed (each claim with its sum), the count and the total. The command takes the claims under their locks, and refuses when any of the three differs: "Something changed while this was open: 1 claim of ₹5,000.50 was paid by <name>. Nothing was paid now." with the new list. The list downloaded before the payment carries the same fingerprint in its name, and the run keeps it, so that a bank file can always be laid beside what was paid. The answer says the sum that was paid, never only the month.
+2. **Finding 2:** the match sends the record's version and the amount as shown, and the order's open amount; it refuses when one moved.
+3. **Finding 3:** "over" adds up only the jobs that have a whole budget. The others stand beside it by their number: "4 jobs have no budget for some of their items". `rollupJobCosts` and the test that pinned the old sum change with it; the one read serves the Executive's page and the reports too, so every place that shows this total is looked at and named.
+4. **Finding 4:** the billed jobs' own margin, from the same jobs as the revenue beside it. The margin of all jobs is not said where revenue of three stands.
+5. **Finding 5:** also for the audit: a decision that came second is no denied call.
+6. **Finding 7:** the book that is furthest behind is named, with its time.
+7. **Finding 9:** the step the person saw is sent; a claim that moved on is shown as it is now.
+8. **A test for each** in which the sum, the version or the step changes between the page and the press, on two connections.
+
+Then `report: vs-money fixes` with your scores; the same reviewer looks again. A screen below 9 says what it still lacks.
+
 ## Review
 
 ### 24-12-2026, seat 5 (lane 876): the review
