@@ -1,16 +1,16 @@
 'use client';
 
 import type { StockCountReviewDto, StockCountState } from '@shakti/contracts';
-import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
+import { toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { getStockCountReview, recountStockCount } from '../../../actions/stock-counts';
+import { getStockCountReview } from '../../../actions/stock-counts';
 import { SaveFailure } from '../../screens/failure';
-import { useCommand, useQuery } from '../../screens/use-command';
+import { useQuery } from '../../screens/use-command';
 import type { MissingSerial } from './post-count-dialog';
 
 // Each form is fetched when it is first opened.
@@ -25,7 +25,7 @@ interface CountKey {
   countId: string;
 }
 
-const Tasks = createContext<{
+export const CountTasksContext = createContext<{
   count: CountKey;
   post: (returnFocusTo: ReturnFocusTo) => void;
   cancel: (returnFocusTo: ReturnFocusTo) => void;
@@ -86,7 +86,7 @@ export function CountTasks({
   };
 
   return (
-    <Tasks
+    <CountTasksContext
       value={{
         count: { entityId, countId },
         post: (to) => {
@@ -119,23 +119,7 @@ export function CountTasks({
           onClose={close}
         />
       ) : null}
-    </Tasks>
-  );
-}
-
-/** Opens the question that posts the count. */
-export function PostCountButton({ children }: { children: ReactNode }) {
-  const { post } = use(Tasks);
-  const button = useRef<HTMLButtonElement>(null);
-  return (
-    <Button
-      ref={button}
-      onClick={() => {
-        post(() => [button.current]);
-      }}
-    >
-      {children}
-    </Button>
+    </CountTasksContext>
   );
 }
 
@@ -152,7 +136,7 @@ export function CountMore({
 }) {
   const t = useTranslations('inventory.counts');
   const shell = useTranslations('shell');
-  const { cancel } = use(Tasks);
+  const { cancel } = use(CountTasksContext);
   const button = useRef<HTMLButtonElement>(null);
   if (links.length === 0 && !cancels) return null;
   return (
@@ -182,42 +166,5 @@ export function CountMore({
 
 /** Says why the last thing asked of the count did not happen. */
 export function CountFailure() {
-  return use(Tasks).failure;
-}
-
-/** Asks for an item in a bin to be counted again; the page then says so in its row. */
-export function CountAgainButton({
-  binId,
-  itemId,
-  itemName,
-  binCode,
-}: {
-  binId: string;
-  itemId: string;
-  itemName: string;
-  binCode: string;
-}) {
-  const t = useTranslations('inventory.counts.review');
-  const router = useRouter();
-  const { count } = use(Tasks);
-  const again = useCommand(recountStockCount);
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <Button
-        size="sm"
-        variant="secondary"
-        pending={again.pending}
-        aria-label={t('recountItem', { name: itemName, bin: binCode })}
-        onClick={() => {
-          again.run({ ...count, binId, itemId }, () => {
-            toast.success(t('recountAsked'));
-            router.refresh();
-          });
-        }}
-      >
-        {t('recount')}
-      </Button>
-      {again.failure === undefined ? null : <SaveFailure failure={again.failure} />}
-    </span>
-  );
+  return use(CountTasksContext).failure;
 }

@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { returnActHref, returnHref } from '../../screens/returns';
-import { dayWords } from '../dispatch/dispatch-words';
+import { listDay } from '../inventory/list-day';
 
 /** What the reader does with a company's returns: takes customers' goods in, sends goods to vendors. */
 export interface ReturnRights {
@@ -90,7 +90,7 @@ export async function ReturnWorkList({
   now: Date;
 }) {
   const t = await getTranslations('returns.work');
-  const day = await dayWords(now);
+  const day = await listDay(now);
   const drawn = new Map(rows.map((row) => [row.id, standingOf(t, row, rightsOf(row.entityId))]));
   const acts = [...drawn.values()].some((standing) => standing.action !== undefined);
   const about = (row: ReturnWorkRowDto) =>
@@ -144,7 +144,7 @@ export async function ReturnWorkList({
           id: 'day',
           header: finished ? t('columns.finished') : t('columns.since'),
           cell: (row) => (
-            <time dateTime={dayOf(row)} className="tabular-nums">
+            <time dateTime={dayOf(row)} className="whitespace-nowrap tabular-nums">
               {day(dayOf(row))}
             </time>
           ),

@@ -10,13 +10,8 @@ import { pickDispatch, resolveDispatchScan } from '../../actions/dispatch';
 import { dispatchHref, plainQty } from '../../screens/dispatch';
 import { CameraDialog, useScannedCodes } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
-import {
-  SerialEntry,
-  WorkCard,
-  WorkLines,
-  WorkProgress,
-  type WorkLine,
-} from '../inventory/bin-work';
+import { WorkCard, WorkLines, WorkProgress, type WorkLine } from '../inventory/bin-work';
+import { SerialEntry } from '../inventory/serial-entry';
 import { SaveFailure } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';

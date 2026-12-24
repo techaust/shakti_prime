@@ -209,7 +209,10 @@ async function Sources({
             const name = row.party ?? t('partyHidden');
             const facts = [
               ...(row.place === null ? [] : [row.place]),
-              t(`source.${kind}`, { number: row.sourceNo }),
+              t(`source.${kind}`, {
+                number: row.sourceNo,
+                first: row.place === null ? 'yes' : 'no',
+              }),
               ...(row.orderNo === null ? [] : [row.orderNo]),
               ...(companies?.[row.entityId] === undefined ? [] : [companies[row.entityId]]),
             ];

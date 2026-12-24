@@ -188,15 +188,20 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
   // (WCAG 1.4.3); they stay a step lighter than muted text.
   const textSubtle = reach(surface2, min.text + 0.1, accent.h, tint, toward);
   // Inputs are identified by their outline alone, so it must reach 3:1 (WCAG 1.4.11).
-  // The same line goes round the open page in the menu, on the ground; a light ground is the
-  // darker of the two, so the line is measured there.
-  const borderStrong = reach(
+  // The same line goes round the open page in the menu, on the ground, and in the list of the
+  // settings, on surface-2. A light ground is darker than the surface, so the line is measured
+  // there; where surface-2 is the harder one, it reaches the minimum on that too.
+  const lineOnSurface = reach(
     dark ? surface : ground,
     Math.max(3.2, min.ui + 0.2),
     accent.h,
     tint,
     toward,
   );
+  const borderStrong =
+    contrastRatio(lineOnSurface, surface2) >= min.ui
+      ? lineOnSurface
+      : reach(surface2, min.ui + 0.1, accent.h, tint, toward);
 
   // The accent fill carries a white label. When white on the accent input misses the text
   // minimum (only the high-contrast variants), a light theme deepens the fill until it passes;

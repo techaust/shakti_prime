@@ -99,7 +99,7 @@ test.describe('returns and leftover stock', () => {
       if ((await bin.inputValue()) === '') await bin.selectOption({ index: 1 });
       await item.getByRole('button', { name: 'Save this part' }).click();
       const decided = page.getByRole('region', { name: /^What was decided/ });
-      await expect(decided.getByText('1 back on the shelf')).toBeVisible();
+      await expect(decided.getByText('1 back on the shelf', { exact: true })).toBeVisible();
       await expect(decided.getByText(kept)).toBeVisible();
       // The keyboard goes on to what is left.
       await expect(item).toBeFocused();
@@ -109,7 +109,7 @@ test.describe('returns and leftover stock', () => {
       await item.getByLabel('Why is it written off?').fill('The casing is cracked');
       await item.getByRole('button', { name: 'Save and finish' }).click();
       await expect(page.getByText('Finished', { exact: true })).toBeVisible();
-      await expect(decided.getByText('1 written off')).toBeVisible();
+      await expect(decided.getByText('1 written off', { exact: true })).toBeVisible();
       await expect(decided.getByText(broken)).toBeVisible();
       // Nothing is left to do here, so the keyboard is where it was, not at the top.
       await expect(page.getByRole('group', { name: 'What this return waits for' })).toBeFocused();
@@ -167,11 +167,10 @@ test.describe('returns and leftover stock', () => {
       await dialog.getByRole('button', { name: 'Use leftover stock' }).click();
       await expect(dialog).toBeHidden();
       await expect(leftovers.getByText('1 taken for this dispatch')).toBeVisible();
-      // The rest is picked from the godown as usual: the line is the one open, chosen already.
-      await page.getByRole('button', { name: 'Pick', exact: true }).click();
-      await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
-      await page.getByRole('link', { name: 'Back to the dispatch' }).click();
-      await dialogDo(page, 'Mark ready', 'Mark ready');
+      // The rest is picked from the godown as usual: the line is the one in hand.
+      await (await hydrated(page.getByRole('button', { name: 'Save', exact: true }))).click();
+      await expect(page.getByRole('heading', { name: 'Everything is picked' })).toBeVisible();
+      await dialogDo(page, 'Mark it ready', 'Mark ready');
       await dialogDo(page, 'Send off', 'Send off');
       await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
     });

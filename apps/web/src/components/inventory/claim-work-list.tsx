@@ -10,7 +10,7 @@ import {
   type ClaimAct,
   type ClaimRights,
 } from '../../screens/warranty';
-import { dayWords } from '../dispatch/dispatch-words';
+import { listDay } from './list-day';
 
 interface Standing {
   tone: StatusTone;
@@ -74,7 +74,7 @@ export async function ClaimWorkList({
   now: Date;
 }) {
   const t = await getTranslations('warranty.work');
-  const day = await dayWords(now);
+  const day = await listDay(now);
   const actOf = (row: ClaimWorkRowDto): ClaimAct | undefined => {
     const act = row.waitsFor === null ? undefined : ACT_OF[row.waitsFor];
     return act !== undefined && mayAct(act, rightsOf(row.entityId)) ? act : undefined;
@@ -84,7 +84,10 @@ export async function ClaimWorkList({
     [
       ...(row.village === null ? [] : [row.village]),
       ...(finished && row.itemName !== null ? [row.itemName] : []),
-      t('claim', { claim: row.claimNo }),
+      t('claim', {
+        claim: row.claimNo,
+        first: row.village === null && !(finished && row.itemName !== null) ? 'yes' : 'no',
+      }),
       ...(companies?.[row.entityId] === undefined ? [] : [companies[row.entityId]]),
     ].join(', ');
   return (
@@ -116,7 +119,10 @@ export async function ClaimWorkList({
             const { tone, badge, detail } = standingOf(t, row);
             return (
               <span className="flex flex-col items-start gap-0.5">
-                <StatusBadge tone={tone}>{badge}</StatusBadge>
+                {/* A long vendor's name takes a second line in place of leaving a phone's card. */}
+                <StatusBadge tone={tone} className="h-auto min-h-5 whitespace-normal">
+                  {badge}
+                </StatusBadge>
                 {detail === null ? null : (
                   <span className="text-text-muted text-body-dense">{detail}</span>
                 )}
@@ -136,7 +142,7 @@ export async function ClaimWorkList({
           id: 'day',
           header: t(`columns.day.${view}`),
           cell: (row) => (
-            <time dateTime={row.since} className="tabular-nums">
+            <time dateTime={row.since} className="whitespace-nowrap tabular-nums">
               {day(row.since)}
             </time>
           ),

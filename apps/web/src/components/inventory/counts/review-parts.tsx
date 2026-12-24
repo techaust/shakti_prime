@@ -10,7 +10,7 @@ import { formatQty } from '../../../screens/inventory';
 import { oneOf } from '../../../screens/words';
 import { STOCK_REASONS } from '../../../screens/contract-values';
 import { formatSignedQty, type ReviewItem } from '../../../screens/stock-counts';
-import { CountAgainButton, PostCountButton } from './count-tasks';
+import { CountAgainButton, PostCountButton } from './review-buttons';
 
 const signed = (qty: string) => formatSignedQty(qty, formatQty);
 /** What the records held: a movement during the count may have taken them below zero. */

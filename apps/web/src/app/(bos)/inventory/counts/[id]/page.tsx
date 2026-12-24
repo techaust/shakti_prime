@@ -1,4 +1,5 @@
-import type { StockCountSheetRowDto } from '@shakti/contracts';
+import type { StockCountDto, StockCountSheetRowDto } from '@shakti/contracts';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -74,8 +75,23 @@ export default async function CountingPage({
         allBins={rows.length <= ALL_BINS_UP_TO}
         bins={bins}
         canReview={can('inventory.stock.adjust', 'entity')}
+        ended={<CountEnded count={count} />}
       />
     </CountTasks>
+  );
+}
+
+/** What became of a count that is no longer counted. */
+async function CountEnded({ count }: { count: Pick<StockCountDto, 'state' | 'cancelReason'> }) {
+  const { state, cancelReason } = count;
+  if (state === 'open' || state === 'counting') return null;
+  const t = await getTranslations('inventory.counts.sheet.ended');
+  return (
+    <NoticeBand
+      tone={state === 'cancelled' ? 'plain' : 'done'}
+      title={t(state === 'cancelled' || state === 'posted' ? state : 'sent')}
+      {...(cancelReason === null ? {} : { detail: cancelReason })}
+    />
   );
 }
 

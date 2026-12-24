@@ -9,7 +9,7 @@ import { dispatchHref, plainQty } from '../../screens/dispatch';
 import { stockCardHref } from '../../screens/inventory';
 import { orderHref } from '../../screens/orders';
 import { returnHref } from '../../screens/returns';
-import { dayWords } from '../dispatch/dispatch-words';
+import { listDay } from '../inventory/list-day';
 import { LeftoverMore } from './leftover-more';
 
 const muted = 'text-text-muted text-body-dense';
@@ -51,7 +51,7 @@ export async function LeftoverList({
   now: Date;
 }) {
   const t = await getTranslations('returns.leftoverList');
-  const day = await dayWords(now);
+  const day = await listDay(now);
   const could = (row: LeftoverRowDto): ReactNode => {
     if (row.state !== 'available') {
       return (

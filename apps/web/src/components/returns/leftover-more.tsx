@@ -2,14 +2,13 @@
 
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef, useState, type ComponentProps } from 'react';
+import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 
-// Few leftovers are ever written off, so its question is fetched when it is asked.
-const WriteOffQuestion = dynamic(
-  () => import('./write-off-question').then((m) => m.WriteOffQuestion),
-  { loading: () => null },
+// Few leftovers are ever written off, so its question is fetched when it is asked. It never draws on
+// the server, so React's own lazy does, which weighs nothing on the list.
+const WriteOffQuestion = lazy(() =>
+  import('./write-off-question').then((m) => ({ default: m.WriteOffQuestion })),
 );
 
 /** The leftover a row stands for. */
@@ -65,13 +64,15 @@ export function LeftoverMore({
         items={items}
       />
       {asking ? (
-        <WriteOffQuestion
-          lot={lot}
-          returnFocusTo={() => [button.current]}
-          onClose={() => {
-            setAsking(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <WriteOffQuestion
+            lot={lot}
+            returnFocusTo={() => [button.current]}
+            onClose={() => {
+              setAsking(false);
+            }}
+          />
+        </Suspense>
       ) : null}
     </>
   );

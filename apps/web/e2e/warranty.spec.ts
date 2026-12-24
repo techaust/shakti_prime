@@ -143,7 +143,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(send).toBeFocused();
 
     // To the vendor with their number, from the list's own button.
-    await page.goto('/inventory/warranty');
+    await page.goto('/inventory/warranty?state=replacement_issued');
     const claimId = new URL(claimPage).pathname.split('/').at(-1) ?? '';
     await page.locator(`a[href*="${claimId}"][href*="act=send"]`).click();
     const rma = page.getByRole('dialog', { name: 'Send the faulty one to its vendor?' });

@@ -132,7 +132,7 @@ describe('ClaimWorkList', () => {
   it('says that a customer is not shown, and names the company', async () => {
     const text = await listed(row({ customerName: null, village: null }), NONE);
     expect(text).toContain('Name not shown to you');
-    expect(text).toContain('claim WC-33, First company');
+    expect(text).toContain('Claim WC-33, First company');
   });
 });
 
