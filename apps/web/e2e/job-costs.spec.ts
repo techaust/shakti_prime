@@ -27,12 +27,13 @@ const NOT_FOUND = /^We couldn[’']t find this screen$/;
 const PERIOD_LINE = /^Orders confirmed from /;
 
 /**
- * What the other journeys' orders and the clock move: the line of the whole period, the counts on
- * the tabs, and the rows that are not this journey's.
+ * What the other journeys' orders and the clock move: the line of the whole period, the tabs with
+ * their counts, and the rows that are not this journey's.
  */
 const moving = (page: Page, list: Locator, mine: string) => [
   page.getByText(PERIOD_LINE),
-  page.getByRole('navigation', { name: 'Job costs by view' }).locator('span'),
+  // Whole, since a count of one figure more moves the tabs after it.
+  page.getByRole('navigation', { name: 'Job costs by view' }),
   list.locator('tbody tr, li').filter({ hasNotText: mine }),
 ];
 const SHEET = `/finance/job-costs/${J.orderId}?company=${String(J.entityId)}`;
@@ -164,11 +165,7 @@ test.describe('job costs as Accounts', () => {
     // Every job of the company confirmed this month counts here, other journeys' among them, so
     // the figures are masked.
     await snap(page, 'job-costs-by-engineer', {
-      mask: [
-        page.getByText(PERIOD_LINE),
-        tabs.locator('span'),
-        byEngineer.locator('tbody tr, tfoot tr, li'),
-      ],
+      mask: [page.getByText(PERIOD_LINE), tabs, byEngineer.locator('tbody tr, tfoot tr, li')],
     });
     // The engineer's row opens the jobs that engineer visited, the seed's among them.
     await engineer.getByRole('link', { name: 'Ravi Meena' }).click();

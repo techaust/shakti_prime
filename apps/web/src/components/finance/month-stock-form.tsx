@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { recordStockValuation, reviseStockValuation } from '../../actions/stock-valuation';
 import { STOCK_CHECK_NOTE_MAX, STOCK_CHECK_REASON_MAX } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
@@ -62,6 +62,12 @@ export function MonthStockForm({
   const revising = useCommand(reviseStockValuation);
   const { pending, failure } = recorded === undefined ? recording : revising;
   const { fieldError, formFailure } = useFieldFailure(failure, ['tallyValue', 'note', 'reason']);
+  // On a phone Record stands in the bar and the refusal under the last box: it is brought into sight.
+  const refusal = useRef<HTMLDivElement>(null);
+  const refused = formFailure?.attempt;
+  useEffect(() => {
+    if (refused !== undefined) refusal.current?.scrollIntoView({ block: 'nearest' });
+  }, [refused]);
   const changes = (['tallyValue', 'note', 'reason'] as const).filter(
     (name) => typed[name].trim() !== saved[name],
   ).length;
@@ -210,7 +216,11 @@ export function MonthStockForm({
             />
           </Field>
         )}
-        <FailureMessage failure={formFailure} />
+        {formFailure === undefined ? null : (
+          <div ref={refusal}>
+            <FailureMessage failure={formFailure} />
+          </div>
+        )}
       </form>
       {guard.question}
     </FormPage>
