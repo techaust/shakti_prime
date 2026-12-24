@@ -1,21 +1,17 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
-import { BELL_POLL_MS } from '../../screens/notices';
+import { BELL_POLL_MS } from '../../screens/bell';
+import { CountBadge } from '../shell/count-badge';
+import { ShellIcon } from '../shell/shell-icon';
+import { preload, useShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
-const NotificationPanel = dynamic(() =>
-  import('./notification-panel').then((m) => m.NotificationPanel),
-);
-
-function preloadPanel(): void {
-  void import('./notification-panel');
-}
+const loadPanel = () => import('./notification-panel').then((m) => m.NotificationPanel);
+const preloadPanel = preload(loadPanel);
 
 /**
  * The bell in the top bar (docs/03-roadmap-appendix/phase1.md §8.1) with the unread count, asked for again
@@ -32,9 +28,7 @@ export function NotificationBell({
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
-  const [open, setOpen] = useState(false);
-  // Mounted from the first opening on, so the centre keeps its list like any dialog.
-  const [wanted, setWanted] = useState(false);
+  const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
     let alive = true;
@@ -77,34 +71,23 @@ export function NotificationBell({
         aria-expanded={open}
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={() => {
-          setWanted(true);
-          setOpen(true);
-        }}
+        onClick={show}
       >
-        <Bell aria-hidden />
+        <ShellIcon name="notifications" />
         {count === null || count === 0 ? null : (
-          // data-dynamic: the count moves as notices arrive, so screenshots mask it.
-          <span
-            aria-hidden
-            data-dynamic
-            data-testid="bell-count"
-            className="bg-accent text-accent-fg absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-medium"
-          >
-            {count >= 100 ? t('bellMore') : count}
-          </span>
+          <CountBadge testId="bell-count">
+            {count >= 100 ? t('bellMore') : String(count)}
+          </CountBadge>
         )}
       </Button>
-      {wanted ? (
-        <NotificationPanel
-          open={open}
-          pushKey={pushKey}
-          onOpenChange={setOpen}
-          onUnreadChange={(change) => {
-            setCount((current) => (current === null ? current : change(current)));
-          }}
-        />
-      ) : null}
+      {draw({
+        open,
+        pushKey,
+        onOpenChange: setOpen,
+        onUnreadChange: (change) => {
+          setCount((current) => (current === null ? current : change(current)));
+        },
+      })}
     </>
   );
 }

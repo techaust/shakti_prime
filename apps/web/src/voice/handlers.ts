@@ -28,7 +28,7 @@ import { voiceDispatchModel } from '../integrations/voice/voice-model';
 import { logger } from '../log';
 import { signingKeys, SigningKeyError, type Env, type SigningKeys } from '../realtime/keys';
 import { bosIssuer } from '../realtime/token';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { signVoiceGrant } from './token';
 
@@ -203,6 +203,8 @@ export async function startVoiceSessionRoute(
   );
   if (limited !== undefined) return limited;
 
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   let input: VoiceSessionRequest;
   try {
     const text = await readTextWithin(request, VOICE_SESSION_BODY_MAX_BYTES);
@@ -360,6 +362,8 @@ export async function refreshVoiceTokenRoute(
   );
   if (limited !== undefined) return limited;
 
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   let text: string | undefined;
   try {
     text = await readTextWithin(request, EMPTY_BODY_MAX_BYTES);

@@ -141,6 +141,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // payment and a partner's commission and writes the ledger through definers, and reads no
     // target, order, commission or statement by a person's rule.
     { key: 'hr.incentives.process', scope: 'all' },
+    // Approved leave on the visit schedule (`projects.unavailability.record_leave`): it writes the
+    // time away of one approved leave through one definer, which reads the person and the days from
+    // the request, and reads no leave, employee or schedule by a person's rule.
+    { key: 'projects.unavailability.process', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

@@ -13,7 +13,9 @@ import { indexJobOf } from '../knowledge/job';
 import { discardVaultMasker, maskingConfigured, vaultMasker } from '../ocr/vault-masker';
 import { handleHandoverEvent } from '../handover/handover-event';
 import { handleProjectDraft } from '../projects/draft-event';
+import { handleLeaveEvent } from '../projects/leave-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
+import { handlePersonLeaveChanged } from '../projects/person-leave-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 // G6: the demotion's notice, then its alert.
 import { notifyThenReportDemotion } from '../agent-alerts';
@@ -161,6 +163,13 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     },
   },
   'calls.dial.completed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleCallSummaryEvent(event, ctx);
+    },
+  },
+  // A failed call transcript a person asked for again: the same work as an ended dial's.
+  'calls.transcript.requested': {
     ordering: 'every',
     handle: async (event, ctx) => {
       await handleCallSummaryEvent(event, ctx);
@@ -417,6 +426,35 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
   'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
   'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
+  // Approved leave is the person's time away on the visit schedule, and leave HR cancels comes off
+  // it: each event makes the schedule equal the leave, however often or in whatever order it is
+  // delivered. A visit already booked on those days shows as a clash and is not moved.
+  'hr.leave.approved': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleLeaveEvent(event, ctx);
+    },
+  },
+  'hr.leave.changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleLeaveEvent(event, ctx);
+    },
+  },
+  // A sign-in linked late, corrected or taken away, and a person who starts or stops going on
+  // visits: all their leave moves, in every company that holds any, as it is read now.
+  'hr.employee.sign_in_changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handlePersonLeaveChanged('employee', event, ctx);
+    },
+  },
+  'projects.visit_people.changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handlePersonLeaveChanged('person', event, ctx);
+    },
+  },
 };
 
 /** DP1: an erasure's files lose their bytes. */

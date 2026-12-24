@@ -31,6 +31,7 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
       field: ${{ steps.diff.outputs.field }}
+      load: ${{ steps.diff.outputs.load }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +43,36 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
+          # What the load harness is made of, one extended pattern a line: its own files, the modules
+          # its seed imports, and the server actions, pages, routes and input contracts its scenarios
+          # call; and what its job is made of: this file, the lockfile (Next's and React's own formats,
+          # which its scenarios read) and the test clock its callers carry.
+          # e2e/support/ci-journeys.test.ts fails when the harness reaches a file not named here.
+          LOAD_PATHS: |-
+            ^tools/load/
+            ^\.github/workflows/ci\.yml$
+            ^pnpm-lock\.yaml$
+            ^apps/web/src/test-clock\.ts$
+            ^apps/web/scripts/demo-data-target\.ts$
+            ^apps/web/e2e/support/totp\.ts$
+            ^apps/web/src/auth/(create-auth|deps|operator-principal|session-principal)\.ts$
+            ^apps/web/src/files/uploads\.ts$
+            ^apps/web/src/workers/(outbox|events/system-principal|files/handle-file-uploaded)\.ts$
+            ^apps/web/src/actions/(calling|files|imports|orders|quotes|result|search|support)\.ts$
+            ^apps/web/src/app/\(bos\)/(calling|home|imports/new|imports/\[entityId\]/\[jobId\]|orders/new|quotes/new)/page\.tsx$
+            ^apps/web/src/app/api/v1/(health|ingest/leads)/route\.ts$
+            ^apps/web/src/ingest/
+            ^packages/contracts/src/api/(files|ingest)\.ts$
+            ^packages/contracts/src/commands/(crm/calls|imports/jobs|sales/orders|sales/quotes)\.ts$
+            ^packages/contracts/src/dto/(quote|sales-order|search)\.ts$
+            ^packages/domain/src/command/execute\.ts$
+            ^packages/domain/src/commands/(admin/(invite-user|two-factor-reset)|agents/config)\.ts$
+            ^packages/domain/src/commands/(catalogue/(items|pump-curve)|pricing/(price-lists|set-price)|tax/set-tax-rate)\.ts$
+            ^packages/domain/src/commands/crm/(assign-opportunity|caller-profiles|create-lead|ingest-lead|ingest-sources|record-sizing|set-account-tier)\.ts$
+            ^packages/domain/src/commands/imports/(commit|create|map|preview)-job\.ts$
+            ^packages/domain/src/(crm/ingest-key|imports/parse|numbering/financial-year|ports/mailer)\.ts$
+            ^packages/domain/src/queries/(admin/list-users|agents/settings|catalogue/(catalogue-queries|list-items)|crm/ingest-sources)\.ts$
+            ^packages/domain/src/queries/(files/file-queries|org/list-entities|platform/outbox-health|pricing/(list-prices|price-tiers))\.ts$
         run: |
           # The field app's native build runs only when the app or the lockfile changed (F1): on
           # main, in what the push or the merge brought; elsewhere, in the branch against main.
@@ -66,6 +97,12 @@ jobs:
             exit 0
           fi
           field "$BASE...$HEAD"
+          # The load harness is checked on pull requests and their branches only, as the journeys are.
+          if git diff --name-only --no-renames "$BASE...$HEAD" | grep -qE -f <(printf '%s\n' "$LOAD_PATHS"); then
+            echo "load=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "load=false" >> "$GITHUB_OUTPUT"
+          fi
           # Without rename detection, a file moved into docs/ is listed under its old path too.
           files=$(git diff --name-only --no-renames "$BASE...$HEAD")
           echo "$files"
@@ -201,12 +238,24 @@ jobs:
       # Moderate and above; reviewed exceptions are listed with their reason in pnpm-workspace.yaml.
       - run: pnpm audit --audit-level=moderate
 
-  security:
-    name: Security suite (real Postgres)
+  # The security suite in three parts at once, one for each workspace that has one, each on a
+  # database of its own that the part migrates and seeds itself. `security` below judges them.
+  security-part:
+    name: Security suite, ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: db
+            workspace: '@shakti/db'
+          - part: domain
+            workspace: '@shakti/domain'
+          - part: web
+            workspace: web
     services:
       postgres:
         image: supabase/postgres:17.6.1.177@sha256:8b1dc570b774b7a21ff15542ff783e285fd68c86fbf3e703a6a15e02f340bf60
@@ -246,18 +295,20 @@ jobs:
       # The English OCR model the real masking tests read (audit OPS-5), so a bump of tesseract.js
       # or PDFium that stops the masking from finding digits fails here: taken once from the npm
       # registry (npm checks the package's integrity) and kept in the Actions cache, keyed by the
-      # installed tesseract.js and the model package's version.
+      # installed tesseract.js and the model package's version. Only web's tests read it.
       - name: Which OCR engine is installed
+        if: matrix.part == 'web'
         id: ocr
         run: echo "version=$(node -p "require('./apps/web/node_modules/tesseract.js/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: OCR model from the cache
+        if: matrix.part == 'web'
         id: ocr-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ocr-model
           key: ocr-eng-best-int-1.0.0-tesseract.js-${{ steps.ocr.outputs.version }}
       - name: OCR model from the npm registry
-        if: steps.ocr-cache.outputs.cache-hit != 'true'
+        if: matrix.part == 'web' && steps.ocr-cache.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
         run: |
           npm pack @tesseract.js-data/eng@1.0.0
@@ -265,29 +316,56 @@ jobs:
           tar -xzf tesseract.js-data-eng-1.0.0.tgz -C ocr-model --strip-components=2 package/4.0.0_best_int/eng.traineddata.gz
       # The model's own bytes, checked whether they came from the cache or the registry.
       - name: OCR model is the one pinned
+        if: matrix.part == 'web'
         working-directory: ${{ runner.temp }}/ocr-model
         run: echo "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91  eng.traineddata.gz" | sha256sum -c -
-      - run: pnpm test:security
+      - run: pnpm test:security --filter=${{ matrix.workspace }}
         env:
           OCR_LANG_PATH: ${{ runner.temp }}/ocr-model
-      # Every migration on disk is applied as it is (AUDIT M22).
-      - run: pnpm db:verify
+      # Every migration on disk is applied as it is (AUDIT M22); once is enough.
+      - if: matrix.part == 'db'
+        run: pnpm db:verify
+
+  # The check the ruleset on main asks for, by this exact name. It passes only when every part
+  # above succeeded: `needs.<job>.result` of a matrix is `success` for nothing less, so a part that
+  # failed, was cancelled or was skipped fails it. It runs whatever happened before it, since a
+  # skipped check counts as passed on GitHub; the one run that skips it is a pull request of
+  # documents only, which has no parts, as every job that needs code does.
+  security:
+    name: Security suite (real Postgres)
+    needs: [changes, security-part]
+    if: always() && needs.changes.outputs.code != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part succeeded
+        env:
+          PARTS: ${{ needs.security-part.result }}
+        run: |
+          echo "The security suite's parts: ${PARTS:-no result}"
+          test "$PARTS" = success
 
   e2e:
-    name: End-to-end (${{ matrix.project }})
+    name: End-to-end (${{ matrix.project }}, part ${{ matrix.part }})
     needs: changes
     # Pull requests and their branches; the run on main after a merge repeats the tree its pull
     # request passed, since that pull request merges only on the main it was tested with.
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # One job per project, each with its own database; the sign-in setup runs in each. The image
-    # is the one the screenshot baselines are made in (pnpm --filter web e2e:snap), so fonts and
+    # A part takes about 14 minutes, its set-up included. The limits leave room above it: 25 for
+    # Playwright's own (playwright.config.ts `globalTimeout`), 26 for its step and 35 for the job,
+    # whose minutes also count the set-up before that step (4.4 to 7.4 in 30 green jobs), so a run
+    # that cannot finish stops with its report. They move together (e2e/support/ci-journeys.test.ts).
+    timeout-minutes: 35
+    # Two jobs per project, each with half of the spec files (e2e/support/parts.ts) and its own
+    # database, seed and sign-ins, so no journey may lean on a file of the other half. The image is
+    # the one the screenshot baselines are made in (pnpm --filter web e2e:snap), so fonts and
     # anti-aliasing match, and its browsers match @playwright/test.
     strategy:
       fail-fast: false
       matrix:
         project: [desktop-light, desktop-dark, phone]
+        part: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
       options: --ipc=host
@@ -350,22 +428,32 @@ jobs:
         timeout-minutes: 5
       # The production build as a local production run (apps/web/src/auth/deps.ts), with the
       # settings playwright.config.ts's own server has (apps/web/e2e/setup/server-env.ts): the
-      # stand-in AI transport, and LiveKit named with phrases no service accepts, so /voice offers
-      # a talk to its journey's fake room.
+      # stand-in AI transport, LiveKit named with phrases no service accepts, so /voice offers a
+      # talk to its journey's fake room, and the webhook routes' own test phrases, so a journey can
+      # send a signed delivery (e2e/support/ci-journeys.test.ts holds the two lists equal).
       - name: Start the app
         working-directory: apps/web
         env:
           LIVEKIT_URL: wss://livekit.journeys.invalid
           LIVEKIT_API_KEY: journeys livekit key
           LIVEKIT_API_SECRET: journeys livekit secret, accepted by no livekit project
+          WHATSAPP_APP_SECRET: journeys whatsapp app phrase, accepted nowhere else
+          WHATSAPP_VERIFY_TOKEN: journeys whatsapp verify phrase, accepted nowhere else
+          META_LEADGEN_APP_SECRET: journeys lead ads app phrase, accepted nowhere else
+          META_LEADGEN_VERIFY_TOKEN: journeys lead ads verify phrase, accepted nowhere else
+          GOOGLE_LEADFORM_KEY: journeys google form phrase, accepted nowhere else
+          EXOTEL_CALLBACK_SECRET: journeys exotel callback phrase, accepted nowhere else
+          EXOTEL_INCOMING_SECRET: journeys-exotel-incoming-path
         run: |
           BOS_ENVIRONMENT=local AI_TRANSPORT=fake nohup pnpm exec next start -p 3000 > next.log 2>&1 &
           node e2e/setup/wait-for-app.mjs http://localhost:3000/api/v1/health 90 next.log
         timeout-minutes: 3
-      - name: Journeys, axe and screenshots (${{ matrix.project }})
+      - name: Journeys, axe and screenshots (${{ matrix.project }}, part ${{ matrix.part }})
         working-directory: apps/web
+        env:
+          E2E_PART: ${{ matrix.part }}
         run: pnpm exec playwright test --project=${{ matrix.project }}
-        timeout-minutes: 21
+        timeout-minutes: 26
       - name: The app's log
         if: failure()
         working-directory: apps/web
@@ -374,7 +462,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report-${{ matrix.project }}
+          name: e2e-report-${{ matrix.project }}-${{ matrix.part }}
           path: |
             apps/web/e2e/playwright-report
             apps/web/e2e/test-results
@@ -442,6 +530,119 @@ jobs:
           configPath: apps/web/lighthouserc.json
           uploadArtifacts: true
           temporaryPublicStorage: false
+
+  # The load test's harness (docs/04-architecture-appendix/load-test.md §6), run only when it or
+  # what it calls changed: its smallest data, then every scenario once, briefly, against this
+  # runner's own production build. It judges that the harness still works, never how fast the app
+  # answers: a missed NFR-01 threshold (k6's exit code 99) passes, a call never answered as expected
+  # fails, and so do more than one unexpected answer in a hundred (tools/load/check-harness.mjs).
+  # Not a required check of the ruleset, but its failure still stops the merge: the merge workflow
+  # merges only when the whole run passed.
+  load:
+    name: Load harness
+    needs: changes
+    if: needs.changes.outputs.load == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The journeys' image: the seed and the quotes the scenario saves draw their PDFs in Chromium.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
+      options: --ipc=host
+    services:
+      postgres:
+        image: supabase/postgres:17.6.1.177@sha256:8b1dc570b774b7a21ff15542ff783e285fd68c86fbf3e703a6a15e02f340bf60
+        env:
+          POSTGRES_PASSWORD: postgres_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://app_user:app_user_ci@localhost:5432/postgres
+      DATABASE_URL_MIGRATOR: postgres://postgres:postgres_ci@localhost:5432/postgres
+      APP_USER_PASSWORD: app_user_ci
+      DATABASE_URL_AUTH: postgres://auth_service:auth_service_ci@localhost:5432/postgres
+      AUTH_SERVICE_PASSWORD: auth_service_ci
+      DATABASE_URL_OUTBOX: postgres://outbox_publisher:outbox_publisher_ci@localhost:5432/postgres
+      OUTBOX_PUBLISHER_PASSWORD: outbox_publisher_ci
+      DATABASE_URL_WEBHOOKS: postgres://webhook_receiver:webhook_receiver_ci@localhost:5432/postgres
+      WEBHOOK_RECEIVER_PASSWORD: webhook_receiver_ci
+      WHATSAPP_BUTTON_SECRET: journeys whatsapp button phrase, accepted nowhere else
+      FIELD_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3000
+      # Cloudflare's published test keys: ingestion sends the answer only they accept.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      # The load accounts' password on this run's own database.
+      LOAD_TEST_PASSWORD: load accounts of one ci run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      - name: The harness's own tests and the seed's types
+        run: |
+          node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs
+          pnpm exec tsc -p tools/load --noEmit
+        timeout-minutes: 3
+      - name: Build
+        run: pnpm exec turbo run build --filter=web --log-order=stream --output-logs=full
+        timeout-minutes: 8
+      - name: Reach the database as localhost
+        working-directory: apps/web
+        run: nohup node e2e/setup/forward.mjs 5432 postgres > /dev/null 2>&1 &
+        timeout-minutes: 1
+      # The journeys' seed, for its Executive with an authenticator app, whom the load seed acts as.
+      - name: Migrate and seed
+        run: pnpm --filter web e2e:seed
+        timeout-minutes: 5
+      # A caller for each company, one converter, a few enquiries each and a short list; the callers'
+      # clock is moved inside the calling hours, or a run at night in India could log no call.
+      - name: The smallest load data
+        run: |
+          pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare --callers 4 --converters 1 --sized-leads 1
+          pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume --leads 40 --import-rows 20
+          pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts
+          node tools/load/inside-calling-hours.mjs tools/load/.out/k6-input-local.json
+        timeout-minutes: 3
+      - name: Start the app
+        working-directory: apps/web
+        run: |
+          BOS_ENVIRONMENT=local AI_TRANSPORT=fake nohup pnpm exec next start -p 3000 > next.log 2>&1 &
+          node e2e/setup/wait-for-app.mjs http://localhost:3000/api/v1/health 90 next.log
+        timeout-minutes: 3
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: '1.8.3'
+      # Half a minute of all five scenarios together, with short pauses, and two imports of 50 rows,
+      # so one dropped connection in an import leaves the other to show that each of its calls works.
+      - name: Every scenario, once and briefly
+        env:
+          LOAD_BASE_URL: http://localhost:3000
+          LOAD_SCENARIO: all
+          LOAD_DURATION: '0.5'
+          LOAD_THINK_SECONDS: '1'
+          LOAD_IMPORTS: '2'
+          LOAD_IMPORT_ROWS: '50'
+          LOAD_RESULTS_DIR: tools/load/results
+          LOAD_RUNNER: a GitHub-hosted runner checking the harness, not the app's speed
+        run: |
+          mkdir -p "$LOAD_RESULTS_DIR"
+          # The checkout's folder as the container sees it, which `github.workspace` does not name.
+          export LOAD_ACCOUNTS_FILE="$PWD/tools/load/.out/k6-input-local.json"
+          k6 run --quiet tools/load/run.js || [ $? -eq 99 ]
+          node tools/load/check-harness.mjs "$LOAD_RESULTS_DIR"
+        timeout-minutes: 5
+      - name: The app's log
+        if: failure()
+        working-directory: apps/web
+        run: tail -n 200 next.log || true
 
   # The field app's debug APK (F1, ADR 0012): the Android project is made from app.json and built
   # with Gradle on the runner's own Android SDK and Java 17. Runs only when apps/field or the

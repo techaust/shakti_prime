@@ -1,4 +1,4 @@
-import { type Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -9,6 +9,7 @@ import {
   stageId,
   testPhone,
   testTag,
+  tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -18,6 +19,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { loseOpportunity } from '../../src/commands/crm/lose-opportunity';
 import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-stage';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
+import { winOpportunity } from '../../src/commands/crm/win-opportunity';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
@@ -134,6 +136,7 @@ describe('listBoardLeads (docs/08-design-system.md §6, Kanban board)', () => {
       'ownerName',
       'size',
       'sla',
+      'sold',
       'stageId',
       'stageSince',
       'state',
@@ -171,6 +174,46 @@ describe('listBoardLeads (docs/08-design-system.md §6, Kanban board)', () => {
     const sized = after.items.find((l) => l.id === ids.c);
     expect(sized?.size).toMatchObject({ kind: 'rooftop', hp: null });
     expect(sized?.size?.kwp).toBeGreaterThan(0);
+  });
+
+  it('says a lead can be won exactly when the win is not refused', async () => {
+    const seller = await createTestPrincipal('tele_caller_cc', [ENTITY], { teamId: team });
+    const lead = await newLead(seller, `Board sold ${tag}`);
+    const other = await newLead(seller, `Board unsold ${tag}`);
+    const quote = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id,
+                   scheme, place_of_supply_state, supply_kind, valid_until, state,
+                   subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          select ${quote}, entity_id, ${`BOARD/${quote}`}, '2097-98', id, account_id, ${tierId('retail')}, ${newId()},
+                 'none', '08', 'intra', now() + interval '9 days', 'sent', 0, 0, 0, 0, 0, 0, 0, ${seller.id}
+            from opportunities where id = ${lead}`;
+      }),
+    );
+    const sold = async () =>
+      Object.fromEntries(
+        (await board(seller, { entityId: ENTITY })).items.map((l) => [l.id, l.sold]),
+      );
+    const win = () => run(seller, winOpportunity, { entityId: ENTITY, opportunityId: lead });
+    // A quote the customer has not answered sells nothing yet.
+    expect(await sold()).toEqual({ [lead]: false, [other]: false });
+    await expect(win()).rejects.toMatchObject({ details: { reason: 'win_needs_order' } });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update quotes set state = 'accepted', accepted_via = 'whatsapp_reply' where id = ${quote}`;
+      }),
+    );
+    expect(await sold()).toEqual({ [lead]: true, [other]: false });
+    await expect(win()).resolves.toMatchObject({ state: 'won' });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from quotes where id = ${quote}`;
+      }),
+    );
   });
 
   it('orders the cards of a stage by their latest change', async () => {

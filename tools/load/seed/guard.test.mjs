@@ -2,7 +2,14 @@
 // ends the volume, and on staging only once the queue is quiet or the time limit has passed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { StopRequested, stopSignal, waitForDelivery, withTriagePaused } from './guard.ts';
+import {
+  leftToDeliver,
+  STOP_SIGNALS,
+  StopRequested,
+  stopSignal,
+  waitForDelivery,
+  withTriagePaused,
+} from './guard.ts';
 
 function recorder(write) {
   const steps = [];
@@ -49,6 +56,69 @@ test('a stop asked for between writes ends them, and Triage is switched on again
   await assert.rejects(withTriagePaused(r.run), StopRequested);
   assert.equal(written, 3);
   assert.deepEqual(r.steps, ['pause', 'write', 'resume']);
+});
+
+test('any stop signal asks for the stop, a closed terminal’s among them', () => {
+  assert.deepEqual([...STOP_SIGNALS], ['SIGINT', 'SIGTERM', 'SIGHUP']);
+  for (const signal of STOP_SIGNALS) {
+    const stop = stopSignal();
+    assert.equal(stop.signalled(signal), 'stopping');
+    assert.equal(stop.requested, true);
+    assert.throws(() => stop.check(), StopRequested);
+  }
+});
+
+test('only a second Ctrl-C ends the run at once', () => {
+  const answers = (...signals) => {
+    const stop = stopSignal();
+    return signals.map((signal) => stop.signalled(signal));
+  };
+  assert.deepEqual(answers('SIGINT', 'SIGINT'), ['stopping', 'at_once']);
+  // What a closed terminal can send for the one event, after a Ctrl-C too.
+  assert.deepEqual(answers('SIGHUP', 'SIGHUP', 'SIGTERM', 'SIGTERM'), [
+    'stopping',
+    ...Array(3).fill('already_stopping'),
+  ]);
+  assert.deepEqual(answers('SIGINT', 'SIGHUP', 'SIGTERM', 'SIGINT'), [
+    'stopping',
+    'already_stopping',
+    'already_stopping',
+    'at_once',
+  ]);
+  assert.deepEqual(answers('SIGTERM', 'SIGINT', 'SIGINT'), [
+    'stopping',
+    'already_stopping',
+    'at_once',
+  ]);
+});
+
+test('the resume is told whether Triage was switched off everywhere', async () => {
+  const told = [];
+  const run = (over) => ({
+    pause: () => Promise.resolve(),
+    write: () => Promise.resolve(),
+    resume: (paused) => Promise.resolve(void told.push(paused)),
+    resumeFailed: () => undefined,
+    ...over,
+  });
+  await withTriagePaused(run({}));
+  const fails = () => Promise.reject(new Error('refused'));
+  await assert.rejects(withTriagePaused(run({ write: fails })), /refused/);
+  await assert.rejects(withTriagePaused(run({ pause: fails })), /refused/);
+  assert.deepEqual(told, [true, true, false]);
+});
+
+test('what is left to deliver names Triage only when a new lead waits', () => {
+  const leads = leftToDeliver({ events: 310, newLeads: 304 });
+  assert.match(leads, /^310 events still wait/);
+  assert.match(
+    leads,
+    /304 of them are new leads: .* may reach it and use its daily spending limit/,
+  );
+  assert.match(leads, /Run volume --leads 0 --import-rows 0/);
+  const others = leftToDeliver({ events: 6, newLeads: 0 });
+  assert.match(others, /^6 events still wait/);
+  assert.doesNotMatch(others, /new leads|spending limit/);
 });
 
 test('a pause that fails part-way is still resumed', async () => {
@@ -115,6 +185,21 @@ test('an event appearing again restarts the settle time', async () => {
   });
   assert.equal(answer, 'delivered');
   assert.equal(c.now(), 5_000);
+});
+
+test('a stop asked for ends a wait that was given it, and only that one', async () => {
+  const wait = (extra) => {
+    const c = clock();
+    const stop = stopSignal();
+    const waiting = () => {
+      if (c.now() >= 3_000) stop.requested = true;
+      return Promise.resolve(c.now() >= 6_000 ? 0 : 7);
+    };
+    const run = { waiting, settleMs: 0, limitMs: 60_000, pollMs: 1_000, ...c, ...extra(stop) };
+    return waitForDelivery(run).then((answer) => [answer, c.now()]);
+  };
+  assert.deepEqual(await wait((stop) => ({ stop })), ['stopped', 3_000]);
+  assert.deepEqual(await wait(() => ({})), ['delivered', 6_000]);
 });
 
 test('the wait gives up at its limit, so Triage is switched on anyway', async () => {

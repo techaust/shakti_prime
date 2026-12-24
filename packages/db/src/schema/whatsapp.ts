@@ -168,8 +168,11 @@ export const whatsappMessages = pgTable(
     /**
      * What a customer's file was, once the media retention job removed it
      * (`WORKSHOP_DEFAULTS.retention.whatsappMediaYears`, BLUEPRINT §7.9): its type, name, size and
-     * the file checks' verdict, written once by `app.whatsapp_expire_media()` and never changed.
-     * The message keeps its text and its file's row (marked deleted).
+     * the file checks' verdict, written once by `app.whatsapp_expire_media()`, or, for a voice
+     * note, by `app.drop_voice_note()`, and never changed. The message keeps its text and its
+     * file's row (marked deleted). A file never kept (a video, while
+     * `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off) has its type and the verdict `not_kept`, and
+     * no file (`app.whatsapp_note_video()`).
      */
     mediaSummary: jsonb('media_summary'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -258,7 +261,8 @@ export const whatsappMessages = pgTable(
       'whatsapp_messages_media_summary_check',
       sql`${t.mediaSummary} is null
           or (jsonb_typeof(${t.mediaSummary}) = 'object' and ${t.kind} = 'media'
-              and ${t.fileId} is not null and octet_length(${t.mediaSummary}::text) <= 1000)`,
+              and (${t.fileId} is not null) = (${t.mediaSummary} ->> 'verdict' is distinct from 'not_kept')
+              and octet_length(${t.mediaSummary}::text) <= 1000)`,
     ),
     // W2 media retention: a company's media messages whose file is still kept, oldest first, the
     // job's keyset; a message leaves it once its file is removed.

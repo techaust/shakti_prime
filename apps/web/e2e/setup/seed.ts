@@ -11,6 +11,7 @@ import {
   prepareDatabase,
   principalFor,
   roleId,
+  writeTeamHistory,
 } from '@shakti/db/testing';
 import {
   addKnowledgeFile,
@@ -44,16 +45,20 @@ import { writeWav } from '@shakti/voice/recording';
 import { readWordText } from '../../src/workers/knowledge/read-word';
 import { converterKey, CONVERTER_NAME } from '../converting-fixtures';
 import { POP_CALLER_NAME, popCallerKey } from '../screen-pop-fixtures';
+import { ACROSS_CALLERS, ACROSS_COMPANIES, ACROSS_LEAD } from '../team-lead-across-fixtures';
 import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
+import { ensureTeamLeadAcross } from './team-lead-across';
 import { ensureConciergeJourneys } from './concierge';
-import { ensureCopilotJourneys } from './copilot';
+import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+import { ensureTallyCheckJourneys } from './tally-checks';
+import { ensureTeamDayJourney, LONG_AGO } from './team-day';
 // HR3 incentives
 import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
@@ -96,6 +101,7 @@ import { ensureExpenseApprovalJourneys } from './expense-approval';
 import { ensureAttendanceJourneys } from './attendance';
 // HR4 the monthly sheet for the CA
 import { ensureSalarySheetJourneys } from './salary-sheet';
+import { ensurePlainOrderJourneys } from './orders-without-prices';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -115,6 +121,8 @@ import { ensureScheduleJourneys } from './schedule';
 // F5 a visit's notice to its engineer
 import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
+// The visits of a PM Surya Ghar project, from the queue to done
+import { ensureProjectVisitJourneys } from './project-visits';
 // AG2 the Project Orchestrator.
 import { ensureOrchestratorJourneys } from './orchestrator';
 // VC1 Voice Command mode
@@ -156,12 +164,14 @@ import {
   WHATSAPP,
   SNAPSHOT_SUGGESTIONS,
   SNAPSHOT_TEAM,
+  TEAM_DAY_JOURNEY,
   SNAPSHOT_PLAYBOOK,
   READER_RECORDING,
   SNAPSHOT_RECORDING,
   SNAPSHOT_VAULT,
   type ProjectName,
   type SeededUsers,
+  PROJECT_VISIT_JOURNEY,
 } from '../support/users';
 
 type RoleKey = Parameters<typeof roleId>[0];
@@ -204,14 +214,31 @@ const auth = createAuth(
   { nextCookies: false },
 );
 
-/** The person with this email, made when missing; their roles are set to exactly these. */
+/** A company's team of this name, made when missing. */
+async function ensureTeam(entityId: number, name: string): Promise<string> {
+  return asMigrator(async (m) => {
+    const [found] = await m<{ id: string }[]>`
+      select id from teams where entity_id = ${entityId} and name = ${name}`;
+    if (found !== undefined) return found.id;
+    const id = newId();
+    await m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${name})`;
+    return id;
+  });
+}
+
+/**
+ * The person with this email, made when missing; their roles are set to exactly these, each with
+ * its team, which they have been in all along: their work counts for the team they were in when they
+ * did it, and Home would else say that everybody joined on the day of the seed.
+ */
 async function ensureUser(
   email: string,
   name: string,
   roleKey: RoleKey,
   entityIds: readonly number[],
+  teamIds: Partial<Record<number, string>> = {},
 ): Promise<string> {
-  return asMigrator((m) =>
+  const userId = await asMigrator((m) =>
     m.begin(async (tx) => {
       const [existing] = await tx<{ id: string }[]>`select id from users where email = ${email}`;
       const id = existing?.id ?? newId();
@@ -226,12 +253,19 @@ async function ensureUser(
       await tx`update principals set display_name = ${name} where id = ${id}`;
       await tx`delete from user_entity_roles where user_id = ${id}`;
       for (const entityId of entityIds) {
-        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id)
-                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)})`;
+        await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
+                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)},
+                         ${teamIds[entityId] ?? null})`;
       }
       return id;
     }),
   );
+  for (const entityId of entityIds) {
+    const teamId = teamIds[entityId];
+    if (teamId !== undefined)
+      await writeTeamHistory(userId, entityId, [{ teamId, from: LONG_AGO }]);
+  }
+  return userId;
 }
 
 /** A set-password link for this person, as the invite mail carries it. */
@@ -387,6 +421,28 @@ async function seedCalls(
       );
     }
   }
+}
+
+/**
+ * The agents' runs the seed made in the snapshot company, dated to the start of tomorrow in India,
+ * in the order they were made. The Executive's home adds up "AI spending today" from the start of
+ * the Indian day and "this month" from the start of its month, neither with an end, so runs dated
+ * tomorrow count in both whether the page opens before or after the midnight (18:30 UTC) that
+ * follows the seed. Written as the table owner with the append-only trigger set aside for the one
+ * transaction; no journey runs an agent in this company.
+ */
+async function datePicturedAgentRuns(): Promise<void> {
+  const tomorrow = new Date(istDayStart(1)).toISOString();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update agent_runs r
+                  set created_at = ${tomorrow}::timestamptz + n.place * interval '1 millisecond'
+                 from (select id, row_number() over (order by created_at, id) as place
+                         from agent_runs where entity_id = ${SNAPSHOT_COMPANY.entityId}) n
+                where r.id = n.id`;
+    }),
+  );
 }
 
 /**
@@ -734,52 +790,49 @@ await prepareDatabase();
 
 const totpSecrets: Record<string, string> = {};
 const ids: Record<string, string> = {};
+progress('the calling team and the snapshot company’s team');
+// The tele-caller and the team lead share a team in company 1, so the team lead's view of the
+// team's queues lists the tele-caller (calling.spec.ts); the snapshot team lead and the tracked
+// caller share one in the snapshot company (users.ts, SNAPSHOT_TEAM).
+const callingTeam = await ensureTeam(1, CALLING_TEAM);
+const snapshotTeam = await ensureTeam(SNAPSHOT_COMPANY.entityId, SNAPSHOT_TEAM.name);
+const { entityId: teamDayCompany } = TEAM_DAY_JOURNEY;
+const teamDayTeam = await ensureTeam(teamDayCompany, TEAM_DAY_JOURNEY.team);
+const TEAMS_OF: Record<string, Partial<Record<number, string>>> = {
+  teleCaller: { 1: callingTeam },
+  teamLead: { 1: callingTeam },
+  converter: { 1: callingTeam },
+  snapshotLead: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
+  snapshotTracker: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
+  teamDayLead: { [teamDayCompany]: teamDayTeam },
+};
+
 progress('the people of each role');
 for (const role of SIGNED_IN_ROLES) {
   const email = emailFor(role.key);
-  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds);
+  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds, TEAMS_OF[role.key]);
   await setPassword(email);
   if (role.twoFactor) totpSecrets[role.key] = await enrolAuthenticator(id, email);
   ids[role.key] = id;
 }
 
-progress('the calling team');
-// The tele-caller and the team lead share a team in company 1, so the team lead's view of the
-// team's queues lists the tele-caller (calling.spec.ts).
-await asMigrator((m) =>
-  m.begin(async (tx) => {
-    const [found] = await tx<{ id: string }[]>`
-      select id from teams where entity_id = 1 and name = ${CALLING_TEAM}`;
-    const teamId = found?.id ?? newId();
-    if (found === undefined) {
-      await tx`insert into teams (id, entity_id, name) values (${teamId}, 1, ${CALLING_TEAM})`;
-    }
-    await tx`update user_entity_roles set team_id = ${teamId}
-              where entity_id = 1
-                and user_id in (${ids.teleCaller ?? ''}, ${ids.teamLead ?? ''}, ${ids.converter ?? ''})`;
-  }),
+// A target is set only for an active person, and the seed sets it before anyone signs in.
+await asMigrator(
+  (m) => m`update users set status = 'active'
+            where id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`,
 );
 
-progress('the snapshot company’s team');
-// The snapshot team lead and the tracked caller share a team there (users.ts, SNAPSHOT_TEAM).
-await asMigrator((m) =>
-  m.begin(async (tx) => {
-    const [found] = await tx<{ id: string }[]>`
-      select id from teams where entity_id = ${SNAPSHOT_COMPANY.entityId}
-                             and name = ${SNAPSHOT_TEAM.name}`;
-    const teamId = found?.id ?? newId();
-    if (found === undefined) {
-      await tx`insert into teams (id, entity_id, name)
-               values (${teamId}, ${SNAPSHOT_COMPANY.entityId}, ${SNAPSHOT_TEAM.name})`;
-    }
-    await tx`update user_entity_roles set team_id = ${teamId}
-              where entity_id = ${SNAPSHOT_COMPANY.entityId}
-                and user_id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`;
-    // A target is set only for an active person, and the seed sets it before anyone signs in.
-    await tx`update users set status = 'active'
-              where id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`;
-  }),
-);
+progress('the team people joined and left this month');
+await ensureTeamDayJourney({
+  leadId: ids.teamDayLead ?? '',
+  team: teamDayTeam,
+  otherTeam: await ensureTeam(teamDayCompany, TEAM_DAY_JOURNEY.otherTeam),
+  ensurePerson: (key, name, teamId) =>
+    ensureUser(emailFor(`team-day-${key}`), name, 'tele_caller_cc', [teamDayCompany], {
+      ...(teamId === null ? {} : { [teamDayCompany]: teamId }),
+    }),
+  stableId,
+});
 
 progress('the lead converter');
 // Present and taking every language and business line, so a qualified lead of company 1 goes to
@@ -831,34 +884,46 @@ for (const project of PROJECTS) {
   signInsUsers[project] = signIns;
 }
 
+progress('the team lead of two companies');
+// A Sales Team Lead with a team in each of two companies, a caller in each team and their customers
+// (team-lead-across.spec.ts).
+const acrossLeadId = await ensureUser(
+  emailFor(ACROSS_LEAD.key),
+  ACROSS_LEAD.name,
+  'sales_team_lead',
+  [ACROSS_COMPANIES.one.entityId, ACROSS_COMPANIES.two.entityId],
+);
+await setPassword(emailFor(ACROSS_LEAD.key));
+const acrossCaller = (side: keyof typeof ACROSS_CALLERS) =>
+  ensureUser(emailFor(ACROSS_CALLERS[side].key), ACROSS_CALLERS[side].name, 'tele_caller_cc', [
+    ACROSS_COMPANIES[side].entityId,
+  ]);
+await ensureTeamLeadAcross({
+  lead: acrossLeadId,
+  callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
+});
+
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
 // (the Move all leads journey moves them away), so the Team members list always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
-const [callingTeam] = await asMigrator(
-  (m) => m<{ id: string }[]>`select id from teams where entity_id = 1 and name = ${CALLING_TEAM}`,
-);
 for (const project of PROJECTS) {
   for (const inTeam of [false, true]) {
-    if (inTeam && callingTeam === undefined) continue;
     const email = emailFor(`${inTeam ? 'team-leaver' : 'leaver'}-${project}`);
     const leaverId = await ensureUser(
       email,
       `${inTeam ? 'E2E team leaver' : 'E2E leaver'} ${project}`,
       'tele_caller_cc',
       [1],
+      inTeam ? { 1: callingTeam } : {},
     );
     if (inTeam) {
-      await asMigrator(
-        (m) => m`update user_entity_roles set team_id = ${callingTeam?.id ?? ''}
-                  where user_id = ${leaverId} and entity_id = 1`,
-      );
       await asMigrator((m) => m`update users set status = 'active' where id = ${leaverId}`);
     }
     const principal = principalFor('tele_caller_cc', [1], {
       id: leaverId,
-      ...(inTeam && callingTeam !== undefined ? { teamId: callingTeam.id } : {}),
+      ...(inTeam ? { teamId: callingTeam } : {}),
     });
     await leaverLeads(principal, inTeam ? `team ${project}` : project);
   }
@@ -1001,6 +1066,9 @@ const finance = await ensureFinanceJourneys(ids.executive ?? '', ids.converter ?
 // TC3: the reconciliation journeys' receipts waiting in the review queue.
 progress('the reconciliation journeys');
 const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', ids.converter ?? '');
+// TC2: a held Tally check per project for the Executive, on those journeys' connector.
+progress('the Tally checks journeys');
+await ensureTallyCheckJourneys();
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
@@ -1071,6 +1139,13 @@ await ensureExpenseJourneys({ executive: ids.executive ?? '', accounts: ids.acco
 // H2 reservations, after the stock journeys' hub and bins.
 progress('the reservation journeys');
 const reservations = await ensureReservationJourneys(ids.executive ?? '', ids.converter ?? '');
+
+// The quotes' orders the Inventory Manager opens without their prices, after the hub and its bins.
+progress('the orders without prices');
+await ensurePlainOrderJourneys({
+  executive: ids.executive ?? '',
+  converter: ids.converter ?? '',
+});
 
 // J7: the asks for documents and the papers waiting for a person, after the WhatsApp journeys.
 progress('the WhatsApp document journeys');
@@ -1173,6 +1248,36 @@ const visits = await ensureVisitJourneys({
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
 });
+// A PM Surya Ghar project at its survey per journey project, and a crew of one person for it.
+progress('the project visit journeys');
+await ensureProjectVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  crewLeads: {
+    'desktop-light': await ensureUser(
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-light']),
+      'Journey crew lead one',
+      'store_manager',
+      [1],
+    ),
+    'desktop-dark': await ensureUser(
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-dark']),
+      'Journey crew lead two',
+      'store_manager',
+      [1],
+    ),
+    phone: await ensureUser(
+      emailFor(PROJECT_VISIT_JOURNEY.crewLeads.phone),
+      'Journey crew lead three',
+      'store_manager',
+      [1],
+    ),
+  },
+});
+// Each crew's one member signs in to read what they were told of a cancelled visit.
+for (const project of PROJECTS) {
+  await setPassword(emailFor(PROJECT_VISIT_JOURNEY.crewLeads[project]));
+}
 // AG2: the Project Orchestrator's suggestions about three projects per journey project.
 progress('the orchestrator journeys');
 await ensureOrchestratorJourneys({
@@ -1388,6 +1493,7 @@ await suggestFollowUp({
 
 progress('the Caller Co-pilot journey');
 await ensureCopilotJourneys(ids.teleCaller ?? '');
+await ensureTranscriptJourneys(ids.converter ?? '');
 
 progress('the WhatsApp Concierge journey');
 await ensureConciergeJourneys(ids.teleCaller ?? '');
@@ -1422,6 +1528,8 @@ const [waiting] = await asMigrator(
 progress(
   `${String(delivery.delivered)} events delivered in ${String(delivery.runs)} runs, ${String(waiting?.n ?? 0)} waiting`,
 );
+// After the delivery, which can make the agents' last runs.
+await datePicturedAgentRuns();
 
 mkdirSync(AUTH_DIR, { recursive: true });
 const seeded: SeededUsers = {

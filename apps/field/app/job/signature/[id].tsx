@@ -1,19 +1,10 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSessionState } from '../../../src/auth/session-context';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useBackToJob } from '../../../src/jobs/back-to-job';
 import { SignatureScreen } from '../../../src/jobs/signature-screen';
 
 /** F3: the customer's signature at a job's handover. */
 export default function SignatureRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
-  const state = useSessionState();
-  return (
-    <SignatureScreen
-      projectId={id}
-      owner={state.status === 'ready' ? (state.person?.email ?? '') : ''}
-      onBack={() => {
-        router.back();
-      }}
-    />
-  );
+  const back = useBackToJob(id);
+  return <SignatureScreen projectId={id} onBack={back} shown={useIsFocused()} />;
 }

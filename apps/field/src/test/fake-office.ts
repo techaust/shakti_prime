@@ -87,10 +87,10 @@ export function stepRecord(projectId: string, position: number, key: string) {
   return { ...milestoneRecord(projectId, position), key };
 }
 
-/** F3: a booked visit of the person to a project's step. */
+/** F3: a booked visit of the person to a project's step, or, with none, to a subsidy stage. */
 export function slotRecord(
   projectId: string,
-  milestoneId: string,
+  milestoneId: string | null,
   startsAt: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -98,6 +98,7 @@ export function slotRecord(
     entityId: ENTITY,
     projectId,
     milestoneId,
+    subsidyStage: null,
     engineerId: PERSON,
     crewId: null,
     startsAt,
@@ -249,6 +250,8 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** Every PUT of bytes, by file id; one to a file already complete would write it back. */
   const sends: { fileId: string; afterComplete: boolean }[] = [];
   const missingOnPhone = new Set<string>();
+  /** The ids of surveys the office has that are not in the person's work. */
+  const takenIds = new Set<string>();
   const checkIns = new Map<string, Record<string, unknown>>();
   /** F3: the customers' signatures recorded, by the phone's id. */
   const signatures = new Map<string, Record<string, unknown>>();
@@ -427,6 +430,12 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         const found = surveyOf(input.projectId);
         if (found !== undefined && found.record.state !== 'open') {
           return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+        }
+        // A survey's id is the office's primary key: another job's survey under it is refused for
+        // now (`concurrent_change`), however often it is sent.
+        const surveyId = String(input.surveyId);
+        if (found === undefined && (records.has(surveyId) || takenIds.has(surveyId))) {
+          return refused('conflict', 'concurrent_change');
         }
         const id = found?.id ?? String(input.surveyId);
         const answers = { ...((found?.record.answers ?? {}) as Record<string, unknown>) };
@@ -807,6 +816,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     remove(id: string) {
       records.delete(id);
       epoch += 1;
+    },
+    /** The office has a survey under this id, of a job the person does not see. */
+    takeSurveyId(id: string) {
+      takenIds.add(id);
     },
     /** The office changes a field of a site, as a person at the office does. */
     editSite(id: string, fields: Record<string, unknown>) {

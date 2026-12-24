@@ -41,8 +41,8 @@ export const UnmergeCustomersInput = z
   .strict();
 export type UnmergeCustomersInput = z.infer<typeof UnmergeCustomersInput>;
 
-/** How many of each kind of row a customer merge moved. */
-export const CustomerMergeMovedDto = z
+/** The kinds the merge question counts and the merge records alike. */
+const MergeKinds = z
   .object({
     contacts: Count,
     sites: Count,
@@ -54,7 +54,36 @@ export const CustomerMergeMovedDto = z
     activities: Count,
   })
   .strict();
+
+/** How many of each kind of row a customer merge moved. */
+export const CustomerMergeMovedDto = MergeKinds.extend({
+  orders: Count,
+  payments: Count,
+  loans: Count,
+  projects: Count,
+  documents: Count,
+  identityDocuments: Count,
+  products: Count,
+  claims: Count,
+}).strict();
 export type CustomerMergeMovedDto = z.infer<typeof CustomerMergeMovedDto>;
+
+/**
+ * What a customer merge would move, for the merge question, as far as the reader sees it. A
+ * reader without the permission for a kind reads none of it, though it moves all the same, and
+ * the question says so. `leads` counts the leads the cards count (`DuplicateSideDto.holds`); the
+ * archived ones, which move too, are named apart.
+ */
+export const CustomerMergePreviewDto = MergeKinds.extend({
+  archivedLeads: Count,
+  quotes: Count,
+  orders: Count,
+  projects: Count,
+  documents: Count,
+  products: Count,
+  claims: Count,
+}).strict();
+export type CustomerMergePreviewDto = z.infer<typeof CustomerMergePreviewDto>;
 
 export const CustomerMergeDto = z
   .object({
@@ -162,6 +191,14 @@ export const DuplicateSideDto = z
       .nullable(),
     village: z.string().nullable(),
     entityIds: z.array(EntityIdSchema),
+    /** When the customer was added and by whom, null when no person did (an import, a web form). */
+    addedAt: z.iso.datetime(),
+    addedByName: z.string().nullable(),
+    /**
+     * The customer's leads (not the archived ones), quotes and orders the reader may see, to tell
+     * two of one name apart. The screens say it is the reader's count, not the customer's.
+     */
+    holds: z.object({ leads: Count, quotes: Count, orders: Count }).strict(),
     opportunityId: IdSchema.nullable(),
     pipelineName: z.string().nullable(),
     stageName: z.string().nullable(),
@@ -183,6 +220,11 @@ export const DuplicateRowDto = z
     createdAt: z.iso.datetime(),
     first: DuplicateSideDto,
     second: DuplicateSideDto,
+    /**
+     * Merging the pair is a General Manager's or an Executive's work for this reader, a team lead
+     * viewing several companies: a customer of it is with another company as well.
+     */
+    mergeByManager: z.boolean(),
   })
   .strict();
 export type DuplicateRowDto = z.infer<typeof DuplicateRowDto>;
@@ -210,6 +252,8 @@ export const CustomerMergeSummaryDto = z
     mergedAccountId: IdSchema,
     // The merged customer's name while the caller still sees it (it keeps a relationship).
     mergedAccountName: z.string().nullable(),
+    /** False once an erasure reached either customer: the merge is then never undone. */
+    undoable: z.boolean(),
     moved: CustomerMergeMovedDto,
     mergedAt: z.iso.datetime(),
   })

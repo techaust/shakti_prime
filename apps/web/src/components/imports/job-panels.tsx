@@ -12,6 +12,7 @@ import {
   toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
@@ -25,11 +26,13 @@ import {
   commitProgress,
   failedBatchRange,
   formatCount,
+  isPartlyAdded,
   isStalled,
   screenKind,
 } from '../../screens/import-wizard';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useCorrectionsDownload } from './download-corrections';
 import { checkProgress } from './progress-check';
 
 /** How often the screen asks how far adding has come. */
@@ -65,7 +68,8 @@ function Counts({ job, added = false }: { job: ImportJobDto; added?: boolean }) 
   const t = useTranslations('imports.check.counts');
   const tiles: { key: 'total' | 'valid' | 'invalid' | 'skipped' | 'committed'; value: number }[] = [
     { key: 'total', value: job.totalRows },
-    { key: 'valid', value: job.validRows },
+    // Of a job back at its check part way, the rows added are no longer waiting.
+    { key: 'valid', value: job.validRows - (isPartlyAdded(job) ? job.committedRows : 0) },
     { key: 'invalid', value: job.invalidRows },
     { key: 'skipped', value: job.skippedRows },
   ];
@@ -124,38 +128,91 @@ export function CheckPanel({
   );
 }
 
-/** Step three: the counts, and adding the ready rows; or matching the columns again. */
+/**
+ * Step three: the counts, and adding the ready rows; or matching the columns again, or taking the
+ * rows to correct away as a file. Ready rows that may already be on the list are said first, since
+ * adding takes every ready row; for opening stock, so is that the rest cannot be added
+ * from a file later. When adding sent the rows back here, since a customer or vendor one of them may
+ * be has come since, the panel says that before anything else; once it has added the others, what is
+ * left is added or left, never matched again, and the rows added can be undone.
+ */
 export function CommitPanel({
   job,
+  suggested,
+  sentBack,
   refreshing,
   onRemap,
   onDone,
+  onUndone,
 }: {
   job: ImportJobDto;
+  /** How many of the ready rows may already be on the list. */
+  suggested: number;
+  /** Whether adding answered with the rows checked again and nothing added. */
+  sentBack: boolean;
   refreshing: boolean;
   onRemap: () => void;
-  onDone: () => void;
+  onDone: (job: ImportJobDto) => void;
+  onUndone: () => void;
 }) {
   const t = useTranslations('imports.check');
-  const errors = useTranslations('errors');
+  const done = useTranslations('imports.done');
+  const [confirming, setConfirming] = useState(false);
   const { run, pending, failure } = useCommand(commitImportJob);
+  const corrections = useCorrectionsDownload(job);
   const left = job.invalidRows + job.skippedRows;
+  const partly = isPartlyAdded(job);
+  const ready = job.validRows - job.committedRows;
+  const who = job.kind === 'vendors' ? 'vendor' : 'customer';
   return (
     <Panel title={t('title')} intro={t('intro')}>
-      <Counts job={job} />
-      {job.validRows === 0 ? (
-        <p className="text-danger text-sm">{errors('import_nothing_to_commit')}</p>
+      {partly || sentBack ? (
+        <p role="alert" className="border-warning bg-warning-soft rounded-lg border p-3">
+          {partly
+            ? t(`sentBack.${who}Part`, {
+                count: job.committedRows,
+                shown: formatCount(job.committedRows),
+              })
+            : t(`sentBack.${who}`)}
+        </p>
+      ) : null}
+      <Counts job={job} added={partly} />
+      {ready === 0 ? (
+        <p className="text-danger text-sm">
+          <ErrorFact reason="import_nothing_to_commit" />
+        </p>
       ) : left > 0 ? (
         <p className="text-text-muted text-sm">
           {t('commitHelper', { count: left, shown: formatCount(left) })}
         </p>
       ) : null}
+      {job.kind === 'opening_stock' && job.invalidRows > 0 ? (
+        <p className="text-sm">{t('openingHelper')}</p>
+      ) : null}
+      {suggested > 0 ? (
+        <p className="text-sm">
+          {t('suggestedHelper', { count: suggested, shown: formatCount(suggested) })}
+        </p>
+      ) : null}
       <FailureMessage failure={failure} />
+      {corrections.failure}
       <Actions>
-        <Button variant="secondary" onClick={onRemap}>
-          {t('remap')}
-        </Button>
-        {job.validRows === 0 ? null : (
+        {partly ? (
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            {done('rollback')}
+          </Button>
+        ) : (
+          <Button variant="secondary" onClick={onRemap}>
+            {t('remap')}
+          </Button>
+        )}
+        {corrections.button}
+        {ready === 0 ? null : (
           <Button
             pending={pending || refreshing}
             onClick={() => {
@@ -163,13 +220,23 @@ export function CommitPanel({
             }}
           >
             {t('commit', {
-              count: job.validRows,
-              shown: formatCount(job.validRows),
+              count: ready,
+              shown: formatCount(ready),
               kind: screenKind(job.kind),
             })}
           </Button>
         )}
       </Actions>
+      {partly ? (
+        <RollbackDialog
+          job={job}
+          open={confirming}
+          onClose={() => {
+            setConfirming(false);
+          }}
+          onDone={onUndone}
+        />
+      ) : null}
     </Panel>
   );
 }
@@ -214,7 +281,8 @@ export function ProgressPanel({
 }: {
   job: ImportJobDto;
   refreshing: boolean;
-  onChanged: () => void;
+  /** Given the job as it now stands, once it is no longer adding rows or is carried on. */
+  onChanged: (job: ImportJobDto) => void;
 }) {
   const t = useTranslations('imports.progress');
   const [current, setCurrent] = useState(job);
@@ -236,7 +304,7 @@ export function ProgressPanel({
             stopped = true;
             window.clearInterval(timer);
             if (check.kind === 'finished') {
-              onChanged();
+              onChanged(check.job);
               return;
             }
             setCheckFailure((previous) => ({
@@ -277,7 +345,7 @@ export function ProgressPanel({
                 resume.run({ entityId: job.entityId, jobId: job.id }, (next) => {
                   lastChange.current = { rows: next.committedRows, at: Date.now() };
                   setStalled(false);
-                  onChanged();
+                  onChanged(next);
                 });
               }}
             >
@@ -294,25 +362,19 @@ export function ProgressPanel({
 export function OutcomePanel({
   job,
   batchSize,
+  seeAdded,
   onDone,
 }: {
   job: ImportJobDto;
   batchSize: number;
+  /** Where what the import added is seen, for a person who may open it. */
+  seeAdded: Route | undefined;
   onDone: () => void;
 }) {
   const t = useTranslations('imports');
   const [confirming, setConfirming] = useState(false);
   const { done, total } = commitProgress(job);
   const kind = screenKind(job.kind);
-  // Where the records a finished import added are seen; the PIN code list has no screen of its own.
-  const seeAdded =
-    kind === 'leads'
-      ? '/leads'
-      : kind === 'accounts'
-        ? '/customers'
-        : kind === 'items'
-          ? '/catalogue'
-          : undefined;
 
   const title =
     job.state === 'failed'
@@ -340,7 +402,7 @@ export function OutcomePanel({
     <Panel title={title} intro={intro}>
       {job.state === 'failed' ? <Progress job={job} /> : <Counts job={job} added />}
       <Actions>
-        {canRollBack(job.state) ? (
+        {canRollBack(job) ? (
           <Button
             variant="danger"
             onClick={() => {
@@ -378,8 +440,8 @@ function rangeWords(range: { from: number; to: number }) {
 /**
  * The undo, confirmed in a dialog that says what it takes back: every lead the file added, newest
  * row first, while their customers stay, because other leads may belong to them (ADR 0008); the
- * customers a customers file added, but one a lead now uses; the post offices a PIN code list
- * added. The dialog's form is rendered afresh each time it opens, which gives it a new
+ * customers a customers file added, but one a lead now uses; the vendors, items, stock, serials or
+ * post offices the other kinds added. The dialog's form is rendered afresh each time it opens, which gives it a new
  * idempotency key.
  */
 function RollbackDialog({

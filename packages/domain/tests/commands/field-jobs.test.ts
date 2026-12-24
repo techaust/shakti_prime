@@ -565,7 +565,16 @@ describe('the engineer’s material (app.job_dispatches())', () => {
     expect(row?.lines).toEqual([
       expect.objectContaining({ qty: '1.000', serialNos: [job.serialNo] }),
     ]);
-    expect(JSON.stringify(row)).not.toMatch(/value|cost|rate|price|bin|hub/i);
+    // The names of the fields, not what they hold: a made-up serial can spell any word.
+    const [line] = (row?.lines ?? []) as Record<string, unknown>[];
+    expect(Object.keys(line ?? {}).sort()).toEqual([
+      'itemId',
+      'name',
+      'qty',
+      'serialNos',
+      'sku',
+      'unit',
+    ]);
     const reader = await withRequestContext(
       eng,
       {},
@@ -678,6 +687,32 @@ describe('the site survey', () => {
     entityId = E,
   ) {
     return run<SurveyDto>(who, saveSurvey, { entityId, projectId, surveyId, answers, editedAt });
+  }
+
+  /** What the project's survey still waits for, as the engineer's step is told. */
+  async function missingAtSurvey(projectId: string): Promise<string[]> {
+    const rows = (await asPrincipal(eng, ({ tx }) =>
+      tx.execute(sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`),
+    )) as unknown as { k: string }[];
+    return rows.map((r) => r.k);
+  }
+
+  /** A project whose survey holds one photo tagged for the site photos, with that photo's file. */
+  async function withSitePhoto(): Promise<{ projectId: string; before: string[]; fileId: string }> {
+    const projectId = await projectOnly();
+    const surveyId = newId();
+    await save(eng, projectId, { drive: 'solar' }, { drive: at(1) }, surveyId);
+    const before = await missingAtSurvey(projectId);
+    const fileId = await file(eng, 'survey_photo');
+    await run(eng, addSurveyPhoto, {
+      entityId: E,
+      projectId,
+      surveyId,
+      photoId: newId(),
+      fileId,
+      requirementCode: 'site_photos',
+    });
+    return { projectId, before, fileId };
   }
 
   it('merges two phones field by field and keeps an office edit made later', async () => {
@@ -800,14 +835,7 @@ describe('the site survey', () => {
     const projectId = await projectOnly();
     const surveyId = newId();
     await save(eng, projectId, { drive: 'solar' }, { drive: at(1) }, surveyId);
-    const missing = async () =>
-      (
-        (await asPrincipal(eng, ({ tx }) =>
-          tx.execute(
-            sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`,
-          ),
-        )) as unknown as { k: string }[]
-      ).map((r) => r.k);
+    const missing = () => missingAtSurvey(projectId);
     expect(await missing()).toContain('site_photos');
     const add = (fileId: string, requirementCode?: string, photoId = newId()) =>
       run<{ id: string }>(eng, addSurveyPhoto, {
@@ -842,14 +870,7 @@ describe('the site survey', () => {
     const projectId = await projectOnly();
     const surveyId = newId();
     await save(eng, projectId, { drive: 'solar' }, { drive: at(1) }, surveyId);
-    const missing = async () =>
-      (
-        (await asPrincipal(eng, ({ tx }) =>
-          tx.execute(
-            sql`select k from app.project_missing_documents(${projectId}::uuid, 'survey') k`,
-          ),
-        )) as unknown as { k: string }[]
-      ).map((r) => r.k);
+    const missing = () => missingAtSurvey(projectId);
     const add = (fileId: string) =>
       run<{ id: string }>(eng, addSurveyPhoto, {
         entityId: E,
@@ -881,6 +902,19 @@ describe('the site survey', () => {
     // Its checks refuse it afterwards: it no longer meets the requirement.
     await asMigrator((m) => m`update files set status = 'rejected' where id = ${scanning}`);
     expect(await missing()).toContain('site_photos');
+  });
+
+  it('meets the site photos alone with a tagged photo: the other papers stay missing', async () => {
+    const { projectId, before } = await withSitePhoto();
+    expect(before).toEqual(['electricity_bill', 'identity_proof', 'site_photos']);
+    expect(await missingAtSurvey(projectId)).toEqual(['electricity_bill', 'identity_proof']);
+  });
+
+  it('stops counting a site photo whose file was deleted', async () => {
+    const { projectId, before, fileId } = await withSitePhoto();
+    expect(await missingAtSurvey(projectId)).not.toContain('site_photos');
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${fileId}`);
+    expect(await missingAtSurvey(projectId)).toEqual(before);
   });
 
   it('is refused to a person not on the project, in another company, and to every agent', async () => {

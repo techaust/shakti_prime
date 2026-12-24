@@ -9,7 +9,7 @@ import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
-import { lockPeople, peopleOfCompany } from './schedule-shared';
+import { leaveUnderWay, lockPeople, peopleOfCompany } from './schedule-shared';
 
 /**
  * A person's time away on the scheduling board (J5, docs/03-roadmap-appendix/phase4.md §2,
@@ -87,7 +87,10 @@ export const recordUnavailability = defineCommand({
   },
 });
 
-/** `projects.unavailability.remove`: a time away recorded in error, or no longer taken. */
+/**
+ * `projects.unavailability.remove`: a time away recorded in error, or no longer taken. That of an
+ * approved leave is refused by the database (`app.unavailability_guard()`): it follows HR's record.
+ */
 export const removeUnavailability = defineCommand({
   name: 'projects.unavailability.remove',
   permission: 'projects.schedule.write',
@@ -96,6 +99,7 @@ export const removeUnavailability = defineCommand({
   input: RemoveUnavailabilityInput,
   output: UnavailabilityDto,
   auditFields: [...UNAVAILABILITY_AUDIT_FIELDS],
+  constraintReasons: { unavailability_approved_leave: 'unavailability_approved_leave' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const u = schema.unavailability;
@@ -104,6 +108,13 @@ export const removeUnavailability = defineCommand({
       .where(and(eq(u.id, input.unavailabilityId), eq(u.entityId, input.entityId)))
       .returning();
     if (!row) {
+      // A scheduler reads no row of leave under way since before today: it is there all the same.
+      const underWay = await leaveUnderWay(ctx.tx, input.entityId);
+      if (underWay.some((away) => away.id === input.unavailabilityId)) {
+        throw new DomainError('validation_failed', 'the time away is an approved leave', {
+          reason: 'unavailability_approved_leave',
+        });
+      }
       throw new DomainError('not_found', 'time away not found', {
         reason: 'unavailability_missing',
       });

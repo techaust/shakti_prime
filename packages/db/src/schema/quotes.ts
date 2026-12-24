@@ -34,8 +34,8 @@ const percent = (name: string) => numeric(name, { precision: 5, scale: 2 });
  * A quote of a lead (docs/03-roadmap-appendix/phase1.md §7.3, docs/05-database.md §6.4), a child of
  * `opportunities`: read with the lead, made with `sales.quote.create` over the lead's owner and
  * team. Its lines, totals, tier, list and place of supply are frozen when it is made; afterwards
- * only its state (through the quote machine), the reason it was withdrawn and the PDF the render
- * worker attaches change. `quote_no` comes from the company's gapless series for the financial
+ * only its state (through the quote machine), when it was sent, the reason it was withdrawn and the
+ * PDF the render worker attaches change. `quote_no` comes from the company's gapless series for the financial
  * year (`app.next_document_no()`).
  */
 export const quotes = pgTable(
@@ -66,6 +66,12 @@ export const quotes = pgTable(
     validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
     state: text('state').notNull().default('draft'),
     stateChangedAt: timestamp('state_changed_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * When the quote was sent, set once as it leaves the drafts for `sent` and never moved or
+     * filled in later (`app.guard_quote_sent_at()`): null on a quote never sent, and on one sent
+     * before this was kept.
+     */
+    sentAt: timestamp('sent_at', { withTimezone: true }),
     subtotal: money('subtotal').notNull(),
     cgst: money('cgst').notNull(),
     sgst: money('sgst').notNull(),
@@ -162,6 +168,10 @@ export const quotes = pgTable(
     // backwards, these serve the list's plain `order by created_at desc, id desc`.
     index('quotes_entity_created_idx').on(t.entityId, t.createdAt, t.id),
     index('quotes_created_idx').on(t.createdAt, t.id),
+    // The quote-to-order report reads a company's quotes sent in a period.
+    index('quotes_entity_sent_idx')
+      .on(t.entityId, t.sentAt)
+      .where(sql`${t.sentAt} is not null`),
     // A lead's quotes (the RLS exists on its lead runs the other way, by the lead's key).
     index('quotes_opportunity_idx').on(t.opportunityId),
     // Account 360's quotes, newest first.

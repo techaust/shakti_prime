@@ -13,12 +13,15 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
-import { inLetters } from './tag';
+import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
+export { withoutIds } from './without-ids';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
+export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
 // J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
 export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
 export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
@@ -39,7 +42,12 @@ export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
 // G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
 export * from './restricted-reads';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
-export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
+export {
+  privacyRowKey,
+  seedCustomerPair,
+  seedPrivacySharedCustomer,
+  seedPrivacySubjects,
+} from './privacy-subjects';
 export type {
   PrivacyCustomer,
   PrivacyEmployee,
@@ -58,16 +66,20 @@ export {
   SWEEP_POOLS,
   argumentFor,
   asPrincipalOn,
+  asReporter,
   callDefiner,
   definerShapes,
   definersNaming,
   forbiddenFields,
+  INDIA_TODAY,
+  didNothing,
   isNothing,
   isPersonOwn,
   observeTables,
   ownProject,
   sweepPrincipals,
   withoutContextOn,
+  withoutGrants,
   type SweepArgumentNames,
   type SweepDefinerRow,
   type SweepDefinerShape,
@@ -82,6 +94,21 @@ export {
 } from './sweep';
 // G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
 export * from './phase5';
+// Who may write a record that more than one company uses.
+export {
+  SHARED_WRITE_DEFINERS,
+  SHARED_WRITE_KEYS,
+  SHARED_WRITE_TABLES,
+  SHARED_WRITE_TRIGGERS,
+  type SharedWrite,
+  type SharedWriteRule,
+  type SharedWriteTrigger,
+} from './shared-writes';
+export { judge, type Known, type Verdict } from './policy-logic';
+export { sqlTokens, sqlUse, type SqlUse } from './sql-writes';
+export * from './sweep-records';
+// Who was in which team: dated changes for tests, and the way out of the record for fixtures.
+export { clearTeamChanges, writeTeamHistory, type TeamChange } from './team-history';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -173,6 +200,9 @@ export async function asWebhookReceiver<T>(fn: (sql: postgres.Sql) => Promise<T>
   }
 }
 
+/** A transaction on the migrator's connection (`asMigrator((m) => m.begin(async (tx) => …))`). */
+export type MigratorTx = postgres.TransactionSql;
+
 /** Runs `fn` with a short-lived migrator connection (table owner, bypasses RLS) for fixtures. */
 export async function asMigrator<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T> {
   const url = requireEnv('DATABASE_URL_MIGRATOR');
@@ -205,11 +235,15 @@ export function principalFor(
   };
 }
 
-/** A team row for team-scope tests, written with the migrator connection. */
+/**
+ * A team row for team-scope tests, written with the migrator connection. A tag follows the name,
+ * since two live teams of a company never share one and a local database keeps the last run's.
+ */
 export async function createTestTeam(entityId: number | null, name = 'team'): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${name})`,
+    (m) =>
+      m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${`${name} ${testTag(8)}`})`,
   );
   return id;
 }
@@ -417,6 +451,8 @@ export const ENTITY_TABLES = [
   'import_rows',
   // read in the request's companies or as the caller's own rows (0049)
   'user_entity_roles',
+  // who was in which team and since when, read by whoever changes the teams
+  'team_membership_changes',
   // a child of the customer, read with it (ADR 0008)
   'referral_partners',
   'activities',

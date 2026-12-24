@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -41,10 +42,15 @@ import { postGoodsReceipt } from '../../src/commands/procurement/receipts';
 import { deliverSubsidyMaterial, openSubsidy } from '../../src/commands/projects/subsidy-flow';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
+import {
+  readDispatchGates,
+  readOrderDispatchGates,
+} from '../../src/queries/inventory/dispatch-gates';
+import { getOrderWithoutPrices } from '../../src/queries/sales/orders-without-prices';
 import { dcrSerialCheck, type DcrLine } from '../../src/sizing/dcr-serials';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { orderSeen } from '../fixtures/seen';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -324,7 +330,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
       readDispatchGates(ctx, { entityId: E, dispatchId }),
     );
     expect(gates.loan).toEqual({ dispatch: 'pending', loanState: 'sanctioned', reason: null });
-    expect(JSON.stringify(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
+    expect(withoutIds(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
     await run(exec, disburseCustomerLoan, { entityId: E, loanId });
     const out = await depart(dispatchId);
     expect(out.state).toBe('in_transit');
@@ -409,7 +415,221 @@ describe('D2’s own gates still hold', () => {
       qty: '2.000',
     });
     await run(manager, readyDispatch, { entityId: E, dispatchId: transfer.dispatchId });
+    expect(
+      await asPrincipal(manager, (ctx) =>
+        readDispatchGates(ctx, { entityId: E, dispatchId: transfer.dispatchId }),
+      ),
+    ).toMatchObject({ eway: { hold: null }, payment: null, loan: null });
     expect((await depart(transfer.dispatchId)).state).toBe('in_transit');
+  });
+});
+
+describe('every reason a dispatch waits is named before Send off', () => {
+  const sheet = (dispatchId: string, who: Principal = manager) =>
+    asPrincipal(who, (ctx) => readDispatchGates(ctx, { entityId: E, dispatchId }));
+  /** Asked by a dispatcher who reads the order, as the Project Manager does. */
+  const orderGates = (orderId: string, who: Principal = pm) =>
+    asPrincipal(who, (ctx) => readOrderDispatchGates(ctx, { entityId: E, orderId }));
+  /** What the Inventory Manager is told instead, with the order they open without its prices. */
+  const waitsOf = async (orderId: string) =>
+    (await asPrincipal(manager, (ctx) => getOrderWithoutPrices(ctx, { entityId: E, orderId })))
+      .waits;
+
+  /** The order's balance, due before its dispatch. */
+  const balanceDue = (orderId: string, amount: string) =>
+    asMigrator(
+      (
+        m,
+      ) => m`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                                             paid_amount, due_rule, state, created_by)
+        values (${newId()}, ${E}, ${orderId}, 2, 'balance', 'Balance', ${amount}, 0,
+                'before_dispatch', 'pending', ${lc.id})`,
+    );
+  const balancePaid = (orderId: string) =>
+    asMigrator(
+      (m) => m`update payment_milestones set paid_amount = amount, state = 'paid'
+                where sales_order_id = ${orderId} and seq = 2`,
+    );
+
+  it('the payment, on the order before a dispatch is made and on the dispatch before it is picked', async () => {
+    const item = await module({ isDcr: false, tracked: false });
+    await gainQty(item, '1');
+    const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '4321.00' }]);
+    await balanceDue(orderId, '1234.56');
+
+    // The warehouse holds no finance.read: it learns that a payment is due, never how much.
+    const none = { dispatch: 'none', loanState: null, reason: null };
+    expect(await orderGates(orderId)).toEqual({
+      entityId: E,
+      orderId,
+      payment: 'open',
+      loan: none,
+    });
+    expect(await waitsOf(orderId)).toEqual(['payment']);
+    const { dispatchId } = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'delivery',
+      salesOrderId: orderId,
+      hubId: s.hub,
+    });
+    expect(await dispatchState(dispatchId)).toBe('draft');
+    const waiting = await sheet(dispatchId);
+    expect(waiting).toMatchObject({ payment: 'open', loan: none, eway: null });
+    expect(withoutIds([waiting, await orderGates(orderId)])).not.toMatch(/1234|4321|amount/i);
+    const onReader = await withRequestContext(
+      manager,
+      {},
+      async (ctx) => [
+        await readDispatchGates(ctx, { entityId: E, dispatchId }),
+        (await getOrderWithoutPrices(ctx, { entityId: E, orderId })).waits,
+      ],
+      { reader: true },
+    );
+    expect(onReader).toEqual([waiting, ['payment']]);
+    const orderOnReader = await withRequestContext(
+      pm,
+      {},
+      (ctx) => readOrderDispatchGates(ctx, { entityId: E, orderId }),
+      { reader: true },
+    );
+    expect(orderOnReader).toEqual(await orderGates(orderId));
+
+    await balancePaid(orderId);
+    expect((await orderGates(orderId)).payment).toBe('clear');
+    expect(await waitsOf(orderId)).toEqual([]);
+    expect((await sheet(dispatchId)).payment).toBe('clear');
+  });
+
+  it('the e-way bill of a ready dispatch, as Send off then refuses it, and nothing once it left', async () => {
+    const item = await module({ isDcr: false, tracked: false });
+    await gainQty(item, '1');
+    const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '75000.00' }]);
+    const dispatchId = await readyDispatchOf(orderId, { [item]: '1.000' });
+    const bill = (validFrom: number, validUntil: number, vehicleNo?: string) =>
+      run(manager, recordEwayBill, {
+        entityId: E,
+        dispatchId,
+        ewbNo: String(100_000_000_000 + Math.floor(Math.random() * 899_999_999_999)),
+        validFrom: new Date(Date.now() + validFrom * HOUR).toISOString(),
+        validUntil: new Date(Date.now() + validUntil * HOUR).toISOString(),
+        ...(vehicleNo === undefined ? {} : { vehicleNo }),
+        linkedRefType: 'challan',
+        linkedRef: 'DC-J8/0002',
+      });
+    const heldBy = async (hold: string) => {
+      expect((await sheet(dispatchId)).eway).toEqual({ hold });
+      await expect(depart(dispatchId)).rejects.toMatchObject({ details: { reason: hold } });
+    };
+    await heldBy('eway_bill_required');
+    await bill(-1, 24);
+    await heldBy('vehicle_required');
+    await bill(2, 24, 'RJ14AB1234');
+    await heldBy('eway_bill_not_yet_valid');
+    await bill(-1, 24, 'RJ14AB1234');
+    expect((await sheet(dispatchId)).eway).toEqual({ hold: null });
+    // Two reasons at once are both named, though Send off names one at a time.
+    await balanceDue(orderId, '1.00');
+    const lapsed = await asPrincipal(manager, (ctx) =>
+      readDispatchGates(ctx, { entityId: E, dispatchId }, new Date(Date.now() + 25 * HOUR)),
+    );
+    expect(lapsed).toMatchObject({ eway: { hold: 'eway_bill_expired' }, payment: 'open' });
+
+    await balancePaid(orderId);
+    expect((await depart(dispatchId)).state).toBe('in_transit');
+    expect(await sheet(dispatchId)).toMatchObject({ eway: null, payment: null });
+    // The whole order is on the road: it has nothing left to send, so nothing waits.
+    await asMigrator((m) => m`update sales_orders set state = 'dispatched' where id = ${orderId}`);
+    expect(await orderGates(orderId)).toMatchObject({ payment: null, loan: null });
+    expect(await waitsOf(orderId)).toEqual([]);
+  });
+
+  it('with a way to the order only for a reader of it: with its lead, or with its dealer and the leads', async () => {
+    const item = await module({ isDcr: false, tracked: false });
+    await gainQty(item, '1');
+    const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '500.00' }]);
+    const { dispatchId } = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'delivery',
+      salesOrderId: orderId,
+      hubId: s.hub,
+    });
+    // The Inventory Manager, who reads no lead, opens it without its prices, which has no loan to open.
+    expect((await sheet(dispatchId)).orderReadable).toBe(false);
+    expect((await sheet(dispatchId, pm)).orderReadable).toBe(true);
+
+    const [lead, quote, priceList] = [newId(), newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id,
+                   owner_id, team_id, created_by)
+          select ${lead}, ae.entity_id, ae.account_id, ${f.site}, st.pipeline_id, st.id, ae.owner_id,
+                 ae.team_id, ${lc.id}
+            from account_entities ae
+            join lateral (select id, pipeline_id from pipeline_stages
+                           where kind = 'open' order by position, id limit 1) st on true
+           where ae.account_id = ${f.account} and ae.entity_id = ${E}`;
+        // A price list of its own, so another suite's can be taken away with this quote left behind.
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+          select ${priceList}, ${f.tierId}, ${E}, coalesce(max(version), 9400) + 1, '2090-01-01', now()
+            from price_lists`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id,
+                   tier_id, price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
+                   subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${quote}, ${E}, ${`J8${f.tag}/Q/1`}, '2098-99', ${lead}, ${f.account}, ${f.site},
+                  ${f.tierId}, ${priceList}, 'none', '08', 'intra',
+                  now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${lc.id})`;
+        await tx`update sales_orders set quote_id = ${quote}, opportunity_id = ${lead}
+                  where id = ${orderId}`;
+      }),
+    );
+    // The warehouse still learns what the dispatch waits for, and is offered no order to open.
+    expect(await sheet(dispatchId)).toMatchObject({
+      salesOrderId: orderId,
+      orderReadable: false,
+      payment: 'clear',
+    });
+    await expect(orderGates(orderId, manager)).rejects.toMatchObject({ code: 'not_found' });
+    expect((await sheet(dispatchId, pm)).orderReadable).toBe(true);
+    expect((await sheet(dispatchId, exec)).orderReadable).toBe(true);
+  });
+
+  it('only to those who may know: each role, and another company', async () => {
+    const item = await module({ isDcr: false, tracked: false });
+    await gainQty(item, '1');
+    const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '900.00' }]);
+    await balanceDue(orderId, '800.00');
+    const { dispatchId } = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'delivery',
+      salesOrderId: orderId,
+      hubId: s.hub,
+    });
+    const store = await createTestPrincipal('store_manager', [E]);
+    const accounts = await createTestPrincipal('accounts', [E]);
+    const otherLc = await createTestPrincipal('tele_caller_lc', [E]);
+    // A dispatcher, and a reader of the order's payments, are answered on both.
+    for (const who of [manager, pm, exec, accounts]) {
+      expect((await sheet(dispatchId, who)).payment, who.roleKey).toBe('open');
+    }
+    for (const who of [pm, exec, accounts]) {
+      expect((await orderGates(orderId, who)).payment, who.roleKey).toBe('open');
+    }
+    // The Inventory Manager does not read the order itself, and is told with its other form.
+    await expect(orderGates(orderId, manager)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await waitsOf(orderId)).toEqual(['payment']);
+    expect((await orderGates(orderId, lc)).payment).toBe('open');
+    // The Store Manager reads the stock and its dispatch, and neither payments nor dispatches it.
+    expect(await sheet(dispatchId, store)).toMatchObject({ payment: null, eway: null });
+    // Another caller's customer, and another company's warehouse, are answered nothing.
+    await expect(orderGates(orderId, otherLc)).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'order_missing' },
+    });
+    await expect(orderGates(orderId, managerOther)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(managerOther, (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId })),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    await expect(sheet(dispatchId, managerOther)).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 
@@ -564,7 +784,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
       deliverToWarehouseId: s.hub,
       lines,
     });
-    await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
     return run<{ id: string }>(manager, sendPurchaseOrder, {
       purchaseOrderId: po.id,
       via: 'by_hand',

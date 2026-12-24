@@ -6,15 +6,23 @@ import {
   UserStatusSchema,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
+
+/** Whether every company of the person is in the request, by the definer the commands ask too. */
+export const canChangeAccess = sql<boolean>`app.user_roles_outside_request(${schema.users.id}) = '{}'`;
 
 /** Reads a user with their entity roles as the admin DTO. Answers `not_found` outside visibility. */
 export async function loadUserDto(tx: RequestTx, userId: string): Promise<UserDto> {
   const u = schema.users;
-  const [user] = await tx.select().from(u).where(eq(u.id, userId)).limit(1);
-  if (!user) {
+  const [found] = await tx
+    .select({ user: u, canChangeAccess })
+    .from(u)
+    .where(eq(u.id, userId))
+    .limit(1);
+  if (!found) {
     throw new DomainError('not_found', `user ${userId} is not visible`, { reason: 'user_missing' });
   }
+  const { user } = found;
   const uer = schema.userEntityRoles;
   const rows = await tx
     .select({ entityId: uer.entityId, roleKey: schema.roles.key, teamId: uer.teamId })
@@ -36,6 +44,7 @@ export async function loadUserDto(tx: RequestTx, userId: string): Promise<UserDt
       roleKey: StaffRoleKeySchema.parse(r.roleKey),
       teamId: r.teamId,
     })),
+    canChangeAccess: found.canChangeAccess,
     updatedAt: user.updatedAt.toISOString(),
   });
 }

@@ -32,7 +32,18 @@ export const PasswordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_M
 
 /** Session limits (docs/07-security.md §2). Idle is enforced by Better Auth, absolute by the app. */
 export const SESSION_IDLE_SECONDS = 12 * 60 * 60;
-export const SESSION_ABSOLUTE_SECONDS = 7 * 24 * 60 * 60;
+/**
+ * A website session ends 12 hours after its sign-in, whatever its use, and the next sign-in asks
+ * for the password and, for a person with an authenticator app, a code (the owner's decision of
+ * 01-12-2026 on SR1-M1, ASVS 3.3.2). Not a workshop default: a security decision of the owner.
+ */
+export const SESSION_ABSOLUTE_SECONDS = 12 * 60 * 60;
+/**
+ * The field app keeps its 30-day sign-in, but a person with an authenticator app gives a code
+ * again every 12 hours before the phone gets a new access token (the owner's decision of
+ * 01-12-2026 on SR1-M1): the same 12 hours as a website session.
+ */
+export const SECOND_FACTOR_AGAIN_SECONDS = SESSION_ABSOLUTE_SECONDS;
 
 /** Lower-cased, trimmed email; the unique key of a user. */
 export const EmailSchema = z

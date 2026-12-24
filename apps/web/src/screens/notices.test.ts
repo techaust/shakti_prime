@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BELL_POLL_MS, noticeHref } from './notices';
+import { BELL_POLL_MS } from './bell';
+import { noticeHref } from './notices';
 
 const account = '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a10';
 const quote = '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a11';

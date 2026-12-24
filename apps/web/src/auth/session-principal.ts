@@ -47,7 +47,7 @@ export type SessionUse = 'extend' | 'quiet';
 
 /**
  * Loads the Better Auth session behind the request and applies the app's own rules: a revoked
- * row, a row past the 7-day absolute limit (docs/07-security.md §2) or an unknown session answers
+ * row, a row past the 12-hour absolute limit (docs/07-security.md §2) or an unknown session answers
  * undefined. `last_seen_at` is written at most once a minute, and only for the person's own use.
  */
 async function loadSession(

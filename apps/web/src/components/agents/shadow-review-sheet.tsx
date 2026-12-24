@@ -16,6 +16,7 @@ import { DateTime } from '../date-time';
 import { actionTypeName } from '../../screens/agents';
 import { COPILOT_FACT_VALUES } from '../../screens/contract-values';
 import { customerHref } from '../../screens/customers';
+import { DOCUMENT_STEP_KEYS } from '../../screens/document-values';
 import { projectHref } from '../../screens/projects';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
 
@@ -44,6 +45,11 @@ const AGREEMENT_TONE: Record<ShadowSampleAgreement, StatusTone> = {
 
 const TASK_KINDS = ['callback', 'follow_up', 'nurture', 'review'] as const;
 const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'] as const;
+/**
+ * PM Surya Ghar's steps, which the subsidy screen names (`subsidy.stages`). The survey is a standard
+ * step too, and a suggestion does not say which flow its project is on: it keeps the standard name.
+ */
+const SUBSIDY_STEPS = DOCUMENT_STEP_KEYS.surya_ghar;
 const OCCASIONS = ['nurture', 'quote_expiry'] as const;
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value);
@@ -51,7 +57,7 @@ const isOneOf = <T extends string>(list: readonly T[], value: string | null): va
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
 async function words() {
-  const [t, pack, agents, facts, kinds, occasions, steps] = await Promise.all([
+  const [t, pack, agents, facts, kinds, occasions, steps, subsidySteps] = await Promise.all([
     getTranslations('agents.shadowPack.review'),
     getTranslations('agents.shadowPack'),
     getTranslations('agents'),
@@ -59,8 +65,9 @@ async function words() {
     getTranslations('customers.tasks.kind'),
     getTranslations('activity.values.templateOccasion'),
     getTranslations('projects.defaultSteps'),
+    getTranslations('subsidy.stages'),
   ]);
-  return { t, pack, agents, facts, kinds, occasions, steps };
+  return { t, pack, agents, facts, kinds, occasions, steps, subsidySteps };
 }
 type Words = Awaited<ReturnType<typeof words>>;
 
@@ -104,13 +111,15 @@ function QuoteLines({ lines, w }: { lines: readonly SampleQuoteLineDto[]; w: Wor
 }
 
 /**
- * G6: a step by the title an Executive gave it, else its standard name, else the words of its key,
- * else that it is not known.
+ * G6: a step by the title an Executive gave it, else its standard name, else the subsidy screen's
+ * name for it, else the words of its key, else that it is not known.
  */
 function stepName(w: Words, key: string | null, title: string | null = null): string {
   if (key === null) return w.t('unknownStep');
   if (title !== null) return title;
-  return isOneOf(STEPS, key) ? w.steps(key) : key.replaceAll('_', ' ');
+  if (isOneOf(STEPS, key)) return w.steps(key);
+  if (isOneOf(SUBSIDY_STEPS, key)) return w.subsidySteps(key);
+  return key.replaceAll('_', ' ');
 }
 
 /** G6: a visit's time and who goes. */

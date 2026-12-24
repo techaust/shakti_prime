@@ -14,6 +14,8 @@ export interface StockCountLinePrint {
   item: string;
   sku: string;
   serial: string | null;
+  /** The other bin the records had the serial in, and whether that bin is counted for it too. */
+  foundFrom: { bin: string; hub: string; inCount: boolean } | null;
   /** Ledger quantities, `12.500`; the moved and expected ones may be below zero. */
   atStart: string;
   moved: string;
@@ -55,6 +57,7 @@ table.lines td{padding:4px;border-bottom:1px solid var(--border);vertical-align:
 table.lines tr{break-inside:avoid;}
 .diff{font-weight:590;}
 .total{margin-top:8px;text-align:right;font-weight:590;}
+.aside{margin-top:4px;text-align:right;}
 .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;}
 .signs div{border-top:1px solid var(--border-strong);padding-top:4px;color:var(--text-muted);}
 `;
@@ -133,6 +136,13 @@ export function renderStockCountSheet(
             </tr>
           </thead>
           <tbody>
+            ${
+              sheet.lines.length === 0
+                ? html`<tr>
+                    <td colspan="${sheet.showsValues ? 9 : 8}">${t('stockCount.empty')}</td>
+                  </tr>`
+                : ''
+            }
             ${sheet.lines.map(
               (line) =>
                 html`<tr>
@@ -141,7 +151,19 @@ export function renderStockCountSheet(
                     ${line.item}
                     <div class="muted">${line.sku}</div>
                   </td>
-                  <td>${line.serial ?? ''}</td>
+                  <td>
+                    ${line.serial ?? ''}
+                    ${
+                      line.foundFrom === null
+                        ? ''
+                        : html`<div class="muted">
+                            ${t('stockCount.foundFrom', {
+                              bin: line.foundFrom.bin,
+                              hub: line.foundFrom.hub,
+                            })}
+                          </div>`
+                    }
+                  </td>
                   <td class="num">${qty(line.atStart)}</td>
                   <td class="num">${signed(line.moved)}</td>
                   <td class="num">${qty(line.expected)}</td>
@@ -165,10 +187,13 @@ export function renderStockCountSheet(
           </tbody>
         </table>
         ${
-          sheet.showsValues && sheet.netValue !== null
-            ? html`<p class="total">
-                ${t('stockCount.netValue')}: ${formatRupees(sheet.netValue)}
-              </p>`
+          sheet.showsValues && sheet.netValue !== null && sheet.lines.length > 0
+            ? html`<p class="total">${t('stockCount.netValue')}: ${formatRupees(sheet.netValue)}</p>
+                ${
+                  sheet.lines.some((l) => l.foundFrom?.inCount === false)
+                    ? html`<p class="aside muted">${t('stockCount.foundElsewhere')}</p>`
+                    : ''
+                }`
             : ''
         }
         <div class="signs">

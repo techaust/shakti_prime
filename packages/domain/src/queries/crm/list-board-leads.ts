@@ -13,6 +13,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { leadSoldSql } from './lead-sold';
 import { SIZING_ENGINE_VERSION } from '../../sizing/size';
 import {
   afterCursor,
@@ -24,6 +25,7 @@ import {
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { scopeFilter } from './list-leads';
+import { openLeadsByStage } from './open-leads';
 
 type BoardContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -64,7 +66,7 @@ interface CardRow {
 async function boardScope(
   ctx: BoardContext,
   input: { entityId?: number | undefined; pipelineKey: string; states: OpportunityState[] },
-): Promise<{ pipelineId: string; where: SQL | undefined }> {
+): Promise<{ pipelineId: string; entityIds: readonly number[]; where: SQL | undefined }> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
@@ -91,6 +93,7 @@ async function boardScope(
   const o = schema.opportunities;
   return {
     pipelineId: pipeline.id,
+    entityIds,
     where: and(
       isNull(o.archivedAt),
       eq(o.pipelineId, pipeline.id),
@@ -110,15 +113,20 @@ async function boardScope(
  */
 export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Promise<LeadBoardDto> {
   const input = parseQueryInput(ListBoardLeadsInput, rawInput, 'crm.lead.board');
-  const { pipelineId, where } = await boardScope(ctx, input);
+  const { pipelineId, entityIds, where } = await boardScope(ctx, input);
   const o = schema.opportunities;
   const order = boardOrder();
 
-  const counts = await ctx.tx
-    .select({ stageId: o.stageId, count: sql<number>`count(*)::int` })
-    .from(o)
-    .where(where)
-    .groupBy(o.stageId);
+  // Counted where Settings counts them, so the two cannot disagree. A company's stages are the
+  // group's, so the board adds its companies up.
+  const counts = new Map<string, number>();
+  for (const { stageId, leads } of await openLeadsByStage(ctx, {
+    pipelineIds: [pipelineId],
+    entityIds,
+    states: input.states,
+  })) {
+    counts.set(stageId, (counts.get(stageId) ?? 0) + leads);
+  }
 
   // One row past the page in each stage says whether the stage has more.
   const ranked = ctx.tx
@@ -161,7 +169,7 @@ export async function listBoardLeads(ctx: BoardContext, rawInput: unknown): Prom
 
   return LeadBoardDto.parse({
     pipelineId,
-    counts: counts.map((c) => ({ stageId: c.stageId, count: c.count })),
+    counts: [...counts].map(([stageId, count]) => ({ stageId, count })),
     perStage: input.limit,
     items: await cardsOf(ctx, shown),
     more,
@@ -231,6 +239,7 @@ async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<Boa
   const leadIds = rows.map((r) => r.id);
   const stageMoves = await stageMovesOf(ctx, leadIds);
   const sizes = await sizesOf(ctx, leadIds);
+  const sold = await soldOf(ctx, leadIds);
   // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is not
   // is left out rather than shown half-empty, as the leads list does.
   return rows.flatMap((r) => {
@@ -252,10 +261,22 @@ async function cardsOf(ctx: BoardContext, rows: readonly CardRow[]): Promise<Boa
         sla: null,
         stageSince: (stageMoves.get(r.id) ?? r.createdAt).toISOString(),
         size: sizes.get(r.id) ?? null,
+        sold: sold.has(r.id),
         updatedAt: r.updatedAt.toISOString(),
       }),
     ];
   });
+}
+
+/** The leads that can be marked as won, by the rule the win itself is held to (`leadSoldSql`). */
+async function soldOf(ctx: BoardContext, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const o = schema.opportunities;
+  const rows = await ctx.tx
+    .select({ id: o.id })
+    .from(o)
+    .where(and(inArray(o.id, [...ids]), leadSoldSql(o.id)));
+  return new Set(rows.map((r) => r.id));
 }
 
 async function namesOf(ctx: BoardContext, ids: readonly string[]): Promise<Map<string, string>> {

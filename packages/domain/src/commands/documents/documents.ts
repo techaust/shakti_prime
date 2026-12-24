@@ -105,8 +105,14 @@ async function fileIsIdentityPaper(ctx: CommandContext, file: FileRow): Promise<
   return rows[0]?.sensitive === true;
 }
 
-/** A kind the requirement accepts in some step of the company, while the requirement is on. */
-async function assertKindAccepted(ctx: CommandContext, input: FileDocumentInput): Promise<void> {
+/**
+ * A kind the requirement accepts in some step of the company, while the requirement is on; the
+ * refusal is about what the document is filed as (`requirementKey`), the field a form marks.
+ */
+export async function assertKindAccepted(
+  ctx: CommandContext,
+  input: Pick<FileDocumentInput, 'entityId' | 'kind' | 'requirementKey'>,
+): Promise<void> {
   if (input.requirementKey === null) return;
   const r = schema.documentRequirements;
   const [accepted] = await ctx.tx
@@ -124,6 +130,7 @@ async function assertKindAccepted(ctx: CommandContext, input: FileDocumentInput)
   if (!accepted) {
     throw new DomainError('validation_failed', 'the requirement does not take this kind', {
       reason: 'document_kind_not_accepted',
+      issues: [{ path: 'requirementKey', message: 'document_kind_not_accepted' }],
     });
   }
 }
@@ -326,8 +333,10 @@ export const viewDocument = defineCommand({
 
 /**
  * `documents.requirement.set` (an Executive: `documents.write` for every company): adds a
- * requirement to a flow's step in a company, or changes one. A requirement is turned off rather
- * than removed, so the seed never brings back one an Executive took away.
+ * requirement to a flow's step in a company, or changes one, as the caller says. An Add of a
+ * requirement the step already has, turned off or not, is refused and changes nothing. A
+ * requirement is turned off rather than removed, so the seed never brings back one an Executive
+ * took away.
  */
 export const setDocumentRequirement = defineCommand({
   name: 'documents.requirement.set',
@@ -336,7 +345,8 @@ export const setDocumentRequirement = defineCommand({
   peopleOnly: true,
   input: SetDocumentRequirementInput,
   output: DocumentRequirementDto,
-  // Two Executives adding the same requirement at once: the second is told so.
+  // Two Executives adding the same requirement at once: the second is told so, as an Add of one
+  // the step has is.
   constraintReasons: { document_requirements_step_key_unique: 'document_requirement_taken' },
   auditFields: [
     'flow',
@@ -363,6 +373,16 @@ export const setDocumentRequirement = defineCommand({
       )
       .limit(1)
       .for('update');
+    if (input.mode === 'add' && before !== undefined) {
+      throw new DomainError('conflict', 'the step already has this requirement', {
+        reason: 'document_requirement_taken',
+      });
+    }
+    if (input.mode === 'change' && before === undefined) {
+      throw new DomainError('not_found', 'the step has no such requirement', {
+        reason: 'document_requirement_missing',
+      });
+    }
     const settings = {
       mandatory: input.mandatory,
       acceptedKinds: [...input.acceptedKinds],

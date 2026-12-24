@@ -98,13 +98,21 @@ const call = (
   principal: ReturnType<typeof principalFrom>,
   headers: Record<string, string> = { origin: ISSUER },
 ) =>
-  issueRealtimeToken(new Request(`${ISSUER}/api/v1/realtime/token`, { method: 'POST', headers }), {
-    principal,
-    issue: issueGrantThroughCommand,
-    keyValue,
-    env,
-    now: () => clock,
-  });
+  // As the browser's channel asks (`browserChannelHost`): an empty JSON object, said to be JSON.
+  issueRealtimeToken(
+    new Request(`${ISSUER}/api/v1/realtime/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: '{}',
+    }),
+    {
+      principal,
+      issue: issueGrantThroughCommand,
+      keyValue,
+      env,
+      now: () => clock,
+    },
+  );
 
 /** How many tokens the audit trail shows issued to this person. */
 async function tokensAuditedFor(userId: string): Promise<number> {

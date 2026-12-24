@@ -14,8 +14,8 @@ import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
 // Inventory Manager of company 1 makes a dispatch from a confirmed order's Dispatch tab, picks its
 // pump by scanning its serial and its panels by count, marks it ready (its challan numbered and
-// printed), and is refused departure above the e-way bill threshold; Accounts records the e-way
-// bill; the dispatch leaves and is delivered with a photo of the material at the site. A split
+// printed), and is told what it waits for above the e-way bill threshold; Accounts records the
+// e-way bill; the dispatch leaves and is delivered with a photo of the material at the site. A split
 // order across two godowns reaches "Delivered" only when both its dispatches are delivered. The
 // steps run in order, each project on its own orders.
 
@@ -55,6 +55,27 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
   await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
 }
 
+/** The labels' PDF, fetched from the signed address the new tab is sent to; answers its store key. */
+async function openedSheet(page: Page, open: () => Promise<void>): Promise<string> {
+  const signed = page
+    .context()
+    .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+  const opened = page.waitForEvent('popup');
+  await open();
+  const tab = await opened;
+  const address = (await signed).url();
+  const pdf = await page.request.get(address);
+  expect(pdf.status()).toBe(200);
+  expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  await tab.close();
+  // A local address carries what it allows, the file's key among it, before its signature.
+  const token = new URL(address).pathname.split('/').at(-1) ?? '';
+  const grant = JSON.parse(Buffer.from(token.split('.')[0] ?? '', 'base64url').toString()) as {
+    key: string;
+  };
+  return grant.key;
+}
+
 async function sendOff(page: Page): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
   const dialog = page.getByRole('dialog');
@@ -83,7 +104,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
   test.describe('as the Inventory Manager of company 1', () => {
     test.use(signedInAs('inventoryManager'));
 
-    test('makes it from the order, picks by scan, prints the challan and is refused departure', async ({
+    test('makes it from the order, picks by scan, prints the challan and is told what it waits for', async ({
       page,
     }) => {
       await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}`);
@@ -97,6 +118,16 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       // The notice that the dispatch was made fades on its own; the picture waits for it.
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'dispatch-picking', { mask: [page.getByRole('heading', { level: 1 })] });
+      // With nothing picked the sheet says so, and offers Pick alone.
+      await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+      await expect(
+        page.getByText(
+          'Nothing is picked yet. Pick at least one item, then mark the dispatch ready.',
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Mark ready' })).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      await page.getByRole('link', { name: 'Pick', exact: true }).click();
       await pickAndReady(page, DISPATCH_JOURNEY.serial[projectName()]);
       sheet = new URL(page.url()).pathname;
       await expect(
@@ -104,23 +135,61 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       ).toBeVisible();
       await expectNoAxeViolations(page);
 
-      await (await hydrated(page.getByRole('button', { name: 'Send off' }))).click();
-      const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: 'Send off' }).click();
-      await expect(
-        dialog.getByText(
-          'This consignment needs an e-way bill. Record the e-way bill number and its validity before it leaves.',
-        ),
-      ).toBeVisible();
+      // INV-07: the label of its one package, before it leaves; printing it again asks why.
+      const label = page.getByRole('button', { name: 'Print the label', exact: true });
+      await (await hydrated(label)).click();
+      const labels = page.getByRole('dialog', { name: /^Package labels for dispatch \d+$/ });
+      await expect(labels).toContainText('One label, one for each package.');
       await expectNoAxeViolations(page, DIALOG_ONLY);
+      await labels.getByRole('button', { name: 'Print the label' }).click();
+      await expect(labels.getByText('The label is ready to print.')).toBeVisible({
+        timeout: 45_000,
+      });
+      const firstLabels = await openedSheet(page, () =>
+        labels.getByRole('button', { name: 'Open the labels' }).click(),
+      );
+      await labels.getByRole('button', { name: 'Close' }).first().click();
+      await expect(labels).toBeHidden();
+      await expect(label).toBeFocused();
+      await page.getByRole('button', { name: 'Print the label again' }).click();
+      const again = page.getByRole('dialog', { name: /^New package labels for dispatch \d+$/ });
+      await again.getByRole('button', { name: 'Print the label' }).click();
+      await expect(again.getByText('Say why in 3 to 300 characters.')).toBeVisible();
+      await expectNoAxeViolations(page, DIALOG_ONLY);
+      // Asked for again they are a new file, so the page needs nothing of the first, whose file is
+      // deleted 30 days after it was printed.
+      await again.getByLabel('Why it needs a new label').fill('The first label was lost');
+      await again.getByRole('button', { name: 'Print the label' }).click();
+      await expect(again.getByText('The label is ready to print.')).toBeVisible({
+        timeout: 45_000,
+      });
+      const newLabels = await openedSheet(page, () =>
+        again.getByRole('button', { name: 'Open the labels' }).click(),
+      );
+      expect(firstLabels).toMatch(/^1\/package_label_sheet\//);
+      expect(newLabels).toMatch(/^1\/package_label_sheet\//);
+      expect(newLabels).not.toBe(firstLabels);
+      await again.getByRole('button', { name: 'Close' }).first().click();
+      await expect(again).toBeHidden();
 
-      // The list every dispatcher opens first: the dispatch waits in Ready.
+      // Above the threshold: the sheet names the e-way bill and who records it, not Send off.
+      await expect(
+        page
+          .getByRole('region', { name: 'What it waits for' })
+          .getByText('An e-way bill. Accounts or the Inventory Manager records it here.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Record e-way bill' })).toBeVisible();
+
+      // The list every dispatcher opens first: the dispatch waits in Ready, with how many wait.
       await page.goto(
         `/inventory/dispatch?company=${String(DISPATCH_JOURNEY.entityId)}&view=ready`,
       );
       await expect(page.getByRole('heading', { level: 1, name: 'Dispatch' })).toBeVisible();
       const row = page.locator(`a[href="${sheet}"]`);
       await expect(row).toBeVisible();
+      const waiting = page.getByText(/^\d+ dispatch(es wait| waits) to leave/);
+      await expect(waiting).toBeVisible();
       await expectNoAxeViolations(page);
       // Other journeys of company 1 (J8's loan and panel dispatches, dispatch-gates.spec.ts) wait
       // in Ready while they run beside this one, so the list holds their rows on some runs. Those
@@ -137,6 +206,8 @@ test.describe('a dispatch above the e-way bill threshold', () => {
           page.locator('table a'),
           page.locator('table time'),
           page.locator('table td').filter({ hasText: /\/DC\// }),
+          // How many wait counts the other journeys' dispatches too.
+          waiting,
         ],
       });
     });
@@ -158,8 +229,11 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await dialog.getByRole('button', { name: 'Record e-way bill' }).click();
       await expect(dialog).toBeHidden();
       await expect(page.getByText(DISPATCH_JOURNEY.ewayBillNo[projectName()])).toBeVisible();
-      // Accounts record e-way bills; they do not send dispatches.
+      // Nothing holds it now. Accounts record e-way bills; they do not send dispatches.
+      await expect(page.getByRole('region', { name: 'What it waits for' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
+      // Nor do they print labels.
+      await expect(page.getByRole('button', { name: /^Print the label/ })).toHaveCount(0);
     });
   });
 

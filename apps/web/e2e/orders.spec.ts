@@ -123,6 +123,38 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(section(page, 'Leads').getByText('Won', { exact: true })).toBeVisible();
     await expect(section(page, 'Orders').getByRole('link', { name: orderNo })).toBeVisible();
 
+    // Cancelling the order: the question says what becomes of its project, which was drafted when
+    // the order was confirmed and has no step done, and that is what happens to it.
+    await section(page, 'Orders').getByRole('link', { name: orderNo }).click();
+    await expect(orderTitle).toHaveText(orderNo, { timeout: 30_000 });
+    const projectLink = page.getByRole('link', { name: /SMP\/PRJ\/\d{4}-\d{2}\/\d{4,}/ });
+    await expect(async () => {
+      await page.reload();
+      await expect(projectLink).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 45_000 });
+    const projectUrl = (await projectLink.getAttribute('href')) ?? '';
+    await (await hydrated(page.getByRole('button', { name: 'Cancel the order' }))).click();
+    const cancel = page.getByRole('dialog', { name: 'Cancel this order' });
+    await expect(
+      cancel.getByText(
+        'If the order has a PM Surya Ghar project, or a project with a step done, that is kept',
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(
+      cancel.getByText('Any other project is cancelled too', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await cancel.getByLabel('Why it is cancelled').fill('The customer chose another roof');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(page.getByText('Order cancelled.')).toBeVisible();
+    await expect(async () => {
+      await page.goto(projectUrl);
+      await expect(page.getByText('Cancelled because its order was cancelled.')).toBeVisible({
+        timeout: 5_000,
+      });
+    }).toPass({ timeout: 45_000 });
+
     // The other quote says it was withdrawn when the customer accepted the first.
     await page.goto(otherUrl);
     await expect(page.getByText('Withdrawn', { exact: true })).toBeVisible();
@@ -165,7 +197,20 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await expect(page.getByText('This order is held for credit.')).toBeVisible();
     await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
     await expect(page.getByText('Held for credit', { exact: true })).toBeVisible();
+    // Confirming again would only hold it again, so it is not offered until the hold is released.
+    await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+
+    // The list of held orders holds it, and no order that is not held.
+    const orderUrl = page.url();
+    const orderNo = (await title.textContent()) ?? '';
+    await page.goto('/orders?show=held');
+    await expect(page.getByLabel('Show', { exact: true })).toHaveValue('held');
+    const held = dataGrid(page, 'Orders');
+    await expect(held.getByRole('link', { name: orderNo })).toBeVisible();
+    await expect(held.getByText('Confirmed', { exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.goto(orderUrl);
 
     // Only the Executive releases it, with a reason; the next confirmation then passes once.
     await page.getByRole('button', { name: 'Release the hold' }).click();

@@ -10,9 +10,10 @@ import {
   type DocumentQueueDto,
   type ListDocumentQueueInput,
   type ProjectDocumentAsksInput,
+  type WaitingDocumentCountsDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, gt, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { toDocumentRequestDto } from '../../commands/documents/request';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
@@ -116,6 +117,32 @@ export async function listDocumentQueue(
     next: rows.length > DOCUMENT_QUEUE_PAGE && last ? cursorOf(last.createdKey, last.id) : null,
     canFileSensitive: sensitiveRead,
   };
+}
+
+/**
+ * How many documents wait for a person in each company of the request, as the caller reads them, so
+ * the queue of one company names the others (`document_intakes_waiting_idx`).
+ */
+export function waitingDocumentCountsQuery(ctx: Pick<RequestContext, 'tx' | 'entityIds'>) {
+  const i = schema.documentIntakes;
+  return ctx.tx
+    .select({ entityId: i.entityId, waiting: sql<number>`count(*)::int` })
+    .from(i)
+    .where(
+      and(
+        inArray(i.entityId, [...ctx.entityIds]),
+        eq(i.state, 'masked'),
+        isNotNull(i.classifiedAt),
+      ),
+    )
+    .groupBy(i.entityId)
+    .orderBy(asc(i.entityId));
+}
+
+export async function waitingDocumentCounts(
+  ctx: Pick<RequestContext, 'tx' | 'entityIds'>,
+): Promise<WaitingDocumentCountsDto> {
+  return waitingDocumentCountsQuery(ctx);
 }
 
 /** A document waiting for a person, as the caller reads it, with what its filing is checked on. */

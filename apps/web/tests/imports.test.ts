@@ -29,6 +29,7 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CORRECTIONS_PAGE, correctionsCsv } from '../src/screens/import-corrections';
 
 // The import actions and worker outside a Next.js request, as in `actions.test.ts`: the request
 // headers, the signed-in caller, the file store and the queue client are stand-ins; the commands,
@@ -675,6 +676,69 @@ describe('an import keeps no identity number, and not what its file said for lon
   });
 });
 
+describe('the rows to correct, as the screen downloads them (visual audit P27)', () => {
+  it('holds the file’s own columns and no identity number, with the ready rows left out', async () => {
+    const aadhaar = `2${String(Math.floor(Math.random() * 1e11)).padStart(11, '0')}`;
+    const inNotes = `3${String(Math.floor(Math.random() * 1e11)).padStart(11, '0')}`;
+    const job = await startedJob(
+      `Name,Mobile,Village,Aadhaar card,Notes\n` +
+        `Ready,${phone()},Sikar,${aadhaar},\n` +
+        `Wrong number,12345,Churu,${aadhaar},"=1+1 UID ${inNotes}"\n`,
+      'to-correct.csv',
+    );
+    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
+    expect(ok(await previewImportJob({ entityId: 1, jobId: job.id }))).toMatchObject({
+      validRows: 1,
+      invalidRows: 1,
+    });
+    const page = ok(
+      await listImportRows({
+        entityId: 1,
+        jobId: job.id,
+        state: 'invalid',
+        limit: CORRECTIONS_PAGE,
+      }),
+    );
+    const csv = correctionsCsv(job.columns, page.rows, {
+      heading: 'What to correct',
+      problem: (e) => `${e.field}: ${e.code}.`,
+    });
+    expect(csv.split('\r\n')).toEqual([
+      '\uFEFFName,Mobile,Village,Notes,What to correct',
+      `Wrong number,12345,Churu,'=1+1 UID XXXXXXXX${inNotes.slice(-4)},phone: phone_invalid.`,
+      '',
+    ]);
+    expect(csv).not.toMatch(new RegExp(`${aadhaar.slice(0, 8)}|${inNotes.slice(0, 8)}`));
+  });
+
+  it('is taken as it was once corrected and sent back, a number written +91 included', async () => {
+    const number = phone();
+    const spaced = `+91 ${number.slice(-10, -5)} ${number.slice(-5)}`;
+    const perPipeline = { ...mapping, columns: { ...mapping.columns, pipelineKey: 'Pipeline' } };
+    const checked = async (csv: string, name: string) => {
+      const job = await startedJob(csv, name);
+      ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping: perPipeline }));
+      const previewed = ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+      const rows = ok(await listImportRows({ entityId: 1, jobId: job.id }));
+      return { job, previewed, rows };
+    };
+    const first = await checked(
+      `Name,Mobile,Village,Pipeline\nगोपाल,${spaced},Sikar,no_such_pipeline\n`,
+      'sent-first.csv',
+    );
+    expect(first.rows.rows[0]?.errors.map((e) => e.code)).toEqual(['pipeline_unknown']);
+    const csv = correctionsCsv(first.job.columns, first.rows.rows, {
+      heading: 'What to correct',
+      problem: (e) => `${e.field}: ${e.code}.`,
+    });
+    // No spreadsheet works the number out, and the pipeline is the one thing the person corrects.
+    expect(csv).toContain(`'${spaced}`);
+    const second = await checked(csv.replace('no_such_pipeline', 'farmer_pumps'), 'sent-again.csv');
+    expect(second.previewed).toMatchObject({ validRows: 1, invalidRows: 0 });
+    expect(second.rows.rows[0]?.raw).toMatchObject({ Name: 'गोपाल', Mobile: spaced });
+  });
+});
+
 describe('the one-off pass over imports made before the identity rule (audit SEC-1)', () => {
   it('leaves no Aadhaar number in an earlier job after one sweep, and its reconciliation stays', async () => {
     const job = await previewedJob(['Mangilal', 'Santosh']);
@@ -1080,12 +1144,14 @@ describe('POST /api/v1/workers/imports/commit', () => {
 
   it('hands the next run to the queue with an id that names the job and its progress', async () => {
     const body = { jobId: newId(), entityId: 1, userId: gm.id };
-    await scheduleImportCommit(body, 500);
-    await scheduleImportCommit(body, 500);
+    const [at, later] = ['2026-12-23T06:00:00.000Z', '2026-12-23T06:00:01.250Z'];
+    await scheduleImportCommit(body, at);
+    await scheduleImportCommit(body, at);
     expect(request.published).toEqual([
-      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, 500) }),
-      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, 500) }),
+      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, at) }),
+      expect.objectContaining({ body, deduplicationId: importRunId(body.jobId, at) }),
     ]);
-    expect(importRunId(body.jobId, 500)).not.toBe(importRunId(body.jobId, 1000));
+    // Add pressed again for the rows a run left out starts a run, also when it had added none.
+    expect(importRunId(body.jobId, at)).not.toBe(importRunId(body.jobId, later));
   });
 });

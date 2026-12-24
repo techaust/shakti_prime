@@ -4,7 +4,7 @@
 // under `DQX/`), an ask each, and ten documents taken in for each project, one in ten waiting for
 // a person; one Field Engineer is on 12 projects of company 1. Prints `EXPLAIN (ANALYZE, BUFFERS)`
 // of the queue's first and second pages under the policies as a Project Manager and as that
-// engineer, and of a project's asks for its tab, then removes what it made. Local database only
+// engineer, of how many wait in each company as an Executive, and of a project's asks for its tab, then removes what it made. Local database only
 // (prepareDatabase refuses any other host). Not part of CI. Rows are written with the foreign keys
 // set aside (`session_replication_role = replica`): the queue reads no file or chat.
 import { type Principal } from '@shakti/contracts';
@@ -20,6 +20,7 @@ import {
   documentQueueQuery,
   listDocumentQueue,
   readProjectDocumentAsks,
+  waitingDocumentCountsQuery,
 } from '../../src/queries/documents/queue';
 
 const PREFIX = 'DQX/';
@@ -114,6 +115,7 @@ async function main(): Promise<void> {
   await prepareDatabase();
   const manager = await createTestPrincipal('project_manager', [1]);
   const engineer = await createTestPrincipal('field_engineer', [1]);
+  const executive = await createTestPrincipal('executive', [1, 2, 3, 4]);
   await seed(manager.id, engineer.id);
   try {
     const [counts] = await asMigrator(
@@ -126,6 +128,14 @@ async function main(): Promise<void> {
     const first = await asPrincipal(manager, (ctx) => listDocumentQueue(ctx, { entityId: 1 }));
     await explain('Project Manager, second page of company 1', manager, first.next);
     await explain('Field Engineer on 12 projects, first page', engineer, null);
+    await asPrincipal(executive, async (ctx) => {
+      const rows = (await ctx.tx.execute(
+        sql`explain (analyze, buffers, costs off) ${waitingDocumentCountsQuery(ctx)}`,
+      )) as unknown as Record<string, string>[];
+      process.stdout.write(
+        `\n=== Executive, the documents waiting in each of four companies ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
+      );
+    });
     await asPrincipal(manager, async (ctx) => {
       const [project] = (await ctx.tx.execute(
         sql`select id from projects where project_no = ${`${PREFIX}1/1`}`,

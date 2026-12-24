@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   expect,
   expectNoAxeViolations,
+  openPhoneMenu,
   projectName,
   showCompany,
   signedInAs,
@@ -20,12 +21,12 @@ import { storageStatePath } from './support/users';
 
 /**
  * The help panel, opened with the top bar's Help button, or on a phone, whose top bar has no room
- * for it, with the account menu's "Help for this screen".
+ * for it, with "Help for this screen" in the menu's sheet.
  */
 async function openHelp(page: Page, title: string) {
   if (projectName() === 'phone') {
-    await page.getByRole('button', { name: 'Your account' }).click();
-    await page.getByRole('menuitem', { name: 'Help for this screen' }).click();
+    const menu = await openPhoneMenu(page);
+    await menu.getByRole('button', { name: 'Help for this screen' }).click();
   } else {
     await page.getByRole('button', { name: 'Help', exact: true }).click();
   }
@@ -89,19 +90,55 @@ test.describe('the help panel', () => {
     // The guide's file is printed by the render worker (in the app when no queue is set up), then
     // opened at its signed address; the address is fetched here, since a browser without a PDF
     // viewer saves a PDF rather than showing it.
-    await panel.getByRole('button', { name: 'Get your guide' }).click();
-    await expect(panel.getByText('Your guide is ready.')).toBeVisible({ timeout: 45_000 });
-    const signed = page
-      .context()
-      .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
-    const opened = page.waitForEvent('popup');
-    await panel.getByRole('button', { name: 'Open guide' }).click();
-    const tab = await opened;
-    const pdf = await page.request.get((await signed).url());
+    const openGuide = async (from: Locator) => {
+      await from.getByRole('button', { name: 'Get your guide' }).click();
+      await expect(from.getByText('Your guide is ready.')).toBeVisible({ timeout: 45_000 });
+      const signed = page
+        .context()
+        .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+      const opened = page.waitForEvent('popup');
+      await from.getByRole('button', { name: 'Open guide' }).click();
+      const tab = await opened;
+      const address = (await signed).url();
+      await tab.close();
+      return address;
+    };
+    const address = await openGuide(panel);
+    const pdf = await page.request.get(address);
     expect(pdf.status()).toBe(200);
     expect(pdf.headers()['content-type']).toBe('application/pdf');
     expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    await tab.close();
+
+    // Asked for again, the unchanged guide is the same stored file.
+    await page.goto('/home');
+    const again = await openGuide(await openHelp(page, 'Home'));
+    const samePdf = await page.request.get(again);
+    expect(await samePdf.body()).toEqual(await pdf.body());
+  });
+
+  test('offers the guide again when the file it had ready no longer opens', async ({ page }) => {
+    await page.goto('/home');
+    const panel = await openHelp(page, 'Home');
+    const get = panel.getByRole('button', { name: 'Get your guide' });
+    const open = panel.getByRole('button', { name: 'Open guide' });
+    await get.click();
+    await expect(open).toBeVisible({ timeout: 45_000 });
+
+    // The opening is refused, as when a colleague's print of a changed guide replaced this file.
+    await page.route('**/home', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback(),
+    );
+    await open.click();
+    await expect(get).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await expect(panel.getByText('Your guide is ready.')).toHaveCount(0);
+    await expect(panel.getByRole('alert')).toBeVisible();
+
+    // Asked for again, it is ready and the old failure is no longer shown.
+    await page.unroute('**/home');
+    await get.click();
+    await expect(open).toBeVisible({ timeout: 45_000 });
+    await expect(panel.getByRole('alert')).toHaveCount(0);
   });
 });
 
@@ -111,12 +148,12 @@ test.describe('the top bar on a phone', () => {
     test.skip(projectName() !== 'phone', 'the top bar keeps its Help button on md and wider');
   });
 
-  test('fits the screen with every button of an Executive, and Help opens from the account menu', async ({
+  test('fits the screen with every button of an Executive, and Help opens from the menu', async ({
     page,
   }) => {
     await page.goto('/home');
     await showCompany(page, 'All companies');
-    // The company switcher, Search, the bell, Agent Inbox and the account menu: the page is no
+    // The company switcher, Search, Agent Inbox and the bell: the page is no
     // wider than the screen, so nothing scrolls sideways and a dialog opens in its middle.
     await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeHidden();
     const widths = await page.evaluate(() => ({

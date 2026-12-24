@@ -61,6 +61,8 @@ export const BoardLeadDto = z
       .object({ kind: SizingKindSchema, hp: z.number().nullable(), kwp: z.number().nullable() })
       .strict()
       .nullable(),
+    /** A quote of the lead is accepted or an order of it confirmed, so it can be marked as won. */
+    sold: z.boolean(),
     updatedAt: z.iso.datetime(),
   })
   .strict();

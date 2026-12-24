@@ -58,7 +58,7 @@ interface CatalogueEntrySpec {
 const eventCatalogue = {
   'org.entity.updated': {
     meaning:
-      "A company's brand name, UPI id, GSTIN, state, registered address or bank account changed; `fields` names which.",
+      "A company's brand name, UPI id, GSTIN, state, registered address, phone, email, website or bank account changed; `fields` names which.",
     emittedBy: ['org.entity.update'],
     subscribed: false,
     payload: z
@@ -74,6 +74,9 @@ const eventCatalogue = {
               'addressLine2',
               'city',
               'pin',
+              'phone',
+              'email',
+              'website',
               'bankDetails',
             ]),
           )
@@ -344,13 +347,13 @@ const eventCatalogue = {
       })
       .strict(),
   },
-  // HR1 people and leave: the seam where J5's unavailability takes approved leave
-  // (docs/03-roadmap-appendix/phase5.md §14).
+  // HR1 people and leave: approved leave becomes the person's time away on J5's schedule
+  // (docs/03-roadmap-appendix/phase5.md §6.4).
   'hr.leave.approved': {
     meaning:
       "A person's leave was approved: the request, the person on the staff and the first and last day, both included.",
     emittedBy: ['hr.leave.approve'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         leaveRequestId: IdSchema,
@@ -359,6 +362,42 @@ const eventCatalogue = {
         toDate: CalendarDateSchema,
       })
       .strict(),
+  },
+  // HR cancelled approved leave, whole or after a last day kept: the schedule follows it.
+  'hr.leave.changed': {
+    meaning:
+      'HR cancelled approved leave, all of it or its last days: the request and the person on the staff.',
+    emittedBy: ['hr.leave.withdraw'],
+    subscribed: true,
+    payload: z.object({ leaveRequestId: IdSchema, employeeId: IdSchema }).strict(),
+  },
+  // A sign-in linked late, corrected or taken away: the person's leave moves on the schedule.
+  'hr.employee.sign_in_changed': {
+    meaning: "The sign-in on a person's staff record was linked, changed or taken away.",
+    emittedBy: ['hr.employee.update'],
+    subscribed: true,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
+  // The schedule holds the leave only of people who go on visits.
+  'projects.visit_people.changed': {
+    meaning:
+      "A person's role in a company, a crew they are in, or the visits given to them changed, or a visit of theirs moved, so their leave may have to come on the schedule or go off it.",
+    emittedBy: [
+      'admin.user.role.set',
+      'projects.crew.save',
+      'projects.slot.propose',
+      'projects.slot.move',
+      'projects.slot.cancel',
+      'projects.slot.done',
+      'projects.visit.book',
+      'projects.project.complete',
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
+    subscribed: true,
+    payload: z.object({ personId: IdSchema }).strict(),
   },
   // H2 reservations and availability
   'inventory.reservation.filled': {
@@ -617,6 +656,24 @@ const eventCatalogue = {
     subscribed: false,
     payload: z.object({ roleId: IdSchema, revokedSessions: z.number().int().min(0) }).strict(),
   },
+  'admin.team.created': {
+    meaning: 'A team was made in a company, with nobody in it yet.',
+    emittedBy: ['admin.team.create'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.renamed': {
+    meaning: 'A team was given another name, which everything that names it shows at once.',
+    emittedBy: ['admin.team.rename'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.archived': {
+    meaning: 'A team with nobody in it was taken off the lists; its past targets keep its name.',
+    emittedBy: ['admin.team.archive'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
   'admin.role.permissions_changed': {
     meaning:
       "A staff role's grants were replaced and its holders signed out, apart from the caller's own session.",
@@ -748,7 +805,7 @@ const eventCatalogue = {
    */
   'print.labels.requested': {
     meaning:
-      'A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF.',
+      'A sheet of QR labels is to be printed: the render worker reads the serials, bins or packages, prints the labels at the stock size and stores the PDF.',
     emittedBy: ['inventory.label.print', 'inventory.label.reprint'],
     subscribed: true,
     payload: z
@@ -951,6 +1008,18 @@ const eventCatalogue = {
         durationSeconds: z.number().int().min(0).nullable(),
       })
       .strict(),
+  },
+  /**
+   * A person who reads a call asked for its transcript again after it failed
+   * (`calls.transcript.retry`); the summary worker transcribes and summarises it as it does an
+   * ended dial. The aggregate is the provider call.
+   */
+  'calls.transcript.requested': {
+    meaning:
+      "A person asked for a recorded call's transcript again after it failed; the Caller Co-pilot's summary worker tries again.",
+    emittedBy: ['calls.transcript.retry'],
+    subscribed: true,
+    payload: z.object({ requestedById: IdSchema }).strict(),
   },
   'calls.inbound.ringing': {
     meaning:
@@ -1381,8 +1450,15 @@ const eventCatalogue = {
   // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
-    emittedBy: ['projects.slot.cancel'],
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications.",
+    emittedBy: [
+      'projects.slot.cancel',
+      'projects.project.complete',
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
     subscribed: true,
     payload: z.object({ projectId: IdSchema }).strict(),
   },

@@ -2,11 +2,12 @@
 // The seed has run on the host (`e2e:seed`); this starts the production build on the host when it
 // is not already answering, then runs the Playwright runner inside the image below, pinned by its
 // digest as in .github/workflows/ci.yml, against it. Extra arguments go to `playwright test`
-// (for example `-- --update-snapshots` to make the baselines, or a spec path).
+// (for example `-- --update-snapshots` to make the baselines, or a spec path); `E2E_PART=2` before
+// the command runs one part of the journeys, as a job of CI does (e2e/support/parts.ts).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { JOURNEY_SERVER_ENV } from './server-env';
+import { JOURNEY_SERVER_ENV, SERVER_LOG } from './server-env';
 
 const IMAGE =
   'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf';
@@ -30,7 +31,8 @@ if (!(await answering())) {
   // One command line through the shell, so Windows finds `next`'s launcher on the script's PATH.
   // Elsewhere the server leads its own process group, so the stop below reaches the shell's child.
   // The same settings as playwright.config.ts's own server (server-env.ts), so the journeys match.
-  app = spawn(`next start -p ${port}`, {
+  // Its output is kept, as CI keeps it, since a journey reads its own mail there (mail.ts).
+  app = spawn(`next start -p ${port} > ${SERVER_LOG} 2>&1`, {
     cwd: webDir,
     env: { ...process.env, ...JOURNEY_SERVER_ENV },
     stdio: 'ignore',
@@ -73,6 +75,8 @@ const result = spawnSync(
     `E2E_BASE_URL=http://localhost:${port}`,
     '-e',
     `E2E_PORT=${port}`,
+    '-e',
+    'E2E_PART',
     '-e',
     'CI',
     IMAGE,

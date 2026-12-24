@@ -58,6 +58,18 @@ export const ArchiveEntityChannelInput = z
 export type ArchiveEntityChannelInput = z.input<typeof ArchiveEntityChannelInput>;
 
 /**
+ * `org.channel.restore`: a number taken out of use is brought back as it was, unless another number
+ * is in use on its channel or another company has the number in use.
+ */
+export const RestoreEntityChannelInput = z
+  .object({
+    entityId: EntityIdSchema,
+    channelId: IdSchema,
+  })
+  .strict();
+export type RestoreEntityChannelInput = z.input<typeof RestoreEntityChannelInput>;
+
+/**
  * A company's number on one channel, as Settings › Companies › Channels shows it. `inSeries` says
  * whether a calling number is of its DLT series (140 for sales calls, 160 for service calls);
  * `null` for the other channels. A number out of its series is kept, and every dial on it is
@@ -78,6 +90,9 @@ export const EntityChannelDto = z
   .strict();
 export type EntityChannelDto = z.infer<typeof EntityChannelDto>;
 
-/** `org.channel.list`: the company's numbers in use, in the order of `ENTITY_CHANNEL_KINDS`. */
+/**
+ * `org.channel.list`: the company's numbers in use, in the order of `ENTITY_CHANNEL_KINDS`; and
+ * `org.channel.list_out_of_use`: those taken out of use.
+ */
 export const ListEntityChannelsInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ListEntityChannelsInput = z.input<typeof ListEntityChannelsInput>;

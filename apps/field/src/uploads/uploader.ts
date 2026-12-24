@@ -4,7 +4,7 @@ import { PHOTO_MISSING } from '../auth/api';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { PhotoTransport, PhotoUpload } from '../sync/engine';
 import type { PhotoModel, PhotoPurpose } from '../sync/models';
-import { SYNC_TABLES } from '../sync/schema';
+import { AWAITING_PLACE, PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
 
 /*
  * F5 background uploads (docs/03-roadmap-appendix/phase4.md §9.2, docs/runs/phase4/
@@ -270,6 +270,21 @@ export function createUploader(
   const heldForSendNow = (photo: PhotoModel) =>
     photo.lastReason === UPLOAD_REFUSED && photo.tries >= UPLOAD_REFUSED_CAP;
 
+  /**
+   * Whether a photo just taken still waits for its place, Send now or not: sent before it, the
+   * photo would never have one at the office. A wait longer than any the phone sets is its clock
+   * put back, and holds nothing.
+   */
+  const awaitsPlace = (photo: PhotoModel) => {
+    if (photo.lastReason !== AWAITING_PLACE || photo.nextTryAt === null) return false;
+    const left = photo.nextTryAt - now();
+    return left > 0 && left <= PLACE_WAIT_MS;
+  };
+
+  /** Whether a photo whose last try failed still waits its back-off. */
+  const backingOff = (photo: PhotoModel) =>
+    photo.lastReason !== AWAITING_PLACE && photo.nextTryAt !== null && now() < photo.nextTryAt;
+
   async function sendWaiting(force: boolean): Promise<UploadRun> {
     let landed = 0;
     let failed = 0;
@@ -277,8 +292,8 @@ export function createUploader(
       const queue = await photos.query(...mineWaiting, Q.sortBy('taken_at', Q.asc)).fetch();
       for (const photo of queue) {
         if (halted()) return { kind: 'blocked' };
-        if (!force && heldForSendNow(photo)) continue;
-        if (!force && photo.nextTryAt !== null && now() < photo.nextTryAt) continue;
+        if (awaitsPlace(photo)) continue;
+        if (!force && (heldForSendNow(photo) || backingOff(photo))) continue;
         const done = await step(photo);
         publish({ sending: null });
         if (done.kind === 'halted') return { kind: 'blocked' };

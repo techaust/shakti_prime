@@ -11,6 +11,8 @@ import {
   LEAVE_SCREEN_ROWS,
   LeaveScreenDto,
   LeaveTypeListDto,
+  LeaveWithdrawalDto,
+  LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
   ListLeaveTypesInput,
@@ -18,11 +20,15 @@ import {
   ShiftListDto,
   type LeaveBalanceDto,
   type LeaveRequestRowDto,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { checkPermission } from '../../command/run-command';
+import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights';
+import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
 import {
   toEmployeeDto,
   toLeaveMovementDto,
@@ -130,9 +136,13 @@ async function balancesOf(
   return rows.map((r) => ({ ...r, days: Number(r.days) }));
 }
 
-/** Requests with the person's and the leave type's names, newest first. */
+/**
+ * Requests with the person's and the leave type's names, newest first, each with what the caller
+ * may do with it. Who asked is never answered: the screens need only whether the caller may take
+ * the request back.
+ */
 async function requestRows(
-  tx: RequestTx,
+  { tx, principal }: { tx: RequestTx; principal: Principal },
   where: ReturnType<typeof and>,
   order: 'newest' | 'oldestWaiting',
   limit: number,
@@ -141,7 +151,12 @@ async function requestRows(
   const e = schema.employees;
   const t = schema.leaveTypes;
   const rows = await tx
-    .select({ request: r, employeeName: e.name, leaveTypeName: t.name })
+    .select({
+      request: r,
+      employeeName: e.name,
+      employeeUserId: e.userId,
+      leaveTypeName: t.name,
+    })
     .from(r)
     .innerJoin(e, eq(e.id, r.employeeId))
     .innerJoin(t, eq(t.id, r.leaveTypeId))
@@ -150,11 +165,66 @@ async function requestRows(
       ...(order === 'newest' ? [desc(r.fromDate), desc(r.id)] : [asc(r.createdAt), asc(r.id)]),
     )
     .limit(limit);
-  return rows.map((row) => ({
-    ...toLeaveRequestDto(row.request),
-    employeeName: row.employeeName,
-    leaveTypeName: row.leaveTypeName,
-  }));
+  const asks = hasGrant(principal.permissions, 'hr.leave.request', 'own');
+  return rows.map(({ request, employeeName, employeeUserId, leaveTypeName }) => {
+    const people = { requestedBy: request.requestedBy, employeeUserId };
+    return {
+      ...toLeaveRequestDto(request),
+      employeeName,
+      leaveTypeName,
+      canTakeBack: asks && request.state === 'requested' && mayTakeBackLeave(principal, people),
+      canCancel: request.state === 'approved' && mayCancelApprovedLeave(principal, people),
+    };
+  });
+}
+
+/**
+ * Which of the waiting requests the caller typed for someone else and may not approve: a second
+ * person approves them, but where an Executive is the only one there who could.
+ */
+async function needSecondApprover(
+  { tx, principal }: { tx: RequestTx; principal: Principal },
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const r = schema.leaveRequests;
+  const rows = await tx
+    .select({ id: r.id })
+    .from(r)
+    .where(
+      and(
+        inArray(r.id, [...ids]),
+        eq(r.requestedBy, principal.id),
+        sql`not app.leave_sole_approver(${r.id})`,
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * What cancelling approved leave would do, read before HR confirms it: worked out by the
+ * command's own function (`planLeaveWithdrawal()`), for whoever may run `hr.leave.withdraw`.
+ */
+export async function getLeaveWithdrawal(
+  ctx: QueryContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<LeaveWithdrawalDto> {
+  const input = parseQueryInput(LeaveWithdrawalInput, rawInput, 'hr.leave.withdrawal');
+  checkPermission(ctx.principal, 'hr.employee.write', 'all');
+  const r = schema.leaveRequests;
+  const [leave] = await ctx.tx.select().from(r).where(eq(r.id, input.id)).limit(1);
+  if (!leave) {
+    throw new DomainError('not_found', `leave request ${input.id} is not readable`, {
+      reason: 'leave_request_missing',
+    });
+  }
+  if (leave.state !== 'approved') {
+    throw new DomainError('conflict', 'the leave is not approved', {
+      reason: 'leave_request_transition_not_allowed',
+    });
+  }
+  return LeaveWithdrawalDto.parse(await planLeaveWithdrawal(ctx, leave, input.lastDayKept, now));
 }
 
 /**
@@ -216,7 +286,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
       .map((h) => ({ leaveTypeId: h.leaveTypeId, leaveTypeName: h.leaveTypeName, days: h.days })),
   ];
   const requests = await requestRows(
-    ctx.tx,
+    ctx,
     and(eq(schema.leaveRequests.employeeId, row.id)),
     'newest',
     EMPLOYEE_SHEET_ROWS,
@@ -235,6 +305,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     phoneShown,
     managerName,
     shift: shift === undefined ? null : toShiftDto(shift),
+    leaveTypes: offered,
     balances,
     requests,
     movements: movements.map((m) => ({
@@ -315,16 +386,20 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const requests =
     ownIds.length === 0
       ? []
-      : await requestRows(ctx.tx, and(inArray(r.employeeId, ownIds)), 'newest', LEAVE_SCREEN_ROWS);
+      : await requestRows(ctx, and(inArray(r.employeeId, ownIds)), 'newest', LEAVE_SCREEN_ROWS);
   const decides = hasGrant(ctx.principal.permissions, 'hr.leave.approve', 'team');
   const waiting = decides
     ? await requestRows(
-        ctx.tx,
+        ctx,
         and(eq(r.state, 'requested'), sql`${e.userId} is distinct from ${ctx.principal.id}::uuid`),
         'oldestWaiting',
         LEAVE_SCREEN_ROWS,
       )
     : [];
+  const needSecond = await needSecondApprover(
+    ctx,
+    waiting.map((w) => w.id),
+  );
   const waitingBalances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
@@ -333,6 +408,7 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
     requests,
     toDecide: waiting.map((w) => ({
       ...w,
+      canApprove: !needSecond.has(w.id),
       balance:
         waitingBalances.find(
           (b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId,

@@ -10,7 +10,7 @@ import type {
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { oneOf } from '../../screens/audit';
+import { oneOf } from '../../screens/words';
 import { SIZING_ADVISORIES, SIZING_REASONS } from '../../screens/contract-values';
 import { formatQuantity } from '../../screens/sizing';
 import { momentValues } from '../date-time';
@@ -182,7 +182,8 @@ function RooftopFacts({ result }: { result: RooftopSizingResult }) {
 /**
  * A recorded sizing as the panel shows it (docs/03-roadmap-appendix/phase1.md §6.7): whether it is within its
  * limits, why not in plain sentences, and each part of the result, the head part by part. The
- * figures are the server's; nothing is worked out here.
+ * figures are the server's; nothing is worked out here. One outside its limits that nobody was
+ * there to review says so, at the save and every time it is opened again.
  */
 export function SizingResult({ sizing }: { sizing: SizingDto }) {
   const t = useTranslations('sizing.result');
@@ -198,6 +199,11 @@ export function SizingResult({ sizing }: { sizing: SizingDto }) {
       </header>
       <p className="text-text-muted text-sm">{t.rich('savedAt', momentValues(sizing.createdAt))}</p>
       <Reasons reasons={sizing.reasons} />
+      {sizing.nobodyToReview === undefined ? null : (
+        <p role="status" className="border-warning bg-warning-soft rounded-lg border p-3 text-sm">
+          {t(`nobodyToReview.${sizing.nobodyToReview}`)}
+        </p>
+      )}
       {sizing.kind === 'pump' ? (
         <PumpFacts result={sizing.result} />
       ) : (

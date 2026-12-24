@@ -76,6 +76,8 @@ The PC runs every check of `integrate.sh` but only the slice's own journeys (`E2
 5. **`main` taken early:** when `main` has moved since the slice branched, it is merged into the slice before the review, not after.
 
 ## 5. The budget gate
+**Lifted during the push from 23-12-2026** ([DECISIONS](../11-decisions.md)): each account works until Claude's own limit stops it, and the lead moves its seats' work to other seats. The gate below applies again once the owner ends the push.
+
 Before starting any agent, the lead reads two numbers per account: the 5-hour window and the weekly bar (Claude's weekly limit on Team Premium seats, 27-11-2026; the weekly row of the table below). On the PC it reads it with the session's usage tool. In a cloud session, which cannot read it, the owner posts it at the session's start and whenever the lead asks before an agent, in one line: `usage: 5h 12`. The limit is the owner's (29-10-2026).
 
 | Reading | What runs |

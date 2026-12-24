@@ -14,8 +14,8 @@ import { crmFixture, type CrmFixture } from '../fixtures/crm';
 
 // `quotes`, `quote_lines` and `quote_versions` (docs/05-database.md §6.4, migration 0110): children of
 // the lead, read with it; made with sales.quote.create over the lead's owner and team, as the
-// caller; lines written only in the transaction that made their quote; then only the state and
-// the withdrawal reason change; lines and versions are append-only. The expiry and the printer
+// caller; lines written only in the transaction that made their quote; then only the state, the
+// time it was sent (once) and the withdrawal reason change; lines and versions are append-only. The expiry and the printer
 // reach quotes only through their definers, with their platform-only permissions.
 
 /** The database's message for a refused statement (drizzle wraps it as the cause). */
@@ -96,18 +96,19 @@ interface QuoteRow {
   createdBy?: string;
   accountId?: string;
   state?: string;
+  sentAt?: string;
 }
 
 const insertQuote = (opportunityId: string, row: QuoteRow, by: Principal) =>
   sql`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                           price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
                           state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
-                          created_by)
+                          sent_at, created_by)
       values (${row.id ?? newId()}, ${row.entityId ?? 1}, ${`QRLS/${newId()}`}, '2098-99', ${opportunityId},
               ${row.accountId ?? leadOf.get(opportunityId)?.accountId ?? newId()},
               ${leadOf.get(opportunityId)?.siteId ?? null}, ${tierId('retail')}, ${LIST}, 'none', '08',
               'intra', now() + interval '15 days', ${row.state ?? 'draft'}, 0, 0, 0, 0, 0, 0, 0,
-              ${row.createdBy ?? by.id})`;
+              ${row.sentAt ?? null}, ${row.createdBy ?? by.id})`;
 
 const insertLine = (quoteId: string, entityId = 1) =>
   sql`insert into quote_lines (id, entity_id, quote_id, position, item_id, sku, description, unit,
@@ -206,13 +207,96 @@ describe('reading a quote', () => {
   });
 });
 
+describe('when a quote was sent', () => {
+  const ONCE = /sent time is set once/;
+  const sentAt = async (id: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ sent_at: Date | null }[]>`select sent_at from quotes where id = ${id}`,
+    );
+    return row?.sent_at ?? null;
+  };
+  const change = (who: Principal, id: string, set: ReturnType<typeof sql>) =>
+    asPrincipal(who, ({ tx }) => tx.execute(sql`update quotes set ${set} where id = ${id}`));
+
+  it('is written by the sender as the draft becomes sent', async () => {
+    const id = await quoteOf('a', a);
+    expect(await sentAt(id)).toBeNull();
+    await change(a, id, sql`state = 'sent', sent_at = '2026-06-01T10:00:00+05:30'`);
+    expect(await sentAt(id)).toEqual(new Date('2026-06-01T10:00:00+05:30'));
+  });
+
+  it('is stamped on a draft that becomes sent any other way', async () => {
+    const id = await quoteOf('a', a);
+    await change(a, id, sql`state = 'sent'`);
+    const at = await sentAt(id);
+    expect(at).not.toBeNull();
+    expect(Math.abs(Date.now() - (at?.getTime() ?? 0))).toBeLessThan(60_000);
+  });
+
+  it('is never moved or cleared, and stays through every later state', async () => {
+    const id = await quoteOf('a', a);
+    await change(a, id, sql`state = 'sent', sent_at = '2026-06-01T10:00:00+05:30'`);
+    for (const set of [
+      sql`sent_at = now()`,
+      sql`sent_at = null`,
+      sql`state = 'sent', sent_at = now()`,
+    ]) {
+      expect(await failure(change(a, id, set))).toMatch(ONCE);
+    }
+    // Not by the table's owner either.
+    expect(
+      await failure(asMigrator((m) => m`update quotes set sent_at = now() where id = ${id}`)),
+    ).toMatch(ONCE);
+    await change(a, id, sql`state = 'withdrawn', withdrawn_reason = 'x'`);
+    expect(await sentAt(id)).toEqual(new Date('2026-06-01T10:00:00+05:30'));
+  });
+
+  it('is never on a draft, made or changed', async () => {
+    expect(
+      await failure(
+        asPrincipal(a, ({ tx }) =>
+          tx.execute(insertQuote(lead('a'), { sentAt: '2026-06-01T10:00:00+05:30' }, a)),
+        ),
+      ),
+    ).toMatch(/draft quote has no sent time/);
+    const id = await quoteOf('a', a);
+    expect(await failure(change(a, id, sql`sent_at = now()`))).toMatch(ONCE);
+  });
+
+  it('is never filled in on a quote sent before it was kept', async () => {
+    const id = newId();
+    // As the row stood then: sent, with no time. Only the owner can write one now.
+    const { accountId, siteId } = leadOf.get(lead('a')) ?? { accountId: '', siteId: null };
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
+                                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
+                                   state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                                   created_by)
+               values (${id}, 1, ${`QRLS/${newId()}`}, '2098-99', ${lead('a')}, ${accountId}, ${siteId},
+                       ${tierId('retail')}, ${LIST}, 'none', '08', 'intra', now() + interval '15 days',
+                       'sent', 0, 0, 0, 0, 0, 0, 0, ${a.id})`,
+    );
+    expect(await failure(change(a, id, sql`sent_at = now()`))).toMatch(ONCE);
+    await change(a, id, sql`state = 'withdrawn', withdrawn_reason = 'x'`);
+    expect(await sentAt(id)).toBeNull();
+  });
+
+  it('is not written by a colleague who reads nothing of the lead', async () => {
+    const id = await quoteOf('a', a);
+    await change(b, id, sql`state = 'sent', sent_at = now()`);
+    expect(await sentAt(id)).toBeNull();
+  });
+});
+
 describe('changing a quote', () => {
   let quoteId: string;
   beforeAll(async () => {
     quoteId = await quoteOf('a', a);
   });
 
-  it('only its state and withdrawal reason change, by whoever may send or make it', async () => {
+  it('only its state, sent time and withdrawal reason change, by whoever may send or make it', async () => {
     await asPrincipal(a, ({ tx }) =>
       tx.execute(
         sql`update quotes set state = 'sent', state_changed_at = now() where id = ${quoteId}`,

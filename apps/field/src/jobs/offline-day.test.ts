@@ -109,6 +109,7 @@ function phone(office: FakeOffice, files?: PhotoFiles, by = PERSON): SyncEngine 
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   return withUploads(
     createSyncEngine(memoryDatabase(`offline-day-${String(n)}`), transport, {
+      owner: PERSON,
       now: office.now,
       ...(files === undefined ? {} : { files }),
     }),
@@ -216,13 +217,18 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: undefined,
-      at: at(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: undefined,
+        at: at(),
+      }),
     });
     await recordSignature(engine, files, {
       entityId: 2,
       projectId: j.projectId,
+      signatureId: engine.newRecordId(),
       handoverStepId: j.handoverStep,
       strokes: [
         [
@@ -234,7 +240,6 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: at(),
-      owner: '',
     });
     await markVisitDone(engine, { entityId: 2, slotId: j.slotId });
 
@@ -531,9 +536,13 @@ describe('a photo the office’s checks refused', () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: HERE,
-      at: new Date(office.now()).toISOString(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: HERE,
+        at: new Date(office.now()).toISOString(),
+      }),
     });
     office.setOnline(true);
     // The upload completes at the office, but its answer is lost; the checks then refuse the file.
@@ -560,9 +569,13 @@ describe('a photo the office’s checks refused', () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: HERE,
-      at: new Date(office.now()).toISOString(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: HERE,
+        at: new Date(office.now()).toISOString(),
+      }),
     });
     office.setOnline(true);
     office.loseNextComplete();
@@ -614,6 +627,7 @@ describe('a signature the office refused', () => {
     await recordSignature(engine, files, {
       entityId: 2,
       projectId: j.projectId,
+      signatureId: engine.newRecordId(),
       handoverStepId: j.handoverStep,
       strokes: [
         [
@@ -625,7 +639,6 @@ describe('a signature the office refused', () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: new Date(office.now()).toISOString(),
-      owner: '',
     });
     office.setOnline(true);
     office.loseNextComplete();

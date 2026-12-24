@@ -1,4 +1,6 @@
+import type { Route } from '@playwright/test';
 import {
+  accountButton,
   expect,
   expectNoAxeViolations,
   projectName,
@@ -28,7 +30,7 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
     await expect(page.getByRole('radio', { name })).toBeChecked();
   };
 
-  const contrast = page.getByRole('switch', { name: 'Higher contrast' });
+  const contrast = page.getByRole('switch', { name: 'Stronger contrast' });
   // A save waits for the server, which a busy machine may take a while to answer.
   const saved = async () => {
     await expect(contrast).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });
@@ -38,7 +40,7 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
     await contrast.click();
     await saved();
   }
-  await choose('Same as device');
+  await choose('As the device');
   await expectNoAxeViolations(page);
   // "Where you are signed in" lists this run's own sign-in: its times are `time` elements, which
   // snap() masks, and its network address changes from run to run.
@@ -58,9 +60,35 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await expect(contrast).toHaveAttribute('aria-checked', 'true');
   await expectNoAxeViolations(page);
 
+  // The person's menu draws its items afresh at each opening: it shows the choice made in it before.
+  const account = await accountButton(page);
+  await account.click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(html).toHaveAttribute('data-theme', /dark/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+  // A sign-out that gets no answer keeps the page, and the theme with it.
+  const lose = (route: Route) =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback();
+  await page.route('**/settings/profile', lose);
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+  ).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', /dark/);
+  await page.unroute('**/settings/profile', lose);
+  await account.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  // On a phone the menu opened from the sheet, which closes with one more press.
+  if (projectName() === 'phone') await page.keyboard.press('Escape');
+
   // Back to the defaults, so the next run starts from the same screen.
   await contrast.click();
   await expect(contrast).toHaveAttribute('aria-checked', 'false');
   await saved();
-  await choose('Same as device');
+  await choose('As the device');
 });

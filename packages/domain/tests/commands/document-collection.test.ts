@@ -48,7 +48,11 @@ import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/tran
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
-import { listDocumentQueue, readProjectDocumentAsks } from '../../src/queries/documents/queue';
+import {
+  listDocumentQueue,
+  readProjectDocumentAsks,
+  waitingDocumentCounts,
+} from '../../src/queries/documents/queue';
 
 const E = 3;
 const OTHER = 4;
@@ -839,10 +843,22 @@ describe('documents waiting for a person', () => {
     return { customer, intakeId };
   }
 
+  /** The company's queue read to its end: earlier runs' documents wait before this one's. */
+  const wholeQueue = async (who: Principal) => {
+    const items = [];
+    let after: string | null = null;
+    do {
+      const page = await asPrincipal(who, (ctx) => listDocumentQueue(ctx, { entityId: E, after }));
+      items.push(...page.items);
+      after = page.next;
+    } while (after !== null);
+    return items;
+  };
+
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
-    const queue = await asPrincipal(manager, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(queue.items.find((i) => i.intakeId === intakeId)).toMatchObject({
+    const queue = await wholeQueue(manager);
+    expect(queue.find((i) => i.intakeId === intakeId)).toMatchObject({
       projectId: customer.projectId,
       stepKey: 'survey',
       requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
@@ -851,11 +867,11 @@ describe('documents waiting for a person', () => {
       reviewReason: 'low_confidence',
       canOpen: true,
     });
-    const times = queue.items.map((i) => i.receivedAt);
+    const times = queue.map((i) => i.receivedAt);
     expect([...times].sort()).toEqual(times);
     // An engineer on none of the projects sees none of them.
-    const theirs = await asPrincipal(engineer, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(theirs.items.find((i) => i.intakeId === intakeId)).toBeUndefined();
+    const theirs = await wholeQueue(engineer);
+    expect(theirs.find((i) => i.intakeId === intakeId)).toBeUndefined();
     // The project's tab counts it and shows the step's ask.
     const asks = await asPrincipal(manager, (ctx) =>
       readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),
@@ -953,6 +969,43 @@ describe('documents waiting for a person', () => {
         }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'document_filing_transition_not_allowed' });
+  });
+
+  it('are not filed as a paper that does not take their kind: the refusal names the field', async () => {
+    const { customer, intakeId } = await waiting(null);
+    const refused: unknown = await run(manager, fileDocumentIntake, {
+      entityId: E,
+      intakeId,
+      kind: 'agreement',
+      requirementKey: 'electricity_bill',
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(refused).toMatchObject({
+      code: 'validation_failed',
+      details: {
+        reason: 'document_kind_not_accepted',
+        issues: [{ path: 'requirementKey' }],
+      },
+    });
+    expect(await documentsOf(customer.accountId)).toEqual([]);
+    expect(await intake(intakeId)).toMatchObject({ state: 'masked' });
+  });
+
+  it('are counted for each company of the request, as the caller reads them', async () => {
+    await waiting(null);
+    const counts = (who: Principal, entityIds = who.entityIds) =>
+      asPrincipal({ ...who, entityIds }, (ctx) => waitingDocumentCounts(ctx));
+    const [mine] = await counts(manager);
+    expect(mine).toMatchObject({ entityId: E });
+    // No other company's papers, for a person of company 3 or a request of another company.
+    expect((await counts(manager)).map((c) => c.entityId)).toEqual([E]);
+    const all = await counts(executive);
+    expect(all.find((c) => c.entityId === E)).toEqual(mine);
+    expect((await counts(executive, [OTHER])).map((c) => c.entityId)).not.toContain(E);
+    // An engineer on none of the projects counts none of their papers.
+    expect(await counts(engineer)).toEqual([]);
   });
 
   it('file a stranger’s file only by a person', async () => {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { DocumentRequirementKeySchema } from '../documents/index';
+import { SeenVisitsSchema } from './projects';
 
 /*
  * J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): a
@@ -26,6 +27,20 @@ export const SUBSIDY_STAGES = [
 ] as const;
 export const SubsidyStageSchema = z.enum(SUBSIDY_STAGES);
 export type SubsidyStage = z.infer<typeof SubsidyStageSchema>;
+
+/**
+ * `schedule_slots.subsidy_stage`: the stages with work at the site, each open to a visit: the
+ * survey, the installation, the quality check and the net meter with its joint inspection. The
+ * others are papers and approvals.
+ */
+export const SUBSIDY_VISIT_STAGES = [
+  'survey',
+  'installation',
+  'qc',
+  'net_metering',
+] as const satisfies readonly SubsidyStage[];
+export const SubsidyVisitStageSchema = z.enum(SUBSIDY_VISIT_STAGES);
+export type SubsidyVisitStage = z.infer<typeof SubsidyVisitStageSchema>;
 
 /**
  * The stages that wait for the portal's or the DISCOM's approval, each with one gate
@@ -70,13 +85,23 @@ export type SubsidyProjectInput = z.input<typeof SubsidyProjectInput>;
 
 /** `projects.subsidy.cancel`: the flow and its project end, with the reason. */
 export const CancelSubsidyInput = z
-  .object({ entityId: EntityIdSchema, projectId: IdSchema, reason: SubsidyReasonSchema })
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    reason: SubsidyReasonSchema,
+    seenVisits: SeenVisitsSchema,
+  })
   .strict();
 export type CancelSubsidyInput = z.input<typeof CancelSubsidyInput>;
 
 /** `projects.subsidy.credit`: the DBT subsidy reached the customer on this day. */
 export const CreditSubsidyInput = z
-  .object({ entityId: EntityIdSchema, projectId: IdSchema, creditedOn: z.iso.date() })
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    creditedOn: z.iso.date(),
+    seenVisits: SeenVisitsSchema,
+  })
   .strict();
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 

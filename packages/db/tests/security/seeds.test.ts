@@ -4,6 +4,7 @@ import { LEAD_SOURCE_SEED } from '../../seeds/lead-sources';
 import { PIPELINE_SEED, STAGE_SEED } from '../../seeds/pipelines';
 import { PRICE_TIER_SEED } from '../../seeds/price-tiers';
 import { runSeeds } from '../../seeds/index';
+import { grantsForRole } from '../../seeds/role-permissions';
 import { roleId } from '../../seeds/roles';
 import { asMigrator, closeDb } from '../../src/testing/index';
 
@@ -21,6 +22,37 @@ async function grantsOf(role: string): Promise<string[]> {
   );
   return rows.map((r) => r.key);
 }
+
+describe('a grant the matrix no longer gives (the Inventory Manager and pricing.read)', () => {
+  const role = roleId('inventory_manager');
+  const given = () =>
+    asMigrator(
+      (m) => m`insert into role_permissions (role_id, permission_key, scope)
+        values (${role}, 'pricing.read', 'entity') on conflict do nothing`,
+    );
+  const seededGrants = grantsForRole('inventory_manager').map((g) => `${g.key}:${g.scope}`);
+
+  it('leaves a seeded database at the next seed, and stays with a role an Executive customised', async () => {
+    expect(seededGrants.filter((g) => g.startsWith('pricing.'))).toEqual([]);
+    try {
+      // As the database was seeded before: the role is given its set again, without the grant.
+      await given();
+      await runSeeds();
+      expect(await grantsOf(role)).toEqual([...seededGrants].sort());
+      // Saved by an Executive in Admin › Roles since: nothing of theirs is taken or added.
+      await given();
+      await asMigrator((m) => m`update roles set customised_at = now() where id = ${role}`);
+      const chosen = await grantsOf(role);
+      expect(chosen).toContain('pricing.read:entity');
+      await runSeeds();
+      expect(await grantsOf(role)).toEqual(chosen);
+    } finally {
+      await asMigrator((m) => m`update roles set customised_at = null where id = ${role}`);
+      await runSeeds();
+    }
+    expect(await grantsOf(role)).toEqual([...seededGrants].sort());
+  });
+});
 
 describe('re-running the seed keeps what Executives changed (AUDIT M21)', () => {
   it('keeps edited names and stage order, restores untouched roles, and respects a customised one', async () => {

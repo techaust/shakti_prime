@@ -4,7 +4,6 @@ import type { LeaveRequestRowDto, LeaveScreenDto, LeaveToDecideDto } from '@shak
 import {
   Button,
   DataGrid,
-  DateInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -24,18 +23,19 @@ import {
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState, type SyntheticEvent } from 'react';
-import {
-  approveLeave,
-  cancelLeave,
-  getLeaveScreen,
-  rejectLeave,
-  requestLeave,
-} from '../../actions/hr';
+import { approveLeave, cancelLeave, getLeaveScreen, rejectLeave } from '../../actions/hr';
 import { formatDate } from '../../screens/format';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import { companyName, LEAVE_STATE_TONE, useLeaveStateText, type CompanyOption } from './hr-text';
+import {
+  companyName,
+  LEAVE_STATE_TONE,
+  useLeaveNote,
+  useLeaveRequestStateText,
+  type CompanyOption,
+} from './hr-text';
+import { LeaveRequestFields, useLeaveRequest } from './leave-request-form';
 
 interface Decision {
   kind: 'approve' | 'reject';
@@ -44,8 +44,9 @@ interface Decision {
 
 /**
  * HR › Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): a person asks for leave, sees
- * their balances and requests and takes back one that waits; an approver decides the requests of
- * the people they may decide for, never their own, seeing each person's balance.
+ * their balances and requests, with why HR cancelled days of one, and takes back one that waits; an approver decides the requests of
+ * the people they may decide for, never their own, seeing each person's balance. One they asked for
+ * on the person's behalf they may turn down; someone else approves it.
  */
 export function LeaveScreen({
   initial,
@@ -58,7 +59,8 @@ export function LeaveScreen({
 }) {
   const t = useTranslations('hr.leave');
   const hr = useTranslations('hr');
-  const stateText = useLeaveStateText();
+  const stateText = useLeaveRequestStateText();
+  const noteOf = useLeaveNote();
   const [screen, setScreen] = useState(initial);
   const [deciding, setDeciding] = useState<Decision | undefined>();
   const { load, failure } = useQuery<LeaveScreenDto>();
@@ -75,7 +77,11 @@ export function LeaveScreen({
       id: 'dates',
       header: t('columns.dates'),
       primary: true,
-      cell: (r) => hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) }),
+      cell: (r) => (
+        <span className="whitespace-nowrap">
+          {hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) })}
+        </span>
+      ),
     },
     ...(several
       ? [
@@ -91,14 +97,14 @@ export function LeaveScreen({
       id: 'days',
       header: t('columns.days'),
       numeric: true,
-      cell: (r) => hr('days', { count: r.days }),
+      cell: (r) => <span className="whitespace-nowrap">{hr('days', { count: r.days })}</span>,
     },
     {
       id: 'state',
       header: t('columns.state'),
-      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r.state)}</StatusBadge>,
+      cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r)}</StatusBadge>,
     },
-    { id: 'note', header: t('columns.decisionNote'), cell: (r) => r.decisionNote ?? '' },
+    { id: 'note', header: t('columns.ownNote'), cell: noteOf },
     {
       id: 'actions',
       header: <span className="sr-only">{t('columns.actions')}</span>,
@@ -158,17 +164,21 @@ export function LeaveScreen({
       header: <span className="sr-only">{t('columns.actions')}</span>,
       align: 'end',
       cell: (r) => (
-        <span className="flex justify-end gap-2">
-          <Button
-            ref={decideButtons.ref(`approve-${r.id}`)}
-            size="sm"
-            aria-label={t('approveLabel', { name: r.employeeName })}
-            onClick={() => {
-              setDeciding({ kind: 'approve', request: r });
-            }}
-          >
-            {t('approve')}
-          </Button>
+        <span className="flex flex-wrap items-center justify-end gap-2">
+          {r.canApprove ? (
+            <Button
+              ref={decideButtons.ref(`approve-${r.id}`)}
+              size="sm"
+              aria-label={t('approveLabel', { name: r.employeeName })}
+              onClick={() => {
+                setDeciding({ kind: 'approve', request: r });
+              }}
+            >
+              {t('approve')}
+            </Button>
+          ) : (
+            <span className="text-text-muted max-w-80 text-left">{t('someoneElseApproves')}</span>
+          )}
           <Button
             ref={decideButtons.ref(`reject-${r.id}`)}
             variant="secondary"
@@ -275,50 +285,14 @@ function AskForm({
   onSaved: () => void;
 }) {
   const t = useTranslations('hr.leave.form');
-  const { run, pending, failure } = useCommand(requestLeave);
-  const { fieldError, formFailure } = useFieldFailure(failure, [
-    'leaveTypeId',
-    'fromDate',
-    'toDate',
-    'note',
-  ]);
   const [employeeId, setEmployeeId] = useState(screen.own[0]?.id ?? '');
-  const [problem, setProblem] = useState<'from' | 'to' | undefined>();
   const [formKey, setFormKey] = useState(0);
+  const { submit, pending, missing, fieldError, formFailure } = useLeaveRequest(employeeId, () => {
+    setFormKey((k) => k + 1);
+    onSaved();
+  });
   const entityId = screen.own.find((o) => o.id === employeeId)?.entityId;
   const types = screen.leaveTypes.filter((lt) => lt.entityId === null || lt.entityId === entityId);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const data = new FormData(e.currentTarget);
-    const fromDate = formText(data, 'fromDate');
-    const toDate = formText(data, 'toDate');
-    if (fromDate === '') {
-      setProblem('from');
-      return;
-    }
-    if (toDate === '') {
-      setProblem('to');
-      return;
-    }
-    setProblem(undefined);
-    const note = formText(data, 'note');
-    run(
-      {
-        employeeId,
-        leaveTypeId: formText(data, 'leaveTypeId'),
-        fromDate,
-        toDate,
-        note: note === '' ? null : note,
-      },
-      (asked) => {
-        toast.success(t('saved', { days: asked.days }));
-        setFormKey((k) => k + 1);
-        onSaved();
-      },
-    );
-  }
 
   return (
     <form key={formKey} onSubmit={submit} className="flex max-w-xl flex-col gap-4" noValidate>
@@ -338,36 +312,7 @@ function AskForm({
           </Select>
         </Field>
       ) : null}
-      <Field id="leave-type" label={t('leaveType')} error={fieldError('leaveTypeId')}>
-        <Select name="leaveTypeId" key={employeeId} defaultValue={types[0]?.id}>
-          {types.map((lt) => (
-            <option key={lt.id} value={lt.id}>
-              {lt.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          id="leave-from"
-          label={t('fromDate')}
-          helper={t('dateHelper')}
-          error={problem === 'from' ? t('dateMissing') : fieldError('fromDate')}
-        >
-          <DateInput name="fromDate" />
-        </Field>
-        <Field
-          id="leave-to"
-          label={t('toDate')}
-          helper={t('dateHelper')}
-          error={problem === 'to' ? t('dateMissing') : fieldError('toDate')}
-        >
-          <DateInput name="toDate" />
-        </Field>
-      </div>
-      <Field id="leave-note" label={t('note')} helper={t('noteHelper')} error={fieldError('note')}>
-        <Textarea name="note" maxLength={500} />
-      </Field>
+      <LeaveRequestFields types={types} missing={missing} fieldError={fieldError} />
       <FailureMessage failure={formFailure} />
       <div>
         <Button type="submit" pending={pending}>

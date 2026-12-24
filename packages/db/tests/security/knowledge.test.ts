@@ -1,6 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
   newId,
+  STAFF_ROLE_KEYS,
   SYSTEM_MATRIX,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type KnowledgeSensitivity,
@@ -244,6 +245,106 @@ describe('retrieval respects sensitivity per role (SECURITY §11 item 6)', () =>
     uploads.pending = pending;
     expect(await seen(principalFor('executive', [1], { id: owner.id }), 'pending')).toBe(1);
     expect(await seen(principalFor('tele_caller_cc', [1], { id: owner.id }), 'pending')).toBe(0);
+  });
+});
+
+describe('app.knowledge_group_upload(): a published file of the whole group, in every company', () => {
+  /** What the definer answers: where the upload is kept, or nothing. */
+  const place = (who: Principal, id: string) =>
+    asPrincipal(
+      who,
+      async ({ tx }) =>
+        (await tx.execute(
+          sql`select bucket, key, name from app.knowledge_group_upload(${id})`,
+        )) as unknown as { bucket: string; key: string; name: string }[],
+    );
+  let reader: Principal;
+  /** A person who exists, as the definer asks (`app.request_is_person()`), in the given role. */
+  const acting = (role: RoleKey, entityIds: number[]) =>
+    principalFor(role, entityIds, { id: reader.id });
+  const group: Partial<Record<KnowledgeSensitivity, Awaited<ReturnType<typeof vaultFile>>>> = {};
+  const idOf = (sensitivity: KnowledgeSensitivity) => group[sensitivity]?.file ?? '';
+
+  beforeAll(async () => {
+    // Not the uploader, who reads their own upload's row whatever its sensitivity.
+    reader = await createTestPrincipal('tele_caller_cc', [1]);
+    for (const s of ['staff_ai_ok', 'management', 'exec_only'] as const) {
+      group[s] = await vaultFile(null, s);
+    }
+  });
+
+  const STAFF: KnowledgeSensitivity[] = ['staff_ai_ok'];
+  const MANAGEMENT: KnowledgeSensitivity[] = [...STAFF, 'management'];
+  const readers: [RoleKey, KnowledgeSensitivity[]][] = [
+    ['tele_caller_cc', STAFF],
+    ['tele_caller_lc', STAFF],
+    ['sales_team_lead', STAFF],
+    ['store_manager', STAFF],
+    ['inventory_manager', STAFF],
+    ['project_manager', STAFF],
+    ['field_engineer', STAFF],
+    ['hr_admin', STAFF],
+    ['accounts', MANAGEMENT],
+    ['general_manager', MANAGEMENT],
+    ['executive', [...MANAGEMENT, 'exec_only']],
+  ];
+  it.each(readers.flatMap(([role, reads]) => [1, 2, 3, 4].map((e) => ({ role, e, reads }))))(
+    '$role acting in company $e opens only what its role reads',
+    async ({ role, e, reads }) => {
+      const who = acting(role, [e]);
+      for (const s of ['staff_ai_ok', 'management', 'exec_only'] as const) {
+        const upload = group[s]?.upload ?? '';
+        expect({ s, found: await place(who, idOf(s)) }).toEqual({
+          s,
+          found: reads.includes(s)
+            ? [{ bucket: 'test', key: `1/knowledge/${upload}.pdf`, name: 'vault.pdf' }]
+            : [],
+        });
+        // The upload's row itself stays company 1's.
+        const rows = await asPrincipal<unknown[]>(who, async ({ tx }) => {
+          return await tx.execute(sql`select 1 from files where id = ${upload}`);
+        });
+        expect({ s, rows: rows.length }).toEqual({ s, rows: e === 1 && reads.includes(s) ? 1 : 0 });
+      }
+    },
+  );
+
+  it('lists every role a person may hold', () => {
+    expect(readers.map(([role]) => role).sort()).toEqual([...STAFF_ROLE_KEYS].sort());
+  });
+
+  it('answers nothing of a file of one company, in that company or another', async () => {
+    const id = vaultFiles['staff@1'] ?? '';
+    for (const e of [1, 2]) expect(await place(acting('executive', [e]), id)).toEqual([]);
+  });
+
+  it('answers nothing to an agent, or in a request with no company', async () => {
+    expect(await place(principalFor('agent:copilot', [2]), idOf('staff_ai_ok'))).toEqual([]);
+    expect(await place(acting('executive', []), idOf('staff_ai_ok'))).toEqual([]);
+    // Nor to an id no person has.
+    expect(await place(principalFor('executive', [2]), idOf('staff_ai_ok'))).toEqual([]);
+  });
+
+  it('answers nothing once the file is archived, or its upload is not a checked file', async () => {
+    const who = acting('executive', [2]);
+    for (const change of ['archived', 'scanning', 'rejected', 'deleted'] as const) {
+      const { file, upload } = await vaultFile(null, 'staff_ai_ok');
+      expect(await place(who, file)).toHaveLength(1);
+      // As the owner with the guards off: only the checks and the archive command change these.
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          if (change === 'archived') {
+            await tx`update knowledge_files set state = 'archived' where id = ${file}`;
+          } else if (change === 'deleted') {
+            await tx`update files set deleted_at = now() where id = ${upload}`;
+          } else {
+            await tx`update files set status = ${change} where id = ${upload}`;
+          }
+        }),
+      );
+      expect({ change, found: await place(who, file) }).toEqual({ change, found: [] });
+    }
   });
 });
 

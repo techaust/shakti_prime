@@ -1,6 +1,6 @@
 import { PERMISSION_KEYS, STAFF_ROLE_KEYS, type PermissionGrant } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Rocket } from 'lucide-react';
@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../../nav';
 import { visibleNav } from '../../screens/menu-access';
+import { Logo } from '../brand/logo';
 import { MenuIcon } from './menu-icon';
 import {
   buildMenuSprite,
@@ -16,6 +17,7 @@ import {
   menuIconSprite,
   menuIconsHref,
   menuSpriteHref,
+  SPRITE_ICONS,
 } from './menu-icons';
 import { shellNav } from './nav-entries';
 import { activeNavId } from './nav-entry';
@@ -34,15 +36,15 @@ describe('shellNav', () => {
     (role) => {
       const grants = grantsForRole(role);
       const entries = shellNav(grants);
-      expect(entries.map(({ id, href, group, label }) => ({ id, href, group, label }))).toEqual(
-        clientFiltered(grants).map(({ id, href, group, label }) => ({ id, href, group, label })),
+      expect(entries.map(({ id, href, label }) => ({ id, href, label }))).toEqual(
+        clientFiltered(grants).map(({ id, href, label }) => ({ id, href, label })),
       );
     },
   );
 
   it('hands the shell only what it draws, never the grants or the icon behind an entry', () => {
     for (const entry of shellNav(EVERYTHING)) {
-      expect(Object.keys(entry).sort()).toEqual(['group', 'href', 'id', 'label']);
+      expect(Object.keys(entry).sort()).toEqual(['href', 'id', 'label']);
     }
     expect(shellNav(EVERYTHING).map((e) => e.id)).toEqual(NAV_ITEMS.map((i) => i.id));
   });
@@ -83,10 +85,11 @@ describe('the menu icon sprite', () => {
     ),
   );
 
-  it("holds every menu entry's own icon, named by the entry's id, drawn as lucide draws it", () => {
+  it('holds the icon of every screen, entry and area by its name, drawn as lucide draws it', () => {
     expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
-    expect([...symbols.keys()]).toEqual(NAV_ITEMS.map((i) => i.id));
-    for (const item of NAV_ITEMS) {
+    expect([...symbols.keys()]).toEqual(SPRITE_ICONS.map((i) => i.id));
+    expect(symbols.size).toBe(SPRITE_ICONS.length);
+    for (const item of SPRITE_ICONS) {
       const drawn = symbols.get(item.id);
       const lucide = lucideMarkup(item.icon);
       expect(drawn?.shapes, item.id).toBe(lucide.shapes);
@@ -101,13 +104,32 @@ describe('the menu icon sprite', () => {
     }
   });
 
+  it('holds the logo and its mark, in the outlines and the colours of the approved one', () => {
+    for (const [id, props] of [
+      ['logo', {}],
+      ['logo-mark', { small: true }],
+    ] as const) {
+      const symbol = new RegExp(`<symbol id="${id}"[^>]*>(.*?)</symbol>`).exec(sprite)?.[1] ?? '';
+      const drawn = renderToStaticMarkup(createElement(Logo, { label: 'x', ...props }));
+      const paths = (svg: string, colour: RegExp) =>
+        [...svg.matchAll(/<path [^>]*>/g)].map(([path]) => [
+          colour.exec(path)?.[1],
+          attribute(path, 'd'),
+        ]);
+      expect(paths(symbol, /fill="var\(--([\w-]+)\)"/)).toEqual(
+        paths(drawn, /class="fill-([\w-]+)"/),
+      );
+      expect(paths(symbol, /fill/).length).toBeGreaterThan(1);
+    }
+  });
+
   it('is addressed by a version of its own markup, so a new entry or icon gets a new address', () => {
     expect(menuIconsHref()).toBe(menuSpriteHref(sprite));
     expect(menuIconsHref()).toMatch(new RegExp(`^${MENU_ICONS_PATH}\\?v=[0-9a-f]{12}$`));
-    const withNewEntry = buildMenuSprite([...NAV_ITEMS, { id: 'new-screen', icon: Rocket }]);
+    const withNewEntry = buildMenuSprite([...SPRITE_ICONS, { id: 'new-screen', icon: Rocket }]);
     expect(menuSpriteHref(withNewEntry)).not.toBe(menuIconsHref());
     const otherIcon = buildMenuSprite(
-      NAV_ITEMS.map((item, n) => (n === 0 ? { ...item, icon: Rocket } : item)),
+      SPRITE_ICONS.map((item, n) => (n === 0 ? { ...item, icon: Rocket } : item)),
     );
     expect(menuSpriteHref(otherIcon)).not.toBe(menuIconsHref());
   });
@@ -130,16 +152,18 @@ describe('the menu stays out of the browser', () => {
       if (statSync(path).isDirectory()) return files(path);
       return /\.tsx?$/.test(name) && !name.includes('.test.') ? [path] : [];
     });
-  // The table (`nav.ts`), the filter that reads it (`menu-access.ts`), and the server modules
-  // built on it (`nav-entries.ts`, `menu-icons.ts`), by a relative path or the `@/` alias.
+  // The tables (`nav.ts`, `menu.ts`), the filter that reads them (`menu-access.ts`), and the server
+  // modules built on it (`nav-entries.ts`, `menu-icons.ts`), by a relative path or the `@/` alias.
   const navImport =
-    /^import\s+(?!type\s)[^;]*from '(?:@\/|(?:\.\.?\/)+)(?:[\w-]+\/)*(?:nav|menu-access|nav-entries|menu-icons)';/m;
+    /^import\s+(?!type\s)[^;]*from '(?:@\/|(?:\.\.?\/)+)(?:[\w-]+\/)*(?:nav|menu|menu-access|nav-entries|menu-icons)';/m;
 
   it('finds a client import of the table and of every server module built on it', () => {
     for (const path of [
       '../../nav',
       '../nav',
       '@/nav',
+      '../../menu',
+      '@/menu',
       '../../screens/menu-access',
       '@/screens/menu-access',
       './nav-entries',
@@ -148,13 +172,20 @@ describe('the menu stays out of the browser', () => {
     ]) {
       expect(navImport.test(`import { x } from '${path}';`), path).toBe(true);
     }
-    for (const path of ['./nav-entry', './menu-icon', '../../screens/navigation', 'lucide-react']) {
+    for (const path of [
+      './nav-entry',
+      './staff-menu',
+      './menu-icon',
+      './phone-menu',
+      '../../screens/navigation',
+      'lucide-react',
+    ]) {
       expect(navImport.test(`import { x } from '${path}';`), path).toBe(false);
     }
     expect(navImport.test(`import type { NavGroup } from '../../nav';`)).toBe(false);
   });
 
-  it("no client component imports the menu's table or its icons, except the design preview", () => {
+  it("no client component imports the menu's table or its icons", () => {
     const offenders = files(src)
       .map((path) => ({
         name: relative(src, path).replaceAll('\\', '/'),
@@ -162,7 +193,28 @@ describe('the menu stays out of the browser', () => {
       }))
       .filter(({ text }) => text.startsWith("'use client';") && navImport.test(text))
       .map(({ name }) => name);
-    // The component gallery shows the palette with the menu's own entries on /design only.
-    expect(offenders).toEqual(['components/design/component-gallery.tsx']);
+    expect(offenders).toEqual([]);
+  });
+
+  it("the shell's first load reaches no such module through another one either", () => {
+    // Follows the imports the shell is loaded with; `import()` is fetched later, and is left out.
+    const reached = new Map<string, string>();
+    const follow = (path: string, from: string) => {
+      if (reached.has(path)) return;
+      reached.set(path, from);
+      const imports = /^(?:import|export)\s+(?!type\s)[^;]*?from '(\.[^']+)';/gm;
+      for (const [, target = ''] of readFileSync(path, 'utf8').matchAll(imports)) {
+        const at = join(dirname(path), target);
+        const file = [`${at}.ts`, `${at}.tsx`].find((candidate) => existsSync(candidate));
+        // A server action's module is a reference in the browser, never its code.
+        if (file !== undefined && !readFileSync(file, 'utf8').startsWith("'use server';")) {
+          follow(file, path);
+        }
+      }
+    };
+    follow(join(src, 'components', 'shell', 'app-shell.tsx'), '');
+    expect(reached.size).toBeGreaterThan(8);
+    expect(reached.get(join(src, 'nav.ts'))).toBeUndefined();
+    expect(reached.get(join(src, 'menu.ts'))).toBeUndefined();
   });
 });

@@ -195,6 +195,10 @@ export const API_FIXTURES: Record<
     request: { refreshToken, deviceId: IDS.device, appVersion: '1.4.0' },
     response: tokenPair,
   },
+  'auth.mobile.second_factor': {
+    request: { refreshToken, deviceId: IDS.device, appVersion: '1.4.0', totpCode: '492039' },
+    response: tokenPair,
+  },
   'auth.mobile.revoke': {
     request: {},
     response: { revoked: true, deviceId: IDS.device },
@@ -947,6 +951,7 @@ export const API_FIXTURES: Record<
               attempts: 1,
               receivedAt: '2026-09-27T04:58:10.000Z',
               failedAt: '2026-09-27T04:58:11.000Z',
+              canProcessAgain: true,
             },
           ],
         },
@@ -1039,6 +1044,7 @@ export const API_FIXTURES: Record<
             stoppedByCap: false,
           },
         ],
+        voice: { today: '64.00', monthToDate: '1310.00', talksToday: 3, talksMonthToDate: 58 },
       },
     },
   },

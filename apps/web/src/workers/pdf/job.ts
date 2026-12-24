@@ -1,5 +1,4 @@
 import {
-  DomainError,
   EVENT_VERSION,
   PdfRenderJob,
   PO_PDF_AS_APPROVED,
@@ -90,11 +89,6 @@ export function renderEventOf(job: PdfRenderJob): DeliveredEvent {
   }
   if (job.target.kind === 'labels') {
     const { sheetId, labelKind, size, ids } = job.target;
-    if (labelKind === 'package') {
-      throw new DomainError('not_found', 'package labels are printed once dispatch adds them', {
-        reason: 'document_type_unknown',
-      });
-    }
     return {
       id: job.eventId,
       sequence: '0',

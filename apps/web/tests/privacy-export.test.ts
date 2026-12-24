@@ -18,6 +18,7 @@ import {
   executeCommand,
   logPrivacyRequest,
   memoryFileStore,
+  mergeCustomers,
   purgeErasedFiles,
   startPrivacyRequest,
   verhoeffCheckDigit,
@@ -290,12 +291,12 @@ describe('the files an erasure removed', () => {
   }
 
   /** The person's erasure, by the Executive of company 1, and the event it emitted. */
-  async function erase(contactId: string): Promise<DeliveredEvent> {
+  async function erase(id: string, kind: 'contact' | 'lead' = 'contact'): Promise<DeliveredEvent> {
     const scope = { entityIds: [1], requestId: newId() };
     const made = await executeCommand(exec, scope, logPrivacyRequest, {
       entityId: 1,
       kind: 'erasure',
-      subject: { kind: 'contact', id: contactId },
+      subject: { kind, id },
       receivedOn: '2026-11-25',
       details: 'Asked by letter',
     });
@@ -352,6 +353,47 @@ describe('the files an erasure removed', () => {
       refused: 0,
       otherStore: 0,
     });
+  });
+
+  it('lose their bytes when they were uploaded for a merged customer and never filed', async () => {
+    const store = memoryFileStore('erased-files');
+    const [asks, merged] = [await whatsappCustomer(1), await whatsappCustomer(1)];
+    const file = newId();
+    const key = `1/customer_document/${file}.jpg`;
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, created_by, account_id)
+        values (${file}, 1, 'customer_document', ${store.bucket}, ${key}, 'Light bill of the person.jpg',
+                'image/jpeg', 3, ${'c'.repeat(64)}, 'ready', ${exec.id}, ${merged.accountId})`,
+    );
+    await store.put(key, new Uint8Array([0xff, 0xd8, 0xff]), 'image/jpeg');
+    await executeCommand(exec, { entityIds: [1], requestId: newId() }, mergeCustomers, {
+      entityId: 1,
+      keptAccountId: asks.accountId,
+      mergedAccountId: merged.accountId,
+    });
+    // The customer kept has a claim, so it stays; the one merged into it has nothing the law keeps.
+    const claim = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state,
+                                            created_by)
+        values (${claim}, 1, ${`PE/${claim}`}, ${asks.accountId}, 'No water flow', 'raised', ${exec.id})`,
+    );
+    const event = await erase(asks.opportunityId, 'lead');
+    expect(event.payload.files).toEqual([{ id: file, entityId: 1 }]);
+    expect(await deleteErasedFiles(event, { requestId: newId(), store })).toMatchObject({
+      deleted: 1,
+    });
+    expect(store.objects.has(key)).toBe(false);
+    expect(await pending([file])).toEqual({ [file]: { pending: false, gone: true } });
+    const [row] = await asMigrator(
+      (m) => m<{ name: string }[]>`select name from files where id = ${file}`,
+    );
+    expect(row?.name).toBe('Erased file');
   });
 
   it('keep a file the store refused due, and the hourly sweep removes it', async () => {

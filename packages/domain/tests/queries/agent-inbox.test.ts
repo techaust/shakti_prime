@@ -111,7 +111,8 @@ beforeAll(async () => {
   caller = await callerOf();
   otherCaller = await callerOf();
   gm = await createTestPrincipal('general_manager', [ENTITY]);
-  const made = (await run(gm, createLead, {
+  // The caller's own lead: a suggestion is offered only to someone who may do its work.
+  const made = (await run(caller, createLead, {
     entityId: ENTITY,
     pipelineKey: 'farmer_pumps',
     contact: {

@@ -1,5 +1,6 @@
 // Customer screens: pure helpers the pages, the leads grid and the board share.
 
+import type { Account360Dto, TagDto } from '@shakti/contracts';
 import type { Route } from 'next';
 
 /** Account 360 of a customer as one company deals with them. */
@@ -30,4 +31,12 @@ export function localFromIso(iso: string): string {
 /** Whether `value` is one of `list`, narrowing it for a typed catalogue key. */
 export function isOneOf<T extends string>(list: readonly T[], value: string): value is T {
   return (list as readonly string[]).includes(value);
+}
+
+/** The tags the viewer may take off the list: one of the whole group only while all are viewed. */
+export function archivableTags(
+  view: Pick<Account360Dto, 'tags' | 'canManageTags' | 'canArchiveGroupTags'>,
+): TagDto[] {
+  if (!view.canManageTags) return [];
+  return view.tags.filter((tag) => tag.entityId !== null || view.canArchiveGroupTags);
 }

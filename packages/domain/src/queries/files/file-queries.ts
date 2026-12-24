@@ -1,8 +1,15 @@
-import type { FileDto, FilePurpose } from '@shakti/contracts';
+import {
+  RetiredFileDueDto,
+  type FileDto,
+  type FilePurpose,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
 import { scanResultOf, toFileDto, type FileRow } from '../../commands/files/shared';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 
 /**
  * A stored file as server code needs it: where its bytes are. Never sent to a browser; the screens
@@ -25,6 +32,8 @@ export interface StoredFile {
   originalKey: string | undefined;
   /** What the checks did to the bytes (`masked` for a vault photo or PDF), once they are done. */
   sanitising?: string | undefined;
+  /** The customer sent it as a WhatsApp sticker. */
+  sticker?: boolean | undefined;
   /** Pages of a vault PDF the worker has sent the checks on from; absent before the first. */
   maskedPagesSent?: number | undefined;
   /** When the bytes were deleted from the store (an import file its job no longer needs). */
@@ -48,6 +57,7 @@ function toStoredFile(row: FileRow): StoredFile {
     createdBy: row.createdBy,
     originalKey: scanResultOf(row).originalKey,
     sanitising: scanResultOf(row).sanitising,
+    sticker: scanResultOf(row).sticker,
     maskedPagesSent: scanResultOf(row).maskedPagesSent,
     deletedAt: row.deletedAt,
     rejectReason: row.status === 'rejected' ? scanResultOf(row).rejectReason : undefined,
@@ -62,6 +72,27 @@ export async function getStoredFile(
   const f = schema.files;
   const [row] = await ctx.tx.select().from(f).where(eq(f.id, fileId)).limit(1);
   return row === undefined ? undefined : toStoredFile(row);
+}
+
+/**
+ * What a file of a customer's papers is read with: its quote, its order's invoice, its chat or its
+ * call, each under the lead or the customer.
+ */
+const PAPERS_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read', 'finance.read'];
+
+/**
+ * The same file for a whole request: a file belongs to one company, so a team reader's is looked for
+ * in each (`readAcrossCompanies()`) and the company that holds it answers.
+ */
+export async function getStoredFileAcross(
+  principal: Principal,
+  read: CompanyRead,
+  fileId: string,
+): Promise<StoredFile | undefined> {
+  const parts = await readAcrossCompanies(principal, PAPERS_READ, undefined, read, (ctx) =>
+    getStoredFile(ctx, fileId),
+  );
+  return parts.find((file) => file !== undefined);
 }
 
 /** One file the caller may read, as the screens see it (the uploader polls its checks). */
@@ -125,4 +156,44 @@ export async function staleUploadCompanies(
     sql`select entity_id from app.stale_upload_entities(${olderThanMinutes}::int) as entity_id`,
   )) as unknown as { entity_id: number }[];
   return rows.map((row) => row.entity_id);
+}
+
+/**
+ * At most `limit` files of the request's companies kept in `bucket` that a newer one replaced
+ * before `before` (`file_replaced`) and whose bytes are not yet recorded deleted, in an order that
+ * changes with the hour of `before`; a file whose bytes a live file still uses is left out. Through
+ * `app.retired_files_due()` (`files.process`, the worker's): what the hourly files sweep deletes
+ * again.
+ */
+export async function retiredFilesDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<RetiredFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key
+      from app.retired_files_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                 ${limit}::integer)`);
+  return rows.map((row) => RetiredFileDueDto.parse(row));
+}
+
+/**
+ * At most `limit` package label files (`package_label_sheet`) of the request's companies kept in
+ * `bucket`, stored before `before` and at least 30 days ago by the database's clock, whose bytes
+ * are not yet recorded deleted, in an order that changes with the hour of `before`. Through
+ * `app.package_labels_due()` (`files.process`, the worker's): what the hourly files sweep deletes
+ * after the replaced files.
+ */
+export async function packageLabelsDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<RetiredFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key
+      from app.package_labels_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                  ${limit}::integer)`);
+  return rows.map((row) => RetiredFileDueDto.parse(row));
 }

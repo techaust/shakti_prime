@@ -2,6 +2,7 @@
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-ground: var(--ground);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -25,6 +26,12 @@
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-rose: var(--rose);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sun: var(--sun);
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);
   --color-stage-new: var(--stage-new);
@@ -43,12 +50,6 @@
   --color-auto-suggest: var(--auto-suggest);
   --color-auto-approve: var(--auto-approve);
   --color-auto-automatic: var(--auto-automatic);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-chart-6: var(--chart-6);
   --color-entity-1: var(--entity-1);
   --color-entity-2: var(--entity-2);
   --color-entity-3: var(--entity-3);
@@ -68,9 +69,11 @@
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
   --spacing-sidebar: var(--sidebar-width);
   --spacing-sidebar-collapsed: var(--sidebar-collapsed);
   --spacing-topbar: var(--topbar-height);
+  --spacing-phone-bar: calc(var(--phone-bar-height) + env(safe-area-inset-bottom, 0px));
   --spacing-control: var(--control-desktop);
   --spacing-control-phone: var(--control-phone);
   --spacing-row: var(--row-comfortable);
@@ -83,12 +86,18 @@
   --text-display: var(--font-display-size);
   --text-display--line-height: var(--font-display-line);
   --text-display--font-weight: var(--font-display-weight);
+  --text-figure: var(--font-figure-size);
+  --text-figure--line-height: var(--font-figure-line);
+  --text-figure--font-weight: var(--font-figure-weight);
   --text-h1: var(--font-h1-size);
   --text-h1--line-height: var(--font-h1-line);
   --text-h1--font-weight: var(--font-h1-weight);
   --text-h2: var(--font-h2-size);
   --text-h2--line-height: var(--font-h2-line);
   --text-h2--font-weight: var(--font-h2-weight);
+  --text-question: var(--font-question-size);
+  --text-question--line-height: var(--font-question-line);
+  --text-question--font-weight: var(--font-question-weight);
   --text-h3: var(--font-h3-size);
   --text-h3--line-height: var(--font-h3-line);
   --text-h3--font-weight: var(--font-h3-weight);

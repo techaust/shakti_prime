@@ -23,7 +23,28 @@ function retryHandler(node: ReactNode): (() => void) | undefined {
   return retryHandler(props.children);
 }
 
+/** Every catalogue key the tree shows. */
+function keysShown(node: ReactNode): string[] {
+  if (typeof node === 'string') return [node];
+  if (Array.isArray(node)) return (node as ReactNode[]).flatMap(keysShown);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return [];
+  return keysShown(node.props.children);
+}
+
 describe('the root error screen', () => {
+  it('speaks of a reference only when there is one (F42)', () => {
+    const shown = (error: Error & { digest?: string }) =>
+      keysShown(ErrorScreen({ error, reset: vi.fn() }));
+    expect(shown(new Error('x'))).toEqual(['title', 'bodyNoReference', 'retry', 'home']);
+    expect(shown(Object.assign(new Error('x'), { digest: '2485719236' }))).toEqual([
+      'title',
+      'body',
+      'reference',
+      'retry',
+      'home',
+    ]);
+  });
+
   it('reads the screen again from the server when Try again is pressed', () => {
     const reset = vi.fn();
     const retry = vi.fn();

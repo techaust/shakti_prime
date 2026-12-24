@@ -528,11 +528,6 @@ export interface Phase5Function {
    */
   caller?: string;
   /**
-   * Why the sweep cannot show it answering those its rule names with the fixture's records (its
-   * own check of the record refuses them with `42501` too).
-   */
-  reach?: string;
-  /**
    * A record the sweep passes in place of the default for a parameter (`PHASE5_RECORDS`' keys).
    */
   with?: Readonly<Record<string, Phase5RecordKey>>;
@@ -655,7 +650,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: TALLY_ADMIN,
   },
-  'app.tally_require_admin()': { slice: 'TC2', kind: 'definer', pools: APP, callers: TALLY_ADMIN },
+  'app.tally_require_admin()': {
+    slice: 'TC2',
+    kind: 'definer',
+    pools: APP,
+    callers: TALLY_ADMIN,
+    caller: 'checks the caller’s own grant, names no company and has no answer',
+  },
   'app.tally_require_connector(smallint,text)': {
     slice: 'TC2',
     kind: 'definer',
@@ -873,6 +874,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.payment_reminder_step(date,date,smallint[])': { slice: 'FN3', kind: 'helper', pools: APP },
   'app.payment_reminders_append_only()': { slice: 'FN3', kind: 'trigger', public: TRIGGER_ONLY },
+  // TC3's payments, whose guard lets a customer merge change the customer alone.
+  'app.payments_append_only()': { slice: 'TC3', kind: 'trigger' },
   // ---- FN4 -----------------------------------------------------------------------------------
   'app.stock_valuation_check_follows(smallint,date,integer,numeric)': {
     slice: 'FN4',
@@ -962,7 +965,6 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     kind: 'definer',
     pools: APP,
     callers: grant('finance.expense.verify', 'entity'),
-    reach: 'the fixture’s claim is submitted, and only an approved claim is costed (42501)',
   },
   'app.expense_claimants(uuid[])': {
     slice: 'FN5',
@@ -993,6 +995,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   'app.expense_draft_is_mine(uuid,smallint)': { slice: 'F4', kind: 'helper', pools: APP },
   'app.expense_line_refs_ok(smallint,uuid,uuid)': { slice: 'F4', kind: 'helper', pools: APP },
   'app.expense_claims_guard()': { slice: 'F4', kind: 'trigger', public: TRIGGER_ONLY },
+  'app.expense_receipts_release()': { slice: 'FN5', kind: 'trigger' },
   'app.attendance_selfies_due(text,timestamp with time zone,integer)': {
     slice: 'F4',
     kind: 'definer',
@@ -1035,6 +1038,70 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     with: { p_employee: 'managedEmployee' },
   },
   'app.leave_requests_guard()': { slice: 'HR1', kind: 'trigger', public: TRIGGER_ONLY },
+  // Whether an Executive who typed a request is the only one who may approve it.
+  'app.leave_sole_approver(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.leave.approve', 'team'),
+    with: { p_request: 'approvedLeave' },
+  },
+  'app.leave_balances_return_guard()': { slice: 'HR1', kind: 'trigger' },
+  'app.leave_stretches(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  // Whether the leave HR is about to cancel stands on the visit schedule.
+  'app.leave_on_schedule(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.employee.write', 'all'),
+    with: { p_request: 'approvedLeave' },
+  },
+  // Leave that meets a visit about to be saved, before the schedule holds it: who, and no date.
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.schedule.write', 'entity'),
+  },
+  // The leave of a company under way since before today, as its schedulers are told it: from today.
+  'app.leave_under_way(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('projects.schedule.write', 'entity'),
+  },
+  // Which companies hold a person's leave, for the platform alone: a visit of one moves them all.
+  'app.person_leave_companies(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_person: 'otherUser' },
+    caller:
+      'company ids alone, in every company: the worker then puts each one right as that company’s own',
+  },
+  'app.sync_leave_unavailability(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  // Approved leave as time away on J5's schedule, written by the workers principal alone.
+  'app.record_leave_unavailability(smallint,uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_request: 'approvedLeave' },
+  },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_employee: 'managedEmployee' },
+  },
+  'app.settle_leave_unavailability(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.unavailability.process', 'all'),
+  },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
   'app.attendance_leave_days(uuid[],date,date)': {
@@ -1179,10 +1246,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     slice: 'HR3, redefining T1',
     kind: 'definer',
     pools: BOTH,
-    callers: allOf(
-      STAFF,
-      anyOf(grant('sales.targets.write', 'entity'), grant('sales.targets.write', 'team')),
-    ),
+    // A team lead asks app.team_actuals() (team-membership.test.ts), never for another person here.
+    callers: allOf(STAFF, grant('sales.targets.write', 'entity')),
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
     slice: 'HR3',
@@ -1267,8 +1332,8 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
     fragments: [
       "like 'agent:%'",
       "like 'system:%'",
-      "app.has_perm('sales.targets.write:team')",
-      "raise exception 'progress is answered for yourself, or for your team to a team lead'",
+      "app.has_perm('sales.targets.write:entity')",
+      "raise exception 'progress is answered for yourself, or for the company to its managers'",
     ],
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
@@ -1314,6 +1379,8 @@ export const PHASE5_RECORDS = {
   ownEmployee: matrixId(1, 0xb3),
   managedEmployee: matrixId(1, 0xb4),
   unmanagedEmployee: matrixId(1, 0xb5),
+  /** The managed person's approved leave. */
+  approvedLeave: matrixId(1, 0xb7),
   /** The managed person's submitted claim. */
   claim: matrixId(1, 0xc8),
   sale: matrixId(1, 0xc1),
@@ -1340,6 +1407,8 @@ export const tallyCompanyOf = (e: number): string => `MX Tally ${e.toString()}`;
  */
 export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?: string[] }>> = {
   'hr.leave.approved': { slice: 'HR1' },
+  'hr.leave.changed': { slice: 'HR1' },
+  'hr.employee.sign_in_changed': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },
@@ -1658,7 +1727,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   HeldTallyVoucherPageDto: {
     slice: 'TC2',
-    fields: words('guid items nextCursor partyName total type voucherDate voucherNo'),
+    fields: words(
+      'guid items nextCursor partyName paymentsUndone recordsMarked total type voucherDate voucherNo',
+    ),
   },
   ReconQueuePageDto: {
     slice: 'TC3',
@@ -1670,7 +1741,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   LinkedVoucherPageDto: {
     slice: 'TC3',
-    fields: words(`amount applied entityId items linkedAt method nextCursor orderId partyName
+    fields: words(`amount applied entityId items linkId linkedAt method nextCursor orderId partyName
       refType soNo type voucherDate voucherId voucherNo`),
   },
   ReconCandidateDto: {
@@ -1773,16 +1844,24 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeeSheetDto: {
     slice: 'HR1',
-    fields: words(`active archived balances createdAt days decidedAt decisionNote employee
-      employeeId employeeName endTime entityId fromDate graceMinutes id joinedOn kind leaveRequestId
-      leaveTypeId leaveTypeName leftOn lunchMinutes managerId managerName movements name note office
-      phone phoneShown reason requests shift shiftId startTime state toDate userId weeklyOffDays`),
+    fields: words(`active approvedToDate archived balances canCancel canTakeBack createdAt days
+      decidedAt decisionNote employee employeeId employeeName endTime entityId fromDate graceMinutes
+      id joinedOn kind leaveRequestId leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes
+      managerId managerName movements name note office phone phoneShown reason requests shift shiftId
+      startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
   LeaveScreenDto: {
     slice: 'HR1',
-    fields: words(`balance balances days decidedAt decisionNote employeeId employeeName entityId
-      fromDate id leaveTypeId leaveTypeName leaveTypes name note own requests state toDate toDecide`),
+    fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack days decidedAt
+      decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName leaveTypes
+      name note own requests state toDate toDecide withdrawReason withdrawnAt`),
+  },
+  LeaveWithdrawalDto: {
+    slice: 'HR1',
+    fields:
+      words(`balanceAfter cancelledFrom cancelledTo daysAbsent daysKept daysReturned leaveToDate
+      onSchedule sheetMonths`),
   },
   ShiftListDto: {
     slice: 'HR1',

@@ -7,7 +7,7 @@ import { visitOfferLine } from '../../projects/visits';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { lockPeople, overrideFor, SLOT_AUDIT_FIELDS, slotActor } from './schedule-shared';
-import { requireBoundThread, requireVisitProject, visitBusy } from './visit-shared';
+import { lockVisitPicks, requireBoundThread, requireVisitProject, visitBusy } from './visit-shared';
 
 const DAY_MS = 24 * 3_600_000;
 
@@ -17,7 +17,8 @@ const DAY_MS = 24 * 3_600_000;
  * visit, proposed by the agent; a person confirms it on the board (`projects.slot.confirm`, people
  * only), so nothing is booked until then. The pick is the offer's own id, which the run found from
  * the place the customer named; the date, the time, the engineer and the project all come from the
- * offer as the tool made it, never from the customer's words. It goes J5's way: the
+ * offer as the tool made it, never from the customer's words. The project's picks are held first
+ * (`lockVisitPicks()`), so of two at once one stands and the other finds it. It goes J5's way: the
  * `schedule_slot` machine (`choose`), the engineer's schedule held, `findScheduleConflicts()` run
  * again as things stand now (an agent never saves over a conflict), the travel from the visit
  * before, then `app.visit_offer_choose()`, which checks the offer is the bound chat's, unpicked,
@@ -60,6 +61,7 @@ export const proposeVisit = defineCommand({
         reason: 'visit_offer_missing',
       });
     }
+    await lockVisitPicks(ctx.tx, offer.projectId);
     const picked = await ctx.tx
       .select({ id: o.id })
       .from(o)
@@ -103,7 +105,7 @@ export const proposeVisit = defineCommand({
     };
     const conflicts = findScheduleConflicts(slot, busy.facts.visits, busy.facts.away);
     // An agent never saves over a conflict: the customer is offered new times instead.
-    overrideFor(ctx, conflicts, null);
+    overrideFor(ctx, conflicts, { overrideReason: null, seenAway: [] });
     const travelMin = travelFromPrevious(slot, busy.facts.visits);
     // The line the reply sent to the customer must still hold for this pick to stand.
     const expected = visitOfferLine(offer.position, offer.startsAt);
@@ -116,6 +118,7 @@ export const proposeVisit = defineCommand({
       entityId: offer.entityId,
       projectId: offer.projectId,
       milestoneId: offer.milestoneId,
+      subsidyStage: null,
       engineerId: offer.engineerId,
       crewId: null,
       startsAt: offer.startsAt.toISOString(),

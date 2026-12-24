@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -49,7 +50,20 @@ test.describe('as the Project Manager, a drafted project', () => {
 
     // The steps are done in order: only the next one offers Mark done.
     await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(1);
+    // It asks first, for a step marked done is not opened again: Cancel leaves it as it was.
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
+    const survey = page.getByRole('dialog', { name: 'Mark Site survey as done' });
+    await expect(survey).toContainText("It can't be opened again.");
+    await expect(survey).toContainText('A visit still booked for this step stays booked.');
+    await expect(survey).not.toContainText('WhatsApp');
+    await expectNoAxeViolations(page);
+    await survey.getByRole('button', { name: 'Cancel' }).click();
+    await expect(survey).toBeHidden();
+    await expect(
+      steps.getByRole('listitem').filter({ hasText: 'Site survey' }).getByText('Next step'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    await survey.getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByText('Step marked done.')).toBeVisible();
     await expect(
       steps
@@ -58,6 +72,10 @@ test.describe('as the Project Manager, a drafted project', () => {
         .getByText('Done', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Mark done' }).click();
+    await page
+      .getByRole('dialog', { name: 'Mark Material dispatched as done' })
+      .getByRole('button', { name: 'Mark done' })
+      .click();
     await expect(
       steps
         .getByRole('listitem')
@@ -65,13 +83,31 @@ test.describe('as the Project Manager, a drafted project', () => {
         .getByText('Done', { exact: true }),
     ).toBeVisible();
 
-    // On hold with a reason, then resumed.
+    // Installation tells the customer, so its question says so; it is left open here.
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    const installation = page.getByRole('dialog', { name: 'Mark Installation as done' });
+    await expect(installation).toContainText(
+      'The customer is then told on WhatsApp, if that message is set up.',
+    );
+    await expectNoAxeViolations(page);
+    await installation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(installation).toBeHidden();
+
+    // On hold with a reason, then resumed. The steps marked done above can leave the page scrolled
+    // down, where the masked times of the steps would lie across the dialog in its picture.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Put on hold' }).click();
     const hold = page.getByRole('dialog', { name: `Put ${projectNo} on hold` });
     await expect(hold).toBeVisible();
     await hold.getByRole('button', { name: 'Put on hold' }).click();
     await expect(hold.getByText('Write the reason.')).toBeVisible();
     await hold.getByLabel('Reason').fill('Waiting for the borewell to be cleaned');
+    // Once a reason is typed, nothing says one is missing.
+    await expect(hold.getByText('Write the reason.')).toBeHidden();
+    await expect(hold).toContainText('The project keeps its visits while it is on hold.');
     await snap(page, 'project-hold-dialog', { element: hold });
     await expectNoAxeViolations(page);
     await hold.getByRole('button', { name: 'Put on hold' }).click();
@@ -83,6 +119,14 @@ test.describe('as the Project Manager, a drafted project', () => {
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByText('Project resumed.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(1);
+
+    // Cancel asks first and says what becomes of its visits; it is kept here.
+    await page.getByRole('button', { name: 'Cancel project' }).click();
+    const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
+    await expect(cancel.getByText('The project has no visits still to come.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await cancel.getByRole('button', { name: 'Keep the project' }).click();
+    await expect(cancel).toBeHidden();
   });
 });
 

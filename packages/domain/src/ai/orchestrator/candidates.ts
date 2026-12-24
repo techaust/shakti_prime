@@ -232,7 +232,7 @@ export async function readCandidateFacts(
   return {
     project,
     confirmedVisits: visits,
-    stepsWithVisit: new Set(live.map((l) => l.milestoneId)),
+    stepsWithVisit: new Set(live.flatMap((l) => l.milestoneId ?? [])),
     open: openRows.map((o) => {
       const parsed = OpenRow.parse(o);
       return {

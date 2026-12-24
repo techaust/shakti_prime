@@ -67,6 +67,8 @@ function signed(
     tamper?: boolean;
     /** The caller's address, as the hosting platform records it (G5's cap tests). */
     from?: string;
+    /** The body's declared type, `application/json` unless a case says otherwise. */
+    type?: string;
   } = {},
 ): Request {
   const body = options.body === undefined ? '' : JSON.stringify(options.body);
@@ -82,7 +84,7 @@ function signed(
     [CONNECTOR_HEADERS.id]: options.connector ?? connectorId,
     [CONNECTOR_HEADERS.timestamp]: timestamp,
     [CONNECTOR_HEADERS.signature]: signature,
-    'content-type': 'application/json',
+    'content-type': options.type ?? 'application/json',
   });
   if (options.idempotencyKey !== undefined) headers.set('idempotency-key', options.idempotencyKey);
   if (options.from !== undefined) headers.set('x-forwarded-for', options.from);
@@ -137,7 +139,7 @@ beforeAll(async () => {
   key = newConnectorKey();
   const registered = await executeCommand(
     exec,
-    { entityIds: [1] },
+    { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC2 web ${RUN}`, key: key.key },
     { fieldCipher: cipher },
@@ -165,7 +167,7 @@ afterAll(async () => {
       select revoked_at is not null as revoked from tally_connectors where id = ${connectorId}`,
   );
   if (row?.revoked === false) {
-    await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, { connectorId });
   }
   await closeDb();
 });
@@ -230,7 +232,7 @@ describe('the connector’s signature', () => {
     const next = newConnectorKey();
     await executeCommand(
       exec,
-      { entityIds: [1] },
+      { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
       { connectorId, key: next.key },
       { fieldCipher: cipher },
@@ -242,7 +244,11 @@ describe('the connector’s signature', () => {
       const response = await tallyCursorRoute(signed('GET', cursorPath(), { secret }), deps());
       expect(response.status).toBe(200);
     }
-    await executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, retireTallyConnectorKey, {
+      connectorId,
+      keyHint: key.keyHint,
+      nextKeyHint: next.keyHint,
+    });
     // A rotation under way is read again on every call, so the old key stops at once here too.
     const old = await tallyCursorRoute(signed('GET', cursorPath(), { secret: key.key }), deps());
     expect(old.status).toBe(401);
@@ -455,6 +461,30 @@ describe('the release route and a runtime with no cipher', () => {
   }, 60_000);
 });
 
+describe('a body that does not say it is JSON (ASVS 13.1.5)', () => {
+  it('is answered 415 by the batch, snapshot and heartbeat routes, before the body is read', async () => {
+    const calls: [string, (r: Request) => Promise<Response>][] = [
+      ['batches', (r) => tallyBatchRoute(r, deps())],
+      ['snapshot', (r) => tallySnapshotRoute(r, deps())],
+      ['heartbeat', (r) => tallyHeartbeatRoute(r, deps())],
+    ];
+    for (const [path, route] of calls) {
+      const request = signed('POST', `${BASE}/${path}`, {
+        body: { company: COMPANY },
+        type: 'text/plain',
+        idempotencyKey: crypto.randomUUID(),
+      });
+      const { status, body } = await json(await route(request));
+      expect({ path, status, reason: reasonOf(body) }).toEqual({
+        path,
+        status: 415,
+        reason: 'content_type_not_json',
+      });
+      expect({ path, read: request.bodyUsed }).toEqual({ path, read: false });
+    }
+  });
+});
+
 describe('the snapshot and heartbeat routes', () => {
   it('answers a snapshot with what it knows, removed and lacks', async () => {
     const { status, body } = await json(
@@ -510,7 +540,7 @@ describe('the snapshot and heartbeat routes', () => {
     // Newer than any release an earlier run left: the run's seconds as the minor and patch.
     const seconds = Math.floor(Date.now() / 1000);
     const version = `3.${String(Math.floor(seconds / 1_000_000))}.${String(seconds % 1_000_000)}`;
-    const release = await executeCommand(exec, { entityIds: [1] }, publishTallyRelease, {
+    const release = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, publishTallyRelease, {
       version,
       url: tallyConnectorReleaseUrl(version),
       sha256: 'ef'.repeat(32),
@@ -552,7 +582,7 @@ describe('the snapshot and heartbeat routes', () => {
   });
 
   it('refuses every call of a revoked connector', async () => {
-    await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, { connectorId });
     // An instance that read it within the minute is refused by the definers, and reads it again.
     const warm = await tallyCursorRoute(signed('GET', cursorPath()), deps());
     expect(warm.status).toBe(403);

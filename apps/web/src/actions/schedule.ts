@@ -6,6 +6,7 @@ import {
   ConfirmSlotInput,
   DoneSlotInput,
   MoveSlotInput,
+  ProjectVisitsInput,
   ProposeSlotInput,
   RecordUnavailabilityInput,
   RemoveUnavailabilityInput,
@@ -16,6 +17,7 @@ import {
   SuggestSlotsInput,
   type CrewDto,
   type CrewsDto,
+  type ProjectVisitsDto,
   type ScheduleBoardDto,
   type ScheduleQueueDto,
   type ScheduleSlotDto,
@@ -23,6 +25,8 @@ import {
   type UnavailabilityDto,
   type UnavailabilityListDto,
   type VisitCheckDto,
+  type VisitContactDto,
+  type VisitsToComeDto,
 } from '@shakti/contracts';
 import {
   cancelSlot as cancelSlotCommand,
@@ -34,6 +38,7 @@ import {
   listCrews as listCrewsQuery,
   listUnavailability as listUnavailabilityQuery,
   moveSlot as moveSlotCommand,
+  projectVisits as projectVisitsQuery,
   proposeSlot as proposeSlotCommand,
   readFeatureFlags,
   recordUnavailability as recordUnavailabilityCommand,
@@ -42,6 +47,8 @@ import {
   scheduleBoard as scheduleBoardQuery,
   scheduleQueue as scheduleQueueQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
+  visitContact as visitContactQuery,
+  visitsToCome as visitsToComeQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -95,6 +102,51 @@ export async function scheduleQueue(rawInput: unknown): Promise<ActionResult<Sch
       { entityIds: [input.entityId], requestId },
       (context) => scheduleQueueQuery(context, input),
       { name: 'scheduleQueue' },
+    );
+  });
+}
+
+/** One project's visits, for its page and for the visit form it opens. */
+export async function projectVisits(rawInput: unknown): Promise<ActionResult<ProjectVisitsDto>> {
+  return toResult('projectVisits', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => projectVisitsQuery(context, input),
+      { name: 'projectVisits' },
+    );
+  });
+}
+
+/** What ending the project now would cancel and tell of, for the question before it. */
+export async function visitsToCome(rawInput: unknown): Promise<ActionResult<VisitsToComeDto>> {
+  return toResult('visitsToCome', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitsToComeQuery(context, input),
+      { name: 'visitsToCome' },
+    );
+  });
+}
+
+/** The customer's number for a visit's details; null for a person who may not read the customer. */
+export async function visitContact(rawInput: unknown): Promise<ActionResult<VisitContactDto>> {
+  return toResult('visitContact', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitContactQuery(context, input),
+      { name: 'visitContact' },
     );
   });
 }

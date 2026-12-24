@@ -1,4 +1,6 @@
 import {
+  AGEING_ROWS_MAX,
+  DUE_REMINDERS_PAGE,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type AgeingDto,
@@ -18,6 +20,7 @@ import {
   paymentDueTemplate,
   principalFor,
   reminderCustomer,
+  tierId,
   type ReminderCustomer,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -90,8 +93,18 @@ const send = (milestoneId: string, remindedOn: string, who: Principal = workers(
     values: VALUES,
   });
 
-const due = (today: string) =>
-  asPrincipal(workers(), (context) => readDueReminders(context, { entityId: E, today }));
+/** The day's whole due list, page by page: what earlier runs left due stands before this run's. */
+async function due(today: string): Promise<DueReminderDto[]> {
+  const all: DueReminderDto[] = [];
+  for (;;) {
+    const afterId = all.at(-1)?.milestoneId ?? null;
+    const page = await asPrincipal(workers(), (context) =>
+      readDueReminders(context, { entityId: E, today, afterId }),
+    );
+    all.push(...page);
+    if (page.length < DUE_REMINDERS_PAGE) return all;
+  }
+}
 
 async function remindersOf(
   milestoneId: string,
@@ -530,12 +543,87 @@ describe('readAgeing (FIN-04: the ageing view buckets outstanding per company)',
     expect(dealers.rows.every((r) => r.dealer)).toBe(true);
   });
 
+  it('adds up every customer who owes, past the most it lists', async () => {
+    // More than the one row past the limit that tells whether the list is cut, so totals taken
+    // from the rows read would come up short.
+    const customers = AGEING_ROWS_MAX + 3;
+    const holder = await createTestPrincipal('tele_caller_lc', [E]);
+    const mark = `FN3 ageing many ${holder.id}`;
+    try {
+      // Customer g owes g rupees and a paisa, due 0, 40, 70 or 100 days ago in turn.
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`create temporary table many on commit drop as
+            select g, app.uuid_v7() as account_id, app.uuid_v7() as order_id
+              from generate_series(1, ${customers}::int) g`;
+          await tx`insert into accounts (id, type, name, created_by)
+            select account_id, 'dealer', ${mark}, ${holder.id} from many`;
+          await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+            select app.uuid_v7(), account_id, ${E}, ${holder.id}, ${holder.id} from many`;
+          await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+              place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by, subtotal, cgst,
+              sgst, igst, tax_total, round_off, grand_total, created_by)
+            select order_id, ${E}, ${mark} || g, '2098-99', account_id, 'dealer', ${tierId('dealer')}, '08',
+                   'intra', 'confirmed', now(), ${holder.id}, 1, 0, 0, 0, 0, 0, 1, ${holder.id}
+              from many`;
+          await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label,
+              amount, due_rule, due_on, state, created_by)
+            select app.uuid_v7(), ${E}, order_id, 1, 'full', 'Full payment', g + 0.01,
+                   'on_confirmation', ${AGEING_DAY}::date - (array[0, 40, 70, 100])[1 + g % 4], 'due',
+                   ${holder.id}
+              from many`;
+        }),
+      );
+      const ageing = await read(holder);
+      expect(ageing.truncated).toBe(true);
+      expect(ageing.rows).toHaveLength(AGEING_ROWS_MAX);
+      // Largest first, so the three who owe least are the ones left out.
+      expect(ageing.rows[0]?.amounts.total).toBe(`${String(customers)}.01`);
+      expect(ageing.rows.at(-1)?.amounts.total).toBe('4.01');
+      const owed = (bucket: number): string => {
+        let paise = 0;
+        for (let g = 1; g <= customers; g += 1) if (g % 4 === bucket) paise += g * 100 + 1;
+        return (paise / 100).toFixed(2);
+      };
+      expect(ageing.totals).toEqual({
+        first: owed(0),
+        second: owed(1),
+        third: owed(2),
+        beyond: owed(3),
+        total: '503516.03',
+      });
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          const orders = tx`select id from sales_orders where so_no like ${`${mark}%`}`;
+          await tx`delete from payment_milestones where sales_order_id in (${orders})`;
+          await tx`delete from sales_orders where so_no like ${`${mark}%`}`;
+          const own = tx`select id from accounts where name = ${mark}`;
+          await tx`delete from account_entities where account_id in (${own})`;
+          await tx`delete from accounts where name = ${mark}`;
+        }),
+      );
+    }
+  });
+
   it('is read under the viewer’s own finance.read', async () => {
     expect(rowOf(await read(owner), farmer)).toBeDefined();
     const ownersView = await read(owner);
     expect(ownersView.rows.map((r) => r.accountId).sort()).toEqual([dealer, farmer].sort());
     expect(ownersView.totals.total).toBe('31500.50');
     expect(rowOf(await read(lc), farmer)).toBeUndefined();
+    // Nothing is owed to the caller's own orders: no row, and zeros in rupees and paise.
+    const none = await read(lc);
+    expect(none).toMatchObject({ rows: [], truncated: false });
+    expect(none.totals).toEqual({
+      first: '0.00',
+      second: '0.00',
+      third: '0.00',
+      beyond: '0.00',
+      total: '0.00',
+    });
     await expect(read(await createTestPrincipal('store_manager', [E]))).rejects.toThrow(
       /finance.read/,
     );

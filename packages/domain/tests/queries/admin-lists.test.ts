@@ -21,6 +21,7 @@ let onlyTwo: TestUser;
 let third: TestUser;
 const liveSession = newId();
 const endedSession = newId();
+const agedSession = newId();
 
 beforeAll(async () => {
   inBoth = await createTestUser(
@@ -41,7 +42,8 @@ beforeAll(async () => {
       m,
     ) => m`insert into sessions (id, user_id, token, expires_at, ip_address, user_agent, revoked_at, revoked_reason, created_at)
       values (${liveSession}, ${inBoth.id}, ${`t-${liveSession}`}, now() + interval '1 day', '203.0.113.9', 'Firefox', null, null, now()),
-             (${endedSession}, ${inBoth.id}, ${`t-${endedSession}`}, now() + interval '1 day', null, null, now(), 'admin', now() - interval '1 hour')`,
+             (${endedSession}, ${inBoth.id}, ${`t-${endedSession}`}, now() + interval '1 day', null, null, now(), 'admin', now() - interval '1 hour'),
+             (${agedSession}, ${inBoth.id}, ${`t-${agedSession}`}, now() + interval '1 hour', null, null, null, null, now() - interval '13 hours')`,
   );
 });
 
@@ -88,6 +90,7 @@ describe('listUsers', () => {
       { entityId: 2, roleKey: 'store_manager', teamId: null },
     ]);
     expect(Object.keys(found ?? {}).sort()).toEqual([
+      'canChangeAccess',
       'displayName',
       'email',
       'entityRoles',
@@ -98,6 +101,36 @@ describe('listUsers', () => {
       'theme',
       'twoFactorEnabled',
       'updatedAt',
+    ]);
+  });
+
+  it('answers one person alone when asked, and only within the companies of the request', async () => {
+    const one = (entityIds: readonly number[], userId: string) =>
+      asPrincipal(principalFor('executive', entityIds), (ctx) => listUsers(ctx, { userId }));
+    const found = await one([1, 2, 3, 4], third.id);
+    expect(found.items.map((u) => u.id)).toEqual([third.id]);
+    expect(found.nextCursor).toBeNull();
+    expect((await one([1], onlyTwo.id)).items).toEqual([]);
+  });
+
+  it('says of each whether every company they work in is in the request, as the commands ask', async () => {
+    const can = async (entityIds: number[]) => {
+      const page = await asPrincipal(principalFor('executive', entityIds), (ctx) =>
+        listUsers(ctx, { limit: 3, cursor: start }),
+      );
+      // An earlier run's people may come after this run's.
+      return page.items
+        .filter((u) => u.displayName.startsWith(tag))
+        .map((u) => [u.id, u.canChangeAccess]);
+    };
+    expect(await can([1])).toEqual([
+      [inBoth.id, false],
+      [third.id, true],
+    ]);
+    expect(await can([1, 2])).toEqual([
+      [inBoth.id, true],
+      [onlyTwo.id, true],
+      [third.id, true],
     ]);
   });
 
@@ -121,9 +154,24 @@ describe('listUserSessions', () => {
     const sessions = await asPrincipal(principalFor('executive'), (ctx) =>
       listUserSessions(ctx, { userId: inBoth.id }),
     );
-    expect(sessions.map((s) => s.id)).toEqual([liveSession, endedSession]);
+    expect(sessions.map((s) => s.id)).toEqual([liveSession, endedSession, agedSession]);
     expect(sessions[0]).toMatchObject({ ipAddress: '203.0.113.9', revokedAt: null });
     expect(sessions[1]).toMatchObject({ revokedReason: 'admin' });
     expect(Object.keys(sessions[0] ?? {})).not.toContain('token');
+  });
+
+  it('shows a sign-in older than 12 hours as ended by the limit, though it was used lately (SR1-M1)', async () => {
+    const sessions = await asPrincipal(principalFor('executive'), (ctx) =>
+      listUserSessions(ctx, { userId: inBoth.id }),
+    );
+    const aged = sessions.find((s) => s.id === agedSession);
+    expect(aged).toMatchObject({ revokedAt: null, revokedReason: 'absolute_expiry' });
+    expect(Date.parse(aged?.expiresAt ?? '')).toBe(
+      Date.parse(aged?.createdAt ?? '') + 12 * 60 * 60 * 1000,
+    );
+    expect(Date.parse(aged?.expiresAt ?? '')).toBeLessThan(Date.now());
+    const live = sessions.find((s) => s.id === liveSession);
+    expect(live?.revokedReason).toBeNull();
+    expect(Date.parse(live?.expiresAt ?? '')).toBeGreaterThan(Date.now());
   });
 });

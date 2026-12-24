@@ -10,26 +10,21 @@ import type {
 import {
   Button,
   DataGrid,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
   EmptyState,
   Field,
-  Input,
   Select,
   StatusBadge,
   toast,
+  useFocusTargets,
   type DataGridColumn,
 } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useId, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  searchReconTargets,
   linkVoucher,
   listLinkedVouchers,
   listReconQueue,
@@ -39,8 +34,35 @@ import { formatDate, formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { RECON_PAGE_SIZE } from '../../screens/reconciliation';
 import { FailureMessage } from '../screens/failure';
-import { formText } from '../screens/form-data';
+import { mayBeSaved } from '../screens/settle';
 import { useCommand, useQuery } from '../screens/use-command';
+
+// The questions before a link or an unlink, and the search for an order, load on first use.
+const LinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.LinkDialog), {
+  loading: () => null,
+});
+const UnlinkDialog = dynamic(() => import('./reconciliation-dialogs').then((m) => m.UnlinkDialog), {
+  loading: () => null,
+});
+const FindOrderDialog = dynamic(
+  () => import('./reconciliation-dialogs').then((m) => m.FindOrderDialog),
+  { loading: () => null },
+);
+
+/** The record a dialog is open for: an order suggested or found, one to find, or a link to undo. */
+type Open =
+  | {
+      kind: 'link';
+      voucher: ReconQueueItemDto;
+      target: ReconCandidateDto;
+      /** The button the keyboard goes back to: this order's Link, or Find the order. */
+      opener: string;
+    }
+  | { kind: 'find'; voucher: ReconQueueItemDto }
+  | { kind: 'unlink'; voucher: LinkedVoucherDto };
+
+const suggestionKey = (voucherId: string, c: ReconCandidateDto) =>
+  `${voucherId}:${c.refType}:${c.refId}`;
 
 /**
  * Reconciliation (TC3, docs/03-roadmap-appendix/phase5.md §7.1, `finance.recon.write`): the Tally
@@ -48,7 +70,10 @@ import { useCommand, useQuery } from '../screens/use-command';
  * orders it could belong to, which Accounts link here; and the records linked, newest first, to
  * unlink one linked wrongly. A link pays the order's payments from a receipt, reduces what is owed
  * from a credit note, and marks a dispatched order invoiced from a sale; an unlink takes all of it
- * back.
+ * back. Both ask first, naming the record and the order, an order found by its number too. An
+ * unlink undoes only the link its question named; a link or unlink refused reads both lists again,
+ * since a colleague may have changed them. A record that left its list leaves the keyboard on that
+ * list's heading.
  */
 export function ReconciliationScreen({
   entityId,
@@ -68,11 +93,22 @@ export function ReconciliationScreen({
   const id = useId();
   const [waiting, setWaiting] = useState(initialWaiting);
   const [linked, setLinked] = useState(initialLinked);
-  const [linking, setLinking] = useState<ReconQueueItemDto | undefined>();
+  const [open, setOpen] = useState<Open | undefined>();
+  const done = useRef(false);
+  const openers = useFocusTargets<string>();
+  const waitingHeading = useRef<HTMLHeadingElement>(null);
+  const linkedHeading = useRef<HTMLHeadingElement>(null);
   const waitingQuery = useQuery<ReconQueuePageDto>();
   const linkedQuery = useQuery<LinkedVoucherPageDto>();
-  const link = useCommand(linkVoucher);
-  const unlink = useCommand(unlinkVoucher);
+  // Each question is a form of its own, so none opens with the refusal of another.
+  const link = useCommand(
+    linkVoucher,
+    open?.kind === 'link' ? suggestionKey(open.voucher.voucherId, open.target) : undefined,
+  );
+  const unlink = useCommand(
+    unlinkVoucher,
+    open?.kind === 'unlink' ? open.voucher.linkId : undefined,
+  );
 
   const loadWaiting = waitingQuery.load;
   const loadLinked = linkedQuery.load;
@@ -81,15 +117,38 @@ export function ReconciliationScreen({
     loadLinked(() => listLinkedVouchers({ entityId, limit: RECON_PAGE_SIZE }), setLinked);
   }, [entityId, loadWaiting, loadLinked]);
 
+  const refused = link.failure ?? unlink.failure;
+  useEffect(() => {
+    if (refused !== undefined && !mayBeSaved(refused)) reload();
+  }, [refused, reload]);
+
+  const ask = (next: Open) => {
+    done.current = false;
+    setOpen(next);
+  };
+  const close = () => {
+    setOpen(undefined);
+  };
+
   const linkTo = (voucher: ReconQueueItemDto, target: ReconCandidateDto) => {
     link.run(
       { entityId, voucherId: voucher.voucherId, refType: target.refType, refId: target.refId },
       () => {
-        setLinking(undefined);
+        done.current = true;
+        close();
         toast.success(t('linked', { order: target.soNo }));
         reload();
       },
     );
+  };
+
+  const unlinkFrom = (voucher: LinkedVoucherDto) => {
+    unlink.run({ entityId, voucherId: voucher.voucherId, linkId: voucher.linkId }, () => {
+      done.current = true;
+      close();
+      toast.success(t('unlinked'));
+      reload();
+    });
   };
 
   const voucherCells = {
@@ -147,12 +206,17 @@ export function ReconciliationScreen({
                   })}
                 </span>
                 <Button
+                  ref={openers.ref(suggestionKey(v.voucherId, c))}
                   size="sm"
                   variant="secondary"
-                  pending={link.pending}
                   aria-label={t('linkLabel', { record: v.voucherNo, order: c.soNo })}
                   onClick={() => {
-                    linkTo(v, c);
+                    ask({
+                      kind: 'link',
+                      voucher: v,
+                      target: c,
+                      opener: suggestionKey(v.voucherId, c),
+                    });
                   }}
                 >
                   {t('link')}
@@ -170,11 +234,12 @@ export function ReconciliationScreen({
       cell: (v) =>
         v.state === 'unlinked' && !v.restricted ? (
           <Button
+            ref={openers.ref(v.voucherId)}
             size="sm"
             variant="ghost"
             aria-label={t('findOrderLabel', { record: v.voucherNo })}
             onClick={() => {
-              setLinking(v);
+              ask({ kind: 'find', voucher: v });
             }}
           >
             {t('findOrder')}
@@ -210,15 +275,12 @@ export function ReconciliationScreen({
       align: 'end',
       cell: (v) => (
         <Button
+          ref={openers.ref(v.voucherId)}
           size="sm"
           variant="secondary"
-          pending={unlink.pending}
           aria-label={t('unlinkLabel', { record: v.voucherNo })}
           onClick={() => {
-            unlink.run({ entityId, voucherId: v.voucherId }, () => {
-              toast.success(t('unlinked'));
-              reload();
-            });
+            ask({ kind: 'unlink', voucher: v });
           }}
         >
           {t('unlink')}
@@ -264,11 +326,16 @@ export function ReconciliationScreen({
         </div>
       ) : null}
       <section aria-labelledby={`${id}-waiting`} className="flex flex-col gap-3">
-        <h2 id={`${id}-waiting`} className="text-h2">
+        <h2
+          id={`${id}-waiting`}
+          ref={waitingHeading}
+          tabIndex={-1}
+          className="text-h2 outline-none"
+        >
           {t('waitingHeading')}
         </h2>
         <p className="text-sm text-text-muted">{t('waitingIntro')}</p>
-        <FailureMessage failure={link.failure ?? waitingQuery.failure} />
+        <FailureMessage failure={waitingQuery.failure} />
         <DataGrid
           caption={t('waitingCaption')}
           columns={waitingColumns}
@@ -286,11 +353,11 @@ export function ReconciliationScreen({
         />
       </section>
       <section aria-labelledby={`${id}-linked`} className="flex flex-col gap-3">
-        <h2 id={`${id}-linked`} className="text-h2">
+        <h2 id={`${id}-linked`} ref={linkedHeading} tabIndex={-1} className="text-h2 outline-none">
           {t('linkedHeading')}
         </h2>
         <p className="text-sm text-text-muted">{t('linkedIntro')}</p>
-        <FailureMessage failure={unlink.failure ?? linkedQuery.failure} />
+        <FailureMessage failure={linkedQuery.failure} />
         <DataGrid
           caption={t('linkedCaption')}
           columns={linkedColumns}
@@ -307,113 +374,47 @@ export function ReconciliationScreen({
           })}
         />
       </section>
-      {linking === undefined ? null : (
-        <FindOrderDialog
-          entityId={entityId}
-          voucher={linking}
+      {open === undefined ? null : open.kind === 'link' ? (
+        <LinkDialog
+          voucher={open.voucher}
+          target={open.target}
           pending={link.pending}
           failure={link.failure}
+          returnFocusTo={() => [
+            done.current ? undefined : openers.get(open.opener),
+            waitingHeading.current,
+          ]}
+          onConfirm={() => {
+            linkTo(open.voucher, open.target);
+          }}
+          onClose={close}
+        />
+      ) : open.kind === 'find' ? (
+        <FindOrderDialog
+          entityId={entityId}
+          voucher={open.voucher}
+          returnFocusTo={() => [openers.get(open.voucher.voucherId), waitingHeading.current]}
           onLink={(target) => {
-            linkTo(linking, target);
+            const { voucher } = open;
+            ask({ kind: 'link', voucher, target, opener: voucher.voucherId });
           }}
-          onClose={() => {
-            setLinking(undefined);
+          onClose={close}
+        />
+      ) : (
+        <UnlinkDialog
+          voucher={open.voucher}
+          pending={unlink.pending}
+          failure={unlink.failure}
+          returnFocusTo={() => [
+            done.current ? undefined : openers.get(open.voucher.voucherId),
+            linkedHeading.current,
+          ]}
+          onConfirm={() => {
+            unlinkFrom(open.voucher);
           }}
+          onClose={close}
         />
       )}
     </div>
-  );
-}
-
-/** Link a waiting record to an order the platform did not suggest, found by its number. */
-function FindOrderDialog({
-  entityId,
-  voucher,
-  pending,
-  failure,
-  onLink,
-  onClose,
-}: {
-  entityId: number;
-  voucher: ReconQueueItemDto;
-  pending: boolean;
-  failure: ReturnType<typeof useCommand>['failure'];
-  onLink: (target: ReconCandidateDto) => void;
-  onClose: () => void;
-}) {
-  const t = useTranslations('reconciliation');
-  const common = useTranslations('common');
-  const id = useId();
-  const search = useQuery<ReconCandidateDto[]>();
-  const [found, setFound] = useState<ReconCandidateDto[] | undefined>();
-
-  function find(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const number = formText(new FormData(e.currentTarget), 'number').trim();
-    if (number === '') return;
-    search.load(() => searchReconTargets({ entityId, number }), setFound);
-  }
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
-    >
-      <DialogContent closeLabel={common('close')}>
-        <DialogHeader>
-          <DialogTitle>{t('findTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('findIntro', {
-              record: voucher.voucherNo === '' ? t('noNumber') : voucher.voucherNo,
-              amount: formatRupees(voucher.amount),
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={find} className="flex flex-col gap-4" noValidate>
-          <Field
-            id={`${id}-number`}
-            label={t('findNumber')}
-            helper={t('findHint')}
-            actions={
-              <Button type="submit" variant="secondary" pending={search.pending}>
-                {t('find')}
-              </Button>
-            }
-          >
-            <Input name="number" maxLength={60} autoComplete="off" required />
-          </Field>
-        </form>
-        <FailureMessage failure={failure ?? search.failure} />
-        {found === undefined ? null : found.length === 0 ? (
-          <p className="text-sm text-text-muted">{t('findNone')}</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {found.map((c) => (
-              <li key={`${c.refType}:${c.refId}`} className="flex flex-wrap items-center gap-2">
-                <span data-dynamic>
-                  {t('candidate', {
-                    order: c.soNo,
-                    customer: c.customerName ?? t('customerHidden'),
-                    owed: formatRupees(c.owed),
-                  })}
-                </span>
-                <Button
-                  size="sm"
-                  pending={pending}
-                  aria-label={t('linkLabel', { record: voucher.voucherNo, order: c.soNo })}
-                  onClick={() => {
-                    onLink(c);
-                  }}
-                >
-                  {t('link')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }

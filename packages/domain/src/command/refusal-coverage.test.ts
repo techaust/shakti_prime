@@ -17,22 +17,10 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const SUITES = ['packages/domain/tests', 'packages/db/tests', 'apps/web/tests'];
 
 const REVIEWED: Record<string, string> = {
-  // H1 stock ledger
-  'inventory.bin.archive':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.bin.create':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.bin.update':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.archive':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.create':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-  'inventory.hub.update':
-    'Hubs and bins are the group\'s, with no company (docs/03-roadmap-appendix/phase3.md §2, question 1 (a)): written only with `inventory.stock.adjust:all`; the denied cases refuse the Inventory Manager, the GM, Accounts and an agent in inventory.test.ts "are refused to every role without inventory.stock.adjust for every company".',
-
   'catalogue.item.archive':
     'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in catalogue.test.ts "refuses a GM or an Inventory Manager acting for one company, in every command".',
+  'catalogue.item.restore':
+    'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in item-import.test.ts "is denied without catalogue.write, and for a request of one company".',
   'catalogue.item.update':
     'Catalogue data is shared by every company: the company case is a request for one company, refused with `catalogue_needs_all_companies` in catalogue.test.ts "refuses a GM or an Inventory Manager acting for one company, in every command".',
   'catalogue.kit.archive':
@@ -78,10 +66,10 @@ const REVIEWED: Record<string, string> = {
     'A webhook delivery belongs to no company when it is claimed (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
   'webhooks.inbox.sweep':
     'The webhook retention and its list of waiting rows belong to no company (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
-  'webhooks.event.replay':
-    'A failed webhook delivery belongs to no company: Process again is an Executive acting for the group (`integrations.dlq.replay:all`), and the denied case refuses every other role, the workers and agents in webhooks.test.ts.',
   'voice.session.record':
     'A voice session may cover several companies, so the platform records it with no company (`app.record_voice_session()`, `voice.session.record:all`): there is no company to be outside of, and the denied case refuses a person, an Executive included, in voice-sessions.test.ts.',
+  'voice.stop.set':
+    'The stop switch is the whole group\'s: the input names no company, and the company case is an Executive acting for one company, refused with `agents_need_all_companies` in voice-stop.test.ts "needs a request for every company, as a setting of the whole group".',
   // U1 vendors and supplier quotes.
   'procurement.item_vendor.set':
     'The vendor master is one list for the group with no company (design phase3 question 6, ADR 0008 for customers): the input names no company, and any holder of procurement.po.write acting in any company changes it; the denied cases are in procurement.test.ts and the row security in packages/db vendors.test.ts.',
@@ -95,16 +83,16 @@ const REVIEWED: Record<string, string> = {
     'A webhook delivery belongs to no company until its handler names one: the company case is a company the group does not have, refused in webhooks.test.ts "refuses a company the group does not have, and a failure with no code".',
   // TC2 Tally ingest.
   'tally.connector.rotate':
-    "A connector's key belongs to no company: an Executive acting for the group (`admin.integrations.write:all`) rotates it; the input names no company, and the refusal sweep refuses every agent and system principal.",
+    'A connector serves the whole group: the company case is an Executive acting for one company, refused with `tally_needs_all_companies` in tally.test.ts "refuses an Executive acting in one company, whichever the connector serves".',
   'tally.connector.retire_key':
-    "A connector's key belongs to no company: an Executive acting for the group (`admin.integrations.write:all`) retires it; the input names no company, and the refusal sweep refuses every agent and system principal.",
+    'A connector serves the whole group: the company case is an Executive acting for one company, refused with `tally_needs_all_companies` in tally.test.ts "refuses an Executive acting in one company, whichever the connector serves".',
   'tally.connector.record_alert':
     'The jobs check records an alert about a connector, which belongs to no company: it runs as `system:workers` with no company (`platform.jobs.check:all`), and the denied case refuses an Executive in tally.test.ts "is the jobs check\'s alone".',
   'tally.heartbeat.record':
     'A heartbeat names no company: it reports for every company mapped to the connector, and a name not mapped is left out by `app.tally_heartbeat_write()`; the denied cases refuse a person and a revoked connector in tally.test.ts "records the connector\'s report for its mapped companies only" and "unmaps a company, then revokes the connector".',
   // TC4 the connector's releases.
   'tally.release.publish':
-    'A connector release belongs to no company: an Executive acting for the group (`admin.integrations.write:all`, in person) publishes it; the input names no company, and the denied case refuses the GM, Accounts, an agent, the workers and the connector in tally-releases.test.ts "refuses every role without admin.integrations.write, an agent and the connector".',
+    'A connector release serves the whole group: the company case is an Executive acting for one company, refused with `tally_needs_all_companies` in tally-releases.test.ts "refuses an Executive acting in one company: a release serves every company".',
 };
 
 const DENIED = "'forbidden'";

@@ -9,6 +9,8 @@ import {
   ScheduleQueueDto,
   ScheduleQueueInput,
   SlotSuggestionsDto,
+  SUBSIDY_VISIT_STAGES,
+  SubsidyVisitStageSchema,
   SuggestSlotsInput,
   UnavailabilityListDto,
   VisitCheckDto,
@@ -20,6 +22,7 @@ import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
   busyFacts,
+  leaveUnderWay,
   nameConflictProjects,
   sitePoints,
   visitPeople,
@@ -50,6 +53,8 @@ const LONGEST_VISIT_MS = 12 * HOUR_MS;
 const BOARD_SLOTS_MAX = 2_000;
 /** The most people whose busy times the board's conflict marks read (`app.schedule_busy()`). */
 const BOARD_PEOPLE_MAX = 200;
+/** The most lines of the list of time away. */
+const TIME_AWAY_MAX = 200;
 /** The role the board's engineer rows are made of, besides anyone with a visit that week. */
 const ENGINEER_ROLE = 'field_engineer';
 
@@ -102,8 +107,10 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
       id: s.id,
       projectId: s.projectId,
       milestoneId: s.milestoneId,
+      subsidyStage: s.subsidyStage,
       projectNo: p.projectNo,
-      stepKey: m.key,
+      // One of the two is always there (`schedule_slots_purpose_check`).
+      stepKey: sql<string>`coalesce(${m.key}, ${s.subsidyStage})`,
       stepTitle: m.title,
       engineerId: s.engineerId,
       crewId: s.crewId,
@@ -116,7 +123,7 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
     })
     .from(s)
     .innerJoin(p, eq(p.id, s.projectId))
-    .innerJoin(m, eq(m.id, s.milestoneId))
+    .leftJoin(m, eq(m.id, s.milestoneId))
     .where(
       and(
         eq(s.entityId, entityId),
@@ -261,6 +268,7 @@ export async function scheduleBoard(
     const { proposedBy, ...shown } = s;
     return {
       ...shown,
+      subsidyStage: SubsidyVisitStageSchema.nullable().parse(shown.subsidyStage),
       byAssistant: proposedBy === AGENT_PRINCIPAL_IDS['agent:concierge'],
       byOrchestrator: proposedBy === AGENT_PRINCIPAL_IDS['agent:orchestrator'],
       state: s.state as BoardSlotDto['state'],
@@ -308,12 +316,13 @@ export async function scheduleBoard(
 
 /**
  * The steps waiting for a visit: for each project of the company in progress, its current step
- * (the first open one) when no visit to it is booked or proposed; the longest unchanged first.
+ * (the first open one) when no visit to it is booked or proposed; and each PM Surya Ghar project
+ * at a stage with work at the site when no visit for that stage is. The longest unchanged first.
  */
 export function scheduleQueueQuery(entityId: number) {
   return sql`
-    select p.id::text as project_id, p.project_no, p.updated_at, m.id::text as milestone_id,
-           m.key, m.title
+    select p.id::text as project_id, p.project_no, p.updated_at as waiting_since,
+           m.id::text as milestone_id, null::text as subsidy_stage, m.key, m.title
       from projects p
       join lateral (select pm.id, pm.key, pm.title from project_milestones pm
                      where pm.project_id = p.id and pm.state = 'open'
@@ -321,7 +330,19 @@ export function scheduleQueueQuery(entityId: number) {
      where p.entity_id = ${entityId} and p.state = 'active'
        and not exists (select 1 from schedule_slots s
                         where s.milestone_id = m.id and s.state <> 'cancelled')
-     order by p.updated_at, p.id
+    union all
+    select p.id::text, p.project_no, a.state_changed_at, null, a.state, a.state, null
+      from subsidy_applications a
+      join projects p on p.id = a.project_id
+     where a.entity_id = ${entityId} and p.state = 'active'
+       and a.state in (${sql.join(
+         SUBSIDY_VISIT_STAGES.map((stage) => sql`${stage}`),
+         sql`, `,
+       )})
+       and not exists (select 1 from schedule_slots s
+                        where s.project_id = p.id and s.subsidy_stage = a.state
+                          and s.state <> 'cancelled')
+     order by waiting_since, project_id
      limit 100`;
 }
 
@@ -334,8 +355,9 @@ export async function scheduleQueue(
   const rows = (await ctx.tx.execute(scheduleQueueQuery(input.entityId))) as unknown as {
     project_id: string;
     project_no: string;
-    updated_at: Date | string;
-    milestone_id: string;
+    waiting_since: Date | string;
+    milestone_id: string | null;
+    subsidy_stage: string | null;
     key: string;
     title: string | null;
   }[];
@@ -348,11 +370,12 @@ export async function scheduleQueue(
       projectId: r.project_id,
       projectNo: r.project_no,
       milestoneId: r.milestone_id,
+      subsidyStage: r.subsidy_stage,
       stepKey: r.key,
       stepTitle: r.title,
       customerName: customers.get(r.project_id)?.customerName ?? null,
       village: customers.get(r.project_id)?.village ?? null,
-      waitingSince: new Date(r.updated_at).toISOString(),
+      waitingSince: new Date(r.waiting_since).toISOString(),
     })),
   });
 }
@@ -374,32 +397,48 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
   });
 }
 
-/** The company's time away not yet over, soonest first. */
+/**
+ * The company's time away not yet over, soonest first. Whoever books visits is told approved leave
+ * from today on, never the days of it gone by: row security shows them no row of leave that began
+ * before today, and `leaveUnderWay()` answers it as if it began today.
+ */
 export async function listUnavailability(
   ctx: ScheduleReadContext,
   rawInput: unknown,
 ): Promise<UnavailabilityListDto> {
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.unavailability.list');
   requireScheduler(ctx, input.entityId);
+  const underWay = await leaveUnderWay(ctx.tx, input.entityId);
   const u = schema.unavailability;
   const rows = await ctx.tx
     .select()
     .from(u)
-    .where(and(eq(u.entityId, input.entityId), gt(u.endsAt, sql`now()`)))
+    .where(
+      and(
+        eq(u.entityId, input.entityId),
+        gt(u.endsAt, sql`now()`),
+        // A scheduler reads the row of their own leave as it stands: it too is listed from today.
+        or(isNull(u.leaveRequestId), gte(u.startsAt, sql`app.start_of_today()`)),
+      ),
+    )
     .orderBy(asc(u.startsAt), asc(u.id))
-    .limit(200);
+    .limit(TIME_AWAY_MAX);
+  const recorded = rows.map((r) => ({
+    id: r.id,
+    entityId: r.entityId,
+    personId: r.personId,
+    startsAt: r.startsAt.toISOString(),
+    endsAt: r.endsAt.toISOString(),
+    kind: r.kind,
+    note: r.note,
+    approvedLeave: r.leaveRequestId !== null,
+    createdBy: r.createdBy,
+    createdAt: r.createdAt.toISOString(),
+  }));
   return UnavailabilityListDto.parse({
-    items: rows.map((r) => ({
-      id: r.id,
-      entityId: r.entityId,
-      personId: r.personId,
-      startsAt: r.startsAt.toISOString(),
-      endsAt: r.endsAt.toISOString(),
-      kind: r.kind,
-      note: r.note,
-      createdBy: r.createdBy,
-      createdAt: r.createdAt.toISOString(),
-    })),
+    items: [...underWay, ...recorded]
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id))
+      .slice(0, TIME_AWAY_MAX),
   });
 }
 

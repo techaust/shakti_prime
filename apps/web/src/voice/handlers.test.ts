@@ -211,6 +211,25 @@ describe('POST /api/v1/voice/session', () => {
     expect(started).toEqual([]);
   });
 
+  it('answers 415 to a body that does not say it is JSON, and starts nothing (ASVS 13.1.5)', async () => {
+    const { deps, started } = sessionDeps(await env());
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
+      const response = await startVoiceSessionRoute(
+        startRequest(
+          { mode: 'ask', consentRecording: false },
+          { origin: ISSUER, 'content-type': type },
+        ),
+        deps,
+      );
+      expect(response.status).toBe(415);
+      expect(await envelope(response)).toMatchObject({
+        code: 'validation_failed',
+        details: { reason: 'content_type_not_json' },
+      });
+    }
+    expect(started).toEqual([]);
+  });
+
   it("answers the day's limit with its reason, and caps starts per person", async () => {
     const vars = await env();
     const { deps, made } = sessionDeps(vars, {
@@ -238,6 +257,23 @@ describe('POST /api/v1/voice/session', () => {
       ).status;
     }
     expect(last).toBe(429);
+  });
+
+  it('makes no room while the group’s stop switch is on, and says so', async () => {
+    const { deps, made, ended } = sessionDeps(await env(), {
+      start: () => Promise.reject(new DomainError('forbidden', 'off', { reason: 'voice_stopped' })),
+    });
+    const response = await startVoiceSessionRoute(
+      startRequest({ mode: 'ask', consentRecording: false }),
+      deps,
+    );
+    expect(response.status).toBe(403);
+    expect(await envelope(response)).toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'voice_stopped' },
+    });
+    expect(made).toEqual([]);
+    expect(ended).toEqual([]);
   });
 
   it('says voice is not set up when the room cannot be made, and ends that session at once', async () => {
@@ -337,10 +373,13 @@ describe('POST /api/v1/voice/token', () => {
     return { deps, asked };
   }
 
-  const refresh = (token?: string, body = '{}') =>
+  const refresh = (token?: string, body = '{}', type = 'application/json') =>
     new Request(`${ISSUER}/api/v1/voice/token`, {
       method: 'POST',
-      headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+      headers: {
+        'content-type': type,
+        ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+      },
       body,
     });
 
@@ -387,6 +426,23 @@ describe('POST /api/v1/voice/token', () => {
       code: 'forbidden',
       details: { reason: 'voice_session_ended' },
     });
+  });
+
+  it('answers 415 to a body that does not say it is JSON, and gives no token (ASVS 13.1.5)', async () => {
+    const vars = await env();
+    let refreshed = 0;
+    const { deps } = tokenDeps(vars, {
+      refresh: () => {
+        refreshed += 1;
+        return Promise.reject(new Error('never reached'));
+      },
+    });
+    const response = await refreshVoiceTokenRoute(refresh('a.b.c', '{}', 'text/plain'), deps);
+    expect(response.status).toBe(415);
+    expect(await envelope(response)).toMatchObject({
+      details: { reason: 'content_type_not_json' },
+    });
+    expect(refreshed).toBe(0);
   });
 
   it('says voice is not set up without the signing keys', async () => {

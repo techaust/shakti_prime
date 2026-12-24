@@ -22,7 +22,10 @@ test.describe('the quotation as a PDF, light only', () => {
   });
 
   test('a long quotation breaks onto a second page, and each page has the footer', async () => {
-    const pages = await pdfPages(await printQuotePdf(longQuote()));
+    const pdf = await printQuotePdf(longQuote());
+    // Tagged: its headings and tables are structure a screen reader follows.
+    expect(Buffer.from(pdf).toString('latin1')).toMatch(/\/MarkInfo\s*<<[^>]*\/Marked true/);
+    const pages = await pdfPages(pdf);
 
     expect(pages).toHaveLength(2);
     for (const [i, page] of pages.entries()) {

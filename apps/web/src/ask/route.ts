@@ -23,7 +23,7 @@ import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
 import type { Env } from '../realtime/keys';
 import { bosIssuer } from '../realtime/token';
-import { readTextWithin } from '../request-body';
+import { readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 
 // `POST /api/v1/ask` (docs/06-api.md §3.1, docs/03-roadmap-appendix/phase2.md §6.5): one question
@@ -141,6 +141,8 @@ export async function askRoute(request: Request, deps: AskRouteDeps): Promise<Re
   const rawKey = request.headers.get('idempotency-key');
   const key = rawKey === null ? undefined : IdempotencyKeySchema.safeParse(rawKey);
   if (key?.success === false) return apiFailure('validation_failed', requestId);
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   const text = await readTextWithin(request, ASK_BODY_MAX_BYTES).catch(() => undefined);
   if (text === undefined) return apiFailure('validation_failed', requestId);
   let body: unknown;

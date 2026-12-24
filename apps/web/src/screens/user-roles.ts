@@ -1,52 +1,125 @@
-import type { EntityRoleDto, UserDto } from '@shakti/contracts';
+import type { EntityRoleDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
+import type { Route } from 'next';
 
-/** The role chosen for each company on the roles form: a role key, or '' for no access. */
-export type RoleChoices = Readonly<Record<number, string>>;
+/** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
+export interface RoleChoice {
+  roleKey: string;
+  teamId: string;
+}
+export type RoleChoices = Readonly<Record<number, RoleChoice>>;
 
-/** The form's starting choices: the person's current role in each company offered. */
+/** The form's starting choices: the person's current role and team in each company offered. */
 export function roleChoicesOf(
   current: readonly EntityRoleDto[],
   companies: readonly { id: number }[],
-): Record<number, string> {
+): Record<number, RoleChoice> {
   return Object.fromEntries(
-    companies.map((c) => [c.id, current.find((r) => r.entityId === c.id)?.roleKey ?? '']),
+    companies.map((c) => {
+      const row = current.find((r) => r.entityId === c.id);
+      return [c.id, { roleKey: row?.roleKey ?? '', teamId: row?.teamId ?? '' }];
+    }),
   );
 }
 
 /**
  * The `entityRoles` of `admin.user.invite` and `admin.user.role.set` from the form: one row per
- * company given a role, in the order the companies are offered. A company whose role is kept
- * keeps its team too, because setting the roles replaces every row and the form has no team
- * choice yet.
+ * company given a role, in the order the companies are offered. The team is sent only when it was
+ * changed, null for No team; left out, the command keeps the team the person is in there at that
+ * moment, so a change of role alone never moves anybody.
  */
 export function entityRolesFrom(
   choices: RoleChoices,
   companies: readonly { id: number }[],
   current: readonly EntityRoleDto[] = [],
-): { entityId: number; roleKey: string; teamId?: string }[] {
+): { entityId: number; roleKey: string; teamId?: string | null }[] {
   return companies.flatMap((c) => {
-    const roleKey = choices[c.id] ?? '';
-    if (roleKey === '') return [];
-    const kept = current.find((r) => r.entityId === c.id && r.roleKey === roleKey);
-    return [
-      kept?.teamId == null
-        ? { entityId: c.id, roleKey }
-        : { entityId: c.id, roleKey, teamId: kept.teamId },
-    ];
+    const choice = choices[c.id];
+    if (choice === undefined || choice.roleKey === '') return [];
+    const row = { entityId: c.id, roleKey: choice.roleKey };
+    return [teamChanged(choice, c.id, current) ? { ...row, teamId: choice.teamId || null } : row];
   });
 }
 
-/** What an administrator may do to a row of the team list. */
+/** Whether the form names another team than the one the person is in there. */
+function teamChanged(
+  choice: RoleChoice,
+  entityId: number,
+  current: readonly EntityRoleDto[],
+): boolean {
+  return choice.teamId !== (current.find((r) => r.entityId === entityId)?.teamId ?? '');
+}
+
+/** Who sees the work of a person in a team: the person's own role reaches it, its lead, or nobody. */
+export type TeamSight = 'reaches' | 'led' | 'no_lead';
+
+/** What a role loses without a team: its reach over colleagues, or a target of its own. */
+export type RoleNeed = 'team' | 'target' | undefined;
+
+/** The need of a role, from the team options. */
+export function roleNeed(roleKey: string, options: TeamOptionsDto): RoleNeed {
+  const has = (keys: readonly string[]) => keys.includes(roleKey);
+  if (has(options.rolesNeedingTeam)) return 'team';
+  return has(options.rolesNeedingTarget) ? 'target' : undefined;
+}
+
+/**
+ * What the form says under a company's team (docs/07-security.md §3.1): what the change does to a
+ * person who already works there, before it is saved, and who will see the work; or what their role
+ * loses without a team. `openLeads` is undefined while they are being counted.
+ */
+export type TeamNote =
+  | { kind: 'joins' | 'moves'; openLeads: number | undefined; sight: TeamSight }
+  | { kind: 'leaves'; openLeads: number | undefined; need: RoleNeed }
+  | { kind: 'in_team'; sight: TeamSight }
+  | { kind: 'no_team'; need: RoleNeed };
+
+export function teamNote(
+  choice: RoleChoice,
+  entityId: number,
+  current: readonly EntityRoleDto[],
+  options: TeamOptionsDto,
+  openLeads: number | undefined,
+): TeamNote {
+  const row = current.find((r) => r.entityId === entityId);
+  const need = roleNeed(choice.roleKey, options);
+  const team = options.teams.find((t) => t.id === choice.teamId);
+  const sight = need === 'team' ? 'reaches' : team?.hasLead === true ? 'led' : 'no_lead';
+  // Somebody back in a company they left can still own leads there, which go along too.
+  const worksThere = row !== undefined || (openLeads ?? 0) > 0;
+  // The form starts such a person on No team, and saving it takes the leads off their old team.
+  const back = row === undefined && (openLeads ?? 0) > 0;
+  if (worksThere && (back || teamChanged(choice, entityId, current))) {
+    if (choice.teamId === '') return { kind: 'leaves', openLeads, need };
+    return { kind: (row?.teamId ?? null) === null ? 'joins' : 'moves', openLeads, sight };
+  }
+  return choice.teamId === '' ? { kind: 'no_team', need } : { kind: 'in_team', sight };
+}
+
+/** The address that opens Team members narrowed to one person. */
+export function personHref(userId: string): Route {
+  return `/admin/users?person=${userId}` as Route;
+}
+
+/** Whether a row's changes wait for every company to be viewed, which the screen then says. */
+export function needsEveryCompany(user: UserDto, selfId: string): boolean {
+  return user.id !== selfId && user.status !== 'offboarded' && !user.canChangeAccess;
+}
+
+/**
+ * What an administrator may do to a row of the team list. Their roles, status and authenticator
+ * reach every company they work in, so those change only where all of them are being viewed.
+ */
 export function userActions(user: UserDto, selfId: string) {
   const self = user.id === selfId;
   const gone = user.status === 'offboarded';
+  const access = !self && user.canChangeAccess;
   return {
-    changeRoles: !self && !gone,
-    suspend: !self && (user.status === 'active' || user.status === 'invited'),
-    reactivate: !self && user.status === 'suspended',
-    resetAuthenticator: !self && !gone && user.twoFactorEnabled,
+    changeRoles: access && !gone,
+    suspend: access && (user.status === 'active' || user.status === 'invited'),
+    reactivate: access && user.status === 'suspended',
+    resetAuthenticator: access && !gone && user.twoFactorEnabled,
     liftLock: !self && !gone,
-    // Leads move out of a person who works on them in some company; the screen checks the rest.
-    moveLeads: !self && user.entityRoles.length > 0,
+    // Somebody who lost their role in a company can still own open leads there.
+    moveLeads: !self,
   };
 }

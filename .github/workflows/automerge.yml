@@ -5,13 +5,20 @@ name: Merge on green
 # the rule below says so, deletes its branch and runs CI again on main. It checks out no code and
 # runs nothing from the pull request; every value it reads reaches the shell through `env` or a
 # jq argument. GitHub runs this file from main only, so a change to it takes effect after it merges.
+# What it judges of a change it reads by commit, from the commit CI ran on, never from the pull
+# request's head at that moment; a head that moved during a look is left to the next one, and the
+# merge names the commit.
 #
 # A pull request merges only on the main it was tested with (docs/09-testing.md §6): when main
 # has moved since, its branch takes main by a merge commit and CI runs again on it. A commit made
 # with this workflow's token starts no `pull_request` run, so that run is started here by hand
 # (`workflow_dispatch` on the branch); a head left with no CI run at all is given one at the next
-# look. Each look judges every open pull request, so a look dropped by the concurrency group costs
-# nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
+# look. A pull request whose CI run failed takes main in the same way once main has moved since that
+# run was made, in case main was the cause; when it fails again, it is left until main moves again.
+# A failed Dependabot pull request is left to Dependabot, which stops rebasing it once anyone else
+# pushes to it. Each look judges every open pull request, so a look dropped by the concurrency group
+# costs nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
+# One that cannot be read is named in the run's summary and does not stop the look at the others.
 #
 # A pull request that changes a path the agents' live evals watch (`agent-evals.yml`'s
 # `pull_request` paths: a prompt, a set, the agents' defaults, the model wrapper, an eval script)
@@ -19,14 +26,27 @@ name: Merge on green
 # a prompt or model change reaches no environment before its live eval passes. When this workflow
 # takes main into such a branch, it starts that run too, as it starts CI; an `Agent evals` run that
 # passes brings the pull request back here, as a CI run does.
+#
+# The owner's `checks-ok` label approves a pull request's changes to the checks as they stood when
+# the owner read them (owner, 13-10-2026), and only the owner adds it (AGENTS.md §8). Its presence is
+# not enough: before the label lets a pull request through, this workflow finds the commit the owner
+# approved from GitHub's own records (APPROVED_COMMIT below) and judges everything pushed since
+# (PUSH_JUDGE). The approval stands only when that only took main into the branch, without a
+# conflict, for every checks file the pull request changes; otherwise, and at every doubt, the label
+# comes off and the owner reads the pull request again. A record GitHub fails to hand over is no
+# doubt about the change: nothing merges, the label stays and the next look reads it again. What the
+# label does not guard against is in docs/07-security.md §8. The files it judges are fetched as data into
+# the runner's temp folder and only compared and merged by path (`cmp`, `git merge-file`, outside
+# any repository).
 on:
   workflow_run:
     workflows: [CI, Agent evals]
     types: [completed]
-  # Twice a day, for a pull request labelled `checks-ok` after its run and anything a dropped look
-  # left; each look is one short job (GitHub's Actions minutes are limited per month).
+  # Every 30 minutes, for a pull request labelled `checks-ok` after its run and anything a dropped
+  # look left; each look is one short job (minutes are free while the repository is public). GitHub
+  # often starts a schedule hours late, so a look that is waited for is started by hand (below).
   schedule:
-    - cron: '23 1,9 * * *'
+    - cron: '7,37 * * * *'
   # The owner looks at one pull request at once, for example right after adding `checks-ok`
   # (`gh workflow run automerge.yml -f pull_request=<number>`); with no number, every open one.
   workflow_dispatch:
@@ -61,20 +81,337 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       ONE_PULL_REQUEST: ${{ inputs.pull_request }}
-      # Judges one pull request against the commit CI passed on and answers `merge`, `update`
+      # The files that define the checks, for MERGE_RULE and OWN_CHECKS alike. This list, with
+      # PACKAGE_KEYS and LOCK_KEYS below, is the one place that names them; the documents name only
+      # their kinds:
+      # - the workflows, and the settings, ignore files and programs the checks run with: a check
+      #   passes unread when any of them leaves a file out, is emptied or ends the run early;
+      # - what the test configs load before the tests, and what the Playwright config imports;
+      # - what pnpm takes scripts, hooks and settings from, in any folder: a package described by
+      #   `package.json5` or `package.yaml`, the hooks of `.pnpmfile.cjs` and `.pnpmfile.mjs`, a
+      #   `binding.gyp` (the install runs `node-gyp rebuild` on it, and its commands with that),
+      #   `.npmrc` (the registry), and `pnpm-workspace.yaml`: a package with one of its own is its
+      #   own workspace, whose `scriptShell` runs that package's checks;
+      # - what should never be committed and is used when it is: a tool under `node_modules` stays
+      #   there through an install and runs in place of the real one, turbo replays a passed check
+      #   from `.turbo` (its cache, and its `config.json` names a remote one), `tsc` skips what a
+      #   `.tsbuildinfo` calls checked, and the journeys load the root's `.env`;
+      # - `.gitattributes`, which can hide a file's text from what reads the history's changes, and
+      #   `.node-version`, the Node the checks run on. Vitest reads a `vite.config` where a package
+      #   has no `vitest.config`;
+      # - the agents' prompts, their eval and injection sets, their defaults, the model wrapper and
+      #   models, and the live eval scripts (AU1, phase 6 question 6 (a)): such a change waits for
+      #   the owner, who reads the live evals (agent-evals.yml) first. The default model's file
+      #   (`default-model.ts`) waits for the owner's reading alone: no live run is asked for on it
+      #   while neither EVAL_PATHS nor agent-evals.yml names it.
+      # Left out, since ordinary work changes them: the copy lint's own settings
+      # (`copy-lint.config.json`: each new button key) and the journeys' seeds. The lockfile is
+      # judged by its entries (LOCK_KEYS).
+      # The names count in any capitals, as a Windows runner reads them, so they are written small.
+      CHECKS_PATH: |
+        def checks_path: ascii_downcase |
+          test("^\\.github/")
+          or test("(^|/)turbo\\.jsonc?$")
+          or test("(^|/)(vitest|vite|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)jest(\\.[^/]+)?\\.config\\.([cm]?[jt]s|json)$")
+          or test("(^|/)eslint\\.config\\.[cm]?[jt]s$")
+          or . == ".gitleaksignore"
+          or . == ".gitleaks.toml"
+          or test("(^|/)[jt]sconfig[^/]*\\.json$")
+          or test("\\.tsbuildinfo$")
+          or test("(^|/)\\.turbo/")
+          or test("(^|/)\\.prettierrc[^/]*$")
+          or test("(^|/)prettier\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)\\.(prettier|git)ignore$")
+          or test("(^|/)\\.editorconfig$")
+          or test("(^|/)babel\\.config\\.([cm]?[jt]s|json)$")
+          or test("(^|/)\\.babelrc[^/]*$")
+          or test("(^|/)drizzle\\.config\\.([cm]?[jt]s|json)$")
+          or test("(^|/)tests/(global|file)-setup\\.[cm]?[jt]s$")
+          or . == "apps/field/src/test/setup.ts"
+          or . == "apps/web/e2e/setup/server-env.ts"
+          or . == "apps/web/e2e/support/parts.ts"
+          or test("^apps/web/scripts/(check-)?js-budget\\.ts$")
+          or test("^packages/tokens/scripts/")
+          or test("^tools/lint/")
+          or test("^tools/copy-lint/src/")
+          or test("^tools/load/(check-harness\\.mjs|lib/harness\\.js)$")
+          or test("(^|/)\\.env$")
+          or test("(^|/)pnpm-workspace\\.yaml$")
+          or test("(^|/)package\\.(json5|yaml)$")
+          or test("(^|/)\\.pnpmfile\\.[cm]js$")
+          or test("(^|/)\\.npmrc$")
+          or test("(^|/)binding\\.gyp$")
+          or test("(^|/)node_modules/")
+          or test("(^|/)\\.gitattributes$")
+          or test("(^|/)\\.node-version$")
+          or test("(^|/)js-budget\\.json$")
+          or test("(^|/)lighthouserc\\.json$")
+          or test("^packages/domain/src/ai/.+/prompt\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|default-model|provider|models)\\.ts$")
+          or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
+          or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
+          or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/voice/src/claude-stream\\.ts$");
+      # The keys of a package.json that a check depends on, as one flat list of names and values:
+      # - each of its `scripts`;
+      # - `name`: `pnpm --filter <name>` that finds no package passes;
+      # - `bin` and `directories` (its `bin`): a workspace package's tools come first on the path of
+      #   the packages that depend on it, before the real tool of that name;
+      # - `babel`, `prettier` and `jest`, where those tools take settings from;
+      # - each dependency that is no plain version range: a package of the workspace, a folder, an
+      #   alias or an address can stand under a tool's name. A change of a range is an ordinary
+      #   dependency bump, whose lockfile LOCK_KEYS judges. A prerelease has three numbers
+      #   before it (`5.0.0-rc.1`), and what ends as an archive's name does (`.tgz`, `.tar`,
+      #   `.tar.gz`) is no plain version. `packageManager`, `engines` and `devEngines` do not count.
+      PACKAGE_KEYS: |
+        def plain_range:
+          "(?:[0-9]+\\.[0-9]+\\.[0-9]+-[0-9A-Za-z.-]+|(?:[0-9]+|[xX*])(?:\\.(?:[0-9]+|[xX*])){0,2})(?:\\+[0-9A-Za-z.-]+)?" as $version
+          | "(?:(?:~>|[<>]=?|[~^=])\\s*)?v?\($version)" as $one
+          | type == "string" and test("\\A\($one)(?:(?:\\s*\\|\\|\\s*|\\s+-\\s+|\\s+)\($one))*\\z")
+            and (test("\\.(?:tgz|tar|tar\\.gz)(?:[\\s|]|\\z)"; "i") | not);
+        def package_keys:
+          def list($key): .[$key] // {}
+            | if type == "object" then to_entries[] | {key: "\($key).\(.key)", value}
+              else error("\($key) is not a list of names and values") end;
+          [list("scripts"),
+           (("name", "bin", "directories", "babel", "prettier", "jest") as $key
+            | select(has($key)) | {key: $key, value: .[$key]}),
+           (("dependencies", "devDependencies", "optionalDependencies", "peerDependencies") as $key
+            | list($key) | select(.value | plain_range | not))]
+          | from_entries;
+      # The entries of a pnpm-lock.yaml that are no plain registry package, as one flat list of names
+      # and values, since `pnpm install --frozen-lockfile` takes a lockfile that puts a folder, an
+      # archive, a repository, an address or another package in a tool's place, with no
+      # package.json changed (docs/runs/phase7/fu-lockfile-judged.md holds what pnpm takes and
+      # refuses). A name whose value differs between two commits waits for the owner. Not on the list
+      # is only:
+      # - a package `name@version` whose resolution is its sha512 integrity and nothing else, with
+      #   the plain fields pnpm writes beside it, and its snapshot;
+      # - a dependency at a plain version, with the peers pnpm writes in brackets after it, that has
+      #   its snapshot. An alias is on the list as "`string-width-cjs` is `string-width`", without
+      #   its version, so that a bump of one that is there stays ordinary;
+      # - a specifier: pnpm refuses one that is not the package.json's, which PACKAGE_KEYS judges;
+      # - the pnpm that `packageManager` asks for, in a document of its own before the last one, with
+      #   its own programs (`@pnpm/exe.linux-x64`) at the same version and nothing beside them.
+      # A package of the scope `@jsr` is never plain: pnpm takes it from another registry by itself.
+      # On the list too, as "`esbuild` has commands", is each package with commands, again without its
+      # version: pnpm puts those of every package the lockfile installs on the path of the install
+      # scripts that `allowBuilds` lets run, before the machine's own programs, so one called `node`
+      # would run in its place while the checks install their packages.
+      # And so is, as "`vitest` brings `vite`", a peer with commands that a workspace package gets
+      # through a dependency of its own: pnpm puts them into that package's `node_modules/.bin`, on
+      # the path of its scripts, by the lockfile's word alone (`autoInstallPeers`). One that is a
+      # dependency of its own anyway, at the same version, is not, nor one marked optional: pnpm adds
+      # nothing for either there.
+      # `leaves` reads the file line by line, with `jq -Rs`, and knows only the forms pnpm writes: it
+      # stops with an error at any other line (an anchor, a comment, a tab), at one out of place and
+      # at a name given twice, since pnpm reads much more YAML than it writes and a part that is
+      # passed over could say anything. When pnpm writes a form these definitions do not know (a new
+      # pnpm, or a package whose own text needs one), every change of the lockfile waits, the
+      # summary names the line, and a pull request of its own teaches them the form first
+      # (docs/runbooks/slice-integration.md, section 8). `shown` is what a summary says of the
+      # names, which come from the pull request.
+      LOCK_KEYS: |
+        def quoted: "'(?:[ -&(-~]|'')*'";
+        def in_quotes: "'(?:[^']|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"";
+        def plain_start: "(?:[A-Za-z0-9^~<=./()\\\\$+;_]|[^\\x00-\\x7f])";
+        def scalar: "(?:\(in_quotes)|\(plain_start)(?:[^: ]|:(?=[^ ])| +(?=[^ #]))*)";
+        def part: "(?:\(in_quotes)|\(plain_start)(?:[^: ,\\[\\]{}]|:(?=[^ ,\\[\\]{}])| (?=[^ #:,\\[\\]{}]))*)";
+        def pair: "(?:\(quoted)|[A-Za-z0-9_$][A-Za-z0-9_.$-]*(?: [A-Za-z0-9_.$-]+)*): \(part)";
+        def flow: "\\{\(pair)(?:, \(pair))*\\}|\\[\(part)(?:, \(part))*\\]|\\{\\}";
+        def key_line:
+          "\\A(?<indent>(?:  )*)(?<key>\(quoted)|[A-Za-z0-9._$](?:[!#-&(-9;-~]|:(?=[^ ])| (?=[<>=^~]))*):(?: (?<value>\(scalar)|\(flow)|\\|2?[-+]?))?\\z";
+        def item_line: "\\A(?<indent>(?:  )*)- (?<item>\(quoted)|[A-Za-z0-9][A-Za-z0-9@/._~+-]*)\\z";
+        def bare: if startswith("'") then .[1:-1] | gsub("''"; "'") else . end;
+        # A group that matched nothing is null, whichever jq this is.
+        def captured($form): capture($form) | map_values(if . == "" then null else . end);
+        # An error is the number of the line that stops the reader.
+        def leaves:
+          "[\\x00-\\x09\\x0b-\\x1f\\x{7f}-\\x{9f}\\x{2028}\\x{2029}\\x{feff}]" as $never
+          | split("\n") as $lines
+          | if $lines[-1] != "" or length == 0 then error([1, ($lines | length)] | max)
+            elif test($never) then error([$lines | to_entries[] | select(.value | test($never)) | .key + 1] | first)
+            else [$lines | to_entries[] | select(.value != "")] end
+          | key_line as $key_line
+          | item_line as $item_line
+          | (if .[0].value == "---" then 0 else 1 end) as $first
+          | ($first + (map(select(.value == "---")) | length)) as $documents
+          # takes: what may stand under the line before: "anything" after a name with no value, "items"
+          # after the first item of its list, "nothing" after a value; or the lines of a text of several
+          # lines, "text" and, for the first of them, "text at 6": it says by itself how far in they stand.
+          | [foreach .[] as {key: $before, value: $line} ({doc: $first, path: [], takes: "nothing"};
+              (.path | length) as $deep
+              | .leaf = null
+              | if (.takes | startswith("text")) and ($line | startswith("      ")) then
+                  if .takes == "text at 6" and $line[6:7] == " " then error($before + 1)
+                  elif $line[6:] == "" then . else .takes = "text" end
+                elif $line == "---" then {doc: (.doc + 1), path: [], takes: "nothing"}
+                elif $line | test("\\A *- ") then
+                  ($line | captured($item_line) // error($before + 1)) as $l
+                  | if (.takes | IN("anything", "items") | not) or ($l.indent // "" | length) != $deep * 2 then
+                      error($before + 1) else . end
+                  | .takes = "items"
+                  | .items += 1
+                  | .leaf = {doc, path: (.path + ["- \($l.item | bare)"]), value: .items, line: ($before + 1)}
+                else
+                  ($line | captured($key_line) // error($before + 1)) as $l
+                  | (($l.indent // "" | length) / 2) as $depth
+                  | if $depth > $deep or ($depth == $deep and $depth > 0 and .takes != "anything") then
+                      error($before + 1) else . end
+                  | .path = .path[:$depth] + [$l.key | bare]
+                  | .takes = (if $l.value == null then "anything"
+                      elif $l.value | startswith("|") | not then "nothing"
+                      # Only a deprecation is a text of several lines, which stand under it, six spaces in.
+                      elif $depth != 2 or .path[0] != "packages" or .path[2] != "deprecated" then error($before + 1)
+                      elif $l.value | startswith("|2") then "text" else "text at 6" end)
+                  | .items = 0
+                  | .leaf = {doc, path, value: $l.value, line: ($before + 1)}
+                end;
+              .leaf | values)]
+          | if (map([.doc, .path]) | unique | length) != length then
+              error([group_by([.doc, .path])[] | select(length > 1) | .[1].line] | min)
+            elif (map(select(.path == ["lockfileVersion"])) | length) != $documents then error($lines | length - 1)
+            else . end
+          | . as $all
+          | [range(length) | $all[.] as $leaf
+             | select($leaf.value != null or ($all[. + 1].path | length) <= ($leaf.path | length))
+             | $leaf];
+        def lock_keys:
+          "[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?" as $version
+          | "(?:@[A-Za-z0-9_~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9._~-]*" as $name
+          | "(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))*" as $peers
+          | def plain($form):
+              test("\\A\($form)\\z") and (test("\\A@jsr/|\\.(?:tgz|tar|tar\\.gz)(?:\\(|\\z)"; "i") | not);
+            def is_dependency: IN("dependencies", "devDependencies", "optionalDependencies");
+            leaves as $leaves
+          | $leaves[-1].doc as $main
+          # The version of pnpm that each document before the main one is there for.
+          | ([$leaves[] | select(.path[2:] == ["packageManagerDependencies", "pnpm", "version"])
+              | {key: "\(.doc)", value}] | from_entries) as $pnpm
+          | def pnpms($doc; $package; $at):
+              $doc == $main or (($package == "pnpm" or ($package | startswith("@pnpm/exe."))) and $at == $pnpm["\($doc)"]);
+            def pnpms_own($doc; $entry):
+              ($entry | capture("\\A(?<package>.[^@]*)@(?<at>.*)\\z") // {}) as {$package, $at}
+              | pnpms($doc; $package // ""; $at);
+          # Each package that has an entry: whether it is one of the registry's, by its integrity alone,
+          # whether it has commands, whatever `hasBin` says (pnpm reads `'true'` and `yes` as true too),
+          # and its peers.
+            (reduce ($leaves[] | select(.path[0] == "packages")) as
+                {$doc, path: [$top, $package, $field, $more, $last], $value} ({};
+              .["\($doc) \($package)"] |=
+                (.plain = (.plain or ($field == "resolution" and $more == null
+                    and ($package | plain("\($name)@\($version)")) and pnpms_own($doc; $package)
+                    and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z"))))
+                  | if $field == "hasBin" then .commands = true
+                    elif $field == "peerDependencies" and $more != null then .peers[$more] = true
+                    elif $field == "peerDependenciesMeta" and $last == "optional" and $value == "true" then
+                      .optional[$more] = true
+                    else . end))) as $registry
+          # The package a dependency stands for, with its version and peers: its own name's or, for an alias,
+          # the one its value names.
+          | def target($doc; $dep; $value):
+              "\($doc) " + ($value // "" | bare | if test("\\A@?[^@(]+@") then . else "\($dep)@\(.)" end);
+            def without_peers: sub("\\(.*"; "");
+          # Each snapshot, and what it depends on.
+            (reduce ($leaves[] | select(.path[0] == "snapshots")) as {$doc, path: [$top, $package, $kind, $dep], $value} ({};
+              .["\($doc) \($package)"] |= (. // {}
+                | if $dep != null and ($kind | is_dependency) then .[$dep] = (target($doc; $dep; $value) | without_peers) else . end)
+            )) as $snapshots
+          | [$leaves[] | select(.path[0] == "importers" and .path[4] == "version" and (.path[2] | is_dependency))
+             | . as {$doc, path: [$top, $of, $kind, $dep], $value}
+             | {in: "\($doc) \($of)", $dep, is: target($doc; $dep; $value)}
+            ] as $direct
+          | (reduce $direct[] as $one ({}; .[$one.in][$one.dep] = ($one.is | without_peers))) as $own
+          | reduce (
+              # A peer that a workspace package gets through a dependency of its own: pnpm puts its commands
+              # beside those of the package's own dependencies, unless it is one of these itself. One of
+              # their names at another version, or for another package, can bring a command they lack.
+              ($direct[] | . as {$in, $dep, $is}
+                | $registry[$is | without_peers] as $entry
+                | $entry.peers // {} | keys[]
+                | $snapshots[$is][.] as $held
+                | select($held and $registry[$held].commands and ($entry.optional[.] or $own[$in][.] == $held | not))
+                | ["\($dep) brings \(.)", true]),
+              ($leaves[]
+              | . as {$doc, $path, $value}
+              | $path as [$top, $of, $kind, $dep, $field]
+              | ($path | length) as $deep
+              | def entry($at):
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
+                  | [$where + ($at | map(if test("[ \"]") then tojson else . end) | join(" > ")), [$path, $value]];
+                def commands:
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
+                  | select($kind == "hasBin") | $of | capture("\\A(?<package>\($name))@")
+                  | ["\($where)\(.package) has commands", true];
+                def dependency:
+                  ($value // "" | bare) as $to
+                  | if ($dep | plain($name) | not) or (pnpms($doc; $dep; $to) | not) then entry([$of, $dep])
+                    elif $to | plain("\($version)\($peers)") then
+                      if $snapshots["\($doc) \($dep)@\($to)"] then empty else entry([$of, $dep]) end
+                    elif ($to | plain("\($name)@\($version)\($peers)")) and $snapshots["\($doc) \($to)"] then
+                      ["\($dep) is \($to | capture("\\A(?<package>\($name))@").package)", true]
+                    else entry([$of, $dep]) end;
+                if $top == "importers" then
+                  (($kind | is_dependency) or ($kind == "packageManagerDependencies" and $dep == "pnpm")) as $known
+                  | if $value == "{}" and ($deep == 2 or ($deep == 3 and $kind == "configDependencies")) then empty
+                    elif $known and $deep == 5 and $field == "specifier" and $value != null then empty
+                    elif $known and $deep == 5 and $field == "version" then dependency
+                    else entry($path) end
+                elif $top == "packages" and $deep > 1 then
+                  if $registry["\($doc) \($of)"].plain | not then entry([$top, $of]), commands
+                  elif $kind == "hasBin" then commands
+                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "deprecated", "bundledDependencies") then
+                    empty
+                  # The two that say which peers there are, only as pnpm writes them.
+                  elif $kind == "peerDependencies" and $deep == 4 then empty
+                  elif $kind == "peerDependenciesMeta" and $deep == 5 and $field == "optional" then empty
+                  else entry($path) end
+                elif $top == "snapshots" and $deep > 1 then
+                  ($of | without_peers) as $package
+                  | if ($of | plain("\($name)@\($version)\($peers)") | not) or $registry["\($doc) \($package)"] == null
+                      or (pnpms_own($doc; $of) | not) then entry([$top, $of])
+                  elif $deep == 2 and $value == "{}" then empty
+                  elif $deep == 3 and $kind == "optional" then empty
+                  elif $deep == 4 and $kind == "transitivePeerDependencies" then empty
+                  elif $deep == 4 and ($kind | IN("dependencies", "optionalDependencies")) then dependency
+                  else entry($path) end
+                else entry($path) end)) as [$name, $what]
+              ({}; .[$name] |= if . == [true] then . else . + [$what] end);
+        # Each name with what became of it, for a person to read: at most five, on one line.
+        def shown:
+          map((.name | gsub("(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))"; "")
+              | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:#\" -]"; "?")
+              | if length > 80 then .[:77] + "..." elif test("[^ ]") then . else "?" end)
+            + " (\(.how))")
+          | unique
+          | if length > 5 then "\(.[:5] | join(", ")) and \(length - 5) more"
+            elif length > 0 then join(", ") else empty end;
+        def lock_changes:
+          .[0] as $was | .[1] as $is
+          | [$was + $is | keys[] | select($was[.] != $is[.])
+             | {name: ., how: (if $was[.] == null then "new" elif $is[.] == null then "gone" else "changed" end)}]
+          | shown;
+      # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
-      # $pr: the pull request; $files: every path it adds, changes, removes or renames, from and to;
-      # $scripts: the package.json files whose `scripts` it changes; $tested: the commit CI passed
-      # on; $behind: the commits of main that commit does not hold.
+      # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $moved:
+      # whether main was pushed to since that CI run was made (asked for a failed one only); $behind:
+      # the commits of main that commit does not hold. Read from that commit and its merge base with
+      # main: $files: every path that differs (a renamed file both as it was and as it is), with
+      # `odd` where either side is no plain file but a link or a submodule; $whole: whether that
+      # list is complete; $scripts: the package.json files that differ in a key of PACKAGE_KEYS and
+      # the lockfiles that differ in an entry of LOCK_KEYS, each with what differs in brackets.
+      # A link is read as the file it points to, whose later changes nothing here would see, and a
+      # name that is not UTF-8 reaches this workflow with its bytes replaced (U+FFFD), so it cannot
+      # be read back: a person looks at both, with or without the label.
       # Only the owner's pull requests and Dependabot's minor and patch bumps merge; a Dependabot
       # group is minor and patch by .github/dependabot.yml, a single bump needs the same major. A
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
-      # (owner, 13-10-2026): `checks_path` below, kept equal to the one in checks-ok-lapse.yml
-      # (apps/web/src/merge-workflows.test.ts), and the `scripts` of any package.json, so a
-      # dependency bump still merges on green. The agents' prompts, their eval and injection sets,
-      # their defaults, the model wrapper and models, and the live eval scripts are among them
-      # (AU1, phase 6 question 6 (a)): such a change waits for the owner, who reads the live
-      # evals (agent-evals.yml) first.
+      # (owner, 13-10-2026): CHECKS_PATH, the PACKAGE_KEYS of any package.json and the LOCK_KEYS of
+      # any lockfile, so a dependency bump still merges on green. The label lets it through only
+      # while the approval stands (the step below).
       # G6: $evaled is true when the pull request changes a path of EVAL_PATHS below, and $evals
       # the state of the latest `Agent evals` run on the tested commit (none, running, passed or
       # failed); such a pull request merges only once that run passed.
@@ -83,27 +420,11 @@ jobs:
         def same_major:
           [.title | capture("from v?(?<a>[0-9][^ ]*) to v?(?<b>[0-9][^ ]*)") | (.a | major) == (.b | major)]
           | any;
-        def checks_path:
-          test("^\\.github/")
-          or test("(^|/)turbo\\.jsonc?$")
-          or test("(^|/)(vitest|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
-          or test("(^|/)eslint\\.config\\.[cm]?[jt]s$")
-          or . == ".gitleaksignore"
-          or . == "pnpm-workspace.yaml"
-          or test("(^|/)js-budget\\.json$")
-          or test("(^|/)lighthouserc\\.json$")
-          or test("^packages/domain/src/ai/.+/prompt\\.ts$")
-          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
-          or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
-          or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
-          or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
-          or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
-          or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
-          or test("^packages/voice/src/claude-stream\\.ts$");
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
-          + [$scripts[] | "\(.) (scripts)"]
+          + $scripts
         | unique as $checks
+        | [$files[] | select(.odd) | .filename] as $odd
         | if $pr.state != "OPEN" then "skip: not open"
           elif $pr.isDraft then "skip: draft"
           elif $pr.baseRefName != "main" then "skip: base is \($pr.baseRefName), not main"
@@ -116,15 +437,292 @@ jobs:
             and ($pr.title | test("bump the .+ group"; "i") | not)
             and ($pr | same_major | not) then
             "skip: a major version bump waits for the owner"
-          elif ($files | length) < $pr.changedFiles and (labelled("checks-ok") | not) then
+          elif any($pr.headRefName, $files[].filename; contains("\ufffd")) then
+            "skip: a file or branch name that cannot be read back; waits for a person"
+          elif ($odd | length) > 0 then
+            "skip: a link or a submodule in place of a file (\($odd | join(", "))); waits for a person"
+          elif ($whole | not) and (labelled("checks-ok") | not) then
             "skip: more files than GitHub lists, so the checks may be among them; waits for the owner's checks-ok label"
           elif ($checks | length) > 0 and (labelled("checks-ok") | not) then
             "skip: changes the checks (\($checks | join(", "))); waits for the owner's checks-ok label"
-          elif $behind > 0 then "update"
+          elif $ci != "passed" and $pr.author.login == "app/dependabot" then
+            "skip: its latest CI run did not pass; a failed Dependabot pull request is left to Dependabot"
+          elif $behind > 0 and ($ci == "passed" or $moved) then "update"
+          elif $ci != "passed" then "skip: its latest CI run did not pass, with main as it is now"
           elif $evaled and $evals != "passed" then
             "skip: waits for the agents' live evals (its Agent evals run: \($evals))"
           else "merge"
           end
+      # The commit the owner approved: the pull request's head when `checks-ok` was last added, from
+      # GitHub's own records and never from a commit's dates, which whoever pushes it sets.
+      # `approved` reads the pull request's issue events ({id, event, label, created_at, actor}), then the
+      # repository's activity on its branch, newest first ({activity_type, before, after,
+      # timestamp}: when GitHub received each push, and the head before and after it). $tested: the
+      # head to merge. Prints `approved<TAB><commit>`, or `lapse<TAB><why>` at a doubt:
+      # - the label's newest record is not its adding (a label taken off and added again counts from
+      #   the last time), or there is none, or the owner's account did not add it;
+      # - the pushes do not lead, each from where the one before it ended, from the tested head back
+      #   to the one that stood when the label was added;
+      # - a push came within `reading_seconds` before the label: the owner may have read the head
+      #   before it;
+      # - since then the branch was force-pushed, deleted or made again, or the pull request was
+      #   given another base, so that what the owner read is not what has been pushed onto.
+      # A push GitHub received after the label is judged by PUSH_JUDGE.
+      # `add_from` reads the activity alone and prints when a label counts again, in India's time:
+      # `reading_seconds` after the newest push, up to the next whole minute.
+      # reading_seconds: GitHub records when the label was added, not which commit the owner had
+      # open, so a push while the owner reads would count as read. 15 minutes is longer than reading
+      # a change to the checks is expected to take (the lead, 23-12-2026, until the owner decides).
+      APPROVED_COMMIT: |
+        def reading_seconds: 900;
+        def seconds: fromdateiso8601;
+        def add_from:
+          if length == 0 then empty
+          else
+            (map(.timestamp | seconds) | max) + reading_seconds
+            | (. / 60 | ceil) * 60 + 19800
+            | strftime("%H:%M on %d-%m-%Y")
+          end;
+        def approved:
+          .[0] as $events
+          | .[1] as $pushes
+          | ([$events[] | select((.event == "labeled" or .event == "unlabeled") and .label == "checks-ok")]
+             | sort_by((.created_at | seconds), .id) | last) as $label
+          | if $label == null or $label.event != "labeled" then
+              "lapse\tGitHub has no record of when checks-ok was added"
+            elif $label.actor != "techaust" then
+              "lapse\tchecks-ok was added by \($label.actor // "an account GitHub does not name"), not by the owner"
+            else
+              ($label.created_at | seconds) as $added
+              | [$pushes[] | select((.timestamp | seconds) > $added - reading_seconds)] as $since
+              | ([$pushes[] | select((.timestamp | seconds) <= $added - reading_seconds)] | first) as $stood
+              | ($since + [$stood | select(. != null)]) as $chain
+              | if any($events[];
+                    (.event == "base_ref_changed" or .event == "automatic_base_change_succeeded")
+                    and (.created_at | seconds) > $added - reading_seconds) then
+                  "lapse\tthe pull request was given another base after checks-ok was added"
+                elif any($since[]; (.timestamp | seconds) <= $added) then
+                  "lapse\ta push reached the branch less than \(reading_seconds / 60) minutes before checks-ok was added"
+                elif any($since[]; .activity_type != "push" and .activity_type != "pr_merge") then
+                  "lapse\tthe branch was force-pushed, deleted or made again after checks-ok was added"
+                elif $stood == null or $stood.activity_type == "branch_deletion" then
+                  "lapse\tGitHub has no record of the commit checks-ok was added to"
+                elif $chain[0].after != $tested
+                  or any(range(1; $chain | length); $chain[.].after != $chain[. - 1].before) then
+                  "lapse\tGitHub's records of the pushes do not lead to the tested commit"
+                else "approved\t\($stood.after)"
+                end
+            end;
+      # The pull request's own changes at a commit are GitHub's three-dot comparison of the base
+      # branch with it, which diffs from their merge base. The approval stands only when, for every
+      # file either side's comparison lists (before the push and after it) that is a checks file,
+      # the file at the pushed commit is the clean three-way merge of the file before the push
+      # (ours), at the earlier merge base (base) and at the later one (theirs, main's side): the
+      # push only took main into the branch for it. An absent file is absent, not empty: when
+      # two sides are the same the merge is the third, absent or not, and otherwise a file added
+      # or deleted on one side and changed on another, or a conflict in `git merge-file`, ends
+      # the approval. A package.json's PACKAGE_KEYS are merged the same way key by key, and a
+      # lockfile's LOCK_KEYS name by name, so a key main changed is kept and one both sides changed
+      # differently ends the approval. So does a commit that cannot be compared, a comparison with
+      # no merge base or at GitHub's 300 files, a file listed by a comparison and found at none of
+      # the commits, and one that GitHub does not give whole or that cannot be read as its kind.
+      # `judged` reads the two comparisons and prints `lapse<TAB><why>`, or a line
+      # `checks<TAB><path>`, `scripts<TAB><path>` or `lock<TAB><path>` per file to judge, each
+      # path's parts %-encoded, so a name prints on one line and goes into the address as it is
+      # (apps/web/src/merge-workflows.test.ts runs these definitions).
+      OWN_CHECKS: |
+        def judged:
+          .[0] as $before
+          | .[1] as $after
+          | if $before.merge_base == null or $after.merge_base == null then
+              "lapse\tthe pull request's own changes could not be found"
+            elif ($before.files | length) >= 300 or ($after.files | length) >= 300 then
+              "lapse\tthe pull request changes more files than GitHub lists"
+            else
+              [$before, $after | .files[] | .filename, (.previous_filename // empty)]
+              | unique[]
+              | (if checks_path then "checks"
+                 elif test("(^|/)package\\.json$"; "i") then "scripts"
+                 elif test("(^|/)pnpm-lock\\.yaml$"; "i") then "lock"
+                 else empty end) as $kind
+              | "\($kind)\t\(split("/") | map(@uri) | join("/"))"
+            end;
+        def unmerged:
+          .[0] as $ours | .[1] as $base | .[2] as $theirs | .[3] as $pushed
+          | [[.[] | keys[]] | unique[]
+             | . as $key
+             | [$ours, $base, $theirs, $pushed | if has($key) then [.[$key]] else [] end]
+             | . as [$o, $b, $t, $p]
+             | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
+             | select($merged == null or $merged != $p)
+             | {name: $key, how: (if $p == [] then "gone" elif $merged == [] then "new" else "changed" end)}];
+        def scripts_merge: unmerged | if length == 0 then empty else map(.name) | join(", ") end;
+      # Two functions of the shell, for the look and for PUSH_JUDGE: each reads them with `eval`.
+      READ_FILE: |
+        # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
+        # the commit has no such file; answers 1 when GitHub does not give it whole and 2 when the
+        # read itself failed. The contents API gives no text over 1 MiB but still names the blob,
+        # which is then read by itself (up to 100 MiB); either way the bytes must be that blob's.
+        fetch() {
+          local answer="$RUNNER_TEMP/response" error="$RUNNER_TEMP/error" sha
+          rm -f "$3"
+          if ! gh api "repos/${GH_REPO}/contents/$1?ref=$2" > "$answer" 2> "$error"; then
+            if grep -q 'HTTP 404' "$error"; then return 0; fi
+            return 2
+          fi
+          sha=$(jq -er 'select(type == "object" and .type == "file") | .sha' "$answer") || return 1
+          if jq -e '.encoding == "none"' "$answer" > /dev/null; then
+            gh api "repos/${GH_REPO}/git/blobs/${sha}" > "$answer" 2> "$error" || return 2
+          fi
+          jq -er 'select(.encoding == "base64") | .content' "$answer" | base64 -d > "$3" 2> /dev/null
+          # The blob's name by git's own rule, not by `git hash-object`: outside a repository git
+          # takes its own default, which Git 3 changes to SHA-256.
+          if [ "$({ printf 'blob %s\0' "$(stat -c %s "$3")"; cat "$3"; } | sha1sum)" != "$sha  -" ]; then
+            rm -f "$3"
+            return 1
+          fi
+        }
+        # What is judged of the file $2, which stands at path $1: the PACKAGE_KEYS of a
+        # package.json or the LOCK_KEYS of a lockfile, as JSON. Fails unless the file holds one JSON
+        # object whose scripts and dependencies are lists, or a lockfile as pnpm writes it; of a
+        # lockfile it then prints which line stops it.
+        keys_of() {
+          local found
+          case "${1,,}" in
+            *pnpm-lock.yaml)
+              found=$(jq -Rsrc "$LOCK_KEYS"' try lock_keys catch
+                if type == "number" then "it holds a line pnpm does not write (line \(.))" else error(.) end' \
+                "$2" 2> /dev/null) || return 1
+              printf '%s\n' "$found"
+              [[ "$found" == \{* ]]
+              ;;
+            *)
+              jq -sc "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
+                then .[0] | package_keys else error("not one object") end' "$2" 2> /dev/null
+              ;;
+          esac
+        }
+      # Judges everything pushed since the approved commit as one push from BEFORE (that commit) to
+      # AFTER (the tested head). Prints `stands`, `lapse<TAB><why the approval does not stand>`, or
+      # `unread<TAB><what GitHub failed to hand over>`, which says nothing about the approval.
+      # It runs in a shell of its own, so that nothing around it changes how it fails.
+      PUSH_JUDGE: |
+        set -Eeuo pipefail
+        answer() {
+          trap - ERR
+          printf '%s\t%s\n' "$1" "$2"
+          exit 0
+        }
+        lapse() { answer lapse "$1"; }
+        unread() { answer unread "$1"; }
+        # Anything else that fails on the way counts as a push that could not be judged. `set -E`
+        # hands the trap to command substitutions too: there it only fails the subshell, so the
+        # failure reaches the main shell, whose trap answers once.
+        trap 'if [ "$BASHPID" != "$$" ]; then exit 1; fi; lapse "the push could not be judged"' ERR
+        work="${RUNNER_TEMP}/checks-ok"
+        rm -rf "$work"
+        mkdir -p "$work"
+        eval "$READ_FILE"
+        # Whether the last read failed because GitHub has no such thing, and not on the way.
+        not_found() { grep -q 'HTTP 404' "$work/error"; }
+        # The pull request's own changes at a commit: the merge base with the base branch, and
+        # every file changed since (GitHub lists at most 300).
+        own_changes() {
+          gh api "repos/${GH_REPO}/compare/${BASE_REF}...$1" \
+            --jq '{merge_base: .merge_base_commit.sha,
+                   files: [.files[]? | {filename, previous_filename}]}' 2> "$work/error"
+        }
+        # Whether two files are the same, an absent one the same only as another absent one.
+        same() {
+          if [ -e "$1" ] && [ -e "$2" ]; then
+            cmp -s "$1" "$2"
+          else
+            [ ! -e "$1" ] && [ ! -e "$2" ]
+          fi
+        }
+        copy() {
+          rm -f "$2"
+          if [ -e "$1" ]; then cp "$1" "$2"; fi
+        }
+        # The clean three-way merge of ours ($1), base ($2) and theirs ($3) into $4, absent where
+        # it deletes the file; fails on a conflict.
+        merge() {
+          if same "$1" "$2"; then
+            copy "$3" "$4"
+          elif same "$3" "$2" || same "$1" "$3"; then
+            copy "$1" "$4"
+          elif [ -e "$1" ] && [ -e "$2" ] && [ -e "$3" ]; then
+            git merge-file -p "$1" "$2" "$3" > "$4"
+          else
+            return 1
+          fi
+        }
+        onto=${BASE_REF#refs/heads/}
+        if ! before=$(own_changes "$BEFORE"); then
+          if not_found; then lapse "the commit before the push could not be compared with ${onto}"; fi
+          unread "the comparison of the commit before the push with ${onto} could not be read"
+        fi
+        if ! after=$(own_changes "$AFTER"); then
+          if not_found; then lapse "the pushed commit could not be compared with ${onto}"; fi
+          unread "the comparison of the pushed commit with ${onto} could not be read"
+        fi
+        judged=$(printf '%s\n' "$before" "$after" | jq -rs "${CHECKS_PATH} ${OWN_CHECKS} judged")
+        base_before=$(jq -r '.merge_base // empty' <<< "$before")
+        base_after=$(jq -r '.merge_base // empty' <<< "$after")
+        n=0
+        while IFS=$'\t' read -r kind path; do
+          [ -n "$kind" ] || continue
+          if [ "$kind" = lapse ]; then lapse "$path"; fi
+          n=$((n + 1))
+          dir="$work/$n"
+          mkdir "$dir"
+          for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
+            got=0
+            fetch "$path" "${side#* }" "$dir/${side%% *}" || got=$?
+            case "$got" in
+              0) ;;
+              2) unread "${path} could not be read at ${side#* }" ;;
+              *) lapse "${path} could not be read whole at ${side#* }" ;;
+            esac
+          done
+          # A comparison listed it, so it is at one of them: absent at all four means that its
+          # name does not lead back to it, never that the push left it as it was.
+          if [ -z "$(ls -A "$dir")" ]; then
+            lapse "${path} is listed by GitHub and found at none of the commits"
+          fi
+          if [ "$kind" = checks ]; then
+            if ! merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged"; then
+              lapse "taking main into the branch conflicts in ${path}"
+            fi
+            if ! same "$dir/merged" "$dir/pushed"; then
+              lapse "the push changed ${path} beyond taking main into the branch"
+            fi
+          else
+            judging='scripts_merge' parts=keys
+            if [ "$kind" = lock ]; then judging="${LOCK_KEYS} unmerged | shown" parts=entries; fi
+            scripts=''
+            for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
+              at=${side#* } side=${side%% *} one='{}'
+              if [ -e "$dir/$side" ] && ! one=$(keys_of "$path" "$dir/$side"); then
+                # A lockfile that taking main in left byte for byte as main has it needs no reading.
+                if [ "$kind" = lock ] && same "$dir/pushed" "$dir/theirs" \
+                  && merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged" \
+                  && same "$dir/merged" "$dir/pushed"; then
+                  continue 2
+                fi
+                lapse "the ${parts} of ${path} could not be read at ${at}${one:+: ${one}}"
+              fi
+              scripts+="${one}"$'\n'
+            done
+            if ! changed=$(jq -rs "${CHECKS_PATH} ${OWN_CHECKS} ${judging}" <<< "$scripts"); then
+              lapse "the ${parts} of ${path} could not be read"
+            fi
+            if [ -n "$changed" ]; then
+              lapse "the push changed ${changed} of ${path} beyond taking main into the branch"
+            fi
+          fi
+        done <<< "$judged"
+        echo stands
       # G6: whether a pull request changes a path that agent-evals.yml's `pull_request` filter
       # names, its globs written as regular expressions (kept equal to that list by
       # apps/web/src/merge-evals-gate.test.ts). $files: as for MERGE_RULE.
@@ -150,40 +748,112 @@ jobs:
         run: |
           set -euo pipefail
           main_sha() { gh api "repos/${GH_REPO}/git/ref/heads/main" --jq .object.sha; }
-          main=$(main_sha)
+          eval "$READ_FILE"
           status=0
           say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          # A pull request that cannot be read is named and left to the next look, whatever failed; the
+          # look goes on to the others and ends as failed.
+          unread() {
+            say "Pull request $1: skip: $2; the next look tries again."
+            status=1
+          }
+          # A path or a branch's name as part of an address: each of its parts %-encoded, since a
+          # name may hold `%`, `?` or `#`, which would make the address another one's.
+          address() { jq -rn --arg name "$1" '$name | split("/") | map(@uri) | join("/")'; }
+          # What the rule and the last read before anything is done know of a pull request.
+          details() {
+            gh pr view "$1" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title
+          }
 
           # The state of the latest CI run on a commit, started by a pull request or by this
-          # workflow: none, running, passed or failed. A run GitHub holds for a person's
-          # "Approve and run" (conclusion action_required, as the pull_request run of this
-          # workflow's own catch-up commit is) never ran, so it is passed over and the run this
-          # workflow started on the same commit decides.
-          # G6: `run_state <sha> agent-evals.yml` reads the `Agent evals` runs the same way.
+          # workflow (none, running, passed or failed), then a tab and the time it was made. A run
+          # GitHub holds for a person's "Approve and run" (conclusion action_required, as the
+          # pull_request run of this workflow's own catch-up commit is) never ran, so it is passed over
+          # and the run this workflow started on the same commit decides. Otherwise a pull_request
+          # run of CI decides before a started one, whichever GitHub lists first: it is the only one
+          # the ruleset counts.
+          # G6: `run_state <sha> agent-evals.yml` reads the `Agent evals` runs, the latest deciding.
           run_state() {
+            local first='map(select(.event == "pull_request")) + .'
+            if [ "${2:-ci.yml}" != ci.yml ]; then first=.; fi
             gh api "repos/${GH_REPO}/actions/workflows/${2:-ci.yml}/runs?head_sha=$1&per_page=20" --jq \
               '[.workflow_runs[] | select(.event == "pull_request" or .event == "workflow_dispatch")
-                | select(.conclusion != "action_required")]
+                | select(.conclusion != "action_required")] | '"$first"'
                | if length == 0 then "none"
-                 else first | if .status != "completed" then "running"
-                   elif .conclusion == "success" then "passed" else "failed" end
+                 else first | (if .status != "completed" then "running"
+                   elif .conclusion == "success" then "passed" else "failed" end)
+                   + "\t" + .created_at
                  end'
           }
 
-          # The `scripts` of a package.json at a commit, or null where the file is not.
-          scripts_at() {
-            gh api "repos/${GH_REPO}/contents/$1?ref=$2" --jq .content 2> /dev/null \
-              | base64 -d | jq -c '.scripts // {}' || echo null
+          # Whether main was pushed to since a time, from GitHub's own record of its pushes.
+          main_moved() {
+            local newest
+            newest=$(gh api -X GET "repos/${GH_REPO}/activity" -f ref=refs/heads/main -f per_page=1 \
+              --jq '.[0].timestamp') || return 1
+            jq -n --arg newest "$newest" --arg since "$1" \
+              '($newest | fromdateiso8601) >= ($since | fromdateiso8601)'
           }
 
-          # Starts CI on a branch; a commit made with this workflow's token starts none itself.
+          # Every path that differs between two commits, from their own trees, as MERGE_RULE's $files
+          # and $whole (false when GitHub cut a tree short).
+          changed_between() {
+            local commit tree trees=''
+            for commit in "$1" "$2"; do
+              tree=$(gh api "repos/${GH_REPO}/git/trees/${commit}?recursive=1" --jq \
+                '{truncated, paths: [.tree[] | select(.type != "tree")
+                  | {key: .path, value: "\(.mode) \(.sha)"}] | from_entries}') || return 1
+              trees+="${tree}"$'\n'
+            done
+            jq -cs '.[0].paths as $from | .[1].paths as $to
+              | {whole: all(.[]; .truncated == false),
+                 files: [$from + $to | keys[] | select($from[.] != $to[.])
+                   | {filename: ., odd: any($from[.], $to[.]; . != null and (startswith("100") | not))}]}' \
+              <<< "$trees"
+          }
+
+          # What is judged of a package.json or a lockfile (its path %-encoded) at a commit. Where the
+          # file is not there, or cannot be read whole as what it is, the answer names the commit,
+          # so it is never the same as another commit's, and then why. Fails when the read itself
+          # failed.
+          keys_at() {
+            local file="$RUNNER_TEMP/file" got=0 found=''
+            fetch "$1" "$2" "$file" || got=$?
+            if [ "$got" = 2 ]; then return 1; fi
+            if [ "$got" = 0 ] && [ ! -e "$file" ]; then
+              echo "none at $2: absent"
+            elif [ "$got" != 0 ] || ! found=$(keys_of "$1" "$file"); then
+              echo "none at $2: ${found:-it cannot be read whole}"
+            else
+              printf '%s\n' "$found"
+            fi
+          }
+
+          # Starts CI on a branch; a commit made with this workflow's token starts none itself. A
+          # look finds a pull request's head with no run and starts one, but never looks at main's.
           start_ci() {
             if gh workflow run ci.yml --ref "$1"; then
-              say "Started CI on $1; its success brings the pull request back here."
+              say "Started CI on $1; its success brings a look here."
+              return
+            fi
+            status=1
+            if [ "$1" = main ]; then
+              say "Could not start CI on main; start it by hand (slice-integration, section 8)."
             else
               say "Could not start CI on $1; the next look starts it."
-              status=1
             fi
+          }
+
+          # Whether a pull request is merged at a commit, asked again for a few seconds, since a merge
+          # that answered with an error can take a moment to show.
+          merged() {
+            local answer
+            for _ in $(seq 1 5); do
+              answer=$(gh pr view "$1" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"') || answer=''
+              if [ "$answer" = "MERGED $2" ]; then return 0; fi
+              sleep 2
+            done
+            return 1
           }
 
           # G6: starts the agents' live evals on a branch, as start_ci starts CI.
@@ -196,40 +866,181 @@ jobs:
             fi
           }
 
+          # Whether the owner's checks-ok on a pull request covers the tested commit: prints
+          # `stands`, `lapse<TAB><why not, and when to add the label again>`, or
+          # `unread<TAB><what GitHub failed to hand over>`.
+          approval() {
+            local number=$1 branch=$2 tested=$3 events pushes answer from
+            if ! events=$(gh api --paginate "repos/${GH_REPO}/issues/${number}/events?per_page=100" \
+              --jq '[.[] | {id, event, label: .label.name, created_at, actor: .actor.login}]' \
+              | jq -cs 'add // []'); then
+              printf 'unread\t%s\n' "GitHub's record of checks-ok could not be read"
+              return
+            fi
+            if ! pushes=$(gh api --paginate -X GET "repos/${GH_REPO}/activity" \
+              -f "ref=refs/heads/${branch}" -f per_page=100 \
+              --jq '[.[] | {activity_type, before, after, timestamp}]' | jq -cs 'add // []'); then
+              printf 'unread\t%s\n' "GitHub's records of the pushes could not be read"
+              return
+            fi
+            if ! answer=$(printf '%s\n' "$events" "$pushes" \
+              | jq -rs --arg tested "$tested" "$APPROVED_COMMIT approved"); then
+              answer=$'lapse\t'"GitHub's records of checks-ok and the pushes do not read as records"
+            fi
+            case "$answer" in
+              approved$'\t'"$tested") answer=stands ;;
+              approved$'\t'*)
+                # The branch by its full name: a tag may be called main too.
+                answer=$(BASE_REF=refs/heads/main BEFORE=${answer#*$'\t'} AFTER=$tested \
+                  bash -c "$PUSH_JUDGE") || answer=$'lapse\tthe push could not be judged'
+                ;;
+            esac
+            case "$answer" in
+              stands | unread$'\t'*) echo "$answer" ;;
+              *)
+                from=$(jq -r "$APPROVED_COMMIT add_from" <<< "$pushes" 2> /dev/null) || from=''
+                echo "${answer}; checks-ok taken off. The owner reads the pull request again and then adds checks-ok${from:+, no earlier than ${from} (India time); a further push moves that time}."
+                ;;
+            esac
+          }
+
           judge() {
-            local number=$1 tested=$2 pr files compared behind base path scripts decision branch head
-            local evaled evals
-            pr=$(gh pr view "$number" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title,changedFiles)
-            files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" \
-              --jq '[.[] | {filename, previous_filename}]' | jq -s 'add // []')
-            compared=$(gh api "repos/${GH_REPO}/compare/${main}...${tested}" \
-              --jq '{behind: .behind_by, base: .merge_base_commit.sha}')
+            local number=$1 tested=$2 ci=$3 made=$4 pr changed files whole compared behind base path
+            local was is what moved scripts decision branch now head evaled evals unlabelled verdict why
+            if ! pr=$(details "$number"); then
+              unread "$number" "its details could not be read"
+              return
+            fi
+            if ! compared=$(gh api "repos/${GH_REPO}/compare/${main}...${tested}" \
+              --jq '{behind: .behind_by, base: .merge_base_commit.sha}'); then
+              unread "$number" "it could not be compared with main (a branch that shares no commit with main never can be)"
+              return
+            fi
             behind=$(jq -r .behind <<< "$compared")
             base=$(jq -r .base <<< "$compared")
+            if ! changed=$(changed_between "$base" "$tested"); then
+              unread "$number" "its files could not be read"
+              return
+            fi
+            files=$(jq -c .files <<< "$changed")
+            whole=$(jq -c .whole <<< "$changed")
             scripts='[]'
             while IFS= read -r path; do
               [ -n "$path" ] || continue
-              if [ "$(scripts_at "$path" "$base")" != "$(scripts_at "$path" "$tested")" ]; then
-                scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
+              if ! was=$(keys_at "$path" "$base") || ! is=$(keys_at "$path" "$tested"); then
+                unread "$number" "the keys of ${path} could not be read"
+                return
               fi
-            done < <(jq -r '[.[] | .filename, (.previous_filename // empty)]
-                            | map(select(test("(^|/)package\\.json$"))) | unique[]' <<< "$files")
-            evaled=$(jq -n --argjson files "$files" "$EVAL_PATHS")
+              if [ "$was" = "$is" ]; then continue; fi
+              what="a key the checks depend on"
+              if [[ "${path,,}" == *pnpm-lock.yaml ]]; then
+                if [[ "$is" == *": absent" ]]; then
+                  what="it is deleted"
+                elif [[ "$was" == *": absent" ]]; then
+                  what="it is new"
+                elif [[ "$is" != \{* ]]; then
+                  what=${is#*: }
+                elif [[ "$was" != \{* ]]; then
+                  what="where it comes from main, ${was#*: }"
+                else
+                  if ! what=$(printf '%s\n' "$was" "$is" | jq -rs "$LOCK_KEYS lock_changes"); then
+                    unread "$number" "the entries of ${path} could not be compared"
+                    return
+                  fi
+                  if [ -z "$what" ]; then continue; fi
+                  what="an entry that is more than a plain registry package: ${what}"
+                fi
+              fi
+              scripts=$(jq -c --arg p "$path ($what)" '. + [$p]' <<< "$scripts")
+            done < <(jq -r '.[].filename | select(test("(^|/)(package\\.json|pnpm-lock\\.yaml)$"; "i"))
+              | split("/") | map(@uri) | join("/")' <<< "$files")
+            moved=false
+            if [ "$ci" = failed ] && ! moved=$(main_moved "$made"); then
+              unread "$number" "GitHub's record of the pushes to main could not be read"
+              return
+            fi
+            # The list comes in as input, since a long one does not fit in an argument.
+            evaled=$(jq -n "input as \$files | $EVAL_PATHS" <<< "$files")
             evals=none
-            if [ "$evaled" = true ]; then evals=$(run_state "$tested" agent-evals.yml); fi
-            decision=$(jq -n -r --argjson pr "$pr" --argjson files "$files" --argjson scripts "$scripts" \
-              --arg tested "$tested" --argjson behind "$behind" \
-              --argjson evaled "$evaled" --arg evals "$evals" "$MERGE_RULE")
+            if [ "$evaled" = true ] && ! evals=$(run_state "$tested" agent-evals.yml); then
+              unread "$number" "its Agent evals runs could not be read"
+              return
+            fi
+            evals=${evals%%$'\t'*}
+            decide() {
+              jq -n -r --argjson pr "$1" --argjson scripts "$scripts" \
+                --argjson whole "$whole" --arg tested "$tested" --arg ci "$ci" --argjson moved "$moved" \
+                --argjson behind "$behind" --argjson evaled "$evaled" --arg evals "$evals" \
+                "$CHECKS_PATH input as \$files | $MERGE_RULE" <<< "$files"
+            }
+            # Where the rule would answer otherwise without checks-ok, the label is what lets the
+            # pull request through, so the approval must stand for the tested commit.
+            if ! decision=$(decide "$pr") \
+              || ! unlabelled=$(decide "$(jq -c '.labels |= map(select(.name != "checks-ok"))' <<< "$pr")"); then
+              unread "$number" "the merge rule could not be applied to it"
+              return
+            fi
             branch=$(jq -r .headRefName <<< "$pr")
+            verdict=stands
+            if [ "$decision" != "$unlabelled" ]; then
+              verdict=$(approval "$number" "$branch" "$tested")
+            fi
+            # Nothing is done, a label's removal included, for a pull request that changed while it was
+            # judged: its head, its labels (`hold` added, `checks-ok` taken off), its base or anything
+            # else the rule reads.
+            if ! now=$(details "$number"); then
+              unread "$number" "its details could not be read again"
+              return
+            fi
+            if [ "$now" != "$pr" ]; then
+              head=$(jq -r .headRefOid <<< "$now")
+              why="the pull request changed during this look"
+              if [ "$head" != "$tested" ]; then why="the branch moved to ${head} during this look"; fi
+              say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}"
+              return
+            fi
+            why=${verdict#*$'\t'}
+            why=${why//[$'\t\r\n']/ }
+            case "$verdict" in
+              stands) ;;
+              unread$'\t'*)
+                say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}; checks-ok stays on and the next look tries again."
+                status=1
+                return
+                ;;
+              *)
+                say "Pull request ${number} on ${branch} at ${tested}: skip: ${why}"
+                if ! gh pr edit "$number" --remove-label checks-ok; then
+                  say "Pull request ${number}: checks-ok could not be taken off; it does not count."
+                  status=1
+                fi
+                return
+                ;;
+            esac
             say "Pull request ${number} on ${branch} at ${tested}: ${decision}"
             case "$decision" in
               merge)
-                gh pr merge "$number" --merge --match-head-commit "$tested"
-                gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}"
+                # GitHub can merge and still answer with an error (#265), so an error is checked
+                # against the pull request itself before it counts as one.
+                if ! gh pr merge "$number" --merge --match-head-commit "$tested" \
+                  && ! merged "$number" "$tested"; then
+                  say "Pull request ${number}: GitHub did not merge it; if it holds the pull_request CI run of ${tested}, run that again first (slice-integration, section 8)."
+                  status=1
+                  return
+                fi
+                say "Merged pull request ${number}."
+                if ! path=$(address "$branch") \
+                  || ! gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${path}"; then
+                  say "Could not delete ${branch}; delete it by hand."
+                  status=1
+                fi
                 # A merge made with this workflow's token starts no push run, so CI is started on main here.
-                gh workflow run ci.yml --ref main
-                say "Merged, deleted ${branch} and started CI on main."
-                main=$(main_sha)
+                start_ci main
+                # The pull requests after this one are judged against the main it made.
+                if ! main=$(main_sha); then
+                  say "main could not be read after the merge; the next look goes on with the other pull requests."
+                  exit 1
+                fi
                 ;;
               update)
                 # GitHub merges main into the branch in the background; the expected head stops it
@@ -237,12 +1048,13 @@ jobs:
                 if ! gh api -X PUT "repos/${GH_REPO}/pulls/${number}/update-branch" \
                   -f expected_head_sha="$tested" > /dev/null; then
                   say "Pull request ${number}: main moved and could not be taken into ${branch}; take main into it by hand."
-                  status=1
+                  # A failed CI run has told its author already.
+                  if [ "$ci" = passed ]; then status=1; fi
                   return
                 fi
                 head=$tested
                 for _ in $(seq 1 30); do
-                  head=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+                  head=$(gh pr view "$number" --json headRefOid --jq .headRefOid) || head=$tested
                   [ "$head" != "$tested" ] && break
                   sleep 2
                 done
@@ -254,35 +1066,49 @@ jobs:
                 say "Took main into ${branch} (now ${head})."
                 start_ci "$branch"
                 # A commit made with this workflow's token starts no `pull_request` run of the
-                # agents' live evals either.
-                if [ "$evaled" = true ]; then start_evals "$branch"; fi
+                # agents' live evals either. They cost money, so a pull request whose CI run failed
+                # is given them only once CI passes (the case below, at a later look).
+                if [ "$evaled" = true ] && [ "$ci" = passed ]; then start_evals "$branch"; fi
                 ;;
               "skip: waits for the agents' live evals (its Agent evals run: none)")
-                # A head with no live eval run at all (one this workflow made, whose start failed)
-                # is given one, as a head with no CI run is.
+                # A head with no live eval run at all (one this workflow made, whose start failed or
+                # waited for CI) is given one, as a head with no CI run is.
                 start_evals "$branch"
                 ;;
             esac
           }
 
+          if ! main=$(main_sha); then
+            say "main could not be read; the next look tries again."
+            exit 1
+          fi
           if [ -n "$ONE_PULL_REQUEST" ]; then
             if ! [[ "$ONE_PULL_REQUEST" =~ ^[0-9]+$ ]]; then
               echo "Name the pull request by its number, such as 172."
               exit 1
             fi
             numbers=$ONE_PULL_REQUEST
-          else
-            numbers=$(gh pr list --state open --base main --json number,isCrossRepository,isDraft \
-              --jq '.[] | select((.isCrossRepository or .isDraft) | not) | .number')
+          elif ! numbers=$(gh pr list --state open --base main --limit 200 \
+            --json number,isCrossRepository,isDraft \
+            --jq '.[] | select((.isCrossRepository or .isDraft) | not) | .number'); then
+            say "The open pull requests could not be listed; the next look tries again."
+            exit 1
           fi
           for number in $numbers; do
-            view=$(gh pr view "$number" --json headRefOid,headRefName,isCrossRepository,isDraft,state)
+            if ! view=$(gh pr view "$number" --json headRefOid,headRefName,isCrossRepository,isDraft,state); then
+              unread "$number" "its details could not be read"
+              continue
+            fi
             head=$(jq -r .headRefOid <<< "$view")
             branch=$(jq -r .headRefName <<< "$view")
-            case "$(run_state "$head")" in
-              passed) judge "$number" "$head" ;;
+            if ! answer=$(run_state "$head"); then
+              unread "$number" "its CI runs could not be read"
+              continue
+            fi
+            ci=${answer%%$'\t'*}
+            case "$ci" in
+              passed | failed) judge "$number" "$head" "$ci" "${answer#*$'\t'}" ;;
               running) say "Pull request ${number} at ${head}: skip: its CI run has not finished" ;;
-              failed) say "Pull request ${number} at ${head}: skip: its latest CI run did not pass" ;;
               none)
                 # A head this workflow made (taking main in) whose CI did not start, or not yet.
                 if [ "$(jq -r '.state == "OPEN" and (.isCrossRepository or .isDraft | not)' <<< "$view")" = true ]; then

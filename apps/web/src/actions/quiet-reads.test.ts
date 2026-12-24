@@ -26,12 +26,15 @@ vi.mock('../auth/current-principal', () => ({
 }));
 vi.mock('@shakti/domain', async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  executeQuery: vi.fn(() => Promise.resolve({ marker: 'read' })),
+  // An empty part of a list too, for the reads a team lead makes company by company.
+  executeQuery: vi.fn(() => Promise.resolve({ marker: 'read', items: [], rows: [], more: false })),
 }));
 
+const { recheckAnsweredMessages } = await import('./agents');
 const { noticeCount } = await import('./notifications');
 const { getImportJob } = await import('./imports');
 const { recheckKnowledgeFiles } = await import('./knowledge');
+const { recheckWaitingThreads } = await import('./messaging');
 const { ringingTicket } = await import('./screen-pop');
 
 describe('the background reads never extend the session (WEB-8)', () => {
@@ -42,6 +45,8 @@ describe('the background reads never extend the session (WEB-8)', () => {
       () => getImportJob({ entityId: 1, jobId: '01990000-0000-7000-8000-00000000c002' }),
     ],
     ['the vault’s re-read', () => recheckKnowledgeFiles()],
+    ['the drafted replies’ re-read', () => recheckAnsweredMessages()],
+    ['the waiting chats’ re-read', () => recheckWaitingThreads({ limit: 25 })],
   ])('%s resolves its caller quietly', async (_name, read) => {
     resolvers.loud.mockClear();
     resolvers.quiet.mockClear();

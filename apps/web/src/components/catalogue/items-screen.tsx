@@ -259,7 +259,7 @@ export function ItemsScreen({
             onApply={view.apply}
           />
         }
-        empty={<EmptyState message={t('itemsEmpty')} />}
+        empty={failure === undefined ? <EmptyState message={t('itemsEmpty')} /> : null}
         loadMore={
           nextCursor === null
             ? undefined

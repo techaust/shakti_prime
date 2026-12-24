@@ -3,8 +3,10 @@
 import type {
   BoardSlotDto,
   CrewDto,
+  ProjectVisitsDto,
   QueueItemDto,
   ScheduleBoardDto,
+  ScheduleConflictDto,
   ScheduleQueueDto,
   UnavailabilityDto,
   VisitCheckDto,
@@ -20,6 +22,7 @@ import { checkScheduleVisit, moveSlot } from '../../actions/schedule';
 import {
   addDays,
   boardColumns,
+  dayInWords,
   dayPoints,
   sameMove,
   scheduleHref,
@@ -29,17 +32,18 @@ import {
 } from '../../screens/schedule';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
-import { useStepName } from '../projects/use-step-name';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { AwayPanel } from './away-panel';
 import { CrewsPanel } from './crews-panel';
 import { QueuePanel } from './queue-panel';
-import { SlotDialog } from './slot-dialog';
+import { useVisitStepName } from './use-visit-step-name';
 import { VisitForm, type VisitTarget } from './visit-form';
 
 // The grid and its drag layer (`@dnd-kit/core`), and the map (MapLibre), load only once shown, so
 // the page's own script stays within its budget (docs/03-roadmap-appendix/phase4.md §7.2).
+// A visit's details load when one is opened.
+const SlotDialog = dynamic(() => import('./slot-dialog').then((m) => m.SlotDialog));
 const BoardGrid = dynamic(() => import('./board-grid').then((m) => m.BoardGrid), {
   ssr: false,
   loading: () => <Skeleton className="h-96 w-full" />,
@@ -63,6 +67,9 @@ function columnLabel(column: string, range: 'day' | 'week'): string {
     : `${column.slice(11, 13)}:00`;
 }
 
+/** What a visit is for, as its label names it. */
+type Purpose = Pick<QueueItemDto, 'projectNo' | 'stepKey' | 'stepTitle' | 'subsidyStage'>;
+
 export interface SchedulePeople {
   /** Every person of the company, for crews and time away. */
   all: readonly { id: string; name: string }[];
@@ -82,6 +89,7 @@ export function ScheduleScreen({
   companies,
   board,
   queue,
+  bookFor,
   away,
   crews,
   people,
@@ -93,6 +101,8 @@ export function ScheduleScreen({
   companies: Record<number, string>;
   board: ScheduleBoardDto | undefined;
   queue: ScheduleQueueDto | undefined;
+  /** The project whose page asked to book a visit: the form opens for it. */
+  bookFor: ProjectVisitsDto | undefined;
   away: readonly UnavailabilityDto[] | undefined;
   crews: readonly CrewDto[];
   people: SchedulePeople;
@@ -102,10 +112,12 @@ export function ScheduleScreen({
   now: string;
 }) {
   const t = useTranslations('schedule');
-  const stepName = useStepName();
+  const stepName = useVisitStepName();
   const router = useRouter();
   const [open, setOpen] = useState<BoardSlotDto | undefined>();
-  const [visit, setVisit] = useState<VisitTarget | undefined>();
+  const [visit, setVisit] = useState<VisitTarget | undefined>(() =>
+    bookFor?.next ? newVisit({ ...bookFor, ...bookFor.next }) : undefined,
+  );
   const [showMap, setShowMap] = useState(false);
   const check = useQuery<VisitCheckDto>();
   const move = useCommand(moveSlot);
@@ -120,23 +132,50 @@ export function ScheduleScreen({
     s.engineerId !== null ? nameOf(s.engineerId) : (crewNames.get(s.crewId ?? '') ?? t('someone'));
   const assignees = { engineers: people.engineers, crews };
 
+  /** Closes the visit form; one a project's page opened also leaves the address, so it stays closed. */
+  function closeVisit() {
+    setVisit(undefined);
+    if (bookFor !== undefined) router.replace(scheduleHref(state));
+  }
+
   function refreshed(message: string) {
     setOpen(undefined);
-    setVisit(undefined);
+    closeVisit();
     toast.success(message);
     router.refresh();
   }
 
-  function slotLabel(s: { projectNo: string; stepKey: string; stepTitle: string | null }) {
+  function slotLabel(s: Purpose) {
     return t('slotLabel', {
       projectNo: s.projectNo,
-      step: stepName({ key: s.stepKey, title: s.stepTitle }),
+      step: stepName(s),
     });
+  }
+
+  /** A new visit's form, for what waits for it. */
+  function newVisit(item: Purpose & Pick<QueueItemDto, 'projectId' | 'milestoneId'>): VisitTarget {
+    return {
+      mode: 'propose',
+      entityId: state.entityId,
+      projectId: item.projectId,
+      milestoneId: item.milestoneId,
+      subsidyStage: item.subsidyStage,
+      label: slotLabel(item),
+    };
   }
 
   /** A drop: saved at once when it clashes with nothing, else the visit form asks a reason. */
   function dropped(slot: BoardSlotDto, to: SlotMove) {
     if (sameMove(slot, to)) return;
+    const askReason = (conflicts: ScheduleConflictDto[]) => {
+      setVisit({
+        mode: 'move',
+        entityId: state.entityId,
+        slot,
+        label: slotLabel(slot),
+        dropped: { ...to, conflicts },
+      });
+    };
     check.load(
       () =>
         checkScheduleVisit({
@@ -147,18 +186,20 @@ export function ScheduleScreen({
         }),
       (answer) => {
         if (answer.conflicts.length === 0) {
-          move.run({ entityId: state.entityId, slotId: slot.id, ...to }, () => {
-            refreshed(t('moved'));
-          });
+          move.run(
+            { entityId: state.entityId, slotId: slot.id, ...to },
+            () => {
+              refreshed(t('moved'));
+            },
+            {
+              onFailed: (failure) => {
+                if (failure.conflicts !== undefined) askReason(failure.conflicts);
+              },
+            },
+          );
           return;
         }
-        setVisit({
-          mode: 'move',
-          entityId: state.entityId,
-          slot,
-          label: slotLabel(slot),
-          dropped: { ...to, conflicts: answer.conflicts },
-        });
+        askReason(answer.conflicts);
       },
     );
   }
@@ -242,6 +283,9 @@ export function ScheduleScreen({
               ]}
             />
           </div>
+          {state.range === 'day' ? (
+            <p className="font-medium">{dayInWords(board.firstDay)}</p>
+          ) : null}
           <p className="text-text-muted text-sm">{t('boardHelp')}</p>
           {board.truncated ? (
             <p role="status" className="text-warning text-sm">
@@ -301,14 +345,8 @@ export function ScheduleScreen({
         <QueuePanel
           entityId={state.entityId}
           queue={queue}
-          onBook={(item: QueueItemDto) => {
-            setVisit({
-              mode: 'propose',
-              entityId: state.entityId,
-              projectId: item.projectId,
-              milestoneId: item.milestoneId,
-              label: slotLabel(item),
-            });
+          onBook={(item) => {
+            setVisit(newVisit(item));
           }}
         />
       ) : null}
@@ -357,9 +395,7 @@ export function ScheduleScreen({
           assignees={assignees}
           today={state.day < today ? today : state.day}
           nameOf={nameOf}
-          onClose={() => {
-            setVisit(undefined);
-          }}
+          onClose={closeVisit}
           onDone={(saved) => {
             refreshed(
               visit.mode === 'move'

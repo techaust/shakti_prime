@@ -21,7 +21,7 @@ import {
   countNotices as countNoticesQuery,
   executeCommand,
   executeQuery,
-  listNotices as listNoticesQuery,
+  listNoticesAcross,
   loadNotificationSettings as loadSettingsQuery,
   loadPushBrowser as loadPushBrowserQuery,
   markAllNoticesRead as markAllCommand,
@@ -31,7 +31,11 @@ import {
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
 } from '@shakti/domain';
+import type { Route } from 'next';
+import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
+import { helpScreenHref } from '../help/registry';
+import { helpScreenName } from '../help/screen-names';
 import { actionTypeName } from '../screens/agents';
 import { agentNameKey } from '../screens/contract-values';
 import { inboxCountKey } from './inbox-count-cache';
@@ -39,6 +43,7 @@ import { noticeCounts } from './notice-count-cache';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
+  companyRead,
   parseInput,
   requestMeta,
   signedIn,
@@ -48,9 +53,13 @@ import {
 
 /**
  * A notice as the centre shows it: AU1's `agent_demoted` with its line naming the agent, its kind
- * of action and the company, worded here on the server, so the shell carries no agent names.
+ * of action and the company, and HP1's feedback with the name and the address of the screen it is
+ * about, worded here on the server, so the browser carries neither the agents' names nor the menu.
  */
-export type NoticeView = NoticeDto & { agentLine: string | null };
+export type NoticeView = Omit<NoticeDto, 'feedback'> & {
+  agentLine: string | null;
+  feedback: (NonNullable<NoticeDto['feedback']> & { screenName: string; href: Route }) | null;
+};
 
 /** The caller's notices in the companies being viewed, newest first, a page at a time. */
 export async function listNotices(
@@ -60,26 +69,35 @@ export async function listNotices(
     const principal = await signedIn();
     const input = parseInput(ListNoticesInput, rawInput);
     const { requestId } = await requestMeta();
-    const page: NoticePageDto = await executeQuery(
+    const page: NoticePageDto = await listNoticesAcross(
       principal,
-      { requestId },
-      (context) => listNoticesQuery(context, input),
-      { name: 'listNotices' },
+      companyRead(principal, requestId, 'listNotices'),
+      input,
     );
+    const t = createTranslator({ locale: 'en', messages: en, namespace: 'notifications' });
     return {
       ...page,
       items: page.items.map((n) => {
         const action = actionTypeName(n.actionType);
         return {
           ...n,
+          feedback:
+            n.feedback === null
+              ? null
+              : {
+                  ...n.feedback,
+                  screenName: helpScreenName(n.feedback.screen) ?? t('otherScreens'),
+                  href: helpScreenHref(n.feedback.screen),
+                },
           // The one catalogue is English (ADR 0014), read as the push of a notice reads it.
           agentLine:
             n.agent === null || action === undefined
               ? null
-              : en.notifications.agentLine
-                  .replace('{agent}', en.agents.names[agentNameKey(n.agent)])
-                  .replace('{action}', en.agents.actionTypes[action])
-                  .replace('{company}', n.companyName ?? ''),
+              : t('agentLine', {
+                  agent: en.agents.names[agentNameKey(n.agent)],
+                  action: en.agents.actionTypes[action],
+                  company: n.companyName ?? '',
+                }),
         };
       }),
     };

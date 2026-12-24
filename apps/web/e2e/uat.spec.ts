@@ -224,9 +224,9 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
     // The enquiry, in the journeys' company, whose price list the seed keeps.
     const name = fresh('Om Prakash Sharma');
     await page.goto('/leads/new');
-    await page
-      .getByLabel('Company', { exact: true })
-      .selectOption({ label: QUOTE_JOURNEY_COMPANY.name });
+    // A choice made before the page's scripts are there leaves the lines of business as they were.
+    const company = await hydrated(page.getByLabel('Company', { exact: true }));
+    await company.selectOption({ label: QUOTE_JOURNEY_COMPANY.name });
     await page.getByLabel('Customer name').fill(name);
     await page.getByLabel('Mobile number').fill(freshMobile());
     await page.getByLabel('Line of business').selectOption({ label: 'Residential Rooftop' });
@@ -367,6 +367,10 @@ test.describe('UAT: a customers file and its row counts, as the cutover checks t
     // The section's picture, the screen's top only: the rows below list earlier runs' customers as
     // matches on a used database. The file's name, the times and the drawn phone numbers change
     // from run to run. Its Linux baseline is made by the lead in the Playwright image.
+    // The last click can leave the page scrolled down, by as much as the step before it was tall.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await snap(page, 'imports-row-counts', {
       fullPage: false,
       mask: [
@@ -445,8 +449,15 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
     await expectNoAxeViolations(page);
 
+    // Accounts reads the held orders from the count on its home, and opens this one.
+    const orderNo = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
+    await accounts.goto('/home');
+    await accounts.getByRole('link', { name: /held for credit, open the list$/ }).click();
+    await expect(accounts).toHaveURL(/\/orders\?show=held$/);
+    await expectNoAxeViolations(accounts);
+    await dataGrid(accounts, 'Orders').getByRole('link', { name: orderNo }).click();
     // Accounts cannot release it; only the Executive may, with a reason.
-    await accounts.goto(page.url());
+    await expect(accounts).toHaveURL(page.url());
     await expect(accounts.getByText('This order is held for credit.')).toBeVisible();
     await expect(accounts.getByRole('button', { name: 'Release the hold' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Release the hold' }).click();

@@ -3,13 +3,15 @@ import type { Position, TakenPhoto } from '../capture/capture';
 import type { Capture, CameraProps } from '../capture/device';
 
 /** A stand-in for the phone's camera, position and clock, for the capture screens' tests. */
-export function fakeCapture(options: { position?: Position; now?: Date } = {}): Capture & {
+export function fakeCapture(
+  options: { position?: Position | undefined; fixAt?: Date; now?: Date } = {},
+): Capture & {
   taken: number;
 } {
   let shots = 0;
   const capture = {
     taken: 0,
-    Camera({ onTaken }: CameraProps) {
+    Camera({ onTaken, page }: CameraProps) {
       return (
         <Pressable
           accessibilityRole="button"
@@ -23,14 +25,20 @@ export function fakeCapture(options: { position?: Position; now?: Date } = {}): 
               size: 90_000,
               sha256: String(shots).padStart(64, 'a'),
             };
-            onTaken(photo);
+            // The person keeps the photo they have just looked at.
+            void onTaken(photo).then(() => page?.onUse());
           }}
         >
           <Text>shutter</Text>
         </Pressable>
       );
     },
-    position: () => Promise.resolve(options.position),
+    position: (): ReturnType<Capture['position']> =>
+      Promise.resolve(
+        options.position === undefined
+          ? undefined
+          : { position: options.position, at: (options.fixAt ?? capture.now()).getTime() },
+      ),
     now: () => options.now ?? new Date('2026-11-28T04:30:00.000Z'),
   };
   return capture;

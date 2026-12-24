@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { GstinSchema } from '../../api/connector';
+import { EmailSchema } from '../../auth/enums';
+import { PhoneInputSchema } from '../../crm/phone';
 import { UpiIdSchema } from '../../finance/collections';
 import { EntityIdSchema } from '../../ids';
 import { StateCodeSchema } from '../../tax/engine';
@@ -22,6 +24,28 @@ export const EntityGstinSchema = z
   .refine((gstin) => GstStateCodeSchema.safeParse(gstin.slice(0, 2)).success);
 
 const AddressLineSchema = z.string().trim().min(2).max(120);
+
+/**
+ * A company's website as a person types or pastes it, kept as it is printed: `https://` and a last
+ * slash taken off, the site's name in small letters. A page of the site may follow it.
+ */
+export const CompanyWebsiteSchema = z
+  .string()
+  .max(300)
+  .trim()
+  .transform((typed) => {
+    const [site = '', ...page] = typed
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/+$/, '')
+      .split('/');
+    return [site.toLowerCase(), ...page].join('/');
+  })
+  .pipe(
+    z
+      .string()
+      .max(120)
+      .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:\/[A-Za-z0-9._~%-]+)*$/),
+  );
 
 /**
  * A company's bank account, printed on its documents for payment (BLUEPRINT §7: sensitive). Stored
@@ -49,7 +73,8 @@ export type BankDetails = z.infer<typeof BankDetailsSchema>;
 
 /**
  * Fields an Executive may change on an entity from Settings › Companies: the brand name, the UPI
- * id, the GSTIN and the registered address (workshop pack SALE-2). The GSTIN starts with the
+ * id, the GSTIN, the registered address (workshop pack SALE-2) and how to reach the company: its
+ * phone, email and website, printed on its papers once recorded. The GSTIN starts with the
  * company's GST state code; when only one of the two is sent, the command checks it against the
  * other as stored. `null` clears a field that may be empty. `bankDetails` replaces the bank account
  * as a whole, or clears it with `null`.
@@ -70,6 +95,9 @@ export const UpdateEntityInput = z
       .regex(/^[1-9][0-9]{5}$/)
       .nullable()
       .optional(),
+    phone: PhoneInputSchema.nullable().optional(),
+    email: EmailSchema.nullable().optional(),
+    website: CompanyWebsiteSchema.nullable().optional(),
     bankDetails: BankDetailsSchema.nullable().optional(),
   })
   .strict()

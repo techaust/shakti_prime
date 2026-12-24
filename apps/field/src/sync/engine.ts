@@ -13,9 +13,13 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
+import { noteIfDrafts } from '../capture/draft-people';
+import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
+import { forgetSignerNames, notSigned } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
-import { SYNC_TABLES } from './schema';
+import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
+import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
 /**
@@ -35,9 +39,9 @@ import { uuidv7 } from './uuid';
  *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
- * - Each command is the person's who made it. On a shared phone another person's sign-in empties
- *   the records pulled for the earlier one, never their commands: those wait, unsent, until they
- *   sign in again.
+ * - Each command is the person's who made it. A sign-out empties the records pulled for them
+ *   (`forgetRecords`), and so does another person's sign-in on a shared phone, never their
+ *   commands: those wait, unsent, until they sign in again.
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
@@ -133,8 +137,6 @@ const RETRY_LATER = new Set([
 
 const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
-const LAST_SYNC_KEY = 'sync.lastSyncedAt';
-const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
@@ -234,6 +236,8 @@ export interface NewPhoto {
   accuracyM?: number;
   /** F3: the file is already the app's own (a drawn signature), so it is not copied again. */
   kept?: boolean;
+  /** Its place is still being found: `placePhoto` adds it, and the uploader waits for that. */
+  placeComing?: boolean;
 }
 
 export type SyncOutcome =
@@ -289,15 +293,22 @@ interface CommandBase<N extends string> {
  * nothing (the office refuses it, `site_edit_no_fields`). `enqueue` refuses one without them.
  */
 export type NewCommand<N extends string = string> = CommandBase<N> &
-  (N extends MergeCommandName ? { edited: readonly string[] } : { edited?: undefined });
+  (N extends MergeCommandName
+    ? {
+        edited: readonly string[];
+        /** When the person changed each field, on the phone's clock; one not named here: now. */
+        editedAt?: Readonly<Record<string, number>>;
+      }
+    : { edited?: undefined; editedAt?: undefined });
 
 export interface EngineOptions {
   /**
-   * Whose work the store holds (the signed-in person's email): the records pulled for someone else,
-   * from an earlier sign-in on a shared phone, are emptied before the first sync, so no one reads
-   * another's; their commands stay, unsent, until they sign in again.
+   * Whose work the store holds: the signed-in person's id, known from their sign-in on. The
+   * records pulled for someone else, from an earlier sign-in on a shared phone, are emptied before
+   * the first sync, so no one reads another's; their commands stay, unsent, until they sign in
+   * again.
    */
-  owner?: string;
+  owner: string;
   /** The phone's clock, in milliseconds. */
   now?: () => number;
   randomUUID?: () => string;
@@ -308,7 +319,7 @@ export interface EngineOptions {
   files?: PhotoFiles;
   /** F5: true while the update gate is on; `enqueue()` and `addPhoto()` then refuse. */
   blocked?: () => boolean;
-  /** F5: a photo was kept, with its local id; the uploader starts on it at once. */
+  /** F5: a photo was kept, placed or removed, with its local id; the uploader looks again. */
   onPhotoKept?: (photoId: string) => void;
   /**
    * G4: the person's photos waiting in F5's uploader queue, and when the oldest was taken (ISO
@@ -319,16 +330,71 @@ export interface EngineOptions {
 
 type Choice = 'mine' | 'theirs';
 
+/** How often each store was emptied since the app started, so a pull on its way can tell. */
+const timesEmptied = new WeakMap<Database, number>();
+const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
+
+/**
+ * The records leave the phone, with the cursor that brought them and the rows of photos the office
+ * has and no work here names any more; inside a write of the store. The person they were pulled for
+ * is noted as having left at `at`, from when their unsaved forms wait 30 days for them.
+ */
+async function emptyRecords(database: Database, at: number): Promise<void> {
+  timesEmptied.set(database, emptiedSoFar(database) + 1);
+  // The cursor first: were the app closed halfway, the next pull must bring everything again.
+  await database.localStorage.remove(CURSOR_KEY);
+  await database.localStorage.remove(LAST_SYNC_KEY);
+  const holder = await database.localStorage.get<string>(OWNER_KEY);
+  if (holder !== undefined) await noteIfDrafts(database, holder, at);
+  const operations: Model[] = [];
+  for (const { table } of Object.values(COLLECTION_TABLES)) {
+    const rows = await database.get<Model>(table).query().fetch();
+    for (const row of rows) operations.push(row.prepareDestroyPermanently());
+  }
+  const named = await idsStillNamed(database);
+  const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+  for (const photo of photos) {
+    if (photo.fileId !== null && !named.has(photo.id)) {
+      operations.push(photo.prepareDestroyPermanently());
+    }
+  }
+  await database.batch(...operations);
+  await forgetSignerNames(database);
+}
+
+/**
+ * The phone is signed out: the records pulled from the office leave it, whoever ended the sign-in.
+ * What the office has not seen stays (the commands, their photos and signatures, and for 30 days
+ * what was typed and not saved), each under its person, who alone sees and sends it once they sign
+ * in again. The store then belongs to nobody, and a sync still on its way writes nothing into it.
+ */
+export async function forgetRecords(database: Database, at = Date.now()): Promise<void> {
+  await database.write(async () => {
+    await emptyRecords(database, at);
+    await database.localStorage.remove(OWNER_KEY);
+  });
+}
+
+/** The store was emptied while a sync was on its way. */
+class StoreEmptiedError extends Error {
+  constructor() {
+    super('the store was emptied while a sync was on its way');
+    this.name = 'StoreEmptiedError';
+  }
+}
+
 export function createSyncEngine(
   database: Database,
   transport: SyncTransport,
-  options: EngineOptions = {},
+  options: EngineOptions,
 ) {
   const now = options.now ?? (() => Date.now());
   const randomUUID = options.randomUUID ?? (() => Crypto.randomUUID());
   const outbox = database.get<OutboxModel>(SYNC_TABLES.outbox);
   const photoTable = database.get<PhotoModel>(SYNC_TABLES.photos);
-  const owner = options.owner ?? '';
+  const { owner } = options;
+  // Work kept under nobody's name would be lost, or go under the next person's.
+  if (owner === '') throw new Error('the engine needs to know whose work it keeps');
   const mine = Q.where('owner', owner);
   let running = false;
   let status: SyncStatus = {
@@ -372,11 +438,21 @@ export function createSyncEngine(
   /** The office's clock less the phone's, from an answer's `serverTime`. */
   const offsetFrom = (serverTime: string): number => Date.parse(serverTime) - now();
 
-  /** The phone's clock read as the office's, by the offset the last answer showed. */
-  async function officeNow(): Promise<string> {
-    const offset = (await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0;
-    return new Date(now() + offset).toISOString();
+  /** A time on the phone's clock read as the office's, by the offset the last answer showed. */
+  async function officeTime(at: number): Promise<number> {
+    return at + ((await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0);
   }
+  const officeNow = async (): Promise<string> => new Date(await officeTime(now())).toISOString();
+
+  /** `emptiedSoFar()` as this sync began, once the store was this person's. */
+  let emptiedAtStart = 0;
+
+  /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
+  const writePulled = (work: () => Promise<void>): Promise<void> =>
+    database.write(async () => {
+      if (emptiedSoFar(database) !== emptiedAtStart) throw new StoreEmptiedError();
+      await work();
+    });
 
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
@@ -386,7 +462,7 @@ export function createSyncEngine(
     serverTime: string,
   ): Promise<number> {
     let applied = 0;
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const change of changes) {
         if (!isKept(change.collection)) continue; // a collection a newer app keeps
@@ -427,7 +503,7 @@ export function createSyncEngine(
 
   /** After a full pull: every record it did not send leaves the phone. */
   async function dropUnseen(seen: Map<string, Set<string>>): Promise<void> {
-    await database.write(async () => {
+    await writePulled(async () => {
       const operations: Model[] = [];
       for (const [table, ids] of seen) {
         const rows = await database.get<Model>(table).query().fetch();
@@ -469,7 +545,7 @@ export function createSyncEngine(
       if (!data.hasMore) {
         if (full && seen !== undefined) {
           await dropUnseen(seen);
-          await database.write(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
+          await writePulled(() => database.localStorage.set(CURSOR_KEY, data.nextCursor));
         }
         return { changes };
       }
@@ -479,22 +555,14 @@ export function createSyncEngine(
 
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
-   * cursor that brought them, and the next pull brings this person's. Every command stays.
+   * cursor that brought them, and the next pull brings this person's. What that person made here
+   * stays theirs.
    */
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
-      if (current !== undefined) {
-        const operations: Model[] = [];
-        for (const { table } of Object.values(COLLECTION_TABLES)) {
-          const rows = await database.get<Model>(table).query().fetch();
-          for (const row of rows) operations.push(row.prepareDestroyPermanently());
-        }
-        await database.batch(...operations);
-        await database.localStorage.remove(CURSOR_KEY);
-        await database.localStorage.remove(LAST_SYNC_KEY);
-      }
+      if (current !== undefined) await emptyRecords(database, now());
       await database.localStorage.set(OWNER_KEY, owner);
     });
   }
@@ -607,6 +675,7 @@ export function createSyncEngine(
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
+    await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
     let sent = 0;
     const tried = new Set<string>();
     for (let round = 0; round < 1_000; round += 1) {
@@ -616,12 +685,16 @@ export function createSyncEngine(
         .fetch();
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
       const sentParents = new Set<string>();
+      const sentRecords = new Set<string>();
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
         // F3: a record whose dependants (a survey's photos) were put in this batch waits for their
         // answers, since the office holds a batch's commands only by their own record: the round
         // ends here, and the next goes on from this command, in order.
         if (sentParents.has(row.recordId) && !held.has(row.recordId)) break;
+        // And one whose record is in this batch (a photo of a survey saved first here) waits for
+        // that answer too: were the save refused for now, the photo would be refused for good.
+        if (row.parentId !== null && sentRecords.has(row.parentId)) break;
         // F3: one whose dependant cannot be sent now (its photo waiting for its upload, sent
         // earlier and held, or waiting for the person) waits with it.
         const holdParent = () => {
@@ -647,6 +720,7 @@ export function createSyncEngine(
           continue;
         }
         batch.push({ row, input });
+        sentRecords.add(row.recordId);
         if (row.parentId !== null) sentParents.add(row.parentId);
       }
       if (batch.length === 0) return { sent };
@@ -678,6 +752,10 @@ export function createSyncEngine(
 
   return {
     database,
+    /** Whose work the store holds (`EngineOptions.owner`). */
+    owner,
+    now,
+    officeTime,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -696,12 +774,21 @@ export function createSyncEngine(
       }
       const id = uuidv7(now());
       const clientTime = await officeNow();
+      // Never after now: the phone's clock may have been put back since the person typed.
+      const changedAt = async (field: string) => {
+        const at = command.editedAt?.[field];
+        return at === undefined
+          ? clientTime
+          : new Date(await officeTime(Math.min(at, now()))).toISOString();
+      };
       const input =
         edited === undefined
           ? command.input
           : {
               ...command.input,
-              editedAt: Object.fromEntries(edited.map((field) => [field, clientTime])),
+              editedAt: Object.fromEntries(
+                await Promise.all(edited.map(async (f) => [f, await changedAt(f)] as const)),
+              ),
             };
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
@@ -757,10 +844,52 @@ export function createSyncEngine(
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
           if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
+          if (photo.placeComing === true) {
+            row._setRaw('last_reason', AWAITING_PLACE);
+            row._setRaw('next_try_at', now() + PLACE_WAIT_MS);
+          }
         });
       });
       options.onPhotoKept?.(id);
       return id;
+    },
+
+    /**
+     * The place of a photo kept while it was being found, or none: the photo can be sent. A photo
+     * no longer waiting for it (removed, or already on its way) stays as it is.
+     */
+    async placePhoto(
+      photoId: string,
+      place: Pick<NewPhoto, 'lat' | 'lng' | 'accuracyM'>,
+    ): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo?.lastReason !== AWAITING_PLACE || photo.uploadFileId !== null) return;
+      await database.write(() =>
+        photo.update((row) => {
+          if (place.lat !== undefined) row._setRaw('lat', place.lat);
+          if (place.lng !== undefined) row._setRaw('lng', place.lng);
+          if (place.accuracyM !== undefined) row._setRaw('accuracy_m', place.accuracyM);
+          row._setRaw('last_reason', null);
+          row._setRaw('next_try_at', null);
+        }),
+      );
+      options.onPhotoKept?.(photoId);
+    },
+
+    /**
+     * Takes off the phone a photo that no command names: its file goes, and what is left of it is
+     * a photo the phone no longer has, which the uploader never sends.
+     */
+    async removePhoto(photoId: string): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo === undefined) return;
+      await database.write(() =>
+        photo.update((row) => {
+          row._setRaw('last_reason', PHOTO_MISSING);
+        }),
+      );
+      options.files?.drop(photo.uri);
+      options.onPhotoKept?.(photoId);
     },
 
     /** F4: the person's commands still waiting to be sent, oldest first, for the screens. */
@@ -773,7 +902,10 @@ export function createSyncEngine(
       running = true;
       await refreshStatus();
       try {
-        if (options.owner !== undefined) await claim();
+        await claim();
+        emptiedAtStart = emptiedSoFar(database);
+        await settleDrafts({ database, owner, now });
+        await dropOldDrafts({ database, now, files: options.files, signedIn: owner });
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -793,7 +925,8 @@ export function createSyncEngine(
           }
           pulled.changes += after.changes;
         }
-        await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await sweepDrafts({ database, owner, now });
         running = false;
         await refreshStatus({ offline: false });
         return {
@@ -802,6 +935,10 @@ export function createSyncEngine(
           sent: pushed.sent,
           toCheck: status.toCheck,
         };
+      } catch (error) {
+        // Signed out while the office's answer was on its way: there is nobody to keep it for.
+        if (error instanceof StoreEmptiedError) return { kind: 'refused', reason: 'sign_in_gone' };
+        throw error;
       } finally {
         if (running) {
           running = false;
@@ -840,6 +977,7 @@ export function createSyncEngine(
             row.prepareDestroyPermanently(),
             ...own.map((r) => r.prepareDestroyPermanently()),
           );
+          if (row.name === 'projects.handover.sign') await notSigned(database, row.photos);
           return;
         }
         await row.update((r) => {

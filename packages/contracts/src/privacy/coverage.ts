@@ -53,6 +53,8 @@ export const PRIVACY_OWN_RULES = {
   voice_commands_scope: { trigger: 'lead_anonymise_scope_drop_voice_commands' },
   // F4: an attendance selfie is removed after `attendance.selfieDays`.
   attendance_selfie_sweep: { function: 'drop_attendance_selfie' },
+  // A dispatch's package labels are removed `retention.packageLabelDays` after they were printed.
+  package_label_sweep: { function: 'package_labels_gone' },
   // Ask Shakti's conversations are removed after their period.
   ask_purge: { function: 'purge_ask_conversations' },
   // The webhook payloads are blanked once processed and past their period
@@ -472,6 +474,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       brand_name: 'a company’s name',
       gstin: 'a company’s GSTIN',
       pin: 'a company’s address',
+      phone: 'a company’s own phone number',
+      email: 'a company’s own email address',
     },
   },
   { table: 'entity_channels', holds: 'a company’s own phone numbers and channels' },
@@ -495,7 +499,9 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       captured_lng: FIELD_PHOTO,
       captured_accuracy_m: FIELD_PHOTO,
     },
-    checked: { name: 'the file’s name as uploaded; it follows its purpose' },
+    checked: {
+      name: 'the file’s name as uploaded; it follows its purpose, and an erased file loses it',
+    },
   },
   { table: 'goods_receipt_line_rates', holds: STOCK },
   { table: 'goods_receipt_lines', holds: STOCK },
@@ -578,7 +584,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'lead_score_rules', holds: SETTING },
   { table: 'lead_sources', holds: SETTING, checked: { name: 'a lead source’s name' } },
   { table: 'leave_balances', staff: kept('leave', 'staff_records', out('work_record')) },
-  { table: 'leave_requests', staff: kept('leave', 'staff_records', part('leave')) },
+  {
+    table: 'leave_requests',
+    staff: kept('leave', 'staff_records', part('leave'), {
+      note: 'with the day and reason HR cancelled approved leave, and the last day it was approved to',
+    }),
+  },
   { table: 'leave_types', holds: SETTING, checked: { name: 'a kind of leave' } },
   {
     table: 'lenders',
@@ -698,7 +709,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       out('no_personal_value'),
       'its recording and transcript files are erased',
     ),
-    checked: { transcript_file_id: 'the transcript file, which follows its purpose' },
+    checked: {
+      transcript_file_id: 'the transcript file, which follows its purpose',
+      transcript_failure: 'a code: why the recording has no transcript, never its words',
+      transcript_failed_at: 'when the transcription failed',
+      transcript_requested_at: 'when a transcript was asked for again, never by whom',
+      summary_claim_id: 'the summary run holding the call for a moment, no person',
+      summary_claimed_until: 'when that hold ends by itself',
+    },
   },
   { table: 'pump_curves', holds: STOCK },
   { table: 'purchase_orders', holds: STOCK },
@@ -849,6 +867,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'targets', staff: staffRecord(out('work_record')) },
   { table: 'tasks', customer: erased(null, ['title'], part('tasks')) },
   { table: 'tax_rates', holds: SETTING },
+  { table: 'team_membership_changes', staff: staffRecord(out('work_record')) },
   { table: 'teams', holds: SETTING, checked: { name: 'a team’s name' } },
   {
     table: 'unavailability',
@@ -975,7 +994,7 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('documents', 'government_records', part('documents'), {
       ...BY_SCHEME,
       erasedWhole: 'rows',
-      note: 'an intake’s masked copy never filed is erased; never the file in a copy',
+      note: 'an upload never filed is erased, a kept customer’s too, and an intake’s masked copy never filed; never the file in a copy',
     }),
   },
   { purpose: 'import', customer: ownRule('import_purge', out('internal_note')) },
@@ -996,10 +1015,18 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('consents', 'consent_proof', out('no_personal_value')),
   },
   { purpose: 'call_recording', customer: erased('files', 'rows', out('no_personal_value')) },
+  // Read with the chat, a voice note among them, which the person's copy holds as they sent it. A
+  // voice note goes sooner than the rest, when a call recording would (docs/05-database.md §7); a
+  // video is not kept while `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
   { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },
-  { purpose: 'label_sheet', holds: 'a sheet of product labels' },
+  { purpose: 'label_sheet', holds: 'the QR labels of serials and bins' },
+  {
+    // The labels of a dispatch's packages, which name the customer and the place.
+    purpose: 'package_label_sheet',
+    customer: ownRule('package_label_sweep', out('no_personal_value'), 'never the sheet'),
+  },
   { purpose: 'purchase_order_pdf', holds: 'a purchase order to a supplier (cost data)' },
   {
     purpose: 'proforma_pdf',

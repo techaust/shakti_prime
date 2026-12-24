@@ -7,6 +7,8 @@ import type {
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
+  SeenAway,
+  SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
@@ -58,11 +60,33 @@ export function scheduleHref(state: BoardState): Route {
   return `/projects/schedule?${q.toString()}` as Route;
 }
 
+/** The queue of a project's company with Book a visit open for the project, from its page. */
+export function bookVisitHref(entityId: number, projectId: string): Route {
+  const q = new URLSearchParams({ company: String(entityId), tab: 'queue', project: projectId });
+  return `/projects/schedule?${q.toString()}` as Route;
+}
+
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
 export function isDay(value: string | undefined): value is string {
   if (value === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const at = Date.parse(`${value}T00:00:00Z`);
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+}
+
+const DAY_IN_WORDS = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** A day in words with its date, "Monday, 2 June 2098", put together here so every browser reads alike. */
+export function dayInWords(day: string): string {
+  const parts = DAY_IN_WORDS.formatToParts(new Date(`${day}T00:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}`;
 }
 
 /** The day `count` days after `day`. */
@@ -91,6 +115,14 @@ export function istInstant(day: string, time: string): Date {
 /** The time of day in IST of an instant, `HH:MM`. */
 export function istTime(at: Date | string): string {
   return new Date(new Date(at).getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
+}
+
+/**
+ * The last minute of a time away, for people to read: one that ends at midnight in India, as an
+ * approved leave does, ended at 23:59 the day before.
+ */
+export function lastMinuteAway(endsAt: string): string {
+  return istTime(endsAt) === '00:00' ? new Date(Date.parse(endsAt) - 60_000).toISOString() : endsAt;
 }
 
 /** The hour in IST an instant falls in. */
@@ -289,13 +321,17 @@ export function visitStep(
   return reason === '' ? 'askReason' : 'saveWithReason';
 }
 
-/** What the visit form books: a step of a project (a new visit), or a visit to move. */
+/** A drop's place, already checked, with the conflicts the check found or the save was refused for. */
+export type DroppedAt = SlotMove & { conflicts: ScheduleConflictDto[] };
+
+/** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
 export type VisitTarget =
   | {
       mode: 'propose';
       entityId: number;
       projectId: string;
-      milestoneId: string;
+      milestoneId: string | null;
+      subsidyStage: SubsidyVisitStage | null;
       /** The project and step, as the dialog's title names them. */
       label: string;
     }
@@ -311,8 +347,7 @@ export type VisitTarget =
         endsAt: string;
       };
       label: string;
-      /** A drop's place, already checked, with the conflicts it found. */
-      dropped?: SlotMove & { conflicts: ScheduleConflictDto[] };
+      dropped?: DroppedAt;
     };
 
 /** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
@@ -328,6 +363,19 @@ export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | unde
   return target.mode === 'move' ? target.dropped?.conflicts : undefined;
 }
 
+/**
+ * The time away among the clashes a form shows, sent with the reason: the save alone reads approved
+ * leave the schedule does not hold yet, and asks again for any the person was not shown.
+ */
+export function seenAwayIn(shown: readonly ScheduleConflictDto[] | undefined): SeenAway[] {
+  const seen = new Map<string, SeenAway>();
+  for (const { kind, personId, unavailabilityKind } of shown ?? []) {
+    if (kind !== 'unavailable') continue;
+    seen.set(`${personId}:${unavailabilityKind ?? ''}`, { personId, kind: unavailabilityKind });
+  }
+  return [...seen.values()];
+}
+
 /** The check of a plan: the visit being moved by its id, a new one with none. */
 export function checkInputOf(target: VisitTarget, visit: SlotMove) {
   return {
@@ -338,15 +386,26 @@ export function checkInputOf(target: VisitTarget, visit: SlotMove) {
   };
 }
 
-/** The command's input for a plan: a proposal for the step, or a move of the visit. */
-export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason: string | null) {
+/**
+ * The command's input for a plan: a proposal for the step, or a move of the visit, with the reason
+ * and the clashes it was given for, when any were shown.
+ */
+export function saveInputOf(
+  target: VisitTarget,
+  visit: SlotMove,
+  overrideReason: string | null,
+  shown?: readonly ScheduleConflictDto[],
+) {
+  const seenAway = seenAwayIn(shown);
   return target.mode === 'propose'
     ? {
         entityId: target.entityId,
         projectId: target.projectId,
         milestoneId: target.milestoneId,
+        subsidyStage: target.subsidyStage,
         ...visit,
         overrideReason,
+        seenAway,
       }
-    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason };
+    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason, seenAway };
 }

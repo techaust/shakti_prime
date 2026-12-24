@@ -1,6 +1,26 @@
-import { hasGrant, type PermissionGrant } from '@shakti/contracts';
+import { hasGrant, type PermissionGrant, type RoleKey } from '@shakti/contracts';
+import type {
+  StaffMenu,
+  StaffMenuEntry,
+  StaffScreen,
+  StaffSettingsGroup,
+} from '../components/shell/staff-menu';
+import {
+  FLAT_MENU_ENTRIES,
+  HOME,
+  MENU_AREAS,
+  MY_WORK,
+  PHONE_BAR_PINS,
+  PINS,
+  REPORTS,
+  SETTINGS,
+  SETTINGS_GROUPS,
+  type MenuEntry,
+  type MenuEntryKey,
+} from '../menu';
+import type { KeptMessages } from '../i18n/client-messages';
 import { NAV_ITEMS, type NavItem } from '../nav';
-import { PALETTE_ACTIONS, type PaletteAction } from './palette';
+import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette';
 
 // What the principal's grants open in the shell: the menu's screens, the palette's actions and
 // its search. Decided on the server, where the layout builds what the shell draws (`shellNav()`):
@@ -10,9 +30,114 @@ import { PALETTE_ACTIONS, type PaletteAction } from './palette';
 export function visibleNav(grants: readonly PermissionGrant[]): NavItem[] {
   return NAV_ITEMS.filter(
     (item) =>
-      item.requires.every((g) => hasGrant(grants, g.key, g.scope)) &&
+      holdsAll(grants, item.requires) &&
       (item.anyOf === undefined || item.anyOf.some((g) => hasGrant(grants, g.key, g.scope))),
   );
+}
+
+function holdsAll(grants: readonly PermissionGrant[], needed: readonly PermissionGrant[]): boolean {
+  return needed.every((g) => hasGrant(grants, g.key, g.scope));
+}
+
+/** The screens of these ids that the grants open, in the order the ids are given. */
+function openScreens(open: readonly NavItem[], ids: readonly string[]): StaffScreen[] {
+  return ids.flatMap((id) => {
+    const item = open.find((i) => i.id === id);
+    return item === undefined ? [] : [{ id, href: item.href, label: item.label }];
+  });
+}
+
+/** An entry as these grants open it; undefined when they open none of its screens. */
+function staffEntry(
+  grants: readonly PermissionGrant[],
+  open: readonly NavItem[],
+  entry: Omit<MenuEntry, 'icon'>,
+): StaffMenuEntry | undefined {
+  if (!holdsAll(grants, entry.also ?? [])) return undefined;
+  const screens = openScreens(open, entry.screens).map((screen) =>
+    entry.href === undefined ? screen : { ...screen, href: entry.href },
+  );
+  const [first] = screens;
+  if (first === undefined) return undefined;
+  return {
+    key: entry.key,
+    href: first.href,
+    screens,
+    at: [...screens.map((screen) => screen.href), ...(entry.under ?? [])],
+  };
+}
+
+/**
+ * The menu these grants open: Home, the pinned screens, the areas and Reports, then the settings
+ * and the person's own work. With few entries there are no areas: the pins come first and the
+ * other entries follow, all in one list. A role's key only orders the pins; every line stands on a
+ * grant, so a customised role gets what its own grants open.
+ */
+export function staffMenu(grants: readonly PermissionGrant[], roleKey: RoleKey): StaffMenu {
+  const open = visibleNav(grants);
+  const areas = MENU_AREAS.flatMap(({ key, entries }) => {
+    const shown = entries.flatMap((entry) => staffEntry(grants, open, entry) ?? []);
+    return shown.length === 0 ? [] : [{ key, entries: shown }];
+  });
+  const entries = areas.flatMap((area) => area.entries);
+  const wanted: readonly MenuEntryKey[] = roleKey in PINS ? PINS[roleKey as keyof typeof PINS] : [];
+  const pins = wanted.flatMap((key) => entries.find((entry) => entry.key === key) ?? []);
+  const flat = entries.length <= FLAT_MENU_ENTRIES;
+  const settings = staffSettings(grants).flatMap((group) => group.lines);
+  return {
+    // Home asks for no grant, so everyone signed in has it.
+    home: staffEntry(grants, open, HOME) ?? { key: 'home', href: '/home', screens: [], at: [] },
+    lines: flat ? [...pins, ...entries.filter((entry) => !pins.includes(entry))] : pins,
+    areas: flat ? [] : areas,
+    bar: pins.slice(0, PHONE_BAR_PINS),
+    reports: staffEntry(grants, open, REPORTS),
+    settings:
+      settings.length === 0
+        ? undefined
+        : {
+            key: SETTINGS.key,
+            href: SETTINGS.href,
+            screens: [],
+            at: settings.flatMap((line) => line.screens.map((screen) => screen.href)),
+          },
+    myWork: staffEntry(grants, open, MY_WORK),
+  };
+}
+
+/** The settings these grants open, group by group; a group with no line is left out. */
+export function staffSettings(grants: readonly PermissionGrant[]): StaffSettingsGroup[] {
+  const open = visibleNav(grants);
+  return SETTINGS_GROUPS.flatMap(({ key, lines }) => {
+    const shown = lines.flatMap((line) => {
+      const screens = openScreens(open, line.screens);
+      const [first] = screens;
+      return first === undefined ? [] : [{ key: line.key, href: first.href, screens }];
+    });
+    return shown.length === 0 ? [] : [{ key, lines: shown }];
+  });
+}
+
+/**
+ * The names a person's own menu, tabs and search box can show, for the messages every staff page
+ * sends (WEB-1): a tele-caller's page carries the names of their eighteen screens, not of ninety,
+ * and nobody's page names a screen they may not open. What is told of any screen by its name (the
+ * Activity log, feedback) gets the name from the server.
+ */
+export function menuWords(grants: readonly PermissionGrant[], menu: StaffMenu): KeptMessages {
+  const entries = [
+    menu.home,
+    ...menu.lines,
+    ...menu.areas.flatMap((area) => area.entries),
+    menu.reports,
+    menu.settings,
+    menu.myWork,
+  ].flatMap((entry) => entry?.key ?? []);
+  return {
+    nav: visibleNav(grants).map((item) => item.label),
+    'shell.menu': entries,
+    'shell.menuAreas': menu.areas.map((area) => area.key),
+    'shell.phoneBar': [menu.home.key, ...menu.bar.map((entry) => entry.key), 'menu'],
+  };
 }
 
 /** The actions these grants allow, in palette order. */
@@ -21,13 +146,16 @@ export function visibleActions(grants: readonly PermissionGrant[]): PaletteActio
 }
 
 /**
- * Whether these grants can search anything: leads, team members for a user administrator, or
- * (H4) serials for whoever opens a serial's page.
+ * What these grants find in the palette's search besides pages (`searchRecords()`): customers and
+ * dealers with whatever else the person reads; quotes, projects, vendors, stock records or team
+ * members only; or nothing, for a role whose work is on none of them.
  */
-export function canSearch(grants: readonly PermissionGrant[]): boolean {
-  return (
-    hasGrant(grants, 'crm.lead.read', 'own') ||
-    hasGrant(grants, 'admin.users.write', 'all') ||
-    hasGrant(grants, 'inventory.stock.read', 'entity')
-  );
+export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
+  if (hasGrant(grants, 'crm.account.read', 'own')) return 'customers';
+  return hasGrant(grants, 'crm.lead.read', 'own') ||
+    hasGrant(grants, 'projects.read', 'own') ||
+    hasGrant(grants, 'inventory.stock.read', 'own') ||
+    hasGrant(grants, 'admin.users.write', 'all')
+    ? 'records'
+    : 'pages';
 }

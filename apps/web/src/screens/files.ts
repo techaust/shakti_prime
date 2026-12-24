@@ -1,9 +1,8 @@
-import type { UploadContentType } from '@shakti/contracts';
-import { UPLOAD_CONTENT_TYPES } from './contract-values';
+import type { StoredContentType } from '@shakti/contracts';
 
 // Upload helpers the screens share, safe for the browser (types only from the contracts).
 
-/** Each upload type's key under `files.types` (its name) and `files.shortTypes`. */
+/** Each kept type's key under `files.types` (its name) and `files.shortTypes`. */
 export const FILE_TYPE_KEYS = {
   'image/jpeg': 'jpeg',
   'image/png': 'png',
@@ -13,12 +12,20 @@ export const FILE_TYPE_KEYS = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'audio/wav': 'wav',
-} as const satisfies Record<UploadContentType, string>;
-export type FileTypeKey = (typeof FILE_TYPE_KEYS)[UploadContentType];
+  // A customer's WhatsApp sounds and videos, never uploaded.
+  'audio/aac': 'aac',
+  'audio/amr': 'amr',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/ogg': 'ogg',
+  'video/mp4': 'mp4',
+  'video/3gpp': 'threeGp',
+} as const satisfies Record<StoredContentType, string>;
+export type FileTypeKey = (typeof FILE_TYPE_KEYS)[StoredContentType];
 
 export function fileTypeKey(type: string): FileTypeKey | undefined {
-  return (UPLOAD_CONTENT_TYPES as readonly string[]).includes(type)
-    ? FILE_TYPE_KEYS[type as UploadContentType]
+  return Object.hasOwn(FILE_TYPE_KEYS, type)
+    ? FILE_TYPE_KEYS[type as StoredContentType]
     : undefined;
 }
 

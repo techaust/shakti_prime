@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Field,
   Input,
+  Textarea,
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
@@ -18,6 +19,8 @@ import type { SyntheticEvent } from 'react';
 import { editSuggestion } from '../../actions/agents';
 import { agentFieldName } from '../../screens/agents';
 import { dueFromLocal, localFromIso } from '../../screens/customers';
+import { DateTime } from '../date-time';
+import { WroteAgain } from './wrote-again';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -81,8 +84,9 @@ function EditSuggestionForm({
     // Only the fields the person changed are sent: one left as it was is not an edit.
     const changes: Record<string, string> = {};
     for (const field of item.fields) {
-      const typed = formText(data, field.name);
-      if (typed === startingValue(field)) continue;
+      // A form sends a text box's line breaks as CR LF; the suggestion keeps them as LF.
+      const typed = formText(data, field.name).replaceAll('\r\n', '\n');
+      if (typed === startingValue(field).trim()) continue;
       // A time the browser could not read stays as typed; the command refuses it in words.
       changes[field.name] = field.kind === 'date_time' ? (dueFromLocal(typed) ?? typed) : typed;
     }
@@ -95,6 +99,18 @@ function EditSuggestionForm({
         <DialogTitle>{t('inbox.editTitle')}</DialogTitle>
         <DialogDescription>{t('inbox.editIntro')}</DialogDescription>
       </DialogHeader>
+      {item.answers === null ? null : (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-text-muted">{t('inbox.answers')}</p>
+          <p className="break-words whitespace-pre-line">
+            {item.answers.body ?? t('inbox.answersFile')}
+          </p>
+          <p className="text-text-muted">
+            <DateTime value={item.answers.sentAt} />
+          </p>
+        </div>
+      )}
+      <WroteAgain item={item} live newTab />
       {item.fields.map((field) => {
         const name = agentFieldName(field.name);
         const label = name === undefined ? field.name : t(`fields.${name}`);
@@ -111,6 +127,22 @@ function EditSuggestionForm({
               name={field.name}
               type="datetime-local"
               defaultValue={startingValue(field)}
+              required
+            />
+          </Field>
+        ) : field.name === 'body' ? (
+          <Field
+            key={field.name}
+            id={`suggestion-${field.name}`}
+            label={label}
+            helper={t('inbox.bodyHelper', { max: field.maxLength ?? 600 })}
+            error={error}
+          >
+            <Textarea
+              name={field.name}
+              defaultValue={startingValue(field)}
+              maxLength={field.maxLength ?? 600}
+              rows={8}
               required
             />
           </Field>

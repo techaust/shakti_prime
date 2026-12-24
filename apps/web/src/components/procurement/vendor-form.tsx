@@ -1,6 +1,6 @@
 'use client';
 
-import type { VendorDto } from '@shakti/contracts';
+import type { VendorDto, VendorNamesakeDto, VendorsNamedDto } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -17,11 +17,12 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
-import { createVendor, updateVendor } from '../../actions/procurement';
+import { createVendor, findVendorsNamed, updateVendor } from '../../actions/procurement';
 import { VENDOR_KINDS } from '../../screens/contract-values';
+import { lookUpFirst, namesakeWords } from '../../screens/vendor-namesakes';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 
 const FIELDS = [
   'name',
@@ -43,7 +44,9 @@ function daysOf(typed: string): number | undefined {
 
 /**
  * Adds a vendor of the group, or edits one: its name, GSTIN (which gives the state and the PAN),
- * the PAN of a supplier without GST registration, its address, payment terms and delivery time.
+ * the PAN of a supplier without GST registration, its address, payment terms and delivery time. A
+ * new vendor with no GSTIN is first looked up by name: vendors of that name already on the list are
+ * shown, and the person adds it anyway or goes back.
  */
 export function VendorFormDialog({
   vendor,
@@ -61,12 +64,20 @@ export function VendorFormDialog({
   const create = useCommand(createVendor);
   const update = useCommand(updateVendor);
   const { pending, failure } = vendor === undefined ? create : update;
+  const look = useQuery<VendorsNamedDto>();
+  // The vendors found under a name, until the name or the GSTIN changes. The name is kept with them,
+  // so a name typed while the answer was on its way is looked up again before it is added.
+  const [namesakes, setNamesakes] = useState<{ name: string; vendors: VendorNamesakeDto[] }>();
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [daysWrong, setDaysWrong] = useState<'paymentTermsDays' | 'leadTimeDays' | undefined>();
 
+  function lookAgain() {
+    setNamesakes(undefined);
+  }
+
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || look.pending) return;
     const data = new FormData(e.currentTarget);
     const terms = daysOf(formText(data, 'paymentTermsDays'));
     const lead = daysOf(formText(data, 'leadTimeDays'));
@@ -111,8 +122,22 @@ export function VendorFormDialog({
       );
       onSaved(saved);
     };
-    if (vendor === undefined) create.run(input, done);
-    else update.run({ vendorId: vendor.id, ...input }, done);
+    if (vendor !== undefined) {
+      update.run({ vendorId: vendor.id, ...input }, done);
+      return;
+    }
+    const name = input.name.trim();
+    if (!lookUpFirst(name, gstin, namesakes?.name)) {
+      create.run(input, done);
+      return;
+    }
+    look.load(
+      () => findVendorsNamed({ name }),
+      ({ vendors }) => {
+        if (vendors.length > 0) setNamesakes({ name, vendors });
+        else create.run(input, done);
+      },
+    );
   }
 
   return (
@@ -137,6 +162,7 @@ export function VendorFormDialog({
               maxLength={160}
               autoComplete="organization"
               defaultValue={vendor?.name ?? ''}
+              onChange={lookAgain}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -152,6 +178,7 @@ export function VendorFormDialog({
                 autoComplete="off"
                 autoCapitalize="characters"
                 defaultValue={vendor?.gstin ?? ''}
+                onChange={lookAgain}
               />
             </Field>
             <Field
@@ -260,12 +287,23 @@ export function VendorFormDialog({
             />
           </Field>
           <FailureMessage failure={formFailure} />
+          <FailureMessage failure={look.failure} />
+          {namesakes === undefined ? null : (
+            <div role="alert" className="flex flex-col gap-1 text-sm">
+              <p>{t('namesakes', { count: namesakes.vendors.length })}</p>
+              <ul className="flex list-disc flex-col gap-1 pl-5">
+                {namesakes.vendors.map((v) => (
+                  <li key={v.id}>{namesakeWords(v, (gstin) => t('namesakeGstin', { gstin }))}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
+            <Button type="submit" pending={pending || look.pending}>
+              {namesakes === undefined ? t('submit') : t('addAnyway')}
             </Button>
           </DialogFooter>
         </form>

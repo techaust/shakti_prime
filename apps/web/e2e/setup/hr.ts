@@ -1,6 +1,6 @@
 // HR1's journey fixtures (`e2e/hr.spec.ts`), written by the seed on the host as the table owner:
 // the tele-caller and the team lead on company 1's staff, the tele-caller reporting to the team
-// lead; per project a leave type of company 1 whose balance for the tele-caller is topped up to
+// lead, and so does a person with no sign-in, for whom HR asks; per project a leave type of company 1 whose balance for the tele-caller is topped up to
 // the starting days, so each project's balance is its own; the snapshot company's staff, for the
 // directory's picture; and, per project, the first day after its latest request, so a run never
 // asks for a day an earlier run took. Every name, day and figure here is a test value for these
@@ -60,6 +60,24 @@ function dayAfter(iso: string): string {
   return next.toISOString().slice(0, 10);
 }
 
+/**
+ * The first day a project's journey may ask for: each project asks in a decade of its own, so the
+ * latest request of its own type is the latest of its decade.
+ */
+async function freeDay(
+  m: Sql,
+  employee: string,
+  leaveType: string,
+  project: ProjectName,
+): Promise<string> {
+  const [latest] = await m<{ day: string | null }[]>`
+    select max(to_date)::text as day from leave_requests
+     where employee_id = ${employee} and leave_type_id = ${leaveType}`;
+  return latest?.day === null || latest?.day === undefined
+    ? HR_JOURNEY.firstLeaveDays[project]
+    : dayAfter(latest.day);
+}
+
 /** Makes the HR fixtures and answers, per project, the first leave day its journey may ask for. */
 export async function ensureHrJourneys(ids: {
   executive: string;
@@ -67,7 +85,10 @@ export async function ensureHrJourneys(ids: {
   teamLead: string;
   snapshotLead: string;
   snapshotTracker: string;
-}): Promise<{ leaveDays: Record<ProjectName, string> }> {
+}): Promise<{
+  leaveDays: Record<ProjectName, string>;
+  noSignInLeaveDays: Record<ProjectName, string>;
+}> {
   // Each write is idempotent, so a seed stopped halfway is completed by the next.
   return asMigrator(async (m) => {
     const by = ids.executive;
@@ -92,7 +113,19 @@ export async function ensureHrJourneys(ids: {
       by,
     );
 
+    const noSignIn = await ensureEmployee(
+      m,
+      {
+        ...HR_JOURNEY.noSignIn,
+        entityId: HR_JOURNEY.entityId,
+        userId: null,
+        managerId: lead,
+      },
+      by,
+    );
+
     const leaveDays = {} as Record<ProjectName, string>;
+    const noSignInLeaveDays = {} as Record<ProjectName, string>;
     for (const project of PROJECTS) {
       const typeId = await ensureLeaveType(m, HR_JOURNEY.leaveTypes[project], by);
       const [held] = await m<{ days: string }[]>`
@@ -105,15 +138,8 @@ export async function ensureHrJourneys(ids: {
                    values (${newId()}, ${HR_JOURNEY.entityId}, ${asker}, ${typeId}, 'grant',
                            ${short}, ${HR_JOURNEY.grantReason}, ${by})`;
       }
-      // Each project asks in a decade of its own, so the latest of its own type is the latest
-      // of its decade.
-      const [latest] = await m<{ day: string | null }[]>`
-          select max(to_date)::text as day from leave_requests
-           where employee_id = ${asker} and leave_type_id = ${typeId}`;
-      leaveDays[project] =
-        latest?.day === null || latest?.day === undefined
-          ? HR_JOURNEY.firstLeaveDays[project]
-          : dayAfter(latest.day);
+      leaveDays[project] = await freeDay(m, asker, typeId, project);
+      noSignInLeaveDays[project] = await freeDay(m, noSignIn, typeId, project);
     }
 
     const snapshot = SNAPSHOT_COMPANY.entityId;
@@ -142,6 +168,6 @@ export async function ensureHrJourneys(ids: {
       { ...HR_JOURNEY.snapshot.helper, entityId: snapshot, userId: null, managerId: snapLead },
       by,
     );
-    return { leaveDays };
+    return { leaveDays, noSignInLeaveDays };
   });
 }

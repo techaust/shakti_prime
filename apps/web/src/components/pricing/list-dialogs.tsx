@@ -1,6 +1,6 @@
 'use client';
 
-import type { PriceListDto } from '@shakti/contracts';
+import type { PriceListDto, UnpricedCountDto } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -16,14 +16,19 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
-import { approvePriceList, archivePriceList, createPriceList } from '../../actions/pricing';
-import { istToday } from '../../screens/audit';
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import {
+  approvePriceList,
+  archivePriceList,
+  countUnpriced,
+  createPriceList,
+} from '../../actions/pricing';
+import { istToday } from '../../screens/ist';
 import { PRICE_TIER_CODES } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 
 const FIELDS = ['tierCode', 'entityId', 'effectiveFrom'] as const;
 
@@ -137,6 +142,34 @@ export function NewListDialog({
   );
 }
 
+/** How many items and kits the list leaves without a price, which no quote can then use from it. */
+function Unpriced({
+  counts,
+  counting,
+}: {
+  counts: UnpricedCountDto | undefined;
+  counting: boolean;
+}) {
+  const t = useTranslations('priceMaster.approveDialog');
+  if (counts === undefined) {
+    return counting ? (
+      <p role="status" className="text-text-muted">
+        {t('counting')}
+      </p>
+    ) : null;
+  }
+  return (
+    <p role="status">
+      {counts.items === 0 && counts.kits === 0
+        ? t('allPriced')
+        : [
+            ...(counts.items === 0 ? [] : [t('unpricedItems', { count: counts.items })]),
+            ...(counts.kits === 0 ? [] : [t('unpricedKits', { count: counts.kits })]),
+          ].join(' ')}
+    </p>
+  );
+}
+
 /** Approves a draft list: from its start date, quotes use its prices. */
 export function ApproveListDialog({
   list,
@@ -154,6 +187,13 @@ export function ApproveListDialog({
   const t = useTranslations('priceMaster.approveDialog');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(approvePriceList);
+  // What the list leaves out is said before it is approved, so Approve waits for the count.
+  const counting = useQuery<UnpricedCountDto>();
+  const [unpriced, setUnpriced] = useState<UnpricedCountDto>();
+  const { load } = counting;
+  useEffect(() => {
+    load(() => countUnpriced({ priceListId: list.id }), setUnpriced);
+  }, [load, list.id]);
   return (
     <Dialog
       open
@@ -168,13 +208,15 @@ export function ApproveListDialog({
             {t('intro', { from: formatDate(list.effectiveFrom) })}
           </DialogDescription>
         </DialogHeader>
-        <FailureMessage failure={failure} />
+        <Unpriced counts={unpriced} counting={counting.failure === undefined} />
+        <FailureMessage failure={failure ?? counting.failure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('cancel')}
           </Button>
           <Button
             pending={pending}
+            disabled={unpriced === undefined}
             onClick={() => {
               run({ priceListId: list.id }, (approved) => {
                 toast.success(t('done', { list: listName }));

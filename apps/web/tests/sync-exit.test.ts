@@ -12,6 +12,7 @@ import {
   resumeProject,
   saveSurvey,
   WORKSHOP_DEFAULTS,
+  istCalendarDate,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
@@ -49,6 +50,12 @@ let field: FieldKeys;
 let fx: FieldFixture;
 
 afterAll(async () => {
+  // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+  // leave the company, and are never removed themselves: the audit trail names them.
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where entity_id = ${E} and user_id in
+               (select id from users where name in ('G4 sync engineer one', 'G4 sync engineer two'))`,
+  );
   await (fx as FieldFixture | undefined)?.remove();
   await closeOutboxDb();
   await closeAuthDb();
@@ -263,7 +270,8 @@ describe('two phones five days offline, the office meanwhile, every command answ
           {
             id: lineId,
             category: 'fuel',
-            spentOn: at(2).toISOString().slice(0, 10),
+            // The day in India, as the phone dates it.
+            spentOn: istCalendarDate(at(2)),
             amount: '410.00',
             description: 'Diesel for the visit',
             receiptFileId: await upload('expense_receipt'),

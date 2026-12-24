@@ -160,19 +160,28 @@ export function TeamAttendanceScreen({
     {
       id: 'place',
       header: t('columns.place'),
-      cell: (r) => (r.atSite ? t('team.atSite') : (r.placeName ?? t('team.noOffice'))),
+      cell: (r) =>
+        r.atSite
+          ? t('team.atSite')
+          : // With no place sent, no office was looked for: the distance says so.
+            (r.placeName ?? (r.accuracyM === null ? '' : t('team.noOffice'))),
     },
     {
       id: 'distance',
       header: t('columns.distance'),
       numeric: true,
-      cell: (r) => (r.distanceM === null ? '' : t('team.metres', { count: r.distanceM })),
+      cell: (r) =>
+        r.accuracyM === null
+          ? t('team.noPlaceSent')
+          : r.distanceM === null
+            ? ''
+            : t('team.metres', { count: r.distanceM }),
     },
     {
       id: 'accuracy',
       header: t('columns.accuracy'),
       numeric: true,
-      cell: (r) => t('team.metres', { count: r.accuracyM }),
+      cell: (r) => (r.accuracyM === null ? '' : t('team.metres', { count: r.accuracyM })),
     },
     {
       id: 'actions',

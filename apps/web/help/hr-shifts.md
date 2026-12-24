@@ -10,4 +10,4 @@ Working hours, lunch breaks and weekly days off.
 
 ## Good to know
 
-- Each person's shift is chosen on their page in [People](/hr/people).
+- Each person's shift is chosen on their page in [Staff](/hr/people).

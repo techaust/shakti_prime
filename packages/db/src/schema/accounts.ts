@@ -41,6 +41,13 @@ export const accounts = pgTable(
      * unqualified lead (BLUEPRINT §7.9); the customer is archived with it.
      */
     anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
+    /**
+     * When a person's erasure reached this customer: erased with them, kept for the tax records, or
+     * left by the one person who asked. Such a customer is never merged again and no merge of it is
+     * undone, so nothing the erasure decided comes back (docs/07-security.md §5). Set by
+     * `app.erase_privacy_subject()` alone and never cleared (`app.guard_account_erasure()`).
+     */
+    erasureReachedAt: timestamp('erasure_reached_at', { withTimezone: true }),
     ...archivable,
     ...timestamps,
     ...actorsRequired,
@@ -149,9 +156,7 @@ export const customerSites = pgTable(
     address: text('address'),
     village: text('village'),
     /** The village as the import's dedupe compares it; see `contacts.name_key`. */
-    villageKey: text('village_key').generatedAlwaysAs(
-      sql`regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')`,
-    ),
+    villageKey: text('village_key').generatedAlwaysAs(sql`app.match_key(village)`),
     tehsil: text('tehsil'),
     district: text('district'),
     pin: text('pin'),

@@ -9,6 +9,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -43,6 +44,7 @@ import {
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { purchaseOrderPdfFileId } from '../../src/procurement/po-pdf';
 import { stockMove } from '../../src/stock/move';
+import { orderSeen } from '../fixtures/seen';
 import {
   averageOf,
   costOf,
@@ -145,7 +147,7 @@ const draft = (extra: Record<string, unknown> = {}) => ({
 /** A sent order of `lines`, drafted by the manager and approved by the checker. */
 async function sentOrder(lines: unknown[], entityId = 1): Promise<Ref> {
   const po = await run<Ref>(manager, createPurchaseOrder, draft({ entityId, lines }));
-  await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+  await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
   return run<Ref>(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
 }
 
@@ -202,7 +204,7 @@ describe('procurement.po.create / update', () => {
       type: 'procurement.po.drafted',
       payload: { source: 'manual', vendorId: vendor, lineCount: 1 },
     });
-    const told = JSON.stringify([recorded.records, emitted.records]);
+    const told = withoutIds([recorded.records, emitted.records]);
     expect(told).not.toMatch(/1000|"rate"|amount/);
   });
 
@@ -311,7 +313,7 @@ describe('procurement.po.approve (question 5 (a))', () => {
       draft({ lines: [{ itemId: f.cable, qty: '1', rate: '100000' }] }),
     );
     await expect(
-      run(checker, approvePurchaseOrder, { purchaseOrderId: po.id }),
+      run(checker, approvePurchaseOrder, await orderSeen(checker, po.id)),
     ).resolves.toMatchObject({
       state: 'approved',
     });
@@ -325,13 +327,13 @@ describe('procurement.po.approve (question 5 (a))', () => {
       draft({ lines: [{ itemId: f.cable, qty: '1', rate: '169491.53' }] }),
     );
     await expect(
-      run(checker, approvePurchaseOrder, { purchaseOrderId: po.id }),
+      run(checker, approvePurchaseOrder, await orderSeen(checker, po.id)),
     ).rejects.toMatchObject({
       code: 'forbidden',
       details: { reason: 'po_approval_limit' },
     });
     await expect(
-      run(executive, approvePurchaseOrder, { purchaseOrderId: po.id }),
+      run(executive, approvePurchaseOrder, await orderSeen(checker, po.id)),
     ).resolves.toMatchObject({
       state: 'approved',
     });
@@ -340,7 +342,7 @@ describe('procurement.po.approve (question 5 (a))', () => {
   it('refuses an approver their own draft, unless they are an Executive', async () => {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
     await expect(
-      run(manager, approvePurchaseOrder, { purchaseOrderId: po.id }),
+      run(manager, approvePurchaseOrder, await orderSeen(checker, po.id)),
     ).rejects.toMatchObject({
       code: 'forbidden',
       details: { reason: 'po_self_approval' },
@@ -351,7 +353,7 @@ describe('procurement.po.approve (question 5 (a))', () => {
       draft({ lines: [{ itemId: f.cable, qty: '10', rate: '90000' }] }),
     );
     await expect(
-      run(executive, approvePurchaseOrder, { purchaseOrderId: own.id }),
+      run(executive, approvePurchaseOrder, await orderSeen(checker, own.id)),
     ).resolves.toMatchObject({
       state: 'approved',
     });
@@ -364,7 +366,7 @@ describe('procurement.po.approve (question 5 (a))', () => {
       draft({ lines: [{ itemId: f.cable, qty: '1' }] }),
     );
     await expect(
-      run(checker, approvePurchaseOrder, { purchaseOrderId: po.id }),
+      run(checker, approvePurchaseOrder, await orderSeen(checker, po.id)),
     ).rejects.toMatchObject({
       details: { reason: 'po_lines_incomplete' },
     });
@@ -374,12 +376,12 @@ describe('procurement.po.approve (question 5 (a))', () => {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
     for (const role of ['general_manager', 'store_manager', 'accounts', 'agent:chief'] as const) {
       await expect(
-        run(principalFor(role, [1]), approvePurchaseOrder, { purchaseOrderId: po.id }),
+        run(principalFor(role, [1]), approvePurchaseOrder, await orderSeen(checker, po.id)),
       ).rejects.toMatchObject({ code: 'forbidden' });
     }
     const two = await run<Ref>(manager, createPurchaseOrder, draft({ entityId: 2 }));
     await expect(
-      run(managerOne, approvePurchaseOrder, { purchaseOrderId: two.id }),
+      run(managerOne, approvePurchaseOrder, await orderSeen(checker, two.id)),
     ).rejects.toMatchObject({
       code: 'not_found',
       details: { reason: 'purchase_order_missing' },
@@ -387,10 +389,146 @@ describe('procurement.po.approve (question 5 (a))', () => {
   });
 });
 
+/** An order's state and approver as stored, and how many times its approval was announced. */
+async function approvalOf(poId: string) {
+  const [row] = await asMigrator(
+    (m) => m<{ state: string; approved_by: string | null; announced: number }[]>`
+      select p.state, p.approved_by,
+             (select count(*)::int from outbox_events e
+               where e.aggregate_id = p.id::text and e.type = 'procurement.po.approved') as announced
+        from purchase_orders p where p.id = ${poId}`,
+  );
+  return row;
+}
+
+describe('procurement.po.approve: the order the approver was shown', () => {
+  const CHANGED = { code: 'conflict', details: { reason: 'concurrent_change' } };
+  const NOT_APPROVED = { state: 'draft', approved_by: null, announced: 0 };
+
+  /** Drafts an order, has it changed after the checker read it, and approves as they read it. */
+  async function changedUnderTheQuestion(change: (po: Ref) => Promise<unknown>): Promise<Ref> {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const seen = await orderSeen(checker, po.id);
+    expect(seen.seenTotal).toBe('1180.00');
+    await change(po);
+    await expect(run(checker, approvePurchaseOrder, seen)).rejects.toMatchObject(CHANGED);
+    // An Executive, whom no limit holds, is refused the same way.
+    await expect(run(executive, approvePurchaseOrder, seen)).rejects.toMatchObject(CHANGED);
+    expect(await approvalOf(po.id)).toEqual(NOT_APPROVED);
+    return po;
+  }
+  const relined = (line: Record<string, unknown>) => (po: Ref) =>
+    run(manager, updatePurchaseOrder, {
+      purchaseOrderId: po.id,
+      lines: [{ itemId: f.cable, ...line }],
+    });
+
+  it('refuses a quantity changed since, then approves the order as it is read again', async () => {
+    const po = await changedUnderTheQuestion(relined({ qty: '40' }));
+    const again = await orderSeen(checker, po.id);
+    expect(again.seenTotal).toBe('4720.00');
+    await run(checker, approvePurchaseOrder, again);
+    expect(await approvalOf(po.id)).toEqual({
+      state: 'approved',
+      approved_by: checker.id,
+      announced: 1,
+    });
+  });
+
+  it('refuses a rate changed since', async () => {
+    const po = await changedUnderTheQuestion(relined({ qty: '10', rate: '101' }));
+    expect((await orderSeen(checker, po.id)).seenTotal).toBe('1192.00');
+  });
+
+  it('refuses a GST rate changed since', async () => {
+    const setTax = (pct: number) =>
+      asMigrator((m) => m`update tax_rates set rate_pct = ${pct} where item_id = ${f.cable}`);
+    try {
+      const po = await changedUnderTheQuestion(async (order) => {
+        await setTax(28);
+        // The draft takes the rate in force when its lines are saved again.
+        await relined({ qty: '10' })(order);
+      });
+      expect((await orderSeen(checker, po.id)).seenTotal).toBe('1280.00');
+    } finally {
+      await setTax(18);
+    }
+  });
+
+  it('refuses a change that leaves the total as it was', async () => {
+    const po = await changedUnderTheQuestion(relined({ qty: '20', rate: '50' }));
+    expect((await orderSeen(checker, po.id)).seenTotal).toBe('1180.00');
+  });
+
+  it('refuses another total than the order’s, and checks the limit on the real one', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    await relined({ qty: '10', rate: '20000' })(po);
+    const seen = await orderSeen(checker, po.id);
+    expect(seen.seenTotal).toBe('236000.00');
+    // A total below the limit named for an order above it approves nothing.
+    await expect(
+      run(checker, approvePurchaseOrder, { ...seen, seenTotal: '1180.00' }),
+    ).rejects.toMatchObject(CHANGED);
+    await expect(run(checker, approvePurchaseOrder, seen)).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'po_approval_limit' },
+    });
+    expect(await approvalOf(po.id)).toEqual(NOT_APPROVED);
+  });
+
+  it('refuses an approval that does not say what was seen', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const seen = await orderSeen(checker, po.id);
+    for (const input of [
+      { purchaseOrderId: po.id },
+      { purchaseOrderId: po.id, seenTotal: seen.seenTotal },
+      { ...seen, seenUpdatedAt: null },
+    ]) {
+      await expect(run(checker, approvePurchaseOrder, input)).rejects.toMatchObject({
+        code: 'validation_failed',
+      });
+    }
+    expect(await approvalOf(po.id)).toEqual(NOT_APPROVED);
+  });
+
+  it('approves once when two approvers press at once', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const seen = await orderSeen(checker, po.id);
+    const results = await Promise.allSettled([
+      run(checker, approvePurchaseOrder, seen),
+      run(executive, approvePurchaseOrder, seen),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')?.reason).toMatchObject(CHANGED);
+    expect(await approvalOf(po.id)).toMatchObject({ state: 'approved', announced: 1 });
+  });
+
+  it('refuses an agent and a role without the permission before it looks at the order', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const stale = { ...(await orderSeen(checker, po.id)), seenTotal: '1.00' };
+    for (const role of ['agent:chief', 'agent:sizing', 'general_manager', 'accounts'] as const) {
+      await expect(run(principalFor(role, [1]), approvePurchaseOrder, stale)).rejects.toMatchObject(
+        { code: 'forbidden' },
+      );
+    }
+  });
+
+  it('keeps the total seen out of the audit row', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const seen = await orderSeen(checker, po.id);
+    const recorded = memoryAuditSink();
+    await asPrincipal(checker, (context) =>
+      runCommand(approvePurchaseOrder, { context, audit: recorded, outbox }, seen),
+    );
+    expect(recorded.records).toHaveLength(1);
+    expect(withoutIds(recorded.records)).not.toMatch(/1180|seenTotal/);
+  });
+});
+
 describe('procurement.po.send / cancel / close', () => {
   it('sends by email to a vendor’s person, announcing whom without a rate', async () => {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
-    await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
     const emitted = memoryOutboxSink();
     const sent = (await asPrincipal(manager, (context) =>
       runCommand(
@@ -425,7 +563,7 @@ describe('procurement.po.send / cancel / close', () => {
 
   it('are refused without procurement.po.write, and in another company', async () => {
     const two = await run<Ref>(manager, createPurchaseOrder, draft({ entityId: 2 }));
-    await run(checker, approvePurchaseOrder, { purchaseOrderId: two.id });
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, two.id));
     for (const command of [sendPurchaseOrder, cancelPurchaseOrder, closePurchaseOrder]) {
       const input = { purchaseOrderId: two.id, via: 'by_hand', reason: 'x' };
       const body =
@@ -555,7 +693,7 @@ describe('procurement.grn.post', () => {
       'inventory.stock.moved',
       'procurement.receipt.posted',
     ]);
-    expect(JSON.stringify([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
+    expect(withoutIds([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
   });
 
   it('brings every serial in, recorded against its vendor and receipt line', async () => {
@@ -1017,7 +1155,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
   /** An approved order of 10 metres at ₹100. */
   async function approved(): Promise<Ref> {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
-    return run<Ref>(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+    return run<Ref>(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
   }
 
   /** An approved order of 10 metres at ₹100, sent `via`. */
@@ -1032,13 +1170,10 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
 
   it('asks the render worker for the PDF on approval, and for the cancelled one on cancelling', async () => {
     const po = await run<Ref>(manager, createPurchaseOrder, draft());
+    const seen = await orderSeen(checker, po.id);
     const emitted = memoryOutboxSink();
     await asPrincipal(checker, (context) =>
-      runCommand(
-        approvePurchaseOrder,
-        { context, audit, outbox: emitted },
-        { purchaseOrderId: po.id },
-      ),
+      runCommand(approvePurchaseOrder, { context, audit, outbox: emitted }, seen),
     );
     const cancelled = memoryOutboxSink();
     await asPrincipal(manager, (context) =>
@@ -1078,7 +1213,12 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
 
   it('gives the render worker an approved order with its rates, by version', async () => {
     const po = await approved();
+    await asMigrator(
+      (m) => m`update warehouses set address = 'Plot 9, Bagru', pin_code = '303007'
+                where id = (select deliver_to_warehouse_id from purchase_orders where id = ${po.id})`,
+    );
     const print = await readPrint(renderWorker([1]), po.id, 1);
+    expect(print?.hub).toEqual({ addressLines: ['Plot 9, Bagru', '303007'] });
     expect(print?.order).toMatchObject({ id: po.id, state: 'approved' });
     expect(print?.order.lines).toEqual([
       expect.objectContaining({ itemId: f.cable, unitRate: '100.0000', amount: '1000.00' }),
@@ -1104,6 +1244,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
       poNo: po.poNo,
       companyName: expect.any(String) as unknown,
       to: { name: 'Sales desk', email: 'sales@example.com' },
+      senderName: expect.any(String) as unknown,
       replyTo: buyer.email,
     });
     // Another company's worker, an order sent by hand, an order cancelled since: nothing to mail.
@@ -1226,7 +1367,7 @@ describe('the order and receipt reads', () => {
         getPurchaseOrder(context, { purchaseOrderId: po.id }),
       );
       expect(order.poNo).toBe(po.poNo);
-      expect(JSON.stringify(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
+      expect(withoutIds(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
     }
     const rated = await asPrincipal(manager, (context) =>
       getPurchaseOrder(context, { purchaseOrderId: po.id }),
@@ -1246,6 +1387,39 @@ describe('the order and receipt reads', () => {
         getPurchaseOrder(context, { purchaseOrderId: po.id }),
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('tell a rate reader what keeps them from approving a draft, as the approval would, and no other reader', async () => {
+    const holdsOf = async (principal: Principal, purchaseOrderId: string) => {
+      const order = await asPrincipal(principal, (context) =>
+        getPurchaseOrder(context, { purchaseOrderId }),
+      );
+      return 'approvalHolds' in order ? order.approvalHolds : undefined;
+    };
+    const small = await run<Ref>(manager, createPurchaseOrder, draft());
+    expect(await holdsOf(manager, small.id)).toEqual(['po_self_approval']);
+    expect(await holdsOf(checker, small.id)).toEqual([]);
+    // ₹1,69,491.53 with 18 % GST rounds to ₹2,00,000: at the limit.
+    const large = await run<Ref>(
+      manager,
+      createPurchaseOrder,
+      draft({ lines: [{ itemId: f.cable, qty: '1', rate: '169491.53' }] }),
+    );
+    expect(await holdsOf(manager, large.id)).toEqual(['po_self_approval', 'po_approval_limit']);
+    expect(await holdsOf(checker, large.id)).toEqual(['po_approval_limit']);
+    expect(await holdsOf(executive, large.id)).toEqual([]);
+    const unpriced = await run<Ref>(
+      manager,
+      createPurchaseOrder,
+      draft({ lines: [{ itemId: f.cable, qty: '1' }] }),
+    );
+    expect(await holdsOf(executive, unpriced.id)).toEqual(['po_lines_incomplete']);
+    // Whether a total is above a limit says something of the rates, so no one else is told.
+    for (const role of ['general_manager', 'store_manager'] as const) {
+      expect(await holdsOf(principalFor(role, [1]), large.id)).toBeUndefined();
+    }
+    await run(executive, approvePurchaseOrder, await orderSeen(checker, large.id));
+    expect(await holdsOf(manager, large.id)).toEqual([]);
   });
 
   it('list a company’s orders by state with its reorder drafts on top, and its receipts', async () => {

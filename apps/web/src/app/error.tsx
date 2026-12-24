@@ -27,7 +27,9 @@ export default function ErrorScreen({
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
       <div className="flex flex-col gap-2">
         <h1 className="text-h1">{t('title')}</h1>
-        <p className="text-text-muted">{t('body')}</p>
+        <p className="text-text-muted">
+          {t(error.digest === undefined ? 'bodyNoReference' : 'body')}
+        </p>
         {error.digest === undefined ? null : (
           <p className="text-text-muted tabular-nums">
             {app('reference', { reference: referenceFromDigest(error.digest) })}

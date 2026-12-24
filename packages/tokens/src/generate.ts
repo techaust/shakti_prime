@@ -125,6 +125,7 @@ export function reach(
 
 export const GENERATED_TOKENS = [
   'bg',
+  'ground',
   'surface',
   'surface-2',
   'surface-3',
@@ -160,6 +161,10 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
   const surface = dark ? neutral(surfaceL) : bg;
   const surface2 = neutral(surfaceL + sign * 3.2 * spread);
   const surface3 = neutral(surfaceL + sign * 6.4 * spread);
+  // The ground behind the menu and the top bar, so that the work on white stands out. The dark base
+  // already lies below its surface. The tint does not widen with the contrast input: text stands on
+  // it, and in the high-contrast variant the wider borders mark its edge.
+  const ground = dark ? bg : neutral(base.l - 3.7, 1.5);
   const border = neutral(surfaceL + sign * (dark ? 10 : 9.5) * spread);
 
   const min = contrastMinimums(inputs.contrast);
@@ -183,7 +188,20 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
   // (WCAG 1.4.3); they stay a step lighter than muted text.
   const textSubtle = reach(surface2, min.text + 0.1, accent.h, tint, toward);
   // Inputs are identified by their outline alone, so it must reach 3:1 (WCAG 1.4.11).
-  const borderStrong = reach(surface, Math.max(3.2, min.ui + 0.2), accent.h, tint, toward);
+  // The same line goes round the open page in the menu, on the ground, and in the list of the
+  // settings, on surface-2. A light ground is darker than the surface, so the line is measured
+  // there; where surface-2 is the harder one, it reaches the minimum on that too.
+  const lineOnSurface = reach(
+    dark ? surface : ground,
+    Math.max(3.2, min.ui + 0.2),
+    accent.h,
+    tint,
+    toward,
+  );
+  const borderStrong =
+    contrastRatio(lineOnSurface, surface2) >= min.ui
+      ? lineOnSurface
+      : reach(surface2, min.ui + 0.1, accent.h, tint, toward);
 
   // The accent fill carries a white label. When white on the accent input misses the text
   // minimum (only the high-contrast variants), a light theme deepens the fill until it passes;
@@ -219,6 +237,7 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
 
   return {
     bg,
+    ground,
     surface,
     'surface-2': surface2,
     'surface-3': surface3,

@@ -118,6 +118,9 @@ describe('GET /api/v1/admin/integrations (docs/06-api.md §3.7)', () => {
     // The agents' spend, from their runs; the suites' own runs may be in it.
     expect(body.aiSpend.today).toMatch(/^\d+\.\d{2}$/);
     expect(body.aiSpend.monthToDate).toMatch(/^\d+\.\d{2}$/);
+    // And Talk to Shakti's, beside it.
+    expect(body.aiSpend.voice.today).toMatch(/^\d+\.\d{2}$/);
+    expect(body.aiSpend.voice.monthToDate).toMatch(/^\d+\.\d{2}$/);
   });
 
   it('pages the dead letters by the cursor it answers', async () => {
@@ -198,7 +201,12 @@ describe('POST /api/v1/admin/integrations/replay (docs/06-api.md §3.7)', () => 
     const id = await deadLetter();
     expect((await replay(undefined, JSON.stringify({ eventId: id }))).status).toBe(401);
     expect((await replay(manager, JSON.stringify({ eventId: id }))).status).toBe(403);
-    expect((await replay(executive, `eventId=${id}`, 'text/plain')).status).toBe(400);
+    // A body not declared as JSON is refused unread with 415 (ASVS 13.1.5), the event untouched.
+    const notJson = await replay(executive, `eventId=${id}`, 'text/plain');
+    expect(notJson.status).toBe(415);
+    expect(ErrorEnvelope.parse(await notJson.json()).error.details).toEqual({
+      reason: 'content_type_not_json',
+    });
     expect((await replay(executive, '{"eventId": "nope"}')).status).toBe(400);
     expect((await replay(executive, JSON.stringify({ eventId: id }))).status).toBe(200);
     const again = await replay(executive, JSON.stringify({ eventId: id }));

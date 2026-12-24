@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { SIZING_KINDS, TASK_KINDS } from '../../screens/contract-values';
 import { isOneOf as oneOf } from '../../screens/customers';
 import { formatDateTime } from '../../screens/format';
+import { CallTranscript, transcriptStateOf } from '../calling/call-transcript';
 import { PlayRecording } from '../calling/play-recording';
 
 /** A timeline row in words: what happened, a detail when it has one, who and when. */
@@ -13,6 +14,7 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   const sizingT = useTranslations('sizing');
   const tagName = item.payload.tagName;
   const kind = item.payload.kind;
+  const transcript = item.type === 'call_logged' ? transcriptStateOf(item.payload) : undefined;
   const detail =
     item.type === 'note'
       ? item.body
@@ -42,6 +44,13 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
         <PlayRecording
           entityId={item.payload.recordingCompany}
           providerCallId={item.payload.providerCallId}
+        />
+      ) : null}
+      {transcript !== undefined && typeof item.payload.providerCallId === 'string' ? (
+        <CallTranscript
+          key={transcript.state}
+          providerCallId={item.payload.providerCallId}
+          transcript={transcript}
         />
       ) : null}
       <span className="text-text-muted text-xs">

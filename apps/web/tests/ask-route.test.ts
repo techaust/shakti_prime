@@ -130,6 +130,20 @@ describe('POST /api/v1/ask', () => {
     expect(d.transport.calls).toBe(0);
   });
 
+  it('answers 415 to a body that does not say it is JSON, before any model call (ASVS 13.1.5)', async () => {
+    const d = deps(gm);
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
+      const refused = await failure(
+        await askRoute(ask({ question: 'Leads?' }, { 'content-type': type }), d),
+      );
+      expect(refused).toMatchObject({
+        status: 415,
+        body: { error: { details: { reason: 'content_type_not_json' } } },
+      });
+    }
+    expect(d.transport.calls).toBe(0);
+  });
+
   it('answers the day’s caps plainly before any model call or lookup, until midnight in India', async () => {
     const keyValue = memoryKeyValue();
     const now = new Date();

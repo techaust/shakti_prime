@@ -3,7 +3,6 @@
 // types only from the contracts.
 import type { NoticeType } from '@shakti/contracts';
 import type { Route } from 'next';
-import { helpScreenHref } from '../help/registry';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
@@ -20,8 +19,8 @@ export interface NoticeLinkFacts {
   subjectId: string;
   /** AG2: the project of a late step's notice. */
   projectId?: string | null;
-  /** HP1: the screen feedback is about, when the reader may read the feedback. */
-  feedback?: { screen: string } | null;
+  /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
+  feedback?: { href: Route } | null;
 }
 
 /**
@@ -84,9 +83,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return messagesHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
-      return notice.feedback?.screen === undefined
-        ? '/home'
-        : helpScreenHref(notice.feedback.screen);
+      return notice.feedback?.href ?? '/home';
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':
@@ -96,6 +93,3 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
   }
 }
-
-/** How often the bell asks for its count while the page is in view (DECISIONS 29-09-2026). */
-export const BELL_POLL_MS = 15_000;

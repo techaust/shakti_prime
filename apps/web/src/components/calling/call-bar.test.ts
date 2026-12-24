@@ -1,6 +1,14 @@
 import type { ProviderCallDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { clock, elapsedSeconds, serverClockOffset, stillReading } from './call-bar';
+import {
+  clock,
+  elapsedSeconds,
+  serverClockOffset,
+  shownCall,
+  stillReading,
+  withPlaced,
+  withReread,
+} from './call-bar';
 
 const call: ProviderCallDto = {
   id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e0f',
@@ -18,6 +26,43 @@ const call: ProviderCallDto = {
   hasRecording: false,
   callId: null,
 };
+
+describe('the calls the bar holds', () => {
+  const other: ProviderCallDto = {
+    ...call,
+    id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e11',
+    opportunityId: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e12',
+  };
+  const both = withPlaced(withPlaced({}, call), other);
+
+  it('keeps each lead’s unsaved call beside another lead’s', () => {
+    expect(shownCall(both, call.opportunityId, [])).toBe(call);
+    expect(shownCall(both, other.opportunityId, [])).toBe(other);
+    expect(shownCall(both, '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e13', [])).toBeUndefined();
+  });
+
+  it('shows no call whose log is saved, and still shows the others', () => {
+    expect(shownCall(both, call.opportunityId, [call.id])).toBeUndefined();
+    expect(shownCall(both, other.opportunityId, [call.id])).toBe(other);
+    // The next call on the same lead, placed before or after that save, is shown.
+    const next = { ...call, id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e14' };
+    expect(shownCall(withPlaced(both, next), call.opportunityId, [call.id])).toBe(next);
+  });
+
+  it('takes a call read again on its own lead, whichever lead is open', () => {
+    const answered: ProviderCallDto = { ...call, status: 'in_progress' };
+    const held = withReread(both, answered);
+    expect(shownCall(held, call.opportunityId, [])).toBe(answered);
+    expect(shownCall(held, other.opportunityId, [])).toBe(other);
+  });
+
+  it('drops a late answer about a call another has taken the place of', () => {
+    const next = { ...call, id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e14' };
+    const held = withPlaced(both, next);
+    expect(withReread(held, { ...call, status: 'completed' })).toBe(held);
+    expect(withReread({}, call)).toEqual({});
+  });
+});
 
 describe('the call bar’s time', () => {
   it('reads minutes and seconds', () => {

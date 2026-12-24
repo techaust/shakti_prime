@@ -3,23 +3,19 @@ import {
   OpportunityStateSchema,
   SearchInput,
   type LeadSearchHitDto as LeadSearchHit,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { useNameSimilarity } from '../name-match';
 import { parseQueryInput } from '../parse-input';
-import { matchesBySimilarity, phoneDigits } from '../search-text';
+import { mergeHits } from '../search/records';
+import { matchesBySimilarity, phoneDigits, reversedDigits } from '../search-text';
 import { scopeFilter } from './list-leads';
 
 type SearchContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The typed digits backwards, the prefix of `contact_phones.e164_reversed` they end. */
-function reversed(digits: string): string {
-  let out = '';
-  for (const d of digits) out = d + out;
-  return out;
-}
 
 /**
  * The ⌘K search for leads (docs/08-design-system.md §6, Command palette): the leads the caller can see whose
@@ -56,6 +52,26 @@ export async function searchLeads(ctx: SearchContext, rawInput: unknown): Promis
 }
 
 /**
+ * `searchLeads()` for a whole request (the calling workspace's box): a team reader of several
+ * companies is answered company by company (`readAcrossCompanies()`), so they find what they find in
+ * each, the best first. Everyone else's search stays one read.
+ */
+export async function searchLeadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<LeadSearchHit[]> {
+  const input = parseQueryInput(SearchInput, rawInput, 'crm.lead.search');
+  const parts = await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+    searchLeads(ctx, input),
+  );
+  const [only] = parts;
+  return parts.length === 1 && only !== undefined
+    ? only
+    : mergeHits(input, parts, (hit) => hit.customerName);
+}
+
+/**
  * The query `searchLeads` runs, unexecuted, so the security suite can read its plan. Checks the
  * input and the permission first, as `searchLeads` does.
  */
@@ -73,7 +89,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const pl = schema.pipelines;
 
   // The lookup's leads with their place in the search's order (`n`).
-  const phoneReversed = digits === undefined ? null : reversed(digits);
+  const phoneReversed = digits === undefined ? null : reversedDigits(digits);
   const candidate = sql`app.lead_search_ids(${q}::text, ${bySpelling}::boolean, ${phoneReversed}::text, ${input.limit}::integer) with ordinality as candidate(id, n)`;
 
   const query = ctx.tx

@@ -1,42 +1,77 @@
 # Shakti Prime: where the work stands
 
-Prepared 04-10-2026 · last updated 07-10-2026. For: the owners of the Shakti group. Prepared by the development team. One page; the development team replaces it as the work moves on.
+Prepared 04-10-2026 · last updated 23-12-2026. For: the owners of the Shakti group. Prepared by the development team. One page; the development team replaces it as the work moves on.
+
+**In short:** the work is planned in seven phases. The building work of the first six is done, and so is part of the seventh, which prepares the system for daily use. Every screen is now being brought to one finished look. The system is not in daily use yet: it has been tested on made-up records only, and it is not online today. The live system is set up once the screens are finished.
 
 ## What is built
-The system runs on two private sites, one for building and one for review, with invented data only. Nothing is live for daily work yet. Everything below works on the review site today.
 
 **Leads and calling**
-- **Leads:** the leads list with search, the New lead form, the Walk-in customer form for someone at the counter, and the lead board where a lead moves from stage to stage, is handed to a colleague, is set aside for later follow-up, or is marked lost. A lead is won once sales orders exist.
-- **Calling:** the screen for cold callers. It shows the day's queue (callbacks that are due first, then priority and age), records how each call went with one key, and sets the next step itself: a callback, up to three tries for an unanswered lead, then follow-up calls on day 7, 30 and 90. A call is refused outside calling hours or without the customer's consent. A team lead sees the team's queues.
-- **Pipelines and priority:** each sales pipeline's stages, the call outcomes and the rules that rank a lead, set by an Executive; referral partners get a code that credits their leads to them.
-- **Duplicates:** the system spots the same customer entered twice and the same enquiry coming again. A person decides to merge or keep apart, and a merge can be undone. A repeat enquiry joins the lead that is already open.
+- Leads come in from the website, Facebook and Google forms, WhatsApp, a spreadsheet, or a person at the counter. Each new lead goes to a caller who is present.
+- The calling screen shows the day's calls in order, records how each one went, and sets the next step by itself. It refuses a call outside calling hours or without the customer's consent.
+- The same customer entered twice is found, and a person decides whether to join the two records.
+- A qualified lead is handed to a lead converter, who has a screen for follow-ups. Targets, and a home page for each role, show how the day is going.
 
-**Customers, quotes and prices**
-- **Customers:** one record per customer for the whole group, with each company's own relationship; the customer's page shows contacts, sites, leads, the history of the customer's leads and notes, tasks, tags and consent with its proof.
-- **Quotes:** a quote is made from the customer's price list, with GST worked out by the system, numbered without gaps for each company and year, then sent, withdrawn or quoted again. A quote is valid for 15 days and expires by itself after that.
-- **Printed quotes:** each company's letterhead, logo and bank account, printed in the light style whatever theme the person uses.
-- **Sizing:** the pump and rooftop sizing rules, which the quotes use. They work on common engineering values until the group's engineering head confirms the real ones.
-- **Products and prices:** the catalogue of items and kits with their specifications and pump curves, the price lists for each tier with kit prices and the full history of every price change, and the GST rate screen for Accounts.
-- **Imports:** a spreadsheet of leads or customers uploaded, its columns matched, every row checked, then added in one go; the PIN code list is loaded the same way.
+**Customers, quotes and orders**
+- There is one record per customer for the whole group, with each company's own history.
+- Quotes and orders take their prices from the price lists only, and GST is worked out by the system. Each document prints with the company's own name and details, and its letterhead once the group sends it.
+- A customer can accept a quote on WhatsApp. An order over a dealer's credit limit waits until an Executive releases it.
 
-**People and control**
-- **Signing in safely:** passwords with a lockout after repeated mistakes, and an authenticator app for Executives, the General Manager and Accounts.
-- **Team members and roles:** people invited with a role in each company, each role's permissions changed by an Executive, and the Activity log of who changed what and when.
-- **AI assistants:** the Agent Inbox, where an assistant's suggestions wait for a person to approve them, and the Agents screen, where an Executive stops an assistant or sets its daily spending limit. No assistant works yet: the AI service accounts are still to be connected.
-- **Search:** one search box that finds a lead by phone, name or village, including names spelled differently, and a quote by its number.
-- **Looks:** light and dark themes, a higher-contrast option for phones in sunlight, and screens that work on a phone.
+**Stock and buying**
+- Every movement of stock is recorded by godown and bin, with serial numbers and printed labels.
+- Supplier quotes are compared side by side, then ordered and received. Only the people allowed to see supplier rates can see them.
+- A dispatch that needs an e-way bill cannot leave without its number. Returns, warranty claims and stock counts are recorded too.
 
-## What is being built now
-Three pieces are being built side by side:
-1. Notifications at the top of every screen, so a person sees at once what needs them.
-2. Sales orders with the dealer credit check, including releasing an order held for credit.
-3. The Knowledge Vault, where approved company documents are kept and searched.
+**Projects and field work**
+- Each project moves step by step from order to handover, with the PM Surya Ghar subsidy steps, the customer's loan and their documents.
+- Visits are planned on one board. Engineers have an Android app for their jobs, photos, attendance and expenses, and it keeps working without a connection.
+- Aadhaar numbers are hidden before a document is kept.
+
+**Money and staff**
+- Advance and stage payments, reminders to customers, and a list of who owes what and for how long.
+- A program that reads Tally, never changes it, and matches Tally's entries with the orders in the system.
+- The cost and profit of each job, seen only by the people allowed to.
+- Leave, attendance, expenses, incentives, and the monthly salary sheet for the CA.
+
+**Assistants**
+- Assistants sort new leads, answer customers on WhatsApp, help callers, prepare quotes, watch projects, and write a short morning summary for Executives and the General Manager. Each one starts by suggesting only: a person decides.
+- Managers can ask questions about the business and the company's approved documents by typing; Executives and the General Manager can also ask by speaking. They can also give a spoken instruction, which waits for their own yes before anything happens.
+
+**Safety and help**
+- Each person sees only the companies and the work their role allows, and every change is recorded with who made it and when.
+- A customer can ask for a copy of their details, or for their details to be removed, and the system keeps track until it is done.
+- Every screen has its own help page, and there is a guide for almost every role.
+
+WhatsApp, calling, Tally, the Facebook and Google forms and the assistants are built but not yet connected to the group's real accounts.
+
+## What is being done now
+1. **The finish of every screen.** Each page is being checked in light, in dark and on a phone. From that the development team writes one proposal for the look of the whole system, and nothing is changed before the owner approves it. The menu and the shared layout come first, then the home page of each role, then every other screen, area by area.
+2. **The small corrections** noted while the system was being built.
+3. **Safer sign-in.** A person will have to sign in again after a set time, and the limit on wrong passwords becomes stricter. This is built and being checked.
 
 ## What comes next
-In order, as each piece of work's needs are met:
-1. The handover of a qualified lead from a cold caller to a lead converter, once notifications are done.
-2. The converter's screen, targets and home pages for each role, and the lead-sorting assistant in trial mode.
-3. Moving the group's data across, the user acceptance tests, and the live system.
+In this order, each step once the one before it is done:
+1. The group's answers replace the settings the development team chose for the time being. This is done as soon as the answers arrive, whichever step is running.
+2. The live system is set up, and checked for safety and for a busy day's work.
+3. The group's data is moved across, and people from each role try the system and say what must change.
+4. Staff use the old sheets and the new system side by side for two weeks. Engineers try the phone app on real jobs, stock is counted at both sites, and Accounts checks one full month against Tally.
+5. The Executives sign off, and the system goes into daily use.
 
 ## What the group needs to do
-Several of these pieces wait for answers, files and accounts only the group can give: first the workshop answers, the CA's tax examples, the item and price lists, and the design sign-off. Until an answer comes, the system runs on a setting the development team chose, so nothing stops, but every such setting is replaced when the group answers. The full list, with who does each item and which piece of work waits for it, is in [What the Shakti group needs to do](client-actions.md).
+The live system waits for these. The building goes on until then. Where it can, the system uses a setting the development team chose; prices and GST rates have none, so quotes wait for them.
+
+| What we need | From whom |
+|---|---|
+| Answers to our 13 open questions about calling, quote numbers, commission, products, tax and targets | Owner, sales head, Accounts, the CA, the engineering head |
+| The price list for each type of customer, the kit prices, and the HSN codes and GST rates still missing | Owner, Accounts |
+| Five to ten past invoices, with names removed, and the CA's word on rounding and on the 70:30 split for solar | Accounts, the CA |
+| The engineering values for pumps and rooftops, and the solar pump chart | The engineering head |
+| Each company's letterhead, logo (with one for dark backgrounds), bank account and UPI ID | Accounts |
+| Each dealer's credit limit and credit days | Accounts |
+| The customer and lead lists from today's CRM, and the sheets in use | Sales head |
+| The privacy notice, the consent wording, the call-recording notice, and how long each kind of record is kept | Owner, with a legal adviser |
+| The people who will try the system for each role, the staff list, the leave and attendance rules, the holidays, and who records customer loans | Owner |
+
+**Please start these first, because they depend on others and take weeks:** the telecom registration for calling and messages (DLT), the check of the group's business account for WhatsApp with one number for each company, and a visit to see how Tally is used.
+
+The full list, with who does each item, is in [What the Shakti group needs to do](client-actions.md).

@@ -1,5 +1,5 @@
 // A company's proof page (docs/03-roadmap-appendix/phase1.md §6.4): one A4 page with the letterhead, logo,
-// address, GSTIN and bank account exactly as every document prints them, and a list that says
+// address, GSTIN, phone, email, website, UPI ID and bank account exactly as every document prints them, and a list that says
 // which of them is recorded, so an Executive can check the print before any quote carries it.
 // Rendered by the same worker and Chromium as every document, light theme, Inter embedded.
 import { bankBlock, companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
@@ -11,6 +11,8 @@ import { baseCss, lightColor, interFontFaces, type TemplateOptions } from './sty
 
 export interface LetterheadProofPrint {
   company: CompanyPrint;
+  /** The UPI ID a proforma asks for payment on; null when none is recorded. */
+  upiId: string | null;
   /** The calendar date it was printed on, "YYYY-MM-DD" in IST. */
   printedOn: string;
 }
@@ -87,6 +89,10 @@ export function renderLetterheadProof(
               t,
             )}
             ${check(t('company.gstin'), company.gstin, t)}
+            ${check(t('company.phone'), company.phone, t)}
+            ${check(t('company.email'), company.email, t)}
+            ${check(t('company.website'), company.website, t)}
+            ${check(t('proforma.upi'), proof.upiId, t)}
             ${check(t('company.bankName'), bank?.bankName ?? null, t)}
             ${check(t('company.accountNumber'), bank?.accountNumber ?? null, t)}
             ${check(t('company.ifsc'), bank?.ifsc ?? null, t)}

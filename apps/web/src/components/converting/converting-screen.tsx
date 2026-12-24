@@ -1,7 +1,6 @@
 'use client';
 
 import type {
-  CallLeadDto,
   ConvertingBoardDto,
   ConvertingLeadDto,
   ConvertingPanel,
@@ -9,9 +8,8 @@ import type {
 } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadCallLead } from '../../actions/calling';
 import { loadConvertingBoard } from '../../actions/converting';
-import { isTypingTarget, outcomeForKey } from '../../screens/calling';
+import { isTypingTarget, outcomeForKey, type ViewedCompanies } from '../../screens/calling';
 import {
   boardInput,
   convertingShortcut,
@@ -19,13 +17,14 @@ import {
   movedIndex,
   groupByStage,
 } from '../../screens/converting';
-import { Search } from '../calling/calling-parts';
+import { Search, UnsavedCalls } from '../calling/calling-parts';
+import { useCallLogging } from '../calling/use-call-logging';
+import { useOpenLead } from '../calling/use-open-lead';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { KeysHelp } from './keys-help';
 import { NextActions, StageBoard } from './lead-board';
 import { LeadWorkspace, NoLead } from './lead-workspace';
-import { useCallLogging } from './use-call-logging';
 
 /**
  * Runs `focus` on the first element matching `selector` inside `root` as soon as one exists: a
@@ -54,6 +53,7 @@ export function ConvertingScreen({
   ownerId,
   entityId,
   canWrite,
+  companies,
 }: {
   initialBoard: ConvertingBoardDto;
   /** A person of the caller's team whose leads a team lead is viewing; absent for the caller's own. */
@@ -62,21 +62,18 @@ export function ConvertingScreen({
   entityId?: number;
   /** The caller holds `crm.lead.write`, so the sizing form is offered. */
   canWrite: boolean;
+  companies: ViewedCompanies;
 }) {
   const t = useTranslations('converting');
   const [board, setBoard] = useState(initialBoard);
-  const [lead, setLead] = useState<CallLeadDto | null>(null);
   const [panel, setPanel] = useState<ConvertingPanel>('calls');
   const [help, setHelp] = useState(false);
-  // Counts the leads opened; the heading takes the keyboard once it is on the page.
-  const [opened, setOpened] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
   const boardQuery = useQuery<ConvertingBoardDto>();
-  const leadQuery = useQuery<CallLeadDto>();
+  const { lead, leaving, open, reread, headingRef, pending, failure } = useOpenLead(null);
 
   const refreshBoard = useCallback(() => {
     boardQuery.load(() => loadConvertingBoard(boardInput({ ownerId, entityId })), setBoard);
@@ -84,38 +81,21 @@ export function ConvertingScreen({
 
   const openLead = useCallback(
     (ref: { entityId: number; opportunityId: string }, to: ConvertingPanel = 'calls') => {
-      // Only the lead's reference: the input is strict, and a card or a lead carries more.
-      const input = { entityId: ref.entityId, opportunityId: ref.opportunityId };
-      leadQuery.load(
-        () => loadCallLead(input),
-        (loaded) => {
-          setLead(loaded);
-          setPanel(to);
-          setOpened((n) => n + 1);
-        },
-      );
+      open(ref, () => {
+        setPanel(to);
+      });
     },
-    [leadQuery],
+    [open],
   );
-
-  // The workspace takes the keyboard back once a lead is open, so the next key is the workspace's.
-  useEffect(() => {
-    if (opened > 0) headingRef.current?.focus();
-  }, [opened]);
 
   // A call saved, a sizing saved or a quote made: the lead and the board are read again, and the
   // list changes with them.
   const changed = useCallback(() => {
     refreshBoard();
-    if (lead !== null) {
-      leadQuery.load(
-        () => loadCallLead({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
-        setLead,
-      );
-    }
-  }, [refreshBoard, leadQuery, lead]);
+    reread();
+  }, [refreshBoard, reread]);
 
-  const calling = useCallLogging(lead, changed);
+  const calling = useCallLogging(lead, leaving, changed);
   const { pick, showNumber, picked } = calling;
 
   const facts: ConvertingLeadDto | undefined =
@@ -152,7 +132,7 @@ export function ConvertingScreen({
         shortcut.kind !== 'help' &&
         shortcut.kind !== 'move' &&
         shortcut.kind !== 'next';
-      if (needsLead && lead === null) return;
+      if (needsLead && (lead === null || leaving)) return;
       if (shortcut.kind === 'outcome' && panel !== 'calls') return;
       event.preventDefault();
       switch (shortcut.kind) {
@@ -206,7 +186,7 @@ export function ConvertingScreen({
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [picked, lead, panel, board.actions, moveTo, openLead, pick, showNumber]);
+  }, [picked, lead, leaving, panel, board.actions, moveTo, openLead, pick, showNumber]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -217,6 +197,7 @@ export function ConvertingScreen({
         >
           <Search
             inputRef={searchRef}
+            companies={companies}
             onOpen={(hit: LeadSearchHitDto) => {
               openLead({ entityId: hit.entityId, opportunityId: hit.id });
             }}
@@ -242,7 +223,8 @@ export function ConvertingScreen({
         <KeysHelp open={help} onToggle={setHelp} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <FailureMessage failure={leadQuery.failure} />
+        <FailureMessage failure={failure} />
+        <UnsavedCalls calls={calling.unsaved} onOpen={openLead} onClose={calling.settled} />
         {lead === null ? (
           <NoLead />
         ) : (
@@ -252,10 +234,11 @@ export function ConvertingScreen({
             panel={panel}
             onPanel={setPanel}
             canWrite={canWrite}
+            companies={companies}
             calling={calling}
             headingRef={headingRef}
             panelRef={panelRef}
-            pending={leadQuery.pending}
+            pending={pending}
             onChanged={changed}
           />
         )}

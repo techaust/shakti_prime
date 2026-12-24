@@ -25,7 +25,7 @@ function block(text: string, header: string): string {
   return body.join('\n');
 }
 
-const MERGE_RULE = block(AUTOMERGE, 'MERGE_RULE:');
+const MERGE_RULE = `${block(AUTOMERGE, 'CHECKS_PATH:')} ${block(AUTOMERGE, 'MERGE_RULE:')}`;
 const EVAL_PATHS = block(AUTOMERGE, 'EVAL_PATHS:');
 
 /** The `pull_request` paths of agent-evals.yml, in order. */
@@ -94,7 +94,6 @@ function decide(scene: {
     headRefName: 'feat/x',
     author: { login: 'techaust' },
     title: 'feat: x',
-    changedFiles: changed.length,
   };
   const evaled = touchesEvals(scene.files);
   return jq(MERGE_RULE, [
@@ -107,9 +106,18 @@ function decide(scene: {
     '--argjson',
     'scripts',
     '[]',
+    '--argjson',
+    'whole',
+    'true',
+    '--arg',
+    'ci',
+    'passed',
     '--arg',
     'tested',
     TESTED,
+    '--argjson',
+    'moved',
+    'false',
     '--argjson',
     'behind',
     String(scene.behind ?? 0),
@@ -187,6 +195,7 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
       'packages/voice/src/claude-stream.ts',
       'packages/contracts/src/commands/voice/commands.ts',
       'apps/voice-agent/src/responders.ts',
+      'packages/domain/src/ai/default-model.ts',
     ]) {
       expect({ path, decision: decide({ files: [path], evals: 'passed' }) }).toEqual({
         path,
@@ -212,7 +221,9 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
   it('starts the live evals when it takes main into such a branch, and on a head with none', () => {
     const step = block(AUTOMERGE, 'run:');
     expect(step).toContain('gh workflow run agent-evals.yml --ref "$1"');
-    expect(step).toContain('if [ "$evaled" = true ]; then start_evals "$branch"; fi');
+    expect(step).toContain(
+      'if [ "$evaled" = true ] && [ "$ci" = passed ]; then start_evals "$branch"; fi',
+    );
     expect(step).toContain(`"skip: waits for the agents' live evals (its Agent evals run: none)")`);
     expect(AUTOMERGE).toContain('workflows: [CI, Agent evals]');
   });

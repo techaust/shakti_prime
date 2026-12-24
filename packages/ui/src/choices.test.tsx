@@ -1,0 +1,407 @@
+import type * as DialogPrimitive from '@radix-ui/react-dialog';
+import type * as MenuPrimitive from '@radix-ui/react-dropdown-menu';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { CheckField, Checkbox } from './checkbox';
+import { DataGrid } from './data-grid';
+import type { DropdownMenuParts } from './deferred-menu';
+import { Field } from './field';
+import { FilterToggle } from './filter-toggle';
+import { MoreMenu, type MoreItem } from './more-menu';
+import { NumberStepper } from './number-stepper';
+import { settled, stepped, typedNumber } from './number-value';
+import { PhoneSort } from './phone-sort';
+import { Question, type QuestionProps } from './question';
+import { QuestionDialog } from './question-dialog';
+import { RadioField } from './radio-field';
+import { Switch } from './switch';
+
+/*
+ * The question and the menu open in a portal, which renders only in a browser; here it renders in
+ * place, as in overlays.test.tsx, and the menu opens at once, without its fetch. How they behave
+ * under the keyboard is the journey of /design (apps/web/e2e/design.spec.ts).
+ */
+const { inPlace } = vi.hoisted(() => ({
+  inPlace: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock('@radix-ui/react-dialog', async (original) => ({
+  ...(await original<typeof DialogPrimitive>()),
+  Portal: inPlace,
+}));
+vi.mock('@radix-ui/react-dropdown-menu', async (original) => ({
+  ...(await original<typeof MenuPrimitive>()),
+  Portal: inPlace,
+}));
+const menu: DropdownMenuParts = await import('./dropdown-menu');
+vi.mock('./deferred-menu', () => ({
+  DeferredMenu: ({
+    trigger,
+    children,
+  }: {
+    trigger: ReactNode;
+    children: (parts: DropdownMenuParts) => ReactNode;
+  }) => (
+    <menu.DropdownMenu defaultOpen modal={false}>
+      <menu.DropdownMenuTrigger asChild>{trigger}</menu.DropdownMenuTrigger>
+      <menu.DropdownMenuContent forceMount>{children(menu)}</menu.DropdownMenuContent>
+    </menu.DropdownMenu>
+  ),
+}));
+
+const html = renderToStaticMarkup;
+const nothing = () => undefined;
+
+/** The words of the elements an attribute of the first match of `tag` points at. */
+function pointed(markup: string, tag: RegExp, attribute: string): string[] {
+  const ids = new RegExp(`${attribute}="([^"]+)"`).exec(tag.exec(markup)?.[0] ?? '')?.[1];
+  return (ids ?? '').split(' ').map((id) => {
+    const from = markup.indexOf(`id="${id}"`);
+    return (
+      markup
+        .slice(markup.indexOf('>', from) + 1)
+        .replace(/<svg.*?<\/svg>/g, '')
+        .replace(/^(?:<[^/][^>]*>)+/, '')
+        .split('<')[0] ?? ''
+    );
+  });
+}
+
+describe('Checkbox and CheckField', () => {
+  it("is the browser's own box in the accent", () => {
+    const box = html(<Checkbox aria-label="Select Chomu" name="row" />);
+    expect(box).toMatch(/^<input aria-label="Select Chomu" type="checkbox"[^>]*name="row"/);
+    expect(box).toContain('accent-accent');
+  });
+
+  it('is named by its words and described by its detail and its error', () => {
+    const field = html(
+      <CheckField
+        name="agree"
+        label="I have read it"
+        detail="Four minutes"
+        error="Tick this to go on"
+      />,
+    );
+    expect(pointed(field, /<input[^>]*>/, 'aria-labelledby')).toEqual(['I have read it']);
+    expect(pointed(field, /<input[^>]*>/, 'aria-describedby')).toEqual([
+      'Tick this to go on',
+      'Four minutes',
+    ]);
+    expect(field).toContain('aria-invalid="true"');
+  });
+
+  it('is not marked wrong, nor described, without either', () => {
+    const field = html(<CheckField name="agree" label="Send me a copy" />);
+    expect(field).not.toContain('aria-invalid');
+    expect(field).not.toContain('aria-describedby');
+  });
+});
+
+describe('RadioField', () => {
+  const options = [
+    { value: 'day', label: 'Day' },
+    { value: 'week', label: 'Week', detail: 'Monday to Sunday' },
+  ] as const;
+
+  it.each(['list', 'chips'] as const)('is a named group of radio buttons as %s', (look) => {
+    const field = html(
+      <RadioField
+        legend="Period"
+        name="period"
+        value="week"
+        onValueChange={nothing}
+        options={options}
+        look={look}
+      />,
+    );
+    expect(field).toMatch(/^<fieldset[^>]*><legend[^>]*>Period<\/legend>/);
+    expect(field.match(/<input type="radio"[^>]*name="period"/g)).toHaveLength(2);
+    expect(field).toMatch(/value="week"[^>]*checked=""|checked=""[^>]*value="week"/);
+    expect(pointed(field, /<input[^>]*value="day"[^>]*>/, 'aria-labelledby')).toEqual(['Day']);
+  });
+
+  it('shows the chosen chip with a tick, not by its colour alone', () => {
+    const chips = html(
+      <RadioField
+        legend="Period"
+        legendHidden
+        name="period"
+        value="day"
+        onValueChange={nothing}
+        options={options}
+        look="chips"
+      />,
+    );
+    expect(chips.match(/lucide-check/g)).toHaveLength(1);
+    expect(chips).toContain('<legend class="sr-only">');
+  });
+
+  it('names each option by its own words, also when a value has a space in it', () => {
+    const field = html(
+      <RadioField
+        legend="Paid by"
+        name="paid"
+        value="cash"
+        onValueChange={nothing}
+        options={[
+          { value: 'cash', label: 'Cash' },
+          { value: 'cash loan', label: 'Cash and a loan', detail: 'The lender pays later' },
+        ]}
+      />,
+    );
+    const loan = /<input[^>]*value="cash loan"[^>]*>/;
+    expect(pointed(field, loan, 'aria-labelledby')).toEqual(['Cash and a loan']);
+    expect(pointed(field, loan, 'aria-describedby')).toEqual(['The lender pays later']);
+  });
+
+  it('says what is wrong with the group', () => {
+    const field = html(
+      <RadioField
+        legend="Paid by"
+        name="paid"
+        value={undefined}
+        onValueChange={nothing}
+        options={options}
+        error="Choose how it was paid"
+      />,
+    );
+    expect(pointed(field, /<fieldset[^>]*>/, 'aria-describedby')).toEqual([
+      'Choose how it was paid',
+    ]);
+    expect(field).not.toContain('checked');
+  });
+});
+
+describe('Switch', () => {
+  it('is a switch with its name, its detail and its state', () => {
+    const on = html(
+      <Switch
+        label="Taking new leads"
+        detail="Shakti Supreme"
+        checked
+        onCheckedChange={nothing}
+        pending
+      />,
+    );
+    const input = /<input[^>]*>/.exec(on)?.[0] ?? '';
+    expect(input).toContain('role="switch"');
+    expect(input).toContain('checked=""');
+    expect(input).toContain('aria-busy="true"');
+    expect(pointed(on, /<input[^>]*>/, 'aria-labelledby')).toEqual(['Taking new leads']);
+    expect(pointed(on, /<input[^>]*>/, 'aria-describedby')).toEqual(['Shakti Supreme']);
+  });
+});
+
+describe('FilterToggle', () => {
+  it('says that it is on, with a tick', () => {
+    const on = html(
+      <FilterToggle on onChange={nothing} count="4">
+        Past due
+      </FilterToggle>,
+    );
+    expect(on).toContain('aria-pressed="true"');
+    expect(on).toContain('lucide-check');
+    const off = html(
+      <FilterToggle on={false} onChange={nothing}>
+        Past due
+      </FilterToggle>,
+    );
+    expect(off).toContain('aria-pressed="false"');
+    expect(off).not.toContain('<svg');
+  });
+});
+
+describe('NumberStepper', () => {
+  it('steps inside its range, without the stray digits of fractions', () => {
+    const range = { min: 0, max: 10, step: 0.1 };
+    expect(stepped(0.2, 1, range)).toBe(0.3);
+    expect(stepped(0.3, -1, range)).toBe(0.2);
+    expect(stepped(10, 1, range)).toBe(10);
+    expect(stepped(null, 1, { min: 1, step: 1 })).toBe(1);
+    expect(stepped(null, -1, { step: 1 })).toBe(0);
+  });
+
+  it('settles on the nearest number that is allowed: in the range, and on a step', () => {
+    const pumps = { min: 1, max: 20, step: 1 };
+    expect(settled(50, pumps)).toBe(20);
+    expect(settled(-4, pumps)).toBe(1);
+    expect(settled(2.5, pumps)).toBe(3);
+    expect(settled(7, pumps)).toBe(7);
+    expect(settled(0.37, { min: 0, step: 0.1 })).toBe(0.4);
+    // The steps are counted from the least number, and the greatest need not be on one.
+    expect(settled(6, { min: 1, max: 10, step: 4 })).toBe(5);
+    expect(settled(12, { min: 1, max: 10, step: 4 })).toBe(9);
+    expect(settled(-0.2, { step: 1 })).toBe(0);
+  });
+
+  it('reads what is typed, and waits while it is no number yet', () => {
+    expect(typedNumber('1,24,750')).toBe(124750);
+    expect(typedNumber('7.')).toBe(7);
+    expect(typedNumber('.5')).toBe(0.5);
+    expect(typedNumber(' ')).toBeNull();
+    for (const text of ['-', '.', '5 HP', '1e3', '7..5']) expect(typedNumber(text)).toBeUndefined();
+  });
+
+  it('is a box named by its field, with a named button on each side', () => {
+    const field = html(
+      <Field id="pumps" label="Pumps">
+        <NumberStepper
+          value={1}
+          min={1}
+          onValueChange={nothing}
+          unit="pumps"
+          lessLabel="One less"
+          moreLabel="One more"
+        />
+      </Field>,
+    );
+    expect(field).toMatch(/<input inputMode="numeric"[^>]*id="pumps"[^>]*value="1"/);
+    // At its least it says so and keeps its focus.
+    expect(field).toMatch(/<button[^>]*aria-label="One less"[^>]*aria-disabled="true"/);
+    expect(/<button[^>]*aria-label="One more"[^>]*>/.exec(field)?.[0]).not.toContain(
+      'aria-disabled="',
+    );
+    expect(field).not.toContain(' disabled=""');
+  });
+});
+
+describe('MoreMenu', () => {
+  const items: MoreItem[] = [
+    { id: 'cancel', label: 'Cancel the order', serious: true, onSelect: nothing },
+    { id: 'print', label: 'Print it', href: '/orders/1/print' },
+    {
+      id: 'release',
+      label: 'Release it',
+      unavailableBecause: 'An Executive releases it',
+      onSelect: nothing,
+    },
+  ];
+  const more = (given: MoreItem[]) =>
+    html(<MoreMenu label="More actions for SO-1184" items={given} failed="It did not open." />);
+
+  it('puts the serious ones last, under a line', () => {
+    const open = more(items);
+    expect(open).toContain('aria-label="More actions for SO-1184"');
+    const order = ['Print it', 'Release it', 'role="separator"', 'Cancel the order'].map((text) =>
+      open.indexOf(text),
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(0);
+    expect(open).toMatch(/<a href="\/orders\/1\/print" role="menuitem"/);
+  });
+
+  it('keeps one that cannot be used within reach, with its reason', () => {
+    const open = more(items);
+    expect(open).toMatch(/role="menuitem"[^>]*aria-disabled="true"/);
+    expect(open).toContain('An Executive releases it');
+    expect(open).not.toContain('data-disabled');
+  });
+
+  it('draws no line without a serious one, and no button without an action', () => {
+    expect(more(items.slice(1))).not.toContain('role="separator"');
+    expect(more([])).toBe('');
+  });
+});
+
+describe('Question', () => {
+  const props: QuestionProps = {
+    open: true,
+    onOpenChange: nothing,
+    title: 'Cancel order SO-1184?',
+    detail: 'The pumps go back to stock.',
+    confirmLabel: 'Cancel the order',
+    keepLabel: 'Keep the order',
+    serious: true,
+    onConfirm: nothing,
+    failed: 'It did not open.',
+  };
+
+  it('is not on the page until it is asked', () => {
+    expect(html(<Question {...props} open={false} />)).toBe('');
+  });
+
+  it('says that it is coming, by its own words, while its code is on its way', () => {
+    const coming = html(<Question {...props} />);
+    expect(coming).toMatch(/^<div role="status"/);
+    expect(coming).toContain('<span class="sr-only">Cancel order SO-1184?</span>');
+  });
+
+  it('breaks a long name in its title instead of cutting it', () => {
+    expect(html(<QuestionDialog {...props} />)).toMatch(/<h2[^>]*class="[^"]*break-words/);
+  });
+
+  it('is an alert dialog named by its question, with no cross', () => {
+    const asked = html(<QuestionDialog {...props} />);
+    expect(asked).toMatch(/role="alertdialog"/);
+    // Radix ties the two to the dialog in the browser; the journey reads its name there.
+    expect(asked).toMatch(/<h2[^>]*>Cancel order SO-1184\?<\/h2>/);
+    expect(asked).toMatch(/<p[^>]*>The pumps go back to stock\.<\/p>/);
+    expect(asked.match(/<button/g)).toHaveLength(2);
+    expect(asked).toMatch(/type="submit"[^>]*class="[^"]*bg-danger/);
+  });
+
+  it('asks for the reason, and says why the act was refused', () => {
+    const asked = html(
+      <QuestionDialog
+        {...props}
+        serious={false}
+        pending
+        error="Someone has dispatched it."
+        reason={{
+          label: 'Why',
+          helper: 'The customer sees it',
+          required: true,
+          maxLength: 200,
+          missingText: 'Say why',
+        }}
+      />,
+    );
+    expect(asked).toMatch(/<textarea[^>]*maxLength="200"[^>]*required=""/);
+    expect(asked).toMatch(/<p role="alert"[^>]*>.*Someone has dispatched it\./);
+    expect(asked).not.toContain('Say why');
+    expect(asked).toMatch(/type="submit"[^>]*aria-busy="true"/);
+  });
+});
+
+describe('PhoneSort and the ticks of a phone card', () => {
+  it('names every order, the current one chosen, below md only', () => {
+    const sort = html(
+      <PhoneSort
+        label="Sort by"
+        ownOrder="Newest first"
+        orders={[
+          { columnId: 'name', direction: 'asc', text: 'Name, A to Z' },
+          { columnId: 'name', direction: 'desc', text: 'Name, Z to A' },
+        ]}
+        sort={{ columnId: 'name', direction: 'desc' }}
+        onSortChange={nothing}
+      />,
+    );
+    expect(sort).toMatch(/^<div class="[^"]*md:hidden/);
+    expect(sort).toMatch(/<option value="1" selected="">Name, Z to A<\/option>/);
+    const id = /<label for="([^"]+)"/.exec(sort)?.[1] ?? '-';
+    expect(sort).toContain(`<select id="${id}"`);
+  });
+
+  it('gives the box of a card the margin around it to be pressed', () => {
+    const grid = html(
+      <DataGrid
+        caption="Leads"
+        columns={[{ id: 'name', header: 'Name', cell: (r: { id: string }) => r.id }]}
+        rows={[{ id: 'Chomu' }]}
+        rowKey={(r) => r.id}
+        empty={null}
+        selectable={{
+          selected: new Set(),
+          onSelectedChange: nothing,
+          selectAllLabel: 'Select all',
+          selectRowLabel: (r) => `Select ${r.id}`,
+          summary: String,
+        }}
+      />,
+    );
+    const card = grid.slice(grid.indexOf('<ul'));
+    expect(card).toMatch(/<label class="[^"]*-my-3.5[^"]*py-3.5[^"]*"><input type="checkbox"/);
+  });
+});

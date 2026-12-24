@@ -28,7 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * Co-pilot's (A2) and the WhatsApp Concierge's (A3). At a company each action type shows its
  * promotion figures, the Executive's Sign off when the rule holds (`agents.promotion.signoff`) and
  * the last time it went back to asking for approval by itself (AU1). G6 adds the Sizing & Quote
- * agent's and the Orchestrator's reports, and, for an Executive, the runs and their traces.
+ * agent's and the Orchestrator's reports, and, for an Executive, the runs and their traces. What
+ * Talk to Shakti costs stands beside them, with the switch that stops it for everyone.
  */
 export default async function AgentsPage({
   searchParams,
@@ -84,6 +85,7 @@ export default async function AgentsPage({
           initial={settings.data}
           canSetAutonomy={can('agents.autonomy.write', 'all')}
           canSignOff={can('agents.promotion.signoff', 'all')}
+          canStopVoice={can('admin.flags.write', 'all')}
           companyName={companyName}
         />
       ) : (

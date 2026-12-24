@@ -10,34 +10,20 @@ import type {
 } from '@shakti/contracts';
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Field,
-  Input,
+  DeferredMenu,
   Skeleton,
   toast,
+  useDeferredPart,
   useFocusTargets,
 } from '@shakti/ui';
 import { Bookmark } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ComponentType, type ComponentProps } from 'react';
 import { deleteView, listSavedViews, saveView } from '../../actions/profile';
 import type { ActionResult } from '../../actions/result';
-import { FailureMessage, useFieldFailure } from './failure';
-import { formText } from './form-data';
-import { useCommand, useQuery } from './use-command';
+import { FailureMessage } from './failure';
+import { useQuery } from './use-command';
+import type { ViewsDialogs } from './views-dialogs';
 
 /** Where views are kept: the person's own saved views, or the design preview's own copy. */
 export interface ViewStore {
@@ -51,12 +37,16 @@ export interface ViewStore {
 
 const savedViewStore: ViewStore = { list: listSavedViews, save: saveView, remove: deleteView };
 
-type Open = 'save' | 'update' | 'rename' | 'delete';
+/** The dialog open over the grid. */
+export type ViewDialog = 'save' | 'update' | 'rename' | 'delete';
+
+const loadDialogs = () => import('./views-dialogs').then((m) => m.ViewsDialogs);
 
 /**
  * The Views menu beside a grid (docs/08-design-system.md §6): apply one of the person's saved views, go back to
  * the standard view, save what the grid shows now as a new view, or update, rename or delete the
- * view in use. The views are read the first time the menu opens.
+ * view in use. The views are read the first time the menu opens, and the code of the menu and of its
+ * dialogs is fetched on their first use.
  */
 export function ViewsMenu({
   screen,
@@ -76,7 +66,9 @@ export function ViewsMenu({
   const common = useTranslations('common');
   const [views, setViews] = useState<SavedViewDto[] | undefined>();
   const [activeId, setActiveId] = useState<string | undefined>();
-  const [open, setOpen] = useState<Open | undefined>();
+  const [open, setOpen] = useState<ViewDialog | undefined>();
+  const [Dialogs, setDialogs] = useState<ComponentType<ComponentProps<typeof ViewsDialogs>>>();
+  const dialogs = useDeferredPart(loadDialogs);
   const { load, pending, failure } = useQuery<SavedViewDto[]>();
   const active = views?.find((v) => v.id === activeId);
   // The dialogs open from menu items that have gone when they close: focus goes back to the
@@ -84,13 +76,25 @@ export function ViewsMenu({
   const trigger = useFocusTargets<'views'>();
   const returnFocusTo = () => [trigger.get('views')];
 
-  function readViews(isOpen: boolean) {
-    if (!isOpen || pending || (views !== undefined && failure === undefined)) return;
+  function menuOpened(isOpen: boolean) {
+    if (!isOpen) return;
+    dialogs.preload();
+    if (pending || (views !== undefined && failure === undefined)) return;
     load(() => store.list({ screen }), setViews);
   }
 
-  const close = () => {
-    setOpen(undefined);
+  const openDialog = (dialog: ViewDialog) => {
+    // The menu gives the focus back to the Views button as it closes, so that is where they are.
+    dialogs.request(
+      trigger.get('views'),
+      (part) => {
+        setDialogs(() => part);
+        setOpen(dialog);
+      },
+      () => {
+        toast.error(common('openFailed'));
+      },
+    );
   };
   const stored = (view: SavedViewDto) => {
     setViews((all) =>
@@ -103,267 +107,116 @@ export function ViewsMenu({
 
   return (
     <>
-      <DropdownMenu modal={false} onOpenChange={readViews}>
-        <DropdownMenuTrigger asChild ref={trigger.ref('views')}>
-          <Button variant="secondary" size="sm">
+      <DeferredMenu
+        modal={false}
+        pending={dialogs.pending}
+        onOpenChange={menuOpened}
+        className="max-w-72"
+        failed={common('openFailed')}
+        trigger={
+          <Button ref={trigger.ref('views')} variant="secondary" size="sm">
             <Bookmark aria-hidden />
             <span className="max-w-40 truncate">{active?.name ?? t('viewsButton')}</span>
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="max-w-72">
-          <DropdownMenuLabel>{t('viewsTitle')}</DropdownMenuLabel>
-          {views === undefined ? (
-            failure === undefined ? (
-              <div className="flex flex-col gap-2 px-2 py-1.5" aria-busy="true">
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-            ) : (
-              <div className="px-2 py-1.5 text-sm">
-                <FailureMessage failure={failure} />
-              </div>
-            )
-          ) : views.length === 0 ? (
-            <p className="text-text-muted px-2 py-1.5 text-sm">{t('viewsNone')}</p>
-          ) : (
-            <DropdownMenuRadioGroup
-              value={activeId ?? ''}
-              onValueChange={(id) => {
-                const view = views.find((v) => v.id === id);
-                if (view === undefined) return;
-                setActiveId(view.id);
-                onApply(view.settings);
-              }}
-            >
-              {views.map((v) => (
-                <DropdownMenuRadioItem key={v.id} value={v.id}>
-                  <span className="truncate">{v.name}</span>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          )}
-          <DropdownMenuSeparator />
-          {active === undefined ? null : (
-            <DropdownMenuItem
-              onSelect={() => {
-                setActiveId(undefined);
-                onApply(standard);
-              }}
-            >
-              {t('standardView')}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            onSelect={() => {
-              setOpen('save');
-            }}
-          >
-            {t('saveNewView')}
-          </DropdownMenuItem>
-          {active === undefined ? null : (
-            <>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setOpen('update');
-                }}
-              >
-                {t('updateView')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setOpen('rename');
-                }}
-              >
-                {t('renameView')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setOpen('delete');
-                }}
-              >
-                {t('deleteView')}
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <Dialog
-        open={open !== undefined}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) close();
-        }}
+        }
       >
-        {open === undefined ? null : (
-          <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-            {open === 'save' || (open === 'rename' && active !== undefined) ? (
-              <NameForm
-                store={store}
-                screen={screen}
-                view={open === 'rename' ? active : undefined}
-                settings={open === 'rename' && active !== undefined ? active.settings : current}
-                onCancel={close}
-                onDone={(view) => {
-                  stored(view);
-                  close();
-                  toast.success(
-                    open === 'rename'
-                      ? t('viewRenamed', { name: view.name })
-                      : t('viewSaved', { name: view.name }),
-                  );
-                }}
-              />
-            ) : active === undefined ? null : open === 'update' ? (
-              <ConfirmForm
-                title={t('updateDialogTitle', { name: active.name })}
-                intro={t('updateDialogIntro')}
-                submit={t('updateViewSubmit')}
-                action={store.save}
-                input={{ id: active.id, screen, name: active.name, settings: current }}
-                onCancel={close}
-                onDone={(view: SavedViewDto) => {
-                  stored(view);
-                  close();
-                  toast.success(t('viewUpdated', { name: view.name }));
-                }}
-              />
+        {(menu) => (
+          <>
+            <menu.DropdownMenuLabel>{t('viewsTitle')}</menu.DropdownMenuLabel>
+            {views === undefined ? (
+              failure === undefined ? (
+                <div className="flex flex-col gap-2 px-2 py-1.5" aria-busy="true">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              ) : (
+                <div className="px-2 py-1.5 text-sm">
+                  <FailureMessage failure={failure} />
+                </div>
+              )
+            ) : views.length === 0 ? (
+              <p className="text-text-muted px-2 py-1.5 text-sm">{t('viewsNone')}</p>
             ) : (
-              <ConfirmForm
-                title={t('deleteDialogTitle', { name: active.name })}
-                intro={t('deleteDialogIntro')}
-                submit={t('deleteViewSubmit')}
-                danger
-                action={store.remove}
-                input={{ id: active.id }}
-                onCancel={close}
-                onDone={() => {
-                  const name = active.name;
-                  setViews((all) => all?.filter((v) => v.id !== active.id));
-                  setActiveId(undefined);
-                  close();
-                  toast.success(t('viewDeleted', { name }));
+              <menu.DropdownMenuRadioGroup
+                value={activeId ?? ''}
+                onValueChange={(id) => {
+                  const view = views.find((v) => v.id === id);
+                  if (view === undefined) return;
+                  setActiveId(view.id);
+                  onApply(view.settings);
                 }}
-              />
+              >
+                {views.map((v) => (
+                  <menu.DropdownMenuRadioItem key={v.id} value={v.id}>
+                    <span className="truncate">{v.name}</span>
+                  </menu.DropdownMenuRadioItem>
+                ))}
+              </menu.DropdownMenuRadioGroup>
             )}
-          </DialogContent>
+            <menu.DropdownMenuSeparator />
+            {active === undefined ? null : (
+              <menu.DropdownMenuItem
+                onSelect={() => {
+                  setActiveId(undefined);
+                  onApply(standard);
+                }}
+              >
+                {t('standardView')}
+              </menu.DropdownMenuItem>
+            )}
+            <menu.DropdownMenuItem
+              onSelect={() => {
+                openDialog('save');
+              }}
+            >
+              {t('saveNewView')}
+            </menu.DropdownMenuItem>
+            {active === undefined ? null : (
+              <>
+                <menu.DropdownMenuItem
+                  onSelect={() => {
+                    openDialog('update');
+                  }}
+                >
+                  {t('updateView')}
+                </menu.DropdownMenuItem>
+                <menu.DropdownMenuItem
+                  onSelect={() => {
+                    openDialog('rename');
+                  }}
+                >
+                  {t('renameView')}
+                </menu.DropdownMenuItem>
+                <menu.DropdownMenuItem
+                  onSelect={() => {
+                    openDialog('delete');
+                  }}
+                >
+                  {t('deleteView')}
+                </menu.DropdownMenuItem>
+              </>
+            )}
+          </>
         )}
-      </Dialog>
-    </>
-  );
-}
-
-const NAME_FIELDS = ['name'] as const;
-
-/** Save as a new view, or rename the view in use: one name field. */
-function NameForm({
-  store,
-  screen,
-  view,
-  settings,
-  onDone,
-  onCancel,
-}: {
-  store: ViewStore;
-  screen: SavedViewScreen;
-  view: SavedViewDto | undefined;
-  settings: SavedViewSettings;
-  onDone: (view: SavedViewDto) => void;
-  onCancel: () => void;
-}) {
-  const t = useTranslations('common.grid');
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(store.save);
-  const { fieldError, formFailure } = useFieldFailure(failure, NAME_FIELDS);
-  const [blank, setBlank] = useState(false);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const name = formText(new FormData(e.currentTarget), 'name');
-    setBlank(name === '');
-    if (name === '') return;
-    run({ ...(view === undefined ? {} : { id: view.id }), screen, name, settings }, onDone);
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>
-          {view === undefined ? t('saveDialogTitle') : t('renameDialogTitle', { name: view.name })}
-        </DialogTitle>
-        <DialogDescription>{t('saveDialogIntro')}</DialogDescription>
-      </DialogHeader>
-      <Field
-        id="saved-view-name"
-        label={t('viewName')}
-        helper={t('viewNameHelper')}
-        error={blank ? t('viewNameMissing') : fieldError('name')}
-      >
-        <Input
-          name="name"
-          maxLength={60}
-          autoComplete="off"
-          required
-          defaultValue={view?.name ?? ''}
+      </DeferredMenu>
+      {open === undefined || Dialogs === undefined ? null : (
+        <Dialogs
+          open={open}
+          active={active}
+          screen={screen}
+          current={current}
+          store={store}
+          returnFocusTo={returnFocusTo}
+          onStored={stored}
+          onDeleted={(view) => {
+            setViews((all) => all?.filter((v) => v.id !== view.id));
+            setActiveId(undefined);
+          }}
+          onClose={() => {
+            setOpen(undefined);
+          }}
         />
-      </Field>
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onCancel}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" pending={pending}>
-          {view === undefined ? t('saveViewSubmit') : t('renameViewSubmit')}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-/** Update or delete the view in use: a sentence and one button. */
-function ConfirmForm<I, T>({
-  title,
-  intro,
-  submit,
-  danger = false,
-  action,
-  input,
-  onDone,
-  onCancel,
-}: {
-  title: string;
-  intro: string;
-  submit: string;
-  danger?: boolean;
-  action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>;
-  input: I;
-  onDone: (data: T) => void;
-  onCancel: () => void;
-}) {
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(action);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!pending) run(input, onDone);
-      }}
-      className="flex flex-col gap-4"
-      noValidate
-    >
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{intro}</DialogDescription>
-      </DialogHeader>
-      <FailureMessage failure={failure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onCancel}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
-          {submit}
-        </Button>
-      </DialogFooter>
-    </form>
+      )}
+    </>
   );
 }

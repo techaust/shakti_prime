@@ -1,11 +1,13 @@
 import { closeAuthDb } from '@shakti/db/auth';
 import { asMigrator, closeDb, createTestPrincipal, createTestUser } from '@shakti/db/testing';
 import {
+  createSignInGuard,
   executeCommand,
   memoryKeyValue,
   memoryLogger,
   memoryMailer,
   resetTwoFactor,
+  SIGN_IN_ACCOUNT_CAP,
 } from '@shakti/domain';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -759,14 +761,29 @@ describe('sign-in lock policy (AUDIT M6, L21)', () => {
     }
     const notices = mailer.sent
       .slice(before)
-      .filter((m) => m.to === user.email && m.subject.includes('tried to sign in'));
+      .filter((m) => m.to === user.email && m.subject.includes('typed a wrong password'));
     expect(notices).toHaveLength(1);
+    expect(notices[0]?.text).toContain(
+      `The last time was on ${formatDateTime(clock)} (India time)`,
+    );
 
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).rejects.toSatisfy(
       (e) => code(e) === 'account_locked',
     );
+    // What the notice tells a person who cannot sign in: a link for a new password still comes.
+    const anew = `${GOOD_PASSWORD} anew`;
+    await auth.api.requestPasswordReset({
+      body: { email: user.email, redirectTo: '/set-password' },
+    });
+    const token = /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
+    await auth.api.resetPassword({ body: { newPassword: anew, token }, headers: clientHeaders() });
+    await expect(signIn(user.email, anew, { ip: '10.0.8.12' })).resolves.toBeDefined();
+    // The place the wrong ones came from is asked to wait all the same, as the notice says too.
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).rejects.toSatisfy(
+      (e) => code(e) === 'account_locked',
+    );
     await clearSignInLock({ keyValue, now: () => clock }, user.email);
-    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).resolves.toBeDefined();
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).resolves.toBeDefined();
   });
 });
 
@@ -1343,7 +1360,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     const change = mailsTo(user.email).at(-1);
     expect(change?.subject).toBe('Your Shakti Prime password was changed');
     expect(change?.text).toContain(`changed on ${when()}`);
-    expect(change?.text).toContain("If you didn't change it, tell your manager today");
+    expect(change?.text).toContain('If it was not you\nTell your manager today');
 
     // A wrong current password changes nothing, so nothing is mailed.
     const before = mailsTo(user.email).length;
@@ -1366,7 +1383,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
       headers: clientHeaders({ ip: '10.0.8.1' }),
     });
     const reset = mailsTo(user.email).at(-1);
-    expect(reset?.subject).toBe('A new Shakti Prime password was chosen');
+    expect(reset?.subject).toBe('A new Shakti Prime password was chosen from a link');
     expect(reset?.text).toContain(`on ${when()}`);
     // No mail carries a password, a link or a code.
     for (const mail of [change, reset]) {
@@ -1507,5 +1524,370 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     expect(logger.entries).toContainEqual(
       expect.objectContaining({ level: 'error', event: 'auth.mail_failed' }),
     );
+  });
+});
+
+describe('a website session ends 12 hours after its sign-in (SR1-M1, ASVS 3.3.2)', () => {
+  const HOUR = 3_600_000;
+  /** Signs the person in and dates the session's start back by `age` on the suite's clock. */
+  async function sessionAged(email: string, age: number, ip: string) {
+    const { cookie } = await signIn(email, GOOD_PASSWORD, { ip });
+    const resolved = await resolveSessionPrincipal(clientHeaders({ cookie, ip }), undefined, deps);
+    const sessionId = resolved?.session.sessionId ?? '';
+    expect(sessionId).not.toBe('');
+    await asMigrator(
+      (m) =>
+        m`update sessions set created_at = ${new Date(clock.getTime() - age)} where id = ${sessionId}`,
+    );
+    return { cookie, sessionId };
+  }
+  const ended = async (sessionId: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ revoked_at: Date | null; revoked_reason: string | null }[]>`
+        select revoked_at, revoked_reason from sessions where id = ${sessionId}`,
+    );
+    return row;
+  };
+
+  it('works a minute before its 12th hour, on an auth route and in extend and quiet reads', async () => {
+    const ip = '10.0.12.1';
+    const user = await inviteAndSetPassword([{ entityId: 3, roleKey: 'project_manager' }]);
+    const { cookie, sessionId } = await sessionAged(user.email, 12 * HOUR - 60_000, ip);
+    const headers = clientHeaders({ cookie, ip });
+    await expect(auth.api.getSession({ headers })).resolves.toMatchObject({
+      session: { id: sessionId },
+    });
+    for (const use of ['extend', 'quiet'] as const) {
+      const live = await resolveSessionPrincipal(headers, undefined, deps, use);
+      expect(live?.session.sessionId).toBe(sessionId);
+    }
+    expect(await ended(sessionId)).toEqual({ revoked_at: null, revoked_reason: null });
+  });
+
+  it('is refused a minute past it by an auth route, an extend read and a quiet read, recorded once', async () => {
+    const ip = '10.0.12.2';
+    const user = await inviteAndSetPassword([{ entityId: 3, roleKey: 'project_manager' }]);
+    const age = 12 * HOUR + 60_000;
+
+    const route = await sessionAged(user.email, age, ip);
+    await expect(
+      auth.api.getSession({ headers: clientHeaders({ cookie: route.cookie, ip }) }),
+    ).rejects.toMatchObject({ statusCode: 401 });
+    const first = await ended(route.sessionId);
+    expect(first).toMatchObject({ revoked_at: clock, revoked_reason: 'absolute_expiry' });
+    // Recorded once: a later refusal leaves the row as the first one wrote it.
+    clock = new Date(clock.getTime() + 60_000);
+    try {
+      await expect(
+        auth.api.getSession({ headers: clientHeaders({ cookie: route.cookie, ip }) }),
+      ).rejects.toMatchObject({ statusCode: 401 });
+      expect(await ended(route.sessionId)).toEqual(first);
+    } finally {
+      clock = new Date(clock.getTime() - 60_000);
+    }
+
+    for (const use of ['extend', 'quiet'] as const) {
+      const { cookie, sessionId } = await sessionAged(user.email, age, ip);
+      await invalidatePrincipal(keyValue, user.id);
+      expect(
+        await resolveSessionPrincipal(clientHeaders({ cookie, ip }), undefined, deps, use),
+      ).toBeUndefined();
+      expect(await ended(sessionId)).toMatchObject({ revoked_reason: 'absolute_expiry' });
+    }
+  });
+
+  it('a changed password keeps the first sign-in’s 12 hours', async () => {
+    const ip = '10.0.12.4';
+    const user = await inviteAndSetPassword([{ entityId: 3, roleKey: 'project_manager' }]);
+    const old = await sessionAged(user.email, 12 * HOUR - 60_000, ip);
+    const changed = await auth.api.changePassword({
+      body: {
+        currentPassword: GOOD_PASSWORD,
+        newPassword: `${GOOD_PASSWORD} again`,
+        revokeOtherSessions: true,
+      },
+      headers: clientHeaders({ cookie: old.cookie, ip }),
+      returnHeaders: true,
+    });
+    const headers = clientHeaders({ cookie: cookieHeader(changed.headers), ip });
+    const live = await resolveSessionPrincipal(headers, undefined, deps);
+    const sessionId = live?.session.sessionId ?? '';
+    expect(sessionId).not.toBe('');
+    expect(sessionId).not.toBe(old.sessionId);
+
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    try {
+      expect(await resolveSessionPrincipal(headers, undefined, deps)).toBeUndefined();
+      expect(await ended(sessionId)).toMatchObject({ revoked_reason: 'absolute_expiry' });
+      await expect(auth.api.getSession({ headers })).rejects.toMatchObject({ statusCode: 401 });
+    } finally {
+      clock = new Date(clock.getTime() - 2 * 60_000);
+    }
+  });
+
+  it('lets the same browser sign in again at once, asking a person with an app for a code', async () => {
+    const ip = '10.0.12.3';
+    const { user, secret } = await enrolledExecutive(2);
+    const challenge = await signIn(user.email, GOOD_PASSWORD, { ip });
+    const done = await auth.api.verifyTOTP({
+      body: { code: totpCode(secret, new Date(Date.now() + 30_000)) },
+      headers: clientHeaders({ cookie: challenge.cookie, ip }),
+      returnHeaders: true,
+    });
+    const cookie = cookieHeader(done.headers);
+    const live = await resolveSessionPrincipal(clientHeaders({ cookie, ip }), undefined, deps);
+    const sessionId = live?.session.sessionId ?? '';
+    await asMigrator(
+      (m) =>
+        m`update sessions set created_at = ${new Date(clock.getTime() - 12 * HOUR - 60_000)} where id = ${sessionId}`,
+    );
+    expect(
+      await resolveSessionPrincipal(clientHeaders({ cookie, ip }), undefined, deps),
+    ).toBeUndefined();
+
+    // The ended cookie does not stand in the way, and no device is remembered: password, then code.
+    const again = await signIn(user.email, GOOD_PASSWORD, { ip, cookie });
+    expect(again.response).toMatchObject({ twoFactorRedirect: true });
+    expect(
+      await resolveSessionPrincipal(clientHeaders({ cookie: again.cookie, ip }), undefined, deps),
+    ).toBeUndefined();
+  });
+});
+
+describe('the account-wide cap of 50 wrong passwords an hour (SR1-M3, ASVS 2.2.1)', () => {
+  /** 50 addresses, one wrong password from each. */
+  const address = (i: number) => `10.50.${String(Math.floor(i / 200))}.${String((i % 200) + 1)}`;
+  /** The failures counted in the account's open hour, or null when none is open. */
+  const hourCount = async (email: string) => {
+    const hour = await keyValue.get(`signin-hour:${email}`);
+    return hour === null ? null : keyValue.get(`signin-hour:${email}:${hour}:count`);
+  };
+  const retryAfterOf = (e: unknown) =>
+    Number(new Headers((e as { headers?: HeadersInit }).headers).get('retry-after'));
+
+  it('refuses the right password from any address until the hour ends, checking no password', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const sent = mailer.sent.length;
+    const started = clock;
+    try {
+      for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) {
+        await expect(
+          signIn(user.email, 'wrong password here', { ip: address(i) }),
+        ).rejects.toSatisfy((e) => code(e) === 'sign_in_failed');
+        // A minute apart: the hour runs from the first failure, not the last.
+        if (i < SIGN_IN_ACCOUNT_CAP.max - 1) clock = new Date(clock.getTime() + 60_000);
+      }
+      expect(await hourCount(user.email)).toBe('50');
+      // The owner's mail at every tenth failure is unchanged; the 50th is one of them.
+      const notices = mailer.sent
+        .slice(sent)
+        .filter((m) => m.to === user.email && m.subject.includes('typed a wrong password'));
+      expect(notices).toHaveLength(5);
+
+      // From a new address, the right password and a wrong one are refused alike, before any check.
+      let refusal: unknown;
+      await expect(
+        signIn(user.email, GOOD_PASSWORD, { ip: '10.51.0.1' }).catch((e: unknown) => {
+          refusal = e;
+          throw e;
+        }),
+      ).rejects.toSatisfy((e) => code(e) === 'account_locked');
+      const left = (started.getTime() + 3_600_000 - clock.getTime()) / 1000;
+      expect(retryAfterOf(refusal)).toBeGreaterThan(0);
+      expect(retryAfterOf(refusal)).toBeLessThanOrEqual(left);
+      await expect(
+        signIn(user.email, 'wrong password here', { ip: '10.51.0.2' }),
+      ).rejects.toSatisfy((e) => code(e) === 'account_locked');
+      expect(await hourCount(user.email)).toBe('50');
+
+      const last = (await authEvents({ actor: user.id, ip: '10.51.0.1' })).at(-1);
+      expect(last).toMatchObject({
+        command: 'auth.sign_in',
+        outcome: 'denied',
+        error_code: 'ACCOUNT_LOCKED',
+        input_json: { email: '********test', detail: 'account_capped' },
+      });
+
+      // Open again once the hour from the first failure has passed.
+      clock = new Date(started.getTime() + 3_600_000);
+      await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.51.0.1' })).resolves.toBeDefined();
+    } finally {
+      clock = started;
+    }
+  });
+
+  it('is not reset by a sign-in within the hour, and is lifted at once by an Executive', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const guard = createSignInGuard(keyValue, () => clock.getTime());
+    for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max - 1; i += 1) {
+      await (await guard.take(user.email, address(i))).failed();
+    }
+    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.52.0.1' })).resolves.toBeDefined();
+    expect(await hourCount(user.email)).toBe('49');
+    await expect(signIn(user.email, 'wrong password here', { ip: '10.52.0.2' })).rejects.toSatisfy(
+      (e) => code(e) === 'sign_in_failed',
+    );
+    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.52.0.1' })).rejects.toSatisfy(
+      (e) => code(e) === 'account_locked',
+    );
+
+    await clearSignInLock({ keyValue, now: () => clock }, user.email);
+    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.52.0.1' })).resolves.toBeDefined();
+    // The hour the lifted lock was in is closed; the new one holds nothing of a right password.
+    expect(await hourCount(user.email)).toBe('0');
+  });
+
+  /** What sign-ins sent at the same moment were answered, by reason; `ok` for one let in. */
+  async function together(tries: { email: string; password: string; ip: string }[]) {
+    const answers = await Promise.all(
+      tries.map((t) =>
+        signIn(t.email, t.password, { ip: t.ip }).then(
+          () => 'ok',
+          (e: unknown) => code(e),
+        ),
+      ),
+    );
+    return (answer: string) => answers.filter((a) => a === answer).length;
+  }
+
+  it('checks at most 50 of 150 passwords sent together from 150 addresses', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const count = await together(
+      Array.from({ length: 150 }, (_, i) => ({
+        email: user.email,
+        password: i === 149 ? GOOD_PASSWORD : 'wrong password here',
+        ip: address(i),
+      })),
+    );
+    expect(count('sign_in_failed') + count('ok')).toBeLessThanOrEqual(SIGN_IN_ACCOUNT_CAP.max);
+    expect(count('sign_in_failed')).toBeGreaterThanOrEqual(SIGN_IN_ACCOUNT_CAP.max - 1);
+    expect(count('account_locked')).toBeGreaterThanOrEqual(100);
+    expect(await hourCount(user.email)).toBe(String(count('sign_in_failed')));
+  }, 120_000);
+
+  it('lets the owner in after a burst of 50 from one address, five of which were checked', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const count = await together(
+      Array.from({ length: 50 }, () => ({
+        email: user.email,
+        password: 'wrong password here',
+        ip: '10.53.0.1',
+      })),
+    );
+    expect(count('sign_in_failed')).toBe(5);
+    expect(count('account_locked')).toBe(45);
+    expect(await hourCount(user.email)).toBe('5');
+    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.53.0.2' })).resolves.toBeDefined();
+  }, 120_000);
+
+  it('counts nothing for a try that ends in an error of ours or a right password awaiting its code', async () => {
+    const ip = '10.53.0.3';
+    const { user } = await enrolledExecutive(3);
+    const before = Number(await hourCount(user.email));
+    // More tries than the pair's five free places, one after another.
+    for (let i = 0; i < 6; i += 1) {
+      const { response } = await signIn(user.email, GOOD_PASSWORD, { ip });
+      expect(response).toMatchObject({ twoFactorRedirect: true });
+    }
+    await asMigrator(
+      (m) => m`update auth_accounts set password = 'not a hash' where user_id = ${user.id}`,
+    );
+    for (let i = 0; i < 6; i += 1) {
+      const error: unknown = await signIn(user.email, GOOD_PASSWORD, { ip }).catch(
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(['sign_in_failed', 'account_locked']).not.toContain(code(error));
+    }
+    expect(Number(await hourCount(user.email))).toBe(before);
+  });
+
+  it('answers an email with no account as it answers a real one, on the first failure and after 50', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const answerOf = async (email: string, ip: string) => {
+      const error: unknown = await signIn(email, 'wrong password here', { ip }).catch(
+        (e: unknown) => e,
+      );
+      const { statusCode, body } = error as { statusCode: number; body: unknown };
+      return {
+        statusCode,
+        body,
+        retryAfter: new Headers((error as { headers?: HeadersInit }).headers).get('retry-after'),
+      };
+    };
+    const emails = [user.email, `nobody-${user.email}`];
+    const first = await Promise.all(emails.map((email) => answerOf(email, address(0))));
+    expect(first[0]).toMatchObject({ statusCode: 401 });
+    expect(first[1]).toEqual(first[0]);
+
+    const guard = createSignInGuard(keyValue, () => clock.getTime());
+    for (const email of emails) {
+      for (let i = 1; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) {
+        await (await guard.take(email, address(i))).failed();
+      }
+    }
+    const capped = await Promise.all(emails.map((email) => answerOf(email, '10.54.0.1')));
+    expect(capped[0]).toMatchObject({ statusCode: 429, retryAfter: '3600' });
+    expect(capped[1]).toEqual(capped[0]);
+  });
+});
+
+describe('a reused authenticator code (ASVS 2.8.5)', () => {
+  const reusedMails = (email: string) =>
+    mailer.sent.filter(
+      (m) => m.to === email && m.subject === 'A Shakti Prime authenticator code was used twice',
+    );
+  const reusedRows = async (userId: string) =>
+    (await authEvents({ actor: userId })).filter((r) => r.error_code === 'CODE_REUSED');
+
+  it('is refused as a wrong code, audited once each time, and mailed once an hour after a good first use', async () => {
+    const ip = '10.0.13.1';
+    const { user, secret } = await enrolledExecutive(3);
+    const good = totpCode(secret, new Date(Date.now() + 30_000));
+    const first = await signIn(user.email, GOOD_PASSWORD, { ip });
+    await auth.api.verifyTOTP({
+      body: { code: good },
+      headers: clientHeaders({ cookie: first.cookie, ip }),
+    });
+    expect(reusedMails(user.email)).toHaveLength(0);
+
+    for (const attempt of [1, 2]) {
+      const again = await signIn(user.email, GOOD_PASSWORD, { ip });
+      await expect(
+        auth.api.verifyTOTP({
+          body: { code: good },
+          headers: clientHeaders({ cookie: again.cookie, ip }),
+        }),
+      ).rejects.toSatisfy((e) => code(e) === 'code_incorrect');
+      expect(await reusedRows(user.id)).toHaveLength(attempt);
+    }
+    const rows = await reusedRows(user.id);
+    expect(rows.map((r) => [r.command, r.outcome, r.input_json])).toEqual([
+      ['auth.two_factor.verify', 'denied', { method: 'totp' }],
+      ['auth.two_factor.verify', 'denied', { method: 'totp' }],
+    ]);
+    // One mail for the two reuses, within the hour; it names no code.
+    const mails = reusedMails(user.email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.text).toContain('used twice within two minutes');
+    expect(mails[0]?.text).not.toContain(good);
+    expect(mails[0]?.text).not.toContain(secret);
+    expect(JSON.stringify(rows)).not.toContain(good);
+  });
+
+  it('audits a wrong code typed twice but mails nothing', async () => {
+    const ip = '10.0.13.2';
+    const { user } = await enrolledExecutive(3);
+    const challenge = await signIn(user.email, GOOD_PASSWORD, { ip });
+    for (let i = 0; i < 2; i += 1) {
+      await expect(
+        auth.api.verifyTOTP({
+          body: { code: '000777' },
+          headers: clientHeaders({ cookie: challenge.cookie, ip }),
+        }),
+      ).rejects.toSatisfy((e) => code(e) === 'code_incorrect');
+    }
+    expect(await reusedRows(user.id)).toHaveLength(1);
+    expect(reusedMails(user.email)).toHaveLength(0);
   });
 });

@@ -1,7 +1,9 @@
 import {
+  IMPLEMENTED_IMPORT_KINDS,
   IMPORT_LIMITS,
   ImportJobStateSchema,
   LeadImportFieldSchema,
+  ListImportRowsInput,
   MapImportJobInput,
   newId,
   type ImportTemplateDto,
@@ -17,15 +19,21 @@ import {
   fileSize,
   formatCount,
   guessColumns,
+  IMPORT_FIELDS_BY_KIND,
   initialDraft,
   initialRowView,
   isStalled,
   LEAD_IMPORT_FIELDS,
   limitsInWords,
   mappingProblems,
+  ROW_NAMING,
+  ROW_VIEWS,
+  rowFilterOf,
   rowFindings,
-  rowStateOf,
+  rowProblemKey,
   rowValue,
+  rowViews,
+  shownRowState,
   STALL_AFTER_MS,
   stepOf,
   stepStatus,
@@ -210,15 +218,101 @@ describe('the matching form', () => {
 
 describe('the rows of the check step', () => {
   it('maps each view to the rows query’s filter', () => {
-    expect(rowStateOf('attention')).toBe('invalid');
-    expect(rowStateOf('all')).toBeUndefined();
-    expect(rowStateOf('skipped')).toBe('skipped');
+    expect(rowFilterOf('attention')).toEqual({ state: 'invalid' });
+    expect(rowFilterOf('all')).toEqual({});
+    expect(rowFilterOf('skipped')).toEqual({ state: 'skipped' });
+    expect(rowFilterOf('suggested')).toEqual({ suggested: true });
+    for (const view of ROW_VIEWS) {
+      const input = { entityId: 1, jobId, ...rowFilterOf(view) };
+      expect(ListImportRowsInput.safeParse(input).success, view).toBe(true);
+    }
+  });
+
+  it('offers the rows that may already be on the list only when there are some', () => {
+    expect(rowViews(0)).toEqual(['attention', 'valid', 'skipped', 'committed', 'all']);
+    expect(rowViews(2)).toEqual(ROW_VIEWS);
+  });
+
+  it('reads a row as added after an undo that leaves its change as it is', () => {
+    const undone = { state: 'rolled_back', createdType: null, kept: false } as const;
+    expect(shownRowState(undone, 'items')).toBe('committed');
+    expect(shownRowState(undone, 'pin_codes')).toBe('committed');
+    expect(shownRowState({ ...undone, createdType: 'account_link' }, 'accounts')).toBe('committed');
+    expect(shownRowState({ ...undone, createdType: 'item' }, 'items')).toBe('rolled_back');
+    expect(shownRowState({ ...undone, createdType: 'vendor_update' }, 'vendors')).toBe(
+      'rolled_back',
+    );
+    expect(shownRowState({ state: 'valid', createdType: null, kept: false }, 'items')).toBe(
+      'valid',
+    );
+  });
+
+  it('reads a row an undo left because it is in use as kept', () => {
+    const kept = { state: 'rolled_back', kept: true } as const;
+    expect(shownRowState({ ...kept, createdType: 'item' }, 'items')).toBe('kept');
+    expect(shownRowState({ ...kept, createdType: 'vendor_update' }, 'vendors')).toBe('kept');
+  });
+
+  it('names every kind of row by two fields its file can hold', () => {
+    for (const kind of IMPLEMENTED_IMPORT_KINDS) {
+      const { first, second } = ROW_NAMING[kind];
+      expect(IMPORT_FIELDS_BY_KIND[kind], kind).toEqual(expect.arrayContaining([first, second]));
+    }
+  });
+
+  it('offers a value for every row only where the matching step has one (P28)', () => {
+    expect(rowProblemKey('leads', 'accountType', 'required')).toBe('rowErrors.required');
+    expect(rowProblemKey('leads', 'accountType', 'invalid')).toBe('rowErrors.invalid');
+    expect(rowProblemKey('vendors', 'vendorName', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('leads', 'contactName', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('vendors', 'gstin', 'invalid')).toBe('fileErrors.invalid');
+    expect(rowProblemKey('items', 'isDcr', 'invalid')).toBe('fileErrors.yesNo');
+    expect(rowProblemKey('leads', 'row', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('vendors', 'gstin', 'vendor_archived')).toBe('rowErrors.vendor_archived');
+  });
+
+  it('says who a row may already be only while it can still be decided', () => {
+    const vendors = [newId()];
+    const dedupe = { inFileRowNo: null, existing: [], vendors, sameNameRowNo: 2 };
+    expect(rowFindings({ state: 'valid', errors: [], dedupe }, {})).toHaveLength(2);
+    expect(rowFindings({ state: 'committed', errors: [], dedupe }, {})).toEqual([]);
+    expect(rowFindings({ state: 'rolled_back', errors: [], dedupe }, {})).toEqual([]);
+  });
+
+  it('names the vendors and the other row a vendor may already be (P45)', () => {
+    const seen = {
+      id: newId(),
+      name: 'Balaji Pipes',
+      gstin: null,
+      city: 'Ajmer',
+      archived: false,
+    };
+    const hidden = newId();
+    expect(
+      rowFindings(
+        {
+          state: 'valid',
+          errors: [],
+          dedupe: { inFileRowNo: null, existing: [], vendors: [seen.id, hidden], sameNameRowNo: 4 },
+        },
+        {},
+        { [seen.id]: seen },
+      ),
+    ).toEqual([
+      { kind: 'vendor', vendor: seen },
+      { kind: 'vendor', vendor: undefined },
+      { kind: 'sameNameRow', rowNo: 4 },
+    ]);
   });
 
   it('opens on the rows worth looking at first', () => {
     const job = { invalidRows: 0, committedRows: 0 };
     expect(initialRowView({ ...job, state: 'previewed', invalidRows: 2 })).toBe('attention');
     expect(initialRowView({ ...job, state: 'previewed' })).toBe('all');
+    // Some rows went in; the ones left out for a match are what waits.
+    expect(initialRowView({ invalidRows: 2, committedRows: 4, state: 'previewed' })).toBe(
+      'suggested',
+    );
     expect(initialRowView({ ...job, state: 'failed' })).toBe('valid');
     expect(initialRowView({ ...job, state: 'committed' })).toBe('committed');
     expect(initialRowView({ ...job, state: 'rolled_back' })).toBe('all');
@@ -229,6 +323,7 @@ describe('the rows of the check step', () => {
     const unseen = newId();
     const findings = rowFindings(
       {
+        state: 'valid',
         errors: [{ field: 'phone', code: 'phone_invalid' }],
         dedupe: {
           inFileRowNo: 2,
@@ -247,7 +342,7 @@ describe('the rows of the check step', () => {
       { kind: 'customer', name: 'Shree Farm', matchedBy: 'phone' },
       { kind: 'customer', name: undefined, matchedBy: 'name_village' },
     ]);
-    expect(rowFindings({ errors: [], dedupe: null }, {})).toEqual([]);
+    expect(rowFindings({ state: 'valid', errors: [], dedupe: null }, {})).toEqual([]);
   });
 
   it('names the customer a row is added to once, and what became of a repeated row’s site', () => {
@@ -256,6 +351,7 @@ describe('the rows of the check step', () => {
     expect(
       rowFindings(
         {
+          state: 'valid',
           errors: [],
           dedupe: {
             inFileRowNo: null,
@@ -273,7 +369,10 @@ describe('the rows of the check step', () => {
       { kind: 'customer', name: 'Other Farm', matchedBy: 'name_village' },
     ]);
     expect(
-      rowFindings({ errors: [], dedupe: { inFileRowNo: 3, existing: [], site: 'added' } }, {}),
+      rowFindings(
+        { state: 'valid', errors: [], dedupe: { inFileRowNo: 3, existing: [], site: 'added' } },
+        {},
+      ),
     ).toEqual([{ kind: 'sameAsRow', rowNo: 3, site: 'added' }]);
   });
 
@@ -282,6 +381,7 @@ describe('the rows of the check step', () => {
     expect(
       rowFindings(
         {
+          state: 'valid',
           errors: [],
           dedupe: {
             inFileRowNo: null,
@@ -294,7 +394,10 @@ describe('the rows of the check step', () => {
       ),
     ).toEqual([{ kind: 'linked', name: 'Known Farm', site: 'kept' }]);
     expect(
-      rowFindings({ errors: [], dedupe: { inFileRowNo: 2, existing: [], site: 'kept' } }, {}),
+      rowFindings(
+        { state: 'valid', errors: [], dedupe: { inFileRowNo: 2, existing: [], site: 'kept' } },
+        {},
+      ),
     ).toEqual([{ kind: 'sameAsRow', rowNo: 2, site: 'kept' }]);
   });
 
@@ -326,9 +429,11 @@ describe('adding the rows', () => {
     expect(failedBatchRange(3, 500)).toEqual({ from: 1001, to: 1500 });
   });
 
-  it('allows an undo only after the leads went in or adding stopped', () => {
-    const allowed = ImportJobStateSchema.options.filter(canRollBack);
-    expect(allowed).toEqual(['committed', 'failed']);
+  it('allows an undo only after rows went in or adding stopped', () => {
+    const allowed = (committedRows: number) =>
+      ImportJobStateSchema.options.filter((state) => canRollBack({ state, committedRows }));
+    expect(allowed(0)).toEqual(['committed', 'failed']);
+    expect(allowed(4)).toEqual(['previewed', 'committed', 'failed']);
   });
 });
 

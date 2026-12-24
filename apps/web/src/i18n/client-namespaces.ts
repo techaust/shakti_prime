@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -51,6 +51,9 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    'teams',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
@@ -67,8 +70,8 @@ export const CLIENT_SCOPES = {
     'sizing',
   ],
   '/catalogue': ['catalogue', 'common'],
-  // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'procurement', 'scan'],
+  // U1 vendors and supplier quotes; the question before an order is left unsaved.
+  '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
@@ -89,8 +92,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -101,6 +104,7 @@ export const CLIENT_SCOPES = {
     'holds',
     'leads',
     'messaging',
+    'paperGaps',
     'qualification',
     'quotes',
     'sizing',
@@ -127,7 +131,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'leads'],
+  '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -137,7 +141,17 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
-  '/orders': ['common', 'dispatch', 'finance', 'holds', 'loans', 'orders', 'projects', 'quotes'],
+  '/orders': [
+    'common',
+    'dispatch',
+    'finance',
+    'holds',
+    'loans',
+    'orders',
+    'paperGaps',
+    'projects',
+    'quotes',
+  ],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
@@ -151,16 +165,19 @@ export const CLIENT_SCOPES = {
     'documents',
     'fieldPhotos',
     'files',
+    'paperGaps',
     'projects',
     'schedule',
     'sizing',
     'subsidy',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
+  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
   '/settings': [
+    // The profile page's change of password.
+    'auth',
     'activity',
     // J6: Settings › Checklists.
     'checklists',
@@ -171,17 +188,32 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['targets'],
+  '/targets': ['common', 'targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
+
+/**
+ * Words of a scope that one page alone shows. Its layout leaves them out and the page adds them
+ * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
+ */
+export const PAGE_WORDS = {
+  '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
+  '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
+  '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
+} as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
+
+export type PageWithWords = keyof typeof PAGE_WORDS;

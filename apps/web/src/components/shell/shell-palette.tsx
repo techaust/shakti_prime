@@ -1,20 +1,23 @@
 'use client';
 
-import type { PaletteSearchDto } from '@shakti/contracts';
 import { CommandPalette, type PaletteGroup, type PaletteItem } from '@shakti/ui';
 import {
+  BellRing,
+  Contact,
   FileText,
   FileUp,
-  ListTodo,
+  HardHat,
+  KeyRound,
   MailPlus,
   ShoppingCart,
+  Store,
   UserPlus,
   UserRound,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { searchPalette } from '../../actions/search';
+import { searchPalette, type PaletteAnswer } from '../../actions/search';
 import { formatCount } from '../../screens/format';
 import {
   foundCount,
@@ -22,9 +25,14 @@ import {
   PALETTE_DEBOUNCE_MS,
   paletteSections,
   searchText,
+  type OwnScreen,
+  type PageEntry,
   type PaletteAction,
   type PaletteEntry,
+  type PaletteSection,
+  type SearchReach,
 } from '../../screens/palette';
+import { leavePage } from './leave-page';
 import { MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
 
@@ -34,13 +42,64 @@ const ACTION_ICONS: Record<PaletteAction['id'], typeof UserPlus> = {
   invite: MailPlus,
 };
 
+const OWN_ICONS: Record<OwnScreen['id'], typeof UserPlus> = {
+  profile: UserRound,
+  'change-password': KeyRound,
+  'notification-settings': BellRing,
+};
+
+const INPUT_LABELS = {
+  customers: 'paletteInput',
+  records: 'paletteInputRecords',
+  pages: 'paletteInputPages',
+} as const satisfies Record<SearchReach, string>;
+
+const FOUND_ICONS = {
+  customer: Contact,
+  quote: FileText,
+  order: ShoppingCart,
+  project: HardHat,
+  vendor: Store,
+  person: UserRound,
+} as const;
+
+/** The menu screens whose own icon stands for a record of theirs. */
+const FOUND_MENU_ICONS = {
+  dispatch: 'inventory-dispatch',
+  purchaseOrder: 'procurement',
+  // H4: a serial by its last characters, drawn with the stock screen's own menu icon.
+  serial: 'inventory-stock',
+} as const;
+
+function iconOf(entry: PaletteEntry<ShellNavEntry>, sprite: string) {
+  switch (entry.kind) {
+    case 'page':
+      return <MenuIcon sprite={sprite} id={entry.item.id} />;
+    case 'dispatch':
+    case 'purchaseOrder':
+    case 'serial':
+      return <MenuIcon sprite={sprite} id={FOUND_MENU_ICONS[entry.kind]} />;
+    default: {
+      const Icon =
+        entry.kind === 'own'
+          ? OWN_ICONS[entry.screen.id]
+          : entry.kind === 'action'
+            ? ACTION_ICONS[entry.action.id]
+            : FOUND_ICONS[entry.kind];
+      return <Icon aria-hidden />;
+    }
+  }
+}
+
 /** One search's answer, kept with the text it answers so a late reply never shows for newer text. */
-type Answer = { q: string; found: PaletteSearchDto } | { q: string; failed: true };
+type Answer = { q: string; answer: PaletteAnswer } | { q: string; failed: true };
 
 /**
- * The shell's ⌘K palette (docs/08-design-system.md §6): Go to the screens the caller may open, Search their
- * leads, and quotes and orders by number (and team members, for a user administrator) once two characters are typed and typing
- * pauses, and the Actions their grants allow. How many matches were found is read out in words.
+ * The shell's ⌘K palette (docs/08-design-system.md §6): Go to the screens the caller may open,
+ * Search the records they may read once two characters are typed and typing pauses, and the Actions
+ * their grants allow, the best match first (`paletteSections()`). The box says what it finds for
+ * this person. How many matches were found is read out in words; a search that failed is said on
+ * the screen too, above whatever pages match.
  */
 export function ShellPalette({
   open,
@@ -48,7 +107,7 @@ export function ShellPalette({
   nav,
   iconSprite,
   actionIds,
-  searchable,
+  reach,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,8 +117,8 @@ export function ShellPalette({
   iconSprite: string;
   /** The ids of the actions the caller's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
-  /** Whether the caller may search anything at all, from `canSearch()`. */
-  searchable: boolean;
+  /** What the caller finds besides pages, from `searchReach()`. */
+  reach: SearchReach;
 }) {
   const t = useTranslations('shell');
   const navLabel = useTranslations('nav');
@@ -67,7 +126,7 @@ export function ShellPalette({
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<Answer | undefined>();
 
-  const text = searchable ? searchText(query) : undefined;
+  const text = reach === 'pages' ? undefined : searchText(query);
   useEffect(() => {
     if (text === undefined || !open) return;
     let current = true;
@@ -75,7 +134,7 @@ export function ShellPalette({
       void searchPalette({ q: text }).then(
         (result) => {
           if (!current) return;
-          setAnswer(result.ok ? { q: text, found: result.data } : { q: text, failed: true });
+          setAnswer(result.ok ? { q: text, answer: result.data } : { q: text, failed: true });
         },
         () => {
           if (current) setAnswer({ q: text, failed: true });
@@ -90,95 +149,56 @@ export function ShellPalette({
 
   // Only an answer to the text in the box counts; anything else is still being looked up.
   const settled = text !== undefined && answer?.q === text ? answer : undefined;
-  const found = settled !== undefined && 'found' in settled ? settled.found : undefined;
+  const { found, words } =
+    settled !== undefined && 'answer' in settled
+      ? settled.answer
+      : { found: undefined, words: undefined };
   const failed = settled !== undefined && 'failed' in settled;
   const searching = text !== undefined && settled === undefined;
 
   const actions = PALETTE_ACTIONS.filter((a) => actionIds.includes(a.id));
-  const sections = paletteSections({ nav, actions, found });
-  const headings = {
+  const nameOf = (entry: PageEntry<ShellNavEntry>): string => {
+    switch (entry.kind) {
+      case 'page':
+        return navLabel(entry.item.label);
+      case 'own':
+        return t(entry.screen.label);
+      case 'action':
+        return t(`actions.${entry.action.label}`);
+    }
+  };
+  const sections = paletteSections({ query, nav, actions, found, searching, nameOf });
+  const headings: Record<PaletteSection['id'], string> = {
     goto: t('paletteGoto'),
     search: t('paletteSearch'),
     actions: t('paletteActions'),
+    // The other pages, under their own heading when a named page or a record stands above them.
+    more: sections.some((s) => s.id !== 'more' && s.entries.length > 0)
+      ? t('paletteMore')
+      : t('paletteGoto'),
   };
 
   function toItem(entry: PaletteEntry<ShellNavEntry>): PaletteItem {
-    const go = () => {
-      router.push(entry.href);
+    const item = {
+      id: entry.id,
+      icon: iconOf(entry, iconSprite),
+      onSelect: () => {
+        leavePage(() => {
+          router.push(entry.href);
+        });
+      },
     };
-    switch (entry.kind) {
-      case 'page':
-        return {
-          id: entry.id,
-          label: navLabel(entry.item.label),
-          keywords: [entry.href],
-          icon: <MenuIcon sprite={iconSprite} id={entry.item.id} />,
-          onSelect: go,
-        };
-      case 'lead':
-        return {
-          id: entry.id,
-          label: entry.hit.customerName,
-          hint:
-            entry.hit.village === null
-              ? t('paletteLead')
-              : t('paletteLeadAt', { village: entry.hit.village }),
-          icon: <ListTodo aria-hidden />,
-          onSelect: go,
-        };
-      case 'quote':
-        return {
-          id: entry.id,
-          label: entry.hit.quoteNo,
-          hint: t('paletteQuote', { name: entry.hit.customerName }),
-          keywords: [entry.hit.quoteNo],
-          icon: <FileText aria-hidden />,
-          onSelect: go,
-        };
-      case 'order':
-        return {
-          id: entry.id,
-          label: entry.hit.soNo,
-          hint: t('paletteOrder', { name: entry.hit.customerName }),
-          keywords: [entry.hit.soNo],
-          icon: <ShoppingCart aria-hidden />,
-          onSelect: go,
-        };
-      // H4: a serial by its last characters, drawn with the stock screen's own menu icon.
-      case 'serial':
-        return {
-          id: entry.id,
-          label: entry.hit.serialNo,
-          hint: t('paletteSerial', { item: entry.hit.itemName }),
-          keywords: [entry.hit.serialNo],
-          icon: <MenuIcon sprite={iconSprite} id="inventory-stock" />,
-          onSelect: go,
-        };
-      case 'person':
-        return {
-          id: entry.id,
-          label: entry.hit.displayName,
-          hint: t('palettePerson'),
-          keywords: [entry.hit.email],
-          icon: <UserRound aria-hidden />,
-          onSelect: go,
-        };
-      case 'action': {
-        const Icon = ACTION_ICONS[entry.action.id];
-        return {
-          id: entry.id,
-          label: t(`actions.${entry.action.label}`),
-          icon: <Icon aria-hidden />,
-          onSelect: go,
-        };
-      }
+    if (entry.kind === 'page' || entry.kind === 'own' || entry.kind === 'action') {
+      return { ...item, label: nameOf(entry) };
     }
+    return { ...item, label: '', ...words?.[entry.id] };
   }
 
   const groups: PaletteGroup[] = sections.map((section) => ({
     id: section.id,
     heading: headings[section.id],
-    prefiltered: section.prefiltered,
+    // Matched and put in order here, so the palette neither filters nor sorts them again.
+    prefiltered: true,
     items: section.entries.map(toItem),
   }));
 
@@ -202,12 +222,15 @@ export function ShellPalette({
       }}
       groups={groups}
       title={t('paletteTitle')}
-      inputLabel={t('paletteInput')}
+      inputLabel={t(INPUT_LABELS[reach])}
       emptyLabel={
-        searching ? t('paletteSearching') : failed ? t('paletteSearchFailed') : t('paletteEmpty')
+        searching
+          ? t('paletteSearching')
+          : t(reach === 'pages' ? 'paletteEmptyPages' : 'paletteEmpty')
       }
       query={query}
       onQueryChange={setQuery}
+      {...(failed ? { notice: t('paletteSearchFailed') } : {})}
       {...(status === undefined ? {} : { status })}
     />
   );

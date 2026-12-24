@@ -4,7 +4,7 @@ import { storageStatePath, type ProjectName, type SignedInRole } from './users';
 
 export { expect };
 export { expectNoAxeViolations } from './axe';
-export { snap } from './snap';
+export { savedMessagesGone, snap } from './snap';
 
 /**
  * Playwright's `test`, whose every browser context serves the Turnstile stand-in (turnstile.ts).
@@ -81,6 +81,20 @@ export async function hydrated(locator: Locator): Promise<Locator> {
 }
 
 /**
+ * Opens `/voice` with a talk to be had. The stop-switch journey (`agents.spec.ts`) stops talks for
+ * everyone while it opens one page, and another journey may open `/voice` in that moment, so the
+ * page is loaded again until it offers the start.
+ */
+export async function openVoice(page: Page): Promise<Locator> {
+  const start = page.getByRole('button', { name: 'Start talking' });
+  await expect(async () => {
+    await page.goto('/voice');
+    await expect(start).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
+  return hydrated(start);
+}
+
+/**
  * Narrows the screen to one company through the company switcher, as a person with several
  * companies does, and waits until the screen shows it.
  */
@@ -90,4 +104,25 @@ export async function showCompany(page: Page, company: string): Promise<void> {
   await expect(
     page.getByRole('button', { name: `Showing ${company}. Choose a company` }),
   ).toBeVisible({ timeout: 30_000 });
+}
+
+/** Opens the whole menu from the bar at a phone's foot, and gives back its sheet. */
+export async function openPhoneMenu(page: Page): Promise<Locator> {
+  await (
+    await hydrated(
+      page.getByRole('navigation', { name: 'Main screens' }).getByRole('button', { name: 'Menu' }),
+    )
+  ).click();
+  const sheet = page.getByRole('dialog', { name: 'Menu' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/**
+ * The person's button: at the foot of the menu, which a phone shows only once it is opened. Its
+ * name says whose account it is: "Your account: Neha Saini Tele-Caller (Cold Calling)".
+ */
+export async function accountButton(page: Page): Promise<Locator> {
+  if (projectName() === 'phone') await openPhoneMenu(page);
+  return hydrated(page.getByRole('button', { name: /^Your account: / }));
 }

@@ -223,6 +223,18 @@ describe('loadAccount360 and listTimeline', () => {
     ]);
   });
 
+  it('offers a group tag to archive only in a request for every company', async () => {
+    const k = await customer(caller, `${TAG} Tags`, 'Churu');
+    const can = async (who: Principal) => {
+      const view = await read(who, loadAccount360, { accountId: k.accountId, entityId: 1 });
+      return [view.canManageTags, view.canArchiveGroupTags];
+    };
+    const everywhere = await createTestPrincipal('executive');
+    expect(await can(everywhere)).toEqual([true, true]);
+    expect(await can({ ...everywhere, entityIds: [1, 2, 3] })).toEqual([true, false]);
+    expect(await can(caller)).toEqual([false, false]);
+  });
+
   it('says when the customer withdrew consent to calls and gave none since (CRM-10)', async () => {
     const k = await customer(caller, `${TAG} Calls`, 'Churu');
     // Account 360 and the leads list read it by the same rule (#168 review, hardening review 6);

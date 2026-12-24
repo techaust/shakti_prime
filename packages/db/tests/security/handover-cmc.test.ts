@@ -25,6 +25,7 @@ import {
   principalFor,
   removeEntityMatrixFixture,
   withoutContext,
+  withoutIds,
 } from '../../src/testing/index';
 
 const P = '01990000-0000-7000-8000-000000e1';
@@ -695,7 +696,8 @@ describe('app.handover_kit_for_print()', () => {
     });
     const text = JSON.stringify(kit);
     expect(text).not.toMatch(/price|rate|cost|value|amount|total|phone|email|mobile|last4/i);
-    expect(text).not.toContain('4821');
+    // The ids are random and may hold any four digits, so they are taken out first.
+    expect(withoutIds(text)).not.toContain('4821');
     expect(text).not.toContain(identity);
     // The PM Surya Ghar kit carries its first CMC term.
     const { id: sgHandover } = await handoverOf(sg(1));

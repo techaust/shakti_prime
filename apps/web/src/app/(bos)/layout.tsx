@@ -12,10 +12,17 @@ import { AppShell } from '../../components/shell/app-shell';
 import { menuIconsHref } from '../../components/shell/menu-icons';
 import { shellNav } from '../../components/shell/nav-entries';
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from '../../components/shell/sidebar-state';
-import { ContrastSync, ThemeSync } from '../../components/theme';
+import type { ShellSettings } from '../../components/shell/staff-menu';
+import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
-import { canSearch, visibleActions } from '../../screens/menu-access';
+import {
+  menuWords,
+  searchReach,
+  staffMenu,
+  staffSettings,
+  visibleActions,
+} from '../../screens/menu-access';
 import { expiredSignInPath } from '../../session-gate';
 import { CONTRAST_COOKIE, isHighContrast } from '../../theme';
 
@@ -39,6 +46,14 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   // The profile's contrast, and whether this device's first-paint cookie still says otherwise.
   const high = session.access.contrast === 'high';
   const contrastStale = isHighContrast(jar.get(CONTRAST_COOKIE)?.value) !== high;
+  const menu = staffMenu(principal.permissions, principal.roleKey);
+  const nav = shellNav(principal.permissions);
+  const names = await getTranslations('settingsList');
+  const settings: ShellSettings = staffSettings(principal.permissions).map(({ key, lines }) => ({
+    key,
+    name: names(`groups.${key}`),
+    lines: lines.map((line) => ({ ...line, name: names(`lines.${line.key}.name`) })),
+  }));
   // The Agent Inbox's count in the top bar, for whoever acts on an inbox; read again whenever the
   // page is refreshed, as the inbox does after each decision. A failed read shows no count.
   // The bell's unread count, for everyone signed in; a failed read shows no count.
@@ -48,24 +63,32 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   ]);
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
-    <ClientMessages scope="bos">
+    <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
       <ThemeSync saved={theme} />
       {contrastStale ? <ContrastSync saved={high} /> : null}
       <AppShell
-        // A signed-in person always holds a staff role; agents never sign in here.
-        user={{ name: session.access.name, role: roles(principal.roleKey as RoleNameKey) }}
+        person={{
+          name: session.access.name,
+          // A signed-in person always holds a staff role; agents never sign in here.
+          role: roles(principal.roleKey as RoleNameKey),
+          takesLeads: hasGrant(principal.permissions, 'crm.lead.write', 'own'),
+          myWork: menu.myWork?.href,
+          theme,
+        }}
         companies={session.access.entities.map((e) => ({
           entityId: e.entityId,
           label: e.entityName,
         }))}
         activeCompany={principal.entityIds.length === 1 ? principal.entityIds[0] : undefined}
-        // The menu is built here, so its table stays out of the browser's JavaScript; the shell
+        // The menu is built here, so its tables stay out of the browser's JavaScript; the shell
         // draws its icons from one sprite the browser keeps, so their drawings stay out of the HTML.
-        nav={shellNav(principal.permissions)}
+        menu={menu}
+        settings={settings}
+        talk={nav.find((screen) => screen.id === 'voice')?.href}
+        nav={nav}
         iconSprite={menuIconsHref()}
         actionIds={visibleActions(principal.permissions).map((action) => action.id)}
-        searchable={canSearch(principal.permissions)}
-        theme={theme}
+        reach={searchReach(principal.permissions)}
         sidebarCollapsed={collapsed}
         inboxCount={inbox === undefined ? undefined : inbox.ok ? inbox.data.open : null}
         noticeCount={notices.ok ? notices.data.unread : null}

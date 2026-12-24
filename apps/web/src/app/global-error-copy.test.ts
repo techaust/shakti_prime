@@ -7,6 +7,7 @@ describe('the last-resort error page copy', () => {
     expect(GLOBAL_ERROR_COPY).toEqual({
       title: en.errorPage.title,
       body: en.errorPage.body,
+      bodyNoReference: en.errorPage.bodyNoReference,
       home: en.errorPage.home,
       reference: en.app.reference,
     });

@@ -1,4 +1,4 @@
-import { OpeningStockImportRowInput } from '@shakti/contracts';
+import { DomainError, OpeningStockImportRowInput } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
@@ -56,11 +56,19 @@ export async function commitOpeningStockBatch(
   return rows.map((row, index) => ({ rowNo: row.rowNo, id: ids[index] ?? '' }));
 }
 
+/** The ledger's refusals that mean the stock is no longer where, or as free as, the file put it. */
+const MOVED_ON: ReadonlySet<unknown> = new Set([
+  'stock_insufficient',
+  'stock_reserved_insufficient',
+  'stock_serial_not_in_bin',
+  'stock_serial_state',
+]);
+
 /**
  * Undoes the movements an opening stock job posted, by their reversals in one batch: those not
  * reversed yet (a line reversed by hand before reversing by hand was closed to openings stays as
- * it is), refused whole (`stock_insufficient`) when any of the stock has moved on since. Answers
- * how many it reversed.
+ * it is), refused whole when any of the stock has moved on or been set aside since, in the undo's
+ * own words: the ledger's speak of a quantity to enter. Answers how many it reversed.
  */
 export async function reverseOpeningStock(
   tx: RequestTx,
@@ -73,9 +81,19 @@ export async function reverseOpeningStock(
        and not exists (select 1 from stock_movements r where r.reverses_id = m.id)
      order by m.id`)) as unknown as { id: string }[];
   if (open.length === 0) return 0;
-  const done = await stockMove(
-    tx,
-    open.map((o) => ({ reason: REVERSAL, reversesId: o.id })),
-  );
-  return done.length;
+  try {
+    const done = await stockMove(
+      tx,
+      open.map((o) => ({ reason: REVERSAL, reversesId: o.id })),
+    );
+    return done.length;
+  } catch (error) {
+    if (!(error instanceof DomainError) || !MOVED_ON.has(error.details?.reason)) throw error;
+    throw new DomainError(
+      'conflict',
+      'opening stock has moved on since the import',
+      { reason: 'import_opening_stock_moved' },
+      { cause: error },
+    );
+  }
 }

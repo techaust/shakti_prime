@@ -9,6 +9,8 @@ import {
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { ALL_ENTITY_IDS, asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import {
+  executeCommand,
+  fileDocument,
   localDiskFileStore,
   memoryFileStore,
   memoryKeyValue,
@@ -53,6 +55,7 @@ vi.mock('../src/files/store', () => ({
 
 const { fileStatus, finishUpload, listCompanyBranding, openFile, startUpload } =
   await import('../src/actions/files');
+const { openDocument } = await import('../src/actions/documents');
 const { localUpload } = await import('../src/files/local-route');
 const { completeRoute, presignRoute, FILE_ROUTE_CAP } = await import('../src/files/routes');
 const { completeUploadFor, presignUpload } = await import('../src/files/uploads');
@@ -245,6 +248,8 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await fileStatus(slot.fileId)).toMatchObject({ ok: true, data: { status: 'ready' } });
     const opened = await openFile(slot.fileId);
     expect(opened.ok && opened.data.url.startsWith(`${ORIGIN}/api/v1/files/local/`)).toBe(true);
+    // The file's kind comes with its address, so a page knows whether it can draw it.
+    expect(opened.ok && opened.data.contentType).toBe('image/png');
     const branding = await listCompanyBranding();
     expect(branding.ok && branding.data.some((f) => f.id === slot.fileId)).toBe(true);
   });
@@ -312,6 +317,28 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
   });
 
+  it('opens no package labels past their days, though the sheet’s row stays ready', async () => {
+    const id = newId();
+    const store = request.store;
+    if (store === undefined) throw new Error('no store');
+    const key = `1/package_label_sheet/${id}.pdf`;
+    await store.put(key, new TextEncoder().encode('%PDF-1.4 labels'), 'application/pdf');
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+        values (${id}, 1, 'package_label_sheet', ${store.bucket}, ${key}, '3 labels.pdf', 'application/pdf', 15, ${'a'.repeat(64)}, 'ready', ${executive.id})`,
+    );
+    request.principal = await createTestPrincipal('inventory_manager', [1]);
+    expect(await openFile(id)).toMatchObject({ ok: true });
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${id}`);
+    // Its own words: why it is gone, and how to have another.
+    expect(await openFile(id)).toEqual({ ok: false, error: 'package_labels_deleted' });
+    // Another company's person learns nothing of it.
+    request.principal = await createTestPrincipal('inventory_manager', [2]);
+    expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
+  });
+
   it('opens no file that is not ready', async () => {
     const started = await startUpload({
       entityId: 1,
@@ -323,6 +350,54 @@ describe('an upload from a screen, end to end on the development store', () => {
     });
     if (!started.ok) throw new Error(started.error);
     expect(await openFile(started.data.fileId)).toEqual({ ok: false, error: 'file_missing' });
+  });
+
+  it('opens a customer’s paper through its document alone, on record, and says what it is', async () => {
+    const [account, fileId] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      await m`insert into accounts (id, type, name, created_by)
+              values (${account}, 'household', 'files suite customer', ${executive.id})`;
+      await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+              values (${newId()}, ${account}, 1, ${executive.id}, ${executive.id})`;
+      await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                 status, scan_result, account_id, created_by)
+              values (${fileId}, 1, 'customer_document', ${request.store?.bucket ?? ''},
+                      ${`1/customer_document/${fileId}-checked.pdf`}, 'Paper.pdf', 'application/pdf', 10,
+                      ${'b'.repeat(64)}, 'ready',
+                      ${m.json({ verdict: 'not_scanned', sanitising: 'masked', lastFour: { aadhaar: ['0123'], bankAccount: [] } })},
+                      ${account}, ${executive.id})`;
+    });
+    const document = await executeCommand(
+      executive,
+      { entityIds: [1] },
+      fileDocument,
+      {
+        entityId: 1,
+        accountId: account,
+        fileId,
+        kind: 'identity_proof',
+        requirementKey: 'identity_proof',
+      },
+      { hosted: false },
+    );
+    const openings = async () => {
+      const [found] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from audit_logs
+           where aggregate_id = ${document.id} and command = 'documents.document.view'`,
+      );
+      return found?.n;
+    };
+
+    // The same person may see the file, and gets no address of it without its record.
+    expect(await openFile(fileId)).toEqual({ ok: false, error: 'file_missing' });
+    expect(await openings()).toBe(0);
+    const opened = await openDocument({ entityId: 1, documentId: document.id });
+    if (!opened.ok) throw new Error(opened.error);
+    // Its kind, so a page never tries a PDF as a picture first and signs it twice.
+    expect(opened.data.contentType).toBe('application/pdf');
+    expect(new URL(opened.data.url).origin).toBe(ORIGIN);
+    expect(await openings()).toBe(1);
   });
 });
 
@@ -872,6 +947,44 @@ describe('the upload routes', () => {
       deps() as never,
     );
     expect(missing.status).toBe(404);
+  });
+
+  it('answers 415 to a body that does not say it is JSON, signing and completing nothing (ASVS 13.1.5)', async () => {
+    const asked: string[] = [];
+    const d = {
+      ...deps(),
+      presign: () => {
+        asked.push('presign');
+        return Promise.reject(new Error('never reached'));
+      },
+      complete: () => {
+        asked.push('complete');
+        return Promise.reject(new Error('never reached'));
+      },
+    };
+    const presign = await presignRoute(
+      post('/files/presign', presignBody, { 'content-type': 'text/plain' }),
+      d as never,
+    );
+    const fileId = '01990000-0000-7000-8000-00000000f415';
+    const complete = await completeRoute(
+      post(
+        `/files/${fileId}/complete`,
+        { purpose: 'signed_quote' },
+        {
+          'content-type': 'multipart/form-data; boundary=x',
+        },
+      ),
+      { id: fileId },
+      d as never,
+    );
+    for (const response of [presign, complete]) {
+      expect(response.status).toBe(415);
+      expect(ErrorEnvelope.parse(await response.json()).error.details).toEqual({
+        reason: 'content_type_not_json',
+      });
+    }
+    expect(asked).toEqual([]);
   });
 
   it('answers a refusal of the purpose as forbidden', async () => {

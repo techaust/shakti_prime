@@ -18,11 +18,11 @@ import {
   defaultWindow,
   eventNameKey,
   isNamedField,
-  istToday,
   NAMED_FIELDS,
   SIGN_IN_DETAILS,
-  wordsOf,
 } from './audit';
+import { istToday } from './ist';
+import { wordsOf } from './words';
 
 describe('the Activity log window', () => {
   it('opens on the last seven days in India, today included', () => {
@@ -126,9 +126,16 @@ describe('what changed', () => {
 
   it('reads roles, prices, times and a recorded consent', () => {
     const rows = auditChanges(
-      { entityRoles: [{ entityId: 1, roleKey: 'accounts', roleId: 'r' }], price: '100.00' },
       {
-        entityRoles: [{ entityId: 2, roleKey: 'store_manager' }],
+        entityRoles: [
+          { entityId: 1, roleId: 'r', roleKey: 'accounts', teamId: null, teamName: null },
+        ],
+        price: '100.00',
+      },
+      {
+        entityRoles: [
+          { entityId: 2, roleId: 's', roleKey: 'tele_caller_cc', teamId: 't', teamName: 'North' },
+        ],
         price: '24750.00',
         revokedAt: '2026-09-27T10:00:00.000Z',
         consent: null,
@@ -138,14 +145,27 @@ describe('what changed', () => {
     expect(rows.map((r) => [r.field, r.before, r.after])).toEqual([
       [
         'entityRoles',
-        { kind: 'roles', roles: [{ entityId: 1, roleKey: 'accounts' }] },
-        { kind: 'roles', roles: [{ entityId: 2, roleKey: 'store_manager' }] },
+        { kind: 'roles', roles: [{ entityId: 1, roleKey: 'accounts', team: null }] },
+        { kind: 'roles', roles: [{ entityId: 2, roleKey: 'tele_caller_cc', team: 'North' }] },
       ],
       ['price', { kind: 'money', amount: '100.00' }, { kind: 'money', amount: '24750.00' }],
       ['revokedAt', { kind: 'empty' }, { kind: 'time', iso: '2026-09-27T10:00:00.000Z' }],
       ['existingAccount', { kind: 'empty' }, { kind: 'yesNo', value: true }],
       ['consent', { kind: 'empty' }, { kind: 'yesNo', value: false }],
     ]);
+  });
+
+  it('says which feature was switched, not only that one was', () => {
+    const rows = auditChanges(
+      { feature: 'calls.click_to_dial', enabled: true },
+      { feature: 'calls.click_to_dial', enabled: false },
+    );
+    const feature = { kind: 'code', group: 'feature', value: 'calls.click_to_dial' };
+    expect(rows.map((r) => [r.field, r.before, r.after])).toEqual([
+      ['feature', feature, feature],
+      ['enabled', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: false }],
+    ]);
+    expect(en.activity.values.feature.clickToDial).toBe('Calling from the screen');
   });
 
   it("reads a voice session's spend, kept in paise, as rupees", () => {

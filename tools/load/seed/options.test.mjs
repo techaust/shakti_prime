@@ -1,4 +1,5 @@
-// `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: the seed runs no publisher.
+// `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs`: the seed runs no publisher, but
+// for the one that delivers the volume's events on this machine (`drain.ts`).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,7 +30,7 @@ test('the import is committed batch by batch with those options, to the end', as
   );
 });
 
-test('no seed file runs a publisher or names a nudge', () => {
+test('no seed file but the local drain runs a publisher or names a nudge', () => {
   const files = readdirSync(here).filter((f) => f.endsWith('.ts'));
   assert.ok(files.includes('volume.ts'));
   for (const file of files) {
@@ -43,7 +44,32 @@ test('no seed file runs a publisher or names a nudge', () => {
       'workers/outbox',
       'workers/imports',
     ]) {
-      assert.equal(text.includes(name) && file !== 'options.ts', false, `${file} names ${name}`);
+      if (file === 'options.ts') continue;
+      if (file === 'drain.ts' && ['publishOutbox', 'workers/outbox'].includes(name)) continue;
+      assert.equal(text.includes(name), false, `${file} names ${name}`);
     }
   }
+});
+
+test('the drain is for this machine only, and never hands an event to QStash', () => {
+  const drain = readFileSync(join(here, 'drain.ts'), 'utf8');
+  // Refused before the first read or run, and each run named its own publisher: `publishOutbox`
+  // left to choose takes QStash where the environment names it.
+  const refusal = drain.indexOf("if (deps.kind !== 'local') throw");
+  assert.ok(refusal > 0 && refusal < drain.indexOf('await '.concat('eventsWaiting(')));
+  assert.equal(drain.split('publishOutbox({').length - 1, 1);
+  assert.match(drain, /publishOutbox\(\{\s*publisher: inProcessEventPublisher\(/);
+  const calls = readFileSync(join(here, 'load-data.ts'), 'utf8');
+  assert.equal(calls.split('drainLocalOutbox(').length - 1, 1);
+  assert.match(
+    calls,
+    /if \(kind === 'local' && !paused\) \{[^{}]*\} else if \(kind === 'local'\) \{\s*try \{\s*const answer = await drainLocalOutbox\(/,
+  );
+  // A stop reaches the end of the run, and every signal of the list has the handler.
+  assert.match(calls, /if \(answer === 'stopped'\) exitCode = 130;/);
+  assert.match(calls, /for \(const signal of STOP_SIGNALS\) process\.on\(signal, onSignal\);/);
+  assert.match(
+    calls,
+    /for \(const output of \[process\.stdout, process\.stderr\]\) \{\s*output\.on\('error', \(\) => \{\s*onSignal\('SIGHUP'\);/,
+  );
 });

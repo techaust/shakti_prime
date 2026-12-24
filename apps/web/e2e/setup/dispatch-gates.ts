@@ -5,8 +5,10 @@
 //   dispatch's gate is the payout), its stock held for it;
 // - a confirmed order of one made-in-India (DCR) panel, its serial in stock with no certificate
 //   number and held for it, and its PM Surya Ghar project at the Material stage;
+// - a confirmed order of the pump with a balance due before its dispatch and not paid;
 // - a purchase order of one DCR panel, approved and sent, for the Inventory Manager to receive.
-// Its payments are planned and the one due on confirmation paid, so FN1's gate is clear. Every
+// The payments are planned and the one due on confirmation paid, so FN1's gate is clear of all but
+// the third order. Every
 // name, number and amount here is a test value for these journeys alone, never client data.
 import { newId } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
@@ -65,7 +67,7 @@ export async function ensureDispatchGateJourneys(people: {
         select count(*)::int as n from sales_orders where id = ${loanOrder}`;
       if ((made?.n ?? 0) === 1) continue;
       const i = PROJECTS.indexOf(project);
-      await gain(m, people.executive, { item_id: g.pump.id, to_bin_id: bin.id, qty: '1' });
+      await gain(m, people.executive, { item_id: g.pump.id, to_bin_id: bin.id, qty: '2' });
       await gain(m, people.executive, {
         item_id: g.panel.id,
         to_bin_id: bin.id,
@@ -138,6 +140,22 @@ export async function ensureDispatchGateJourneys(people: {
                    state, sanctioned_amount, sanctioned_at, created_by)
           values (${id(0x0180 + i)}, ${e}, ${farm.account}, ${loanOrder}, ${g.lender}, 150000.00,
                   'sanctioned', 140000.00, ${SEEDED_AT}, ${people.gm})`;
+
+        // The balance: due before the dispatch, and not in.
+        const waiting = g.paymentOrders[project];
+        await order(
+          waiting,
+          g.paymentOrderNo[project],
+          await customer(0x0500, g.paymentCustomer, 'farm', 'borewell'),
+          g.pump.id,
+          g.pump.sku,
+          g.pump.name,
+          '5000.00',
+        );
+        await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                   paid_amount, due_rule, state, created_by)
+          values (${newId()}, ${e}, ${waiting}, 2, 'balance', 'Balance', 4000.00, 0,
+                  'before_dispatch', 'pending', ${people.executive})`;
 
         // The panels: a PM Surya Ghar project at Material, its order's panel DCR.
         const roof = await customer(0x0200, g.panelCustomer, 'household', 'rooftop');

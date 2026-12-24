@@ -17,35 +17,42 @@ import {
   type ActivityDto as Activity,
   type CustomerPageDto,
   type MyTaskPageDto,
+  type PermissionKey,
+  type Principal,
   type TimelinePageDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { playableRecordings } from '../calls/provider-calls';
+import { callTranscriptStates } from '../calls/transcript-states';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
+  placesByText,
   sortText,
+  type MergeOrder,
+  type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { accountSalesOrders } from '../sales/list-orders';
+import {
+  accountOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from '../sales/orders-without-prices';
 import { accountQuotes } from '../sales/list-quotes';
-import { containsPattern, phoneDigits } from '../search-text';
+import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
+import { requestCoversAllCompanies } from '../tax/tax-settings';
+import { unreviewedSizings } from './latest-sizing';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The typed digits backwards, the prefix of `contact_phones.e164_reversed` they end. */
-function reversed(digits: string): string {
-  let out = '';
-  for (const d of digits) out = d + out;
-  return out;
-}
 
 /** An id no customer has, for a search that found none (an empty `in` list is not valid SQL). */
 const NO_CUSTOMER = '00000000-0000-7000-8000-000000000000';
@@ -53,6 +60,9 @@ const NO_CUSTOMER = '00000000-0000-7000-8000-000000000000';
 const CUSTOMER_SORT_KEYS: SortKeys<'name'> = {
   name: { expr: schema.accounts.name, type: 'text', nullable: false },
 };
+
+/** What the customers screens' rows are read under: the customer's scope, or a lead of theirs. */
+const CUSTOMER_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
 
 /**
  * Either customer read or lead read at own scope or wider opens the customers screens; an agent
@@ -76,6 +86,70 @@ function checkCustomerRead(ctx: Ctx): void {
  */
 export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
+  return customerPage(input, await readCustomers(ctx, input));
+}
+
+/**
+ * The customers list of a whole request (`/customers`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it shows what each company's own list shows them, a customer of two
+ * companies once for each. The companies' pages are put in one order by the database, which alone
+ * knows how it sorts names.
+ */
+export async function listCustomersAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+): Promise<CustomerPageDto> {
+  const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
+  const parts = await readAcrossCompanies(principal, CUSTOMER_READ, undefined, read, (ctx) =>
+    readCustomers(ctx, input),
+  );
+  const [first] = parts;
+  if (first !== undefined && parts.length === 1) return customerPage(input, first);
+  const order = customerOrder(input);
+  const filled = parts.filter((p) => p.rows.length > 0);
+  // One company's rows are in order as they are.
+  const places =
+    filled.length < 2
+      ? new Map((filled[0]?.rows ?? []).map((r, n) => [r.place.id, n]))
+      : await read({}, (ctx) =>
+          placesByText(
+            ctx,
+            order,
+            filled.flatMap((p) => p.rows.map((r) => r.place)),
+          ),
+        );
+  return customerPage(input, {
+    ...mergeParts(order, parts, input.limit, places),
+    truncated: parts.some((p) => p.truncated),
+  });
+}
+
+type CustomerListInput = z.output<typeof ListCustomersInput>;
+
+/** One read's page of the list, each row with its place in it. */
+interface ListedCustomers {
+  rows: { place: RowPlace; item: CustomerRowDto }[];
+  more: boolean;
+  truncated: boolean;
+}
+
+const customerOrder = (input: CustomerListInput) =>
+  keysetOrder(CUSTOMER_SORT_KEYS, schema.accountEntities.id, input.sort, {
+    column: 'name',
+    direction: 'asc',
+  });
+
+function customerPage(input: CustomerListInput, page: ListedCustomers): CustomerPageDto {
+  return {
+    items: page.rows.map((r) => r.item),
+    nextCursor: nextCursor(customerOrder(input), page.more, page.rows.at(-1)?.place),
+    truncated: page.truncated,
+  };
+}
+
+/** One request context's page of customers after the cursor, in order. */
+async function readCustomers(ctx: Ctx, input: CustomerListInput): Promise<ListedCustomers> {
   checkCustomerRead(ctx);
   const a = schema.accounts;
   const ae = schema.accountEntities;
@@ -83,10 +157,7 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
   const c = schema.contacts;
   const cs = schema.customerSites;
   const ph = schema.contactPhones;
-  const order = keysetOrder(CUSTOMER_SORT_KEYS, ae.id, input.sort, {
-    column: 'name',
-    direction: 'asc',
-  });
+  const order = customerOrder(input);
 
   let found: SQL | undefined;
   let truncated = false;
@@ -115,7 +186,9 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
               .select({ one: sql`1` })
               .from(ph)
               .innerJoin(ac, eq(ac.contactId, ph.contactId))
-              .where(and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversed(digits)}`)),
+              .where(
+                and(eq(ac.accountId, a.id), sql`${ph.e164Reversed} ^@ ${reversedDigits(digits)}`),
+              ),
           );
     // The candidates come through the indexes from app.customer_search_ids(), which keeps
     // to the customers the caller may read; this query then tests each against every condition
@@ -123,7 +196,7 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
     const [lookup] = (await ctx.tx.execute(sql`
       select coalesce(array_agg(candidate), '{}') as ids
         from app.customer_search_ids(${input.q}::text,
-                                     ${digits === undefined ? null : reversed(digits)}::text,
+                                     ${digits === undefined ? null : reversedDigits(digits)}::text,
                                      ${CUSTOMER_SEARCH_MAX + 1}::integer) as candidate`)) as unknown as {
       ids: string[];
     }[];
@@ -159,25 +232,20 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);
   const details = await rowDetails(ctx, page);
-  const last = page.at(-1);
   return {
-    items: page.map((r) => {
-      const d = details(r.accountId, r.entityId, r.ownerId);
-      return CustomerRowDto.parse({
+    rows: page.map((r) => ({
+      place: { value: r.sortValue, id: r.id },
+      item: CustomerRowDto.parse({
         id: r.id,
         accountId: r.accountId,
         entityId: r.entityId,
         name: r.name,
         type: r.type,
         ownerId: r.ownerId,
-        ...d,
-      });
-    }),
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    ),
+        ...details(r.accountId, r.entityId, r.ownerId),
+      }),
+    })),
+    more: rows.length > input.limit,
     truncated,
   };
 }
@@ -353,6 +421,8 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
     ),
   ];
   const playable = await playableRecordings(ctx, dialledCalls);
+  // And whether its transcript failed or is asked for again, read with the call itself.
+  const transcripts = await callTranscriptStates(ctx, dialledCalls);
   const withNames = (payload: unknown): Record<string, unknown> => {
     const p = payload as Record<string, unknown>;
     const name = typeof p.tagId === 'string' ? tagNames.get(p.tagId) : undefined;
@@ -360,11 +430,20 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
       typeof p.dispositionId === 'string' ? outcomeNames.get(p.dispositionId) : undefined;
     const recordingCompany =
       typeof p.providerCallId === 'string' ? playable.get(p.providerCallId) : undefined;
+    const transcript =
+      typeof p.providerCallId === 'string' ? transcripts.get(p.providerCallId) : undefined;
     return {
       ...p,
       ...(name === undefined ? {} : { tagName: name }),
       ...(outcome === undefined ? {} : { outcomeName: outcome }),
       ...(recordingCompany === undefined ? {} : { recordingCompany }),
+      // Flat, as every value of a row's payload is.
+      ...(transcript === undefined
+        ? {}
+        : { transcriptState: transcript.state, transcriptCompany: transcript.entityId }),
+      ...(transcript?.state === 'failed'
+        ? { transcriptFailure: transcript.failure, transcriptCanRetry: transcript.canRetry }
+        : {}),
     };
   };
   return {
@@ -562,6 +641,7 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     callOptOut(ctx.tx, accountId),
   ]);
 
+  const coversGroup = await requestCoversAllCompanies(ctx);
   const perms = ctx.principal.permissions;
   const covers = (key: 'crm.account.write' | 'crm.lead.write' | 'sales.order.create') =>
     hasGrant(perms, key, 'entity') ||
@@ -571,11 +651,20 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
 
   // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const quotes = hasGrant(perms, 'crm.lead.read', 'own')
-    ? await accountQuotes(ctx, accountId, entityId)
-    : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it.
-  const orders = await accountSalesOrders(ctx, accountId, entityId);
+  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
+  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
+  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
+  // whoever sends them without reading every one, without a price.
+  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
+  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
+  const ordersWithoutPrices = withoutPrices
+    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
+    : null;
+  const unreviewed = await unreviewedSizings(
+    ctx.tx,
+    entityId,
+    leads.map((l) => l.id),
+  );
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -590,14 +679,17 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
     canEdit: covers('crm.account.write'),
     canWorkLeads: hasGrant(perms, 'crm.lead.write', 'own'),
     canManageTags: hasGrant(perms, 'crm.lead.assign', 'own'),
+    canArchiveGroupTags: hasGrant(perms, 'crm.lead.assign', 'own') && coversGroup,
     // A tier decides every price the customer is quoted: an Executive's (`crm.account.tier.set`).
     canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
     // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
     canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
+    readsLeads,
     canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
     quotes,
     canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
     orders,
+    ordersWithoutPrices,
     contacts: contacts.map((x) => ({
       ...x,
       phones: phones
@@ -631,6 +723,9 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
       tags: leadTags
         .filter((x) => x.opportunityId === l.id)
         .map((x) => ({ id: x.id, name: x.name })),
+      unreviewedSizings: unreviewed
+        .filter((x) => x.opportunityId === l.id)
+        .map(({ kind, why }) => ({ kind, why })),
     })),
     tasks: tasks.map((x) => ({
       ...taskDto(x.task),
@@ -652,6 +747,7 @@ function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
     teamId: row.teamId,
     kind: row.kind,
     title: row.title,
+    routedReason: row.routedReason,
     dueAt: row.dueAt.toISOString(),
     state: row.state,
     doneAt: row.doneAt?.toISOString() ?? null,
@@ -685,6 +781,51 @@ const MyTasksCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict()
  */
 export async function listMyTasks(ctx: Ctx, rawInput: unknown = {}): Promise<MyTaskPageDto> {
   const input = parseQueryInput(ListMyTasksInput, rawInput, 'crm.tasks.mine');
+  return taskPage(input, [await readMyTasks(ctx, input)]);
+}
+
+/**
+ * The same tasks for a whole request: a task is read with its lead, so a team reader's are read
+ * company by company (`readAcrossCompanies()`), or their own tasks on a teammate's leads would be
+ * missing.
+ */
+export async function listMyTasksAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+): Promise<MyTaskPageDto> {
+  const input = parseQueryInput(ListMyTasksInput, rawInput, 'crm.tasks.mine');
+  return taskPage(
+    input,
+    await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+      readMyTasks(ctx, input),
+    ),
+  );
+}
+
+type MyTasksInput = z.output<typeof ListMyTasksInput>;
+
+interface ListedTasks {
+  rows: { place: RowPlace; item: MyTaskDto }[];
+  more: boolean;
+}
+
+const TASK_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'asc',
+};
+
+function taskPage(input: MyTasksInput, parts: readonly ListedTasks[]): MyTaskPageDto {
+  const { rows, more } = mergeParts(TASK_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of the caller's open tasks after the cursor, in order. */
+async function readMyTasks(ctx: Ctx, input: MyTasksInput): Promise<ListedTasks> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const t = schema.tasks;
   const a = schema.accounts;
@@ -708,13 +849,11 @@ export async function listMyTasks(ctx: Ctx, rawInput: unknown = {}): Promise<MyT
     )
     .orderBy(asc(t.dueAt), asc(t.id))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   return {
-    items: page.map((r) => MyTaskDto.parse({ ...taskDto(r.task), accountName: r.accountName })),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.dueText, id: last.task.id })
-        : null,
+    rows: rows.slice(0, input.limit).map((r) => ({
+      place: { value: r.dueText, id: r.task.id },
+      item: MyTaskDto.parse({ ...taskDto(r.task), accountName: r.accountName }),
+    })),
+    more: rows.length > input.limit,
   };
 }

@@ -16,9 +16,13 @@ import {
   settleOutbox,
   testPhone,
   testTag,
+  whatsappChannel,
+  whatsappCustomer,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
+import { createTranslator } from 'next-intl';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 
 // Server actions outside a Next.js request (AUDIT M41): the request headers and cookies, the
 // redirect and the signed-in caller are stand-ins; the commands and the database are real.
@@ -65,6 +69,11 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: 'paletteFound') =>
+    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
+}));
+
 vi.mock('../src/auth/current-principal', () => ({
   ACTIVE_ENTITY_COOKIE: 'entity',
   TWO_FACTOR_PENDING_COOKIE: 'shakti.two_factor',
@@ -86,6 +95,7 @@ const {
   listBoardLeads,
   listLeadAssignees,
   listLeads,
+  loadAccount360,
   loseOpportunity,
   nurtureOpportunity,
   moveOpportunityStage,
@@ -93,6 +103,14 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
+const {
+  listAccountThreads,
+  loadThread,
+  takeOverThread: takeOver,
+} = await import('../src/actions/messaging');
+const { listOrders } = await import('../src/actions/orders');
+const { listQuotes } = await import('../src/actions/quotes');
+const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
 const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
@@ -113,9 +131,19 @@ const {
   setUserRoles,
   suspendUser,
 } = await import('../src/actions/admin');
+const {
+  archiveTeam,
+  countOpenLeads,
+  createTeam,
+  listTeamOptions,
+  listTeamPeople,
+  loadTeams,
+  renameTeam,
+} = await import('../src/actions/teams');
 const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
+const { auditChanges } = await import('../src/screens/audit');
 const { screenAccess, screenTitle } = await import('../src/screens/access');
 const { navRequires } = await import('../src/nav');
 
@@ -151,6 +179,17 @@ const lead = (entityId: number) => ({
   contact: { name: 'Action test customer', phone: freshPhone() },
   account: { type: 'farm' },
 });
+
+/** Every customer the rows of a list link to opens for the caller, in the row's company. */
+async function expectCustomersOpen(rows: readonly { accountId: string; entityId: number }[]) {
+  const pages = [];
+  for (const { accountId, entityId } of rows) {
+    const page = ok(await loadAccount360({ accountId, entityId }));
+    expect(page).toMatchObject({ account: { id: accountId }, entityId });
+    pages.push(page);
+  }
+  return pages;
+}
 
 describe('server actions (AUDIT M41)', () => {
   it('ask who is calling before reading the input', async () => {
@@ -336,7 +375,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));
@@ -597,6 +636,182 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(options.sources.length).toBeGreaterThan(0);
   });
 
+  it('list a team lead’s teams from All companies, as the board of each company does', async () => {
+    const team1 = await createTestTeam(1, 'list path team 1');
+    const team2 = await createTestTeam(2, 'list path team 2');
+    const made: string[] = [];
+    for (const [entityId, teamId] of [
+      [1, team1],
+      [2, team2],
+    ] as const) {
+      request.principal = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      made.push(ok(await createLead(lead(entityId))).id);
+    }
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: [
+        { entityId: 1, teamId: team1 },
+        { entityId: 2, teamId: team2 },
+      ],
+    });
+    const { items } = ok(await listLeads({ limit: 50 }));
+    expect(items.map((l) => l.id)).toEqual([...made].reverse());
+    // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
+    await expectCustomersOpen(items.map((l) => ({ ...l, accountId: l.account.id })));
+    const boards: string[] = [];
+    for (const entityId of [1, 2]) {
+      const board = await listBoardLeads({
+        entityId,
+        pipelineKey: 'farmer_pumps',
+        states: ['open'],
+      });
+      boards.push(...ok(board).items.map((l) => l.id));
+    }
+    expect(boards).toEqual(made);
+  });
+
+  it('list a team lead’s teams’ quotes and orders from All companies too', async () => {
+    const teams = [
+      { entityId: 1, teamId: await createTestTeam(1, 'sales list team 1') },
+      { entityId: 2, teamId: await createTestTeam(2, 'sales list team 2') },
+    ];
+    const quotes: string[] = [];
+    const orders: string[] = [];
+    for (const { entityId, teamId } of teams) {
+      const caller = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      request.principal = caller;
+      const { id: leadId } = ok(await createLead(lead(entityId)));
+      const [quote, order, priceList] = [newId(), newId(), newId()];
+      const no = `ACT/${quote.slice(-8)}`;
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          // The suite runs on a database of its own, where no other suite has left a price list.
+          await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+            select ${priceList}, (select id from price_tiers limit 1), ${entityId},
+                   coalesce(max(version), 9400) + 1, '2090-01-01', now()
+              from price_lists`;
+          await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                     price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
+                     accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                     created_by)
+            select ${quote}, o.entity_id, ${`${no}/Q`}, '2098-99', o.id, o.account_id,
+                   (select id from price_tiers limit 1), ${priceList}, 'none',
+                   '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0, 0,
+                   0, 0, 0, ${caller.id}
+              from opportunities o where o.id = ${leadId}`;
+          await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
+                     account_type, tier_id, place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst,
+                     tax_total, round_off, grand_total, created_by)
+            select ${order}, o.entity_id, ${`${no}/O`}, '2098-99', ${quote}, o.id, o.account_id, 'farm',
+                   (select id from price_tiers limit 1), '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${caller.id}
+              from opportunities o where o.id = ${leadId}`;
+        }),
+      );
+      quotes.unshift(quote);
+      orders.unshift(order);
+    }
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: teams,
+    });
+    const quoteRows = ok(await listQuotes({ limit: 50 })).items;
+    const orderRows = ok(await listOrders({ limit: 50 })).items;
+    expect(quoteRows.map((q) => q.id)).toEqual(quotes);
+    expect(orderRows.map((o) => o.id)).toEqual(orders);
+    // Each quote and order names its customer, whose page opens and shows it.
+    await expectCustomersOpen(quoteRows);
+    const pages = await expectCustomersOpen(orderRows);
+    expect(pages.map((c) => c.orders.map((o) => o.id))).toEqual(orders.map((id) => [id]));
+    expect(pages.map((c) => c.quotes.map((q) => q.id))).toEqual(quotes.map((id) => [id]));
+  });
+
+  it('open a customer’s page and chats in the company named, for a team lead under All companies', async () => {
+    const customers = [await whatsappCustomer(1), await whatsappCustomer(2)];
+    const [one, two] = customers;
+    if (one === undefined || two === undefined) throw new Error('two customers were made');
+    const threads: string[] = [];
+    for (const c of customers) {
+      const { channelId } = await whatsappChannel(c.entityId);
+      const thread = newId();
+      threads.push(thread);
+      await asMigrator(
+        (m) => m`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                   contact_phone_id, opportunity_id, last_inbound_at, needs_reply, created_by)
+          values (${thread}, ${c.entityId}, ${channelId}, ${c.waId}, ${c.accountId}, ${c.phoneId},
+                  ${c.opportunityId}, now(), true, ${c.owner.id})`,
+      );
+    }
+    // The first customer is with the second company too, looked after by another team there.
+    const other = await whatsappCustomer(2);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${newId()}, ${one.accountId}, 2, ${other.owner.id}, ${other.teamId}, ${other.owner.id})`,
+    );
+    const open = (c: { accountId: string }, entityId?: number) =>
+      loadAccount360({ accountId: c.accountId, ...(entityId === undefined ? {} : { entityId }) });
+
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: customers.map(({ entityId, teamId }) => ({ entityId, teamId })),
+    });
+    await expectCustomersOpen(customers);
+    for (const [i, c] of customers.entries()) {
+      const chats = ok(await listAccountThreads({ entityId: c.entityId, accountId: c.accountId }));
+      expect(chats.map((t) => t.id)).toEqual([threads[i]]);
+      const thread = { entityId: c.entityId, threadId: threads[i] };
+      expect(ok(await loadThread(thread)).canSend).toBe(true);
+      // The chat's buttons act where it was read.
+      expect(ok(await takeOver({ ...thread, reason: 'request' }))).toMatchObject({
+        id: threads[i],
+      });
+    }
+    // Nothing more than the lists show: another team's customer, the first customer where another
+    // team looks after them, and a company the person does not work for.
+    const missing = { ok: false, error: 'account_missing' };
+    await expect(open(other, 2)).resolves.toMatchObject(missing);
+    await expect(open(one, 2)).resolves.toMatchObject(missing);
+    await expect(open(one, 3)).resolves.toMatchObject(missing);
+
+    // Everyone else keeps the one wide read, with the customer's other companies.
+    request.principal = await createTestPrincipal('general_manager', [1, 2]);
+    expect(ok(await open(one, 1))).toMatchObject({ entityId: 1, otherEntityIds: [2] });
+    expect(ok(await open(one, 2))).toMatchObject({ entityId: 2, otherEntityIds: [1] });
+    await expect(open(one, 3)).resolves.toMatchObject(missing);
+  });
+
+  it('says who may change the catalogue: the caller now, under All companies, or an Executive', async () => {
+    const all = (
+      await asMigrator(
+        (m) => m<{ id: number }[]>`select id from entities where archived_at is null order by id`,
+      )
+    ).map((e) => e.id);
+    const answer = async (
+      roleKey: 'inventory_manager' | 'accounts',
+      held: number[],
+      viewed: number[],
+    ) => {
+      request.principal = await createTestPrincipal(roleKey, viewed);
+      request.session = {
+        access: {
+          entities: held.map((entityId) => ({
+            entityId,
+            entityName: String(entityId),
+            roleKey,
+            teamId: null,
+            grants: grantsForRole(roleKey),
+          })),
+        },
+      };
+      return ok(await readCatalogueWrite());
+    };
+    await expect(answer('inventory_manager', all, all)).resolves.toBe('now');
+    await expect(answer('inventory_manager', all, [1])).resolves.toBe('all_companies');
+    // A person of one company, or of some, has no choice that would help.
+    await expect(answer('inventory_manager', [1], [1])).resolves.toBe('executive');
+    await expect(answer('inventory_manager', [1, 2], [1, 2])).resolves.toBe('executive');
+    await expect(answer('accounts', all, [1])).resolves.toBe('none');
+    request.session = undefined;
+  });
+
   it('save the contrast on the caller profile once per key and drop the cached principal', async () => {
     await expect(saveContrast({ contrast: 'high' })).resolves.toEqual({
       ok: false,
@@ -626,7 +841,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
   });
 
-  it('search the palette for leads and quotes and, for an Executive only, team members', async () => {
+  it('search the palette for customers and quotes and, for an Executive only, team members', async () => {
     // Long and random: the search also matches by spelling, and short tags that share the
     // "palette" start would resemble the ones earlier runs left behind.
     const tag = `palette${testTag(24)}`;
@@ -634,8 +849,13 @@ describe('command and query actions answer a result, never a thrown error (revie
     const created = ok(
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
     );
-    const found = ok(await searchPalette({ q: `kamla ${tag}` }));
-    expect(found.leads.map((l) => l.id)).toEqual([created.id]);
+    const { found, words } = ok(await searchPalette({ q: `kamla ${tag}` }));
+    // The lead is found as its customer, whose page lists it.
+    expect(found.customers.map((c) => c.id)).toEqual([created.account.id]);
+    expect(words[`customer-${created.account.id}`]).toEqual({
+      label: `Kamla ${tag}`,
+      hint: expect.stringMatching(/^Customer/) as string,
+    });
     expect(found.people).toEqual([]);
     await expect(searchPalette({ q: 'k' })).resolves.toMatchObject({ ok: false, field: 'q' });
 
@@ -643,9 +863,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     const person = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       name: `Kamla ${tag} staff`,
     });
-    const forExecutive = ok(await searchPalette({ q: tag }));
+    const forExecutive = ok(await searchPalette({ q: tag })).found;
     expect(forExecutive.people.map((p) => p.id)).toEqual([person.id]);
-    expect(forExecutive.leads.map((l) => l.id)).toContain(created.id);
+    expect(forExecutive.customers.map((c) => c.id)).toContain(created.account.id);
 
     // Quotes and orders are found by their number for whoever reads leads; nobody's number holds the tag.
     expect(forExecutive.quotes).toEqual([]);
@@ -654,20 +874,54 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(forExecutive.serials).toEqual([]);
 
     request.principal = await createTestPrincipal('hr_admin', [1]);
-    expect(ok(await searchPalette({ q: tag }))).toEqual({
-      leads: [],
+    expect(ok(await searchPalette({ q: tag })).found).toEqual({
+      customers: [],
       quotes: [],
       orders: [],
+      projects: [],
+      dispatches: [],
+      purchaseOrders: [],
+      vendors: [],
       serials: [],
       people: [],
     });
   });
 
-  it('search the palette for a stock reader: serials and orders, no leads, quotes or people', async () => {
-    // H4: `canSearch()` opens the palette's search to every holder of `inventory.stock.read` for
+  it('search the palette with All companies chosen: a Sales Team Lead finds their teams’ customers', async () => {
+    const tag = `teams${testTag(24)}`;
+    const made: string[] = [];
+    const entityTeams: { entityId: number; teamId: string }[] = [];
+    for (const entityId of [1, 2]) {
+      const teamId = await createTestTeam(entityId, tag);
+      entityTeams.push({ entityId, teamId });
+      request.principal = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      const input = { ...lead(entityId), contact: { name: `Veer ${tag}`, phone: freshPhone() } };
+      made.push(ok(await createLead(input)).account.id);
+    }
+    const ids = async () =>
+      ok(await searchPalette({ q: tag }))
+        .found.customers.map((c) => c.id)
+        .sort();
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], { entityTeams });
+    expect(await ids()).toEqual([...made].sort());
+    // Another team's lead of the same companies finds neither.
+    const others = await Promise.all(
+      [1, 2].map(async (entityId) => ({
+        entityId,
+        teamId: await createTestTeam(entityId, 'other'),
+      })),
+    );
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: others,
+    });
+    expect(await ids()).toEqual([]);
+  });
+
+  it('search the palette for a stock reader: serials and orders, no customers, quotes or people of that name', async () => {
+    // H4: `searchReach()` opens the palette's search to every holder of `inventory.stock.read` for
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
-    // `crm.account.read`, orders by number, the rows `/orders` already shows; leads, quotes and
-    // team members stay behind their own grants.
+    // `crm.account.read`, orders by number, the rows `/orders` already shows; quotes and team
+    // members stay behind their own grants.
     const tag = `IHPAL${testTag(12)}`.toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
     expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
@@ -682,9 +936,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) }));
+      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
-      expect(found.leads).toEqual([]);
+      expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);
       expect(found.orders).toEqual([]);
       expect(found.people).toEqual([]);
@@ -733,14 +987,14 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(back.status).toBe('active');
     // Lock the account the way failed sign-ins do, then lift it through the command.
     const guard = createSignInGuard(defaultAuthDeps().keyValue);
-    for (let i = 0; i < 6; i += 1) await guard.recordFailure(target.email, '10.0.9.1');
-    await expect(guard.check(target.email, '10.0.9.1')).rejects.toBeDefined();
+    for (let i = 0; i < 5; i += 1) await (await guard.take(target.email, '10.0.9.1')).failed();
+    await expect(guard.take(target.email, '10.0.9.1')).rejects.toBeDefined();
     const key = crypto.randomUUID();
     await expect(clearSignInLock({ userId: target.id }, key)).resolves.toEqual({
       ok: true,
       data: null,
     });
-    await expect(guard.check(target.email, '10.0.9.1')).resolves.toBeUndefined();
+    await expect(guard.take(target.email, '10.0.9.1')).resolves.toBeDefined();
     // A repeat with the same key is answered from the first call and records nothing more.
     await expect(clearSignInLock({ userId: target.id }, key)).resolves.toEqual({
       ok: true,
@@ -771,13 +1025,89 @@ describe('command and query actions answer a result, never a thrown error (revie
       displayName: 'Invited colleague',
       entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
     };
-    const invited = ok(await inviteUser(invite, crypto.randomUUID()));
-    expect(invited).toMatchObject({ email, status: 'invited' });
+    const [inviter] = await asMigrator(
+      (m) =>
+        m<
+          { name: string }[]
+        >`select display_name as name from principals where id = ${request.principal?.id ?? ''}`,
+    );
+    const [company] = await asMigrator(
+      (m) => m<{ brand_name: string }[]>`select brand_name from entities where id = 1`,
+    );
+    const send = vi.spyOn(defaultAuthDeps().mailer, 'send');
+    try {
+      const invited = ok(await inviteUser(invite, crypto.randomUUID()));
+      expect(invited).toMatchObject({ email, status: 'invited' });
+      // The mail says who invited the person, for which company and as what, and only theirs.
+      const mail = send.mock.calls[0]?.[0];
+      expect(mail?.to).toBe(email);
+      expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
+      expect(mail?.text).toContain(
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
+      );
+    } finally {
+      send.mockRestore();
+    }
     const active = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     await expect(inviteUser({ ...invite, email: active.email })).resolves.toEqual({
       ok: false,
       error: 'invite_email_taken',
     });
+  });
+
+  it('make, rename and archive a team, and say how many people keep one from its archive', async () => {
+    const wanted = { entityId: 1, name: `Team ${testTag(8)}` };
+    request.principal = await createTestPrincipal('general_manager', [1]);
+    const refused = { ok: false, error: 'forbidden' };
+    await expect(createTeam(wanted, crypto.randomUUID())).resolves.toEqual(refused);
+    await expect(loadTeams()).resolves.toEqual(refused);
+    await expect(listTeamOptions()).resolves.toEqual(refused);
+    await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
+    await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
+
+    request.principal = await createTestPrincipal('executive');
+    const team = ok(await createTeam(wanted, crypto.randomUUID()));
+    await expect(
+      createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),
+    ).resolves.toEqual({ ok: false, error: 'team_name_taken' });
+    const renamed = ok(
+      await renameTeam({ teamId: team.id, name: `${wanted.name} new` }, crypto.randomUUID()),
+    );
+    expect(renamed.name).toBe(`${wanted.name} new`);
+
+    const member = await createTestUser([
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: team.id },
+    ]);
+    expect(ok(await loadTeams()).teams.find((t) => t.id === team.id)).toMatchObject({ people: 1 });
+    expect(ok(await listTeamOptions()).teams.map((t) => t.id)).toContain(team.id);
+    const inIt = ok(await listTeamPeople({ teamId: team.id }));
+    expect(inIt.people.map((p) => p.userId)).toEqual([member.id]);
+    expect(inIt.leadsLeft).toEqual([]);
+    expect(ok(await countOpenLeads({ userId: member.id }))).toEqual([]);
+    await expect(archiveTeam({ teamId: team.id }, crypto.randomUUID())).resolves.toEqual({
+      ok: false,
+      error: 'team_has_people',
+      count: 1,
+    });
+
+    const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
+    ok(await setUserRoles({ userId: member.id, entityRoles: roles }, crypto.randomUUID()));
+    // The Activity log says, from the command's own row, which team they left.
+    const [row] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where command = 'admin.user.role.set' and aggregate_id = ${member.id}`,
+    );
+    expect(
+      auditChanges(row?.before, row?.after, 'user').find((c) => c.field === 'entityRoles'),
+    ).toMatchObject({
+      before: {
+        roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: `${wanted.name} new` }],
+      },
+      after: { roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: null }] },
+    });
+    const archived = ok(await archiveTeam({ teamId: team.id }, crypto.randomUUID()));
+    expect(archived.archivedAt).not.toBeNull();
   });
 
   it('read companies and refuse a company change to someone without the permission', async () => {

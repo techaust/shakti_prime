@@ -2,6 +2,7 @@
 
 :root {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F6F6F8;
   --surface-3: #EDECEF;
@@ -9,7 +10,7 @@
   --text-muted: #626163;
   --text-subtle: #706F72;
   --border: #E4E4E6;
-  --border-strong: #908F92;
+  --border-strong: #89888B;
   --accent: #5E6AD2;
   --accent-hover: #4C5BC1;
   --accent-text: #5563CA;
@@ -25,6 +26,12 @@
   --info: #0369A1;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #E07A1F;
+  --chart-3: #0E9384;
+  --chart-4: #A67C00;
+  --chart-5: #C4407F;
+  --sun: #F2A61C;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -46,12 +53,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -65,10 +66,10 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --weight-normal: 400;
   --weight-medium: 510;
   --weight-semibold: 590;
@@ -78,12 +79,18 @@
   --font-display-size: 1.875rem;
   --font-display-line: 2.25rem;
   --font-display-weight: 590;
+  --font-figure-size: 1.625rem;
+  --font-figure-line: 2rem;
+  --font-figure-weight: 590;
   --font-h1-size: 1.5rem;
   --font-h1-line: 2rem;
   --font-h1-weight: 590;
   --font-h2-size: 1.25rem;
   --font-h2-line: 1.75rem;
   --font-h2-weight: 590;
+  --font-question-size: 1.125rem;
+  --font-question-line: 1.625rem;
+  --font-question-weight: 590;
   --font-h3-size: 1rem;
   --font-h3-line: 1.5rem;
   --font-h3-weight: 590;
@@ -112,16 +119,30 @@
   --control-phone: 2.75rem;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --sidebar-width: 15rem;
+  --sidebar-width: 14.5rem;
   --sidebar-collapsed: 3.5rem;
-  --topbar-height: 3rem;
+  --topbar-height: 3.25rem;
+  --phone-bar-height: min(3.75rem, 18.75vw);
   --content-form: 45rem;
   --content-detail: 75rem;
+}
+
+/* Phone layouts (docs/08-design-system.md §3): a smaller page title, larger body text. */
+@media (max-width: 767.98px) {
+  :root {
+    --font-h1-size: 1.375rem;
+    --font-h1-line: 1.75rem;
+    --font-body-size: 0.9375rem;
+    --font-body-line: 1.375rem;
+    --font-numeric-size: 0.9375rem;
+    --font-numeric-line: 1.375rem;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #08090A;
+    --ground: #08090A;
     --surface: #111014;
     --surface-2: #18171B;
     --surface-3: #1E1E21;
@@ -145,6 +166,12 @@
     --info: #38BDF8;
     --info-soft: #0C2A3D;
     --rose: #F472B6;
+    --chart-1: #7C86EA;
+    --chart-2: #D97B22;
+    --chart-3: #1FA08F;
+    --chart-4: #B98B14;
+    --chart-5: #D65A95;
+    --sun: #F2A61C;
     --brand: #8A91F6;
     --brand-deep: #5E6AD2;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -155,6 +182,7 @@
 
 :root[data-theme="dark"] {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #111014;
   --surface-2: #18171B;
   --surface-3: #1E1E21;
@@ -178,6 +206,12 @@
   --info: #38BDF8;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #5E6AD2;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -188,6 +222,7 @@
 /* Scoped themes, so one page can show both side by side (the /design preview). */
 .theme-light {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F6F6F8;
   --surface-3: #EDECEF;
@@ -195,7 +230,7 @@
   --text-muted: #626163;
   --text-subtle: #706F72;
   --border: #E4E4E6;
-  --border-strong: #908F92;
+  --border-strong: #89888B;
   --accent: #5E6AD2;
   --accent-hover: #4C5BC1;
   --accent-text: #5563CA;
@@ -211,6 +246,12 @@
   --info: #0369A1;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #E07A1F;
+  --chart-3: #0E9384;
+  --chart-4: #A67C00;
+  --chart-5: #C4407F;
+  --sun: #F2A61C;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -232,12 +273,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -246,6 +281,7 @@
 
 .theme-dark {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #111014;
   --surface-2: #18171B;
   --surface-3: #1E1E21;
@@ -269,6 +305,12 @@
   --info: #38BDF8;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #5E6AD2;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -290,12 +332,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -305,6 +341,7 @@
 /* The high-contrast variant for field phones in daylight: 7:1 for text, 4.5:1 for outlines. */
 :root[data-contrast="high"] {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F0EFF2;
   --surface-3: #E0E0E3;
@@ -312,7 +349,7 @@
   --text-muted: #474648;
   --text-subtle: #504F51;
   --border: #D2D2D4;
-  --border-strong: #747376;
+  --border-strong: #6D6D6F;
   --accent: #3B4FB3;
   --accent-hover: #2541A3;
   --accent-text: #2F46A8;
@@ -328,6 +365,12 @@
   --info: #005382;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #B75C00;
+  --chart-3: #008476;
+  --chart-4: #956F00;
+  --chart-5: #C4407F;
+  --sun: #A06A00;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -338,6 +381,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-contrast="high"]:not([data-theme="light"]) {
     --bg: #08090A;
+    --ground: #08090A;
     --surface: #151418;
     --surface-2: #1F1F22;
     --surface-3: #2A2A2E;
@@ -345,7 +389,7 @@
     --text-muted: #B7B7BB;
     --text-subtle: #AAAAAE;
     --border: #37373B;
-    --border-strong: #818185;
+    --border-strong: #88878B;
     --accent: #8A90FD;
     --accent-hover: #A0A1FF;
     --accent-text: #AFAEFF;
@@ -361,6 +405,12 @@
     --info: #3CC0FB;
     --info-soft: #0C2A3D;
     --rose: #F472B6;
+    --chart-1: #7C86EA;
+    --chart-2: #D97B22;
+    --chart-3: #1FA08F;
+    --chart-4: #B98B14;
+    --chart-5: #D65A95;
+    --sun: #F2A61C;
     --brand: #8A91F6;
     --brand-deep: #6C76DF;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -371,6 +421,7 @@
 
 :root[data-contrast="high"][data-theme="dark"] {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #151418;
   --surface-2: #1F1F22;
   --surface-3: #2A2A2E;
@@ -378,7 +429,7 @@
   --text-muted: #B7B7BB;
   --text-subtle: #AAAAAE;
   --border: #37373B;
-  --border-strong: #818185;
+  --border-strong: #88878B;
   --accent: #8A90FD;
   --accent-hover: #A0A1FF;
   --accent-text: #AFAEFF;
@@ -394,6 +445,12 @@
   --info: #3CC0FB;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #6C76DF;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -403,6 +460,7 @@
 
 .theme-light-high {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F0EFF2;
   --surface-3: #E0E0E3;
@@ -410,7 +468,7 @@
   --text-muted: #474648;
   --text-subtle: #504F51;
   --border: #D2D2D4;
-  --border-strong: #747376;
+  --border-strong: #6D6D6F;
   --accent: #3B4FB3;
   --accent-hover: #2541A3;
   --accent-text: #2F46A8;
@@ -426,6 +484,12 @@
   --info: #005382;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #B75C00;
+  --chart-3: #008476;
+  --chart-4: #956F00;
+  --chart-5: #C4407F;
+  --sun: #A06A00;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -447,12 +511,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -461,6 +519,7 @@
 
 .theme-dark-high {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #151418;
   --surface-2: #1F1F22;
   --surface-3: #2A2A2E;
@@ -468,7 +527,7 @@
   --text-muted: #B7B7BB;
   --text-subtle: #AAAAAE;
   --border: #37373B;
-  --border-strong: #818185;
+  --border-strong: #88878B;
   --accent: #8A90FD;
   --accent-hover: #A0A1FF;
   --accent-text: #AFAEFF;
@@ -484,6 +543,12 @@
   --info: #3CC0FB;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #6C76DF;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -505,12 +570,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);

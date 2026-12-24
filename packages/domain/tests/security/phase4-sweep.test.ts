@@ -157,6 +157,10 @@ const SERVICE_COMMANDS: Readonly<Record<string, { holders: readonly string[]; in
         fileId: '01990000-0000-7000-8000-00000000f003',
       },
     },
+    // Approved leave on the visit schedule.
+    'projects.unavailability.record_leave': { holders: ['system:workers'] },
+    'projects.unavailability.record_person_leave': { holders: ['system:workers'] },
+    'projects.unavailability.settle_leave': { holders: ['system:workers'] },
     // J9: the Concierge's visit tool, and the reminders run.
     'projects.visit.bind': { holders: ['agent:concierge'] },
     'projects.visit.offer': { holders: ['agent:concierge'] },

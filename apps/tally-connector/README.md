@@ -46,7 +46,7 @@ Each release:
 
 1. A pull request raises `CONNECTOR_VERSION` in `src/settings.ts`.
 2. Once it is merged, the owner pushes the tag `tally-connector-v<that version>` on `main`'s commit. The workflow tests and builds the executable and checks it answers the tag's version; then GitHub asks the owner to approve the sign job, which signs the executable; the release job attaches it with its SHA-256 and its signature to the tag's GitHub release, whose notes list the four values to publish.
-3. In the BOS, Admin, Integrations, Tally, an Executive publishes the new version with those four values. Each connector installs it within a day.
+3. In the BOS, an Executive chooses All companies at the top (a release serves the whole group, so it is refused with one company chosen) and publishes the new version with those four values in Admin, Integrations, Tally. Each connector installs it within a day.
 
 To go back to an earlier version by hand, stop the service, rename `shakti-tally-connector.previous.exe` to `shakti-tally-connector.exe` in `%ProgramData%\ShaktiTallyConnector\bin`, and start it.
 
@@ -67,6 +67,6 @@ To go back to an earlier version by hand, stop the service, rename `shakti-tally
 
 3. Copy the package folder to `C:\Program Files\ShaktiTallyConnector`, then copy `shakti-tally-connector.exe` from it into `%ProgramData%\ShaktiTallyConnector\bin` (`copy`, not `move`: a copy takes the locked folder's rules, a moved file keeps those of Program Files), where the service runs it and replaces it with each signed release; delete the one left in Program Files.
 4. In Tally Prime, turn on the XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server") and open each company.
-5. In the BOS, register the connector in Admin, Integrations, Tally, and keep its id and one-time key at hand.
+5. In the BOS, choose All companies at the top, since a connector serves the whole group, then register the connector in Admin, Integrations, Tally, and keep its id and one-time key at hand.
 6. Run the setup under the service's account, so the sealed settings open for the service: `runas /user:.\ShaktiTally "%ProgramData%\ShaktiTallyConnector\bin\shakti-tally-connector.exe setup"`. It asks for the BOS address, the id, the key (nothing shows as it is typed) and each Tally company with its BOS company, then checks that the BOS answers.
 7. From an administrator's window: `shakti-tally-connector-service.exe install /p` (give the service's account), then `shakti-tally-connector-service.exe start`.

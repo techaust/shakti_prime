@@ -36,14 +36,14 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 
 ## Notes
 
-- `upload`: `files.upload.begin`. A PDF the render worker makes is not an upload: `files.document.record` records it `ready`.
+- `upload`: `files.upload.begin`. A PDF the render worker makes is not an upload: `files.document.record` records it `ready`, a sheet of package labels first `pending`, before its bytes are stored.
 - `complete`: `files.upload.complete`, by the person who began the upload.
 - `scan`: `files.file.mark_scanned`: the GuardDuty tag reads `NO_THREATS_FOUND`.
 - `skip_scan`: `files.file.mark_scanned` with no scanner, which the worker records only when not hosted.
 - `ready`: `files.file.mark_ready`.
 - `reject`: `files.file.reject`; the reason is shown to the uploader.
 - `abandon`: `files.upload.sweep`: an upload still pending a day after it began never completed.
-- `retire`: `files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full (`file_replaced`).
+- `retire`: `files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full, and a role’s earlier guide once a changed one is (`file_replaced`).
 
 ## Diagram
 

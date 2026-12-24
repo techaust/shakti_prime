@@ -17,6 +17,9 @@ import { recordCopilotNote } from '../commands/agents/notes';
 import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
+import { holdCallSummary } from '../commands/calls/summary-hold';
+import { recordTranscriptFailure } from '../commands/calls/transcript-failure';
+import { retryCallTranscript } from '../commands/calls/transcript-retry';
 import { inviteUser } from '../commands/admin/invite-user';
 import { revokeSession } from '../commands/admin/revoke-session';
 // F1 field app foundation.
@@ -24,12 +27,18 @@ import { setFeatureFlag } from '../commands/admin/set-feature-flag';
 import { revokeMobileDevice } from '../commands/field/revoke-device';
 import { setRolePermissions } from '../commands/admin/set-role-permissions';
 import { setUserRoles } from '../commands/admin/set-user-roles';
+import { archiveTeam, createTeam, renameTeam } from '../commands/admin/teams';
 import { resetTwoFactor } from '../commands/admin/two-factor-reset';
 import { reactivateUser, suspendUser } from '../commands/admin/user-status';
 import { dialCall } from '../commands/calls/dial-call';
 import { recordInboundCall, signalRinging } from '../commands/calls/inbound-calls';
 import { logCall } from '../commands/calls/log-call';
 import { playCallRecording } from '../commands/calls/play-recording';
+import {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from '../commands/messaging/voice-notes';
 import {
   attachCallRecording,
   deleteCallRecording,
@@ -88,6 +97,8 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
+import { expirePackageLabels } from '../commands/files/expire-package-labels';
+import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../commands/files/retire-rendered';
 import {
   addKnowledgeFile,
@@ -95,6 +106,7 @@ import {
   reindexKnowledgeFile,
 } from '../commands/knowledge/files';
 import { recordKnowledgeIndex } from '../commands/knowledge/record-index';
+import { viewKnowledgeFile } from '../commands/knowledge/view-file';
 import {
   correctKnowledgeTranscript,
   recordKnowledgeTranscript,
@@ -119,7 +131,11 @@ import { purgeImportRows, recordImportFilesDeleted } from '../commands/imports/p
 import { rollbackImportJob } from '../commands/imports/rollback-job';
 import { replayDeadLetter } from '../commands/integrations/replay-dead-letter';
 import { updateEntity } from '../commands/org/update-entity';
-import { archiveEntityChannel, setEntityChannel } from '../commands/org/channels';
+import {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from '../commands/org/channels';
 import { recordPhoneDnd } from '../commands/crm/record-phone-dnd';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
 import { sendWhatsAppMessage } from '../commands/messaging/send-message';
@@ -154,7 +170,7 @@ import {
   revokeIngestKey,
   setIngestSource,
 } from '../commands/crm/ingest-sources';
-import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
+import { archiveItem, createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
 // J1 projects
@@ -291,6 +307,7 @@ import {
   refreshVoiceToken,
   startVoiceSession,
 } from '../commands/voice/sessions';
+import { setVoiceStop } from '../commands/voice/stop';
 // VC1 Voice Command mode
 import {
   confirmVoiceCommand,
@@ -367,6 +384,7 @@ import {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from '../commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
 // FN1 proformas and payment milestones.
@@ -439,6 +457,11 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+import {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from '../commands/projects/leave-unavailability';
 // AG2 the Project Orchestrator.
 import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
 // HP1 in-app help and feedback.
@@ -510,6 +533,7 @@ export const commands = Object.freeze({
   [updateEntity.name]: updateEntity,
   [setEntityChannel.name]: setEntityChannel,
   [archiveEntityChannel.name]: archiveEntityChannel,
+  [restoreEntityChannel.name]: restoreEntityChannel,
   [recordPhoneDnd.name]: recordPhoneDnd,
   [sendWhatsAppMessage.name]: sendWhatsAppMessage,
   [sendWhatsAppReply.name]: sendWhatsAppReply,
@@ -527,6 +551,9 @@ export const commands = Object.freeze({
   [claimWhatsAppMessage.name]: claimWhatsAppMessage,
   [recordWhatsAppSend.name]: recordWhatsAppSend,
   [attachWhatsAppMedia.name]: attachWhatsAppMedia,
+  [noteWhatsAppVideo.name]: noteWhatsAppVideo,
+  [playVoiceNote.name]: playVoiceNote,
+  [deleteVoiceNote.name]: deleteVoiceNote,
   [setWhatsAppMilestone.name]: setWhatsAppMilestone,
   [sendWhatsAppMilestone.name]: sendWhatsAppMilestone,
   [queueWhatsAppAnswer.name]: queueWhatsAppAnswer,
@@ -594,6 +621,7 @@ export const commands = Object.freeze({
   [deleteCallRecording.name]: deleteCallRecording,
   [playCallRecording.name]: playCallRecording,
   [startVoiceSession.name]: startVoiceSession,
+  [setVoiceStop.name]: setVoiceStop,
   [refreshVoiceToken.name]: refreshVoiceToken,
   [recordVoiceSession.name]: recordVoiceSession,
   // VC1 Voice Command mode
@@ -665,6 +693,7 @@ export const commands = Object.freeze({
   [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
+  [restoreItem.name]: restoreItem,
   [createKit.name]: createKit,
   [updateKit.name]: updateKit,
   [archiveKit.name]: archiveKit,
@@ -673,6 +702,9 @@ export const commands = Object.freeze({
   [setCompositeRule.name]: setCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
+  [createTeam.name]: createTeam,
+  [renameTeam.name]: renameTeam,
+  [archiveTeam.name]: archiveTeam,
   [setRolePermissions.name]: setRolePermissions,
   [suspendUser.name]: suspendUser,
   [reactivateUser.name]: reactivateUser,
@@ -710,6 +742,8 @@ export const commands = Object.freeze({
   [sweepUploads.name]: sweepUploads,
   [recordRenderedFile.name]: recordRenderedFile,
   [retireRenderedFiles.name]: retireRenderedFiles,
+  [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,
+  [expirePackageLabels.name]: expirePackageLabels,
   [requestPrintProof.name]: requestPrintProof,
   [setAccountTier.name]: setAccountTier,
   [createQuote.name]: createQuote,
@@ -739,6 +773,9 @@ export const commands = Object.freeze({
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,
+  [recordTranscriptFailure.name]: recordTranscriptFailure,
+  [holdCallSummary.name]: holdCallSummary,
+  [retryCallTranscript.name]: retryCallTranscript,
   [approveInboxItem.name]: approveInboxItem,
   [editInboxItem.name]: editInboxItem,
   [rejectInboxItem.name]: rejectInboxItem,
@@ -748,6 +785,7 @@ export const commands = Object.freeze({
   [addKnowledgeFile.name]: addKnowledgeFile,
   [reindexKnowledgeFile.name]: reindexKnowledgeFile,
   [archiveKnowledgeFile.name]: archiveKnowledgeFile,
+  [viewKnowledgeFile.name]: viewKnowledgeFile,
   [recordKnowledgeIndex.name]: recordKnowledgeIndex,
   [recordKnowledgeTranscript.name]: recordKnowledgeTranscript,
   [correctKnowledgeTranscript.name]: correctKnowledgeTranscript,
@@ -834,6 +872,7 @@ export const commands = Object.freeze({
   [approveLeave.name]: approveLeave,
   [rejectLeave.name]: rejectLeave,
   [cancelLeave.name]: cancelLeave,
+  [withdrawLeave.name]: withdrawLeave,
   [adjustLeave.name]: adjustLeave,
   // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
   [issueProforma.name]: issueProforma,
@@ -912,6 +951,9 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  [recordLeaveUnavailability.name]: recordLeaveUnavailability,
+  [recordPersonLeaveUnavailability.name]: recordPersonLeaveUnavailability,
+  [settleLeaveUnavailability.name]: settleLeaveUnavailability,
   // HP1 in-app help and feedback.
   [submitFeedback.name]: submitFeedback,
   [requestGuide.name]: requestGuide,

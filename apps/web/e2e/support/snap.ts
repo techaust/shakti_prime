@@ -16,18 +16,30 @@ const SNAP_CSS = join(import.meta.dirname, 'snap.css');
  * - the main menu: its entries come from the principal's grants, which the `visibleNav` unit tests
  *   cover (apps/web/src/nav.test.ts, screens/palette.test.ts). In the Linux runs the Executive's menu
  *   showed Converting in some runs and not in others, with no change to its grants, so a picture
- *   of a screen never depends on the menu;
+ *   of a screen never depends on the menu; and with it the bar at a phone's foot and the person's
+ *   button, which differ by role as well;
  * - the top bar's notification bell and Agent Inbox, whose counts (shown, or not shown at none)
- *   move as other journeys file notices and suggestions;
+ *   move as other journeys file notices and suggestions (`snap.css` leaves the counts themselves out);
  * - the bot check's widget.
  */
 function alwaysMasked(page: Page): Locator[] {
   return [
-    page.getByRole('navigation', { name: 'Main menu' }),
+    page.getByRole('navigation', { name: /^Main (menu|screens)$/ }),
+    page.getByRole('button', { name: /^Your account: / }),
     page.locator('header button[aria-haspopup="dialog"]'),
     page.locator('header a[href="/inbox"]'),
     page.locator('div[data-dynamic]'),
   ];
+}
+
+/**
+ * The places of a mask that a picture shows: all of them on a whole page, and in a picture of one
+ * element only those inside it. A mask is drawn over everything, so a time on the page behind a
+ * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
+ */
+function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
+  if (element === undefined) return places;
+  return places.map((place) => place.and(element.locator('*')));
 }
 
 /**
@@ -84,7 +96,9 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'TABLE', 'TR'].includes(el.tagName)) continue;
         const display = getComputedStyle(el).display;
         const parent = el.parentElement ? getComputedStyle(el.parentElement).display : '';
-        const textOnlyFlexItem = parent.includes('flex') && el.childElementCount === 0;
+        // A moment holds its day in an element of its own, so that the day never breaks.
+        const textOnlyFlexItem =
+          parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
         if (display.startsWith('inline') || textOnlyFlexItem)
           el.setAttribute('data-snap-fixed', '');
       }
@@ -97,7 +111,8 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
  * phone). Baselines are made and compared only on Linux, inside the Playwright image
  * (`pnpm --filter web e2e:snap`), so fonts and anti-aliasing match CI; elsewhere the call returns
  * without comparing, and no baseline is ever written from another system. `element` pictures one
- * part of the page alone (a card that floats over a page whose content changes from run to run).
+ * part of the page alone (a card that floats over a page whose content changes from run to run),
+ * with only the masked places inside it.
  * `screenHeight` pictures it on a screen of that height: a centred dialog taller than the usual
  * screen otherwise sits on a screen as tall as the page behind it, whose length other journeys
  * change, and a top at half a pixel made the picture one pixel taller or shorter from run to run
@@ -106,7 +121,14 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
 export async function snap(
   page: Page,
   name: string,
-  options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
+  options: {
+    mask?: Locator[];
+    fullPage?: boolean;
+    element?: Locator;
+    screenHeight?: number;
+    /** For the picture of the menu itself, which every other picture masks. */
+    unmasked?: boolean;
+  } = {},
 ): Promise<void> {
   if (process.platform !== 'linux') return;
   await test.step(`screenshot ${name}`, async () => {
@@ -125,6 +147,8 @@ export async function snap(
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
     ];
+    // Every changing value on the page, those around an element too: a phone's page widens with a
+    // long value on it, and a dialog over it with the page.
     await markFixedWidths(changing);
     // An element taller than the screen is pictured by scrolling, which draws the fixed top bar
     // across it and leaves the masks where its values were before the scroll (the phone's Co-pilot
@@ -139,17 +163,28 @@ export async function snap(
     const bar = await page.evaluate(
       () => document.querySelector('header')?.getBoundingClientRect().height ?? 0,
     );
-    const grow = screen !== null && box !== null && box.height > screen.height - bar;
+    // An element pictured on a screen of a height of its own keeps it: the menu is as tall as any
+    // screen, so a grown one made its picture as long as the page behind it.
+    const grow =
+      options.screenHeight === undefined &&
+      screen !== null &&
+      box !== null &&
+      box.height > screen.height - bar;
     if (grow) {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+      // Soft: a changed picture fails the journey, which still goes on to its next picture, so one
+      // run of CI shows every picture that changed and not only the first of each journey.
+      await expect.soft(options.element ?? page).toHaveScreenshot(`${name}.png`, {
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
-        mask: [...alwaysMasked(page), ...changing],
+        mask: shownIn(options.element, [
+          ...(options.unmasked === true ? [] : alwaysMasked(page)),
+          ...changing,
+        ]),
         stylePath: SNAP_CSS,
       });
     } finally {
@@ -172,4 +207,15 @@ export async function snap(
       });
     }
   });
+}
+
+/**
+ * Waits until no saved message (a toast) stands on the page. A toast is drawn over everything, at a
+ * phone's top and at a computer's bottom right, so a picture taken within its few seconds holds a
+ * part of it in one run and not in the next. It stays while the pointer is over it, so the pointer
+ * moves off first. In a picture of a dialog this comes before the press that opens it.
+ */
+export async function savedMessagesGone(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }

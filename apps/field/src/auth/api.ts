@@ -117,10 +117,28 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         MobileTokenResponse,
         fetchImpl,
       ),
-    revoke: (accessToken: string) =>
+    /**
+     * SR1-M1: the authenticator code given again, every 12 hours for a person with an app, with
+     * the refresh token the refresh kept (docs/06-api.md §3.1); answers a new pair.
+     */
+    secondFactor: (refreshToken: string, deviceId: string, totpCode: string) =>
+      call(
+        '/auth/mobile/second-factor',
+        {
+          method: 'POST',
+          body: { refreshToken, deviceId, appVersion: appVersion(), totpCode },
+        },
+        MobileTokenResponse,
+        fetchImpl,
+      ),
+    /**
+     * Signs the phone out with its own refresh token, so it needs no access token and no code: a
+     * sign-out made with no signal, or while the code is due, is sent the same way later.
+     */
+    revoke: (refreshToken: string, deviceId: string) =>
       call(
         '/auth/mobile/revoke',
-        { method: 'POST', body: {}, accessToken },
+        { method: 'POST', body: { refreshToken, deviceId, appVersion: appVersion() } },
         MobileRevokeResponse,
         fetchImpl,
       ),

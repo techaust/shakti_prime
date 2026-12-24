@@ -35,7 +35,7 @@ interface Filters {
 
 /**
  * HR › People (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01): the people the caller may read,
- * by name, searched on the server. A name opens the person's page; HR adds people.
+ * by name, searched on the server; a search that failed shows no list, only that it failed. A name opens the person's page; HR adds people.
  */
 export function PeopleScreen({
   initialPage,
@@ -58,6 +58,8 @@ export function PeopleScreen({
   const addButton = useRef<HTMLButtonElement>(null);
   const { load, pending, failure } = useQuery<EmployeePageDto>();
   const [loadingMore, setLoadingMore] = useState(false);
+  // Whether the rows held answer the search asked last: the rows of another search are not shown.
+  const [answered, setAnswered] = useState(true);
   const wanted = useRef<Filters>(filters);
   const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
@@ -75,10 +77,12 @@ export function PeopleScreen({
   function readFirstPage(f: Filters) {
     wanted.current = f;
     setLoadingMore(false);
+    setAnswered(false);
     load(
       () => listEmployees({ limit: PAGE_SIZE, ...query(f) }),
       (page) => {
         if (wanted.current !== f) return;
+        setAnswered(true);
         setRows(page.items);
         setNextCursor(page.nextCursor);
       },
@@ -185,19 +189,33 @@ export function PeopleScreen({
         ) : null}
       </div>
       <FailureMessage failure={failure} />
-      <DataGrid
-        caption={t('caption')}
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.id}
-        loading={pending && !loadingMore}
-        empty={<EmptyState message={filters.q === '' ? t('empty') : t('noMatch')} />}
-        loadMore={
-          nextCursor === null
-            ? undefined
-            : { label: common('loadMore'), onLoadMore: loadMore, pending: loadingMore }
-        }
-      />
+      {answered || pending ? null : (
+        <div>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              readFirstPage(filters);
+            }}
+          >
+            {t('tryAgain')}
+          </Button>
+        </div>
+      )}
+      {answered || pending ? (
+        <DataGrid
+          caption={t('caption')}
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.id}
+          loading={pending && !loadingMore}
+          empty={<EmptyState message={filters.q === '' ? t('empty') : t('noMatch')} />}
+          loadMore={
+            nextCursor === null
+              ? undefined
+              : { label: common('loadMore'), onLoadMore: loadMore, pending: loadingMore && pending }
+          }
+        />
+      ) : null}
       {adding ? (
         <EmployeeFormDialog
           employee={undefined}

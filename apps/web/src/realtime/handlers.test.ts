@@ -42,7 +42,10 @@ async function env(withKeys = true): Promise<Env> {
 }
 
 function post(headers: Record<string, string> = { origin: ISSUER }): Request {
-  return new Request(TOKEN_URL, { method: 'POST', headers });
+  return new Request(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+  });
 }
 
 /** A GET of a discovery document, with the headers the platform or a caller sent. */
@@ -153,7 +156,11 @@ describe('POST /api/v1/realtime/token', () => {
     const vars = await env();
     const call = (body: string) =>
       issueRealtimeToken(
-        new Request(TOKEN_URL, { method: 'POST', headers: { origin: ISSUER }, body }),
+        new Request(TOKEN_URL, {
+          method: 'POST',
+          headers: { origin: ISSUER, 'content-type': 'application/json' },
+          body,
+        }),
         { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
       );
     expect((await call('{}')).status).toBe(200);
@@ -200,7 +207,7 @@ describe('POST /api/v1/realtime/token', () => {
     const streamed = await issueRealtimeToken(
       new Request(TOKEN_URL, {
         method: 'POST',
-        headers: { origin: ISSUER },
+        headers: { origin: ISSUER, 'content-type': 'application/json' },
         body: endless,
         duplex: 'half',
       } as RequestInit),
@@ -208,6 +215,26 @@ describe('POST /api/v1/realtime/token', () => {
     );
     expect(streamed.status).toBe(400);
     expect(pulled).toBeLessThan(5);
+    expect(issued.length).toBe(before);
+  });
+
+  it('answers 415 to a body that does not say it is JSON, and issues nothing (ASVS 13.1.5)', async () => {
+    const vars = await env();
+    const before = issued.length;
+    for (const headers of [{}, { 'content-type': 'text/plain' }]) {
+      const response = await issueRealtimeToken(
+        new Request(TOKEN_URL, {
+          method: 'POST',
+          headers: { origin: ISSUER, ...headers },
+          body: '{}',
+        }),
+        { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
+      );
+      expect(response.status).toBe(415);
+      expect(await envelope(response)).toMatchObject({
+        details: { reason: 'content_type_not_json' },
+      });
+    }
     expect(issued.length).toBe(before);
   });
 
@@ -324,7 +351,11 @@ describe('POST /api/v1/realtime/token', () => {
       env: await env(),
     });
     await issueRealtimeToken(
-      new Request(TOKEN_URL, { method: 'POST', headers: { origin: ISSUER }, body: '[]' }),
+      new Request(TOKEN_URL, {
+        method: 'POST',
+        headers: { origin: ISSUER, 'content-type': 'application/json' },
+        body: '[]',
+      }),
       {
         principal: () => Promise.resolve(person),
         issue,

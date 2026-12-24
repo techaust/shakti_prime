@@ -30,6 +30,9 @@ import { PlaybookReview, STATE_TONE, type PlaybookDialog } from './playbook-revi
 const DirectiveFormDialog = dynamic(() =>
   import('./directive-form-dialog').then((m) => m.DirectiveFormDialog),
 );
+const DecisionDialog = dynamic(() =>
+  import('../screens/decision-dialog').then((m) => m.DecisionDialog),
+);
 const RetireDirectiveDialog = dynamic(() =>
   import('./retire-directive-dialog').then((m) => m.RetireDirectiveDialog),
 );
@@ -61,8 +64,9 @@ interface Filters {
 
 /**
  * `/knowledge/playbook` (docs/03-roadmap-appendix/phase2.md §5.4): the rules by status, kind and
- * company, and the review of the chosen one. J and K move through the list, A approves the rule
- * under review when it can be approved; none while a field or a dialog has the keyboard.
+ * company, and the review of the chosen one. J and K move through the list, A asks whether to approve
+ * the rule under review when it can be approved, which a second press answers (WCAG 2.2, 2.1.4); none
+ * while a field or a dialog has the keyboard.
  */
 export function PlaybookScreen({
   initial,
@@ -202,16 +206,24 @@ export function PlaybookScreen({
     [firstCompany],
   );
 
+  /** The rule under review when it may be approved now. */
+  const toApprove =
+    canApprove && review !== undefined && approvable(review) && !approve.pending
+      ? review.directive
+      : undefined;
   function approveShown() {
-    if (!canApprove || review === undefined || !approvable(review) || approve.pending) return;
+    if (review === undefined || toApprove === undefined) return;
     approve.run({ entityId: entityOf(review.directive), directiveId: review.directive.id }, (d) => {
       changed(t('notices.approved'), d.id);
     });
   }
-  // The key handler is bound once a list or choice changes; it reaches the latest approve here.
-  const approveRef = useRef(approveShown);
+  function askToApprove() {
+    if (toApprove !== undefined) setDialog({ kind: 'approve', directive: toApprove });
+  }
+  // The key handler is bound once a list or choice changes; it reaches the latest question here.
+  const askRef = useRef(askToApprove);
   useEffect(() => {
-    approveRef.current = approveShown;
+    askRef.current = askToApprove;
   });
 
   useEffect(() => {
@@ -221,7 +233,7 @@ export function PlaybookScreen({
       const shortcut = playbookShortcut(event);
       if (shortcut === undefined) return;
       event.preventDefault();
-      if (shortcut === 'approve') approveRef.current();
+      if (shortcut === 'approve') askRef.current();
       else open(stepDirective(list, selected, shortcut === 'next' ? 1 : -1));
     }
     window.addEventListener('keydown', onKey);
@@ -384,6 +396,23 @@ export function PlaybookScreen({
           }}
           onSaved={(d) => {
             changed(t('notices.saved'), d.id);
+          }}
+        />
+      ) : null}
+      {dialog?.kind === 'approve' ? (
+        <DecisionDialog
+          question={{
+            title: t('approveDialog.title'),
+            intro: t('approveDialog.intro', { title: dialog.directive.title }),
+            confirm: t('approve'),
+          }}
+          onConfirm={() => {
+            setDialog(undefined);
+            // Only the rule the question named: another may have come under review meanwhile.
+            if (toApprove?.id === dialog.directive.id) approveShown();
+          }}
+          onClose={() => {
+            setDialog(undefined);
           }}
         />
       ) : null}

@@ -13,15 +13,20 @@ export const SyncEngineProvider = SyncContext.Provider;
 
 /**
  * The sync routes through the person's session: the bearer token kept fresh, one retry after a
- * token the phone's clock thought still good. A phone signed out on the way answers `unauthorized`.
+ * token the phone's clock thought still good. A call the phone had no token for answers why, so
+ * only a reason that ends the sign-in signs the phone out. It lasts for the sign-in it was made in.
  */
-export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>): SyncTransport {
-  const signedOut = { ok: false as const, reason: 'unauthorized' };
+export function sessionTransport(
+  api: Api,
+  session: Pick<Session, 'bearerOfThisSignIn'>,
+): SyncTransport {
+  const withBearer = session.bearerOfThisSignIn();
   return {
-    pull: async (since, limit, status) =>
-      (await session.withBearer((token) => api.syncPull(token, since, limit, status))) ?? signedOut,
-    push: async (batchKey, commands) =>
-      (await session.withBearer((token) => api.syncPush(token, batchKey, commands))) ?? signedOut,
+    pull: (since, limit, status) =>
+      withBearer((token) => api.syncPull(token, since, limit, status)),
+    push: (batchKey, commands) =>
+      // A yes that comes after a sign-out still takes the person's own sent work off the phone.
+      withBearer((token) => api.syncPush(token, batchKey, commands), { yesStands: true }),
   };
 }
 
@@ -33,20 +38,18 @@ export function sessionPhotoTransport(
   api: Api,
   session: Pick<Session, 'withBearer'>,
 ): PhotoTransport {
-  const signedOut = { ok: false as const, reason: 'unauthorized' };
   return {
-    presign: async (photo) =>
-      (await session.withBearer((token) => api.presignPhoto(token, photo))) ?? signedOut,
+    presign: (photo) => session.withBearer((token) => api.presignPhoto(token, photo)),
     send: (signed, photo, onProgress) => api.sendPhoto(signed, photo, onProgress),
-    complete: async (fileId, purpose, key) =>
-      (await session.withBearer((token) => api.completePhoto(token, fileId, purpose, key))) ??
-      signedOut,
+    complete: (fileId, purpose, key) =>
+      session.withBearer((token) => api.completePhoto(token, fileId, purpose, key)),
   };
 }
 
 /**
  * Holds the app's sync engine and runs its loop while the person works (on start, back on the
- * screen, every 5 minutes, sooner while offline, after a back-off when the office cannot answer).
+ * screen, every 5 minutes, sooner while offline, after a back-off when the office cannot answer, and
+ * at once when the authenticator code asked again has been accepted).
  * A refusal goes to the session: an app below the minimum version shows the update gate, a phone
  * signed out at the office signs out here.
  */
@@ -59,8 +62,15 @@ export function SyncProvider({ engine, children }: { engine: SyncEngine; childre
           const subscription = AppState.addEventListener('change', (next) => {
             if (next === 'active') listener();
           });
+          let codeDue = session.getState().status === 'codeDue';
+          const unsubscribe = session.subscribe(() => {
+            const { status } = session.getState();
+            if (codeDue && status === 'ready') listener();
+            codeDue = status === 'codeDue';
+          });
           return () => {
             subscription.remove();
+            unsubscribe();
           };
         },
         onOutcome(outcome) {

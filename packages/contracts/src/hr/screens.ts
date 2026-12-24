@@ -51,6 +51,10 @@ export type LeaveBalanceDto = z.infer<typeof LeaveBalanceDto>;
 export const LeaveRequestRowDto = LeaveRequestDto.extend({
   employeeName: z.string(),
   leaveTypeName: z.string(),
+  /** The caller may take this waiting request back (`hr.leave.cancel`). */
+  canTakeBack: z.boolean(),
+  /** The caller may cancel this approved leave, whole or in part (`hr.leave.withdraw`). */
+  canCancel: z.boolean(),
 }).strict();
 export type LeaveRequestRowDto = z.infer<typeof LeaveRequestRowDto>;
 
@@ -64,6 +68,10 @@ export const EMPLOYEE_SHEET_ROWS = 50;
 export const GetEmployeeInput = z.object({ id: IdSchema }).strict();
 export type GetEmployeeInput = z.input<typeof GetEmployeeInput>;
 
+/** A name to choose in a form. */
+export const NamedChoiceDto = z.object({ id: IdSchema, name: z.string() }).strict();
+export type NamedChoiceDto = z.infer<typeof NamedChoiceDto>;
+
 /** A person's page: the record, their manager and shift, balances, requests and movements. */
 export const EmployeeSheetDto = z
   .object({
@@ -72,16 +80,14 @@ export const EmployeeSheetDto = z
     phoneShown: z.boolean(),
     managerName: z.string().nullable(),
     shift: ShiftDto.nullable(),
+    /** The leave types a request for them may name: in use, of their company or the group. */
+    leaveTypes: z.array(NamedChoiceDto),
     balances: z.array(LeaveBalanceDto),
     requests: z.array(LeaveRequestRowDto),
     movements: z.array(LeaveMovementRowDto),
   })
   .strict();
 export type EmployeeSheetDto = z.infer<typeof EmployeeSheetDto>;
-
-/** A name to choose in a form. */
-export const NamedChoiceDto = z.object({ id: IdSchema, name: z.string() }).strict();
-export type NamedChoiceDto = z.infer<typeof NamedChoiceDto>;
 
 /** What HR's employee form offers for one company. */
 export const HrChoicesInput = z.object({ entityId: EntityIdSchema }).strict();
@@ -112,7 +118,11 @@ export const OwnEmployeeDto = z
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
 /** A waiting request an approver may decide, with the person's balance of its type. */
-export const LeaveToDecideDto = LeaveRequestRowDto.extend({ balance: z.number() }).strict();
+export const LeaveToDecideDto = LeaveRequestRowDto.extend({
+  balance: z.number(),
+  /** False when the caller asked for it on the person's behalf: somebody else approves it. */
+  canApprove: z.boolean(),
+}).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
 
 /** The most requests each list of the leave screen shows. */

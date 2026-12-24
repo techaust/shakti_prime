@@ -1,6 +1,13 @@
-import { newId, VoiceRoomMessage, type VoiceDispatchMetadata } from '@shakti/contracts';
+import {
+  newId,
+  VOICE_COMMAND_TOOLS,
+  VoiceRoomMessage,
+  type VoiceCommandSpoken,
+  type VoiceDispatchMetadata,
+} from '@shakti/contracts';
 import {
   AsyncQueue,
+  type ReplyModel,
   type ReplyUsage,
   type SpeechChunk,
   type StreamingSpeechToText,
@@ -8,7 +15,9 @@ import {
   type SttEvent,
 } from '@shakti/voice';
 import { describe, expect, it } from 'vitest';
+import { BosError } from './bos-client';
 import { said } from './prompts';
+import { commandResponder, type CommandDeps } from './responders';
 import { fakeRoom } from './room';
 import {
   END_MARGIN_MS,
@@ -279,9 +288,18 @@ describe('a spoken turn', () => {
   });
 });
 
-describe('when the network drops', () => {
-  it('falls back to push-to-talk and typed questions, and still answers', async () => {
+/** The faults the page was last told of. */
+const lastFaults = (room: ReturnType<typeof fakeRoom>): string[] => {
+  const told = room.sent.filter((m) => m.type === 'faults');
+  return told.at(-1)?.faults ?? [];
+};
+const saidAloud = (room: ReturnType<typeof fakeRoom>, line: string): boolean =>
+  room.sent.some((m) => m.type === 'caption' && m.speaker === 'shakti' && m.text === line);
+
+describe('when the speech service fails', () => {
+  it('falls back to push-to-talk and typed questions, never blames the network, and still answers', async () => {
     const stt = fakeStt();
+    const { tts, spoken } = fakeTts(manualClock());
     const asked: string[] = [];
     const responder: Responder = {
       respond: (text, turn) => {
@@ -290,17 +308,19 @@ describe('when the network drops', () => {
         return Promise.resolve({});
       },
     };
-    const { room } = start({ responder, stt: stt.stt });
+    const { room } = start({ responder, stt: stt.stt, tts });
     await settle();
     stt.fail();
     await settle();
     expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
-    expect(room.sent).toContainEqual({
-      type: 'caption',
-      speaker: 'shakti',
-      text: said('voice_network_weak'),
-      final: true,
-    });
+    expect(lastFaults(room)).toContain('speech');
+    expect(lastFaults(room)).not.toContain('network');
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(false);
+    // Aloud too, in the words the owner approved.
+    expect(said('voice_speech_failed')).toBe(
+      'Abhi aapki awaaz sun nahi pa rahi hoon. Dikkat hamari taraf hai. Screen par likh dijiye.',
+    );
+    expect(spoken).toEqual([said('voice_greeting_ask'), said('voice_speech_failed')]);
     // A typed question is a turn like a spoken one.
     room.page({ type: 'text', text: 'Aaj kitne lead aaye?' });
     await settle();
@@ -315,12 +335,215 @@ describe('when the network drops', () => {
     stt.emit({ type: 'final', text: 'aur kal?', languageCode: 'hi-IN', atMs: 5 });
     await settle();
     expect(asked).toEqual(['Aaj kitne lead aaye?', 'aur kal?']);
+    // Words came through, so it works again.
+    expect(lastFaults(room)).not.toContain('speech');
+  });
+
+  it('keeps saying so on the page when the button is held and the service is still down, aloud once', async () => {
+    const { tts, spoken } = fakeTts(manualClock());
+    const { room } = start({ stt: fakeStt({ failOpen: true }).stt, tts });
+    await settle();
+    expect(lastFaults(room)).toContain('speech');
+    room.page({ type: 'push_to_talk', held: true });
+    await settle();
+    expect(lastFaults(room)).toContain('speech');
+    expect(spoken).toEqual([said('voice_greeting_ask'), said('voice_speech_failed')]);
   });
 
   it('starts in push-to-talk when no speech service is set up', async () => {
     const { room } = start({ stt: undefined });
     await settle();
     expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
+    expect(lastFaults(room)).toContain('speech');
+    expect(saidAloud(room, said('voice_speech_failed'))).toBe(true);
+  });
+});
+
+describe('when the connection of the person stays weak', () => {
+  it('says that, aloud too, and goes on with the button and typed questions', async () => {
+    const stt = fakeStt();
+    const { tts } = fakeTts(manualClock());
+    const asked: string[] = [];
+    const responder: Responder = {
+      respond: (text) => {
+        asked.push(text);
+        return Promise.resolve({});
+      },
+    };
+    const { room } = start({ responder, stt: stt.stt, tts });
+    await settle();
+    expect(lastFaults(room)).toEqual([]);
+    room.page({ type: 'weak_connection' });
+    await settle();
+    expect(room.sent).toContainEqual({ type: 'state', state: 'push_to_talk' });
+    expect(lastFaults(room)).toEqual(['network']);
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(true);
+    expect(saidAloud(room, said('voice_speech_failed'))).toBe(false);
+    // The open stream was settled, and its closing late is not the speech service failing.
+    expect(stt.ended()).toBe(1);
+    stt.fail();
+    await settle();
+    expect(lastFaults(room)).toEqual(['network']);
+    room.page({ type: 'push_to_talk', held: true });
+    await settle();
+    expect(stt.streams).toHaveLength(2);
+    stt.emit({ type: 'final', text: 'aaj ki sales?', languageCode: 'hi-IN', atMs: 5 });
+    await settle();
+    expect(asked).toEqual(['aaj ki sales?']);
+    // Told twice, it says it once.
+    room.page({ type: 'weak_connection' });
+    await settle();
+    expect(room.sent.filter((m) => m.type === 'faults')).toHaveLength(1);
+  });
+});
+
+/**
+ * One turn of a Command talk whose connection is weak, typed in the box or said with the button
+ * held: the words reach the model and the BOS through the real `commandResponder`.
+ */
+async function commandTurn(
+  how: 'typed' | 'spoken',
+  words: string,
+  file: CommandDeps['file'],
+  spent: ReplyUsage = NO_USAGE,
+) {
+  const heard: string[] = [];
+  const model: ReplyModel = {
+    vendor: 'fake',
+    model: 'fake',
+    reply: (_system, text, options) => {
+      heard.push(text);
+      options?.onToolStart?.('create_task');
+      return Promise.resolve({
+        text: '',
+        toolCalls: [{ name: VOICE_COMMAND_TOOLS['crm.task.create'].name, input: TASK }],
+        firstTokenMs: 0,
+        firstSentenceMs: 0,
+        firstSentence: '',
+        totalMs: 0,
+        usage: spent,
+      });
+    },
+  };
+  const filed: VoiceCommandSpoken[] = [];
+  const stt = fakeStt();
+  const { tts, spoken } = fakeTts(manualClock());
+  const { room, session } = start({
+    responder: commandResponder(model, {
+      offered: ['crm.task.create'],
+      file: (request, key, signal) => {
+        filed.push(request);
+        return file(request, key, signal);
+      },
+      historyTurns: 6,
+      maxTokens: 600,
+      now: () => new Date(NOW),
+    }),
+    stt: stt.stt,
+    tts,
+    meta: { mode: 'command', commandTypes: ['crm.task.create'] },
+  });
+  await settle();
+  room.page({ type: 'weak_connection' });
+  await settle();
+  const before = room.sent.length;
+  if (how === 'typed') {
+    room.page({ type: 'text', text: words });
+  } else {
+    room.page({ type: 'push_to_talk', held: true });
+    await settle();
+    room.page({ type: 'push_to_talk', held: false });
+    stt.emit({ type: 'final', text: words, languageCode: 'hi-IN', atMs: 5 });
+  }
+  await settle();
+  return { heard, filed, spoken, told: room.sent.slice(before), ended: session.endReason };
+}
+
+const TASK = {
+  lead: 'Ramesh Patel',
+  person: 'Neha',
+  kind: 'callback',
+  date: '2026-11-18',
+  time: '10:00',
+};
+
+describe('words typed in a Command talk', () => {
+  const words = 'Ramesh Patel ko kal das baje callback, number 9876543210';
+  const groupId = newId();
+
+  it('are a request like spoken ones: masked, checked and filed the same, for the person to confirm', async () => {
+    const file = () => Promise.resolve({ outcome: 'filed' as const, groupId, choices: 1 });
+    const typed = await commandTurn('typed', words, file);
+    expect(typed).toEqual(await commandTurn('spoken', words, file));
+    expect(typed.heard).toHaveLength(1);
+    expect(typed.heard[0]).not.toContain('9876543210');
+    expect(typed.filed).toEqual([{ actionType: 'crm.task.create', ...TASK }]);
+    // The page gets the group to confirm, and nothing says it is done.
+    expect(typed.told).toContainEqual({ type: 'command', groupId });
+    expect(typed.spoken).toContain(said('voice_command_ready'));
+  });
+
+  it.each([
+    ['a request the person may not make', 403, 'forbidden', 'voice_command_not_allowed'],
+    ['a time already past', 400, 'validation_failed', 'voice_command_time_past'],
+    ['too many requests in the talk', 429, 'rate_limited', undefined],
+  ] as const)('meet the same refusal: %s', async (_case, status, code, reason) => {
+    const file = () => Promise.reject(new BosError(status, code, reason));
+    const typed = await commandTurn('typed', words, file);
+    expect(typed).toEqual(await commandTurn('spoken', words, file));
+    expect(typed.told.filter((m) => m.type === 'command')).toEqual([]);
+    expect(typed.spoken).toContain(said(reason ?? 'voice_command_failed'));
+  });
+
+  it("count against the day's spend, which ends the talk the same", async () => {
+    const file = () => Promise.resolve({ outcome: 'filed' as const, groupId, choices: 1 });
+    // A million input tokens cost more than the day's ₹200.
+    const spent = { ...NO_USAGE, inputTokens: 1_000_000 };
+    const typed = await commandTurn('typed', words, file, spent);
+    expect(typed).toEqual(await commandTurn('spoken', words, file, spent));
+    expect(typed.ended).toBe('day_limit');
+  });
+});
+
+describe('when another service fails', () => {
+  it('tells the page the answers cannot be spoken, and goes on in captions', async () => {
+    const tts: StreamingTextToSpeech = {
+      vendor: 'fake',
+      open: () => Promise.reject(new Error('vendor said 503 oops')),
+    };
+    const { room } = start({ stt: fakeStt().stt, tts });
+    await settle();
+    expect(lastFaults(room)).toEqual(['voice']);
+    expect(saidAloud(room, said('voice_greeting_ask'))).toBe(true);
+    expect(JSON.stringify(room.sent)).not.toContain('oops');
+  });
+
+  it('tells the page the answering service failed until it answers, but not for a refusal', async () => {
+    const outcomes: (Error | undefined)[] = [
+      new BosError(429, 'rate_limited', 'ask_person_cap_reached'),
+      new Error('fetch failed: vendor said 503 oops'),
+      undefined,
+      new BosError(200, 'integration_unavailable'),
+    ];
+    const responder: Responder = {
+      respond: () => {
+        const next = outcomes.shift();
+        return next === undefined ? Promise.resolve({}) : Promise.reject(next);
+      },
+    };
+    const { tts } = fakeTts(manualClock());
+    const { room } = start({ responder, stt: fakeStt().stt, tts });
+    await settle();
+    const seen: string[][] = [];
+    for (let i = 0; i < 4; i += 1) {
+      room.page({ type: 'text', text: 'Aaj kitne lead aaye?' });
+      await settle();
+      seen.push(lastFaults(room));
+    }
+    expect(seen).toEqual([[], ['reply'], [], ['reply']]);
+    expect(saidAloud(room, said('voice_answer_failed'))).toBe(true);
+    expect(saidAloud(room, said('voice_network_weak'))).toBe(false);
+    expect(JSON.stringify(room.sent)).not.toContain('oops');
   });
 });
 

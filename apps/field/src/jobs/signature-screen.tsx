@@ -1,208 +1,302 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
-import type { Position } from '../capture/capture';
+import { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
 import { deviceCapture, type Capture } from '../capture/device';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import type { SignatureDraft } from '../capture/draft-kinds';
+import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
+import { usePosition } from '../capture/position';
+import {
+  Actions,
+  Body,
+  Button,
+  Fact,
+  Facts,
+  Field,
+  Notice,
+  Question,
+  StateLabel,
+  Wrong,
+} from '../components/ui';
+import { useTextSize } from '../components/text-size';
+import { whenOf, whole } from '../dates';
 import { t } from '../i18n';
-import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
-import { recordSignature } from './job-actions';
-import { istDay, istTime, stepsOf, useJobRecords } from './job-records';
-import { Card, Heading, PositionLine } from './parts';
+import { Picture, usePhoto } from '../uploads/photo-state';
+import { recordSignature, SIGNATURE_SIZE } from './job-actions';
+import { stepsOf, useJobRecords, type JobRecords } from './job-records';
+import { signedOnPhone } from './next-work';
 import { devicePhotoFiles, type PhotoFiles } from './photo-files';
-import { hasInk, type Point, type Stroke } from './png';
+import { hasInk, type Stroke } from './png';
+import { PAD_HEIGHT, SignaturePad } from './signature-pad';
+import { WorkPage } from './work-page';
 
-/** The pad's height on screen; its width is the screen's. */
-const PAD_HEIGHT = 200;
-/** A drawn line's width, in the pad's pixels. */
-const LINE = 3;
+const NOTHING_SIGNED: SignatureDraft = { strokes: [], name: '' };
 
-/**
- * The signature pad, drawn with plain React Native and no package (docs/runs/phase4/
- * f3-field-jobs.md point 7): the touches are kept as strokes of points, and each segment between
- * two points shows as a thin rotated View. The strokes, not the picture, are what Accept encodes.
- */
-export function SignaturePad({
-  strokes,
-  onChange,
-  onSize,
-}: {
-  strokes: readonly Stroke[];
-  onChange: (strokes: Stroke[]) => void;
-  onSize: (size: { width: number; height: number }) => void;
-}) {
-  const current = useRef<Stroke[]>([...strokes]);
-  current.current = [...strokes];
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (event) => {
-          const { locationX: x, locationY: y } = event.nativeEvent;
-          onChange([...current.current, [{ x, y }]]);
-        },
-        onPanResponderMove: (event) => {
-          const { locationX: x, locationY: y } = event.nativeEvent;
-          const strokesNow = current.current;
-          const last = strokesNow.at(-1) ?? [];
-          onChange([...strokesNow.slice(0, -1), [...last, { x, y }]]);
-        },
-      }),
-    [onChange],
-  );
-  const segments: { a: Point; b: Point; key: string }[] = [];
-  strokes.forEach((stroke, s) => {
-    stroke.forEach((point, i) => {
-      const previous = i === 0 ? point : stroke[i - 1];
-      if (previous !== undefined) segments.push({ a: previous, b: point, key: `${s}-${i}` });
-    });
-  });
-  return (
-    <View
-      accessibilityLabel={t('signature.pad')}
-      className="overflow-hidden rounded-md border border-border-strong bg-surface"
-      style={{ height: PAD_HEIGHT }}
-      onLayout={(event: LayoutChangeEvent) => {
-        onSize({
-          width: event.nativeEvent.layout.width,
-          height: event.nativeEvent.layout.height,
-        });
-      }}
-      {...responder.panHandlers}
-    >
-      {segments.map(({ a, b, key }) => {
-        const length = Math.max(LINE, Math.hypot(b.x - a.x, b.y - a.y));
-        const angle = Math.atan2(b.y - a.y, b.x - a.x);
-        return (
-          <View
-            key={key}
-            pointerEvents="none"
-            className="absolute bg-text"
-            style={{
-              left: (a.x + b.x) / 2 - length / 2,
-              top: (a.y + b.y) / 2 - LINE / 2,
-              width: length,
-              height: LINE,
-              borderRadius: LINE / 2,
-              transform: [{ rotate: `${String(angle)}rad` }],
-            }}
-          />
-        );
-      })}
-    </View>
-  );
+interface SignatureProps {
+  projectId: string;
+  onBack: () => void;
+  /** The router keeps the screen while another shows; its place is found again after. */
+  shown?: boolean;
+  capture?: Capture;
+  files?: PhotoFiles;
 }
 
 /**
- * The customer's signature at handover (docs/03-roadmap-appendix/phase4.md §8.4): the customer
- * signs on the pad with a finger, the person types their name, and Accept keeps the signature as a
- * PNG on the phone with its place and time, recorded on the job's handover step once sent. A new
- * signature stands for display at the office, and every one is kept. Works offline.
+ * The customer's signature at handover (docs/03-roadmap-appendix/phase4.md §8.4): above the pad
+ * stands what the customer accepts, from the job's own facts; the customer signs with a finger, the
+ * person types their name, and Save keeps the signature as a PNG on the phone with its place and
+ * time, recorded on the job's handover step once sent. Then the screen says who signed, when, and
+ * whether the office has it. A new signature stands for display at the office, and every one is
+ * kept. Works offline. Each job has a pad and a name of its own (the router keeps this screen for
+ * every job), kept for it until Save.
  */
-export function SignatureScreen({
+export function SignatureScreen(props: SignatureProps) {
+  return <JobSignature key={props.projectId} {...props} />;
+}
+
+function JobSignature({
   projectId,
-  owner,
   onBack,
+  shown = true,
   capture = deviceCapture,
   files = devicePhotoFiles,
-}: {
-  projectId: string;
-  owner: string;
-  onBack: () => void;
-  capture?: Capture;
-  files?: PhotoFiles;
-}) {
+}: SignatureProps) {
   const engine = useSyncEngine();
+  const { lines } = useTextSize();
   const [version, setVersion] = useState(0);
-  const records = useJobRecords(engine, owner, version);
+  const records = useJobRecords(engine, version);
   const project = records.projects.find((p) => p.id === projectId);
   const handover = stepsOf(records, projectId).find((s) => s.key === 'handover');
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const draft = useDraft(engine, 'signature', projectId, NOTHING_SIGNED);
+  const { strokes, name } = draft.value;
+  const { change } = draft;
+  const draw = useCallback(
+    (drawn: Stroke[]) => {
+      change((now) => ({ strokes: drawn, name: now.name }));
+    },
+    [change],
+  );
   const [pad, setPad] = useState({ width: 0, height: PAD_HEIGHT });
-  const [name, setName] = useState('');
-  const [problem, setProblem] = useState<'needsInk' | 'needsName' | undefined>(undefined);
+  /** The person pressed Save: what is still missing says so. */
+  const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [position, setPosition] = useState<Position | undefined>(undefined);
-  useEffect(() => {
-    void capture.position().then(setPosition);
-  }, [capture]);
-  const taken = records.signatures.filter((s) => s.projectId === projectId);
+  const [full, setFull] = useState(false);
+  const [asking, setAsking] = useState<'clear' | 'again' | undefined>(undefined);
+  /** The customer signs once more, over a signature that is kept. */
+  const [again, setAgain] = useState(false);
+  // Left without signing: the one that is kept shows when the person comes back.
+  if (again && !shown) setAgain(false);
+  const place = usePosition(engine, capture, shown);
+  const signed = signedOnPhone(records, projectId);
+  const refused = records.signatures.some(
+    (s) => s.projectId === projectId && s.state === 'toCheck',
+  );
+  const active = project?.state === 'active';
+  const nothing =
+    project === undefined
+      ? undefined
+      : handover === undefined
+        ? { title: t('signature.noHandover'), detail: t('signature.noHandoverWhy') }
+        : !active && signed === undefined
+          ? { title: t('signature.closed'), detail: t('signature.closedWhy') }
+          : undefined;
 
-  if (project === undefined || handover === undefined) {
+  const close = () => {
+    setAsking(undefined);
+  };
+  const question = (
+    <Question
+      open={asking !== undefined}
+      title={t(asking === 'again' ? 'signature.askAgain' : 'signature.askClear')}
+      detail={t(asking === 'again' ? 'signature.askAgainWhy' : 'signature.askClearWhy')}
+      confirmLabel={t(asking === 'again' ? 'signature.againYes' : 'signature.clearYes')}
+      keepLabel={t(asking === 'again' ? 'signature.againNo' : 'signature.clearNo')}
+      serious={asking !== 'again'}
+      onConfirm={() => {
+        if (asking === 'again') setAgain(true);
+        else draw([]);
+        close();
+      }}
+      onClose={close}
+    />
+  );
+
+  if (signed !== undefined && !(active && (again || strokes.length > 0))) {
     return (
-      <Screen title={t('signature.title')}>
-        <Body>{t('signature.noHandover')}</Body>
-        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
-      </Screen>
+      <WorkPage
+        title={t('signature.title')}
+        project={project}
+        records={records}
+        ready={draft.ready}
+        nothing={nothing}
+        onBack={onBack}
+        badge={
+          <StateLabel tone="success" icon="done">
+            {t('signature.signed')}
+          </StateLabel>
+        }
+        actions={
+          <Actions
+            main={<Button variant="secondary" label={t('jobs.backToJob')} onPress={onBack} />}
+            other={
+              active ? (
+                <Button
+                  variant="secondary"
+                  label={t('signature.again')}
+                  onPress={() => {
+                    setAsking('again');
+                  }}
+                />
+              ) : undefined
+            }
+          />
+        }
+      >
+        <Signed signed={signed} now={capture.now()} />
+        {question}
+      </WorkPage>
     );
   }
 
-  const accept = () => {
-    if (!hasInk(strokes)) {
-      setProblem('needsInk');
+  const ink = hasInk(strokes);
+  const save = () => {
+    if (project === undefined || handover === undefined) return;
+    if (!ink || name.trim() === '') {
+      setTried(true);
       return;
     }
-    if (name.trim() === '') {
-      setProblem('needsName');
-      return;
-    }
-    setProblem(undefined);
+    setTried(false);
     setSaving(true);
-    void recordSignature(engine, files, {
-      entityId: project.entityId,
-      projectId,
-      handoverStepId: handover.id,
-      strokes,
-      pad,
-      signerName: name,
-      position,
-      at: capture.now().toISOString(),
-      owner,
-    })
-      .then(() => {
-        setStrokes([]);
-        setName('');
-        setVersion((v) => v + 1);
-      })
+    const at = capture.now().toISOString();
+    // Known before the signature is recorded, so closing the app in between never leaves it on the
+    // pad to be accepted again.
+    const signatureId = draft.value.signatureId ?? engine.newRecordId();
+    change((now) => ({ ...now, signatureId }));
+    void place
+      .here()
+      .then((position) =>
+        recordSignature(engine, files, {
+          entityId: project.entityId,
+          projectId,
+          signatureId,
+          handoverStepId: handover.id,
+          strokes,
+          pad,
+          signerName: name,
+          position,
+          at,
+        }),
+      )
+      .then(
+        () => {
+          // What was drawn or typed again while the phone found its place stays.
+          change((now) => (now.strokes === strokes && now.name === name ? undefined : now));
+          setAgain(false);
+          setFull(false);
+          setVersion((v) => v + 1);
+        },
+        () => {
+          setFull(true);
+        },
+      )
       .finally(() => {
         setSaving(false);
       });
   };
 
   return (
-    <Screen title={t('signature.title')}>
-      <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+    <WorkPage
+      title={t('signature.title')}
+      project={project}
+      records={records}
+      ready={draft.ready}
+      nothing={nothing}
+      onBack={onBack}
+      actions={
+        <Actions main={<Button label={t('signature.accept')} pending={saving} onPress={save} />} />
+      }
+    >
+      {refused ? <Notice>{t('signature.signedCheck')}</Notice> : null}
       <Body muted>{t('signature.intro')}</Body>
-      <SignaturePad strokes={strokes} onChange={setStrokes} onSize={setPad} />
-      <Button
-        variant="secondary"
-        label={t('signature.clear')}
-        onPress={() => {
-          setStrokes([]);
+      <View className="gap-2">
+        <View
+          className={`rounded-xl bg-surface ${
+            tried && !ink ? 'border-2 border-danger' : 'border border-border-strong'
+          }`}
+        >
+          <Text className="px-4 pt-4 text-body-phone font-medium text-text">
+            {project === undefined ? '' : lines(acceptance(project, records))}
+          </Text>
+          <SignaturePad strokes={strokes} onChange={draw} onSize={setPad} />
+        </View>
+        <Wrong>{tried && !ink ? t('signature.needsInk') : undefined}</Wrong>
+        {strokes.length === 0 ? null : (
+          <View className="flex-row">
+            <Button
+              variant="quiet"
+              label={t('signature.clear')}
+              disabled={saving}
+              onPress={() => {
+                setAsking('clear');
+              }}
+            />
+          </View>
+        )}
+      </View>
+      <Field
+        label={t('signature.name')}
+        value={name}
+        error={tried && name.trim() === '' ? t('signature.needsName') : undefined}
+        onChangeText={(typed) => {
+          change((now) => ({ strokes: now.strokes, name: typed }));
         }}
+        maxLength={120}
       />
-      <Field label={t('signature.name')} value={name} onChangeText={setName} maxLength={120} />
-      <PositionLine position={position} />
-      {problem === undefined ? null : <Notice>{t(`signature.${problem}`)}</Notice>}
-      <Button label={t('signature.accept')} pending={saving} onPress={accept} />
-      {taken.length === 0 ? null : (
-        <>
-          <Heading>{t('signature.earlier')}</Heading>
-          {taken.map((s) => (
-            <Card key={s.recordedAt}>
-              <Body>
-                {t('signature.taken', {
-                  name: s.signerName,
-                  time: `${istDay(s.recordedAt)} ${istTime(s.recordedAt)}`,
-                })}
-              </Body>
-              {/* F5: where the signature's picture stands. */}
-              <PhotoState photoId={s.photoId} />
-            </Card>
-          ))}
-        </>
+      <NotKept draft={draft} />
+      {full ? <Notice>{t('drafts.notDone')}</Notice> : null}
+      {question}
+    </WorkPage>
+  );
+}
+
+/** What the customer signs for, in one sentence from the job's own facts. */
+function acceptance(project: JobRecords['projects'][number], records: JobRecords): string {
+  const facts = {
+    customer: project.customerName ?? t('signature.theCustomer'),
+    company: records.companies[project.entityId] ?? t('signature.ourCompany'),
+    number: whole(project.projectNo),
+  };
+  return project.village === null
+    ? t('signature.acceptsNoPlace', facts)
+    : t('signature.accepts', { ...facts, place: project.village });
+}
+
+/** A signature that is kept: the picture while the phone has it, who signed, when, and where it is. */
+function Signed({ signed, now }: { signed: JobRecords['signatures'][number]; now: Date }) {
+  const photo = usePhoto(signed.photoId);
+  return (
+    <>
+      <Body muted>
+        {t(signed.state === 'sent' ? 'signature.signedSent' : 'signature.signedWaits')}
+      </Body>
+      {photo?.uri === undefined ? (
+        photo === undefined ? null : (
+          <Body>{t('signature.pictureGone')}</Body>
+        )
+      ) : (
+        <View
+          className="overflow-hidden rounded-xl border border-border"
+          style={{ aspectRatio: SIGNATURE_SIZE.width / SIGNATURE_SIZE.height }}
+        >
+          <Picture photo={photo} label={t('signature.picture')} fit="contain" />
+        </View>
       )}
-    </Screen>
+      <Facts>
+        {signed.signerName === undefined ? null : (
+          <Fact label={t('signature.by')}>{signed.signerName}</Fact>
+        )}
+        <Fact label={t('signature.at')}>{whenOf(signed.recordedAt, now)}</Fact>
+      </Facts>
+    </>
   );
 }

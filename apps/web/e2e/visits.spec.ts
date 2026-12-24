@@ -75,6 +75,12 @@ test.describe('as the Project Manager, booking a visit', () => {
     await expect(details).toContainText('Proposed from');
     await expect(details).toContainText("The customer's pick on WhatsApp");
     await expect(details.getByRole('button', { name: 'Confirm visit' })).toBeVisible();
+    // The customer's number, for a Project Manager, who reads the company's customers.
+    const { phone } = VISIT_JOURNEY.customers[project];
+    await expect(details.getByRole('link', { name: `+91 ${phone}` })).toHaveAttribute(
+      'href',
+      `tel:+91${phone.replaceAll(' ', '')}`,
+    );
     await expectNoAxeViolations(page);
     await snap(page, 'visit-assistant-proposal', { element: details });
   });

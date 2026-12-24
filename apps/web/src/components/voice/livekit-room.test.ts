@@ -1,7 +1,8 @@
-import type { VoiceRoomMessage } from '@shakti/contracts';
+import { VoiceRoomMessage } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   liveKitVoiceRoom,
+  WEAK_AFTER_MS,
   type LiveKitParticipant,
   type LiveKitRemoteTrack,
   type LiveKitRoom,
@@ -83,8 +84,8 @@ class FakeLiveKitRoom implements LiveKitRoom {
   }
 }
 
-const agent: LiveKitParticipant = { isAgent: true };
-const person: LiveKitParticipant = { isAgent: false };
+const agent: LiveKitParticipant = { isAgent: true, isLocal: false };
+const person: LiveKitParticipant = { isAgent: false, isLocal: false };
 
 /** A remote audio track whose page elements the test can count. */
 class FakeTrack implements LiveKitRemoteTrack {
@@ -208,7 +209,53 @@ describe('the microphone', () => {
   });
 });
 
+/**
+ * One message of every type the worker sends. A new type of `VoiceRoomMessage` does not compile
+ * until it is here, so the page's own reading of it cannot be forgotten.
+ */
+const EVERY_MESSAGE: { [T in VoiceRoomMessage['type']]: Extract<VoiceRoomMessage, { type: T }> } = {
+  caption: { type: 'caption', speaker: 'shakti', text: 'Ji, bataiye.', final: true },
+  state: { type: 'state', state: 'push_to_talk' },
+  faults: { type: 'faults', faults: ['network'] },
+  cards: {
+    type: 'cards',
+    cards: [
+      {
+        kind: 'pipeline_stage',
+        id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b01',
+        label: 'Qualified',
+        entityId: 1,
+        accountId: null,
+      },
+    ],
+  },
+  draft: {
+    type: 'draft',
+    draft: {
+      id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b02',
+      type: 'faq',
+      audience: 'customer',
+      title: 'Subsidy timing',
+      text: 'The subsidy is paid after the inspection.',
+    },
+  },
+  command: { type: 'command', groupId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b03' },
+  minutes: { type: 'minutes', minutesLeft: 12 },
+  ended: { type: 'ended', reason: 'time_up' },
+};
+
 describe('the data channel', () => {
+  it('hands the page every kind of message the worker sends', async () => {
+    const { room, fake } = await join();
+    const { messages } = listen(room);
+    const sent = Object.values(EVERY_MESSAGE);
+    for (const message of sent) {
+      expect(VoiceRoomMessage.parse(message)).toEqual(message);
+      fake.data(message, agent);
+    }
+    expect(messages).toEqual(sent);
+  });
+
   it('hands the page the worker messages, checked, from the agent on the voice topic only', async () => {
     const { room, fake } = await join();
     const { messages } = listen(room);
@@ -224,8 +271,12 @@ describe('the data channel', () => {
     fake.data({ type: 'caption', speaker: 'shakti', text: 'x'.repeat(2_001), final: true }, agent);
     fake.data({ type: 'minutes', minutesLeft: -1 }, agent);
     fake.data({ type: 'ended', reason: 'bored' }, agent);
+    fake.data({ type: 'faults', faults: ['speech', 'tired'] }, agent);
+    fake.data({ type: 'faults', faults: 'speech' }, agent);
     fake.data({ type: 'cards', cards: [{ kind: 'invoice', id: 'a', label: null }] }, agent);
     fake.data({ type: 'draft', draft: { id: 'a', type: 'faq', audience: 'everyone' } }, agent);
+    fake.data({ type: 'command', groupId: 'x'.repeat(37) }, agent);
+    fake.data({ type: 'command' }, agent);
     fake.data(['caption'], agent);
     expect(messages).toEqual([caption, { type: 'state', state: 'thinking' }]);
   });
@@ -250,12 +301,16 @@ describe('the data channel', () => {
     fake.data({ ...caption, extra: true }, agent);
     fake.data({ type: 'cards', cards: [card] }, agent);
     fake.data({ type: 'draft', draft }, agent);
+    fake.data({ type: 'faults', faults: ['speech', 'voice'], vendor: 'oops' }, agent);
+    fake.data({ type: 'faults', faults: [] }, agent);
     fake.data({ type: 'minutes', minutesLeft: 0 }, agent);
     fake.data({ type: 'ended', reason: 'day_limit' }, agent);
     expect(messages).toEqual([
       caption,
       { type: 'cards', cards: [card] },
       { type: 'draft', draft },
+      { type: 'faults', faults: ['speech', 'voice'] },
+      { type: 'faults', faults: [] },
       { type: 'minutes', minutesLeft: 0 },
       { type: 'ended', reason: 'day_limit' },
     ]);
@@ -328,6 +383,71 @@ describe('the connection', () => {
     await room.send({ type: 'make_drafts' });
     expect(fake.microphone).toEqual([]);
     expect(fake.published).toEqual([]);
+  });
+});
+
+describe('a weak connection', () => {
+  const me: LiveKitParticipant = { isAgent: false, isLocal: true };
+
+  it('is said once, when the person’s own stays poor for a while', async () => {
+    vi.useFakeTimers();
+    try {
+      const { room, fake } = await join();
+      let said = 0;
+      room.onWeakConnection(() => {
+        said += 1;
+      });
+      // The worker's connection, or a dip that passes, is not the person's weak connection.
+      fake.emit('connectionQualityChanged', 'poor', agent);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS - 1);
+      fake.emit('connectionQualityChanged', 'good', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(0);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(1);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(said).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts a connection LiveKit calls lost, alone or in turn with poor', async () => {
+    vi.useFakeTimers();
+    try {
+      for (const qualities of [['lost'], ['poor', 'lost', 'poor', 'lost'], ['lost', 'poor']]) {
+        const { room, fake } = await join();
+        const weak = vi.fn();
+        room.onWeakConnection(weak);
+        for (const quality of qualities) {
+          fake.emit('connectionQualityChanged', quality, me);
+          vi.advanceTimersByTime(WEAK_AFTER_MS / qualities.length);
+        }
+        expect(weak).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not said of a talk already left', async () => {
+    vi.useFakeTimers();
+    try {
+      const { room, fake } = await join();
+      const weak = vi.fn();
+      room.onWeakConnection(weak);
+      fake.emit('connectionQualityChanged', 'poor', me);
+      await room.leave();
+      vi.advanceTimersByTime(WEAK_AFTER_MS);
+      expect(weak).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

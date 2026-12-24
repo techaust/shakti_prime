@@ -235,6 +235,45 @@ describe('CommandPalette', () => {
     expect(found.indexOf('Price lists')).toBeLessThan(found.indexOf('Ramesh Patil'));
   });
 
+  it('keeps the caller’s order and its own empty sentence when the caller matched every group', () => {
+    const matched = (items: PaletteGroup['items']): PaletteGroup[] => [
+      { id: 'search', heading: 'Search', items, prefiltered: true },
+      { id: 'more', heading: 'Other pages', items: [], prefiltered: true },
+    ];
+    const html = palette(
+      matched([
+        { id: 'b', label: 'Zeenat Traders', onSelect: noop },
+        { id: 'a', label: 'Amar Farm', onSelect: noop },
+      ]),
+    );
+    expect(html.indexOf('Zeenat Traders')).toBeLessThan(html.indexOf('Amar Farm'));
+    expect(html).not.toContain('Nothing matches.');
+    expect(html).not.toContain('Other pages');
+    expect(palette(matched([]))).toContain('Nothing matches.');
+  });
+
+  it('shows a notice above the items, and in place of the empty sentence', () => {
+    const show = (items: PaletteGroup['items']) =>
+      renderToStaticMarkup(
+        <CommandPalette
+          open
+          onOpenChange={noop}
+          groups={[{ id: 'more', heading: 'Go to', items, prefiltered: true }]}
+          title="Search and go"
+          inputLabel="Type a name, phone or screen"
+          emptyLabel="Nothing matches."
+          query="ram"
+          onQueryChange={noop}
+          notice="The search did not work."
+        />,
+      );
+    const html = show([{ id: 'leads', label: 'Leads', onSelect: noop }]);
+    expect(html.indexOf('The search did not work.')).toBeGreaterThan(-1);
+    expect(html.indexOf('The search did not work.')).toBeLessThan(html.indexOf('Leads'));
+    expect(show([])).toContain('The search did not work.');
+    expect(show([])).not.toContain('Nothing matches.');
+  });
+
   /** Every element of a tree, depth first, without rendering it. */
   function elements(node: ReactNode): ReactElement<Record<string, unknown>>[] {
     if (Array.isArray(node)) return node.flatMap(elements);

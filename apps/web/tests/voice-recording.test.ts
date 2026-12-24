@@ -50,10 +50,10 @@ function deps(voice: Principal | undefined) {
   };
 }
 
-const post = (path: string, body: unknown) =>
+const post = (path: string, body: unknown, type = 'application/json') =>
   new Request(`${ISSUER}/api/v1/voice/${path}`, {
     method: 'POST',
-    headers: { authorization: 'Bearer voice.token.here', 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer voice.token.here', 'content-type': type },
     body: JSON.stringify(body),
   });
 
@@ -226,5 +226,31 @@ describe('a recorded Teach session', () => {
     expect(
       await failure(await voiceRecordingRoute(post('recording', body), deps(voice))),
     ).toMatchObject({ status: 403, error: { details: { reason: 'voice_session_ended' } } });
+  });
+
+  it('answers 415 to a body that does not say it is JSON, beginning and filing nothing (ASVS 13.1.5)', async () => {
+    const exec = await createTestPrincipal('executive', [1]);
+    const { grant, voice } = await sessionOf(exec, true);
+    const bytes = wav();
+    const body = { size: bytes.length, sha256: sha256Hex(bytes) };
+    const begin = await voiceRecordingRoute(post('recording', body, 'text/plain'), deps(voice));
+    expect(await failure(begin)).toMatchObject({
+      status: 415,
+      error: { details: { reason: 'content_type_not_json' } },
+    });
+    const finish = await voiceRecordingCompleteRoute(
+      post('recording/complete', { fileId: grant.sessionId }, 'text/plain'),
+      deps(voice),
+    );
+    expect(await failure(finish)).toMatchObject({
+      status: 415,
+      error: { details: { reason: 'content_type_not_json' } },
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from files
+         where created_by = ${exec.id} or created_by = ${grant.sessionId}`,
+    );
+    expect(row?.n).toBe(0);
   });
 });

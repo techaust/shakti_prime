@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ImportMappingSchema } from '../commands/imports/jobs';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { VendorNamesakeDto } from '../procurement/vendors';
 import {
   ImportCreatedTypeSchema,
   ImportDedupeMatchSchema,
@@ -78,6 +79,8 @@ export type ImportRowErrorDto = z.infer<typeof ImportRowErrorDto>;
  * village, each with the reason it was suggested. Suggestions only, but for a customers file:
  * a row whose mobile number belongs to a customer the caller can see is linked to that customer
  * (`linkedTo`), and a row with a site that is folded or linked says what became of it (`site`).
+ * A vendors row with no GSTIN is suggested the vendors of its name (`vendors`) and another row of
+ * the file with it (`sameNameRowNo`); it still adds a vendor of its own when the rows are added.
  */
 export const ImportDedupeDto = z
   .object({
@@ -91,6 +94,10 @@ export const ImportDedupeDto = z
      * customer's sites stay as they are.
      */
     site: z.enum(['added', 'same', 'too_many', 'kept']).optional(),
+    /** A vendors row with no GSTIN: the vendors with its name, archived ones too. */
+    vendors: z.array(IdSchema).min(1).max(5).optional(),
+    /** A vendors row with no GSTIN: the first other row of the file that adds a vendor of its name. */
+    sameNameRowNo: z.number().int().min(1).optional(),
     existing: z
       .array(
         z
@@ -117,6 +124,8 @@ export const ImportRowDto = z
     createdType: ImportCreatedTypeSchema.nullable(),
     createdId: IdSchema.nullable(),
     committedBatch: z.number().int().min(1).nullable(),
+    /** The job was undone, and the undo left this row's record as it was, because it is in use. */
+    kept: z.boolean(),
   })
   .strict();
 export type ImportRowDto = z.infer<typeof ImportRowDto>;
@@ -131,6 +140,11 @@ export const ImportRowPage = z
      * caller may read them; a customer they can no longer see is left out.
      */
     customers: z.record(z.string(), z.string()),
+    /**
+     * The vendors this page's suggestions point at, by id, as the caller may read them; a vendor
+     * they can't see is left out.
+     */
+    vendors: z.record(z.string(), VendorNamesakeDto),
   })
   .strict();
 export type ImportRowPage = z.infer<typeof ImportRowPage>;
@@ -168,11 +182,15 @@ export type ImportRefusalCountDto = z.infer<typeof ImportRefusalCountDto>;
 /**
  * The reconciliation of one import job (IMP-01, IMP-02): every row of the file counted once, by
  * what became of it, all read from what the import stored. `created` made a new record; `attached`
- * was added to a record already there (a customer the number belongs to, a lead's repeat enquiry,
- * an office of the PIN code list corrected); `skipped` repeated an earlier row of the file;
+ * was added to a record already there (a customer the number belongs to, a vendor updated by its
+ * GSTIN, an item changed, an office of the PIN code list corrected); `skipped` repeated an earlier
+ * row of the file;
  * `refused` could not be imported; `waiting` is checked but not added yet; `undone` was added and
- * taken back by the job's rollback. The six add up to `rowsIn`, `rowsIn` is the count of rows the
+ * taken back by the job's rollback; `kept` was added and left there by it, because it is in use. The
+ * seven add up to `rowsIn`, `rowsIn` is the count of rows the
  * job recorded when the file was read (`fileRows`), and `refusedByReason` adds up to `refused`.
+ * `suggested` is how many of the rows ready to add may already be on the list, for the person to
+ * look at before adding them (`ListImportRowsInput.suggested` lists them).
  */
 export const ImportReconciliationDto = z
   .object({
@@ -189,13 +207,15 @@ export const ImportReconciliationDto = z
     refused: Count,
     waiting: Count,
     undone: Count,
+    kept: Count,
+    suggested: Count,
     refusedByReason: z.array(ImportRefusalCountDto),
   })
   .strict()
   .refine(
     (r) =>
       r.rowsIn === r.fileRows &&
-      r.created + r.attached + r.skipped + r.refused + r.waiting + r.undone === r.rowsIn &&
+      r.created + r.attached + r.skipped + r.refused + r.waiting + r.undone + r.kept === r.rowsIn &&
       r.refusedByReason.reduce((sum, x) => sum + x.rows, 0) === r.refused,
     { error: 'the counts do not add up to the rows of the file' },
   );

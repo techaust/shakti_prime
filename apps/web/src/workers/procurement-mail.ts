@@ -11,8 +11,8 @@ import {
   type PurchaseOrderMailTo,
 } from '@shakti/domain';
 import { defaultAuthDeps } from '../auth/deps';
-import { mailTranslator } from '../auth/mail-copy';
 import { logger as appLogger } from '../log';
+import { purchaseOrderLetter } from '../mail/purchase-order-letter';
 import { deliverNoticeBatch } from './notify/deliver-notices';
 
 /** One purchase order sent by email, as its render job carries it, and the PDF stored for it. */
@@ -119,16 +119,11 @@ export async function mailPurchaseOrder(
     if (mail.to === null) throw new Error('the vendor’s person has no email address');
     const pdf = await deps.readPdf(job);
     if (pdf === undefined) throw new Error('the stored PDF could not be read');
-    const t = mailTranslator();
+    const { replyTo } = mail;
     await deps.mailer.send({
       to: mail.to.email,
-      subject: t('purchaseOrder.subject', { number: mail.poNo, company: mail.companyName }),
-      text: t('purchaseOrder.body', {
-        name: mail.to.name,
-        number: mail.poNo,
-        company: mail.companyName,
-      }),
-      ...(mail.replyTo === null ? {} : { replyTo: mail.replyTo }),
+      ...purchaseOrderLetter({ ...mail, to: mail.to }),
+      ...(replyTo === null ? {} : { replyTo }),
       attachments: [{ fileName: pdf.name, contentType: 'application/pdf', content: pdf.bytes }],
     });
     deps.logger.log('info', 'procurement.po_mailed', { requestId, purchaseOrderId });

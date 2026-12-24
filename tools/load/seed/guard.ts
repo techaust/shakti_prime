@@ -1,11 +1,15 @@
 // How `volume` keeps Triage off only while it writes, whatever ends the writes (re-check finding A):
 // the writes run inside `withTriagePaused`, which switches Triage on again after an
-// error or a stop asked for with Ctrl-C (SIGINT) or SIGTERM as well as after success; and on
+// error or a stop asked for with Ctrl-C (SIGINT), SIGTERM or a closed terminal (SIGHUP) as well as
+// after success; and on
 // staging the switch waits for the queue (`waitForDelivery`), with a time limit after which Triage
-// is switched on anyway and the person is told. No import, so `node --test` checks it directly
-// (`guard.test.mjs`).
+// is switched on anyway and the person is told. On this machine the same wait drives the delivery
+// itself (`drain.ts`). No import, so `node --test` checks it directly (`guard.test.mjs`).
 
-/** A stop asked for with Ctrl-C or SIGTERM, raised between two writes. */
+/** The signals `volume` answers with a stop. */
+export const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** A stop asked for with one of them, raised between two writes. */
 export class StopRequested extends Error {
   constructor() {
     super('stopped on request');
@@ -17,11 +21,27 @@ export class StopRequested extends Error {
 export interface StopSignal {
   requested: boolean;
   check(): void;
+  /**
+   * What a signal does: the first of any kind asks for the stop, and only a second Ctrl-C ends the
+   * run at once, with Triage as it is. A closed terminal and the programs it ran (pnpm, the shell)
+   * can send several signals for the one event, so none of those counts as a second Ctrl-C.
+   */
+  signalled(signal: string): 'stopping' | 'already_stopping' | 'at_once';
 }
 
 export function stopSignal(): StopSignal {
+  let interrupted = false;
   return {
     requested: false,
+    signalled(signal) {
+      if (signal === 'SIGINT') {
+        if (interrupted) return 'at_once';
+        interrupted = true;
+      }
+      if (this.requested) return 'already_stopping';
+      this.requested = true;
+      return 'stopping';
+    },
     check() {
       if (this.requested) throw new StopRequested();
     },
@@ -31,7 +51,8 @@ export function stopSignal(): StopSignal {
 export interface PausedRun {
   pause: () => Promise<void>;
   write: () => Promise<void>;
-  resume: () => Promise<void>;
+  /** `paused` is false when the pause stopped part-way, so Triage may still be on somewhere. */
+  resume: (paused: boolean) => Promise<void>;
   /** Told when switching Triage on again failed, with what to run to finish it. */
   resumeFailed: (error: unknown) => void;
 }
@@ -43,23 +64,27 @@ export interface PausedRun {
  * thrown when the writes themselves succeeded.
  */
 export async function withTriagePaused(run: PausedRun): Promise<void> {
+  let paused = false;
   let failed = false;
   let writeError: unknown;
   try {
     await run.pause();
+    paused = true;
     await run.write();
   } catch (error) {
     failed = true;
     writeError = error;
   }
   try {
-    await run.resume();
+    await run.resume(paused);
   } catch (error) {
     run.resumeFailed(error);
     if (!failed) throw error;
   }
   if (failed) throw writeError;
 }
+
+export type DeliveryAnswer = 'delivered' | 'timed_out' | 'stopped';
 
 export interface DeliveryWait {
   /** The lead events still waiting for the queue. */
@@ -72,13 +97,15 @@ export interface DeliveryWait {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   log?: (waiting: number) => void;
+  /** Ends the wait at the next look once a stop is asked for; the wait goes on through it when left out. */
+  stop?: Pick<StopSignal, 'requested'>;
 }
 
 /**
  * Waits until no lead event is waiting for the queue and none has appeared for `settleMs`, or
- * until `limitMs` has passed. Answers which came first.
+ * until `limitMs` has passed or a stop is asked for. Answers which came first.
  */
-export async function waitForDelivery(wait: DeliveryWait): Promise<'delivered' | 'timed_out'> {
+export async function waitForDelivery(wait: DeliveryWait): Promise<DeliveryAnswer> {
   const now = wait.now ?? Date.now;
   const sleep = wait.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const started = now();
@@ -93,7 +120,27 @@ export async function waitForDelivery(wait: DeliveryWait): Promise<'delivered' |
       quietSince = undefined;
       wait.log?.(waiting);
     }
+    if (wait.stop?.requested === true) return 'stopped';
     if (at - started >= wait.limitMs) return 'timed_out';
     await sleep(wait.pollMs);
   }
+}
+
+/** What waits in the outbox of this machine: new-lead events, and all that the drain delivers. */
+export interface EventsWaiting {
+  events: number;
+  newLeads: number;
+}
+
+/** What the person is told when the drain on this machine ends with events still waiting. */
+export function leftToDeliver(waiting: EventsWaiting): string {
+  const events =
+    `${String(waiting.events)} events still wait: the local site delivers them with its first ` +
+    'commands, which will be slow.';
+  const triage =
+    waiting.newLeads === 0
+      ? ''
+      : ` ${String(waiting.newLeads)} of them are new leads: Triage is switched on anyway, and those ` +
+        'load leads may reach it and use its daily spending limit.';
+  return `${events}${triage} Run volume --leads 0 --import-rows 0 to deliver them first, with Triage off.`;
 }

@@ -25,6 +25,7 @@ import {
   databaseOutboxSink,
   executeQuery,
   getFile,
+  getPurchaseOrder,
   localDiskFileStore,
   memoryKeyValue,
   purchaseOrderPdfFileId,
@@ -258,9 +259,21 @@ function draft(): Promise<Ref> {
   });
 }
 
+/** What the approver is shown of the order, which their approval names. */
+async function seenBy(reader: Principal, purchaseOrderId: string) {
+  const order = await asPrincipal(reader, (context) =>
+    getPurchaseOrder(context, { purchaseOrderId }),
+  );
+  return {
+    purchaseOrderId,
+    seenTotal: ('totals' in order ? order.totals?.grandTotal : undefined) ?? null,
+    seenUpdatedAt: order.updatedAt,
+  };
+}
+
 async function approved(): Promise<Ref> {
   const po = await draft();
-  await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+  await run(checker, approvePurchaseOrder, await seenBy(checker, po.id));
   return po;
 }
 

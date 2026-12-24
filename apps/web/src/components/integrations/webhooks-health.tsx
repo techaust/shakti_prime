@@ -14,8 +14,9 @@ import { useCommand } from '../screens/use-command';
 /**
  * Integration health › Messages from other systems (docs/03-roadmap-appendix/phase2.md §5.1): per
  * system the last day's messages received, handled, failed and turned away, those waiting and the
- * oldest; then the failed ones, newest first, with Process again. Counts and times change from
- * minute to minute, so screenshots mask them.
+ * oldest; then the failed ones, newest first, with Process again on those this person may put back
+ * while acting for the companies chosen (ADR 0016). Counts and times change from minute to minute,
+ * so screenshots mask them.
  */
 export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
   const t = useTranslations('integrations');
@@ -91,31 +92,32 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
       header: t('columns.actions'),
       align: 'end',
       // The button keeps its visible words as its name; which message it handles is read out after.
-      cell: (r) => (
-        <>
-          <span id={`webhook-${r.inboxId}`} className="sr-only">
-            {t('webhooks.describe', {
-              source: source(r.provider),
-              at: formatDateTime(r.receivedAt),
-            })}
-          </span>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={replay.pending}
-            aria-describedby={`webhook-${r.inboxId}`}
-            onClick={() => {
-              replay.run({ inboxId: r.inboxId }, () => {
-                setRows((all) => all.filter((row) => row.inboxId !== r.inboxId));
-                setTotal((n) => Math.max(0, n - 1));
-                toast.success(t('webhooks.processing'));
-              });
-            }}
-          >
-            {t('webhooks.processAgain')}
-          </Button>
-        </>
-      ),
+      cell: (r) =>
+        !r.canProcessAgain ? null : (
+          <>
+            <span id={`webhook-${r.inboxId}`} className="sr-only">
+              {t('webhooks.describe', {
+                source: source(r.provider),
+                at: formatDateTime(r.receivedAt),
+              })}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={replay.pending}
+              aria-describedby={`webhook-${r.inboxId}`}
+              onClick={() => {
+                replay.run({ inboxId: r.inboxId }, () => {
+                  setRows((all) => all.filter((row) => row.inboxId !== r.inboxId));
+                  setTotal((n) => Math.max(0, n - 1));
+                  toast.success(t('webhooks.processing'));
+                });
+              }}
+            >
+              {t('webhooks.processAgain')}
+            </Button>
+          </>
+        ),
     },
   ];
 
@@ -134,7 +136,7 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
         empty={null}
       />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="integrations-webhooks-failed" className="text-h4">
+        <h3 id="integrations-webhooks-failed" className="font-medium">
           {t('webhooks.failedHeading')}
         </h3>
         <span data-dynamic className="text-text-muted">
@@ -142,6 +144,11 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
         </span>
       </div>
       <p className="text-text-muted">{t('webhooks.failedIntro')}</p>
+      {rows.every((r) => r.canProcessAgain) ? null : (
+        <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
+          {t('webhooks.groupNote')}
+        </p>
+      )}
       <DataGrid
         caption={t('webhooks.failedCaption')}
         columns={failedColumns}

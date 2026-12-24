@@ -14,19 +14,19 @@ export const LABEL_SIZES = ['50x25', '100x50'] as const;
 export const LabelSizeSchema = z.enum(LABEL_SIZES);
 export type LabelSize = z.infer<typeof LabelSizeSchema>;
 
-/** What a label is for. A package label is printed by dispatch (D2), which adds its packages. */
+/** What a label is for: a serial, a bin, or a package of a dispatch that is packed (D2). */
 export const LABEL_KINDS = ['serial', 'bin', 'package'] as const;
 export const LabelKindSchema = z.enum(LABEL_KINDS);
 export type LabelKind = z.infer<typeof LabelKindSchema>;
 
-/** The kinds a person prints from the stock screens until dispatch adds its packages. */
-export const PRINTABLE_LABEL_KINDS = ['serial', 'bin'] as const;
+/** The kinds a person prints: serials and bins from the stock screens, packages from a dispatch. */
+export const PRINTABLE_LABEL_KINDS = ['serial', 'bin', 'package'] as const;
 export const PrintableLabelKindSchema = z.enum(PRINTABLE_LABEL_KINDS);
 export type PrintableLabelKind = z.infer<typeof PrintableLabelKindSchema>;
 
 /** At most this many labels in one sheet: the render job's own limit. */
 export const LABEL_SHEET_MAX = 500;
-/** At most this many labels in one reprint, each audited on its own serial or bin. */
+/** At most this many labels in one reprint, each audited on its own serial, bin or package. */
 export const LABEL_REPRINT_MAX = 100;
 
 const distinctIds = (max: number) =>
@@ -37,8 +37,8 @@ const distinctIds = (max: number) =>
     .refine((ids) => new Set(ids).size === ids.length, { error: 'each label once' });
 
 /**
- * `inventory.label.print`: a sheet of labels of one company, for serials it holds or the group's
- * bins (a hub's bins, or a bin), in the order given.
+ * `inventory.label.print`: a sheet of labels of one company, for serials it holds, the group's
+ * bins (a hub's bins, or a bin) or the packages of one of its dispatches, in the order given.
  */
 export const PrintLabelsInput = z
   .object({
@@ -91,10 +91,31 @@ export const BinLabelDto = z
   .strict();
 export type BinLabelDto = z.infer<typeof BinLabelDto>;
 
+/**
+ * What a package's label prints: the hub it leaves from (its code stands beside a name too long for
+ * the label's one line), its dispatch's challan, its place among
+ * the packages, and who and where it goes to: the customer and their site, or the receiving hub
+ * and its address. A package the customer collects at the hub names no place.
+ */
+export const PackageLabelDto = z
+  .object({
+    id: IdSchema,
+    hubName: z.string(),
+    hubCode: z.string(),
+    challanNo: z.string(),
+    packageNo: z.number().int().min(1),
+    packageCount: z.number().int().min(1),
+    toName: z.string(),
+    place: z.string().nullable(),
+  })
+  .strict();
+export type PackageLabelDto = z.infer<typeof PackageLabelDto>;
+
 /** A sheet's labels as the render worker reads them, in the order asked for. */
 export const LabelsForPrintDto = z.discriminatedUnion('labelKind', [
   z.object({ labelKind: z.literal('serial'), labels: z.array(SerialLabelDto) }).strict(),
   z.object({ labelKind: z.literal('bin'), labels: z.array(BinLabelDto) }).strict(),
+  z.object({ labelKind: z.literal('package'), labels: z.array(PackageLabelDto) }).strict(),
 ]);
 export type LabelsForPrintDto = z.infer<typeof LabelsForPrintDto>;
 
@@ -107,7 +128,7 @@ export type ResolveScannedCodeInput = z.input<typeof ResolveScannedCodeInput>;
 
 /**
  * What a scanned code is: a serial or bin the caller may read, `unknown` for a label of ours that
- * names nothing the caller can see (or a package, until dispatch adds them), and `not_ours` for a
+ * names nothing the caller can see (or a package's label, which opens no record), and `not_ours` for a
  * code no BOS label carries (a supplier's barcode, a web address).
  */
 export const ScannedCodeDto = z.discriminatedUnion('outcome', [

@@ -55,6 +55,11 @@ export const visitOffers = pgTable(
      * the run recorded it; a time is picked only once that very draft was sent to the customer.
      */
     actionId: uuid('action_id').references(() => agentActions.id),
+    /**
+     * The assistant's reply that gives thanks for this time, when it was the one picked: bound once
+     * the run recorded it, and not sent once the project has ended.
+     */
+    thanksActionId: uuid('thanks_action_id').references(() => agentActions.id),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => principals.id),
@@ -79,6 +84,7 @@ export const visitOffers = pgTable(
     index('visit_offers_engineer_idx').on(t.engineerId),
     index('visit_offers_slot_idx').on(t.slotId),
     index('visit_offers_action_idx').on(t.actionId),
+    index('visit_offers_thanks_action_idx').on(t.thanksActionId),
     // One pick per offer: two picks of different places at once cannot both stand.
     uniqueIndex('visit_offers_batch_chosen_unique')
       .on(t.batchId)
@@ -88,5 +94,9 @@ export const visitOffers = pgTable(
     check('visit_offers_expiry_check', sql`${t.expiresAt} > ${t.createdAt}`),
     // A pick names its visit, and a visit is made only by a pick.
     check('visit_offers_chosen_check', sql`(${t.chosenAt} is null) = (${t.slotId} is null)`),
+    check(
+      'visit_offers_thanks_check',
+      sql`${t.thanksActionId} is null or ${t.chosenAt} is not null`,
+    ),
   ],
 );

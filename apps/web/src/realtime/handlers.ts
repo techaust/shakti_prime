@@ -9,7 +9,7 @@ import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import {
   JwksResponse,
@@ -158,6 +158,8 @@ export async function issueRealtimeToken(
     });
   }
 
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   if (!(await bodyIsEmpty(request))) return failure('validation_failed', requestId);
 
   const keys = await keysOrFailure(env, requestId);

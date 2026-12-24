@@ -16,7 +16,7 @@ import { clientMeta } from '../auth/client-address';
 import type { MobileRouteDeps } from '../auth/mobile-routes';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
-import { readTextWithin } from '../request-body';
+import { readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import type { UploadCall } from './uploads';
 
@@ -117,6 +117,8 @@ async function prepare(
   const key = rawKey === null ? undefined : IdempotencyKeySchema.safeParse(rawKey);
   if (key?.success === false) return fail('validation_failed');
 
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return { ok: false, response: notJson };
   const text = await readTextWithin(request, FILE_ROUTE_BODY_MAX_BYTES).catch(() => undefined);
   if (text === undefined) return fail('validation_failed');
   let body: unknown;

@@ -27,7 +27,11 @@ export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
 export type { ExecuteOptions } from './command/execute';
 export { updateEntity } from './commands/org/update-entity';
-export { archiveEntityChannel, setEntityChannel } from './commands/org/channels';
+export {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from './commands/org/channels';
 export { recordPhoneDnd } from './commands/crm/record-phone-dnd';
 export { sendWhatsAppMessage } from './commands/messaging/send-message';
 export { sendWhatsAppReply } from './commands/messaging/reply';
@@ -83,6 +87,11 @@ export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
 export { playCallRecording } from './commands/calls/play-recording';
 export {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from './commands/messaging/voice-notes';
+export {
   attachCallRecording,
   callRecordingKey,
   deleteCallRecording,
@@ -101,6 +110,7 @@ export { placeDial } from './calls/place-dial';
 export {
   dialReadiness,
   dueCallRecordings,
+  dueVoiceNotes,
   ownDialPhone,
   ownProviderCall,
   playableRecordings,
@@ -118,7 +128,7 @@ export {
   unreachableClickToDial,
 } from './ports/click-to-dial';
 export type { ClickToDial, ClickToDialRequest, PlacedProviderCall } from './ports/click-to-dial';
-export { listEntityChannels } from './queries/org/list-channels';
+export { listEntityChannels, listOutOfUseEntityChannels } from './queries/org/list-channels';
 export { dialFacts, dndRecordInput, toDialPlanDto } from './queries/calls/dial-plan';
 export { createLead } from './commands/crm/create-lead';
 export { moveOpportunityStage } from './commands/crm/move-opportunity-stage';
@@ -126,7 +136,12 @@ export { assignOpportunity } from './commands/crm/assign-opportunity';
 export { setCallerProfile, setDialPhone, setPresence } from './commands/crm/caller-profiles';
 export { handOverLead } from './commands/crm/hand-over-lead';
 export { reassignAllLeads, REASSIGN_ALL_LIMIT } from './commands/crm/reassign-all';
-export { listCallerProfiles, loadOwnPresence } from './queries/crm/caller-profiles';
+export {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+  type OwnPresence,
+} from './queries/crm/caller-profiles';
 export { pickCaller, pickConverter, qualifiesAsConverter } from './crm/handover';
 export type { CallerCandidate, ConverterCandidate, HandoverLead } from './crm/handover';
 export { nurtureOpportunity } from './commands/crm/nurture-opportunity';
@@ -203,6 +218,7 @@ export {
   dialNumber,
   listCallQueue,
   listTeamQueues,
+  listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
@@ -212,7 +228,7 @@ export {
   archivePriceList,
   createPriceList,
 } from './commands/pricing/price-lists';
-export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+export { archiveItem, createItem, restoreItem, updateItem } from './commands/catalogue/items';
 // H1 stock ledger
 export {
   archiveBin,
@@ -341,7 +357,8 @@ export {
 } from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
-export { readDispatchGates } from './queries/inventory/dispatch-gates';
+export { readDispatchHolds } from './queries/inventory/dispatch-holds';
+export { readDispatchGates, readOrderDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
   readLineAvailability,
@@ -389,7 +406,12 @@ export type {
   PurchaseOrderPdfState,
   PurchaseOrderPrintData,
 } from './queries/procurement/order-queries';
-export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
+export {
+  findVendorsNamed,
+  readQuoteComparison,
+  getVendor,
+  listVendors,
+} from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export {
@@ -423,6 +445,7 @@ export {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
+  waitingDocumentCounts,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
@@ -447,6 +470,8 @@ export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
+export { archiveTeam, createTeam, renameTeam } from './commands/admin/teams';
+export { needsTeam } from './auth/needs-team';
 export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
@@ -456,6 +481,7 @@ export { setFeatureFlag } from './commands/admin/set-feature-flag';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
 export {
+  clickToDialOn,
   readFeatureFlags,
   resolveFeatureFlags,
   type FeatureFlagRow,
@@ -483,6 +509,9 @@ export {
   refreshVoiceToken,
   startVoiceSession,
 } from './commands/voice/sessions';
+export { setVoiceStop } from './commands/voice/stop';
+export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
   liveVoiceSessionFacts,
@@ -571,10 +600,13 @@ export type {
   StoredObject,
 } from './ports/file-store';
 export { loadUserDto } from './queries/admin/user-dto';
+export { invitationFacts } from './queries/admin/invitation';
+export type { InvitationFacts } from './queries/admin/invitation';
 export {
   groupUserGrants,
   intersectGrants,
   parseUserAccess,
+  principalForAll,
   principalForEntity,
   resolvePrincipalFromGrants,
 } from './auth/resolve-principal';
@@ -584,9 +616,10 @@ export {
   createSignInGuard,
   lockoutDelaySeconds,
   LOCKOUT_FREE_ATTEMPTS,
+  SIGN_IN_ACCOUNT_CAP,
   SIGN_IN_NOTICE_EVERY,
 } from './auth/lockout';
-export type { Lockout, SignInGuard } from './auth/lockout';
+export type { Lockout, LockoutPlace, SignInGuard, SignInPlace } from './auth/lockout';
 export { greaterNumber, memoryKeyValue } from './ports/key-value';
 export type { KeyValue } from './ports/key-value';
 export { consoleMailer, memoryMailer, recipientOnlyMailer } from './ports/mailer';
@@ -632,25 +665,48 @@ export {
 } from './queries/org/bank-details';
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
-export { listLeads, countLeads } from './queries/crm/list-leads';
+export { customerScope, readAcrossCompanies } from './queries/across-companies';
+export type { CompanyRead } from './queries/across-companies';
+export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
+export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
-export { searchLeads } from './queries/crm/search-leads';
-export { accountQuotes, getQuote, listQuotes, searchQuotes } from './queries/sales/list-quotes';
+export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
+export { searchRecords, searchRecordsAcross } from './queries/search/records';
+export { recordIsHere } from './queries/shell/record-place';
+export {
+  accountQuotes,
+  getQuote,
+  listQuotes,
+  listQuotesAcross,
+  searchQuotes,
+} from './queries/sales/list-quotes';
 export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
   getSalesOrder,
   listSalesOrders,
+  listSalesOrdersAcross,
   orderSearchQuery,
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  orderSearchWithoutPricesQuery,
+  searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {
   dealerCreditHistory,
@@ -662,8 +718,24 @@ export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
 export { shownQuoteState } from './queries/sales/quote-dto';
 export { priceQuote } from './sales/quote-pricing';
-export { listCustomers, listTimeline, loadAccount360, listMyTasks } from './queries/crm/customers';
-export { listAccountDuplicates, listDuplicates, countMergeMoves } from './queries/crm/duplicates';
+export {
+  listCustomers,
+  listCustomersAcross,
+  listTimeline,
+  loadAccount360,
+  listMyTasks,
+  listMyTasksAcross,
+} from './queries/crm/customers';
+export {
+  countMergeMoves,
+  customerPairScope,
+  dismissScope,
+  leadPairScope,
+  listAccountDuplicates,
+  listAccountDuplicatesAcross,
+  listDuplicates,
+  listDuplicatesAcross,
+} from './queries/crm/duplicates';
 export { searchPeople } from './queries/admin/search-people';
 export { toLeadDto } from './queries/crm/lead-dto';
 export { listItems, listItemsWithCost } from './queries/catalogue/list-items';
@@ -672,6 +744,12 @@ export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
 export { listUsers, listUserSessions } from './queries/admin/list-users';
+export {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from './queries/admin/teams';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {
@@ -683,7 +761,7 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,
@@ -694,6 +772,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -769,6 +848,8 @@ export type {
   SuctionResult,
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
+export { quoteReadiness } from './sales/ready-to-quote';
+export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -877,11 +958,16 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
+export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
+  getStoredFileAcross,
   listCompanyFiles,
+  packageLabelsDue,
+  retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
 export type { StoredFile } from './queries/files/file-queries';
@@ -1042,6 +1128,10 @@ export {
 } from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
+export { holdCallSummary } from './commands/calls/summary-hold';
+export { recordTranscriptFailure } from './commands/calls/transcript-failure';
+export { retryCallTranscript } from './commands/calls/transcript-retry';
+export { callTranscriptStates } from './queries/calls/transcript-states';
 export {
   approveInboxItem,
   completeInboxItem,
@@ -1059,7 +1149,7 @@ export {
   subscribePush,
   unsubscribePush,
 } from './commands/notifications/own';
-export { countNotices, listNotices } from './queries/notifications/notices';
+export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
 export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
 export {
   choiceFor,
@@ -1070,7 +1160,7 @@ export {
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
-export { countInbox, listInbox } from './queries/agents/inbox';
+export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1093,6 +1183,12 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1125,7 +1221,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,
@@ -1159,14 +1255,18 @@ export { deleteAskConversation, recordAsk } from './commands/knowledge/ask';
 export {
   askConversationListQuery,
   askSourceLabels,
+  askSourceLabelsAcross,
   listAskConversations,
   loadAskConversation,
   readAskConversation,
+  readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  listWaitingThreadsAcross,
+  activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -1224,11 +1324,16 @@ export {
   type SendBudget,
   type SendDecision,
   type SendFacts,
+  type SendState,
 } from './messaging/send-checks';
+export { qualityRating } from './messaging/quality';
 export {
   noteConversation,
   budgetFor,
   messagingHealth,
+  noteHeld,
+  qualityIsLow,
+  wasHeld,
   recordQuality,
   tierLimit,
 } from './messaging/budget';
@@ -1280,6 +1385,7 @@ export {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -1382,6 +1488,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -1507,12 +1614,18 @@ export {
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
 export {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from './commands/projects/leave-unavailability';
+export {
   findScheduleConflicts,
   suggestSlots,
   travelMinutes,
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,
@@ -1523,9 +1636,16 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+export {
+  projectVisits,
+  projectVisitsQuery,
+  visitContact,
+  visitsToCome,
+} from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';
+export { guideFileIds } from './help/guide-file';
 // DP1 privacy rights requests, incidents and the grievance contact
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
@@ -1657,4 +1777,6 @@ export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from
 export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
+export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

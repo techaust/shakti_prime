@@ -1,91 +1,57 @@
 import type { PermissionGrant } from '@shakti/contracts';
 import {
-  AudioLines,
-  BookCheck,
-  ClipboardCheck,
-  Bot,
-  Boxes,
-  Calculator,
-  // J5's Visit schedule and FN3's Payments due by age
-  CalendarClock,
-  Building2,
-  // HR1 people and leave
-  CalendarDays,
-  ReceiptText,
-  CalendarRange,
-  Clock,
-  IdCard,
-  Cable,
-  Combine,
-  Contact,
-  FileCheck,
-  // RP1a the report library
-  FileChartColumn,
-  FileText,
-  FileUp,
-  Handshake,
-  HardHat,
-  House,
-  Inbox,
-  Layers,
-  IndianRupee,
-  Library,
-  HandCoins,
-  MessageCircle,
-  ListChecks,
-  ListTodo,
-  // DP1 privacy rights
-  LockKeyhole,
-  MessageCircleQuestion,
-  Landmark,
-  MessageSquareText,
-  Package,
-  PhoneCall,
-  Palette,
-  Percent,
-  Plug,
-  // FN4 stock valuation reconciliation
-  Scale,
-  ScrollText,
-  Shuffle,
-  Store,
-  Target,
-  ShieldCheck,
-  ShoppingCart,
-  UserPlus,
-  UsersRound,
-  Wallet,
-  Warehouse,
-  Workflow,
-  // TC3 reconciliation
-  Link2,
-  // FN6 job costing
-  PiggyBank,
-  // HR3 incentives
-  SlidersHorizontal,
-  // HR2 attendance review
-  CalendarCheck,
-  // HR4 the monthly sheet for the CA
-  FileSpreadsheet,
-  MapPin,
-  type LucideIcon,
-} from 'lucide-react';
+  AddIcon,
+  AskIcon,
+  AttendanceIcon,
+  CallingIcon,
+  ConvertingIcon,
+  CustomersIcon,
+  DealerCreditIcon,
+  DispatchIcon,
+  ExpensesIcon,
+  HomeIcon,
+  InboxIcon,
+  IncentivesIcon,
+  JobCostsIcon,
+  KnowledgeIcon,
+  LeadsIcon,
+  LeaveIcon,
+  MessagesIcon,
+  MoneyIcon,
+  OrdersIcon,
+  PapersIcon,
+  PeopleIcon,
+  PlaybookIcon,
+  PricesIcon,
+  ProjectsIcon,
+  PurchasingIcon,
+  QuotesIcon,
+  ReportsIcon,
+  ReturnsIcon,
+  SalarySheetsIcon,
+  SettingsIcon,
+  StockCountsIcon,
+  StockIcon,
+  TalkIcon,
+  TallyIcon,
+  TargetsIcon,
+  VisitScheduleIcon,
+  WarrantyIcon,
+} from '@shakti/ui/icons';
+import type { LucideIcon } from 'lucide-react';
 import type { Route } from 'next';
 import type en from '../messages/en.json';
 
 /** A screen's name in the menu, under `nav.*`. */
 export type NavLabelKey = keyof (typeof en)['nav'];
 
-/** The sidebar's sections: daily work, then administration, then the design preview. */
-export type NavGroup = 'work' | 'admin' | 'more';
-
 export interface NavItem {
   id: string;
   /** A typed route: `next build` fails when a listed screen has no page. */
   href: Route;
   label: NavLabelKey;
+  /** Its menu entry's icon (`menu.ts`), so that a drawing means one thing. */
   icon: LucideIcon;
-  group: NavGroup;
   /**
    * Every grant the screen needs, each at the narrowest scope that still lets its main query or
    * command run (docs/07-security.md §3.2). Empty: everyone who is signed in.
@@ -108,13 +74,12 @@ export interface NavItem {
  * (`menu-icons.ts`), so a new item adds nothing to the JavaScript of every staff page.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { id: 'home', href: '/home', label: 'home', icon: House, group: 'work', requires: [] },
+  { id: 'home', href: '/home', label: 'home', icon: HomeIcon, requires: [] },
   {
     id: 'inbox',
     href: '/inbox',
     label: 'inbox',
-    icon: Inbox,
-    group: 'work',
+    icon: InboxIcon,
     // listInbox shows the suggestions the caller's inbox scope covers.
     requires: [{ key: 'agents.inbox.act', scope: 'own' }],
   },
@@ -122,8 +87,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'leads',
     href: '/leads',
     label: 'leads',
-    icon: ListTodo,
-    group: 'work',
+    icon: LeadsIcon,
     // listLeads narrows an own-scope reader to their own leads.
     requires: [{ key: 'crm.lead.read', scope: 'own' }],
   },
@@ -131,8 +95,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'calling',
     href: '/calling',
     label: 'calling',
-    icon: PhoneCall,
-    group: 'work',
+    icon: CallingIcon,
     // The Cold Caller workspace: the caller's queue and calls.log, at the caller's own scope.
     requires: [{ key: 'calls.log', scope: 'own' }],
   },
@@ -140,8 +103,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'converting',
     href: '/converting',
     label: 'converting',
-    icon: Handshake,
-    group: 'work',
+    icon: ConvertingIcon,
     // The Lead Converter workspace: the converter's leads (crm.lead.read), the calls and
     // callbacks saved on them (calls.log) and the quotes made from the workspace
     // (sales.quote.create); sizing follows crm.lead.write and is checked by its command.
@@ -155,8 +117,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'messages',
     href: '/messages',
     label: 'messages',
-    icon: MessageCircle,
-    group: 'work',
+    icon: MessagesIcon,
     // The WhatsApp chats waiting for a reply that the caller may answer (messaging.send, design
     // phase2 §6.1); listWaitingThreads keeps to the chats the caller's scope covers.
     requires: [{ key: 'messaging.send', scope: 'own' }],
@@ -165,8 +126,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'customers',
     href: '/customers',
     label: 'customers',
-    icon: Contact,
-    group: 'work',
+    icon: CustomersIcon,
     // Every staff role that reads leads also reads customers at own scope or wider; listCustomers
     // shows the customers they look after and those of their leads (0057).
     requires: [{ key: 'crm.account.read', scope: 'own' }],
@@ -175,8 +135,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'duplicates',
     href: '/duplicates',
     label: 'duplicates',
-    icon: Combine,
-    group: 'work',
+    icon: LeadsIcon,
     // A team lead and above decide the cards (crm.lead.merge, SECURITY §3.2).
     requires: [{ key: 'crm.lead.merge', scope: 'team' }],
   },
@@ -184,8 +143,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'quotes',
     href: '/quotes',
     label: 'quotes',
-    icon: FileText,
-    group: 'work',
+    icon: QuotesIcon,
     // Quotes are read with their leads (listQuotes), so whoever reads leads opens the list and the
     // quote page; sending, re-quoting and withdrawing follow their own permissions.
     requires: [{ key: 'crm.lead.read', scope: 'own' }],
@@ -194,19 +152,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'orders',
     href: '/orders',
     label: 'orders',
-    icon: ShoppingCart,
-    group: 'work',
-    // An order of a quote is read with its lead, a dealer's own order with the dealer
-    // (listSalesOrders takes either read); confirming, releasing and cancelling follow their own
-    // permissions. Every role that reads leads also reads customers at own scope or wider.
+    icon: OrdersIcon,
+    // An order of a quote is read with its lead, a dealer's own order with the dealer and, where
+    // every customer is read, leads too (listSalesOrders takes either read); confirming, releasing
+    // and cancelling follow their own permissions. Every role that reads leads also reads customers
+    // at own scope or wider, as does the one that sends the goods, which reads every order of its
+    // companies without prices.
     requires: [{ key: 'crm.account.read', scope: 'own' }],
   },
   {
     id: 'dealer-credit',
     href: '/dealer-credit',
     label: 'dealerCredit',
-    icon: Wallet,
-    group: 'work',
+    icon: DealerCreditIcon,
     // Accounts enter dealer terms and outstanding (sales.dealer_terms.set,
     // sales.dealer_outstanding.record) and read the exposure (app.dealer_credit_position()).
     requires: [{ key: 'sales.credit.write', scope: 'entity' }],
@@ -215,8 +173,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'targets',
     href: '/targets',
     label: 'targets',
-    icon: Target,
-    group: 'work',
+    icon: TargetsIcon,
     // A team lead sets the targets of their team, the GM those of the company, the Executive any
     // (sales.target.set); the page reads what the grant's scope reaches.
     requires: [{ key: 'sales.targets.write', scope: 'team' }],
@@ -225,8 +182,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'converters',
     href: '/converters',
     label: 'converters',
-    icon: Shuffle,
-    group: 'work',
+    icon: LeadsIcon,
     // A team lead and above choose who takes qualified leads (crm.lead.assign, SECURITY §3.2).
     requires: [{ key: 'crm.lead.assign', scope: 'team' }],
   },
@@ -234,8 +190,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'leads-new',
     href: '/leads/new',
     label: 'newLead',
-    icon: UserPlus,
-    group: 'work',
+    icon: AddIcon,
     // crm.lead.create writes the customer as well as the lead.
     requires: [
       { key: 'crm.lead.write', scope: 'own' },
@@ -246,8 +201,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'leads-walk-in',
     href: '/leads/walk-in',
     label: 'walkIn',
-    icon: Store,
-    group: 'work',
+    icon: AddIcon,
     // The walk-in form creates the lead through crm.lead.create, like New lead.
     requires: [
       { key: 'crm.lead.write', scope: 'own' },
@@ -258,8 +212,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'knowledge',
     href: '/knowledge',
     label: 'knowledge',
-    icon: Library,
-    group: 'work',
+    icon: KnowledgeIcon,
     // Every staff role searches staff knowledge; the files a reader sees follow their sensitivity,
     // and adding, reading again and archiving need knowledge.vault.write, which the commands check.
     requires: [{ key: 'knowledge.vault.read.staff', scope: 'all' }],
@@ -268,8 +221,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'knowledge-playbook',
     href: '/knowledge/playbook',
     label: 'knowledgePlaybook',
-    icon: BookCheck,
-    group: 'work',
+    icon: PlaybookIcon,
     // listPlaybook: drafts and their review are the drafters' (Executive and GM, every company);
     // approving and settling a clash also need knowledge.playbook.approve, which the commands check.
     requires: [{ key: 'knowledge.playbook.draft', scope: 'all' }],
@@ -278,8 +230,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'ask',
     href: '/ask',
     label: 'ask',
-    icon: MessageCircleQuestion,
-    group: 'work',
+    icon: AskIcon,
     // Ask the Business: the scope only opens the screen; what an answer reads comes from the
     // person's own grants and row security (docs/03-roadmap-appendix/phase2.md §4).
     requires: [{ key: 'knowledge.ask', scope: 'team' }],
@@ -288,8 +239,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'voice',
     href: '/voice',
     label: 'voice',
-    icon: AudioLines,
-    group: 'work',
+    icon: TalkIcon,
     // Talk to Shakti (docs/03-roadmap-appendix/phase2.md §7.5): Executives and GMs; a spoken
     // answer reads what the person reads, never a cost or a supplier's rate.
     requires: [{ key: 'voice.use', scope: 'all' }],
@@ -298,19 +248,21 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'price-master',
     href: '/price-master',
     label: 'priceMaster',
-    icon: IndianRupee,
-    group: 'work',
+    icon: PricesIcon,
     requires: [{ key: 'pricing.read', scope: 'entity' }],
   },
   {
     id: 'catalogue',
     href: '/catalogue',
     label: 'catalogue',
-    icon: Package,
-    group: 'work',
-    // Items are shared and readable with any context; the screen sits beside the price lists,
-    // and changes need catalogue.write, which the commands check.
-    requires: [{ key: 'pricing.read', scope: 'entity' }],
+    icon: PricesIcon,
+    // Items are shared, carry no price and are readable with any context; the screen opens for
+    // whoever reads prices, and for whoever keeps the catalogue, whose changes the commands check.
+    requires: [],
+    anyOf: [
+      { key: 'pricing.read', scope: 'entity' },
+      { key: 'catalogue.write', scope: 'entity' },
+    ],
   },
   // U1: the group's vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
   {
@@ -319,8 +271,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'procurement',
     // The top bar's company switcher already ships this icon, so the menu adds none to the shell
     // every page loads (js-budget, review H1).
-    icon: Layers,
-    group: 'work',
+    icon: PurchasingIcon,
     // Vendors are read with inventory.stock.read or procurement.po.write; every holder of the
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
@@ -332,8 +283,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory',
     label: 'inventoryHome',
     // An icon the menu already ships.
-    icon: Boxes,
-    group: 'work',
+    icon: StockIcon,
     // readInventoryHome and the stock reports read with inventory.stock.read for the company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
@@ -343,8 +293,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/dispatch',
     label: 'inventoryDispatch',
     // An icon the menu already ships, so the shell every page loads grows by no icon.
-    icon: Boxes,
-    group: 'work',
+    icon: DispatchIcon,
     // listDispatches reads a company's dispatches with inventory.stock.read or
     // inventory.dispatch.write for the company; every dispatcher reads stock too.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
@@ -355,8 +304,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-returns',
     href: '/inventory/returns',
     label: 'inventoryReturns',
-    icon: Boxes,
-    group: 'work',
+    icon: ReturnsIcon,
     // listReturns reads a company's returns with inventory.stock.read for the company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
@@ -364,8 +312,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-surplus',
     href: '/inventory/surplus',
     label: 'inventorySurplus',
-    icon: Boxes,
-    group: 'work',
+    icon: ReturnsIcon,
     // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
@@ -374,8 +321,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-stock',
     href: '/inventory/stock',
     label: 'inventoryStock',
-    icon: Boxes,
-    group: 'work',
+    icon: StockIcon,
     // listStockBalances reads a company's balances with inventory.stock.read for the company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
@@ -383,8 +329,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-hubs',
     href: '/inventory/hubs',
     label: 'inventoryHubs',
-    icon: Warehouse,
-    group: 'work',
+    icon: StockIcon,
     // Hubs and bins are read with inventory.stock.read; changes need it for every company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
@@ -393,8 +338,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-counts',
     href: '/inventory/counts',
     label: 'inventoryCounts',
-    icon: Warehouse,
-    group: 'work',
+    icon: StockCountsIcon,
     // listStockCounts reads a company's counts with inventory.stock.read or
     // inventory.count.record for the company, so a counter who does not read stock opens it too;
     // counting needs inventory.count.record and the review inventory.stock.adjust, which their
@@ -410,8 +354,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects',
     href: '/projects',
     label: 'projects',
-    icon: HardHat,
-    group: 'work',
+    icon: ProjectsIcon,
     requires: [{ key: 'projects.read', scope: 'own' }],
   },
   // J5 scheduling board: the company's schedulers book, move and confirm visits.
@@ -419,8 +362,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects-schedule',
     href: '/projects/schedule',
     label: 'projectsSchedule',
-    icon: CalendarClock,
-    group: 'work',
+    icon: VisitScheduleIcon,
     requires: [{ key: 'projects.schedule.write', scope: 'entity' }],
   },
   // J7: the documents customers sent on WhatsApp that wait for a person, for whoever writes
@@ -429,8 +371,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects-documents',
     href: '/projects/documents',
     label: 'projectsDocuments',
-    icon: FileCheck,
-    group: 'work',
+    icon: PapersIcon,
     requires: [{ key: 'projects.write', scope: 'own' }],
   },
   // J4 PM Surya Ghar: the approvals waiting, for those who send and decide them.
@@ -438,8 +379,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects-subsidy',
     href: '/projects/subsidy',
     label: 'projectsSubsidy',
-    icon: FileCheck,
-    group: 'work',
+    icon: PapersIcon,
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
   // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
@@ -447,16 +387,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: FileCheck,
-    group: 'work',
+    icon: PapersIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
     label: 'inventoryValuation',
-    icon: Calculator,
-    group: 'work',
+    icon: StockIcon,
     requires: [
       { key: 'inventory.stock.read', scope: 'entity' },
       { key: 'finance.cost.read', scope: 'entity' },
@@ -468,8 +406,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'finance-ageing',
     href: '/finance/ageing',
     label: 'financeAgeing',
-    icon: CalendarClock,
-    group: 'work',
+    icon: MoneyIcon,
     requires: [{ key: 'finance.read', scope: 'own' }],
   },
   // FN6: Finance › Job costs (docs/03-roadmap-appendix/phase5.md §8.2): each job's cost, budget,
@@ -478,8 +415,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'finance-job-costs',
     href: '/finance/job-costs',
     label: 'financeJobCosts',
-    icon: PiggyBank,
-    group: 'work',
+    icon: JobCostsIcon,
     requires: [
       { key: 'finance.cost.read', scope: 'entity' },
       { key: 'finance.read', scope: 'entity' },
@@ -491,8 +427,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'reports',
     href: '/reports',
     label: 'reports',
-    icon: FileChartColumn,
-    group: 'work',
+    icon: ReportsIcon,
     requires: [{ key: 'reports.read', scope: 'team' }],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
@@ -502,8 +437,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'finance-expenses',
     href: '/finance/expenses',
     label: 'financeExpenses',
-    icon: ReceiptText,
-    group: 'work',
+    icon: ExpensesIcon,
     requires: [],
     anyOf: [
       { key: 'finance.expense.approve', scope: 'team' },
@@ -516,8 +450,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'inventory-warranty',
     href: '/inventory/warranty',
     label: 'inventoryWarranty',
-    icon: ShieldCheck,
-    group: 'work',
+    icon: WarrantyIcon,
     // listWarrantyClaims reads a company's claims with inventory.stock.read for the company (or
     // inventory.warranty.write, which every holder of the first that raises claims also holds).
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
@@ -527,8 +460,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-people',
     href: '/hr/people',
     label: 'hrPeople',
-    icon: IdCard,
-    group: 'work',
+    icon: PeopleIcon,
     // listEmployees: HR and the Executive read everyone, the GM their company, a team lead the
     // people they manage; every holder of hr.leave.approve holds it at team scope or wider.
     requires: [{ key: 'hr.leave.approve', scope: 'team' }],
@@ -537,8 +469,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-leave',
     href: '/hr/leave',
     label: 'hrLeave',
-    icon: CalendarDays,
-    group: 'work',
+    icon: LeaveIcon,
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
   },
@@ -549,16 +480,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-attendance',
     href: '/hr/attendance',
     label: 'hrAttendance',
-    icon: CalendarCheck,
-    group: 'work',
+    icon: AttendanceIcon,
     requires: [{ key: 'hr.attendance.record', scope: 'own' }],
   },
   {
     id: 'hr-attendance-team',
     href: '/hr/attendance/team',
     label: 'hrAttendanceTeam',
-    icon: ClipboardCheck,
-    group: 'work',
+    icon: AttendanceIcon,
     requires: [{ key: 'hr.attendance.read', scope: 'team' }],
   },
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
@@ -568,8 +497,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-incentives',
     href: '/hr/incentives',
     label: 'hrIncentives',
-    icon: HandCoins,
-    group: 'work',
+    icon: IncentivesIcon,
     requires: [],
     anyOf: [
       { key: 'hr.incentive.read', scope: 'own' },
@@ -580,8 +508,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-incentive-rules',
     href: '/hr/incentive-rules',
     label: 'hrIncentiveRules',
-    icon: SlidersHorizontal,
-    group: 'work',
+    icon: SettingsIcon,
     requires: [{ key: 'hr.incentive.manage', scope: 'all' }],
   },
   // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1): made, read and
@@ -590,8 +517,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-salary-sheets',
     href: '/hr/salary-sheets',
     label: 'hrSalarySheets',
-    icon: FileSpreadsheet,
-    group: 'work',
+    icon: SalarySheetsIcon,
     requires: [{ key: 'hr.export', scope: 'all' }],
   },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
@@ -600,48 +526,49 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'my-expenses',
     href: '/expenses',
     label: 'myExpenses',
-    icon: ReceiptText,
-    group: 'work',
+    icon: ExpensesIcon,
     requires: [{ key: 'finance.expense.submit', scope: 'own' }],
   },
   {
     id: 'imports',
     href: '/imports',
     label: 'imports',
-    icon: FileUp,
-    group: 'work',
+    icon: SettingsIcon,
     requires: [{ key: 'imports.write', scope: 'entity' }],
   },
   {
     id: 'admin-users',
     href: '/admin/users',
     label: 'adminUsers',
-    icon: UsersRound,
-    group: 'admin',
+    icon: SettingsIcon,
+    requires: [{ key: 'admin.users.write', scope: 'all' }],
+  },
+  {
+    id: 'admin-teams',
+    href: '/admin/teams',
+    label: 'adminTeams',
+    icon: SettingsIcon,
     requires: [{ key: 'admin.users.write', scope: 'all' }],
   },
   {
     id: 'admin-roles',
     href: '/admin/roles',
     label: 'adminRoles',
-    icon: ShieldCheck,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'admin.roles.write', scope: 'all' }],
   },
   {
     id: 'admin-activity',
     href: '/admin/activity',
     label: 'adminActivity',
-    icon: ScrollText,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'audit.read', scope: 'entity' }],
   },
   {
     id: 'admin-integrations',
     href: '/admin/integrations',
     label: 'adminIntegrations',
-    icon: Cable,
-    group: 'admin',
+    icon: SettingsIcon,
     // app.outbox_health() and platform.probe.run
     requires: [{ key: 'admin.integrations.write', scope: 'all' }],
   },
@@ -649,8 +576,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'admin-agents',
     href: '/admin/agents',
     label: 'adminAgents',
-    icon: Bot,
-    group: 'admin',
+    icon: SettingsIcon,
     // The kill switches, which Executives and GMs hold; autonomy and caps also need
     // agents.autonomy.write, which only Executives hold, and the screen shows them read-only else.
     requires: [{ key: 'agents.killswitch', scope: 'all' }],
@@ -659,8 +585,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-companies',
     href: '/settings/companies',
     label: 'settingsCompanies',
-    icon: Building2,
-    group: 'admin',
+    icon: SettingsIcon,
     // org.entity.update
     requires: [{ key: 'admin.entities.write', scope: 'all' }],
   },
@@ -668,8 +593,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-pipelines',
     href: '/settings/pipelines',
     label: 'settingsPipelines',
-    icon: Workflow,
-    group: 'admin',
+    icon: SettingsIcon,
     // crm.pipeline.update, crm.stage.*, crm.disposition.set and crm.score_rule.set
     requires: [{ key: 'crm.config.write', scope: 'all' }],
   },
@@ -677,8 +601,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-lead-sources',
     href: '/settings/lead-sources',
     label: 'settingsLeadSources',
-    icon: Plug,
-    group: 'admin',
+    icon: SettingsIcon,
     // crm.source.set, crm.source.archive and the website keys (design phase2 §6.2)
     requires: [{ key: 'crm.sources.write', scope: 'all' }],
   },
@@ -686,8 +609,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-tax',
     href: '/settings/tax',
     label: 'settingsTax',
-    icon: Percent,
-    group: 'admin',
+    icon: SettingsIcon,
     // tax.rate.set and tax.composite.set; a change also needs a request for every company.
     requires: [{ key: 'tax.rates.write', scope: 'entity' }],
   },
@@ -696,24 +618,21 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-shifts',
     href: '/hr/shifts',
     label: 'hrShifts',
-    icon: Clock,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
   {
     id: 'hr-holidays',
     href: '/hr/holidays',
     label: 'hrHolidays',
-    icon: CalendarRange,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
   {
     id: 'hr-leave-types',
     href: '/hr/leave-types',
     label: 'hrLeaveTypes',
-    icon: ListChecks,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
   // HR2: the offices and hubs people check in at (F4's hr.attendance.site.set).
@@ -721,16 +640,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'hr-offices',
     href: '/hr/offices',
     label: 'hrOffices',
-    icon: MapPin,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
   {
     id: 'settings-whatsapp-templates',
     href: '/settings/whatsapp-templates',
     label: 'settingsWhatsAppTemplates',
-    icon: MessageSquareText,
-    group: 'admin',
+    icon: SettingsIcon,
     // messaging.milestone.set (docs/03-roadmap-appendix/phase2.md §7.1)
     requires: [{ key: 'messaging.templates.write', scope: 'all' }],
   },
@@ -739,8 +656,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-document-requirements',
     href: '/settings/document-requirements',
     label: 'settingsDocumentRequirements',
-    icon: FileCheck,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'documents.write', scope: 'all' }],
   },
   // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): the connectors, an Executive's;
@@ -749,8 +665,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'admin-tally',
     href: '/admin/integrations/tally',
     label: 'adminTally',
-    icon: BookCheck,
-    group: 'admin',
+    icon: SettingsIcon,
     // tally.connector.register, .map, .unmap, .rotate, .retire_key and .revoke
     requires: [{ key: 'admin.integrations.write', scope: 'all' }],
   },
@@ -758,8 +673,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'tally-checks',
     href: '/tally-checks',
     label: 'tallyChecks',
-    icon: BookCheck,
-    group: 'work',
+    icon: TallyIcon,
     // tally.snapshot.confirm
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
@@ -768,8 +682,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'reconciliation',
     href: '/finance/reconciliation',
     label: 'reconciliation',
-    icon: Link2,
-    group: 'work',
+    icon: TallyIcon,
     requires: [{ key: 'finance.recon.write', scope: 'entity' }],
   },
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): the month-end
@@ -779,8 +692,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'stock-valuation-checks',
     href: '/finance/stock-valuation',
     label: 'stockValuationChecks',
-    icon: Scale,
-    group: 'work',
+    icon: TallyIcon,
     requires: [
       { key: 'finance.recon.write', scope: 'entity' },
       { key: 'finance.cost.read', scope: 'entity' },
@@ -791,8 +703,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-project-steps',
     href: '/settings/project-steps',
     label: 'settingsProjectSteps',
-    icon: ListChecks,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'projects.write', scope: 'all' }],
   },
   // J6: the quality checklist of each step, published by the Executive (projects.checklist.publish).
@@ -800,8 +711,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-checklists',
     href: '/settings/checklists',
     label: 'settingsChecklists',
-    icon: ClipboardCheck,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'projects.write', scope: 'all' }],
   },
   // FN1: each company's payment terms per kind of order (finance.terms.publish).
@@ -809,8 +719,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-payment-terms',
     href: '/settings/payment-terms',
     label: 'settingsPaymentTerms',
-    icon: HandCoins,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'finance.payment.write', scope: 'all' }],
   },
   // J2 customer loans: each company's lenders (crm.lender.create and .update).
@@ -818,8 +727,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'settings-lenders',
     href: '/settings/lenders',
     label: 'settingsLenders',
-    icon: Landmark,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'admin.entities.write', scope: 'all' }],
   },
   // DP1 privacy rights: a person's privacy cases, the incidents and the grievance contact, read
@@ -828,11 +736,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'admin-privacy',
     href: '/admin/privacy',
     label: 'adminPrivacy',
-    icon: LockKeyhole,
-    group: 'admin',
+    icon: SettingsIcon,
     requires: [{ key: 'privacy.read', scope: 'entity' }],
   },
-  { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];
 
 /**

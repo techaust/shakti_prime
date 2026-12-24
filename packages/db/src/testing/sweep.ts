@@ -12,26 +12,43 @@ import {
   type RoleKey,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
+import postgres from 'postgres';
 import { AGENT_PRINCIPAL_SEED } from '../../seeds/principals';
 import { AGENT_MATRIX } from '../../seeds/role-permissions';
 import { ROLE_SEED } from '../../seeds/roles';
 import { rawDb, readerDb } from '../client';
 import { withRequestContext, type RequestContext } from '../context';
-// The index re-exports this module; principalFor is read only when a sweep calls sweepPrincipals.
-import { principalFor } from './index';
+// The index re-exports this module; both are read only when a sweep calls them.
+import { asMigrator, principalFor } from './index';
+import { assertLocalDatabase } from './local-database';
 
 /** The two request pools: `app_user` for commands and reads, `app_reader` for reads only. */
 export const SWEEP_POOLS = ['app_user', 'app_reader'] as const;
 export type SweepPool = (typeof SWEEP_POOLS)[number];
 
-/** Runs `fn` inside a request context on the given pool (`app_reader` is read-only). */
+/**
+ * Runs `fn` inside a request context on the given pool (`app_reader` is read-only), an agent's
+ * bound to the chat `agentThreadId` names.
+ */
 export function asPrincipalOn<T>(
   principal: Principal,
   pool: SweepPool,
   fn: (ctx: RequestContext) => Promise<T>,
+  agentThreadId?: string,
 ): Promise<T> {
-  return withRequestContext(principal, {}, fn, { reader: pool === 'app_reader' });
+  return withRequestContext(principal, agentThreadId === undefined ? {} : { agentThreadId }, fn, {
+    reader: pool === 'app_reader',
+  });
 }
+
+/**
+ * The same principal holding no permission at all: with a definer's control answered a row, the
+ * same call as this principal differs by the grant alone, so an answer shows its check is gone.
+ */
+export const withoutGrants = (principal: Principal): Principal => ({
+  ...principal,
+  permissions: [],
+});
 
 /** Runs one statement on the given pool with no context at all: every policy must fail closed. */
 export async function withoutContextOn<T = Record<string, unknown>>(
@@ -104,10 +121,14 @@ export const isPersonOwn = (principal: Principal): boolean =>
   !principal.roleKey.startsWith('agent:') &&
   !principal.roleKey.startsWith('system:');
 
+const ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+const IDS = new RegExp(ID, 'gi');
+
 /**
  * Every place in `value` (an answer, an event's payload, an audit value, a notice, a record) that
  * carries a forbidden key, or a string holding a forbidden text: the paths, empty when clean. Keys
- * are compared without case and separators (`unitCost`, `unit_cost`), texts as substrings.
+ * are compared without case and separators (`unitCost`, `unit_cost`), texts as substrings. An id is
+ * random and may hold the digits of a figure, so only an id is looked for inside one.
  */
 export function forbiddenFields(
   value: unknown,
@@ -119,7 +140,8 @@ export function forbiddenFields(
   const found: string[] = [];
   const walk = (v: unknown, path: string): void => {
     if (typeof v === 'string') {
-      if (texts.some((t) => v.includes(t))) found.push(path);
+      const said = v.replace(IDS, '<id>');
+      if (texts.some((t) => (ID.test(t) ? v : said).includes(t))) found.push(path);
       return;
     }
     if (typeof v === 'number' || typeof v === 'bigint') {
@@ -333,6 +355,9 @@ export const DEFAULT_ARGUMENT_NAMES: SweepArgumentNames = [
   [/user|person|subject/, 'person'],
 ];
 
+/** Today in India, the day the definers and guards count by: the server's own day is UTC's. */
+export const INDIA_TODAY = sql`(now() at time zone 'Asia/Kolkata')::date`;
+
 /** An argument naming one of `records`, by the parameter's name and type. */
 export function argumentFor(
   param: SweepParam,
@@ -361,7 +386,7 @@ export function argumentFor(
     case 'text[]':
       return sql`'{}'::text[]`;
     case 'date':
-      return sql`current_date`;
+      return INDIA_TODAY;
     case 'timestamp with time zone':
       return sql`now()`;
     case 'jsonb':
@@ -384,14 +409,59 @@ export function isNothing(value: unknown): boolean {
 /** The SQLSTATE of a refusal for a missing permission or company (`insufficient_privilege`). */
 export const REFUSED = '42501';
 
-/** What a definer call came to: an answer, or an error with its SQLSTATE and message. */
+/**
+ * What a definer call came to: an answer, with whether the call wrote any row (a writer that
+ * answers nothing may still have changed a record), or an error with its SQLSTATE and message.
+ */
 export type SweepOutcome =
-  { kind: 'answered'; answer: unknown } | { kind: 'error'; code: string; message: string };
+  | { kind: 'answered'; answer: unknown; wrote: boolean }
+  | { kind: 'error'; code: string; message: string };
+
+/** A call that came to nothing: no answer and no row written (a refusal is an error's code). */
+export const didNothing = (outcome: SweepOutcome): boolean =>
+  outcome.kind === 'answered' && !outcome.wrote && isNothing(outcome.answer);
 
 class Undo extends Error {
-  constructor(readonly answer: unknown) {
+  constructor(
+    readonly answer: unknown,
+    readonly wrote: boolean,
+  ) {
     super('undo');
   }
+}
+
+type Tx = Pick<RequestContext['tx'], 'execute'>;
+
+/**
+ * The rows this session counts as written. The count may hold an earlier transaction's rows, so
+ * only two compared tell what a call wrote; Postgres never clears it inside a transaction. It is
+ * read from the functions under `pg_stat_xact_all_tables`: the view costs more than most calls.
+ */
+async function rowsWritten(tx: Tx): Promise<number> {
+  const [row] = (await tx.execute(sql`
+    select coalesce(sum(pg_stat_get_xact_tuples_inserted(oid)
+                      + pg_stat_get_xact_tuples_updated(oid)
+                      + pg_stat_get_xact_tuples_deleted(oid)), 0)::int as n
+      from pg_class where relkind in ('r', 't', 'm', 'p')`)) as unknown as { n: number }[];
+  if (row === undefined) throw new Error('no count of the rows written');
+  return row.n;
+}
+
+/** Whether the transaction has an id: without one it has written nothing, so needs no count. */
+async function mayHaveWritten(tx: Tx): Promise<boolean> {
+  const [row] = (await tx.execute(
+    sql`select pg_current_xact_id_if_assigned() is not null as started`,
+  )) as unknown as { started: boolean }[];
+  if (row === undefined) throw new Error('no answer on the transaction');
+  return row.started;
+}
+
+/** Runs the call, compares the rows written before and after it, and undoes it. */
+async function callAndUndo(tx: Tx, statement: SQL): Promise<never> {
+  const before = await rowsWritten(tx);
+  const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
+  const wrote = (await mayHaveWritten(tx)) && (await rowsWritten(tx)) !== before;
+  throw new Undo(rows[0]?.answer ?? null, wrote);
 }
 
 function errorOf(e: unknown): { code: string; message: string } {
@@ -407,14 +477,15 @@ function errorOf(e: unknown): { code: string; message: string } {
 
 /**
  * Calls a definer as `who` (or with no context at all) on `pool` with `args` (by default each
- * parameter's `argumentFor`), in a transaction that is always undone.
+ * parameter's `argumentFor`), in a transaction that is always undone. An agent may be bound to a
+ * chat (`agentThreadId`).
  */
 export async function callDefiner(
   shape: SweepDefinerShape,
   who: Principal | null,
   pool: SweepPool,
   records: SweepRecords,
-  options: { args?: readonly SQL[]; names?: SweepArgumentNames } = {},
+  options: { args?: readonly SQL[]; names?: SweepArgumentNames; agentThreadId?: string } = {},
 ): Promise<SweepOutcome> {
   const args = sql.join(
     options.args === undefined
@@ -429,19 +500,45 @@ export async function callDefiner(
   try {
     if (who === null) {
       const db = pool === 'app_reader' ? readerDb() : rawDb();
-      await db.transaction(async (tx) => {
-        const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-        throw new Undo(rows[0]?.answer ?? null);
-      });
+      await db.transaction((tx) => callAndUndo(tx, statement));
     } else {
-      await asPrincipalOn(who, pool, async ({ tx }) => {
-        const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-        throw new Undo(rows[0]?.answer ?? null);
-      });
+      await asPrincipalOn(who, pool, ({ tx }) => callAndUndo(tx, statement), options.agentThreadId);
     }
   } catch (e) {
-    if (e instanceof Undo) return { kind: 'answered', answer: e.answer };
+    if (e instanceof Undo) return { kind: 'answered', answer: e.answer, wrote: e.wrote };
     return { kind: 'error', ...errorOf(e) };
   }
   throw new Error('the call was not undone');
+}
+
+/**
+ * Runs `fn` signed in as `readonly_reporter` on the local database. The role has no sign-in, and
+ * the migrator may not take it (`set role` is refused to it on the Supabase image), so it is given
+ * one for the call, with a password made here, and loses both again whatever happens.
+ */
+export async function asReporter(fn: (reporter: postgres.Sql) => Promise<void>): Promise<void> {
+  const migrator = process.env.DATABASE_URL_MIGRATOR ?? '';
+  assertLocalDatabase(migrator);
+  const url = new URL(migrator);
+  const password = newId();
+  await asMigrator(async (m) => {
+    try {
+      await m.unsafe(`alter role readonly_reporter login password '${password}'`);
+      url.username = 'readonly_reporter';
+      url.password = password;
+      const reporter = postgres(url.toString(), { max: 1, prepare: false });
+      try {
+        await fn(reporter);
+      } finally {
+        await reporter.end();
+      }
+    } finally {
+      await m`alter role readonly_reporter nologin password null`;
+    }
+  });
+  const [role] = await asMigrator(
+    (m) => m<{ login: boolean }[]>`
+      select rolcanlogin as login from pg_roles where rolname = 'readonly_reporter'`,
+  );
+  if (role?.login !== false) throw new Error('readonly_reporter still has a sign-in');
 }

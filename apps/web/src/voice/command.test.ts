@@ -94,6 +94,21 @@ describe('POST /api/v1/voice/command', () => {
     expect(calls).toEqual([]);
   });
 
+  it('answers 415 to a body that does not say it is JSON, and files nothing (ASVS 13.1.5)', async () => {
+    const { deps: d, calls } = deps();
+    const response = await voiceCommandRoute(
+      post(SPOKEN, {
+        authorization: 'Bearer good.voice.token',
+        'idempotency-key': newId(),
+        'content-type': 'text/plain',
+      }),
+      d,
+    );
+    expect(response.status).toBe(415);
+    expect(await code(response)).toMatchObject({ details: { reason: 'content_type_not_json' } });
+    expect(calls).toEqual([]);
+  });
+
   it('refuses a form the contract does not take: an id, an amount, another script, another type', async () => {
     const { deps: d, calls } = deps();
     for (const body of [

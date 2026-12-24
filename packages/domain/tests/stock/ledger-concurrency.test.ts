@@ -16,7 +16,7 @@ import { archiveBin, archiveHub } from '../../src/commands/inventory/hubs';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { seededGenerator } from '../../src/seeded-generator';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
-import { onHand, serialOf, stockFixture, type StockFixture } from './stock-fixture';
+import { onHand, removeHubAtEnd, serialOf, stockFixture, type StockFixture } from './stock-fixture';
 
 afterAll(closeDb);
 
@@ -168,6 +168,7 @@ describe('concurrent writers', () => {
     /** A fresh godown with one storage bin whose balance of the cable exists at zero. */
     async function emptiedBin(): Promise<{ hubId: string; binId: string }> {
       const hubId = newId();
+      removeHubAtEnd(hubId);
       const binId = newId();
       const hubCode = `AR${f.tag}${inLetters(hubId.slice(-4)).toUpperCase()}`;
       await asMigrator((m) =>

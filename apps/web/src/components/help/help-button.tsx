@@ -1,21 +1,17 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { helpScreenOf } from '../../help/registry';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { ShellIcon } from '../shell/shell-icon';
+import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
 
 /** The panel is not part of a page's first load: it is fetched when Help is first opened. */
-const HelpPanel = dynamic(() => import('./help-panel').then((m) => m.HelpPanel));
-
-function preloadPanel(): void {
-  void import('./help-panel');
-}
+const loadPanel = () => import('./help-panel').then((m) => m.HelpPanel);
+const preloadPanel = preload(loadPanel);
 
 /**
  * Help in the top bar (HP1, docs/03-roadmap-appendix/phase7.md §4): the button and the `?` key open
@@ -23,32 +19,33 @@ function preloadPanel(): void {
  * their role's one-page guide. The key is the screen's own where it uses it
  * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere. Below the
  * `md` breakpoint the button is hidden, since the top bar would no longer fit a phone's width, and
- * the account menu's "Help for this screen" opens the panel (`openHelp`); the key works on every
+ * "Help for this screen" in the menu's sheet opens the panel (`openHelp`); the key works on every
  * width.
  */
 export function HelpButton() {
   const t = useTranslations('help');
-  const [open, setOpen] = useState(false);
-  // Mounted from the first opening on, so the panel behaves like any sheet.
-  const [wanted, setWanted] = useState(false);
-  // The screen the person is on now, read by the one key listener.
+  const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
+  // Set while the phone's menu, which is gone by then, opened the panel.
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  const showHere = () => {
+    setFrom(null);
+    show();
+  };
   const pathname = usePathname();
-  const screen = useRef(helpScreenOf(pathname));
-  useEffect(() => {
-    screen.current = helpScreenOf(pathname);
-  }, [pathname]);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!isHelpShortcut(event, otherDialogOpen(), pathname)) return;
+    event.preventDefault();
+    if (open) setOpen(false);
+    else showHere();
+  });
+  const onOpen = useEffectEvent((event: Event) => {
+    setFrom(
+      event instanceof CustomEvent && event.detail instanceof HTMLElement ? event.detail : null,
+    );
+    show();
+  });
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!isHelpShortcut(event, otherDialogOpen(), screen.current)) return;
-      event.preventDefault();
-      setWanted(true);
-      setOpen((current) => !current);
-    }
-    function onOpen() {
-      setWanted(true);
-      setOpen(true);
-    }
     window.addEventListener('keydown', onKey);
     window.addEventListener(OPEN_HELP_EVENT, onOpen);
     return () => {
@@ -70,14 +67,15 @@ export function HelpButton() {
         className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={() => {
-          setWanted(true);
-          setOpen(true);
-        }}
+        onClick={showHere}
       >
-        <CircleHelp aria-hidden />
+        <ShellIcon name="help" />
       </Button>
-      {wanted ? <HelpPanel open={open} onOpenChange={setOpen} /> : null}
+      {draw({
+        open,
+        onOpenChange: setOpen,
+        returnFocusTo: from === null ? undefined : () => [from],
+      })}
     </>
   );
 }

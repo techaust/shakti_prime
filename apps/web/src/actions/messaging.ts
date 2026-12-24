@@ -1,9 +1,14 @@
 'use server';
 
 import {
+  DomainError,
   HandOffWhatsAppThreadInput,
+  ListAccountThreadsInput,
+  PlayVoiceNoteInput,
+  ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
+  type Principal,
   type ThreadViewDto,
   type WaitingThreadDto,
   type WaitingThreadPageDto,
@@ -11,36 +16,98 @@ import {
   type WhatsAppThreadDto,
 } from '@shakti/contracts';
 import {
+  customerScope,
   executeCommand,
   executeQuery,
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
-  listWaitingThreads as listWaitingThreadsQuery,
-  readWhatsAppThread,
+  listWaitingThreadsAcross,
+  playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
+import { defaultAuthDeps } from '../auth/deps';
+import { fileStore } from '../files/store';
+import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+} from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
- * runs with the companies the caller is viewing; a chat is read under its customer's read rule.
+ * runs with the companies the caller is viewing; a chat is read under its customer's read rule, so
+ * a chat of one customer is read and answered in the customer's scope (`customerScope()`), as their
+ * page is.
  */
 
 /** `/messages`: the chats waiting for a reply that the caller may answer, newest first. */
 export async function listWaitingThreads(
   rawInput: unknown,
 ): Promise<ActionResult<WaitingThreadPageDto>> {
-  return toResult('listWaitingThreads', async () => {
+  return toResult('listWaitingThreads', async () => waitingPage(await signedIn(), rawInput));
+}
+
+/** The same list read again while the page is in view, which never extends the session (WEB-8). */
+export async function recheckWaitingThreads(
+  rawInput: unknown,
+): Promise<ActionResult<WaitingThreadPageDto>> {
+  return toResult('recheckWaitingThreads', async () =>
+    waitingPage(await signedInQuietly(), rawInput),
+  );
+}
+
+async function waitingPage(principal: Principal, rawInput: unknown): Promise<WaitingThreadPageDto> {
+  const { requestId } = await requestMeta();
+  return listWaitingThreadsAcross(
+    principal,
+    companyRead(principal, requestId, 'listWaitingThreads'),
+    rawInput,
+  );
+}
+
+/**
+ * `messaging.voice_note.play`: a 15-minute address that plays a customer's voice note, for whoever
+ * may read its chat; `download` makes the browser save it instead (one it cannot play). Each
+ * opening is audited by the command.
+ */
+export async function openVoiceNote(
+  rawInput: unknown,
+  rawDownload?: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('openVoiceNote', async () => {
     const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
+    const input = parseInput(PlayVoiceNoteInput, rawInput);
+    const meta = await requestMeta();
+    const store = fileStore();
+    if (store === undefined) {
+      throw new DomainError('integration_unavailable', 'no file store', {
+        reason: 'recording_missing',
+      });
+    }
+    const stored = await executeCommand(
       principal,
-      { requestId },
-      (context) => listWaitingThreadsQuery(context, rawInput),
-      { name: 'listWaitingThreads' },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
+      playVoiceNote,
+      input,
+      { client: meta.client },
     );
+    // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
+    if (stored.bucket !== store.bucket) {
+      throw new DomainError('not_found', 'voice note kept in another store', {
+        reason: 'recording_missing',
+      });
+    }
+    const get = await store.presignGet(stored.key, {
+      filename: stored.name,
+      disposition: rawDownload === true ? 'attachment' : 'inline',
+    });
+    return { url: get.url };
   });
 }
 
@@ -50,11 +117,12 @@ export async function listAccountThreads(
 ): Promise<ActionResult<WaitingThreadDto[]>> {
   return toResult('listAccountThreads', async () => {
     const principal = await signedIn();
+    const input = parseInput(ListAccountThreadsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
-      (context) => listAccountThreadsQuery(context, rawInput),
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => listAccountThreadsQuery(context, input),
       { name: 'listAccountThreads' },
     );
   });
@@ -64,13 +132,9 @@ export async function listAccountThreads(
 export async function loadThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
   return toResult('loadThread', async () => {
     const principal = await signedIn();
+    const input = parseInput(ReadThreadInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => readWhatsAppThread(context, rawInput),
-      { name: 'loadThread' },
-    );
+    return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
   });
 }
 
@@ -85,7 +149,7 @@ export async function sendWhatsAppMessage(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       sendWhatsAppMessageCommand,
       input,
       commandOptions(meta, idempotencyKey),
@@ -104,7 +168,7 @@ export async function takeOverThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       handOffWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),
@@ -123,7 +187,7 @@ export async function returnThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       returnWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),

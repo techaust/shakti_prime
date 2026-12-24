@@ -1,4 +1,5 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import { withRequestContext } from '@shakti/db';
 import {
   AGENT_PRINCIPAL_SEED,
   asMigrator,
@@ -30,7 +31,11 @@ import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { matchText } from '../../src/crm/duplicate-confidence';
-import { listAccountDuplicates, listDuplicates } from '../../src/queries/crm/duplicates';
+import {
+  countMergeMoves,
+  listAccountDuplicates,
+  listDuplicates,
+} from '../../src/queries/crm/duplicates';
 
 // Duplicates (PRD CRM-03, docs/03-roadmap-appendix/phase1.md §7.4): the cards lead creation and the nightly
 // search record, repeat enquiries attached to the open lead, and the customer and lead merges, with
@@ -427,6 +432,35 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       reason('duplicate_missing'),
     );
     expect((await cardOf(kept.account.id, merged.account.id))?.state).toBe('open');
+  });
+
+  it('merges away no customer whose lead is another team’s, under All companies as in the one', async () => {
+    // A team lead of two companies who views both carries no team, so no team's rows are theirs.
+    const everywhere = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: [{ entityId: 1, teamId: teamA }],
+    });
+    const name = `Two teams ${RUN}`;
+    const kept = await importedCustomer({ name, owner: everywhere, team: teamA });
+    const merged = await importedCustomer({ name, owner: everywhere, team: teamA, lead: {} });
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${leadB.id}, team_id = ${teamB}
+                where id = ${merged.leadId}`,
+    );
+    const input = { entityId: 1, keptAccountId: kept.accountId, mergedAccountId: merged.accountId };
+    for (const entityIds of [[1, 2], [1]]) {
+      const attempt = withRequestContext(everywhere, { entityIds }, (context) =>
+        runCommand(mergeCustomers, { context, audit, outbox }, input),
+      );
+      expect(await refusal(attempt)).toMatchObject({
+        code: 'conflict',
+        ...reason('customer_held_by_colleague'),
+      });
+    }
+    const [lead] = await asMigrator(
+      (m) => m<{ account_id: string }[]>`
+        select account_id from opportunities where id = ${merged.leadId}`,
+    );
+    expect(lead?.account_id).toBe(merged.accountId);
   });
 
   it('moves everything to the kept customer, archives the other and undoes it all', async () => {
@@ -1168,6 +1202,128 @@ describe('crm.duplicate.scan, the nightly search', () => {
     expect(page.items.map((i) => i.id)).not.toContain(
       (await candidatesOf(sameName.accountId))[0]?.id,
     );
+  });
+});
+
+describe('two customers of one name', () => {
+  it('are told apart by when and by whom each was added, and what each holds for the reader', async () => {
+    const name = `Shanti ${RUN}`;
+    const known = await importedCustomer({
+      name,
+      phone: phone(),
+      village: `Bagru ${RUN}`,
+      owner: callerA,
+      team: teamA,
+      lead: {},
+    });
+    const bare = await importedCustomer({ name, owner: callerA, team: teamA });
+    const [quote, priceList, pairId] = [newId(), newId(), newId()];
+    const [first, second] = known.accountId < bare.accountId ? [known, bare] : [bare, known];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The bare one came with an import, on an earlier day.
+        await tx`update accounts set created_at = '2026-10-03T06:00:00Z',
+                        created_by = (select id from principals where kind = 'system' limit 1)
+                  where id = ${bare.accountId}`;
+        // A price list of its own, so another suite's can be taken away with this quote left behind.
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+          select ${priceList}, (select id from price_tiers limit 1), 1,
+                 coalesce(max(version), 9400) + 1, '2090-01-01', now()
+            from price_lists`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
+                   accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                   created_by)
+          values (${quote}, 1, ${`DUP/${RUN}/Q`}, '2098-99', ${known.leadId}, ${known.accountId},
+                  (select id from price_tiers limit 1), ${priceList}, 'none',
+                  '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0,
+                  0, 0, 0, 0, ${callerA.id})`;
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id,
+                   account_id, account_type, tier_id, place_of_supply_state, supply_kind, subtotal,
+                   cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${newId()}, 1, ${`DUP/${RUN}/O`}, '2098-99', ${quote}, ${known.leadId},
+                  ${known.accountId}, 'farm', (select id from price_tiers limit 1), '08', 'intra',
+                  0, 0, 0, 0, 0, 0, 0, ${callerA.id})`;
+        await tx`insert into duplicate_candidates (id, entity_id, kind, account_id, other_account_id,
+                   reason, signals_json, confidence, created_by)
+          values (${pairId}, 1, 'customer', ${first.accountId}, ${second.accountId}, 'name_village',
+                  '["same_name"]'::jsonb, 60, ${callerA.id})`;
+      }),
+    );
+    const cardFor = async (who: Principal) => {
+      const { candidates } = await asPrincipal(who, (context) =>
+        listAccountDuplicates(context, { entityId: 1, accountId: known.accountId }),
+      );
+      const card = candidates.find((c) => c.id === pairId);
+      return [card?.first, card?.second].sort((a) => (a?.accountId === known.accountId ? -1 : 1));
+    };
+    const [mine, other] = await cardFor(leadA);
+    const [adder] = await asMigrator(
+      (m) => m<{ name: string }[]>`
+        select display_name as name from principals where id = ${callerA.id}`,
+    );
+    expect(mine).toMatchObject({
+      accountName: name,
+      village: `Bagru ${RUN}`,
+      addedByName: adder?.name,
+      holds: { leads: 1, quotes: 1, orders: 1 },
+    });
+    expect(other).toMatchObject({
+      accountName: name,
+      phoneLast4: null,
+      addedAt: '2026-10-03T06:00:00.000Z',
+      addedByName: null,
+      holds: { leads: 0, quotes: 0, orders: 0 },
+    });
+
+    // What a reader may not see is not counted: the lead, and its quote and order, change hands.
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${leadB.id}, team_id = ${teamB}
+                where id = ${known.leadId}`,
+    );
+    expect((await cardFor(callerA))[0]?.holds).toEqual({ leads: 0, quotes: 0, orders: 0 });
+  });
+
+  it('have one number of leads on the card and in what a merge moves, archived ones apart', async () => {
+    const name = `Kamla ${RUN}`;
+    const made = { name, owner: callerA, team: teamA, lead: {} };
+    const kept = await importedCustomer(made);
+    const merged = await importedCustomer(made);
+    const archived = newId();
+    const pairId = newId();
+    const [first, second] =
+      kept.accountId < merged.accountId
+        ? [kept.accountId, merged.accountId]
+        : [merged.accountId, kept.accountId];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
+                   team_id, archived_at, created_by)
+          select ${archived}, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id, now(),
+                 created_by from opportunities where id = ${merged.leadId}`;
+        await tx`insert into duplicate_candidates (id, entity_id, kind, account_id, other_account_id,
+                   reason, signals_json, confidence, created_by)
+          values (${pairId}, 1, 'customer', ${first}, ${second}, 'name_village',
+                  '["same_name"]'::jsonb, 60, ${callerA.id})`;
+      }),
+    );
+    const pair = {
+      entityId: 1,
+      keptAccountId: kept.accountId,
+      mergedAccountId: merged.accountId,
+    };
+    const { card, moves } = await asPrincipal(leadA, async (context) => ({
+      card: (
+        await listAccountDuplicates(context, { entityId: 1, accountId: merged.accountId })
+      ).candidates.find((c) => c.id === pairId),
+      moves: await countMergeMoves(context, pair),
+    }));
+    const side = card?.first.accountId === merged.accountId ? card.first : card?.second;
+    expect(side?.holds.leads).toBe(1);
+    expect(moves).toMatchObject({ leads: 1, archivedLeads: 1 });
+    // Both do move.
+    const done = await run(leadA, mergeCustomers, pair);
+    expect(done).toMatchObject({ moved: { leads: 2 } });
   });
 });
 

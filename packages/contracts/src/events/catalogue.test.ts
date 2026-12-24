@@ -62,6 +62,8 @@ describe('the event catalogue', () => {
         'agents.brief.requested',
         'calls.dial.completed',
         'calls.missed.recorded',
+        // A failed call transcript, asked for again by a person.
+        'calls.transcript.requested',
         'crm.duplicate.found',
         'crm.enquiry.routed',
         // An enquiry that joined a nurtured lead, told to its owner (p2-fixes).
@@ -148,6 +150,12 @@ describe('the event catalogue', () => {
         'finance.order.paid',
         'finance.order.unpaid',
         'sales.commission.accrued',
+        // HR1's approved leave written on J5's schedule as time away.
+        'hr.leave.approved',
+        // Its cancellation, a changed sign-in, and who goes on visits: the same time away.
+        'hr.leave.changed',
+        'hr.employee.sign_in_changed',
+        'projects.visit_people.changed',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

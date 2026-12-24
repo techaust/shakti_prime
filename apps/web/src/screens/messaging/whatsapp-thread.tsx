@@ -5,7 +5,6 @@ import { Button, EmptyState, Field, Input, Select, StatusBadge, Textarea, toast 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { forwardRef, useEffect, useId, useState } from 'react';
-import { openFile } from '../../actions/files';
 import {
   loadThread,
   returnThread,
@@ -21,18 +20,24 @@ import { MESSAGING_REFUSALS, WHATSAPP_MESSAGE_STATUSES } from '../contract-value
 import { customerHref, isOneOf } from '../customers';
 import { sizeParts } from '../files';
 import { formatDateTime, formatPhone } from '../format';
+import { CustomerFile } from './customer-file';
 
 /**
  * One WhatsApp chat (docs/03-roadmap-appendix/phase2.md §6.1): its messages oldest first with each
  * outbound message's status, files opened through their checks, the reply window, the opt-out and
  * who answers; a reply box while the window is open, else the company's approved templates. The
  * customer's text is shown as stored, masked. Every change goes through its command, then the chat
- * is read again.
+ * is read again; `onAnswered` runs when that read says no reply is waited for any more.
  */
 export const WhatsAppThread = forwardRef<
   HTMLTextAreaElement,
-  { entityId: number; threadId: string; initial?: ThreadViewDto | undefined }
->(function WhatsAppThread({ entityId, threadId, initial }, replyRef) {
+  {
+    entityId: number;
+    threadId: string;
+    initial?: ThreadViewDto | undefined;
+    onAnswered?: () => void;
+  }
+>(function WhatsAppThread({ entityId, threadId, initial, onAnswered }, replyRef) {
   const t = useTranslations('messaging.thread');
   const id = useId();
   const [view, setView] = useState<ThreadViewDto | undefined>(initial);
@@ -51,6 +56,7 @@ export const WhatsAppThread = forwardRef<
         setEarlier([]);
         setCursor(data.nextCursor);
         setReads((n) => n + 1);
+        if (!data.thread.needsReply) onAnswered?.();
       },
     );
   }
@@ -116,7 +122,7 @@ export const WhatsAppThread = forwardRef<
       )}
       <ol aria-label={t('messagesLabel')} className="flex flex-col gap-2">
         {messages.map((m) => (
-          <MessageItem key={m.id} message={m} />
+          <MessageItem key={m.id} message={m} entityId={entityId} offersHeld={view.offersHeld} />
         ))}
       </ol>
       <p className="text-text-muted text-sm">
@@ -241,10 +247,18 @@ function Holders({ view, entityId }: { view: ThreadViewDto; entityId: number }) 
 }
 
 /** One message: who sent it, what it says or carries, when, and how far an outbound one got. */
-function MessageItem({ message }: { message: WhatsAppMessageDto }) {
+function MessageItem({
+  message,
+  entityId,
+  offersHeld,
+}: {
+  message: WhatsAppMessageDto;
+  entityId: number;
+  /** The company's offers wait: WhatsApp rates its number Low. */
+  offersHeld: boolean;
+}) {
   const t = useTranslations('messaging.thread');
   const inbound = message.direction === 'inbound';
-  const opener = useCommand(openFile, `open:${message.id}`);
   const status =
     message.status !== null && isOneOf(WHATSAPP_MESSAGE_STATUSES, message.status)
       ? t(`status.${message.status}`)
@@ -273,26 +287,14 @@ function MessageItem({ message }: { message: WhatsAppMessageDto }) {
       )}
       {message.body === null ? null : <p className="text-sm whitespace-pre-wrap">{message.body}</p>}
       {message.kind === 'media' ? (
-        message.mediaSummary !== null ? (
+        message.mediaSummary?.verdict === 'not_kept' ? (
+          <p className="text-sm">{t('videoNotKept')}</p>
+        ) : message.mediaSummary !== null ? (
           <RemovedFile summary={message.mediaSummary} />
         ) : message.fileId === null ? (
           <p className="text-text-muted text-sm">{t('mediaNotKept')}</p>
         ) : (
-          <div className="flex items-center gap-2 text-sm">
-            <span>{t('file')}</span>
-            <Button
-              size="sm"
-              variant="link"
-              disabled={opener.pending}
-              onClick={() => {
-                opener.run(message.fileId ?? '', (opened) => {
-                  window.open(opened.url, '_blank', 'noopener');
-                });
-              }}
-            >
-              {t('open')}
-            </Button>
-          </div>
+          <CustomerFile entityId={entityId} message={message} />
         )
       ) : null}
       {status === null ? null : (
@@ -303,7 +305,13 @@ function MessageItem({ message }: { message: WhatsAppMessageDto }) {
             : ''}
         </p>
       )}
-      <FailureMessage failure={opener.failure} />
+      {message.isOffer && message.status === 'queued' && (offersHeld || message.isHeld) ? (
+        <p className="text-sm">
+          {t(
+            message.sentByName === null ? 'updateHeld' : offersHeld ? 'offerHeld' : 'offerWaiting',
+          )}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -317,13 +325,20 @@ function RemovedFile({ summary }: { summary: NonNullable<WhatsAppMessageDto['med
   const { contentType, size, verdict, keptYears } = summary;
   // A summary is read field by field: what it could not read is left out of the line.
   const described =
-    contentType !== undefined && size !== undefined && verdict !== undefined
+    contentType !== undefined &&
+    size !== undefined &&
+    verdict !== undefined &&
+    verdict !== 'not_kept'
       ? t('summary', {
           type: contentType.startsWith('image/')
             ? t('photo')
-            : contentType === 'application/pdf'
-              ? t('pdf')
-              : t('other'),
+            : contentType.startsWith('audio/')
+              ? t('sound')
+              : contentType.startsWith('video/')
+                ? t('video')
+                : contentType === 'application/pdf'
+                  ? t('pdf')
+                  : t('other'),
           size: (() => {
             const parts = sizeParts(size);
             return t(parts.unit, { value: parts.value });

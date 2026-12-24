@@ -99,7 +99,7 @@ async function file(
   await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                               status, created_by, account_id, captured_at, captured_lat, captured_lng,
                               captured_accuracy_m)
-    values (${id}, ${entityId}, ${purpose}, 'memory', ${`${String(entityId)}/${purpose}/${id}`},
+    values (${id}, ${entityId}, ${purpose}, 'memory', ${`${String(entityId)}/${purpose}/${id}.pdf`},
             'privacy fixture file', 'image/jpeg', 10, ${sha}, 'ready', ${owner},
             ${options.accountId ?? null},
             ${options.captured === true ? '2098-05-01T05:00:00Z' : null},
@@ -139,9 +139,12 @@ interface Shared {
   tag: string;
 }
 
+/** What a fixture's papers are numbered from. */
+const testNumber = () => 100_000 + Math.floor(Math.random() * 800_000);
+
 async function shared(tx: Tx): Promise<Shared> {
   const tag = testTag(8);
-  const number = 100_000 + Math.floor(Math.random() * 800_000);
+  const number = testNumber();
   const owner = await user(tx, `Privacy owner ${tag}`, ALL_ENTITY_IDS);
   const engineer = await user(tx, `Privacy engineer ${tag}`, [1]);
   const s: Shared = {
@@ -201,12 +204,14 @@ async function shared(tx: Tx): Promise<Shared> {
  * signature, papers, visits, subsidy, inspection and costs, a dispatch, a payment from Tally, a
  * reminder, a loan, a warranty claim, the person's chat and calls. With `secondPerson`, a second
  * person of the same customer with their own phone, chat, paper sent and visit times offered.
+ * Without `partner`, the customer is no referral partner and has no commission: such a customer is
+ * never merged into another.
  */
 async function customer(
   tx: Tx,
   s: Shared,
   label: string,
-  options: { secondPerson?: boolean } = {},
+  options: { secondPerson?: boolean; partner?: boolean } = {},
 ): Promise<
   PrivacyCustomer & {
     second?: { contactId: string; threadId: string; rows: Record<string, string[]> };
@@ -582,6 +587,8 @@ async function customer(
             ${`+91${testPhone()}`}, ${arrival}, 100.00, '2098-05-01T04:00:00Z', '2098-05-01T09:00:00Z', ${o})`;
   add(rows, 'dispatches', ids.dispatch);
   const challanPdf = await file(tx, rows, o, 'challan_pdf');
+  // The labels of its packages, which name the customer and the place.
+  await file(tx, rows, o, 'package_label_sheet');
   const challan = newId();
   await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, pdf_file_id,
                                           created_by)
@@ -612,23 +619,25 @@ async function customer(
   add(rows, 'warranty_claims', ids.claim);
 
   // A referral partner's terms and commission, and a dealer's credit.
-  await tx`insert into referral_partners (account_id, code, created_by)
-    values (${ids.account}, ${`P${String(n)}${s.tag.slice(0, 4)}`.toUpperCase()}, ${o})`;
-  add(rows, 'referral_partners', ids.account);
-  await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
-    values (${ids.commissionRule}, ${ids.account}, 'fixed', 1.00, '2098-04-01', ${o})`;
-  add(rows, 'commission_rules', ids.commissionRule);
-  await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
-                                            commission_rule_id, basis, rate, measure, amount, created_by)
-    values (${ids.commission}, 1, ${ids.account}, ${ids.lead}, ${ids.order}, ${ids.commissionRule}, 'fixed',
-            1.00, 1, 1.00, ${o})`;
-  add(rows, 'commission_accruals', ids.commission);
-  const partnerIncentive = newId();
-  await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, partner_id,
-                                           commission_accrual_id, month, sales_order_id, amount, created_by)
-    values (${partnerIncentive}, 1, 0, 'accrue', 'accrued', 'earned', ${ids.account}, ${ids.commission},
-            '2098-04-01', ${ids.order}, 1.00, ${o})`;
-  add(rows, 'incentive_accruals', partnerIncentive);
+  if (options.partner !== false) {
+    await tx`insert into referral_partners (account_id, code, created_by)
+      values (${ids.account}, ${`P${String(n)}${s.tag.slice(0, 4)}`.toUpperCase()}, ${o})`;
+    add(rows, 'referral_partners', ids.account);
+    await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
+      values (${ids.commissionRule}, ${ids.account}, 'fixed', 1.00, '2098-04-01', ${o})`;
+    add(rows, 'commission_rules', ids.commissionRule);
+    await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
+                                              commission_rule_id, basis, rate, measure, amount, created_by)
+      values (${ids.commission}, 1, ${ids.account}, ${ids.lead}, ${ids.order}, ${ids.commissionRule}, 'fixed',
+              1.00, 1, 1.00, ${o})`;
+    add(rows, 'commission_accruals', ids.commission);
+    const partnerIncentive = newId();
+    await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, partner_id,
+                                             commission_accrual_id, month, sales_order_id, amount, created_by)
+      values (${partnerIncentive}, 1, 0, 'accrue', 'accrued', 'earned', ${ids.account}, ${ids.commission},
+              '2098-04-01', ${ids.order}, 1.00, ${o})`;
+    add(rows, 'incentive_accruals', partnerIncentive);
+  }
   const terms = newId();
   await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
     values (${terms}, 1, ${ids.account}, 1.00, 1, ${o})`;
@@ -839,6 +848,11 @@ async function employee(
   await tx`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
     values (${target}, 1, 'caller', ${userId}, ${team}, 'calls', 'day', '2026-01-01', 10, ${o})`;
   add(rows, 'targets', target);
+  // In no team, as their role says, so the trigger finds nothing to add as this commits.
+  const stay = newId();
+  await tx`insert into team_membership_changes (id, entity_id, user_id, team_id, from_at)
+    values (${stay}, 1, ${userId}, null, '2026-01-01')`;
+  add(rows, 'team_membership_changes', stay);
   const notice = newId();
   await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key)
     values (${notice}, ${userId}, 1, 'lead_assigned', 'opportunity', ${newId()}, ${`privacy:${notice}`})`;
@@ -899,9 +913,10 @@ async function employee(
     values (${leaveType}, 1, ${`privacy leave ${s.tag} ${label}`}, 12, false, true, ${o})`;
   const ask = newId();
   await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days,
-                                       state, requested_by, note)
-    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'requested', ${userId},
-            ${marker})`;
+                                       state, requested_by, note, decided_by, decided_at, withdrawn_by,
+                                       withdrawn_at, withdraw_reason, approved_to_date)
+    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'cancelled', ${userId},
+            ${marker}, ${o}, now(), ${o}, now(), 'privacy leave cancelled', '2098-02-03')`;
   add(rows, 'leave_requests', ask);
   const grant = newId();
   await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days, reason, created_by)
@@ -1023,6 +1038,36 @@ export async function seedPrivacySubjects(): Promise<PrivacySubjectsFixture> {
       };
     }),
   );
+}
+
+let pairsShared: Shared | undefined;
+
+/**
+ * Two customers with a row in every customer-side table, neither a referral partner, for a merge of
+ * one into the other (`customer-merge-coverage.test.ts`): a table that gets its row above is in the
+ * pair without another line. The pairs of one test file share the hub, item and people behind them:
+ * each item made is one more in every later suite's catalogue.
+ */
+export async function seedCustomerPair(): Promise<{
+  owner: string;
+  kept: PrivacyCustomer;
+  merged: PrivacyCustomer;
+}> {
+  const made = await asMigrator((m) =>
+    m.begin(async (tx) => {
+      const base = pairsShared ?? (await shared(tx));
+      // Each pair keeps its own names and numbers.
+      const s = { ...base, tag: testTag(8), number: testNumber() };
+      return {
+        shared: base,
+        owner: s.owner,
+        kept: await customer(tx, s, 'subject', { partner: false }),
+        merged: await customer(tx, s, 'control', { partner: false }),
+      };
+    }),
+  );
+  pairsShared = made.shared;
+  return made;
 }
 
 /** A customer with two people, for the case of one person of a customer with others. */

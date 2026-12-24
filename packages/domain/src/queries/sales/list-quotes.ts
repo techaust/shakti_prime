@@ -5,6 +5,7 @@ import {
   QuoteRefInput,
   QuoteSearchHitDto,
   SearchInput,
+  type Principal,
   type QuoteDto,
   type QuoteRowDto,
   type QuoteSearchHitDto as QuoteSearchHit,
@@ -13,9 +14,12 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, ilike, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { customerReadIn } from '../crm/customer-read-in';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
   sortText,
@@ -72,34 +76,67 @@ export async function listQuotes(
   now: Date = new Date(),
 ): Promise<QuotePageDto> {
   const input = parseQueryInput(ListQuotesInput, rawInput, 'sales.quote.list');
-  const order = quoteOrder();
+  return quotePage([await readQuotes(ctx, input, now)], input.limit, now);
+}
+
+/**
+ * The quotes list of a whole request (`/quotes`): a team reader's is read company by company, so it
+ * shows their teams' quotes of each (`readAcrossCompanies()`). A quote is read with its lead.
+ */
+export async function listQuotesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<QuotePageDto> {
+  const input = parseQueryInput(ListQuotesInput, rawInput, 'sales.quote.list');
+  const parts = await readAcrossCompanies(
+    principal,
+    ['crm.lead.read'],
+    input.entityId,
+    read,
+    (ctx) => readQuotes(ctx, input, now),
+  );
+  return quotePage(parts, input.limit, now);
+}
+
+/** One request context's page of quotes after the cursor, each with its place in the order. */
+async function readQuotes(ctx: QuoteListContext, input: QuoteListFilter, now: Date) {
   const rows = await quoteListQuery(ctx, input, now);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+  return {
+    rows: rows
+      .slice(0, input.limit)
+      .map((row) => ({ row, place: { value: row.sortValue, id: row.id } })),
+    more: rows.length > input.limit,
+  };
+}
+
+/** The page made of one read, or of one read per company. */
+function quotePage(
+  parts: readonly Awaited<ReturnType<typeof readQuotes>>[],
+  limit: number,
+  now: Date,
+): QuotePageDto {
+  const order = quoteOrder();
+  const { rows, more } = mergeParts(order, parts, limit);
   return QuotePageDto.parse({
-    items: page.map((row) => toQuoteRow(row, now)),
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    ),
+    items: rows.map((r) => toQuoteRow(r.row, now)),
+    nextCursor: nextCursor(order, more, rows.at(-1)?.place),
   });
+}
+
+interface QuoteListFilter {
+  entityId?: number | undefined;
+  state?: QuoteState | undefined;
+  cursor?: string | undefined;
+  limit: number;
 }
 
 /**
  * The query `listQuotes` runs, unexecuted, so the plan can be read (`tests/spike/quotes-explain.ts`).
  * Checks the permission and the companies first, as `listQuotes` does.
  */
-export function quoteListQuery(
-  ctx: QuoteListContext,
-  input: {
-    entityId?: number | undefined;
-    state?: QuoteState | undefined;
-    cursor?: string | undefined;
-    limit: number;
-  },
-  now: Date,
-) {
+export function quoteListQuery(ctx: QuoteListContext, input: QuoteListFilter, now: Date) {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const q = schema.quotes;
   const a = schema.accounts;
@@ -198,6 +235,7 @@ export function quoteSearchQuery(ctx: QuoteListContext, input: { q: string; limi
         inArray(q.id, sql`(select app.quote_search_ids(${input.q}, 200))`),
         inArray(q.entityId, [...ctx.entityIds]),
         ilike(q.quoteNo, containsPattern(input.q)),
+        customerReadIn(q.accountId, q.entityId),
       ),
     )
     .orderBy(sql`lower(${q.quoteNo}) = lower(${input.q}) desc`, desc(q.createdAt), desc(q.id))

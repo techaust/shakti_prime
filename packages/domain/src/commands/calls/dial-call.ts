@@ -5,6 +5,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { dialFacts } from '../../queries/calls/dial-plan';
 import { dialPhoneTaken } from '../../queries/calls/provider-calls';
+import { clickToDialOn } from '../../queries/field/feature-flags';
 import { callPurpose } from '../../telecom/call-purpose';
 import { dndIsFresh, planDial, type DialFacts, type DndState } from '../../telecom/dial-plan';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -99,7 +100,9 @@ async function refuseRepeat(ctx: CommandContext): Promise<void> {
  * `checkDial` refuses a call outside calling hours, to a mobile on DND or of unknown DND state for
  * a promotional call, to anyone who withdrew consent to calls, without consent for a service
  * call, or without the company's number for the purpose: every broken rule is listed
- * (`dial_refused`, `refusals`) and nothing is written. The caller must have set their own dial
+ * (`dial_refused`, `refusals`) and nothing is written. A company whose click-to-dial an Executive
+ * turned off (`CLICK_TO_DIAL_FLAG`) refuses an otherwise allowed dial (`click_to_dial_off`), and the
+ * number is dialled by hand. The caller must have set their own dial
  * phone (`dial_phone_missing`), one that is a customer's or a company's number or the number
  * called (`dial_phone_not_own`), and a second press while their last call is still being placed,
  * even at the same moment, is refused (`dial_in_progress`).
@@ -125,6 +128,12 @@ export const dialCall = defineCommand({
       throw new DomainError('conflict', 'the dial breaks a calling rule', {
         reason: 'dial_refused',
         refusals: plan.decision.refusals,
+      });
+    }
+    // After the rules, so a caller told to dial by hand is one who may call this number now.
+    if (!(await clickToDialOn(ctx, input.entityId))) {
+      throw new DomainError('conflict', 'click-to-dial is off for the company', {
+        reason: 'click_to_dial_off',
       });
     }
     const { callerId, series } = plan;

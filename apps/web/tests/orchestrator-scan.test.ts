@@ -33,7 +33,9 @@ import { runOrchestratorScan } from '../src/workers/orchestrator/scan';
 // live company's projects in progress as the agent, longest unchanged first, and a second call the
 // same day records nothing more for a project. What the agent proposes, and how each autonomy
 // treats it, is proved in packages/domain (orchestrator.test.ts). This file works in company 4,
-// with a spending limit of its own for the agent, removed afterwards.
+// with a spending limit of its own for the agent, and has one project of its own in company 1, the
+// first company a scan reads. The limit, the projects and what the agent recorded about them are
+// removed afterwards, and a stopped run's in the set-up, so the next run's scan reaches its own first.
 
 const E = 4;
 let manager: Principal;
@@ -41,10 +43,44 @@ let executive: Principal;
 let projectId: string;
 let secondId: string;
 
+/**
+ * Removes this file's projects, orders and customer, found by the orders' and projects' numbers
+ * (`AG2W/…`), and the agent's runs and proposals about those projects, as the table owner with the
+ * append-only triggers set aside.
+ */
+async function removeRows(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const projects = tx`select id from projects where project_no like 'AG2W/%'`;
+      // A run that proposed nothing names its project in its trace alone.
+      const actions = await tx<{ run_id: string }[]>`
+        delete from agent_actions where agent = 'agent:orchestrator'
+           and input_json ->> 'projectId' in (select p.id::text from (${projects}) p)
+        returning run_id`;
+      const traces = await tx<{ run_id: string }[]>`
+        delete from agent_run_traces where agent = 'agent:orchestrator'
+           and subject_id in (${projects})
+        returning run_id`;
+      const runs = [...new Set([...actions, ...traces].map((r) => r.run_id))];
+      await tx`delete from agent_runs where id = any(${runs})`;
+      await tx`delete from project_milestones where project_id in (${projects})`;
+      const customers = await tx<{ account_id: string }[]>`
+        select distinct account_id from sales_orders where so_no like 'AG2W/%'`;
+      const accounts = customers.map((c) => c.account_id);
+      await tx`delete from projects where project_no like 'AG2W/%'`;
+      await tx`delete from sales_orders where so_no like 'AG2W/%'`;
+      await tx`delete from account_entities where account_id = any(${accounts})`;
+      await tx`delete from accounts where id = any(${accounts})`;
+    }),
+  );
+}
+
 afterAll(async () => {
   await asMigrator(
     (m) => m`delete from agent_configs where agent = 'agent:orchestrator' and entity_id = ${E}`,
   );
+  await removeRows();
   await closeOutboxDb();
   await closeDb();
 });
@@ -97,6 +133,7 @@ function call(body: string, signature?: string): Promise<Response> {
 }
 
 beforeAll(async () => {
+  await removeRows();
   const user = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
     name: 'orchestrator scan manager',
   });
@@ -141,6 +178,21 @@ beforeAll(async () => {
         values (${second}, ${E}, ${`AG2W/PRJ/2098-99/${second.slice(-8)}`}, '2098-99', ${secondOrder},
                 ${account}, 'farmer_pumps', 'none', 'standard', ${manager.id}, '2000-01-02',
                 ${manager.id})`;
+      // One in company 1, where a scan that names no company starts: with nothing there to run, a
+      // call out of time would go on to company 4, whatever another suite left before this one.
+      const firstOrder = newId();
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${account}, 1, ${manager.id}, ${manager.id})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${firstOrder}, 1, ${`AG2W/SO/2098-99/${firstOrder.slice(-8)}`}, '2098-99', ${account},
+                'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
+                ${manager.id}, ${manager.id})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, owner_id, created_by)
+        values (${newId()}, 1, ${`AG2W/PRJ/2098-99/${firstOrder.slice(-8)}`}, '2098-99', ${firstOrder},
+                ${account}, 'farmer_pumps', 'none', 'standard', ${manager.id}, ${manager.id})`;
       await tx`delete from agent_configs where agent = 'agent:orchestrator' and entity_id = ${E}`;
       await tx`insert into agent_configs (id, agent, action_type, entity_id, daily_spend_cap_paise, enabled, created_by)
         values (${newId()}, 'agent:orchestrator', null, ${E}, 100000, true, ${executive.id})`;

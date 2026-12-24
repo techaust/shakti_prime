@@ -3,7 +3,7 @@
 // The seed switches Triage off in the load companies with the agents' own kill switch
 // (`agents.killswitch.set`, as Admin › Agents does) before it writes, records which companies it
 // switched off in its state, and switches them on again afterwards, whatever ends the writes
-// (`guard.ts`): at once on a developer machine, where no queue delivers the events later, and on
+// (`guard.ts`): on a developer machine once its events have been delivered there (`drain.ts`), and on
 // staging once no `crm.lead.created` has waited in the outbox for `SETTLE_MINUTES`, or at the
 // time limit, past which it is switched on anyway and the person is told. A company whose Triage
 // was already off is left as it was.
@@ -20,7 +20,7 @@ import { SEED_OPTIONS } from './options';
 import type { LoadState } from './state';
 
 const TRIAGE = 'agent:triage';
-const LEAD_CREATED = 'crm.lead.created';
+export const LEAD_CREATED = 'crm.lead.created';
 
 export interface TriageDeps {
   operator: Principal;

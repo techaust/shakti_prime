@@ -11,13 +11,21 @@ import {
   WhatsAppMessageDto,
   WhatsAppTemplateDto,
   type MessagingRefusal,
+  type PermissionKey,
+  type Principal,
   type WaitingThreadPageDto as WaitingPage,
+  type WhatsAppFileKind,
+  type WhatsAppFileState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { conciergeAnswersChats } from '../../ai/concierge/availability';
+import { hideAmounts } from '../../messaging/hidden-amounts';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
 // The WhatsApp reads (docs/03-roadmap-appendix/phase2.md §6.1): the chats waiting for a reply on
 // `/messages`, a customer's chats on Account 360 and the Converting workspace, one chat with a page
@@ -126,21 +134,72 @@ export function waitingThreadsSql(
 /** `/messages`: the chats waiting for a reply the caller may answer, keyset. */
 export async function listWaitingThreads(ctx: Ctx, rawInput: unknown): Promise<WaitingPage> {
   const input = parseQueryInput(ListWaitingThreadsInput, rawInput, 'messaging.waiting');
+  return waitingPage(input, [await readWaiting(ctx, input)]);
+}
+
+/**
+ * The waiting chats of a whole request (`/messages`): a chat is read with its customer and answered
+ * under their scope, so a team reader's are read company by company (`readAcrossCompanies()`).
+ */
+export async function listWaitingThreadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<WaitingPage> {
+  const input = parseQueryInput(ListWaitingThreadsInput, rawInput, 'messaging.waiting');
+  return waitingPage(
+    input,
+    await readAcrossCompanies(principal, WAITING_READ, input.entityId, read, (ctx) =>
+      readWaiting(ctx, input),
+    ),
+  );
+}
+
+const WAITING_READ: readonly PermissionKey[] = [
+  'messaging.send',
+  'crm.account.read',
+  'crm.lead.read',
+];
+
+const WAITING_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type WaitingInput = z.output<typeof ListWaitingThreadsInput>;
+
+interface ListedThreads {
+  rows: { place: RowPlace; item: WaitingThreadDto }[];
+  more: boolean;
+}
+
+function waitingPage(input: WaitingInput, parts: readonly ListedThreads[]): WaitingPage {
+  const { rows, more } = mergeParts(WAITING_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return WaitingThreadPageDto.parse({
+    items: rows.map((r) => r.item),
+    nextCursor:
+      more && last !== undefined && last.value !== null
+        ? encodeCursor({ t: last.value, id: last.id })
+        : null,
+  });
+}
+
+/** One request context's page of waiting chats after the cursor, in order. */
+async function readWaiting(ctx: Ctx, input: WaitingInput): Promise<ListedThreads> {
   if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope');
   }
   const rows = (await ctx.tx.execute(
     waitingThreadsSql(ctx, input.limit + 1, input.entityId, cursorOf(input.cursor)),
   )) as unknown as ThreadRow[];
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  return WaitingThreadPageDto.parse({
-    items: page.map(toThread),
-    nextCursor:
-      rows.length > input.limit && last !== undefined && last.last_text !== null
-        ? encodeCursor({ t: last.last_text, id: last.id })
-        : null,
-  });
+  return {
+    rows: rows.slice(0, input.limit).map((row) => ({
+      place: { value: row.last_text, id: row.id },
+      item: toThread(row),
+    })),
+    more: rows.length > input.limit,
+  };
 }
 
 /** A customer's chats in one company, newest customer message first (Account 360, Converting). */
@@ -164,7 +223,7 @@ interface MessageRow extends Record<string, unknown> {
   direction: string;
   kind: string;
   template_name: string | null;
-  template_label: string | null;
+  template: { label: string; category: string } | null;
   template_params: unknown;
   body_masked: string | null;
   file_id: string | null;
@@ -202,9 +261,10 @@ export function threadMessagesSql(
       : sql`(m.created_at, m.id) < (${after.t}::text::timestamptz, ${after.id}::uuid)`;
   return sql`
     select m.id, m.thread_id, m.direction, m.kind, m.template_name,
-           (select wt.label from whatsapp_templates wt
+           (select jsonb_build_object('label', wt.label, 'category', wt.category)
+              from whatsapp_templates wt
              where wt.entity_id = m.entity_id and wt.name = m.template_name
-               and wt.language = 'en') as template_label,
+               and wt.language = 'en') as template,
            m.template_params, m.body_masked, m.file_id, m.media_summary,
            case when m.status = 'queued'
                  and m.send_attempted_at < now() - ${SEND_ANSWER_SECONDS} * interval '1 second'
@@ -239,9 +299,63 @@ export function readMediaSummary(value: unknown): WhatsAppMediaSummaryDto | null
   return WhatsAppMediaSummaryDto.parse(summary);
 }
 
-function toMessage(row: MessageRow): WhatsAppMessageDto {
+/** A file of a chat as its message shows it: what it is, and where its checks stand. */
+interface ShownFile {
+  kind: WhatsAppFileKind;
+  state: WhatsAppFileState;
+}
+
+/** What a file of a chat is, from its checked type and how it came. */
+function fileKind(type: string, sticker: boolean | null): WhatsAppFileKind {
+  if (sticker === true) return 'sticker';
+  if (type.startsWith('audio/')) return 'sound';
+  if (type.startsWith('video/')) return 'video';
+  return type.startsWith('image/') ? 'photo' : 'pdf';
+}
+
+/**
+ * What each file on a page of messages is, and whether it opens, for the files the reader sees. A query of its own, and
+ * none for a page without files: planning the row rules of `files` costs more than the chat's read.
+ */
+async function shownFiles(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, ShownFile>> {
+  const ids = rows.flatMap((row) => row.file_id ?? []);
+  if (ids.length === 0) return new Map();
+  const files = (await ctx.tx.execute(sql`
+    select f.id, f.content_type, f.status, (f.scan_result ->> 'sticker')::boolean as sticker
+      from files f
+     where f.id = any(${`{${ids.join(',')}}`}::uuid[])`)) as unknown as {
+    id: string;
+    content_type: string;
+    status: string;
+    sticker: boolean | null;
+  }[];
+  const stateOf = (status: string): WhatsAppFileState =>
+    status === 'ready' ? 'ready' : status === 'rejected' ? 'refused' : 'checking';
+  return new Map(
+    files.map((f) => [
+      f.id,
+      { kind: fileKind(f.content_type, f.sticker), state: stateOf(f.status) },
+    ]),
+  );
+}
+
+/**
+ * A message as the reader sees it. One no person sent (an order's confirmation, a quote, a payment
+ * reminder, an answer) names no amount to a reader of no order's amounts; what a person wrote, the
+ * customer or a colleague, is shown as they wrote it.
+ */
+function toMessage(
+  row: MessageRow,
+  files: Map<string, ShownFile>,
+  noAmounts: boolean,
+): WhatsAppMessageDto {
+  const file = row.file_id === null ? undefined : files.get(row.file_id);
+  const shown = (text: string) =>
+    noAmounts && row.direction === 'outbound' && row.sent_by_name === null
+      ? hideAmounts(text)
+      : text;
   const params = Array.isArray(row.template_params)
-    ? row.template_params.filter((p): p is string => typeof p === 'string')
+    ? row.template_params.filter((p): p is string => typeof p === 'string').map(shown)
     : null;
   return WhatsAppMessageDto.parse({
     id: row.id,
@@ -249,10 +363,14 @@ function toMessage(row: MessageRow): WhatsAppMessageDto {
     direction: row.direction,
     kind: row.kind,
     templateName: row.template_name,
-    templateLabel: row.template_label,
+    templateLabel: row.template?.label ?? null,
     templateParams: params,
-    body: row.body_masked,
+    isOffer: row.template?.category === 'marketing',
+    isHeld: false,
+    body: row.body_masked === null ? null : shown(row.body_masked),
     fileId: row.file_id,
+    fileKind: file?.kind ?? null,
+    fileState: file?.state ?? null,
     mediaSummary: readMediaSummary(row.media_summary),
     status: row.status,
     refusal: row.refusal as MessagingRefusal | null,
@@ -289,6 +407,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     threadMessagesSql(row.id, row.entity_id, input.limit + 1, cursorOf(input.cursor)),
   )) as unknown as MessageRow[];
   const page = rows.slice(0, input.limit);
+  const files = await shownFiles(ctx, page);
   const last = page.at(-1);
   const holders =
     row.account_id === null && row.wa_id !== null
@@ -324,9 +443,10 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     purpose: string | null;
   }[];
   const holds = ctx.principal.permissions.some((g) => g.key === 'messaging.send');
+  const noAmounts = readsNoOrderAmounts(ctx.principal);
   return ThreadViewDto.parse({
     thread: toThread(row),
-    messages: page.map(toMessage),
+    messages: page.map((m) => toMessage(m, files, noAmounts)),
     nextCursor:
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ t: last.created_text, id: last.id })
@@ -349,6 +469,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     ),
     canSend: holds && row.can_send,
     assistantOn: await conciergeAnswersChats(ctx.tx, row.entity_id),
+    offersHeld: false,
   });
 }
 
@@ -359,13 +480,19 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
  * request's companies, as the caller reads them.
  */
 export async function readWhatsAppCounts(ctx: Ctx): Promise<{
-  numbers: { entityId: number; channelId: string; pending: number; rejected: number }[];
+  numbers: {
+    entityId: number;
+    channelId: string;
+    number: string;
+    pending: number;
+    rejected: number;
+  }[];
   refusals: { refusal: MessagingRefusal; count: number }[];
   failed: number;
 }> {
   const companies = entityList(ctx.entityIds);
   const numbers = (await ctx.tx.execute(sql`
-    select ec.entity_id, ec.id,
+    select ec.entity_id, ec.id, ec.number_e164,
            (select count(*)::int from whatsapp_templates wt
              where wt.entity_id = ec.entity_id and wt.status = 'pending') as pending,
            (select count(*)::int from whatsapp_templates wt
@@ -375,6 +502,7 @@ export async function readWhatsAppCounts(ctx: Ctx): Promise<{
      order by ec.entity_id`)) as unknown as {
     entity_id: number;
     id: string;
+    number_e164: string;
     pending: number;
     rejected: number;
   }[];
@@ -389,6 +517,7 @@ export async function readWhatsAppCounts(ctx: Ctx): Promise<{
     numbers: numbers.map((n) => ({
       entityId: n.entity_id,
       channelId: n.id,
+      number: n.number_e164,
       pending: n.pending,
       rejected: n.rejected,
     })),
@@ -423,6 +552,21 @@ export interface SendFactsRow {
   sentLastHour: number;
   /** The company's own numbers, the only ones a message may name. */
   companyNumbers: string[];
+  /** The WhatsApp number the company has in use, whose quality rating holds its offers. */
+  whatsappNumber: string | null;
+}
+
+/** The WhatsApp number a company has in use, as E.164; null when it has none. */
+export async function activeWhatsAppNumber(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+): Promise<string | null> {
+  const [row] = (await ctx.tx.execute(sql`
+    select number_e164 from entity_channels
+     where entity_id = ${entityId} and channel = 'whatsapp' and is_active`)) as unknown as {
+    number_e164: string;
+  }[];
+  return row?.number_e164 ?? null;
 }
 
 /** The facts the messaging worker checks a queued message against, as the platform reads them. */
@@ -435,9 +579,10 @@ export async function readSendFacts(ctx: Ctx, messageId: string): Promise<SendFa
     ? r.template_params.filter((p): p is string => typeof p === 'string')
     : [];
   const numbers = (await ctx.tx.execute(sql`
-    select number_e164 from entity_channels
+    select number_e164, channel from entity_channels
      where entity_id = ${Number(r.entity_id)} and is_active`)) as unknown as {
     number_e164: string;
+    channel: string;
   }[];
   return {
     messageId: String(r.message_id),
@@ -461,6 +606,7 @@ export async function readSendFacts(ctx: Ctx, messageId: string): Promise<SendFa
     templateStatus: (r.template_status as string | null) ?? null,
     sentLastHour: Number(r.sent_last_hour),
     companyNumbers: numbers.map((n) => n.number_e164),
+    whatsappNumber: numbers.find((n) => n.channel === 'whatsapp')?.number_e164 ?? null,
   };
 }
 

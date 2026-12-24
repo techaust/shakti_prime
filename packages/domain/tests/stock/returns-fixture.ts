@@ -22,6 +22,7 @@ import { postGoodsReceipt } from '../../src/commands/procurement/receipts';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
+import { orderSeen } from '../fixtures/seen';
 import type { ReservationFixture } from './reservation-fixture';
 import type { StockFixture } from './stock-fixture';
 
@@ -245,7 +246,7 @@ export async function receivedOrder(
     deliverToWarehouseId: w.s.hub,
     lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
   });
-  await run(w.checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+  await run(w.checker, approvePurchaseOrder, await orderSeen(w.checker, po.id));
   await run(w.manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
   const poLines = await asMigrator(
     (m) =>

@@ -16,6 +16,8 @@ const JOB: ImportReconciliationDto = {
   refused: 2,
   waiting: 0,
   undone: 0,
+  kept: 0,
+  suggested: 0,
   refusedByReason: [
     { reason: 'required', rows: 1 },
     { reason: 'phone_invalid', rows: 1 },
@@ -40,6 +42,7 @@ describe('the reconciliation of an import', () => {
       'refused',
       'waiting',
       'undone',
+      'kept',
     ]);
     // The lines after the first add up to it.
     expect(lines.slice(1).reduce((sum, l) => sum + l.rows, 0)).toBe(lines[0]?.rows);
@@ -55,6 +58,7 @@ describe('the reconciliation of an import', () => {
       'Not added,2',
       '"Checked, not added yet",0',
       '"Added, then taken back",0',
+      '"Kept, because it is in use",0',
       'Something required was missing,1',
       'The phone number was wrong,1',
       '',

@@ -1,9 +1,10 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { cutAtLastPart, whole } from '../dates';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
-import type { OutboxModel } from '../sync/models';
+import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { SyncEngineProvider } from '../sync/sync-context';
 import { fakeCapture } from '../test/fake-capture';
@@ -71,7 +72,10 @@ async function synced(office: FakeOffice): Promise<SyncEngine> {
   const transport = office.transport(PERSON);
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   const engine = withUploads(
-    createSyncEngine(memoryDatabase(`job-screens-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`job-screens-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );
@@ -85,6 +89,9 @@ const outbox = (engine: SyncEngine) =>
     .query()
     .fetch()
     .then((rows) => rows.sort((a, b) => a.seq - b.seq));
+
+const photosOf = (engine: SyncEngine) =>
+  engine.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
 
 describe('the Today screen', () => {
   it(
@@ -109,13 +116,49 @@ describe('the Today screen', () => {
           />
         </SyncEngineProvider>,
       );
-      expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+      expect(await screen.findByLabelText(t('today.visitsTitle'))).toBeTruthy();
       // The visit, and the other job of the same customer.
-      expect(screen.getAllByText('Bhanwar Lal, Kishangarh')).toHaveLength(2);
-      expect(screen.getAllByText(t('jobs.stepNames.survey')).length).toBeGreaterThan(0);
-      expect(screen.getByText('SS/PRJ/2026-27/0002')).toBeTruthy();
-      await fireEvent.press(screen.getAllByRole('button')[0] as never);
+      expect(screen.getByText(`${t('jobs.stepNames.survey')}, Kishangarh`)).toBeTruthy();
+      expect(screen.getByText('Bhanwar Lal')).toBeTruthy();
+      expect(screen.getByText('Bhanwar Lal, Kishangarh')).toBeTruthy();
+      expect(screen.getByText(cutAtLastPart(whole('SS/PRJ/2026-27/0002')))).toBeTruthy();
+      await fireEvent.press(
+        screen.getByRole('button', {
+          name: t('today.openJobOf', { place: 'Bhanwar Lal, Kishangarh' }),
+        }),
+      );
       expect(opened).toEqual([job.projectId]);
+    },
+    COLD_START_MS,
+  );
+
+  it(
+    'names the subsidy stage of a PM Surya Ghar visit, whose project has no steps',
+    async () => {
+      const office = fakeOffice();
+      const projectId = officeId();
+      office.put('projects', projectId, {
+        ...projectRecord(officeId()),
+        segment: 'residential_rooftop',
+        scheme: 'pm_surya_ghar',
+        flow: 'surya_ghar',
+      });
+      office.put(
+        'schedule_slots',
+        officeId(),
+        slotRecord(projectId, null, new Date(office.now()).toISOString(), {
+          subsidyStage: 'net_metering',
+        }),
+      );
+      const engine = await synced(office);
+      await render(
+        <SyncEngineProvider value={engine}>
+          <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+        </SyncEngineProvider>,
+      );
+      expect(
+        await screen.findByText(`${t('jobs.stageNames.net_metering')}, Kishangarh`),
+      ).toBeTruthy();
     },
     COLD_START_MS,
   );
@@ -129,6 +172,45 @@ describe('the Today screen', () => {
     );
     expect(await screen.findByText(t('today.emptyTitle'))).toBeTruthy();
   });
+
+  it('says it is reading until the phone has read its records, never that nothing is planned', async () => {
+    const office = fakeOffice();
+    seed(office);
+    const engine = await synced(office);
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reading: SyncEngine = {
+      ...engine,
+      waitingCommands: () => slow.then(() => engine.waitingCommands()),
+    };
+    await render(
+      <SyncEngineProvider value={reading}>
+        <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+      </SyncEngineProvider>,
+    );
+    expect(screen.getByText(t('today.reading'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
+    await act(() => {
+      release();
+    });
+    expect(await screen.findByLabelText(t('today.visitsTitle'))).toBeTruthy();
+    expect(screen.queryByText(t('today.reading'))).toBeNull();
+  });
+
+  it('says nothing has come from the office yet on a phone that never reached it', async () => {
+    const office = fakeOffice();
+    office.setOnline(false);
+    const engine = await synced(office);
+    await render(
+      <SyncEngineProvider value={engine}>
+        <TodayScreen onOpenJob={() => undefined} />
+      </SyncEngineProvider>,
+    );
+    expect(await screen.findByText(t('today.notReached'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
+  });
 });
 
 describe('the Job screen', () => {
@@ -137,6 +219,10 @@ describe('the Job screen', () => {
     async () => {
       const office = fakeOffice();
       const job = seed(office);
+      // The office has booked the handover, so the customer can already be asked to sign.
+      const booked = new Date(office.now() + 5 * 24 * 60 * 60_000).toISOString();
+      const handover = [...office.records].find(([, r]) => r.record.key === 'handover')?.[0];
+      office.put('schedule_slots', officeId(), slotRecord(job.projectId, handover ?? null, booked));
       const engine = await synced(office);
       const opened: unknown[] = [];
       await render(
@@ -154,18 +240,23 @@ describe('the Job screen', () => {
       expect(await screen.findByText(t('jobs.phone', { last4: '4321' }))).toBeTruthy();
       expect(screen.getByText('Meena Sharma')).toBeTruthy();
       expect(screen.getByText('Kishangarh, Ajmer, 305801')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: t('jobs.markVisitDone') }));
+      const more = (name: string) =>
+        fireEvent
+          .press(screen.getByRole('button', { name: t('jobs.more') }))
+          .then(() => fireEvent.press(screen.getByRole('button', { name })));
+      // The delivery on its way comes first, so the visit is marked done under More, which asks.
+      await more(t('jobs.markVisitDone'));
+      expect(await outbox(engine)).toEqual([]);
+      await fireEvent.press(await screen.findByRole('button', { name: t('jobs.askYes') }));
       expect(await screen.findByText(t('jobs.visitDoneWaiting'))).toBeTruthy();
       expect((await outbox(engine)).map((r) => [r.name, r.recordId])).toEqual([
         ['projects.slot.done', job.slotId],
       ]);
-      await fireEvent.press(
-        screen.getByRole('button', {
-          name: t('jobs.checklistButton', { step: t('jobs.stepNames.install') }),
-        }),
-      );
+      await more(t('checklist.title', { step: t('jobs.stepNames.install') }));
       expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }]);
-      await fireEvent.press(screen.getByRole('button', { name: t('jobs.signatureButton') }));
+      await fireEvent.press(
+        screen.getByRole('button', { name: `${t('signature.title')}, ${t('jobs.notSigned')}` }),
+      );
       expect(opened).toEqual([{ kind: 'checklist', stepKey: 'install' }, { kind: 'signature' }]);
     },
     COLD_START_MS,
@@ -179,31 +270,35 @@ describe('the Survey screen', () => {
       const office = fakeOffice();
       const job = seed(office);
       const engine = await synced(office);
-      await render(
+      const survey = (shown: boolean) => (
         <SyncEngineProvider value={engine}>
           <SurveyScreen
             projectId={job.projectId}
             onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
+            shown={shown}
           />
-        </SyncEngineProvider>,
+        </SyncEngineProvider>
       );
+      const view = await render(survey(true));
+      /** The person leaves the survey and opens it again: what is typed is handed over. */
+      const leave = async () => {
+        await view.rerender(survey(false));
+        await view.rerender(survey(true));
+      };
       expect(await screen.findByText(t('survey.saveFirst'))).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: t('survey.save') }));
-      expect(await screen.findByText(t('survey.nothingChanged'))).toBeTruthy();
+      await leave();
+      expect(await outbox(engine)).toEqual([]);
       await fireEvent.press(
         screen.getByRole('radio', { name: t('survey.choices.pumpType.submersible') }),
       );
       await fireEvent.changeText(screen.getByLabelText(t('survey.fields.staticLevelM')), 'thirty');
-      await fireEvent.press(screen.getByRole('button', { name: t('survey.save') }));
-      expect(
-        await screen.findByText(
-          t('survey.numberInvalid', { field: t('survey.fields.staticLevelM') }),
-        ),
-      ).toBeTruthy();
+      expect(await screen.findByText(t('survey.notNumber'))).toBeTruthy();
       await fireEvent.changeText(screen.getByLabelText(t('survey.fields.staticLevelM')), '30');
-      await fireEvent.press(screen.getByRole('button', { name: t('survey.save') }));
-      expect(await screen.findByText(t('survey.saved'))).toBeTruthy();
+      await leave();
+      await waitFor(async () => {
+        expect(await outbox(engine)).toHaveLength(1);
+      });
       const [save] = await outbox(engine);
       expect(save?.input).toMatchObject({
         projectId: job.projectId,
@@ -214,18 +309,21 @@ describe('the Survey screen', () => {
         'staticLevelM',
       ]);
       // A site photo, taken here.
-      await fireEvent.press(screen.getByRole('radio', { name: t('survey.sitePhoto') }));
-      await fireEvent.press(await screen.findByRole('button', { name: t('survey.takePhoto') }));
-      expect(
-        screen.getByText(t('photos.position', { lat: '26.50120', lng: '74.85030' })),
-      ).toBeTruthy();
+      const siteTick = `${t('survey.sitePhoto')}, ${t('survey.sitePhotoHint')}`;
+      await fireEvent.press(screen.getByRole('checkbox', { name: siteTick }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('survey.takeName') }));
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
-      expect(await screen.findByText(t('survey.photoWaiting', { number: 1 }))).toBeTruthy();
+      // Its name is read once: by the picture, and not again by the words under it.
+      const named = await screen.findByText(t('photos.number', { number: 1 }));
+      expect(named.props.importantForAccessibility).toBe('no');
+      expect((await photosOf(engine)).map((p) => p.position)).toEqual([HERE]);
       const rows = await outbox(engine);
       expect(rows[1]?.name).toBe('projects.survey.photo.add');
       expect(rows[1]?.input).toMatchObject({ requirementCode: 'site_photos' });
       // Submit waits for every field.
       await fireEvent.press(screen.getByRole('button', { name: t('survey.submit') }));
+      expect(await screen.findByText(t('survey.leftOut', { count: 7 }))).toBeTruthy();
+      expect(screen.queryByText(t('survey.askSubmit'))).toBeNull();
       expect(await outbox(engine)).toHaveLength(2);
     },
     COLD_START_MS,
@@ -250,12 +348,21 @@ describe('the Checklist screen', () => {
         </SyncEngineProvider>,
       );
       await fireEvent.press(await screen.findByRole('button', { name: t('checklist.submit') }));
-      expect(await screen.findByText(t('checklist.incomplete'))).toBeTruthy();
+      expect(await screen.findByText(t('checklist.leftOut', { count: 2 }))).toBeTruthy();
+      expect(screen.getByText(t('checklist.wrong.choice'))).toBeTruthy();
+      expect(screen.getByText(t('checklist.wrong.photo'))).toBeTruthy();
+      expect(await outbox(engine)).toEqual([]);
       await fireEvent.press(screen.getByRole('radio', { name: t('checklist.yes') }));
-      await fireEvent.press(screen.getByRole('button', { name: t('checklist.takePhoto') }));
+      await fireEvent.press(
+        screen.getByRole('button', {
+          name: t('checklist.takeName', { item: 'Photo of the panel' }),
+        }),
+      );
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
       expect(await screen.findByText(t('checklist.photos', { count: 1 }))).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: t('checklist.submit') }));
+      expect(await outbox(engine)).toEqual([]);
+      await fireEvent.press(await screen.findByRole('button', { name: t('checklist.sendYes') }));
       expect(await screen.findByText(t('checklist.sent'))).toBeTruthy();
       const [row] = await outbox(engine);
       expect(row?.name).toBe('projects.qc.submit');
@@ -285,15 +392,22 @@ describe('the Material screen', () => {
           />
         </SyncEngineProvider>,
       );
-      expect(
-        await screen.findByText(t('material.challan', { number: 'SMP/DC/2026-27/0007' })),
-      ).toBeTruthy();
-      expect(screen.getByText(t('material.driver', { name: 'Suresh' }))).toBeTruthy();
+      expect(await screen.findByText(cutAtLastPart(whole('SMP/DC/2026-27/0007')))).toBeTruthy();
+      expect(screen.getByText('Suresh')).toBeTruthy();
       expect(screen.getByText(/SP5-0001/)).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: t('material.recordArrival') }));
-      // No position: the photo is still kept, with its time, and the screen says so.
-      expect(screen.getByText(t('photos.noPosition'))).toBeTruthy();
+      const number = 7;
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('material.photographNamed', { number }) }),
+      );
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
+      // The photo is kept, and nothing is recorded until the person says so.
+      expect(await screen.findByText(t('material.photoTaken'))).toBeTruthy();
+      expect(await outbox(engine)).toEqual([]);
+      // No position: the photo is still kept, with its time.
+      expect((await photosOf(engine)).map((p) => p.position)).toEqual([null]);
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('material.recordNamed', { number }) }),
+      );
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       const [row] = await outbox(engine);
       expect([row?.name, row?.recordId]).toEqual(['inventory.dispatch.arrive', job.dispatchId]);
@@ -342,7 +456,6 @@ describe('the Signature screen', () => {
         <SyncEngineProvider value={engine}>
           <SignatureScreen
             projectId={job.projectId}
-            owner="engineer@shakti.test"
             onBack={() => undefined}
             capture={fakeCapture({ position: HERE })}
             files={files}
@@ -364,6 +477,7 @@ describe('the Signature screen', () => {
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       expect(await screen.findByText(t('signature.needsName'))).toBeTruthy();
       await fireEvent.changeText(screen.getByLabelText(t('signature.name')), 'Bhanwar Lal');
+      const kept = jest.spyOn(engine.database.localStorage, 'set');
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       await waitFor(async () => {
         expect((await outbox(engine)).map((r) => r.name)).toEqual(['projects.handover.sign']);
@@ -372,7 +486,11 @@ describe('the Signature screen', () => {
       expect([...(written[0] ?? new Uint8Array(0)).subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
       const [row] = await outbox(engine);
       expect(row?.input).toMatchObject({ projectId: job.projectId, signerName: 'Bhanwar Lal' });
-      expect(await screen.findByText(/Bhanwar Lal/)).toBeTruthy();
+      // The draft had the signature's id before it was recorded, so it is never taken for another.
+      expect(JSON.stringify(kept.mock.calls[0])).toContain(String(row?.input.signatureId));
+      expect(await screen.findByText(t('signature.signedWaits'))).toBeTruthy();
+      expect(screen.getAllByText('Bhanwar Lal').length).toBeGreaterThan(0);
+      expect(screen.getByText(t('dates.today', { hour: '10:00' }))).toBeTruthy();
     },
     COLD_START_MS,
   );
