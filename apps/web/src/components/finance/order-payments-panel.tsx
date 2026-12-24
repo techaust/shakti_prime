@@ -130,15 +130,24 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
           actionsLabel={t('tab.columns.actions')}
           columns={[
             { id: 'state', label: t('tab.columns.status') },
-            { id: 'issued', label: t('tab.columns.issuedOn') },
             { id: 'total', label: t('tab.columns.total'), numeric: true },
           ]}
           rows={view.proformas.map((proforma) => ({
             key: proforma.id,
             title: (
-              <span className="font-semibold whitespace-nowrap tabular-nums">
-                {proforma.proformaNo}
-              </span>
+              <>
+                <span className="block font-semibold whitespace-nowrap tabular-nums">
+                  {proforma.proformaNo}
+                </span>
+                <span className="text-text-muted text-body-dense block font-normal">
+                  <time dateTime={proforma.issuedAt} className="whitespace-nowrap tabular-nums">
+                    {formatDateTime(proforma.issuedAt)}
+                  </time>
+                  {proforma.issuedByName === null
+                    ? null
+                    : `, ${t('tab.issuedBy', { name: proforma.issuedByName })}`}
+                </span>
+              </>
             ),
             cells: proformaCells(proforma, t),
             actions: (
@@ -189,18 +198,6 @@ function proformaCells(proforma: ProformaDto, t: FinanceT) {
           </span>
         )}
       </span>
-    ),
-    issued: (
-      <>
-        <time dateTime={proforma.issuedAt} className="tabular-nums">
-          {formatDateTime(proforma.issuedAt)}
-        </time>
-        {proforma.issuedByName === null ? null : (
-          <span className="text-text-muted text-body-dense block">
-            {t('tab.issuedBy', { name: proforma.issuedByName })}
-          </span>
-        )}
-      </>
     ),
     total: formatRupees(proforma.totals.grandTotal),
   };

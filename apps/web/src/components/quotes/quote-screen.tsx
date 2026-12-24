@@ -103,8 +103,12 @@ export function QuoteScreen({
   }, [waiting, tries, quote.entityId, quote.id]);
 
   const mayAccept = quote.canAccept && acceptLimit !== undefined;
+  // Beside each other and More, "Open the quotation" and "Record acceptance" are a few pixels too
+  // wide for one line on a phone.
+  const phoneFit = 'max-md:tracking-tight';
   const ask = (what: Asking, label: string) => (
     <Button
+      className={phoneFit}
       onClick={() => {
         setAsking(what);
       }}
@@ -177,8 +181,7 @@ export function QuoteScreen({
         pdfFileId === null ? null : (
           <Button
             variant="secondary"
-            // Beside "Record acceptance" and More it is a few pixels too wide for one line on a phone.
-            className="max-md:tracking-tight"
+            className={phoneFit}
             pending={pdf.opening}
             onClick={() => {
               pdf.open(pdfFileId);
