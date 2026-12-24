@@ -104,8 +104,22 @@ describe('messaging.message.requested (docs/06-api.md §6)', () => {
     ).toBe(false);
   });
 
-  it('answers a held, failed or skipped message with no provider id or reason', () => {
-    for (const status of ['held', 'failed', 'skipped']) {
+  it('answers a held message with why it waits, and only a wait that stays queued', () => {
+    const held = { eventId: IDS.eventB, outcome: 'done', status: 'held' };
+    for (const why of ['marketing_held', 'quality_held']) {
+      expect(MessagingSendResult.safeParse({ ...held, held: why }).success).toBe(true);
+    }
+    expect(MessagingSendResult.safeParse(held).success).toBe(false);
+    // A chat over its hourly limit is delivered again, never held.
+    expect(MessagingSendResult.safeParse({ ...held, held: 'rate_limited' }).success).toBe(false);
+    expect(
+      MessagingSendResult.safeParse({ ...held, held: 'quality_held', refusal: 'opted_out' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('answers a failed or skipped message with no provider id or reason', () => {
+    for (const status of ['failed', 'skipped']) {
       expect(
         MessagingSendResult.safeParse({ eventId: IDS.eventB, outcome: 'done', status }).success,
       ).toBe(true);

@@ -68,6 +68,7 @@ import * as financeValuation from '../../src/queries/finance/stock-valuation';
 import * as availability from '../../src/queries/inventory/availability';
 import * as counts from '../../src/queries/inventory/counts';
 import * as dispatchGates from '../../src/queries/inventory/dispatch-gates';
+import * as dispatchHolds from '../../src/queries/inventory/dispatch-holds';
 import * as dispatchPrint from '../../src/queries/inventory/dispatch-print';
 import * as dispatch from '../../src/queries/inventory/dispatch';
 import * as home from '../../src/queries/inventory/home';
@@ -86,6 +87,7 @@ import * as vendorRead from '../../src/queries/procurement/vendor-read';
 import { readArrivalRecord } from '../../src/queries/projects/field-records';
 import { readStockValuationReport } from '../../src/queries/reports/stock-valuation';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
+import { countSeen, orderSeen } from '../fixtures/seen';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   confirmedOrder,
@@ -165,6 +167,7 @@ const ids = {
   heldOrder: '',
   mailedPo: '',
   lapsing: '',
+  held: '',
 };
 
 /** The answers of the flows' commands, by the person who ran each. */
@@ -391,7 +394,10 @@ beforeAll(async () => {
     });
   }
   await act(store, submitStockCount, { countId: ids.count });
-  await act(manager, postStockCount, { countId: ids.count, note: 'Month-end count' });
+  await act(manager, postStockCount, {
+    ...(await countSeen(manager, ids.count)),
+    note: 'Month-end count',
+  });
 
   // A warranty claim: a replacement from stock at its own cost, the failed pump to its supplier,
   // and the supplier's credit.
@@ -526,6 +532,14 @@ beforeAll(async () => {
     linkedRef: 'DC-G3/0001',
   });
   await act(manager, departDispatch, { entityId: E, dispatchId: ids.lapsing });
+  // A transfer ready to leave with no value recorded, so its gate waits for an e-way bill.
+  ids.held = newId();
+  await asMigrator(
+    (m) => m`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id,
+                                     to_warehouse_id, state, created_by)
+      values (${ids.held}, ${E}, ${800_000_000 + Math.floor(Math.random() * 99_999_999)},
+              'transfer', ${s.hub}, ${s.otherHub}, 'ready', ${manager.id})`,
+  );
   await removeCheck();
   await act(await createTestPrincipal('accounts', [E]), recordStockValuation, {
     entityId: E,
@@ -540,7 +554,7 @@ beforeAll(async () => {
       lines: [{ itemId: ids.pump, qty: '1', rate: RECEIPT_RATE }],
     })
   ).id;
-  await act(checker, approvePurchaseOrder, { purchaseOrderId: ids.mailedPo });
+  await act(checker, approvePurchaseOrder, await orderSeen(checker, ids.mailedPo));
   await act(manager, sendPurchaseOrder, {
     purchaseOrderId: ids.mailedPo,
     via: 'email',
@@ -701,6 +715,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readDispatchGates: (ctx) =>
     dispatchGates.readDispatchGates(ctx, { entityId: E, dispatchId: ids.transfer }),
+  readDispatchHolds: (ctx) =>
+    dispatchHolds.readDispatchHolds(ctx, { entityId: E, dispatchId: ids.held }),
+  readOrderDispatchGates: (ctx) =>
+    dispatchGates.readOrderDispatchGates(ctx, { entityId: E, orderId: ids.order }),
   loadChallanForPrint: (ctx) => dispatchPrint.loadChallanForPrint(ctx, ids.challan),
   readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),
@@ -740,6 +758,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
   // U1
   listVendors: (ctx) => vendorQueries.listVendors(ctx, { limit: 100, includeArchived: true }),
+  findVendorsNamed: (ctx) =>
+    vendorQueries.findVendorsNamed(ctx, { name: `Sweep vendor ${w.f.tag}` }),
   getVendor: (ctx) => vendorQueries.getVendor(ctx, { vendorId: w.vendor }),
   readQuoteComparison: (ctx) => vendorQueries.readQuoteComparison(ctx, { entityId: E }),
   // U2
@@ -793,6 +813,7 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   availability,
   counts,
   dispatchGates,
+  dispatchHolds,
   dispatchPrint,
   dispatch,
   home,

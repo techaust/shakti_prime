@@ -1,6 +1,7 @@
 import {
   AccountDuplicatesDto,
   CustomerMergeMovedDto,
+  CustomerMergePreviewDto,
   DomainError,
   DuplicatePageDto,
   DuplicateRowDto,
@@ -11,7 +12,8 @@ import {
   type DuplicateSideDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -90,13 +92,25 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
   const ph = schema.contactPhones;
   const cs = schema.customerSites;
   const ae = schema.accountEntities;
-  const [accounts, phones, villages, relationships] =
+  const q = schema.quotes;
+  const so = schema.salesOrders;
+  const by = schema.principals;
+  const [accounts, phones, villages, relationships, leadCounts, quoteCounts, orderCounts] =
     accountIds.length === 0
-      ? [[], [], [], []]
+      ? [[], [], [], [], [], [], []]
       : await Promise.all([
           ctx.tx
-            .select({ id: a.id, name: a.name, type: a.type })
+            .select({
+              id: a.id,
+              name: a.name,
+              type: a.type,
+              addedAt: a.createdAt,
+              addedByName: sql<
+                string | null
+              >`case when ${by.kind} = 'user' then ${by.displayName} end`,
+            })
             .from(a)
+            .leftJoin(by, eq(by.id, a.createdBy))
             .where(inArray(a.id, accountIds)),
           ctx.tx
             .select({ accountId: ac.accountId, e164: ph.e164 })
@@ -115,10 +129,28 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
             .from(ae)
             .where(inArray(ae.accountId, accountIds))
             .orderBy(asc(ae.entityId)),
+          // What each customer holds: its leads, quotes and orders the caller may read.
+          ctx.tx
+            .select({ accountId: o.accountId, n: count() })
+            .from(o)
+            .where(and(inArray(o.accountId, accountIds), isNull(o.archivedAt)))
+            .groupBy(o.accountId),
+          ctx.tx
+            .select({ accountId: q.accountId, n: count() })
+            .from(q)
+            .where(inArray(q.accountId, accountIds))
+            .groupBy(q.accountId),
+          ctx.tx
+            .select({ accountId: so.accountId, n: count() })
+            .from(so)
+            .where(inArray(so.accountId, accountIds))
+            .groupBy(so.accountId),
         ]);
   const accountById = new Map(accounts.map((x) => [x.id, x]));
   const phoneOf = new Map(phones.map((x) => [x.accountId, x.e164]));
   const villageOf = new Map(villages.map((x) => [x.accountId, x.village]));
+  const countOf = (counts: readonly { accountId: string; n: number }[], accountId: string) =>
+    counts.find((x) => x.accountId === accountId)?.n ?? 0;
 
   const side = (accountId: string, leadId: string | null): DuplicateSideDto | undefined => {
     const account = accountById.get(accountId);
@@ -132,6 +164,13 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
       phoneLast4: phone === undefined ? null : phone.slice(-4),
       village: villageOf.get(accountId) ?? null,
       entityIds: relationships.filter((r) => r.accountId === accountId).map((r) => r.entityId),
+      addedAt: account.addedAt.toISOString(),
+      addedByName: account.addedByName,
+      holds: {
+        leads: countOf(leadCounts, accountId),
+        quotes: countOf(quoteCounts, accountId),
+        orders: countOf(orderCounts, accountId),
+      },
       opportunityId: lead?.id ?? null,
       pipelineName: lead?.pipelineName ?? null,
       stageName: lead?.stageName ?? null,
@@ -260,6 +299,7 @@ export async function listAccountDuplicates(
   )`;
   const m = schema.customerMerges;
   const merged = schema.accounts;
+  const keptSide = alias(schema.accounts, 'kept_side');
   const [candidates, merges] = await Promise.all([
     ctx.tx
       .select()
@@ -279,12 +319,16 @@ export async function listAccountDuplicates(
         id: m.id,
         entityId: m.entityId,
         mergedAccountId: m.mergedAccountId,
-        mergedAccountName: merged.name,
+        // The name an erasure removed is empty: the card then names no one.
+        mergedAccountName: sql<string | null>`nullif(${merged.name}, '')`,
+        erased: sql<boolean>`coalesce(${merged.erasureReachedAt}, ${merged.anonymisedAt},
+          ${keptSide.erasureReachedAt}, ${keptSide.anonymisedAt}) is not null`,
         moved: m.movedJson,
         mergedAt: m.createdAt,
       })
       .from(m)
       .leftJoin(merged, eq(merged.id, m.mergedAccountId))
+      .leftJoin(keptSide, eq(keptSide.id, m.keptAccountId))
       .where(and(eq(m.keptAccountId, input.accountId), isNull(m.undoneAt)))
       .orderBy(desc(m.createdAt))
       .limit(20),
@@ -296,6 +340,7 @@ export async function listAccountDuplicates(
       entityId: x.entityId,
       mergedAccountId: x.mergedAccountId,
       mergedAccountName: x.mergedAccountName,
+      undoable: !x.erased,
       moved: countsOf(x.moved),
       mergedAt: x.mergedAt.toISOString(),
     })),
@@ -321,15 +366,29 @@ function countsOf(value: unknown): CustomerMergeMovedDto {
     tags: count('tags'),
     consents: count('consents'),
     activities: count('activities'),
+    orders: count('allOrders'),
+    payments: count('payments'),
+    loans: count('loans'),
+    projects: count('projects'),
+    documents: count('documents'),
+    identityDocuments: count('identityDocuments'),
+    products: count('serials'),
+    claims: count('warrantyClaims'),
   });
 }
 
 /**
  * What folding `mergedAccountId` into `keptAccountId` would move, counted under the caller's own
  * policies, for the merge dialog to show before anyone confirms. The merge itself is refused when
- * anything it would move lies outside the caller's scope, so a person who may merge sees it all.
+ * a relationship or a lead it would move lies outside the caller's scope; a project, a paper or a
+ * product moves whether or not the caller may read it, and is counted only for one who may, so the
+ * dialog says whose numbers these are. An archived lead moves too, but no card counts it, so it is
+ * counted apart.
  */
-export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<CustomerMergeMovedDto> {
+export async function countMergeMoves(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<CustomerMergePreviewDto> {
   const input = parseQueryInput(PreviewCustomerMergeInput, rawInput, 'crm.duplicates.preview');
   checkPerson(ctx);
   checkPermission(ctx.principal, 'crm.lead.merge', 'team');
@@ -354,12 +413,21 @@ export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<Cust
           and not exists (select 1 from account_entities k
                            where k.account_id = ${kept}::uuid and k.entity_id = ae.entity_id))::int
         as relationships,
-      (select count(*) from opportunities o where o.account_id = ${from}::uuid)::int as leads,
+      (select count(*) from opportunities o
+        where o.account_id = ${from}::uuid and o.archived_at is null)::int as leads,
+      (select count(*) from opportunities o
+        where o.account_id = ${from}::uuid and o.archived_at is not null)::int as "archivedLeads",
       (select count(*) from tasks t where t.account_id = ${from}::uuid)::int as tasks,
       (select count(*) from opportunity_tags ot where ot.account_id = ${from}::uuid)::int as tags,
       (select count(*) from consents c
         where c.contact_id in (select contact_id from moving_contacts))::int as consents,
+      (select count(*) from quotes q where q.account_id = ${from}::uuid)::int as quotes,
+      (select count(*) from sales_orders so where so.account_id = ${from}::uuid)::int as orders,
+      (select count(*) from projects p where p.account_id = ${from}::uuid)::int as projects,
+      (select count(*) from documents d where d.account_id = ${from}::uuid)::int as documents,
+      (select count(*) from serials s where s.account_id = ${from}::uuid)::int as products,
+      (select count(*) from warranty_claims w where w.account_id = ${from}::uuid)::int as claims,
       (select count(*) from activities a where a.account_id = ${from}::uuid)::int as activities
   `)) as unknown as Record<string, number>[];
-  return CustomerMergeMovedDto.parse(row ?? {});
+  return CustomerMergePreviewDto.parse(row ?? {});
 }

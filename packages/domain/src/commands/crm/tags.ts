@@ -12,6 +12,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { holdLeadCustomer } from '../../crm/hold-customer';
+import { assertConfigScope } from './config-scope';
 import { lockOpportunity, requireEntity } from './opportunity-shared';
 
 type TagRow = typeof schema.tags.$inferSelect;
@@ -27,8 +28,8 @@ function toTagDto(row: TagRow): TagDto {
 
 /**
  * `crm.tag.create` (DATABASE §6.2): a team lead, GM or Executive (`crm.lead.assign`) makes a tag
- * for a company of the request, or for the whole group in a request for every company (the insert
- * policy asks `app.request_covers_group()`). A name already used in that company is refused.
+ * for a company of the request, or for the whole group in a request for every company
+ * (`assertConfigScope()`, and the insert policy after it). A name already used in that company is refused.
  */
 export const createTag = defineCommand({
   name: 'crm.tag.create',
@@ -41,7 +42,8 @@ export const createTag = defineCommand({
   auditFields: ['name'],
   constraintReasons: { tags_entity_name_unique: 'tag_name_taken' },
   async handler(ctx, input) {
-    if (input.entityId !== null) requireEntity(ctx, input.entityId);
+    if (input.entityId === null) await assertConfigScope(ctx, null);
+    else requireEntity(ctx, input.entityId);
     const [row] = await ctx.tx
       .insert(schema.tags)
       .values({
@@ -62,7 +64,10 @@ export const createTag = defineCommand({
   },
 });
 
-/** `crm.tag.archive`: the tag leaves the list to choose from; the leads that carry it keep it. */
+/**
+ * `crm.tag.archive`: the tag leaves the list to choose from; the leads that carry it keep it. A tag
+ * of the whole group goes only in a request for every company, as it was made.
+ */
 export const archiveTag = defineCommand({
   name: 'crm.tag.archive',
   permission: 'crm.lead.assign',
@@ -73,6 +78,11 @@ export const archiveTag = defineCommand({
   auditFields: ['archivedAt'],
   async handler(ctx, input) {
     const t = schema.tags;
+    const [tag] = await ctx.tx
+      .select({ entityId: t.entityId })
+      .from(t)
+      .where(and(eq(t.id, input.tagId), isNull(t.archivedAt)));
+    if (tag?.entityId === null) await assertConfigScope(ctx, null);
     const [row] = await ctx.tx
       .update(t)
       .set({ archivedAt: ctx.now, updatedBy: ctx.principal.id })

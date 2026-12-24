@@ -302,7 +302,14 @@ export function VisitForm({
                 helper={t('reasonHelper')}
                 error={reasonMissing ? t('reasonMissing') : fieldError('overrideReason')}
               >
-                <Textarea name="reason" rows={3} maxLength={300} />
+                <Textarea
+                  name="reason"
+                  rows={3}
+                  maxLength={300}
+                  onChange={() => {
+                    setReasonMissing(false);
+                  }}
+                />
               </Field>
             </>
           ) : null}

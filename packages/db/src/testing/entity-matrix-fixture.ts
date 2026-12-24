@@ -445,6 +445,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table checklists enable trigger checklists_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
+      // F4: a claim's line may name its project.
+      await tx`delete from expense_lines where id::text like ${like}`;
       await tx`delete from project_assignments where id::text like ${like}`;
       await tx`delete from project_milestones where id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
@@ -456,7 +458,6 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
       // F4: check-ins are append-only; check-ins and claims name an employee and a file.
-      await tx`delete from expense_lines where id::text like ${like}`;
       await tx`delete from expense_claims where id::text like ${like}`;
       // FN5: runs are append-only, and a paid claim names its run.
       await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
@@ -562,6 +563,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from provider_calls where id::text like ${like}`;
       await tx`alter table provider_calls enable trigger provider_calls_no_delete`;
       await tx`delete from caller_profiles where id::text like ${like}`;
+      // The sweeps' records (sweep-records.ts): a milestone's send names a chat and its message.
+      await tx`delete from whatsapp_milestone_sends where id::text like ${like}`;
       await tx`alter table whatsapp_messages disable trigger whatsapp_messages_guard`;
       await tx`delete from whatsapp_messages where id::text like ${like}`;
       await tx`alter table whatsapp_messages enable trigger whatsapp_messages_guard`;
@@ -574,6 +577,14 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from lead_qualifications where opportunity_id::text like ${like}`;
       await tx`delete from agent_configs where id::text like ${like}`;
       await tx`delete from user_entity_roles where id::text like ${like}`;
+      // The sweeps' records: a phone names its person; an agent's run and action are append-only.
+      await tx`delete from mobile_devices where id::text like ${like}`;
+      await tx`alter table agent_actions disable trigger agent_actions_append_only`;
+      await tx`alter table agent_runs disable trigger agent_runs_append_only`;
+      await tx`delete from agent_actions where id::text like ${like}`;
+      await tx`delete from agent_runs where id::text like ${like}`;
+      await tx`alter table agent_actions enable trigger agent_actions_append_only`;
+      await tx`alter table agent_runs enable trigger agent_runs_append_only`;
       await tx`delete from users where id::text like ${like}`;
       await tx`delete from import_rows where job_id::text like ${like}`;
       await tx`delete from import_jobs where id::text like ${like}`;
@@ -662,7 +673,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from pipeline_stages where id::text like ${like}`;
       await tx`delete from pipelines where id::text like ${like}`;
       await tx`delete from teams where id::text like ${like}`;
-      await tx`delete from principals where id = ${OTHER_USER_ID}`;
+      await tx`delete from principals
+                where kind = 'user' and id::text like ${like} and id <> ${OWNER_ID}`;
     }),
   );
 }
@@ -1066,6 +1078,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['vendor_quote', per(e, 0x82), 'application/pdf'],
           // Q1: a sheet of QR labels, read with inventory.stock.move.
           ['label_sheet', per(e, 0x90), 'application/pdf'],
+          // A sheet of a dispatch's package labels, read as the other labels are.
+          ['package_label_sheet', per(e, 0xfc), 'application/pdf'],
           // U2: a purchase order's PDF, read with procurement.rate.read.
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
@@ -1273,8 +1287,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, created_by)
           values (${file}, ${e}, 'import', 'matrix', ${`matrix/${file}`}, 'matrix.csv', 'text/csv', 1, ${sha}, ${ownerId})`;
         for (const [purpose, fileId, type] of purposeFiles) {
+          // A package label's file is stored under its own key (files_package_label_key_check).
+          const fileKey =
+            purpose === 'package_label_sheet'
+              ? `${String(e)}/${purpose}/${fileId}.pdf`
+              : `matrix/${fileId}`;
           await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
-            values (${fileId}, ${e}, ${purpose}, 'matrix', ${`matrix/${fileId}`}, 'matrix file', ${type}, 1, ${sha}, 'ready', ${ownerId})`;
+            values (${fileId}, ${e}, ${purpose}, 'matrix', ${fileKey}, 'matrix file', ${type}, 1, ${sha}, 'ready', ${ownerId})`;
         }
         // J3: the company's customer's bill and identity paper, each filed from its own customer
         // document, the paper's last four digits, and a requirement of the company.

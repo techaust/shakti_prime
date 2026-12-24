@@ -7,6 +7,16 @@ declare global {
 
   function describe(name: string, body: () => void): void;
   function it(name: string, body: TestBody, timeout?: number): void;
+  // vs-field's tests: the same case for each row of a table.
+  type Each<R> = <const T extends unknown[]>(
+    rows: T[],
+  ) => (name: string, body: (...row: T) => R) => void;
+  namespace describe {
+    const each: Each<void>;
+  }
+  namespace it {
+    const each: Each<void | Promise<void>>;
+  }
   function beforeEach(body: TestBody): void;
   function afterEach(body: TestBody): void;
   function afterAll(body: TestBody): void;
@@ -15,6 +25,8 @@ declare global {
   namespace expect {
     function objectContaining(value: object): unknown;
     function any(constructor: unknown): unknown;
+    function arrayContaining(values: readonly unknown[]): unknown;
+    function stringMatching(expected: RegExp): unknown;
   }
 
   namespace jest {
@@ -53,7 +65,9 @@ declare global {
       (...args: never[]): T;
       mock: { calls: unknown[][] };
       mockImplementation(implementation: (...args: never[]) => unknown): this;
+      mockImplementationOnce(implementation: (...args: never[]) => unknown): this;
       mockResolvedValue(value: unknown): this;
+      mockClear(): void;
       mockRestore(): void;
     }
 

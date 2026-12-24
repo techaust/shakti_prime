@@ -8,6 +8,7 @@ import { PLAYBOOK_AUDIENCE_VALUES, PLAYBOOK_TYPE_VALUES } from '../../screens/co
 import {
   ASK_SOURCE_KIND_VALUES,
   VOICE_END_REASON_VALUES,
+  VOICE_FAULT_VALUES,
   VOICE_STATE_VALUES,
   VOICE_TOPIC,
 } from '../../screens/voice-values';
@@ -16,6 +17,8 @@ import type { VoiceConnection, VoiceRoom } from './room';
 /** A participant as the adapter reads it: only the voice worker (LiveKit's agent kind) speaks. */
 export interface LiveKitParticipant {
   readonly isAgent: boolean;
+  /** The person at this page. */
+  readonly isLocal: boolean;
 }
 
 /** A track the room hands the page; Shakti's voice is the worker's audio track. */
@@ -57,6 +60,10 @@ export interface LiveKitRoom {
   ): unknown;
   on(event: 'trackUnsubscribed', listener: (track: LiveKitRemoteTrack) => void): unknown;
   on(event: 'reconnecting' | 'reconnected' | 'disconnected', listener: () => void): unknown;
+  on(
+    event: 'connectionQualityChanged',
+    listener: (quality: string, participant: LiveKitParticipant) => void,
+  ): unknown;
   on(event: 'audioPlaybackChanged', listener: (playing: boolean) => void): unknown;
 }
 
@@ -86,10 +93,18 @@ class Channel<T> {
   }
 }
 
+/**
+ * How long LiveKit must call the person's connection poor or lost before the page takes it as weak: a dip
+ * of a few seconds changes nothing.
+ */
+export const WEAK_AFTER_MS = 10_000;
+
 /** The longest caption (`VoiceRoomMessage`). */
 const CAPTION_MAX = 2_000;
 /** The most cited records one answer shows (`VoiceRoomMessage`). */
 const CARDS_MAX = 50;
+/** An id's length (`IdSchema`); the server checks a filing's group itself when the page reads it. */
+const ID_LENGTH = 36;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -151,6 +166,12 @@ function readMessage(payload: Uint8Array): VoiceRoomMessage | undefined {
       return isOneOf(VOICE_STATE_VALUES, value.state)
         ? { type: 'state', state: value.state }
         : undefined;
+    case 'faults':
+      return Array.isArray(value.faults) &&
+        value.faults.length <= VOICE_FAULT_VALUES.length &&
+        value.faults.every((fault) => isOneOf(VOICE_FAULT_VALUES, fault))
+        ? { type: 'faults', faults: value.faults }
+        : undefined;
     case 'cards':
       return Array.isArray(value.cards) &&
         value.cards.length <= CARDS_MAX &&
@@ -159,6 +180,10 @@ function readMessage(payload: Uint8Array): VoiceRoomMessage | undefined {
         : undefined;
     case 'draft':
       return isDraft(value.draft) ? { type: 'draft', draft: value.draft } : undefined;
+    case 'command':
+      return isText(value.groupId, ID_LENGTH)
+        ? { type: 'command', groupId: value.groupId }
+        : undefined;
     case 'minutes':
       return Number.isInteger(value.minutesLeft) &&
         typeof value.minutesLeft === 'number' &&
@@ -180,7 +205,8 @@ function readMessage(payload: Uint8Array): VoiceRoomMessage | undefined {
  * reads the worker's messages on the data channel (`VOICE_DATA_TOPIC`, from the agent only,
  * checked) and sends the page's on it, reliable. LiveKit's reconnect
  * states become the page's own: reconnecting, connected again, or lost when the room drops without
- * the page leaving. Leaving disconnects, which stops the microphone, and takes the voice off the
+ * the page leaving; and its measure of the person's own connection says once when that stays weak
+ * (`WEAK_AFTER_MS`). Leaving disconnects, which stops the microphone, and takes the voice off the
  * page. A join that fails leaves nothing behind.
  */
 export async function liveKitVoiceRoom(
@@ -197,8 +223,16 @@ export async function liveKitVoiceRoom(
   const messages = new Channel<VoiceRoomMessage>();
   const connection = new Channel<VoiceConnection>();
   const sound = new Channel<boolean>();
+  const weak = new Channel<true>();
   const voices = new Set<LiveKitRemoteTrack>();
   let leaving = false;
+  let weakTimer: ReturnType<typeof setTimeout> | undefined;
+  let saidWeak = false;
+
+  function forgetWeak(): void {
+    clearTimeout(weakTimer);
+    weakTimer = undefined;
+  }
 
   function silence(track: LiveKitRemoteTrack): void {
     for (const element of track.detach()) element.remove();
@@ -231,8 +265,21 @@ export async function liveKitVoiceRoom(
   room.on('disconnected', () => {
     if (leaving) return;
     leaving = true;
+    forgetWeak();
     silenceAll();
     connection.emit('lost');
+  });
+  room.on('connectionQualityChanged', (quality, participant) => {
+    if (leaving || saidWeak || !participant.isLocal) return;
+    // `lost` is LiveKit's word for worse than poor, so moving between the two is still weak.
+    if (quality !== 'poor' && quality !== 'lost') {
+      forgetWeak();
+      return;
+    }
+    weakTimer ??= setTimeout(() => {
+      saidWeak = true;
+      weak.emit(true);
+    }, WEAK_AFTER_MS);
   });
   room.on('audioPlaybackChanged', (playing) => {
     sound.emit(!playing);
@@ -242,6 +289,7 @@ export async function liveKitVoiceRoom(
     await room.connect(livekit.url, livekit.participantToken);
   } catch (error) {
     leaving = true;
+    forgetWeak();
     silenceAll();
     await room.disconnect().catch(() => undefined);
     throw error;
@@ -254,6 +302,11 @@ export async function liveKitVoiceRoom(
     },
     onConnection: (handler) => {
       connection.add(handler);
+    },
+    onWeakConnection: (handler) => {
+      weak.add(() => {
+        handler();
+      });
     },
     onSoundBlocked: (handler) => {
       sound.add(handler);
@@ -273,6 +326,7 @@ export async function liveKitVoiceRoom(
     async leave() {
       if (leaving) return;
       leaving = true;
+      forgetWeak();
       silenceAll();
       await room.disconnect();
     },

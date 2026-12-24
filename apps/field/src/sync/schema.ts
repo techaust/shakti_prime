@@ -27,6 +27,7 @@ export const SYNC_TABLES = {
   surveyPhotos: 'survey_photos',
   materialIssues: 'material_issues',
   signatures: 'project_signatures',
+  attendanceEvents: 'attendance_events',
 } as const;
 
 /** Kept beside the tables: when the last sync ended, and whose records the store holds. */
@@ -121,6 +122,12 @@ export const F3_TABLES: readonly TableSchemaSpec[] = [
   },
 ];
 
+/** The person's own check-ins of today and yesterday, as the office recorded them (version 5). */
+export const ATTENDANCE_EVENTS_TABLE: TableSchemaSpec = {
+  name: SYNC_TABLES.attendanceEvents,
+  columns: [...record, { name: 'occurred_at', type: 'string', isIndexed: true }],
+};
+
 /** F3: how far off a photo's position may be, in metres, as the phone read it. */
 export const PHOTO_ACCURACY_COLUMN = {
   name: 'accuracy_m',
@@ -166,7 +173,7 @@ export const OUTBOX_PARENT_COLUMN = {
 } as const;
 
 export const fieldSchema = appSchema({
-  version: 4,
+  version: 5,
   tables: [
     tableSchema({
       name: SYNC_TABLES.projects,
@@ -217,5 +224,6 @@ export const fieldSchema = appSchema({
       ),
     ),
     ...F3_TABLES.map((table) => tableSchema(table)),
+    tableSchema(ATTENDANCE_EVENTS_TABLE),
   ],
 });

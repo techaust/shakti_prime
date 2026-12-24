@@ -3,18 +3,13 @@
 
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
-import { istDay } from './ist';
+import { istToday } from './ist';
 import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The longest window the audit reader accepts, in days (`AuditQueryInput`). */
 const MAX_WINDOW_DAYS = 93;
-
-/** Today's calendar date in India, as `YYYY-MM-DD`. */
-export function istToday(now: Date): string {
-  return istDay(now);
-}
 
 function addDays(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
@@ -96,6 +91,7 @@ const ACTIONS = {
   'org.entity.update': 'entityUpdate',
   'org.channel.set': 'channelSet',
   'org.channel.archive': 'channelArchive',
+  'org.channel.restore': 'channelRestore',
   'crm.phone.dnd_record': 'phoneDndRecord',
   'messaging.message.send': 'whatsappSend',
   'messaging.reply.send': 'whatsappReply',
@@ -113,6 +109,9 @@ const ACTIONS = {
   'messaging.message.claim': 'whatsappClaim',
   'messaging.message.record_send': 'whatsappSendRecorded',
   'messaging.media.attach': 'whatsappMediaAttach',
+  'messaging.media.note_video': 'whatsappVideoNotKept',
+  'messaging.voice_note.play': 'whatsappVoiceNotePlay',
+  'messaging.voice_note.delete': 'whatsappVoiceNoteDelete',
   'messaging.milestone.set': 'whatsappMilestoneSet',
   'messaging.milestone.send': 'whatsappMilestoneSend',
   'messaging.answer.queue': 'whatsappAnswerQueue',
@@ -215,6 +214,8 @@ const ACTIONS = {
   'files.upload.sweep': 'uploadsSweep',
   'files.document.record': 'fileRendered',
   'files.document.retire': 'fileRetired',
+  'files.document.record_deleted': 'retiredFilesDeleted',
+  'files.package_label.expire': 'packageLabelsExpired',
   'print.proof.request': 'printProofRequest',
   'integrations.dlq.replay': 'deadLetterReplay',
   'platform.probe.run': 'deliveryCheck',
@@ -252,6 +253,7 @@ const ACTIONS = {
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
+  'knowledge.file.view': 'knowledgeFileView',
   'knowledge.file.record_index': 'knowledgeFileIndexed',
   'knowledge.file.record_transcript': 'knowledgeTranscriptKept',
   'knowledge.transcript.correct': 'knowledgeTranscriptCorrect',
@@ -310,10 +312,14 @@ const ACTIONS = {
   'calls.recording.attach': 'callRecordingAttach',
   'calls.transcript.attach': 'callTranscriptAttach',
   'calls.transcript.reserve': 'callTranscriptReserve',
+  'calls.summary.hold': 'callSummaryHold',
+  'calls.transcript.record_failure': 'callTranscriptFailure',
+  'calls.transcript.retry': 'callTranscriptRetry',
   'calls.recording.delete': 'callRecordingDelete',
   'calls.recording.play': 'callRecordingPlay',
   'crm.caller_profile.set_dial_phone': 'callerProfileSetDialPhone',
   'voice.session.start': 'voiceSessionStart',
+  'voice.stop.set': 'voiceStopSet',
   'voice.session.token': 'voiceSessionToken',
   'voice.session.record': 'voiceSessionRecord',
   // VC1 Voice Command mode
@@ -457,6 +463,7 @@ const ACTIONS = {
   'projects.slot.done': 'slotDone',
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
+  'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',
@@ -628,6 +635,7 @@ const EVENT_NAMES = {
   'messaging.message.received': 'whatsappReceived',
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
+  'calls.transcript.requested': 'callTranscriptRequested',
   'agents.brief.requested': 'copilotBriefRequested',
   // AU1
   'agents.action.executed': 'agentActionExecuted',
@@ -870,6 +878,7 @@ const CODE_GROUPS = [
   'whatsappMessageKind',
   'whatsappHandler',
   'whatsappHandoffReason',
+  'feature',
   'whatsappTemplateCategory',
   'whatsappTemplateStatus',
   'whatsappTemplatePurpose',
@@ -881,6 +890,7 @@ const CODE_GROUPS = [
   'sourceProvider',
   'callPurpose',
   'callStatus',
+  'transcriptFailure',
   'copilotNoteKind',
   'templateOccasion',
   'inboundLine',
@@ -989,11 +999,6 @@ export const SIGN_IN_DETAILS = ['locked', 'inactive', 'code_required', 'complete
 /** What confirmed a sign-in: the authenticator app or a backup code. */
 export const CONFIRM_METHODS = ['totp', 'backup_code'] as const;
 
-/** Whether `value` is one of `list`, narrowing it for a typed catalogue key. */
-export function oneOf<T extends string>(list: readonly T[], value: string): value is T {
-  return (list as readonly string[]).includes(value);
-}
-
 /**
  * The fields with a name on screen, in the order they are listed, and how their values read:
  * every field a command or a sign-in event writes to the audit trail other than ids, which is
@@ -1027,6 +1032,7 @@ const FIELD_KINDS = [
   ['addressLine2', 'text'],
   ['city', 'text'],
   ['pin', 'text'],
+  ['website', 'text'],
   ['bankAccount', 'text'],
   ['price', 'money'],
   ['reason', 'text'],
@@ -1272,6 +1278,8 @@ const FIELD_KINDS = [
   ['checks', 'number'],
   ['narrativeLength', 'number'],
   ['copilotBriefRequested', 'yesNo'],
+  ['transcriptFailure', 'transcriptFailure'],
+  ['transcriptRetried', 'yesNo'],
   ['occasion', 'templateOccasion'],
   // Calls customers made to the companies' lines (T4)
   ['inboundLine', 'inboundLine'],
@@ -1300,6 +1308,14 @@ const FIELD_KINDS = [
   ['movedTags', 'number'],
   ['movedConsents', 'number'],
   ['movedActivities', 'number'],
+  ['movedOrders', 'number'],
+  ['movedPayments', 'number'],
+  ['movedLoans', 'number'],
+  ['movedProjects', 'number'],
+  ['movedDocuments', 'number'],
+  ['movedIdentityDocuments', 'number'],
+  ['movedProducts', 'number'],
+  ['movedClaims', 'number'],
   ['undoneAt', 'time'],
   ['leftOutColumns', 'number'],
   ['maskedValues', 'number'],
@@ -1345,7 +1361,10 @@ const FIELD_KINDS = [
   ['filterReason', 'agentFilterReason'],
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
+  // The feature switched on or off (admin.flag.set)
+  ['feature', 'feature'],
   ['enabled', 'yesNo'],
+  ['voiceStopped', 'yesNo'],
   // AU1 promotion, Automatic and demotion
   ['decided', 'number'],
   ['unedited', 'number'],
@@ -1743,10 +1762,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
-
-// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
-// above (J4: the serial page's budget).
-export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;

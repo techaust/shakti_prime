@@ -50,6 +50,10 @@ describe('the conflict reasons', () => {
         ['rejected', 'attendance_selfie_missing'],
         ['rejected', 'expense_receipt_missing'],
         ['rejected', 'expense_project_missing'],
+        ['rejected', 'expense_receipts_missing'],
+        ['rejected', 'expense_claim_missing'],
+        ['rejected', 'expense_claim_not_draft'],
+        ['rejected', 'qc_not_signed_off'],
         ['rejected', 'something_new'],
       ] as const) {
         const view = describeConflict({

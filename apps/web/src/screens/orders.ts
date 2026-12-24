@@ -24,10 +24,3 @@ export const ORDER_STATE_TONE: Record<SalesOrderState, StatusTone> = {
   closed: 'neutral',
   cancelled: 'neutral',
 };
-
-/** The states `/orders` offers to show: those an order reaches in Phase 1. */
-export const ORDER_FILTER_STATES = [
-  'draft',
-  'confirmed',
-  'cancelled',
-] as const satisfies readonly SalesOrderState[];

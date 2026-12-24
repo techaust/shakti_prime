@@ -3,11 +3,14 @@ import { asMigrator, principalFor } from '@shakti/db/testing';
 import {
   executeCommand,
   expireWhatsAppMedia,
+  noteWhatsAppVideo,
   recordInboundWhatsApp,
   recordWhatsAppTemplateStatus,
   registerWhatsAppTemplate,
   setEntityChannel,
 } from '@shakti/domain';
+import { createHash } from 'node:crypto';
+import { fileStore } from '../../src/files/store';
 import { PROJECTS, SNAPSHOT_COMPANY, WHATSAPP } from '../support/users';
 
 /**
@@ -40,6 +43,76 @@ async function removedPhoto(entityId: 1 | 3, waId: string): Promise<void> {
   await executeCommand(workers, { entityIds: [entityId] }, expireWhatsAppMedia, {
     entityId,
     messageIds: [recorded.messageId],
+  });
+}
+
+/** One second of a plain tone as an Ogg of Opus, made by ffmpeg: no one's voice. */
+const TONE_OGG = Buffer.from(
+  'T2dnUwACAAAAAAAAAAA5Q12sAAAAAAzJzywBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAADlDXawB' +
+    'AAAA+Saa1wE+T3B1c1RhZ3MNAAAATGF2ZjYwLjE2LjEwMAEAAAAdAAAAZW5jb2Rlcj1MYXZjNjAuMzEuMTAyIGxp' +
+    'Ym9wdXNPZ2dTAACAuwAAAAAAADlDXawCAAAAQSXLGzINFg8QEBEQDxAPERAREBEQDhAPDg4PDQwPDA8ODw0LDgsN' +
+    'Dg0ODA4NDA0LDA0PDAsODQiDbYLQHP3qSf4BP8AIpxqlq/ryRdNu5zt1esUQ7swv0LzgCKE40Hcyqmb2hFSc8N5o' +
+    'CKE40HcrKhl5daFlQTz3lgihONB3L0eNZh1NI5K/LoAIoUzAPermmYzz1v7Mjh1SIAihONB3Mqpb8L0Iu7OA5zkI' +
+    'oTjQdy9Hhx4RTzTp4uAIoTjQdy9HeV7QnDo8p7VYCKE40Hcyql6UYWT2itpsCKFIA0bVUnNh1Uh0dtfHAooIoTjQ' +
+    'dzKqVkffFc+dZoMUCKEvEORd+8G/7xtet5e3OvwIoTjQdzKqVz8obDL0gUI5CKE40Hcyql5St1qxecK3doAIoUgD' +
+    'RtVSfVs4ntdLlSWUCKE4zvwGRj22cSpXA4AIoTjQdzKqW+stzm8LIoc8CKE40Hcyqla9XaihJMJoCKE40Hcyql6P' +
+    '9gbomcAIoUgDRtVSXFiwuUgHEAihUX2NGnXWBenuGp824AihONB3MqpeTa9L/PAIoouEr3qyfsDyKLAIooEu/AIz' +
+    'GDbFOfdegdgIoouEseWzIO1uCMAIoouEsbsCkIazPpDf1JwIoouEseWzIO2DVrcE8Aiii4Sx5bMg7W49hGQ0QAii' +
+    'gS78AjMYNsU58qAIOpRFnjEwaULfsAg6kQainmgRgd+LH0nACDqURZ4xOKr1nc4IOpRFnjEwvuWJE9eCCDqURZ4v' +
+    'MaewLpd9BkAIOpRFni8cdexha+rkCDqRBqKeaBXNgo8vgQgIOpRFnjE4qPg1q4gIOpRFnjEwwrmG3FmnwAg6lEWe' +
+    'LzF0WXLTh+gIOpRFni8lprm2AsAIOpEGop5nPo4Ig8HgCDqURZ4xPM7ai+AIOpRFnjEwR4HPHWwIOpRFni8xReu+' +
+    'l1vcCDqURZ4vG/0mW0EHb56ACDqRBqKedb+8J+faCDqURZ4xOJtflKwIOpRFnjEwxy4pEZDW8wg6lEWeLzFzc56Q' +
+    'pEZPZ2dTAAS4vAAAAAAAADlDXawDAAAAqRQQbQEPCAY6fkI3rwSqvFrLDYuc',
+  'base64',
+);
+
+/**
+ * A voice note from a customer of company 1 (messages.spec.ts), recorded as the platform records
+ * it, its bytes in the journeys' store and its file as the checks leave one that passed.
+ */
+async function voiceNote(waId: string): Promise<void> {
+  const store = fileStore();
+  if (store === undefined) throw new Error('no local file store for the voice note');
+  const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const recorded = await executeCommand(workers, { entityIds: [1] }, recordInboundWhatsApp, {
+    phoneNumberId: WHATSAPP.numbers[1].phoneNumberId,
+    waId,
+    providerMessageId: `wamid.e2e.${newId()}`,
+    kind: 'media',
+    body: null,
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'people',
+  });
+  const fileId = newId();
+  const key = `1/whatsapp_media/${fileId}.ogg`;
+  await store.put(key, TONE_OGG, 'audio/ogg');
+  const sha256 = createHash('sha256').update(TONE_OGG).digest('hex');
+  await asMigrator(async (m) => {
+    await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                               status, created_by)
+            values (${fileId}, 1, 'whatsapp_media', ${store.bucket}, ${key}, ${`${fileId}.ogg`},
+                    'audio/ogg', ${TONE_OGG.length}, ${sha256}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+    await m`update whatsapp_messages set file_id = ${fileId} where id = ${recorded.messageId}`;
+  });
+}
+
+/** A video from a customer of company 1, recorded as the platform records one it does not keep. */
+async function unkeptVideo(waId: string): Promise<void> {
+  const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const recorded = await executeCommand(workers, { entityIds: [1] }, recordInboundWhatsApp, {
+    phoneNumberId: WHATSAPP.numbers[1].phoneNumberId,
+    waId,
+    providerMessageId: `wamid.e2e.${newId()}`,
+    kind: 'media',
+    body: null,
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'people',
+  });
+  await executeCommand(workers, { entityIds: [1] }, noteWhatsAppVideo, {
+    entityId: 1,
+    messageId: recorded.messageId,
   });
 }
 
@@ -97,6 +170,8 @@ export async function ensureWhatsAppJourneys(executiveId: string): Promise<void>
     );
   for (const project of PROJECTS) {
     const customer = WHATSAPP.customers[project];
+    await voiceNote(waIdOf(customer.phone));
+    await unkeptVideo(waIdOf(customer.phone));
     await inbound(1, waIdOf(customer.phone), WHATSAPP.customerMessage);
   }
 

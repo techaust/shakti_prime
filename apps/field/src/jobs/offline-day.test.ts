@@ -109,6 +109,7 @@ function phone(office: FakeOffice, files?: PhotoFiles, by = PERSON): SyncEngine 
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   return withUploads(
     createSyncEngine(memoryDatabase(`offline-day-${String(n)}`), transport, {
+      owner: PERSON,
       now: office.now,
       ...(files === undefined ? {} : { files }),
     }),
@@ -239,7 +240,6 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: at(),
-      owner: '',
     });
     await markVisitDone(engine, { entityId: 2, slotId: j.slotId });
 
@@ -412,9 +412,15 @@ describe('two phones editing one survey', () => {
       canSendAgain: true,
     });
     expect(view.rows[0]).toEqual({
+      field: 'staticLevelM',
       label: 'conflicts.fields.staticLevelM',
       mine: { text: '29' },
       office: { text: '32' },
+      // The person's to choose, with when each was typed and who the other is.
+      asked: true,
+      mineAt: '2026-11-28T06:00:30.000Z',
+      officeAt: '2026-11-28T06:02:00.000Z',
+      officeBy: 'Sunita Devi',
     });
   });
 });
@@ -639,7 +645,6 @@ describe('a signature the office refused', () => {
       signerName: 'Bhanwar Lal',
       position: HERE,
       at: new Date(office.now()).toISOString(),
-      owner: '',
     });
     office.setOnline(true);
     office.loseNextComplete();

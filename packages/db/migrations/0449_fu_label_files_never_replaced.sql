@@ -1,0 +1,1 @@
+ALTER TABLE "files" ADD CONSTRAINT "files_package_label_never_replaced_check" CHECK ("files"."purpose" <> 'package_label_sheet' or ("files"."scan_result" ->> 'rejectReason') is distinct from 'file_replaced');

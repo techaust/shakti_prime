@@ -13,12 +13,12 @@ import {
 import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
 
 // DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
-// customer of company 1 with one person, and a second whose person is erased, made again after a
+// customer of company 1 with one person, and two more whose persons are erased, made again after a
 // run erased them (`e2e/setup/privacy.ts`). The Executive logs a case where the person asks to see
 // their records, takes it in hand, prepares the copy (the worker builds it in the app's own
 // process, as no queue is set up locally), downloads it and marks the case answered; logs an
 // erasure, confirms it and reads what the law kept (DP1b: with the subsidy application of the
-// customer's project); records an incident, when the Board was told,
+// customer's project), and is told first of a customer merged into another's; records an incident, when the Board was told,
 // a step and the close; and saves RCREF's grievance officer, which the public notice shows, and
 // reads the missing-officer notice of a company with none.
 // The General Manager reads the register and a case and cannot change them. Anyone can read the
@@ -124,6 +124,37 @@ test.describe('as the Executive, privacy cases', () => {
     await answer
       .getByLabel('What they were told')
       .fill('Your records are erased; we keep only the record of changes the law requires.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
+  test('says that a customer merged into the person’s is erased too, before it is confirmed', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'Erase their records', j.joinedPerson, 'Asked by letter to be forgotten');
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
+    const erase = page.getByRole('dialog', { name: "Erase this person's records" });
+    await expect(
+      erase.getByText(
+        "Another customer was merged into this person's customer. That customer's details are erased too.",
+      ),
+    ).toBeVisible();
+    await expect(
+      erase.getByText(
+        "If a customer was merged by mistake, undo that merge on the customer's page first. It can't be undone after this.",
+      ),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await erase.getByLabel("I understand the records can't be brought back.").check();
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 customer records')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer.getByLabel('What they were told').fill('Your records are erased.');
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
   });

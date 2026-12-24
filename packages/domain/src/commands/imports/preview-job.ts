@@ -25,6 +25,7 @@ import { previewOpeningStock } from '../../imports/opening-stock-preview';
 import { previewInstalledBase } from '../../imports/installed-base';
 import { itemsBySku, skusByBarcode } from '../../imports/commit-items';
 import { planItemRow, readItemRow } from '../../imports/items';
+import { activeVendorsNamed } from '../../queries/procurement/vendor-read';
 import {
   assertEntityInScope,
   assertGroupImport,
@@ -411,7 +412,10 @@ function previewPinCodes(rows: readonly FileRow[], mapping: PinCodeImportMapping
  * U1: a vendor list. Each row is checked; a GSTIN listed twice is skipped after its first row, and
  * a GSTIN of an archived vendor is refused, since an import changes no archived vendor, unless the
  * rollback of an earlier import archived it, which this import then brings back. A GSTIN already
- * in the master updates that vendor when the rows are added.
+ * in the master updates that vendor when the rows are added. A row with no GSTIN is one new vendor
+ * whatever its name, so the vendors of the list and the other row of the file that share its name
+ * are suggested, as an import of customers suggests a namesake: the person decides, and the row
+ * stays ready.
  */
 async function previewVendors(
   tx: RequestTx,
@@ -423,8 +427,16 @@ async function previewVendors(
     tx,
     checks.flatMap(({ check }) => (check.gstin === null ? [] : [check.gstin])),
   );
+  const namesakes = await activeVendorsNamed(
+    tx,
+    checks.flatMap(({ check }) =>
+      check.state === 'valid' && check.gstin === null ? [check.input.vendor.name] : [],
+    ),
+  );
   const first = new Map<string, number>();
-  return checks.map(({ rowNo, check }) => {
+  // The first two rows that add or update a vendor of each name: enough to name another row to any.
+  const rowsNamed = new Map<string, number[]>();
+  const findings = checks.map(({ rowNo, check }): RowFinding => {
     if (check.state === 'invalid') return invalid(rowNo, check.errors);
     const vendor = check.gstin === null ? undefined : known.get(check.gstin);
     if (vendor !== undefined && !vendor.isActive && !vendor.archivedByRollback) {
@@ -432,6 +444,11 @@ async function previewVendors(
     }
     const earlier = check.gstin === null ? undefined : first.get(check.gstin);
     if (check.gstin !== null && earlier === undefined) first.set(check.gstin, rowNo);
+    const name = matchKey(check.input.vendor.name);
+    if (earlier === undefined && name !== '') {
+      const named = rowsNamed.get(name) ?? [];
+      if (named.length < 2) rowsNamed.set(name, [...named, rowNo]);
+    }
     return {
       row_no: rowNo,
       state: earlier === undefined ? 'valid' : 'skipped',
@@ -440,6 +457,34 @@ async function previewVendors(
       dedupe_json: earlier === undefined ? null : { inFileRowNo: earlier, existing: [] },
     };
   });
+  return findings.map((finding, index) => {
+    const check = checks[index]?.check;
+    if (finding.state !== 'valid' || check?.state !== 'valid' || check.gstin !== null) {
+      return finding;
+    }
+    const name = matchKey(check.input.vendor.name);
+    const vendors = (namesakes.get(name) ?? []).map((v) => v.id);
+    const sameNameRowNo = rowsNamed.get(name)?.find((rowNo) => rowNo !== finding.row_no);
+    if (vendors.length === 0 && sameNameRowNo === undefined) return finding;
+    return {
+      ...finding,
+      dedupe_json: {
+        inFileRowNo: null,
+        existing: [],
+        ...(vendors.length === 0 ? {} : { vendors }),
+        ...(sameNameRowNo === undefined ? {} : { sameNameRowNo }),
+      },
+    };
+  });
+}
+
+/** Whether a ready row may already be on the list, and is not added to the record it matched. */
+function isSuggested(finding: RowFinding): boolean {
+  const dedupe = finding.dedupe_json;
+  if (dedupe === null) return false;
+  return (
+    dedupe.existing.length > 0 || dedupe.vendors !== undefined || dedupe.sameNameRowNo !== undefined
+  );
 }
 
 /**
@@ -543,8 +588,9 @@ function jobCompanies(
  * `imports.job.preview` (IMP-01): every row checked through the input its commit uses, with the
  * findings of each kind: leads and customers with dedupe suggestions by phone and by name and
  * village, each labelled with its reason, and a repeat of an earlier row skipped (for customers,
- * folded into it); offices of the PIN code master checked against the directory's form. A match
- * with an existing customer is only suggested, and the row still imports as a new one, except a
+ * folded into it); offices of the PIN code master checked against the directory's form; vendors
+ * with no GSTIN suggested the vendors and the other row of their name. A match
+ * with an existing customer or vendor is only suggested, and the row still imports as a new one, except a
  * customers row with the mobile number of a customer the caller can see, which is added to that
  * customer. The job records the companies its ready rows name, its own first, and those through
  * which the caller sees a customer a row is linked to: adding the rows and undoing them need a
@@ -664,7 +710,7 @@ export const previewImportJob = defineCommand({
       after: {
         state: 'previewed',
         ...counts,
-        suggested: findings.filter((f) => (f.dedupe_json?.existing.length ?? 0) > 0).length,
+        suggested: findings.filter(isSuggested).length,
         linked: findings.filter((f) => f.dedupe_json?.linkedTo !== undefined).length,
         companies: entityIds?.length ?? null,
       },

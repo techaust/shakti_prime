@@ -239,6 +239,25 @@ describe('webhooks.event.replay (Process again)', () => {
     }
   });
 
+  it('is refused to an Executive of one company, who is told to choose All companies', async () => {
+    const id = await failed();
+    const executive = await createTestPrincipal('executive');
+    await expect(
+      asPrincipal({ ...executive, entityIds: [2] }, (context) =>
+        runCommand(replayWebhook, { context, audit, outbox }, { inboxId: id }),
+      ),
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'webhook_needs_all_companies' },
+    });
+    const [row] = await asMigrator(
+      (m) =>
+        m<{ failed: boolean }[]>`
+          select failed_at is not null as failed from webhook_inbox where id = ${id}`,
+    );
+    expect(row).toEqual({ failed: true });
+  });
+
   it('puts a failed row back once, audited under no company, and refuses a row that has not failed', async () => {
     const executive = await createTestPrincipal('executive');
     const id = await failed();

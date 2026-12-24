@@ -1,0 +1,72 @@
+import type { Database } from '@nozbe/watermelondb';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { dropOldDrafts } from '../capture/drafts';
+import type { PhotoFiles } from '../jobs/photo-files';
+import { clearShownAlerts, dropAlertToken } from '../push/alerts';
+import { forgetRecords } from '../sync/engine';
+import { startSyncLoop, type LoopOutcome } from '../sync/loop';
+import type { Session } from './session';
+import { useSession } from './session-context';
+
+/*
+ * What a phone does once it is signed out, whoever ended the sign-in (docs/07-security.md §2,
+ * Mobile): the records pulled from the office leave it, with the unsaved forms of anyone signed out
+ * for 30 days, its Firebase token is dropped, the alerts it shows are taken down, and the office
+ * hears of a sign-out it was not told of. Each is found again from what the phone keeps, so
+ * an app closed halfway, or a phone with no signal, goes on at its next start or its next try.
+ */
+
+type SignedOut = Pick<Session, 'sendOwedSignOut'>;
+
+/** One try of it all; no part waits for another, or is stopped by its failure. */
+export async function signedOutWork(
+  session: SignedOut,
+  database: Database,
+  { files, now = Date.now }: { files?: PhotoFiles; now?: () => number } = {},
+): Promise<LoopOutcome> {
+  const empty = async () => {
+    // First, since it notes when the person left: their forms wait 30 days from then.
+    await forgetRecords(database, now());
+    await dropOldDrafts({ database, now, files });
+  };
+  const [emptied, dropped, told] = await Promise.allSettled([
+    empty(),
+    dropAlertToken(),
+    session.sendOwedSignOut(),
+    clearShownAlerts(),
+  ]);
+  if (told.status === 'fulfilled' && told.value.kind !== 'done') return told.value;
+  const done =
+    emptied.status === 'fulfilled' &&
+    dropped.status === 'fulfilled' &&
+    dropped.value &&
+    told.status === 'fulfilled';
+  return done ? { kind: 'done' } : { kind: 'offline' };
+}
+
+/**
+ * Runs it while the sign-in screen shows, with the sync loop's own waits: at once, back on the
+ * screen, every 30 seconds with no signal, and after a back-off when the office cannot answer.
+ */
+export function useSignedOutWork(database: Database, files?: PhotoFiles): void {
+  const session = useSession();
+  useEffect(
+    () =>
+      startSyncLoop(
+        { syncOnce: () => signedOutWork(session, database, files === undefined ? {} : { files }) },
+        {
+          onForeground(listener) {
+            const subscription = AppState.addEventListener('change', (next) => {
+              if (next === 'active') listener();
+            });
+            return () => {
+              subscription.remove();
+            };
+          },
+          endsSession: () => false,
+        },
+      ),
+    [session, database, files],
+  );
+}
