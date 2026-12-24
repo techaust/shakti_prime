@@ -2,9 +2,9 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { AfterPage } from '../screens/after-page';
 import type { InView } from '../screens/company-tabs';
 import { leftFields, watchFields } from '../screens/typed-fields';
-import { useAfterPage } from '../screens/use-after-page';
 import type { CompanyOption } from './menu-triggers';
 
 const loadQuestion = () => import('./other-tab-question').then((m) => m.OtherTabQuestion);
@@ -35,6 +35,5 @@ function Follow({ companies, shown }: { companies: readonly CompanyOption[]; sho
   useEffect(() => watchFields(), []);
   useEffect(() => leftFields, [pathname]);
 
-  const Question = useAfterPage(loadQuestion);
-  return Question === undefined ? null : <Question companies={companies} shown={shown} />;
+  return <AfterPage load={loadQuestion} companies={companies} shown={shown} />;
 }
