@@ -85,8 +85,11 @@ const returnFound = (find: WorkSearch): SQL => sql`and (
            ${
              find.serial === undefined
                ? sql``
-               : sql`r.id in (select rs.return_id from stock_return_serials rs
-                       join serials s on s.id = rs.serial_id
+               : // Each returned serial is looked up, and not every serial of the companies read: a
+                 // person who counts is asked of each one whether a count hides it.
+                 sql`r.id in (select rs.return_id from stock_return_serials rs
+                       cross join lateral (select s.serial_no from serials s
+                                            where s.id = rs.serial_id offset 0) s
                       where s.serial_no ilike ${find.serial}) or`
            }
            ${fromCustomer('dispatch', sql`r.dispatch_id`, find)}
