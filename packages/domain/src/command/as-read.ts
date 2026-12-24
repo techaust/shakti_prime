@@ -41,6 +41,8 @@ function textMeaning(text: string): string {
  * A fact by what it means, not how it is written: `10`, `"10"` and `"10.000"` are one quantity, a
  * `Date` and its ISO text one instant (to the millisecond), a value left out and null one absence.
  * A list keeps its order; a DTO whose list has none sorts it.
+ * Text that reads as a number counts as one, so a code of that kind (a clause `1.10`) is given a
+ * letter before it by its DTO.
  */
 function meaningOf(value: unknown): unknown {
   if (value === undefined || value === null) return null;

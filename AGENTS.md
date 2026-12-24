@@ -157,6 +157,18 @@ export const createTag = defineCommand({
 - A command action takes the form's key as its optional second argument and passes it through `commandOptions(meta, idempotencyKey)`. The runner claims it after the guard, so a test of a replay must use the same principal, command and input.
 - A replay writes no audit row and no event. A test that counts the effect of a repeat filters by its own random name or key, since the suites never clean `idempotency_keys` or the CRM tables.
 
+**What the page showed.** A press does what the person read, or is refused with what changed since (`conflict`, `changed_since_read`, `details.asRead`). A lock alone does not do this: the second of two people would still act on what they never saw.
+1. The input takes `seen`: the facts the page or its question showed on which the press rests (what is paid, sent, told or replaced), as the page's DTO writes them. Keep `seen` optional only while a screen does not send it yet.
+2. The handler takes the row's lock, reads the same facts again, and calls `assertAsRead(ctx, { seen, now, dto, by: { id: row.updatedBy, at: row.updatedAt } })` (`src/command/as-read.ts`) before its transition and its first write. A list of rows is locked too, or its header is, by every command that changes them.
+3. `dto` is a plain `z.object` of what **this** caller may read, so a rate, a cost or a margin leaves both sides for a person without its permission. Numbers, instants and nulls are compared by meaning; a list keeps its order, so a DTO whose list has none sorts it in a transform.
+4. Leave `by.id` out where the page shows no names. Facts too long to send back go as one `markOf(facts)`, made by the page's query and again by the command, never of a fact its reader may not see.
+5. A number of twelve digits in `seen` (a bank account, a serial) is named in `unmaskedFields` with its path, or it never matches. A supplier rate or a cost in `seen` stays out of the audit trail through `auditInput`.
+6. The page: `const { seen, changed } = useAsRead(facts, failure)` (`components/screens/use-as-read.ts`), `seen` in the action's input, and `changed({ <fact>: { label, show } })` as the `changed` of `Question`, or drawn with `ChangedFacts` (`@shakti/ui/changed-facts`) in a form. While there is one, the failure's own sentence is not shown beside it.
+7. The answer passes `toResult()` and `useCommand()` by itself; the key stays, since a refusal stores nothing.
+8. The test, on two connections (`packages/domain/tests/commands/as-read.test.ts` is the pattern): read the page as the first person with `executeQuery()`, commit the second person's change with the real command, press as the first with `executeCommand()`. The refusal names what changed, the record is as the second person left it, and a press with `asRead.now` passes. Once more with the change still open (`heldCommand()`, `meets()`), and once as a person without the permission of a restricted fact.
+
+A command whose input names everything it writes, that only adds a row of its own, or whose state machine refuses the second press needs none of this. A form of one setting that is saved whole may send the time alone (`ExpectedUpdatedAtSchema`).
+
 **Adding a command, step by step.**
 1. Input and strict DTO in `packages/contracts`; a new error reason gets a sentence in the `errors.*` catalogue of `apps/web/messages/en.json`.
 2. `defineCommand` in `packages/domain/src/commands/<module>/`, registered in `packages/domain/src/command/registry.ts`.
