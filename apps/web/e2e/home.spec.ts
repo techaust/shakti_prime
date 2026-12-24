@@ -123,7 +123,9 @@ test.describe('a tele-caller', () => {
     await expect(month.getByText('0 of 6')).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
-    await snap(page, 'home-caller', { mask: [page.getByText(/\b20\d\d\b/)] });
+    await snap(page, 'home-caller', {
+      mask: [page.getByText(/\b20\d\d\b/), page.getByText(/after today|last day/)],
+    });
 
     // The line opens the very records it counts, and they lead back.
     await line(page, '3 callbacks are late')
