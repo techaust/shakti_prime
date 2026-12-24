@@ -1,7 +1,15 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 01:27 UTC
+updated: 24-12-2026 02:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 844
+role: fix
+branch: fix/fu-lockfile-judged
+run_file: docs/runs/phase7/fu-lockfile-judged.md
+wait_for: none
+done_when: report: fu-lockfile-judged last hole
+note: Before the projects' screens, short. Seat 6's check stands in the run file: finding 1 (high) as proposed, hasBin is listed by the package's name alone, with its tests, each look seen to fail without it, and the trial with pnpm's install scripts ON this time, with a command called node, sh, npm and pnpm, under a workspace package, under one of the four allowed ones and under another package's entry; finding 2 with it, a pair only where the peer's entry has hasBin. SECURITY paragraph 8 and the report say what is then true. The label that goes though the approved lockfile was pushed byte for byte: a follow-up, one line in the report. allowBuilds stays as it is.
 
 lane: 812
 role: build
