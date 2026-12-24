@@ -201,6 +201,15 @@ Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands o
 
 Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. `feat/vs-people` holds its last mends, Money's last points and `main` (#491): take it in, finish what needs no database, and report `vs-people-hr fixes` with the list of pictures.
 
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51668694971`: db and web passed whole. **Two are this branch's:**
+
+1. `tests/commands/salary-sheets.test.ts`, "what may still change the sheet is all said (a check before it is made)": the database is given the date `undefined-11-11`; the test's year is not there.
+2. `tests/queries/record-place.test.ts`, "customer: each role finds what row security shows it, in its company alone": for the Executive it expects false and gets true. Say whether a row of this branch's tests is left in the other company, or whether it falls on `main` too.
+
+The sizing's time and `finance.expense.claim.reject` are mended on `feat/vs-people` (e9aa6914b, 0ab2e60c0), which also holds Money's last points since: take it in once more at the end (f9514c23c). The journeys failed on pictures alone, but for the second tries that follow from them.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
