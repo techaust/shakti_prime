@@ -244,6 +244,21 @@ Well built, and rightly stopped where the brief says to cut. Points 18 to 20 go 
 
 From `feat/vs-settings-people`: `recordPlace.title.checkIn` fails `copy-lint` (more than 24 characters under a button's key), and `help/hr-people.md` says "leave types" where the page says *Kinds of leave*. The staff list opens on *people without a shift* by its address, so that Shifts can lead there (`feat/vs-people-hr` builds that list: tell it).
 
+### 24-12-2026, the lead: the review of points 12 to 17
+
+Read as the people who use it would, and the first finding is what every manager would have met on the first morning. **All fifteen are mended in one round,** 1 first, with the two small ones of the lead's last note:
+
+1. **Finding 1:** on the day itself too, approved leave, a holiday and a day off come first; nobody who need not come is counted among those who have not. The red mark is for somebody who should be here. One rule for the Overview, the team's day, the staff list and Home (`feat/vs-home` counts *Not in yet* too: hold the two against each other in a test).
+2. **Finding 2:** a second correction builds on what stands now, the accepted one included; the decider reads what goes and what comes.
+3. **Finding 3:** the sentences and *Present x of n* count working days of the person's own shift, the same way as the leave page. What the salary sheet counts stays as it is: that question lies with the client's accountant (client actions, 7b).
+4. **Finding 4:** the Overview reads every company the person works in, each named.
+5. **Finding 6:** "Released", and where it goes from there: "It is paid with your salary."
+6. **Finding 7:** the sentence comes into view and is read out, on every form of this slice.
+7. **Finding 15:** yes: the newest day with neither a check-in nor leave stands under *For you to do*, with the number of the others.
+8. **For the money area's claim:** a spend with a receipt says so ("Receipt", with its sign) wherever it is listed.
+
+`feat/vs-people-hr` stands on this branch and takes the mends in. Then `report: vs-people fixes` with your scores and the list of pictures; the same reviewer looks again.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
