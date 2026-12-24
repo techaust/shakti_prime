@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import type { Route } from 'next';
 import Link, { useLinkStatus } from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -9,7 +8,7 @@ import type { ReactNode } from 'react';
 export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Button asChild variant="secondary" size="sm">
-      <Link href={href as Route} scroll={false} replace prefetch={false}>
+      <Link href={href} scroll={false} replace prefetch={false}>
         <Working>{children}</Working>
       </Link>
     </Button>

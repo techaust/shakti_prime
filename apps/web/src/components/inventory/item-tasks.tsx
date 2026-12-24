@@ -211,38 +211,24 @@ export function ItemMore({
   links: readonly MoreItem[];
 }) {
   const t = useTranslations('inventory.itemPage');
-  return (
-    <TaskMenu
-      label={label}
-      lines={[
-        ...(rights.move
-          ? [
-              {
-                id: 'move',
-                label: t('moveBins'),
-                task: { kind: 'move' },
-              },
-            ]
-          : []),
-        ...(rights.levels
-          ? [
-              {
-                id: 'level',
-                label: rules.length === 0 ? t('setLevel') : t('changeLevel'),
-                task: { kind: 'level' },
-              },
-              ...rules.map((rule) => ({
-                id: `remove-${rule.id}`,
-                label: t('removeLevel', { hub: rule.hubName }),
-                serious: true,
-                task: { kind: 'remove_level', rule },
-              })),
-            ]
-          : []),
-        ...links,
-      ]}
-    />
-  );
+  const lines: Line[] = [];
+  if (rights.move) lines.push({ id: 'move', label: t('moveBins'), task: { kind: 'move' } });
+  if (rights.levels) {
+    lines.push({
+      id: 'level',
+      label: rules.length === 0 ? t('setLevel') : t('changeLevel'),
+      task: { kind: 'level' },
+    });
+    for (const rule of rules) {
+      lines.push({
+        id: `remove-${rule.id}`,
+        label: t('removeLevel', { hub: rule.hubName }),
+        serious: true,
+        task: { kind: 'remove_level', rule },
+      });
+    }
+  }
+  return <TaskMenu label={label} lines={[...lines, ...links]} />;
 }
 
 /**
@@ -264,6 +250,25 @@ export function HoldActions({
   const button = useRef<HTMLButtonElement>(null);
   const extends_ = rights.extend !== null && !hold.extended;
   const now = extends_ && hold.endsSoon;
+  const lines: Line[] = [];
+  if (extends_ && !now) {
+    lines.push({
+      id: 'extend',
+      label: t('extendHold'),
+      task: { kind: 'hold', change: 'extend', hold },
+    });
+  }
+  if (rights.adjust) {
+    lines.push(
+      { id: 'move', label: t('moveHold'), task: { kind: 'hold', change: 'move', hold } },
+      {
+        id: 'release',
+        label: t('releaseHold'),
+        serious: true,
+        task: { kind: 'hold', change: 'release', hold },
+      },
+    );
+  }
   return (
     <span className="inline-flex items-center gap-2">
       {now ? (
@@ -279,35 +284,7 @@ export function HoldActions({
           {t('extend')}
         </Button>
       ) : null}
-      <TaskMenu
-        label={t('holdMore', { who })}
-        lines={[
-          ...(extends_ && !now
-            ? [
-                {
-                  id: 'extend',
-                  label: t('extendHold'),
-                  task: { kind: 'hold', change: 'extend', hold },
-                },
-              ]
-            : []),
-          ...(rights.adjust
-            ? [
-                {
-                  id: 'move',
-                  label: t('moveHold'),
-                  task: { kind: 'hold', change: 'move', hold },
-                },
-                {
-                  id: 'release',
-                  label: t('releaseHold'),
-                  serious: true,
-                  task: { kind: 'hold', change: 'release', hold },
-                },
-              ]
-            : []),
-        ]}
-      />
+      <TaskMenu label={t('holdMore', { who })} lines={lines} />
     </span>
   );
 }

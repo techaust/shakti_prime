@@ -64,7 +64,7 @@ export default async function StockCountsPage({
         company: asked === undefined ? undefined : String(asked),
         view,
         state,
-      }) as Route,
+      }),
     );
   }
   const steps = stepsParam(query.show);
@@ -201,7 +201,7 @@ export default async function StockCountsPage({
             message={t('empty.noMatchNote')}
             action={
               <Button asChild variant="secondary">
-                <Link href={withQuery(PATH, { ...kept, view, state: undefined }) as Route}>
+                <Link href={withQuery(PATH, { ...kept, view, state: undefined })}>
                   {t('empty.showAll')}
                 </Link>
               </Button>

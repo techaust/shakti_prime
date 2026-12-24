@@ -55,7 +55,6 @@ const SCREENS_IN_ONE_LUMP = [
   'agents/shadow-review-page.tsx',
   'customers/account-screen.tsx',
   'finance/expense-claim-screen.tsx',
-  'inventory/serial-screen.tsx',
   'inventory/warranty-claim-screen.tsx',
   'orders/order-screen.tsx',
   'privacy/privacy-case-screen.tsx',

@@ -79,7 +79,7 @@ export default async function DispatchesPage({
   // The filters read the address, so an address of before becomes today's first.
   const former = formerSection(query.view);
   if (former !== undefined) {
-    redirect(withQuery(PATH, { company: one(query.company), q: one(query.q), ...former }) as Route);
+    redirect(withQuery(PATH, { company: one(query.company), q: one(query.q), ...former }));
   }
   const { view, kind } = dispatchAsk(query.view, query.kind);
   const q = one(query.q)?.slice(0, 80);
@@ -136,7 +136,7 @@ export default async function DispatchesPage({
         ? {
             secondary: (
               <Button asChild variant="secondary">
-                <Link href={withQuery('/orders', { company: kept.company }) as Route}>
+                <Link href={withQuery('/orders', { company: kept.company })}>
                   <OrdersIcon aria-hidden />
                   {t('openOrders')}
                 </Link>
@@ -302,7 +302,7 @@ async function Nothing({
       message={q === undefined ? t('noMatchNote') : t('notFoundNote')}
       action={
         <Button asChild variant="secondary">
-          <Link href={withQuery(PATH, { company, view }) as Route}>{t('showAll')}</Link>
+          <Link href={withQuery(PATH, { company, view })}>{t('showAll')}</Link>
         </Button>
       }
     />

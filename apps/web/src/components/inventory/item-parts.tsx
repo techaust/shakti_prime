@@ -100,7 +100,7 @@ export async function ItemBand({
         : {
             action: (
               <Button asChild variant="secondary">
-                <Link href={door.href as Route}>{door.label}</Link>
+                <Link href={door.href}>{door.label}</Link>
               </Button>
             ),
           })}
@@ -437,13 +437,11 @@ export async function ItemVendors({
                 cell: (row: Supplier) => (
                   <Button asChild size="sm" variant="secondary">
                     <Link
-                      href={
-                        withQuery('/procurement/orders/new', {
-                          company: String(entityId),
-                          vendor: row.vendorId,
-                          item: suppliers.itemId,
-                        }) as Route
-                      }
+                      href={withQuery('/procurement/orders/new', {
+                        company: String(entityId),
+                        vendor: row.vendorId,
+                        item: suppliers.itemId,
+                      })}
                       aria-label={t('orderFrom', { vendor: row.vendorName })}
                     >
                       {t('order')}
@@ -658,9 +656,7 @@ export async function LastMovements({
           </ul>
           <div>
             <Button asChild variant="secondary" size="sm">
-              <Link
-                href={withQuery(stockCardHref(entityId, itemId), { movements: 'all' }) as Route}
-              >
+              <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all' })}>
                 {t('all')}
               </Link>
             </Button>

@@ -227,9 +227,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await (
       await hydrated(page.getByRole('button', { name: `More about ${STOCK_JOURNEY.hub.name}` }))
     ).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([
-      'Print the bin labels',
-    ]);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Print the bin labels']);
     await page.keyboard.press('Escape');
     await expectNoAxeViolations(page);
   });

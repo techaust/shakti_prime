@@ -389,7 +389,6 @@ function useSaveCount({ entityId, countId, row, onPending, onSaved }: CountFormP
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
-  const catalogue = useCatalogueText();
   const { row } = props;
   const { save, fieldError, formFailure } = useSaveCount(props);
   const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));

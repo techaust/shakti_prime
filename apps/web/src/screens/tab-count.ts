@@ -1,4 +1,4 @@
-import { TAB_COUNT_LIMIT } from '@shakti/contracts';
+import { TAB_COUNT_LIMIT } from './contract-values';
 import { formatCount } from './format';
 
 /** A tab's number as people read it: a count stops at 99. */

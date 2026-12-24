@@ -1,7 +1,7 @@
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -117,9 +117,7 @@ export default async function StockPage({
         ? {
             primary: (
               <Button asChild>
-                <Link
-                  href={withQuery('/procurement/orders/new', { company: kept.company }) as Route}
-                >
+                <Link href={withQuery('/procurement/orders/new', { company: kept.company })}>
                   <AddIcon aria-hidden />
                   {t('newOrder')}
                 </Link>
@@ -257,7 +255,7 @@ async function Nothing({
         message={t('noMatchNote')}
         action={
           <Button asChild variant="secondary">
-            <Link href={withQuery(PATH, { view, company }) as Route}>{t('showAll')}</Link>
+            <Link href={withQuery(PATH, { view, company })}>{t('showAll')}</Link>
           </Button>
         }
       />
