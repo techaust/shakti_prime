@@ -146,10 +146,83 @@ Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
-In work, no verdict yet. Built and running on the slice's own Postgres with made-up people of every role. Tried so far and standing:
-- "To look at first" says "Nothing waits. The sheet can be made as the month stands." while a check-out waits that makes the day a half day.
-- "Has left" cannot be undone, and its question does not say so; the sign-in cannot be put on a new record either.
-- "Add them", for a person already on the staff without a linked sign-in, makes a second record and the warning stays.
-- Two HR Admins on one person's form: the later save undoes the earlier one without a word.
 
-Sound so far: two makers of one sheet at once (one sheet, the second is told), a double press, who may open the pay pages by address.
+**Verdict: not yet. Mend findings 1 and 2 first; 3 to 5 belong in the same round, being small.** The pay figures on the sheet, the rights and the two-makers case held in every trial. What fails is what the pages tell HR: one says nothing waits when something does, one takes a person off the staff weeks early and never says it is final. The branch lacks three fixes of its parent `feat/vs-people` (`5ff27ad73`, `cbbfd1576`, `02f5a57e1`), as the builder was told; they must be in before it merges, and finding 1 checked again on them.
+
+Tried on the slice's production build and its own Postgres at `d4dd2bbd7`'s code, with made-up people of every role signed in through the app. Past check-ins, leave, accruals and claims were written into the test database directly, as the journeys' seed does. "Tried" means seen on screen or in the tables; "read" means only read in the code.
+
+#### Findings, the worst first
+
+| # | Severity | Where | What happens, and to whom | How known; elsewhere | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | **High** | `packages/domain/src/queries/hr/salary-sheets.ts:267`; `salarySheet.look.none` | "To look at first" says **"Nothing waits. The sheet can be made as the month stands."** while a check-out waits in Attendance › To decide. The day counts as half a day (12.5 of 13), HR makes the sheet, and the CA gets half a day too few. Only days whose status is "not decided" are counted; a waiting check-out after a counted check-in, and any waiting check-in on a Sunday, a holiday or a leave day (accepted, it adds a day off worked and its hours), are left out. | Tried: company 4, 25-11, sheet made as version 1 with the row still in the queue; company 3, 12-11 and Sunday 15-11, both missing from a list of 8. `main` counts the same way, with "Nothing to look at before making the sheet." | Name every person with an undecided check-in or check-out on a day of the month, whatever the day's status. Beside a counted day say "The day counts as it stands until it is decided." |
+| 2 | **High** | `apps/web/src/components/hr/person-more.tsx:114`; `hr.person.leftQuestion`; `packages/domain/src/commands/hr/employees.ts:283`; `packages/domain/src/hr/own-employee.ts:24` | **"Has left" takes a last day still to come and acts at once.** With 31-01-2027 typed on 24-12-2026 the person is under Left the same minute, "Left on 31-01-2027". From then on their check-in is refused ("You are not on this company's staff list yet") and so is a correction, yet the salary sheet counts them until 31-01, so each day they work is a day absent. **It also cannot be undone and the question does not say so:** Change and More are gone, the record refuses every edit, and the form for a new record no longer offers their sign-in. A wrong person or a wrong date stays, and somebody who comes back cannot be linked. | Tried: both refusals through the real commands, the running December sheet, the sign-in list. The commands are `main`'s; the question's words and `staff.empty.leftNote` ("from their last day on") are on this slice's pages. | Refuse a last day after today, in the command and beside the field, and say in the question "This cannot be undone." A way to take it back is a slice of its own, for the lead. |
+| 3 | Medium | `packages/domain/src/commands/hr/employees.ts:207`; `hr/people/[id]/edit` | **Two HR Admins on one person's form: the later save undoes the earlier one without a word.** One set the phone number and a new manager; the other, on a form opened before, changed only the shift. The phone number and the manager went back to what they were. The manager decides leave and attendance. The activity log says only whether a phone number is on record, so the number cannot be found again. | Tried. The command is `main`'s; the form is now a page that stays open longer. | Send what the form was opened with (the record's last change) and refuse with "Someone changed this just now", as the sheet's `seenVersion` does. |
+| 4 | Medium | `apps/web/src/components/hr/salary-sheet-month.tsx:62`; `salarySheet.look.payee` | "{name} is not on the staff list … **Add them**" is also shown for somebody who is on the list without a linked sign-in. The button opens an empty form with neither name nor sign-in; filled in as it stands, it makes a **second record**, the warning stays, and the next sheet carries the person twice, once with 24 days absent. It says "were paid" of an incentive that was only released. | Tried. `main` has the same rule and sentence; the button is new. | Pass the sign-in to the form and choose it there; say "No staff record is linked to {name}'s sign-in"; "released" for "paid". |
+| 5 | Medium | `apps/web/src/components/hr/salary-sheet-month.tsx:128`; `salarySheet.look.noShiftNote` | For somebody with no shift the sheet says 29 working days, 11 present and **"Not in: None"**: 18 days are told nowhere. Such a person is never counted absent, while the note says "Their days are counted against the standard working day." HR and the CA read a full month's attendance. | Tried. The rule is `main`'s and documented in the code; the words are the slice's. | Note: "Days they do not come are not counted as absent until a shift is set." |
+| 6 | Low | `packages/domain/src/queries/hr/incentives.ts:333` against the totals | An incentive taken back contradicts itself: the row says "Waiting: Nothing" and "1 order to be paid", the figure above "₹0.00, nothing is left to release", and the statement names no order that waits. | Tried | Leave taken-back orders out of "What it waits for", or say "1 order to be paid again" in all three. |
+| 7 | Low | `hr.salarySheets.detail` in `en.json:11706`; `salary-sheet-months.tsx` | The question before the sheet names no people, no sums and nothing still open; the drawing's does ("… things are still open"), and the difference is not named. Once a sheet is made with 7 things open, the list shows only "Made" and Download. | Tried | Put the counts into the question; keep "7 things to look at first" in the list. |
+| 8 | Low | `salarySheet.look.none` on a running month | December, and February 2027, say "Its sheet can be made from the 2nd of the next month" and just under it "The sheet can be made as the month stands." | Tried | "Nothing waits." alone while the month runs. |
+| 9 | Low | `hr/incentives/page.tsx:150`, the bar on a phone | "Confirm the month" is 52 px high beside buttons of 44 px at 320, 360 and 400 px; at 320 px "Download file" touches and crosses its border. | Tried, measured; `main` not compared | Put Download under More on a phone. |
+| 10 | Low | `salary-sheet-month.tsx:86` | An HR Admin's own waiting check-in stands with **Decide**, which leads to a queue that rightly leaves it out. Nothing says that somebody else must decide. | Tried | For the reader's own: "Somebody else in HR decides it", no button. |
+| 11 | Low | `salarySheet.claims`, `salarySheet.incentives` | "Claims paid" of November held ₹750.00 paid with September, which had no sheet; the file says so, the page does not. "Incentives" is what was released less what was taken back **in** the month, so it can be -₹1,500.00 and differs from Incentives › the same month, where "Released" is of what was earned in it. | Tried. The rule is the design's (phase5 §8.3). | "with September 2026" under such a claim; "Incentives released" as the column's name. |
+| 12 | Low | `packages/domain/src/queries/hr/staff.ts:88` | "Working here", "Everyone who works here", holds somebody who joins on 20-01-2027. | Tried | "Joins on …" in place of today's state. |
+| 13 | Low | Staff's filter row | The drawing has company, manager and shift; the page has only the name and what is missing. An Executive or HR of four companies cannot ask for one company's staff. The report does not name the difference. | Tried | Add the company; name the other two with their reason. |
+| 14 | Low | `/hr/incentives?month=` | A month not worked out yet (July, December) opens November without a word. | Tried | Say that the month asked for has none. |
+| 15 | Low | `components/hr/person.tsx:181`, `:333` | Leave asked for and "Changes to the leave left" are read 50 at most, and the count shown is that of the rows read. | Read | "50 or more", or the true count. |
+| 16 | Low | `components/hr/salary-sheet-months.tsx` | When the month's check fails to load, a sheet already made is offered for download without saying that it may be out of date. | Read | Say that it could not be checked. |
+
+#### Questions to the lead, not faults
+- A leave counts every calendar day on the sheet, so 24 working days can stand beside 20 present and 6 of paid leave (4 of them working days). Documented in `attendance-day.ts`, but is it what the CA wants to read?
+- A person on two companies' staff at once is absent in one for each day worked in the other (13 days in the trial). The parent's fix keeps the sheet so on purpose; should HR be told on the page?
+- The General Manager and the person's manager read a leave's reason in the person's own words, on the person's page. They answer leave, so it may be meant.
+- "Leave left" adds paid and unpaid kinds into one figure. The kinds stand under it.
+- A new shift also recounts days gone by, in a month whose sheet is not made. The drawing says "It counts from today".
+
+#### Every number, counted a second time
+My counts come from my own SQL on the raw tables, with none of the app's functions. Staff was counted for all four companies together, for company 3 and for company 4; sheets for companies 3 and 4; incentives for company 3.
+
+| Label | What it really counts | Shown | My count | Its list |
+|---|---|---|---|---|
+| Staff › Something missing | active, with no shift, no manager or no leave given | 15 (all companies) | 15 | 15 rows |
+| No shift, No manager, No leave given | each of the three | 9, 9, 11 | 9, 9, 11 | 9, 9, 11 rows |
+| Working here; Left | active; not active (findings 2, 12) | 26; 3 | 26; 3 | 26; 3 rows |
+| At work in December | present of working days so far | 0 of 20; 1 of 21 once in today | 20; 21 | "See the days" opens the whole team's month, not the person's |
+| Leave left | all kinds added | 2, 10, 12 days | same | its changes, below it |
+| People on the sheet | on the staff any day of the month | 19, then 20 with the second record; 3 | same | same rows |
+| Working days, present, not in, holidays, days off, days off worked | by person | 20 and 3 people | all the same, joined and left mid-month and leave over the month's edge included | each row |
+| Time beyond the shift | a holiday and a Sunday worked | 12 h 30 min | 8 h 30 and 4 h | one row |
+| Incentives on the sheet | released less taken back in the month | ₹300.10, then ₹1,200.43 once finding 4's person was linked | same | by person |
+| Claims paid | paid runs on no sheet before | ₹2,000.55, 3 claims | ₹1,250.55 of November and ₹750.00 of September (finding 11) | the file's second page |
+| To look at first | finding 1 | 8 | 10 | 2 not named |
+| Incentives: Earned, Released, Waiting, Taken back | of what was earned in the month | ₹3,510.05, ₹0.00, ₹2,810.05, ₹700.00 | same | 2 rows, same sum |
+| Changed since version 1 | people whose line differs | 1 | 1 | marked on the row |
+
+The Excel file agrees with the page line by line. Edge days, through the pure functions with my own cases: months of 28, 29, 30 and 31 days; a night shift from 30-11 to 01-12 belongs to November; a month closes at 00:00 India time on the 2nd, 29-02-2028 included.
+
+#### Found sound
+- **Who sees pay:** 16 sign-ins on 14 addresses each, the page's data included, and the salary file by its own address. Only the Executive, HR and Accounts of the company open a sheet or its file; all others get "not found", and a visitor the sign-in page. Phone numbers were in nobody's page but HR's and the Executive's, and no check-in's position was in any page looked at. The activity log's rows for staff and sheets hold no pay figure and no phone number. `apps/web/tests/who-sees-pay.test.ts`: 12 passed on Postgres.
+- **By direct command:** HR of company 4, Accounts, the General Manager and a team lead are refused each change to a record of company 3 that is not theirs to make, and its sheet.
+- **A person in two companies:** HR of one finds nothing of the other: no page, no count, no date, and a refusal that reads like that of a record that does not exist.
+- **Two HR Admins on one sheet, a double press, both confirming one month's incentives:** one sheet, one release; the other is told. A sheet made is never changed; a changed person is marked and version 2 asks for the reason.
+- **No signal:** the form and the question keep what was typed and say so. Leaving a changed form asks first. Double press on Add the person: one record.
+- Keyboard into and out of More and its question, with the focus back. axe clean and nothing wider than the screen on nine pages at 1280, 400 and 320 px, in dark at 1280 and 400, and at twice the size.
+- `js-budget.json` only lowered, but for two new pages; every page is within it. No test skipped or weakened that I found; nothing outside the slice's files.
+
+#### Scores by the ten points
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Staff | 8.5 | no company filter (13); who joins later (12) |
+| A person | 7 | Has left (2); "See the days" leads to the team |
+| Add and change a person | 8 | a silent overwrite (3); no word of a second record (4) |
+| Incentives and a statement | 8 | taken back contradicts itself (6); the phone's bar (9) |
+| Salary sheets, the list | 8.5 | made with things open is not said (7) |
+| A month's sheet | 7 | "Nothing waits" (1); no shift (5); the question (7) |
+
+By point: 1 shared parts, 2 layout, 4 the way back and 7 budgets hold. 3 actions: finding 9. 5 words: findings 1, 2, 4, 5, 8. 6 access holds as far as tried. 8 journeys: see below. 9 beside the drawing: findings 7 and 13 are not named. 10: under 9 on every screen until the above is mended.
+
+#### Not checked
+- The full security suite was not run by me, and by the builder's own report it never passed as a whole; it must, in CI or here.
+- No journey was run: `hr`, `incentives`, `salary-sheet` and `who-sees-pay`; their specs were read. The builder did not run dark and phone again on the last code, and the Linux pictures are not made.
+- Lighthouse; a screen reader; larger text alone without zoom; the lists' speed at 2,000 people (the design's figures were read, not measured again); `/api/v1` beyond reading that it has no route for staff, pay or sheets; notices and search beyond reading; referral partners' statements with real rows; the rounding in the incentive rules themselves, which this slice does not touch.
