@@ -31,7 +31,7 @@ export const maxDuration = 60;
  */
 const RETIRED_BUDGET_MS = 5_000;
 
-/** How long a run keeps refusing messages that wait on a number out of use (`sweepWaitingMessages`). */
+/** How long a run keeps settling the messages nothing else will (`sweepWaitingMessages`). */
 const WAITING_BUDGET_MS = 3_000;
 
 /**
@@ -50,7 +50,7 @@ const SELFIES_BUDGET_MS = 5_000;
  * The hourly files sweep (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6): first the
  * bytes of replaced proof pages and guides, then of the package labels printed over 30 days ago
  * (`sweepRetiredFiles`, for both), then the abandoned uploads, the
- * messages to customers that wait on a WhatsApp number out of use (`sweepWaitingMessages`), the
+ * messages to customers that nothing else settles (`sweepWaitingMessages`), the
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
  * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof

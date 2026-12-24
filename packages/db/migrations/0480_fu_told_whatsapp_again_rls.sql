@@ -25,9 +25,10 @@ revoke execute on function app.whatsapp_answer_unknown(text, timestamptz, intege
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
---    app.visit_customer_projects(project): the projects of its customer in its company, itself among them.
+--    app.visit_customer_projects(project): the projects of its customer in its company, itself among them;
+--    a handful, so what is asked of them is looked up by project.
 create or replace function app.visit_customer_projects(p_project uuid) returns setof uuid
-  language sql stable set search_path = '' as $$
+  language sql stable rows 3 set search_path = '' as $$
   select o.id from public.projects p
     join public.projects o on o.account_id = p.account_id and o.entity_id = p.entity_id
    where p.id = p_project
