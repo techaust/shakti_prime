@@ -62,8 +62,9 @@ export async function OrderBadge({ order, today }: { order: Order; today: string
 /**
  * The one thing an order waits for (docs/03-roadmap-appendix/phase3.md §7.2), with its button for a
  * person who may do it, or who does: its rates, its approval, sending it, the goods, the rest of
- * them. A draft to a vendor archived since waits for nobody but to be cancelled. The approval's button names the total, which only a reader of rates is ever offered. One
- * that has ended says how, and what was written down about it.
+ * them. The approval's button names the total, which only a reader of rates is ever offered. A draft
+ * to a vendor archived since can only be cancelled. One that has ended says how, and what was
+ * written down about it.
  */
 export async function OrderBand({
   order,

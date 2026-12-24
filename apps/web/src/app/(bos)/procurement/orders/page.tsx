@@ -69,10 +69,10 @@ async function worthOf(ids: readonly string[]): Promise<ReadonlyMap<string, Purc
 /**
  * Buying › Purchase orders (docs/03-roadmap-appendix/phase3.md §7.2): what somebody must do, what is
  * due in, and what came in. It opens on what the person's work is. The list covers the companies of
- * the top bar the person reads orders in, or the one `?company=` names. `?view=open` holds every order
- * that has not ended, whichever tab it stands under, and shows as a tab of its own. The total with GST is read
- * and shown only for a holder of `procurement.rate.read`; for anyone else nothing says that it is
- * not there.
+ * the top bar the person reads orders in, or the one `?company=` names. `?view=open` holds every
+ * order that has not ended, whichever tab it stands under, and shows as a tab of its own. The total
+ * with GST is read and shown only for a holder of `procurement.rate.read`; for anyone else nothing
+ * says that it is not there.
  */
 export default async function PurchaseOrdersPage({
   searchParams,
