@@ -529,6 +529,10 @@ With findings 1 to 5, 8 and 9 mended each stands at 9. The differences from the 
 
 Seven findings, most already mended on `6e31b4c81`: quick work. Still in this round: *Set a call back* is not offered on a lead's page or in Converting for a customer who asked for no calls (D2); `crm.task.create` refuses a call back outside the calling hours, as the outcome's own does (D6); one test for each of the five faults nothing caught. D3, the index's number, is the lead's at the join. D7 goes to `fix/fu-read-then-done`.
 
+### 24-12-2026, the lead: who asked, on the screens of this area
+
+`fix/fu-lead-asker` is built and in review: a lead knows which person of the customer asked (`askedBy`, `PERSON_TO_ASK_FOR`), else nobody is said and the main contact stands. When it is on `main`: **the name beside every number and Call says whom one calls** ("Ramesh, who asked" or "Sita, main contact"), on the list, the lead's page, the call bar and the window of a call; a quote sent to another person's chat says whose chat it is, before it is sent; "no phone number" names the person who has none. This area's own copy of the bar's read, where there is one (`leadCustomer()` in `queries/crm/lead-parts.ts`), takes `PERSON_TO_ASK_FOR`. If the round is over before it is on `main`, name it in the report: the lead takes it to the join.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
