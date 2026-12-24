@@ -4,6 +4,8 @@ import { API_FIXTURES, fixtureJwt, MOBILE_CLAIMS } from './fixtures';
 import {
   MobileAccessClaims,
   MobileAuthReasonSchema,
+  MobileCheckRequest,
+  MobileCheckResponse,
   MobileRefreshRequest,
   MobileTokenRequest,
   MobileTokenResponse,
@@ -53,6 +55,27 @@ describe('field app sign-in', () => {
     });
     expect(MobileAuthReasonSchema.parse(refused.error.details?.reason)).toBe('refresh_reused');
     expect(MobileAuthReasonSchema.safeParse('session_expired').success).toBe(false);
+  });
+});
+
+describe('the question of a phone with nobody signed in (fu-phone-empty)', () => {
+  // An app below the oldest version is answered too, so once the app is released a phone that was
+  // never updated must still be able to ask in its own words and read the answer.
+  it('keeps its two shapes for good', () => {
+    expect(Object.keys(MobileCheckRequest.shape)).toEqual([
+      'refreshToken',
+      'deviceId',
+      'appVersion',
+      'emptied',
+    ]);
+    expect(Object.keys(MobileCheckRequest.shape.emptied.unwrap().shape)).toEqual([
+      'changes',
+      'photos',
+    ]);
+    expect(Object.keys(MobileCheckResponse.shape)).toEqual(['ended', 'empty']);
+    const said = MobileCheckRequest.parse(API_FIXTURES['auth.mobile.check'].request);
+    expect(MobileCheckRequest.safeParse({ ...said, emptied: undefined }).success).toBe(true);
+    expect(MobileCheckResponse.safeParse({ ended: true }).success).toBe(false);
   });
 });
 

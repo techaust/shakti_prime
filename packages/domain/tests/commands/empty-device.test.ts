@@ -92,7 +92,8 @@ describe('field.device.empty', () => {
       await expect(empty(caller, id)).rejects.toMatchObject({ code: 'forbidden' });
       await expect(withdraw(caller, id)).rejects.toMatchObject({ code: 'forbidden' });
     }
-    const agent = await createTestPrincipal('agent:concierge', [1], {
+    // Refused before it writes anything, so it needs no row of its own.
+    const agent = principalFor('agent:concierge', [1], {
       permissions: [{ key: 'field.device.revoke', scope: 'all' }],
     });
     await expect(empty(agent, id)).rejects.toMatchObject({ code: 'forbidden' });
