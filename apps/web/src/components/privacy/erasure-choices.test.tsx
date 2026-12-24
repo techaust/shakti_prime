@@ -235,7 +235,8 @@ describe('what a case tells before an erasure', () => {
 
   it('names a customer once in its own row, with what more is known of it', () => {
     const once = section([item({ kind: 'customer', text: 'Rao farm', customer: RAO })]);
-    expect(once.text.split('Rao farm')).toHaveLength(2);
+    expect(once.html).toContain('>Rao farm</a>');
+    expect(once.html).not.toContain('>Rao farm</p>');
     const more = section([item({ kind: 'customer', text: 'Rao farm, 08', customer: RAO })]);
     expect(more.text).toContain('Rao farm, 08');
   });
