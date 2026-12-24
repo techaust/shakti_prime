@@ -62,6 +62,8 @@ async function needCell(row: RunningLowRowDto) {
     orders: row.waiting.orders,
     qty: formatQty(row.waiting.qty),
   });
+  // "30 free, level 100" has said what is free, unless other hubs hold some too.
+  const levelSaysFree = row.lowAt.length === 1 && row.lowAt[0]?.free === row.free;
   return (
     <span className="flex flex-col items-start gap-0.5">
       <StatusBadge tone={NEED_TONE[row.need]}>{badge}</StatusBadge>
@@ -81,7 +83,7 @@ async function needCell(row: RunningLowRowDto) {
         </span>
       ))}
       <PhoneFigures>
-        {t('onPhone', {
+        {t(levelSaysFree ? 'besideLevel' : 'onPhone', {
           free: formatQty(row.free),
           held: formatQty(row.held),
           due: formatQty(row.supply.dueIn),

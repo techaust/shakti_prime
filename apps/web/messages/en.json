@@ -10886,7 +10886,8 @@
       "partCounted": "Part of its stock is being counted",
       "level": "{free} free, level {level}",
       "levelAt": "{hub}: {free} free, level {level}",
-      "onPhone": "{free} free, {held} held, {due} due in"
+      "onPhone": "{free} free, {held} held, {due} due in",
+      "besideLevel": "{held} held, {due} due in"
     },
     "level": {
       "title": "Reorder level of {name}",

@@ -36,7 +36,11 @@ const drawn = async (rows: RunningLowRowDto[]) =>
 
 describe('what runs low', () => {
   it('says how much is free against which level', async () => {
-    expect(await drawn([row({})])).toContain('30 free, level 100');
+    const text = await drawn([row({})]);
+    expect(text).toContain('30 free, level 100');
+    // Beside it, a phone's line of figures does not say the same again.
+    expect(text).toContain('0 held, 0 due in');
+    expect(text).not.toContain('30 free, 0 held');
   });
 
   it('names each hub where it runs low at more than one', async () => {

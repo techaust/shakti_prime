@@ -694,7 +694,13 @@ export async function LastMovements({
             ))}
           </ul>
           <div>
-            <Button asChild variant="secondary" size="sm">
+            {/* Its words wrap in the narrow column, where large text would push the page wide. */}
+            <Button
+              asChild
+              variant="secondary"
+              size="sm"
+              className="max-md:min-h-control-phone h-auto min-h-8 max-w-full py-1 whitespace-normal max-md:h-auto"
+            >
               <Link href={withQuery(stockCardHref(entityId, itemId), { movements: 'all', list })}>
                 {t('all')}
               </Link>
