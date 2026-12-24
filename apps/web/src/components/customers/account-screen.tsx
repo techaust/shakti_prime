@@ -35,7 +35,6 @@ import { customerHref, isOneOf as oneOf } from '../../screens/customers';
 import { formatDate, formatDateTime, formatPhone, formatRupees } from '../../screens/format';
 import { dealerOrderHref, ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { QUOTE_STATE_TONE, quoteBuilderHref, quoteHref } from '../../screens/quotes';
-import { ErasureWaitsLine } from '../privacy/erasure-waits-line';
 import { Page } from '../shell/page';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
@@ -115,6 +114,7 @@ export function AccountScreen({
   canRaiseClaim = false,
   projects,
   loans,
+  notice,
 }: {
   initial: Account360Dto;
   companies: Record<number, string>;
@@ -126,6 +126,8 @@ export function AccountScreen({
   duplicates?: AccountDuplicatesDto | undefined;
   /** R3: the caller raises warranty claims for the company shown (`inventory.warranty.write`). */
   canRaiseClaim?: boolean;
+  /** What whoever opens the customer is told first, drawn on the server: `ErasureWaitsLine`. */
+  notice?: ReactNode;
   /** J1: the customer's projects in this company, for a caller who reads projects. */
   projects?: ReactNode;
   /** J2: the customer's loans in this company, when the caller reads them. */
@@ -201,7 +203,7 @@ export function AccountScreen({
       }
     >
       <FailureMessage failure={refresh.failure} />
-      {view.erasureWaits ? <ErasureWaitsLine /> : null}
+      {notice}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Detail label={t('account.company')}>{companies[view.entityId] ?? ''}</Detail>
         <Detail label={t('account.gstin')}>{view.account.gstin ?? t('notRecorded')}</Detail>
