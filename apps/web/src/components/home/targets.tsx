@@ -3,7 +3,7 @@ import { LimitBar } from '@shakti/ui/limit-bar';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import { myProgress } from '../../actions/targets';
-import { metricNumber } from '../../screens/home';
+import { metricNumber, targetPeriods } from '../../screens/home';
 import { istDay } from '../../screens/ist';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
@@ -44,11 +44,11 @@ function daysLeft(endsOn: string, now: Date): number {
 }
 
 /**
- * The person's own target: a caller's of the day, a converter's of the month (points 9 and 10). A
- * target nobody has set stays on the page and says who sets it.
+ * The person's own targets (points 9 and 10): a caller's of the day first, a converter's of the
+ * month first, and every other period one is set for. With none at all the part says who sets it.
  */
 export async function OwnTargets({
-  period,
+  period: own,
   entityIds,
   inTeam,
   companies,
@@ -62,31 +62,36 @@ export async function OwnTargets({
   const [progress, now] = await Promise.all([myProgress(), readNow()]);
   if (!progress.ok) return <FailedPart part="targets" failure={firstFailure(progress)} />;
   const t = await getTranslations('home.targets');
-  const own = progress.data
+  const set = progress.data
     .filter((p) => entityIds.includes(p.entityId))
     .flatMap((p) =>
       p.periods
-        .filter((x) => x.period === period && hasTargets(x.metrics))
-        .map((x) => ({ ...x, entityId: p.entityId })),
+        .filter((x) => hasTargets(x.metrics))
+        .map((x) => ({ ...x, entityId: p.entityId, id: `${x.period}-${String(p.entityId)}` })),
     );
-  const [first] = own;
-  return (
-    <Section title={t(period)}>
-      {first === undefined ? (
+  const periods = targetPeriods(set, own);
+  if (periods.length === 0) {
+    return (
+      <Section title={t(own)}>
         <p className="text-text-muted">{t(inTeam ? 'none' : 'noTeam')}</p>
-      ) : (
-        own.map((p) => (
-          <div key={p.entityId} className="flex flex-col gap-3">
-            {own.length > 1 ? <h3 className="font-semibold">{companies[p.entityId]}</h3> : null}
-            <TargetBars metrics={p.metrics} />
-          </div>
-        ))
-      )}
-      {first !== undefined && period === 'month' ? (
+      </Section>
+    );
+  }
+  return periods.map(({ period, targets }) => (
+    <Section key={period} title={t(period)}>
+      {targets.map((target) => (
+        <div key={target.id} className="flex flex-col gap-3">
+          {targets.length > 1 ? (
+            <h3 className="font-semibold">{companies[target.entityId]}</h3>
+          ) : null}
+          <TargetBars metrics={target.metrics} />
+        </div>
+      ))}
+      {period === 'day' || targets[0] === undefined ? null : (
         <p className="text-text-muted text-body-dense">
-          {t('left', { count: daysLeft(first.endsOn, now) })}
+          {t('left', { count: daysLeft(targets[0].endsOn, now) })}
         </p>
-      ) : null}
+      )}
     </Section>
-  );
+  ));
 }

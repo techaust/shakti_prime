@@ -1,6 +1,7 @@
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Facts } from '@shakti/ui/facts';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
+import { join } from '@shakti/ui/join';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import { homeListHref } from '../../screens/home-waiting';
 import { istDay } from '../../screens/ist';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
+import { LINK } from './link';
 import { readNow } from './reads';
 
 // The General Manager's figures (docs/runs/phase7/vs-home.md point 12): this week beside last to the
@@ -74,7 +76,7 @@ export async function OpenLeads() {
   const stages = addStages(pipelines.data);
   const total = stages.reduce((n, s) => n + s.leads, 0);
   return (
-    <Section title={t('title')} link={<Link href="/leads/board">{t('link')}</Link>}>
+    <Section title={t('title')} link={<Link href="/leads">{t('link')}</Link>}>
       <BarChart
         caption={t('caption')}
         summary={t('summary', { count: total })}
@@ -137,7 +139,7 @@ export async function PeopleToday() {
                 ) : (
                   <Link
                     href={homeListHref('people_not_in')}
-                    className="text-accent-text underline-offset-4 hover:underline"
+                    className={join(LINK, 'max-md:justify-end')}
                     aria-label={t('notInList', { count: sum.notIn })}
                   >
                     {formatCount(sum.notIn)}

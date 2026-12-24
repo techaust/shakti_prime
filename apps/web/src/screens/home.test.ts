@@ -1,17 +1,18 @@
+import { STAFF_ROLE_KEYS } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  daySections,
   dayView,
   hasInventoryTab,
+  HOME_SECTIONS,
   homeSections,
-  meterPercent,
   metricNumber,
   parseSubject,
   parseTargetValue,
   periodParam,
   sectionEntities,
   subjectValue,
-  targetMet,
+  targetPeriods,
+  waitsFirst,
 } from './home';
 
 describe('homeSections', () => {
@@ -23,8 +24,11 @@ describe('homeSections', () => {
     expect(homeSections(['general_manager'])).toEqual(['manager']);
     expect(homeSections(['accounts'])).toEqual(['accounts']);
     expect(homeSections(['executive'])).toEqual(['executive']);
-    // H4: the Inventory Manager's section is the Inventory home's figures.
+    expect(homeSections(['store_manager'])).toEqual(['store']);
     expect(homeSections(['inventory_manager'])).toEqual(['inventory']);
+    expect(homeSections(['project_manager'])).toEqual(['project']);
+    expect(homeSections(['field_engineer'])).toEqual(['field']);
+    expect(homeSections(['hr_admin'])).toEqual(['hr']);
   });
 
   it('offers the Inventory view to the General Manager and the Executive who read stock (H4)', () => {
@@ -33,17 +37,6 @@ describe('homeSections', () => {
     expect(hasInventoryTab(['executive'], 0)).toBe(false);
     expect(hasInventoryTab(['inventory'], 1)).toBe(false);
     expect(hasInventoryTab(['caller', 'accounts'], 1)).toBe(false);
-  });
-
-  it('gives a role with no section none, so only the shortcuts show', () => {
-    for (const role of [
-      'store_manager',
-      'project_manager',
-      'field_engineer',
-      'hr_admin',
-    ] as const) {
-      expect(homeSections([role])).toEqual([]);
-    }
   });
 
   it('shows a person with several roles the sections of each, once, in the page order', () => {
@@ -60,13 +53,19 @@ describe('homeSections', () => {
   });
 });
 
-describe('daySections and dayView', () => {
-  it('opens on the day for the five roles of Part A alone', () => {
-    expect(daySections(homeSections(['accounts', 'tele_caller_cc', 'executive']))).toEqual([
+describe('the day of every role', () => {
+  it('opens for each of them', () => {
+    for (const role of STAFF_ROLE_KEYS) expect(homeSections([role]), role).toHaveLength(1);
+    expect(new Set(homeSections(STAFF_ROLE_KEYS))).toEqual(new Set(HOME_SECTIONS));
+  });
+
+  it('puts what waits before the day on a phone, but for who begins with a call', () => {
+    expect(HOME_SECTIONS.filter((section) => !waitsFirst(section))).toEqual([
       'caller',
+      'converter',
+      'manager',
       'executive',
     ]);
-    expect(daySections(homeSections(['accounts', 'inventory_manager', 'hr_admin']))).toEqual([]);
   });
 
   it('gives a view only to who has it, and the day to everybody else', () => {
@@ -89,25 +88,25 @@ describe('periodParam', () => {
   });
 });
 
-describe('meterPercent and targetMet', () => {
-  it('fills a meter to the share of the target, to a full one at most', () => {
-    expect(meterPercent(0.5)).toBe(50);
-    expect(meterPercent(0.005)).toBe(1);
-    expect(meterPercent(1)).toBe(100);
-    expect(meterPercent(2.5)).toBe(100);
-  });
+describe('targetPeriods', () => {
+  const day = { period: 'day' as const, entityId: 2 };
+  const month = { period: 'month' as const, entityId: 2 };
+  const other = { period: 'month' as const, entityId: 3 };
 
-  it('leaves a meter empty with no target or no progress', () => {
-    expect(meterPercent(null)).toBe(0);
-    expect(meterPercent(0)).toBe(0);
-    expect(meterPercent(Number.NaN)).toBe(0);
-  });
-
-  it('calls a target met at its figure and above', () => {
-    expect(targetMet(1)).toBe(true);
-    expect(targetMet(1.2)).toBe(true);
-    expect(targetMet(0.99)).toBe(false);
-    expect(targetMet(null)).toBe(false);
+  it('shows every period that has a target, the role’s own first', () => {
+    const of = (set: (typeof day | typeof month)[], own: 'day' | 'month') =>
+      targetPeriods(set, own).map((p) => [p.period, p.targets.length]);
+    expect(of([day, month, other], 'day')).toEqual([
+      ['day', 1],
+      ['month', 2],
+    ]);
+    expect(of([day, month], 'month')).toEqual([
+      ['month', 1],
+      ['day', 1],
+    ]);
+    // A caller with a target of the month alone has one.
+    expect(of([month], 'day')).toEqual([['month', 1]]);
+    expect(of([], 'day')).toEqual([]);
   });
 });
 

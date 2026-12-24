@@ -11,17 +11,23 @@ import en from '../../messages/en.json';
 import { DAY_SECTIONS } from './home';
 import { homeReach } from './menu-access';
 import {
+  homeList,
+  homeListHref,
   KINDS_OF_SECTION,
+  lateCallsHref,
   lineButton,
   lineHref,
+  listBlocks,
   mayAct,
   rowHref,
+  thingsIn,
   WAITING,
   waitingKind,
   waitingLines,
   type WaitingPart,
 } from './home-waiting';
 
+const ME = newId();
 const NOW = new Date('2026-12-23T05:50:00Z');
 
 const part = (
@@ -59,6 +65,7 @@ const reach = (roles: Record<number, StaffRoleKey>, viewed = Object.keys(roles).
       grants: grantsForRole(role),
     })),
     viewed,
+    ME,
   );
 
 const only = (parts: WaitingPart[]) => {
@@ -134,6 +141,45 @@ describe('waitingLines', () => {
     const late = only([part('leads_new', 3, 5, { late: 2 })]);
     expect(late).toMatchObject({ late: true, past: 2, count: 5 });
     expect(only([part('leads_new', 3, 5, { late: 0 })]).late).toBe(false);
+  });
+
+  it('puts what has waited longest first among the late, and among the rest', () => {
+    const at = (day: number) => ({ at: `2026-12-${String(day)}T03:30:00.000Z` });
+    expect(
+      waitingLines([
+        part('first_calls_late', 3, 1, at(22)),
+        part('projects_late', 3, 1, at(12)),
+        part('leads_without_owner', 3, 1, at(21)),
+        part('leave_to_decide', 3, 1, at(11)),
+      ]).map((l) => l.kind),
+    ).toEqual(['projects_late', 'first_calls_late', 'leave_to_decide', 'leads_without_owner']);
+  });
+
+  it('counts the group’s own records once, which every company answers', () => {
+    const lists = (entityId: number, own: number) => {
+      const p = part('price_lists_unpriced', entityId, 2 + own, { shared: 2 });
+      return { ...p, rows: p.rows.map((r, i) => (i < 2 ? { ...r, id: GROUP[i] ?? r.id } : r)) };
+    };
+    const GROUP = [newId(), newId()];
+    const parts = [lists(2, 1), lists(3, 0), lists(4, 0)];
+    const line = only(parts);
+    expect(line.count).toBe(3);
+    expect(line.rows).toHaveLength(3);
+    // The list says them once as well, before the companies' own.
+    const blocks = listBlocks(parts);
+    expect(blocks.map((b) => [b.entityId, b.count, b.rows.length])).toEqual([
+      [null, 2, 2],
+      [2, 1, 1],
+    ]);
+    expect(blocks.flatMap((b) => b.rows.map((r) => r.id))).toHaveLength(line.count);
+    // In one company there is nothing to tell apart.
+    expect(listBlocks([lists(2, 1)]).map((b) => [b.entityId, b.count])).toEqual([[2, 3]]);
+  });
+
+  it('counts things and not lines, those past their limit where a line says so', () => {
+    const lines = waitingLines([part('leads_new', 3, 5, { late: 2 }), part('projects_late', 3, 3)]);
+    expect(thingsIn(lines)).toBe(8);
+    expect(thingsIn(lines, true)).toBe(5);
   });
 
   it('says who has them over every company, most first', () => {
@@ -239,6 +285,76 @@ describe('where a line leads', () => {
     // A lead whose customer the reader cannot name has no page to open.
     const nameless = only([part('leads_new', 3, 1, { row: { accountId: null } })]);
     expect(lineHref(nameless, caller, NOW)).toBeUndefined();
+  });
+});
+
+describe('the list an address opens', () => {
+  const roles = [
+    { entityId: 2, roleKey: 'executive' as const },
+    { entityId: 3, roleKey: 'general_manager' as const },
+    { entityId: 4, roleKey: 'tele_caller_cc' as const },
+  ];
+  const opened = (href: string) =>
+    homeList(Object.fromEntries(new URL(href, 'https://x.test').searchParams), roles);
+
+  it('asks only the companies whose role counts the kind', () => {
+    expect(opened(homeListHref('projects_late'))?.entityIds).toEqual([3]);
+    expect(opened(homeListHref('leads_without_owner'))?.entityIds).toEqual([3]);
+    expect(opened(homeListHref('people_not_in'))?.entityIds).toEqual([3]);
+    expect(opened(homeListHref('customers_past_due'))?.entityIds).toEqual([2]);
+    // The Executive's day line names them and the General Manager's list has them: one line of both.
+    expect(opened(homeListHref('first_calls_late'))?.entityIds).toEqual([2, 3]);
+    expect(opened(homeListHref('leads_new'))?.entityIds).toEqual([4]);
+  });
+
+  it('asks the companies of the figure it stands behind', () => {
+    const href = homeListHref('projects_late', { figureOf: 'executive' });
+    expect(opened(href)?.entityIds).toEqual([2]);
+    // A role whose figures do not have the kind changes nothing.
+    expect(opened('/home?list=projects_late&for=caller')?.entityIds).toEqual([3]);
+  });
+
+  it('has no company for a kind no role of the person names, and only one of theirs by number', () => {
+    const caller = [{ entityId: 4, roleKey: 'tele_caller_cc' as const }];
+    expect(homeList({ list: 'orders_held' }, caller)).toMatchObject({ entityIds: [] });
+    expect(homeList({ list: 'leads_new', company: '2' }, caller)?.entityIds).toEqual([4]);
+    expect(homeList({ list: 'leads_new', company: '4', after: 'x' }, caller)).toMatchObject({
+      entityIds: [4],
+      cursor: 'x',
+    });
+    expect(homeList({ list: 'leads_new', after: 'x' }, caller)?.cursor).toBeUndefined();
+    expect(homeList({}, caller)).toBeUndefined();
+  });
+
+  it('keeps the person of a team’s late calls, and of no other list', () => {
+    const personId = newId();
+    expect(opened(homeListHref('team_calls_late', { entityId: 3, personId }))).toMatchObject({
+      entityIds: [3],
+      personId,
+    });
+    expect(homeList({ list: 'leads_new', person: personId }, roles)?.personId).toBeUndefined();
+    expect(homeList({ list: 'team_calls_late', person: 'x' }, roles)?.personId).toBeUndefined();
+  });
+});
+
+describe('where a caller’s late calls open', () => {
+  const id = newId();
+  const at = '2026-12-23T03:30:00.000Z';
+  const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
+  const queue = { callerId: id, callerName: 'A caller', entityId: 3, waiting: 9, callsToday: 0 };
+
+  it('the caller’s queue where it holds just these, and else the list of them', () => {
+    expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }])).toEqual({
+      href: `/calling?caller=${id}&company=3`,
+      queue: true,
+    });
+    // A Lead Converter's queue leaves the qualified leads out.
+    const list = { href: `/home?list=team_calls_late&company=3&person=${id}`, queue: false };
+    expect(lateCallsHref(person, [{ ...queue, due: 0, late: 1 }])).toEqual(list);
+    expect(lateCallsHref(person, [])).toEqual(list);
+    expect(
+      lateCallsHref({ ...person, entityIds: [2, 3] }, [{ ...queue, due: 2, late: 1 }]).href,
+    ).toBe(`/home?list=team_calls_late&person=${id}`);
   });
 });
 

@@ -64,8 +64,7 @@ async function inOrder(page: Page, first: Locator): Promise<void> {
   else expect(line.y).toBeLessThan(waits.y);
 }
 
-const pictured = (page: Page, name: string) =>
-  snap(page, name, { mask: [page.getByText(YEAR)] });
+const pictured = (page: Page, name: string) => snap(page, name, { mask: [page.getByText(YEAR)] });
 
 const journey = (role: SignedInRole, says: string, run: (page: Page) => Promise<void>) =>
   test.describe(says, () => {
@@ -100,7 +99,9 @@ journey('homeStore', 'the store manager', async (page) => {
   await sound(page);
   await pictured(page, 'home-store');
 
-  await part(page, 'Stock count').getByRole('link', { name: /^Go on/ }).click();
+  await part(page, 'Stock count')
+    .getByRole('link', { name: /^Go on/ })
+    .click();
   await expect(page).toHaveURL(/\/inventory\/counts\/[0-9a-f-]+\?company=4$/);
 });
 
@@ -155,7 +156,9 @@ journey('homeProjects', 'the project manager', async (page) => {
   await expect(needs).toContainText(/subsidy papers/);
   await expect(needs).toContainText(/not filed/);
   // A lane for each person; one who is away says that and no reason.
-  await expect(day(page).getByText(engineers.third).filter({ visible: true }).first()).toBeVisible();
+  await expect(
+    day(page).getByText(engineers.third).filter({ visible: true }).first(),
+  ).toBeVisible();
   await expect(mark(page, /^Away/)).toBeVisible();
   await expect(main(page).getByText('A private reason')).toHaveCount(0);
   await expect(row(page, 'Tomorrow', j.projects.tomorrow)).toContainText('10:00 to 11:30');

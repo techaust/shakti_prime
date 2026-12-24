@@ -164,7 +164,10 @@ describe('clashes', () => {
   });
 
   it('keeps one whose person is away then', () => {
-    const [clash] = clashesOf([day(1, [['Vikram', [visit('a', 1, 2, { clashes: true })], true]])], NOW);
+    const [clash] = clashesOf(
+      [day(1, [['Vikram', [visit('a', 1, 2, { clashes: true })], true]])],
+      NOW,
+    );
     expect(clash?.visits).toHaveLength(1);
   });
 });

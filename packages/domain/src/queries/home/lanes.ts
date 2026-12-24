@@ -48,8 +48,9 @@ export function lane(
   marks: readonly HomeMarkDto[],
   total: number,
   person: HomePersonDto | null = null,
+  late = 0,
 ): HomeLaneDto {
-  return { lane: key, entityId, person, marks: [...marks], more: total - marks.length };
+  return { lane: key, entityId, person, marks: [...marks], more: total - marks.length, late };
 }
 
 /** The fields a mark leaves out unless its lane has them. */

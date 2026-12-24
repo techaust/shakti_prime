@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  DomainError,
   HomeListInput,
   type ConvertingBoardDto,
   type HomeLaneDto,
@@ -18,6 +19,7 @@ import {
   homeCallbacks,
   homeDispatches,
   homeOrdersByDay,
+  homeOwnVisits,
   homePastDue,
   homePeople,
   homeQuotesToday,
@@ -73,7 +75,7 @@ export async function homeWaiting(): Promise<ActionResult<WaitingPart[]>> {
 /** One page of one kind's list in one company: the same read, and so the same count, as its line. */
 export async function homeWaitingList(rawInput: unknown): Promise<ActionResult<HomeWaitingDto>> {
   return toResult('homeWaitingList', async () => {
-    const { kind, entityId, cursor } = parseInput(HomeListInput, rawInput);
+    const { kind, entityId, cursor, personId } = parseInput(HomeListInput, rawInput);
     const now = (await testNow()) ?? new Date();
     const principal = await signedInIn(entityId);
     const { requestId } = await requestMeta();
@@ -83,13 +85,20 @@ export async function homeWaitingList(rawInput: unknown): Promise<ActionResult<H
       (context) =>
         HOME_WAITING_READS[kind](
           context,
-          { limit: 50, ...(cursor === undefined ? {} : { cursor }) },
+          {
+            limit: 50,
+            ...(cursor === undefined ? {} : { cursor }),
+            ...(personId === undefined ? {} : { personId }),
+          },
           now,
         ),
       { name: 'homeWaitingList' },
     );
   });
 }
+
+/** The sections whose day has the goods that left and those to leave. */
+const GOODS_SECTIONS: readonly DaySection[] = ['manager', 'executive', 'store', 'inventory'];
 
 /** The lanes of the person's day, and what comes next for a caller. */
 export interface HomeDayLanes {
@@ -110,7 +119,7 @@ export async function homeDayLanes(): Promise<ActionResult<HomeDayLanes>> {
           scope,
           async (context) => {
             const day: HomeDayLanes = { lanes: [], next: [], moreCallers: 0 };
-            if (section === 'caller' || section === 'converter') {
+            if (section === 'caller' || section === 'converter' || section === 'store') {
               const own = await whereAllowed(() => homeCallbacks(context, now));
               if (own !== undefined) day.lanes.push(own.lane);
               if (own !== undefined && own.next !== null) {
@@ -129,6 +138,12 @@ export async function homeDayLanes(): Promise<ActionResult<HomeDayLanes>> {
             if (section === 'manager' || section === 'executive') {
               const visits = await whereAllowed(() => homeVisits(context, now));
               if (visits !== undefined) day.lanes.push(visits.lane);
+            }
+            if (section === 'field') {
+              const own = await whereAllowed(() => homeOwnVisits(context, now));
+              if (own !== undefined) day.lanes.push(own.lane);
+            }
+            if (GOODS_SECTIONS.includes(section)) {
               const goods = await whereAllowed(() => homeDispatches(context, now));
               if (goods !== undefined) day.lanes.push(goods.left, goods.toLeave);
             }
@@ -176,15 +191,18 @@ export async function homeOrdersMonth(): Promise<ActionResult<HomeOrdersByDayDto
   );
 }
 
-/** Money past its date, per company of the Executive. */
-export async function homePastDues(): Promise<ActionResult<HomePastDueDto[]>> {
-  return toResult('homePastDues', () =>
-    eachWhereAllowed('executive', (principal, scope, now) =>
+/** Money past its date, per company of the Executive or of Accounts; any other role is refused. */
+export async function homePastDues(section: unknown): Promise<ActionResult<HomePastDueDto[]>> {
+  return toResult('homePastDues', () => {
+    if (section !== 'executive' && section !== 'accounts') {
+      throw new DomainError('validation_failed', 'invalid section');
+    }
+    return eachWhereAllowed(section, (principal, scope, now) =>
       executeQuery(principal, scope, (context) => homePastDue(context, {}, now), {
         name: 'homePastDues',
       }),
-    ),
-  );
+    );
+  });
 }
 
 /** The projects past their days, per company of the Executive. */

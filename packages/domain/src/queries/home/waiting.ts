@@ -201,6 +201,7 @@ interface LineOptions {
   time?: 'since' | 'until';
   limitSet?: boolean;
   late?: number;
+  shared?: number;
 }
 
 /** The parts of a waiting line, its rows named by `row`. */
@@ -219,6 +220,7 @@ export function waitingParts<Row extends SetRow>(
     time: options.time ?? ('since' as const),
     limitSet: options.limitSet ?? null,
     late: options.late ?? null,
+    shared: options.shared ?? 0,
     rows: set.rows.map((r) => ({ id: r.id, at: isoOf(r.at), ...row(r) })),
     next: set.next,
   };

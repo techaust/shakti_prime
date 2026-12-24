@@ -139,7 +139,9 @@ export async function homeOpenCounts(): Promise<ActionResult<HomeRows<CountWorkR
 
 /** What is to be picked, oldest first, with how much there is and what does not move. */
 export async function homeStore(): Promise<
-  ActionResult<{ entityId: number; toPick: DispatchWorkRowDto[]; figures: InventoryHomeDto }[]>
+  ActionResult<
+    { entityId: number; toPick: DispatchWorkRowDto[]; figures: InventoryHomeDto['figures'] }[]
+  >
 > {
   return toResult('homeStore', () =>
     eachWhereAllowed('inventory', (principal, scope, now) =>
@@ -153,12 +155,12 @@ export async function homeStore(): Promise<
             { entityId, view: 'to_do', kind: 'to_pick', limit: ROWS },
             now,
           );
-          const figures = await readInventoryHome(
+          const home = await readInventoryHome(
             context,
             { entityId, figures: ['toPick', 'noMovement'] },
             now,
           );
-          return { entityId, toPick: page.items, figures };
+          return { entityId, toPick: page.items, figures: home.figures };
         },
         { name: 'homeStore' },
       ),

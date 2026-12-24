@@ -130,10 +130,7 @@ export async function NotMoving({ companies }: { companies: Record<number, strin
   if (still.length === 0) return null;
   const t = await getTranslations('home.notMoving');
   return (
-    <Section
-      title={t('title')}
-      note={t('note', { days: WORKSHOP_DEFAULTS.stock.noMovementDays })}
-    >
+    <Section title={t('title')} note={t('note', { days: WORKSHOP_DEFAULTS.stock.noMovementDays })}>
       <Figures>
         {still.map(({ entityId, count }) => (
           <Figure

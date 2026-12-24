@@ -1,9 +1,9 @@
 import type { DispatchWorkRowDto, HomeGoodsInRowDto, RunningLowRowDto } from '@shakti/contracts';
+import { StatusBadge } from '@shakti/ui';
 import { StockCountsIcon } from '@shakti/ui/icons';
 import { LimitBar } from '@shakti/ui/limit-bar';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import { StatusBadge } from '@shakti/ui/status-badge';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';

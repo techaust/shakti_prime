@@ -166,8 +166,8 @@ export async function homeOrdersByDay(
 /**
  * The price lists not yet live (`priceListState`: a draft, or approved to start later) that still
  * have items or kits without a price, each counted by Price Master's own `countUnpriced`, the
- * oldest first (`pricing.read`). The group's own lists answer in every company, so the page shows a
- * list named by more than one company once. There are a few lists a tier, never a page of them.
+ * oldest first (`pricing.read`). The group's own lists answer in every company: `shared` says how
+ * many they are, so the page counts and shows each once. There are a few lists a tier, never a page of them.
  */
 export async function homeUnpricedLists(
   ctx: HomeCtx,
@@ -179,7 +179,7 @@ export async function homeUnpricedLists(
   checkPermission(ctx.principal, 'pricing.read', 'entity');
   const { day } = homeToday(now);
   const lists = (await ctx.tx.execute(sql`
-    select pl.id, pl.created_at as at, t.name, pl.version
+    select pl.id, pl.created_at as at, t.name, pl.version, pl.entity_id is null as shared
       from price_lists pl
       join price_tiers t on t.id = pl.tier_id
      where pl.archived_at is null and (pl.effective_to is null or pl.effective_to > ${day}::date)
@@ -188,15 +188,18 @@ export async function homeUnpricedLists(
     at: Date | string;
     name: string;
     version: number;
+    shared: boolean;
   }[];
   const short = [];
   for (const l of lists) {
     const { items, kits } = await countUnpriced(ctx, { priceListId: l.id });
     if (items + kits > 0) short.push({ ...l, at: new Date(l.at), missing: items + kits });
   }
-  return waiting('price_lists_unpriced', entityId, readList(short, page), (l) => ({
-    name: l.name,
-    number: String(l.version),
-    missing: l.missing,
-  }));
+  return waiting(
+    'price_lists_unpriced',
+    entityId,
+    readList(short, page),
+    (l) => ({ name: l.name, number: String(l.version), missing: l.missing }),
+    { shared: short.filter((l) => l.shared).length },
+  );
 }

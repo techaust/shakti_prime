@@ -1,6 +1,6 @@
 import type { Metadata, Route } from 'next';
-import { Button } from '@shakti/ui';
-import { CallIcon } from '@shakti/ui/icons';
+import { Button, cn } from '@shakti/ui';
+import { AddIcon, CallIcon, VisitScheduleIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
@@ -15,44 +15,51 @@ import {
   MoneyToComeIn,
   OrdersConfirmed,
 } from '../../../components/home/executive';
-import {
-  AccountsPart,
-  ExecutivePart,
-  ManagerPart,
-  MarginsPart,
-} from '../../../components/home/figures';
+import { ExecutivePart, ManagerPart, MarginsPart } from '../../../components/home/figures';
 import { HomePart } from '../../../components/home/home-part';
 import { Callers, TeamTargets } from '../../../components/home/lead';
 import { ListTitle, WaitingRecords } from '../../../components/home/list';
 import { OpenLeads, PeopleToday, WeekSoFar } from '../../../components/home/manager';
+import { DealersOver, WhoToAsk } from '../../../components/home/accounts';
+import {
+  JobNeeds,
+  NextVisits,
+  OpenJobButton,
+  OwnWork,
+} from '../../../components/home/field-engineer';
+import { NotInYet } from '../../../components/home/hr';
+import { NotMoving, StartPickingButton, ToPick } from '../../../components/home/inventory-manager';
+import { MonthEnd } from '../../../components/home/month-end';
+import { Stages, TeamToday, Tomorrow } from '../../../components/home/project-manager';
+import { GoodsIn, GoodsOut, RunningLow, StockCounts } from '../../../components/home/store-manager';
 import { OwnTargets } from '../../../components/home/targets';
 import { HomeTitle, HomeWaits, LateQueueButton } from '../../../components/home/waits';
 // H4: the Inventory home's figures, as a section and as a view.
 import { InventoryHome } from '../../../components/inventory/home';
 import { Page } from '../../../components/shell/page';
-import type { RoleNameKey } from '../../../i18n/types';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { TARGET_METRICS } from '../../../screens/contract-values';
-import { companyParam } from '../../../screens/customers';
 import { formatDate } from '../../../screens/format';
 import {
-  daySections,
   dayView,
   hasInventoryTab,
   homeSections,
   periodParam,
   sectionEntities,
+  waitsFirst,
   type DaySection,
   type HomeSection,
   type HomeView,
 } from '../../../screens/home';
 import { weekdayName } from '../../../screens/home-day';
-import { homeListHref, waitingKind } from '../../../screens/home-waiting';
+import { checkHref, saidAbove } from '../../../screens/home-briefing';
+import { homeList } from '../../../screens/home-waiting';
 import { isInTeam } from '../../../screens/in-team';
 import { homeCompanies } from '../../../screens/inventory-home';
 import { istDay } from '../../../screens/ist';
-import { homeReach, visibleNav } from '../../../screens/menu-access';
+import { homeReach } from '../../../screens/menu-access';
+import { bookVisitHref } from '../../../screens/visit-links';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,7 +79,7 @@ function viewerOf({ principal, access }: Access) {
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     stock: homeCompanies(principal.entityIds, access.entities),
-    reach: homeReach(viewed, principal.entityIds),
+    reach: homeReach(viewed, principal.entityIds, principal.id),
   };
 }
 type Viewer = ReturnType<typeof viewerOf>;
@@ -82,25 +89,6 @@ const VIEW_HREF: Record<HomeView, Route> = {
   figures: '/home?view=figures',
   inventory: '/home?view=inventory',
 };
-
-/** The menu screens behind the checks Home has no list of its own for. */
-const CHECK_SCREENS = {
-  quotes_expiring: 'quotes',
-  eway_lapsing: 'inventory-dispatch',
-  vouchers_waiting: 'reconciliation',
-} as const;
-
-/** Where each check of the morning card opens: Home's own list of the same records, or the area. */
-function checkLinks({
-  permissions,
-}: Access['principal']): ComponentProps<typeof BriefingPart>['links'] {
-  const open = visibleNav(permissions);
-  return (check, entityId) => {
-    if (check === 'leads_unassigned') return homeListHref('leads_without_owner', { entityId });
-    if (check === 'orders_credit_held') return homeListHref('orders_held', { entityId });
-    return open.find((screen) => screen.id === CHECK_SCREENS[check])?.href;
-  };
-}
 
 /** The line under the title: the day, and whose companies the page is about. */
 async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
@@ -112,12 +100,49 @@ async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
     : t('whenAll', { ...day, count: viewer.viewed.length });
 }
 
-/** The main part and what stands beside it: one column where there is less room. */
-function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
+/**
+ * The day, then what waits with the main part under it and the figures beside: one column where
+ * there is less room, counted in the reader's own text size. In one column, as on a phone, a team
+ * lead sees what needs them before the team's day (`waitsFirst`).
+ */
+function Columns({
+  day,
+  waits,
+  main,
+  side,
+  waitsFirst,
+}: {
+  day: ReactNode;
+  waits: ReactNode;
+  main: ReactNode;
+  side: ReactNode;
+  waitsFirst: boolean;
+}) {
   return (
-    <div className="grid grid-cols-1 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-8">{main}</div>
-      <aside className="flex min-w-0 flex-col gap-8">{side}</aside>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]">
+        <div
+          className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && '@max-[46rem]:order-2')}
+        >
+          {day}
+        </div>
+        <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:contents')}>
+          <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-1')}>
+            {waits}
+          </div>
+          <div
+            className={cn(
+              'flex min-w-0 flex-col gap-8 empty:hidden',
+              waitsFirst && '@max-[46rem]:order-3',
+            )}
+          >
+            {main}
+          </div>
+        </div>
+        <aside className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:order-4')}>
+          {side}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -130,39 +155,33 @@ async function RoleHeading({ section, show }: { section: HomeSection; show: bool
 }
 
 /**
- * Home of the five roles whose page opens on the day (docs/runs/phase7/vs-home.md, Part A): a title
+ * Home of every role (docs/runs/phase7/vs-home.md, Part A, and vs-home-work.md, Part B): a title
  * with what there is to do, the day line, what waits, and the few figures each role steers by.
  * Every part comes by itself, and one that fails leaves the others.
  */
 async function DayHome({ access, query }: { access: Access; query: Query }) {
   const viewer = viewerOf(access);
   const { viewed, companies, held, entitiesOf, stock, reach } = viewer;
-  const sections = daySections(held);
+  const sections = held;
   const [first = 'caller'] = sections;
   const now = (await testNow()) ?? new Date();
   const t = await getTranslations('home');
 
-  const kind = waitingKind(query.list);
-  if (kind !== undefined) {
-    const asked = companyParam(query.company);
-    const list = {
-      kind,
-      entityId: viewed.some((e) => e.entityId === asked) ? asked : undefined,
-      cursor: typeof query.after === 'string' && asked !== undefined ? query.after : undefined,
-    };
+  const list = homeList(query, viewed);
+  if (list !== undefined) {
     return (
       <Page
         width="detail"
         back={{ href: '/home', label: t('list.back') }}
         title={
           <Suspense fallback={t('list.title')}>
-            <ListTitle {...list} />
+            <ListTitle list={list} />
           </Suspense>
         }
         description={<DayAndCompanies viewer={viewer} now={now} />}
       >
         <HomePart part="list" rows={6}>
-          <WaitingRecords {...list} reach={reach} companies={companies} />
+          <WaitingRecords list={list} reach={reach} companies={companies} />
         </HomePart>
       </Page>
     );
@@ -176,6 +195,8 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
   const metric = TARGET_METRICS.find((m) => m === query.metric) ?? 'calls';
   const team = { entityIds: entitiesOf('lead'), period, metric, companies };
   const several = held.length > 1;
+  const checkLinks: ComponentProps<typeof BriefingPart>['links'] = (check, entityId) =>
+    checkHref(check, entityId, reach);
 
   const main: Record<DaySection, ReactNode> = {
     caller: null,
@@ -199,6 +220,41 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           <CompaniesTable companies={companies} />
         </HomePart>
       </>
+    ),
+    store: (
+      <>
+        <HomePart part="goodsOut">
+          <GoodsOut />
+        </HomePart>
+        <HomePart part="goodsIn">
+          <GoodsIn reach={reach} />
+        </HomePart>
+      </>
+    ),
+    inventory: (
+      <HomePart part="toPick" rows={5}>
+        <ToPick />
+      </HomePart>
+    ),
+    project: (
+      <HomePart part="tomorrow">
+        <Tomorrow />
+      </HomePart>
+    ),
+    field: (
+      <HomePart part="nextVisits">
+        <NextVisits />
+      </HomePart>
+    ),
+    accounts: (
+      <HomePart part="whoToAsk" rows={5}>
+        <WhoToAsk />
+      </HomePart>
+    ),
+    hr: (
+      <HomePart part="notIn">
+        <NotInYet companies={companies} />
+      </HomePart>
     ),
   };
   const side: Record<DaySection, ReactNode> = {
@@ -240,12 +296,67 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     executive: (
       <>
         <HomePart part="money">
-          <MoneyToComeIn />
+          <MoneyToComeIn section="executive" />
         </HomePart>
         <HomePart part="stuck">
           <LateProjects />
         </HomePart>
       </>
+    ),
+    store: (
+      <>
+        <HomePart part="runningLow">
+          <RunningLow />
+        </HomePart>
+        <HomePart part="counts" rows={2}>
+          <StockCounts />
+        </HomePart>
+      </>
+    ),
+    inventory: (
+      <>
+        {held.includes('store') ? null : (
+          <HomePart part="runningLow">
+            <RunningLow />
+          </HomePart>
+        )}
+        <HomePart part="notMoving" rows={2}>
+          <NotMoving companies={companies} />
+        </HomePart>
+      </>
+    ),
+    project: (
+      <>
+        <HomePart part="stages" rows={5}>
+          <Stages />
+        </HomePart>
+        <HomePart part="people" rows={2}>
+          <TeamToday />
+        </HomePart>
+      </>
+    ),
+    field: (
+      <HomePart part="ownWork">
+        <OwnWork />
+      </HomePart>
+    ),
+    accounts: (
+      <>
+        <HomePart part="money">
+          <MoneyToComeIn section="accounts" />
+        </HomePart>
+        <HomePart part="dealers">
+          <DealersOver />
+        </HomePart>
+        <HomePart part="monthEnd" rows={2}>
+          <MonthEnd section="accounts" reach={reach} companies={companies} />
+        </HomePart>
+      </>
+    ),
+    hr: (
+      <HomePart part="monthEnd" rows={2}>
+        <MonthEnd section="hr" reach={reach} companies={companies} />
+      </HomePart>
     ),
   };
 
@@ -274,11 +385,54 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         <LateQueueButton />
       </Suspense>
     ),
+    store: (
+      <Button asChild>
+        <Link href="/leads/walk-in">
+          <AddIcon />
+          {t('actions.addWalkIn')}
+        </Link>
+      </Button>
+    ),
+    inventory: (
+      <Suspense
+        fallback={
+          <Button asChild>
+            <Link href="/inventory/dispatch">{t('actions.openDispatch')}</Link>
+          </Button>
+        }
+      >
+        <StartPickingButton />
+      </Suspense>
+    ),
+    project:
+      entitiesOf('project')[0] === undefined ? null : (
+        <Button asChild>
+          <Link href={bookVisitHref(entitiesOf('project')[0] ?? 0)}>
+            <VisitScheduleIcon />
+            {t('actions.bookVisit')}
+          </Link>
+        </Button>
+      ),
+    field: (
+      <Suspense>
+        <OpenJobButton />
+      </Suspense>
+    ),
   };
-  const opensCalls = first === 'converter' ? 'converting' : 'calling';
-  const mainButton = viewed.some((e) => reach.opens(e.entityId, opensCalls))
-    ? primary[first]
-    : undefined;
+  const opened: Partial<Record<DaySection, string>> = {
+    caller: 'calling',
+    converter: 'converting',
+    lead: 'calling',
+    store: 'leads-walk-in',
+    inventory: 'inventory-dispatch',
+    project: 'projects-schedule',
+    field: 'projects',
+  };
+  const screen = opened[first];
+  const mainButton =
+    screen !== undefined && viewed.some((e) => reach.opens(e.entityId, screen))
+      ? primary[first]
+      : undefined;
   const setsTargets = first === 'lead' && viewed.some((e) => reach.opens(e.entityId, 'targets'));
 
   return (
@@ -326,7 +480,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         />
       ) : view === 'figures' ? (
         <>
-          <BriefingPart companies={companies} links={checkLinks(access.principal)} />
+          <BriefingPart companies={companies} links={checkLinks} />
           {steers.includes('manager') ? <ManagerPart companies={companies} /> : null}
           {steers.includes('executive') ? (
             <>
@@ -337,13 +491,22 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           ) : null}
         </>
       ) : (
-        <>
-          <HomePart part="day">
-            <HomeDay sections={sections} reach={reach} />
-          </HomePart>
-          <Columns
-            main={
-              <>
+        <Columns
+          waitsFirst={waitsFirst(first)}
+          day={
+            <HomePart part="day">
+              <HomeDay sections={sections} reach={reach} />
+            </HomePart>
+          }
+          waits={
+            <>
+              {sections.includes('field') ? (
+                <HomePart part="job">
+                  <JobNeeds />
+                </HomePart>
+              ) : null}
+              {/* An engineer's own work waits in the field app, so theirs alone has no such list. */}
+              {sections.every((s) => s === 'field') ? null : (
                 <HomePart part="waiting" rows={4}>
                   <HomeWaits
                     sections={sections}
@@ -351,135 +514,46 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
                     primaryHere={mainButton === undefined}
                   />
                 </HomePart>
-                {steers.length === 0 ? null : (
-                  <HomePart part="briefing" rows={2}>
-                    <BriefingPart
-                      companies={companies}
-                      links={checkLinks(access.principal)}
-                      short
-                    />
-                  </HomePart>
-                )}
-                {sections.map((s) =>
-                  main[s] === null ? null : (
-                    <div key={s} className="flex min-w-0 flex-col gap-8">
-                      <RoleHeading section={s} show={several} />
-                      {main[s]}
-                    </div>
-                  ),
-                )}
-                <OtherRoles viewer={viewer} level={2} />
-              </>
-            }
-            side={sections.map((s) => (
-              <div key={s} className="flex min-w-0 flex-col gap-8">
-                {side[s]}
-              </div>
-            ))}
-          />
-        </>
+              )}
+            </>
+          }
+          main={
+            <>
+              {steers.length === 0 ? null : (
+                <HomePart part="briefing" rows={2}>
+                  <BriefingPart
+                    companies={companies}
+                    links={checkLinks}
+                    above={(check, entityId) => saidAbove(check, entityId, viewed)}
+                  />
+                </HomePart>
+              )}
+              {sections.map((s) =>
+                main[s] === null ? null : (
+                  <div key={s} className="flex min-w-0 flex-col gap-8">
+                    <RoleHeading section={s} show={several} />
+                    {main[s]}
+                  </div>
+                ),
+              )}
+            </>
+          }
+          side={sections.map((s) => (
+            <div key={s} className="flex min-w-0 flex-col gap-8">
+              {side[s]}
+            </div>
+          ))}
+        />
       )}
     </Page>
   );
 }
 
-/** Accounts' dealer credit and the Inventory Manager's figures, as they are until Part B. */
-async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
-  const nav = await getTranslations('nav');
-  const { held, companies, stock, entitiesOf } = viewer;
-  return (
-    <>
-      {held.includes('accounts') ? <AccountsPart companies={companies} /> : null}
-      {held.includes('inventory') ? (
-        <section aria-labelledby="home-inventory" className="flex flex-col gap-3">
-          <h2 id="home-inventory" className="text-h3">
-            {nav('inventoryHome')}
-          </h2>
-          <InventoryHome
-            companies={stock.filter((c) => entitiesOf('inventory').includes(c.entityId))}
-            noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
-            headingLevel={level === 2 ? 3 : 2}
-          />
-        </section>
-      ) : null}
-    </>
-  );
-}
-
 /**
- * Home of the roles Part B gives a day of their own (`vs-home-work`): who they are, their figures
- * if they have any, and a card for every screen their grants open, as it was.
+ * The landing inside the shell: the person's day (docs/runs/phase7/vs-home.md, Part A, and
+ * vs-home-work.md, Part B). Every role has a home of its own; every other screen is in the menu.
  */
-async function CardsHome({ access: screen }: { access: Access }) {
-  const { principal, access } = screen;
-  const viewer = viewerOf(screen);
-  const t = await getTranslations('home');
-  const auth = await getTranslations('auth.home');
-  const nav = await getTranslations('nav');
-  const roles = await getTranslations('roles');
-  const active = principal.entityIds.length === 1 ? viewer.viewed[0] : undefined;
-  const shortcuts = visibleNav(principal.permissions).filter((item) => item.id !== 'home');
-  return (
-    <Page
-      width="detail"
-      title={t('greeting', { name: access.name })}
-      description={
-        <>
-          {/* A signed-in person always holds a staff role; agents never sign in here. */}
-          <span className="block">
-            {auth('role', { role: roles(principal.roleKey as RoleNameKey) })}
-          </span>
-          <span className="block">
-            {active === undefined
-              ? t('allCompanies')
-              : t('company', { company: active.entityName })}
-          </span>
-        </>
-      }
-    >
-      <OtherRoles viewer={viewer} level={2} />
-      <section aria-labelledby="home-shortcuts" className="flex flex-col gap-3">
-        <h2 id="home-shortcuts" className="text-h3">
-          {t('shortcutsTitle')}
-        </h2>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shortcuts.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <Link
-                  href={item.href}
-                  className="bg-surface border-border hover:border-border-strong hover:bg-surface-2 flex h-full items-start gap-3 rounded-lg border p-4 transition-colors duration-(--motion-fast) ease-out"
-                >
-                  <span
-                    aria-hidden
-                    className="bg-accent-soft text-accent inline-flex size-8 shrink-0 items-center justify-center rounded-md"
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-semibold">{nav(item.label)}</span>
-                    <span className="text-text-muted text-sm">
-                      {t(`hint.${item.label as Exclude<typeof item.label, 'home'>}`)}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    </Page>
-  );
-}
-
-/** The landing inside the shell: the day for the roles that have one, else the menu's cards. */
 export default async function HomePage({ searchParams }: { searchParams: Promise<Query> }) {
   const access = await screenAccess(navRequires('home'));
-  const query = await searchParams;
-  return daySections(viewerOf(access).held).length > 0 ? (
-    <DayHome access={access} query={query} />
-  ) : (
-    <CardsHome access={access} />
-  );
+  return <DayHome access={access} query={await searchParams} />;
 }

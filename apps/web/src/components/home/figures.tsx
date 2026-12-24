@@ -2,7 +2,6 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   homeAgents,
   homeCash,
-  homeCredit,
   homeMargins,
   homePipeline,
   homeResponseTimes,
@@ -14,11 +13,10 @@ import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { MarginsBlock } from './margins';
 import { AgentsBlock, CashBlock, SalesBySegmentBlock, ServiceBlock } from './report-sections';
-import { AccountsSection, ExecutiveSection, ManagerSection } from './sections';
+import { ExecutiveSection, ManagerSection } from './sections';
 
 // The figures Home held before it opened on the day (docs/runs/phase7/vs-home.md point 8): the
-// General Manager's and the Executive's stand on their tab "Figures", read only when it is opened,
-// and Accounts' on their home until it gets one of its own.
+// General Manager's and the Executive's stand on their tab "Figures", read only when it is opened.
 
 type Companies = Record<number, string>;
 
@@ -47,13 +45,6 @@ export async function ManagerPart({ companies }: { companies: Companies }) {
       )}
     </>
   );
-}
-
-/** Accounts' dealer credit. */
-export async function AccountsPart({ companies }: { companies: Companies }) {
-  const credit = await homeCredit();
-  if (!credit.ok) return <FailureMessage failure={firstFailure(credit)} />;
-  return <AccountsSection credit={credit.data} companies={companies} />;
 }
 
 /**

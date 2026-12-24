@@ -87,10 +87,7 @@ export function engineerLanes(
   const rank = (l: EngineerLane) =>
     l.visits.some((v) => v.clashes) ? 0 : l.visits.length > 0 ? 1 : 2;
   const next = (l: EngineerLane) =>
-    Math.min(
-      Infinity,
-      ...l.visits.filter((v) => weight(v) < 2).map((v) => Date.parse(v.startsAt)),
-    );
+    Math.min(Infinity, ...l.visits.filter((v) => weight(v) < 2).map((v) => Date.parse(v.startsAt)));
   all.sort((a, b) => {
     const order = rank(a) - rank(b);
     if (order !== 0) return order;
@@ -155,7 +152,11 @@ export function atWorkToday(
   if (from === undefined) return undefined;
   const left = day?.lastOutAt == null ? undefined : minutesToday(day.lastOutAt, now);
   const out = left !== undefined && left >= from;
-  return { from, to: out ? left : Math.max(from, minutesToday(now.toISOString(), now) ?? from), out };
+  return {
+    from,
+    to: out ? left : Math.max(from, minutesToday(now.toISOString(), now) ?? from),
+    out,
+  };
 }
 
 /** Two sums of the same thing over the companies: how many, and what they come to. */
@@ -171,7 +172,9 @@ export function addSummed(parts: readonly { count: number; total: string }[]): {
 
 /** The stages of several companies' lanes added up, in the order the first company has them. */
 export function addLanes(
-  companies: readonly { lanes: readonly { key: string | null; title: string | null; count: number }[] }[],
+  companies: readonly {
+    lanes: readonly { key: string | null; title: string | null; count: number }[];
+  }[],
 ): { key: string; title: string | null; count: number }[] {
   const stages = new Map<string, { key: string; title: string | null; count: number }>();
   for (const { key, title, count } of companies.flatMap((c) => c.lanes)) {

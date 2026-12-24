@@ -1,40 +1,58 @@
 import type { StaffRoleKey, TargetMetric, TargetPeriod } from '@shakti/contracts';
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 
-/** The parts of the home page a role adds to the shortcuts (docs/03-roadmap-appendix/phase1.md §9). */
-// H4: the Inventory Manager's section, the Inventory home's figures.
+/**
+ * The home of each role (docs/03-roadmap-appendix/phase1.md §9), in the order a person of several
+ * sees them. Every role has one, which opens on the person's day.
+ */
 export const HOME_SECTIONS = [
   'caller',
   'converter',
   'lead',
   'manager',
-  'accounts',
   'executive',
+  'store',
   'inventory',
+  'project',
+  'field',
+  'accounts',
+  'hr',
 ] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
+const SECTION_OF_ROLE: Record<StaffRoleKey, HomeSection> = {
   tele_caller_cc: 'caller',
   tele_caller_lc: 'converter',
   sales_team_lead: 'lead',
   general_manager: 'manager',
-  accounts: 'accounts',
   executive: 'executive',
-  // H4
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  store_manager: 'store',
   inventory_manager: 'inventory',
+  project_manager: 'project',
+  field_engineer: 'field',
+  accounts: 'accounts',
+  hr_admin: 'hr',
 };
 
-/**
- * The sections whose home opens on the person's day (docs/runs/phase7/vs-home.md, Part A). The
- * other roles keep their figures and the menu's cards until Part B (`vs-home-work`) gives them one.
- */
-export const DAY_SECTIONS = ['caller', 'converter', 'lead', 'manager', 'executive'] as const;
-export type DaySection = (typeof DAY_SECTIONS)[number];
+/** Every section opens on the day (docs/runs/phase7/vs-home.md, Part A, and vs-home-work.md, Part B). */
+export const DAY_SECTIONS = HOME_SECTIONS;
+export type DaySection = HomeSection;
 
-export function daySections(sections: readonly HomeSection[]): DaySection[] {
-  return DAY_SECTIONS.filter((section) => sections.includes(section));
-}
+/**
+ * The homes of the work: on a phone what needs the person stands before their day there, as it
+ * does for a team lead, since the day of a store or of a team is long.
+ */
+const WAITS_FIRST: readonly HomeSection[] = [
+  'lead',
+  'store',
+  'inventory',
+  'project',
+  'field',
+  'accounts',
+  'hr',
+];
+export const waitsFirst = (section: HomeSection): boolean => WAITS_FIRST.includes(section);
 
 /** The views of the General Manager's and the Executive's home: their day, figures and stock. */
 export type HomeView = 'day' | 'figures' | 'inventory';
@@ -51,8 +69,7 @@ export function dayView(
 
 /**
  * The sections of the home page for the roles a person holds in the companies being viewed, in the
- * page's order: a person with several roles sees the sections of each, once. A role with no
- * section of its own (Store, Project, Field, HR) adds none and keeps the shortcuts.
+ * page's order: a person with several roles sees the sections of each, once.
  */
 export function homeSections(roles: readonly StaffRoleKey[]): HomeSection[] {
   const held = new Set(roles.map((role) => SECTION_OF_ROLE[role]));
@@ -88,15 +105,17 @@ export function periodParam(raw: string | string[] | undefined): TargetPeriod {
   return TARGET_PERIODS.find((period) => period === value) ?? 'day';
 }
 
-/** How full a progress meter is, 0 to 100: a beaten target fills it, no target leaves it empty. */
-export function meterPercent(fraction: number | null): number {
-  if (fraction === null || !Number.isFinite(fraction) || fraction <= 0) return 0;
-  return Math.min(100, Math.round(fraction * 100));
-}
-
-/** Whether a target is met or beaten. */
-export function targetMet(fraction: number | null): boolean {
-  return fraction !== null && fraction >= 1;
+/**
+ * The periods in which a person has a target, the role's own period first and the others from the
+ * shortest to the longest: a target that is set always shows, whichever period it is for.
+ */
+export function targetPeriods<T extends { period: TargetPeriod }>(
+  set: readonly T[],
+  own: TargetPeriod,
+): { period: TargetPeriod; targets: T[] }[] {
+  return [own, ...TARGET_PERIODS.filter((p) => p !== own)]
+    .map((period) => ({ period, targets: set.filter((t) => t.period === period) }))
+    .filter((p) => p.targets.length > 0);
 }
 
 /** A figure of a metric: whole numbers for counts, up to two decimals for kW. */

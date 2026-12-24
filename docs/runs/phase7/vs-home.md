@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | Part A's five roles are built and reported `done`; their journeys pass on an empty database; GitHub's run 51548976912 on `f4764f414` runs the full suites |
-| Next step | the review, what GitHub's run finds, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | Part A's five roles are built and reported `done`; what GitHub's run 51548976912 found of this branch is mended, and no whole suite has run since |
+| Next step | a new run on GitHub, the review, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -284,7 +284,18 @@ Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no 
 **Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
 
 ### 24-12-2026, seat 6: done
-**The full security suite has not run here on this branch.** The lead asked for `done` without it: GitHub's run 51548976912 on `f4764f414` runs it on an empty database, and had not finished when this was written. The commits after `f4764f414` change this file only.
+**GitHub's run 51548976912 on `f4764f414` is finished and red.** What it found that was this branch's is mended and pushed (`3df7f8b09`, `11ce940f1`); neither commit changes the app, only the seed of Home's day, one journey's word and a test's list. No whole suite has run since those two commits.
+
+| What failed on GitHub | Cause | Now |
+|---|---|---|
+| Domain suite, 1 of 3,543: `several-company-reads.test.ts` | the nine reads of Home's day were not in its list | listed as "always one company", which each is (`inEach`); 10 of 10 here |
+| `visits.spec`, its two tests, in every project | the seed's unreadable chat, made so for "a part that does not answer", broke the Messages page of every Executive of the company | the chat is unreadable to Home alone; passes here on desktop-dark and phone |
+| Picture `hr-shifts` | the seed's shift stood in the company's list of shifts | the shift and the leave type are archived; `hr.spec` passes here, the picture is not compared |
+| Pictures `procurement-vendors`, and on the phone `procurement-vendor-sheet-no-rates` | the seed's supplier answered that journey's search | it has another name; `procurement.spec` passes here, the pictures are not compared |
+| Pictures of Home, `chief-briefing-card`, `inventory-home-gm-view`, `notification-centre` | Home is new, and stands behind the notifications | for the prep, below |
+| `dispatch`, `dispatch-gates`, `expense-approval`, `orchestrator`, `returns`, `salary-sheet`, `stock-counts`, `schedule`, and the other pictures | they fail on `feat/vs-shell`'s own runs too, by name, and all pictures but `notification-centre` by nearly the same count of points | the line's |
+
+The db suite, the web suite, Lighthouse, the load harness, the build, the unit tests, lint and typecheck passed there. The pictures GitHub made could not be opened from this session (their host is not allowed), so the causes above were found by reading, and by repeating `visits.spec` here.
 
 Opus 5.6 at high. The seats before built the reads (above) and most of the screens (23 and 24-12-2026, `7f7fa922b` to `9c2bba84f`); this seat took the frame in, found why the journeys failed, held every figure against its list, looked at every screen beside the drawing and mended what follows. Skill loaded: `vercel-react-best-practices`.
 
@@ -347,7 +358,7 @@ No table, policy, definer, command or migration. **The branch stands on `feat/vs
 | | Caller | Converter | Team lead | GM | Executive | List |
 |---|---|---|---|---|---|---|
 | 1 to 6, 9 | yes | yes | yes | yes | yes | yes |
-| 7 weight | 183.3 of 185 kB; Lighthouse not run | same | same | same | same | same |
+| 7 weight | 183.3 of 185 kB; Lighthouse passed on GitHub | same | same | same | same | same |
 | 8 journey and pictures | yes; Linux pictures to make | same | same | same | same | same |
 | 10 critique | 9 | 9 | 8 | 9 | 9 | 9 |
 
@@ -361,7 +372,8 @@ What keeps each from 10: the **caller** and the **converter**, on the phone the 
 
 **For the prep, on Linux, each project on a fresh database**
 - New: `home.spec.ts` `home-caller`, `home-list`, `home-converter`, `home-lead`, `home-quiet`.
-- To make again: `targets.spec.ts` `home-team-lead`, `home-caller-with-target`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`, `home-general-manager`, `home-executive`; `chief-briefing.spec.ts` `chief-briefing-card`; `inventory-home.spec.ts` `inventory-home`, `inventory-home-section`, `inventory-home-gm-view`; `teams.spec.ts` `teams`, since the seed adds two teams in RCREF.
+- To make again: `targets.spec.ts` `home-team-lead`, `home-caller-with-target`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`, `home-general-manager`, `home-executive`; `chief-briefing.spec.ts` `chief-briefing-card`; `inventory-home.spec.ts` `inventory-home`, `inventory-home-section`, `inventory-home-gm-view`; `notifications.spec.ts` `notification-centre`; `teams.spec.ts` `teams`, since the seed adds two teams in RCREF.
+- Not to make again for this branch: `hr-shifts`, `procurement-vendors`, and on the phone `procurement-vendor-sheet-no-rates` (on the computer it fails on `feat/vs-shell` too). If one still differs, the seed is at fault.
 
 **Plans of the lines added after the early check**
 `home-explain.ts --plans`, 24-12-2026, the same rows as before with 40 late purchase orders, 30 requests for leave and 2,000 claims a company more; as `app_user`, one company, all from memory; every volume row taken away after.
@@ -390,7 +402,9 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 | `pnpm build`; `js-budget` | passed; `/home` 183.3 of 185 kB, `/leads` 189.8 of 194 kB, no limit raised |
 | `home.spec.ts` with `inventory-home.spec.ts`, pictures not compared | 40 of 40 in each of the three projects, on `3ff3913fe` |
 | `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`: the build of `f4764f414`, an empty database seeded once, pictures not compared | 84 of 84 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
-| `pnpm test:security` in full | **not run here on this branch**; GitHub's run 51548976912 decides |
+| `home`, `hr`, `inventory-home` on `3df7f8b09`; `home`, `visits`, `messages`, `procurement` on `11ce940f1`; the same database seeded again, pictures not compared | 45 of 45 on desktop-light and phone; 56 of 56 on desktop-dark and phone |
+| `web` and `@shakti/domain` typecheck, lint of the files changed, on those two commits | passed |
+| `pnpm test:security` in full | **not run here.** GitHub on `f4764f414`: db and web passed; domain 3,542 of 3,543, the one mended since |
 
 **The journeys that failed earlier in the day,** `chief-briefing`'s notice and `orchestrator`'s visit to approve, did so on a database that several runs had used. The code between that run and this one differs only by the line's field app and phone sign-in, so the used database is the cause: the visit's suggestion can be approved once, and the notice gives way to newer ones.
 
@@ -401,7 +415,7 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 - The leave screen shows at most 100 rows, so a longer list is cut there.
 
 **Not done**
-- The full security suite, here (above, under Checks), and Lighthouse.
+- The full security suite on the last two commits, and every journey together: the line's own failures hide what comes after them in the same test, so the next run on GitHub is to be read again.
 - A person of two companies was not held against the lists marked "one company only".
 - `check-doc-links.py` names one broken link, in `fu-label-files.md`, which came with the line.
 
@@ -409,7 +423,154 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 
 GitHub's run on `f4764f414` has started: every suite and journey has an empty database of its own there. Report `done` now, with what stands; the seat session empties 54331 by `fresh-db.sh` when nothing of its own runs on it, and what GitHub finds comes back here. The review by seat 17 opens on your report. Good work on every figure and its list; the ones marked *not exact* open their area until that area has the filter.
 
+### 24-12-2026, the lead: the review of Home
+
+This is the page everybody sees every morning, so **all nineteen are mended, L11 included,** in one round, H1 to H3 first:
+
+1. **H1:** every period with a target shows, the role's own first. "No target" is said only when no period has one.
+2. **H2:** the page asks only the companies whose section names the kind, for the lists and for the lists behind the figures; the test walks what the page asks, with a person of two roles in two companies.
+3. **H3:** the day line of a team lead never pushes *Needs you* off the first screen, on a phone neither. **On a phone the order is: Needs you, then the team's day.** On the computer the day line has at most six people, whoever has something late first and then what comes next, at most three marks each, "and n more" to the queue; a lane of its own for each caller stands on the queue, not on Home.
+4. **M1, M2, M3, M5, L2 and L3** as the reviewer says. For M3 the figure leads to `/leads` with its filter. For M5 the briefing keeps only what no line above says.
+5. **M4:** by the room there is, in rem, for every column of Home.
+6. **L5:** "Cannot leave", in both places.
+7. The callers' short form on a phone comes with `feat/vs-kit-rows`, which merges first; take it in when it is reported.
+
+GitHub's run showed nothing else but pictures. Then `report: vs-home fixes` with your scores; the same reviewer looks again. **The bar for this page is 9 or more on every one of the five homes.**
+
+### 24-12-2026, the lead: one more for this round, from the homes of the work
+
+`homeVisits()` counts visits confirmed and done, while the schedule it opens also shows the times kept and not confirmed, so the General Manager's and the Executive's line says fewer than the page. It counts what the schedule shows (`homeSchedule()` on `feat/vs-home-work` is the read). And Home's two lines of purchase orders open Buying's list (`/procurement/orders?view=attention&only=late`, `&only=approve`) once `feat/vs-buying` is on `main`.
+
+### 24-12-2026, the fix round (seat of lane 922, in the cloud)
+
+All nineteen findings of the review and the lead's point about the visits are in. Each mend was undone for a moment to see its test fail, but for those the last column names.
+
+| # | What was done | Test |
+|---|---|---|
+| H1 | Every period with a target shows, the role's own first; "No target" only when no period has one | `home.test.ts`; `home.spec.ts` (the caller has a target of the day and of the month) |
+| H2 | The page and the lists ask only the companies whose section names the kind (`homeList()`, `companiesOf()`) | `tests/home-day.test.ts` walks every link of the page for people of two roles in two companies; `home-waiting.test.ts` |
+| H3 | At most six callers, the most late first, then whose call comes next. A caller's late calls are one mark, with at most two calls to come beside it, the second only where it fits. "and n more" opens the queue. On a phone *Needs you* stands before the day | `home-day.test.ts`, the domain's `home-day.test.ts`, `home.spec.ts` (the order on each screen) |
+| M1 | A price list of the whole group is counted and listed once (`shared` in the answer) | `home-waiting.test.ts`, the domain's |
+| M2 | A new read, `homeTeamCallsLate`: late callbacks at any stage and late first calls, by person, so the converters' are told too. A caller's line opens the queue only where the queue shows as many, else a list of its own | the domain's `home-day.test.ts`, `home.spec.ts` |
+| M3 | "Open all leads" leads to `/leads` | `home.spec.ts` |
+| M4 | Every column of Home goes by the room its container has, in rem | `home.spec.ts` with the text at twice its size, GM and quiet; not undone |
+| M5 | The morning card's checks keep only what no line above says, and each opens the right list | `home-briefing.test.ts`, `home.spec.ts` |
+| L1 | Nobody is told their own name | `home.spec.ts`; not undone |
+| L2 | The main button opens the caller with the most late calls of both kinds | `home-waiting.test.ts` |
+| L3 | Late first, then oldest first | `home-waiting.test.ts`, `home.spec.ts` |
+| L4 | "More than n next steps" where Converting did not read every lead | `home-day.test.ts` |
+| L5 | "Cannot leave" on the day line and in the list | `home.spec.ts`; not undone |
+| L6 | Links of the parts are 44 px high on a phone | `home.spec.ts` (GM); not undone |
+| L7 | The number beside a title counts things, not lines | `home-waiting.test.ts`, `home.spec.ts` |
+| L8 | A list that is not the person's says so, with a way to Home and no "Try again" | `home.spec.ts`; not undone |
+| L9 | The button of a quiet Home wraps | `home.spec.ts`; not undone |
+| L10 | No chart of two flat lines, no "0 of 0", "nothing waits" once | `home-day.test.ts` for "0 of 0"; the chart and the sentence were looked at only |
+| L11 | [phase1](../../03-roadmap-appendix/phase1.md) tells today's Home | |
+| The lead's point | `homeVisits()` counts what `scheduleBoard()` shows of the day: every visit not cancelled that touches it. A time not confirmed says "Not confirmed yet" on the line | the domain's `home-day.test.ts`, held against the schedule's own read |
+
+**H3, measured** (top of *Needs you* in px, screen 1360 × 900 and 390 × 844; page in kB)
+
+| Day | Computer, before | now | Phone, before | now | Page, before | now |
+|---|---|---|---|---|---|---|
+| The journeys' day | 495 | 371 | | 143 | 201 | 193 |
+| One company, 8 callers more | 1,871 | 603 | 7,561 | 143 | | 288 |
+| Four companies, 8 each | 6,281 | 603 | 24,121 | 143 | 1,600 | 531 |
+
+"Before" is the reviewer's figure, but the first row, which is this round's first mend. The highest line it can draw (six callers, two of them on two rows) would put it at about 680 px, reckoned and not measured.
+
+**M4, measured** with the browser's own text at twice its size: at 1,280 px every part of the GM's, the Executive's and the team lead's Home is 703 px wide in one column and the GM's page is 4,852 px high (28,080 before). At 400 px a quiet Home does not scroll sideways (93 px too wide before).
+
+**Differences from the drawing, and choices of mine**
+- Late callbacks of one's own are one line ("3 callbacks are late") where the drawing names the next customer; the day line above names them.
+- The lead's "at most three marks" is one mark for all late calls and two for what comes next, since marks side by side in one hour took a row each and were most of the height.
+- On a phone the reading order of a screen reader stays the computer's (the day, then *Needs you*); only what is seen changes place.
+- `/leads` takes no filter from its address, so "31 open leads" opens all leads, not exactly those. The filter is the leads screen's to add.
+- The morning's written summary is the assistant's text of 08:00 and can name what a line says too; only its checks are filtered.
+- `ProgressMeter` had no user left and is gone, as [vs-kit-more](vs-kit-more.md) leaves to Home.
+
+**Not in this round**
+- **The callers' short form on a phone:** `feat/vs-kit-rows` (`9f667ae9a`) is not reported and not on `main`, so the cards of six figures stay.
+- **The two purchase-order lines to Buying's list:** `feat/vs-buying` is not on `main`. Two addresses in `home-waiting.ts` change once it is.
+- **`main` is not taken in.** The branch stands on `main` `bbf2ef661` and `feat/vs-shell` `5935aa194`; `main` is at `f5185a817` with vs-shell in it, and a trial merge conflicts in `en.json`, `components/home/sections.tsx`, `screens/home.test.ts`, `e2e/support/users.ts`, `e2e/targets.spec.ts`, `docs/09-testing.md` and `phase1.md`.
+
+@@CHECKS@@
+
+**Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, and all the pictures of Home the report of `done` names, since the parts and links moved.
+
+**My scores** (the checklist's points 1 to 9 are met on each, but the Linux pictures)
+
+| | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 critique | 9 | 9 | 9 on the computer, 8 on a phone | 9 | 9 | 9 | 9 | 9 |
+
+What keeps each from 10: the **caller** and the **converter**, on a phone the day still stands before the first thing to do. The **team lead**, the cards of six figures a caller make a long phone page; with the kit's short form I would give 9. The **GM**, the week's figures open the reports, not their rows. The **Executive**, the same for the month's orders, and four companies make a long morning card. The **list** says "Late" for a callback, not how late. The **quiet** Home and the **failed part** are plain, with one more button than they need.
+
 ## Review
 
 ### 24-12-2026, seat 17
-Opus 5.6 at high. Draft: read so far, end to end, every read in `queries/home/`, the actions, the page and its parts; the builds, suites and pages are still to be measured.
+Opus 5.6 at high, on `832dac995` (code as of `11ce940f1`), with the production build of this worktree. **Verdict: not yet. No critical finding, 3 high, 5 medium, 11 low.** No row, rate, cost or button was seen by a role that must not have it. Paths are under `apps/web/src` unless they say otherwise.
+
+| # | Severity | Where | What is wrong, and how it shows | Fix | State |
+|---|---|---|---|---|---|
+| H1 | high | `components/home/targets.tsx:66`; `app/(bos)/home/page.tsx:207`, `:217` | A caller sees only a target of the day, a converter only one of the month. With a target for the week or month alone, the caller's Home says "No target is set for you yet. An Executive, the General Manager or your team lead sets it.", which is untrue; the converter's says the same when only a day's is set. TEL-06 of the PRD asks for progress "against each target", and the old Home showed all three periods. The loss is not named in the report | Show every period that has a target, the role's own first; say "none" only when no period has one | confirmed in the browser |
+| H2 | high | `components/home/list.tsx:22`; `tests/home-day.test.ts:158` | A line counts the companies whose role names its kind; its list asks every company of any day role. An Executive of one company who is General Manager of another saw "3 projects are late" open 6, "2 leads have no owner" open 3, "Not in yet 3" open 4, "From 15 customers" open 18. The extra rows are ones the person may read, so nothing leaks, but the brief's own check names this case. The test cannot see it: it walks `line.asked`, not the companies the page asks | Ask only the companies whose section names the kind (and, for the figures' lists, the section the figure stands in); make the test go through the page's own choice of companies | confirmed in the browser |
+| H3 | high | `components/home/day.tsx`; `HOME_TEAM_LANES_MAX`, `HOME_LANE_MARKS_MAX` in `packages/contracts/src/dto/home-day.ts:13` | Up to 12 lanes of 12 marks a company stand above the team lead's "Needs you". At the brief's volume, one company with 8 callers on the line: it starts at 1,871 px on the computer and 7,561 px on a phone, about nine screens down; with four companies at 6,281 and 24,121 px, and the page is 1.6 MB. The title and the main button stay in sight; what else to do does not | A few marks a person on a team's line (late first, then the next), then "and n more" to the queue; fewer still on a phone | confirmed in the browser |
+| M1 | medium | `screens/home-waiting.ts:288`; `packages/domain/src/queries/home/orders.ts:172` | A price list of the whole group answers in each company and is added up: one list reads "4 new price lists are not complete, Retail price and 3 more" for an Executive of four companies, and its list shows it four times. The early check says the page shows it once by its id | Count and list a record once by its id | confirmed |
+| M2 | medium | `components/home/waits.tsx:135`, `:375` | A team lead's late calls come from the calling queue, which leaves out qualified leads. A Lead Converter of the team has a late callback, red on the day line, while the table says 0 late, "Needs you" does not name them and the title leaves it out. With a first-call limit set, two leads of theirs without a first call were told to the General Manager and not to their own lead | Count late callbacks and first calls of everyone in the team, by the reads that already exist (`homeTeamCallbacks`, `homeLateFirstCalls`) | confirmed |
+| M3 | medium | `components/home/manager.tsx:77` | "31 open leads", then "Open the board" opens a board with "0 leads" at each stage, because the board starts on one business line and company (194 and 0 with four companies). Of the figures marked *not exact*, this one misleads | Link to `/leads`, or to the board of a line and company that has leads | confirmed |
+| M4 | medium | `app/(bos)/home/page.tsx:118` | With the browser's text at twice its size on a 1,280 px screen, the side column keeps 20rem and what waits shrinks to a strip one word wide; the General Manager's page grows to 28,080 px. Page zoom at 200 % is right | Go to one column by the room there is (a container query in rem), not by a px width | confirmed with the browser's own setting |
+| M5 | medium | `app/(bos)/home/page.tsx`, `checkLinks`; `components/home/briefing-card.tsx` | "This morning" repeats the lines above it word for word, with links, though its comment says such a check has none. "2 quotes run out within a day" opens all 6 quotes, and the e-way bill check opens the goods to pick: finding F4 of the audit, still there and not among the figures marked *not exact* | Leave out a check whose line stands above; no link where the page cannot show those records | confirmed (the e-way bill link by reading) |
+| L1 | low | `components/home/waiting.tsx:79` | A person's own late callback says "Meera Sharma has it." to Meera Sharma | One line: leave the name out for the reader's own | confirmed |
+| L2 | low | `screens/home-day.ts:248` | The team lead's main button opens the caller with most late *first* calls: one with 1 came before one with 3 late calls. The brief and the function's own user say "the most late calls" | One line: sort by `late + due` first | confirmed |
+| L3 | low | `screens/home-waiting.ts:285` | The brief's order is late first, then oldest first; the code keeps the table's order, so goods 9 days late stand above a project 529 days late. Not named as a difference | Sort by `at`, or name it | confirmed |
+| L4 | low | `components/home/reads.ts:19` | The converter's title counts the steps of the 200 leads a company's board holds and drops `truncated`: "290 next steps" of 2,046 open leads, beside a Converting that says it shows 200 | Say "more than" when cut | confirmed at volume |
+| L5 | low | `packages/domain/src/queries/home/goods.ts:154` | Goods packed at 10:10 without an e-way bill number are a red "Late" on the day line and an ordinary line below | One word for both, such as "Cannot leave" | confirmed |
+| L6 | low | `components/home/briefing-card.tsx`, `manager.tsx:139`, `lead.tsx`, `executive.tsx` | On a phone these links are 19 to 22 px high, and "Not in yet 3" is 9 px wide; the design asks for 44 px | Padding, or the whole row as the link | confirmed |
+| L7 | low | `components/home/waits.tsx` | "Past its limit 2" counts lines, not things: it stands over one purchase order and three projects | Count the things, or leave it out | confirmed |
+| L8 | low | `components/home/list.tsx` | `/home?list=` of a kind the person may not read says it could not be loaded and offers "Try again", which never helps | Say it is not for them, or open Home | confirmed |
+| L9 | low | `components/home/waits.tsx`, `Quiet` | At 400 px with the text doubled, "See the 1 quote with no answer" pushes the page 93 px sideways | Let that button wrap | confirmed |
+| L10 | low | `components/home/executive.tsx`, `manager.tsx` | On the first day of all the Executive gets a chart of two flat lines from ₹0 to ₹1, the General Manager "First calls in time 0 of 0", and both read twice that nothing waits | Leave out a chart and a share of nothing | confirmed |
+| L11 | low | `docs/03-roadmap-appendix/phase1.md:469` | The Built record still tells the old Home (three periods, a ranked leaderboard, sections above the shortcuts) | Change it with H1 | confirmed |
+
+**Figures against their lists, by a script of my own** (every link of the page followed, the rows counted; the sums worked out again in plain SQL). For one company, and for four with one role: every line of what waits, past due by age, late projects, people not in, held orders, claims, leave, the calls to make and each caller's queue agree, except M1, M3 and M5. Orders of this month and last, the week, open leads by stage and past due agree with the SQL. "Open orders" and "Open reports" are links of the section and promise no number, so they do not mislead; "People today" has no such link when several companies are viewed. Calling and Converting do not follow the journeys' clock, so I compared those at the real time.
+
+**Sound**
+- *Rights:* 20 kinds of list as each of the five roles; the six other roles get their old Home whatever the address says. The General Manager sees no amount of a purchase order and no "Decide" on credit; no cost or margin. An unknown kind, a company not theirs and a broken cursor are harmless.
+- *The other six roles:* the same page as before, menu cards included; nothing broken.
+- *A part that does not answer:* with the purchase orders locked, the rest of the page stood within 0.7 s and the list alone said it could not be loaded, by 13 s. One unreadable kind still takes the whole list, as the builder says.
+- *First day and quiet day:* true sentences and a next step, but for L10.
+- *Looks:* no page slides at 400 or 320 px or at 200 % zoom; light, dark and forced colours are right, but for the main button's edge the builder names. Axe finds no WCAG A or AA fault on 9 pages in three forms (one best-practice note, a landmark of the shell). By keyboard the order is the page's, nothing focused is covered, every stop shows its ring.
+
+**Speed at the spike's volume** (200,000 leads, 376,000 calls, 32,000 orders over the four companies; the whole page over HTTP from the production build, 25 runs each, holding the heavy lock; another builder's database was up and idle)
+
+| Reader | Companies | Whole page p50 | p90 |
+|---|---|---|---|
+| Cold caller; Lead Converter; team lead | 4 | 111; 151; 151 ms | 122; 162; 171 ms |
+| General Manager | 1; 4 | 119; 304 ms | 127; 326 ms |
+| Executive | 1; 4 | 103; 247 ms | 117; 261 ms |
+| Executive, tab Figures (8 runs) | 4 | 469 ms | 472 ms |
+
+The one-company readers sit in a company with the same volume, but own few of its rows. The first byte comes in 22 to 28 ms, and a list of Home takes 54 to 88 ms. An Executive of four companies costs 34 transactions a page, the shell's included. With 24 people at once the p50 was 2.6 to 2.9 s and with 48 it was 4.3 to 4.5 s, nothing failing; another builder's security suite ran at that moment, so this is a note, not a finding.
+
+**Checks run here**
+
+| Check | Result |
+|---|---|
+| `pnpm build`; `js-budget`; `copy-lint` | passed; `/home` 183.3 of 185 kB; clean |
+| `pnpm test:security`, whole, on a new database | passed: db 121, domain 211, web 81 files. `several-company-reads`, red in GitHub's run 51548976912, is green since `3df7f8b09` |
+| Journeys `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, pictures not compared | 93 of 93 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
+
+**The checklist, my own scores**
+
+| | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
+|---|---|---|---|---|---|---|---|---|
+| 1 tokens, 2 layout, 3 actions | yes | yes | yes | yes | yes | yes | yes | yes |
+| 4 to 6 | no: H1, L1 | no: H1 | no: H3, M2 | no: M3, M4 | no: M1, M4 | no: H2 | yes, but L9 | yes |
+| 7 weight | yes | yes | yes | yes | yes | yes | yes | yes |
+| 8 journey; pictures | yes; Linux pictures to make | same | same | same | same | same | same | same |
+| 9 differences named | no: H1 | no: H1 | no: M2 | no: L3 | no: M5 | yes | yes | yes |
+| 10 critique | 8 | 8 | 6 | 8 | 8 | 7 | 9 | 9 |
+
+Beside the drawing, also not named by the builder: late callbacks are one line ("3 callbacks are late") where the drawing names the next customer to call. After H1 to H3 and the medium ones I would give the five homes 9, the team lead 8 until the kit has the callers' short form.
+
+**Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.

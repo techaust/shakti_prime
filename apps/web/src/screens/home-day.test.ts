@@ -13,14 +13,16 @@ import {
   addStages,
   addWeeks,
   beside,
-  callersWithCallsDue,
+  callerLanes,
   dayFrame,
   hoursBeside,
   mergeLanes,
   minutesToday,
   shortRupees,
+  stepsOf,
   weekdayName,
 } from './home-day';
+import type { WaitingPerson } from './home-waiting';
 
 const NOW = new Date('2026-12-23T05:50:00Z');
 
@@ -71,6 +73,7 @@ const lane = (extra: Partial<HomeLaneDto>): HomeLaneDto => ({
   person: null,
   marks: [],
   more: 0,
+  late: 0,
   ...extra,
 });
 
@@ -147,6 +150,9 @@ describe('the figures over the companies', () => {
       dispatchesDelivered: null,
     });
     expect(addWeeks([]).ordersConfirmed).toBeNull();
+    // No first call was due yet: nothing is said, not "0 of 0".
+    const none = { thisWeek: { inTime: 0, of: 0 }, lastWeek: { inTime: 5, of: 9 } };
+    expect(addWeeks([week({ firstCallsInTime: none })]).firstCalls).toBeNull();
   });
 
   it('says how two figures stand to one another', () => {
@@ -237,29 +243,114 @@ it('adds the open leads up by stage over pipelines and companies, in the pipelin
   ]);
 });
 
-describe('callersWithCallsDue', () => {
-  it('puts the caller with the most late first calls first and leaves the others out', () => {
-    const queue = (callerName: string, late: number, due: number) => ({
-      callerId: newId(),
-      callerName,
-      entityId: 2,
-      waiting: 9,
-      due,
-      late,
-      callsToday: 1,
+describe('callerLanes', () => {
+  // 11:20 in India.
+  const person = (name: string, count: number, at: string, first = 0): WaitingPerson => ({
+    id: newId(),
+    name,
+    count,
+    first,
+    at,
+    entityIds: [2],
+  });
+  const laneOf = (p: { id: string | null; name: string | null }, extra: Partial<HomeLaneDto>) =>
+    lane({ person: { id: p.id ?? '', name: p.name ?? '' }, ...extra });
+  const lateMark = (at: string) => ({ ...mark(at), tone: 'late' as const });
+
+  it('names six callers, whoever has the most late first and then whose call comes next', () => {
+    const late = person('Late', 1, '2026-12-23T04:30:00Z');
+    const latest = person('Latest', 4, '2026-12-23T03:00:00Z', 4);
+    const coming = Array.from({ length: 7 }, (_, i) => person(`Next ${String(i)}`, 0, ''));
+    const { lanes, more } = callerLanes(
+      [
+        ...coming.map((p, i) =>
+          laneOf(p, { marks: [mark(`2026-12-23T${String(16 - i)}:00:00Z`)] }),
+        ),
+        laneOf(late, { marks: [lateMark('2026-12-23T04:30:00Z')], late: 1 }),
+      ],
+      [latest, late],
+      NOW,
+    );
+    expect(lanes.map((l) => l.person.name)).toEqual([
+      'Latest',
+      'Late',
+      'Next 6',
+      'Next 5',
+      'Next 4',
+      'Next 3',
+    ]);
+    expect(more).toBe(3);
+  });
+
+  it('makes one mark of a caller’s late calls, two of the next, and counts the others', () => {
+    const busy = person('Busy', 7, '2026-12-21T03:00:00Z', 1);
+    const next = [mark('2026-12-23T07:00:00Z'), mark('2026-12-23T09:00:00Z')];
+    const own = laneOf(busy, {
+      marks: [lateMark('2026-12-23T04:30:00Z'), ...next],
+      late: 4,
+      more: 8,
     });
+    const [only] = callerLanes([own], [busy], NOW).lanes;
+    // Since the day before: from the morning on.
+    expect(only?.late).toMatchObject({ from: 9 * 60, person: { count: 7 }, only: undefined });
+    expect(only?.next).toEqual(next);
+    // 11 of today: 4 late, 2 named.
+    expect(only?.more).toBe(5);
+    // What waits could not be read: the late ones of today still show.
+    const [known] = callerLanes([own], [], NOW).lanes;
+    expect(known?.late).toMatchObject({ from: 10 * 60, person: { count: 4 } });
+  });
+
+  it('calls a single late call by its customer', () => {
+    const one = person('One', 1, '2026-12-23T04:30:00Z');
+    const late = lateMark('2026-12-23T04:30:00Z');
+    const [only] = callerLanes([laneOf(one, { marks: [late], late: 1 })], [one], NOW).lanes;
+    expect(only?.late?.only).toBe(late);
+  });
+
+  it('leaves the second call out where it has no room beside the first, and callers where rows end', () => {
+    const near = [mark('2026-12-23T07:00:00Z'), mark('2026-12-23T07:30:00Z')];
+    const [only] = callerLanes([laneOf(person('Near', 0, ''), { marks: near })], [], NOW).lanes;
+    expect(only?.next).toEqual([near[0]]);
+    expect(only?.more).toBe(1);
+    // Six whose late call and next call stand one under the other would take twelve rows.
+    const tight = Array.from({ length: 6 }, (_, i) => person(String(i), 1, '2026-12-23T05:45:00Z'));
+    const { lanes, more } = callerLanes(
+      tight.map((p) =>
+        laneOf(p, {
+          marks: [lateMark('2026-12-23T05:45:00Z'), mark('2026-12-23T06:00:00Z')],
+          late: 1,
+        }),
+      ),
+      tight,
+      NOW,
+    );
+    expect([lanes.length, more]).toEqual([4, 2]);
+  });
+
+  it('keeps the lanes of a kind of work out, which are not a caller’s', () => {
     expect(
-      callersWithCallsDue([
-        queue('B', 0, 3),
-        queue('D', 0, 0),
-        queue('A', 2, 0),
-        queue('C', 2, 1),
-      ]).map((q) => q.callerName),
-    ).toEqual(['C', 'A', 'B']);
+      callerLanes([lane({ lane: 'visits', marks: [mark('2026-12-23T09:00:00Z')] })], [], NOW),
+    ).toEqual({ lanes: [], more: 0 });
   });
 });
 
 it('writes an amount without its paise only where there are none', () => {
   expect(shortRupees('₹2,40,000.00')).toBe('₹2,40,000');
   expect(shortRupees('₹2,40,000.50')).toBe('₹2,40,000.50');
+});
+
+describe('stepsOf', () => {
+  it('puts each step beside its lead, and says so where a company has more leads than were read', () => {
+    const board = (id: string, truncated: boolean) => ({
+      actions: [{ opportunityId: id, kind: 'call' }],
+      leads: [{ opportunityId: id, name: `Lead ${id}` }],
+      truncated,
+    });
+    expect(stepsOf([board('a', false), board('b', false)])).toMatchObject({
+      steps: [{ lead: { name: 'Lead a' } }, { lead: { name: 'Lead b' } }],
+      cut: false,
+    });
+    expect(stepsOf([board('a', false), board('b', true)]).cut).toBe(true);
+  });
 });

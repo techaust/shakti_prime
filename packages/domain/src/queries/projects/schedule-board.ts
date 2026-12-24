@@ -82,7 +82,7 @@ const QUARTER_MS = 15 * MINUTE_MS;
 const HOUR_MS = 4 * QUARTER_MS;
 const DAY_MS = 24 * HOUR_MS;
 /** The longest visit (`SCHEDULE_SLOT_MAX_HOURS`): a visit seen in a window starts at most this early. */
-const LONGEST_VISIT_MS = 12 * HOUR_MS;
+export const LONGEST_VISIT_MS = 12 * HOUR_MS;
 /** The board's most visits; 30 engineers × 7 days × 6 visits is 1,260. */
 const BOARD_SLOTS_MAX = 2_000;
 /** The most people whose busy times the board's conflict marks read (`app.schedule_busy()`). */

@@ -1,40 +1,54 @@
 import { Button } from '@shakti/ui';
 import { CallIcon, InboxIcon, ItemIcon, OrdersIcon, QuotesIcon } from '@shakti/ui/icons';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { callerQueueHref } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { formatCount, formatTime } from '../../screens/format';
 import type { DaySection } from '../../screens/home';
-import { callersWithCallsDue, firstOf } from '../../screens/home-day';
+import { firstOf } from '../../screens/home-day';
 import {
+  homeListHref,
+  lateCallsHref,
   listedLines,
+  thingsIn,
   waitingLines,
   type HomeReach,
   type WaitingLine,
+  type WaitingPerson,
 } from '../../screens/home-waiting';
+import { clashesOf } from '../../screens/home-work';
 import { firstFailure } from '../../screens/result';
+import { readSums } from './accounts';
 import { FailedPart } from './home-part';
+import { LEAVES_SHOWN, LeavesAsked, readLeavesAsked } from './hr';
+import { Clashes } from './project-manager';
 import {
   readCaller,
   readInbox,
   readLanes,
   readNow,
+  readScheduleToday,
   readSteps,
   readTeamQueues,
   readWaiting,
 } from './reads';
+import { jobTitle } from './field-engineer';
+import { readToPick } from './inventory-manager';
 import { LineButton, WaitingLineItem } from './waiting';
 import { homeWords } from './words';
 
-/** How many of Converting's next steps Home names before it says how many there are. */
+/** How many of Converting's next steps, or callers with late calls, Home names before the rest. */
 const STEPS_SHOWN = 5;
 /** How far the assistants' open suggestions are counted (`INBOX_COUNT_LIMIT`). */
 const COUNTED_TO = 100;
+
+/** The homes of the work, whose list is headed by what needs the person (`vs-home-work.md`). */
+const WORK: readonly DaySection[] = ['inventory', 'project', 'accounts'];
 
 const sum = (numbers: readonly number[]) => numbers.reduce((n, x) => n + x, 0);
 
@@ -67,9 +81,11 @@ async function Quiet({
       <h2 className="text-h3">{t('plain')}</h2>
       <p className="text-text-muted">{next ?? (calls ? t('nothing') : t('nothingTeam'))}</p>
       {button === undefined ? null : (
-        <Button asChild size="sm" variant="secondary" className="mt-3">
-          <Link href={button.href}>{button.text}</Link>
-        </Button>
+        <div className={join('mt-3 max-w-full', roomForButtons)}>
+          <Button asChild size="sm" variant="secondary">
+            <Link href={button.href}>{button.text}</Link>
+          </Button>
+        </div>
       )}
     </section>
   );
@@ -92,7 +108,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
   const words = await homeWords(await readNow());
   return (
     <>
-      {steps.data.slice(0, STEPS_SHOWN).map((step, i) => {
+      {steps.data.steps.slice(0, STEPS_SHOWN).map((step, i) => {
         const who = words.who({ name: step.customerName, place: step.lead?.village ?? null });
         const late = step.rule === 'callback_due';
         const Icon = STEP_ICONS[step.rule];
@@ -125,33 +141,42 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
   );
 }
 
-/** The callers with late calls, for a team lead: whose, how many and the way to the queue. */
-async function CallersDue({ primary }: { primary: boolean }) {
-  const queues = await readTeamQueues();
-  if (!queues.ok) return null;
-  const t = await getTranslations('home.waiting');
+/** The team's late calls, one line over every company; undefined when nobody has any. */
+async function readTeamCalls(): Promise<WaitingLine | undefined> {
+  const waiting = await readWaiting();
+  return waitingLines(waiting.ok ? waiting.data : []).find((l) => l.kind === 'team_calls_late');
+}
+
+/** The callers with late calls, for a team lead: whose, how many and the way to just those. */
+async function CallersDue({ people }: { people: readonly WaitingPerson[] }) {
+  const [queues, t] = await Promise.all([readTeamQueues(), getTranslations('home.waiting')]);
+  const rows = queues.ok ? queues.data : [];
   return (
     <>
-      {callersWithCallsDue(queues.data).map((q, i) => {
+      {people.slice(0, STEPS_SHOWN).map((p) => {
+        const name = p.name ?? '';
         const title =
-          q.due === 0
-            ? t('firstCalls', { name: q.callerName, count: q.late })
-            : q.late === 0
-              ? t('callbacks', { name: q.callerName, count: q.due })
-              : t('both', { name: q.callerName, calls: q.due + q.late, first: q.late });
+          p.first === p.count
+            ? t('firstCalls', { name, count: p.count })
+            : p.first === 0
+              ? t('callbacks', { name, count: p.count })
+              : t('both', { name, calls: p.count, first: p.first });
+        const calls = rows.filter((q) => q.callerId === p.id);
+        const { href, queue } = lateCallsHref(p, rows);
         return (
           <TodoItem
-            key={`${String(q.entityId)}-${q.callerId}`}
+            key={p.id}
             icon={<CallIcon />}
             title={title}
-            detail={t('callerDetail', { count: q.callsToday })}
+            {...(calls.length === 0
+              ? {}
+              : { detail: t('callerDetail', { count: sum(calls.map((q) => q.callsToday)) }) })}
             lateText={t('late')}
             action={
               <LineButton
-                href={callerQueueHref(q.callerId, q.entityId)}
-                word={t('button.queue')}
+                href={href}
+                word={t(queue ? 'button.queue' : 'button.open')}
                 what={title}
-                primary={primary && i === 0}
               />
             }
           />
@@ -177,25 +202,36 @@ export async function HomeWaits({
   primaryHere: boolean;
 }) {
   const has = (section: DaySection) => sections.includes(section);
+  const works = sections.some((s) => WORK.includes(s));
   const suggests = has('executive') && reach.viewed.some((id) => reach.opens(id, 'inbox'));
-  const [waiting, day, now, caller, queues, steps, inbox] = await Promise.all([
-    readWaiting(),
-    readLanes(),
-    readNow(),
-    has('caller') ? readCaller() : undefined,
-    has('lead') ? readTeamQueues() : undefined,
-    has('converter') ? readSteps() : undefined,
-    suggests ? readInbox() : undefined,
-  ]);
+  const [waiting, day, now, caller, queues, steps, inbox, clashes, leaves, sumOf] =
+    await Promise.all([
+      readWaiting(),
+      readLanes(),
+      readNow(),
+      has('caller') ? readCaller() : undefined,
+      has('lead') ? readTeamQueues() : undefined,
+      has('converter') ? readSteps() : undefined,
+      suggests ? readInbox() : undefined,
+      has('project') ? readScheduleToday() : undefined,
+      has('hr') ? readLeavesAsked() : undefined,
+      readSums(),
+    ]);
   if (!waiting.ok) return <FailedPart part="waiting" failure={firstFailure(waiting)} />;
   const t = await getTranslations('home');
   const words = await homeWords(now);
   const lines = listedLines(waitingLines(waiting.data), sections);
-  const next = has('caller') || has('converter') ? firstOf(day.ok ? day.data.next : []) : null;
+  const teamCalls = has('lead') ? await readTeamCalls() : undefined;
+  const late = lines.filter((l) => l.late);
+  const other = lines.filter((l) => !l.late);
+  const next =
+    has('caller') || has('converter') || has('store') ? firstOf(day.ok ? day.data.next : []) : null;
   const toCall = caller?.ok === true ? sum(caller.data.map((c) => c.waiting)) : 0;
   const suggestions = inbox?.ok === true ? inbox.data.open : 0;
-  const callersDue = queues?.ok === true ? callersWithCallsDue(queues.data).length : 0;
-  const stepCount = steps?.ok === true ? steps.data.length : 0;
+  const callersDue = teamCalls?.people ?? [];
+  const stepCount = steps?.ok === true ? steps.data.steps.length : 0;
+  const clashCount = clashes?.ok === true ? clashesOf(clashes.data, now).length : 0;
+  const leaveCount = leaves?.ok === true ? leaves.count : 0;
   /** A part whose own read failed says so in its place, so the list is never called empty. */
   const failures = [
     { part: 'calls' as const, failure: caller?.ok === false ? firstFailure(caller) : undefined },
@@ -205,9 +241,21 @@ export async function HomeWaits({
       part: 'suggestions' as const,
       failure: inbox?.ok === false ? firstFailure(inbox) : undefined,
     },
+    {
+      part: 'clashes' as const,
+      failure: clashes?.ok === false ? firstFailure(clashes) : undefined,
+    },
+    { part: 'leaves' as const, failure: leaves?.ok === false ? leaves.failure : undefined },
   ].filter((f) => f.failure !== undefined);
   const pressing = lines.filter((l) => l.kind !== 'quotes_unanswered');
-  const found = pressing.length + suggestions + callersDue + stepCount + toCall;
+  const found =
+    pressing.length +
+    suggestions +
+    callersDue.length +
+    stepCount +
+    toCall +
+    clashCount +
+    leaveCount;
   if (failures.length === 0 && found === 0) {
     const visit = day.ok
       ? day.data.lanes
@@ -239,6 +287,7 @@ export async function HomeWaits({
       reach={reach}
       now={now}
       primary={lead && i === 0}
+      sum={sumOf(line.kind, line.count)}
     />
   );
   // The count stops at a hundred, as the top bar's does.
@@ -246,20 +295,18 @@ export async function HomeWaits({
     suggestions >= COUNTED_TO
       ? t('waiting.suggestionsMany', { count: COUNTED_TO - 1 })
       : t('waiting.suggestions', { count: suggestions });
-  const late = lines.filter((l) => l.late);
-  const other = lines.filter((l) => !l.late);
   const total = (n: number) => (n > 0 ? { note: formatCount(n) } : {});
 
   if (sections.length === 1 && has('manager')) {
     return (
       <>
         {late.length === 0 ? null : (
-          <Section title={t('sections.pastLimit')} {...total(late.length)}>
+          <Section title={t('sections.pastLimit')} {...total(thingsIn(late, true))}>
             <TodoList label={t('sections.pastLimit')}>{late.map((l, i) => item(l, i))}</TodoList>
           </Section>
         )}
         {other.length === 0 ? null : (
-          <Section title={t('sections.alsoWaiting')} {...total(other.length)}>
+          <Section title={t('sections.alsoWaiting')} {...total(thingsIn(other))}>
             <TodoList label={t('sections.alsoWaiting')}>
               {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
             </TodoList>
@@ -273,23 +320,57 @@ export async function HomeWaits({
   const title: ReactNode =
     sections.length === 1 && (only === 'caller' || only === 'converter')
       ? t('sections.nextUp')
-      : sections.length === 1 && only === 'lead'
-        ? t('sections.needsYou')
-        : t('sections.waits');
-  const link =
-    stepCount > STEPS_SHOWN ? (
-      <Link href="/converting">{t('sections.allSteps', { count: stepCount })}</Link>
-    ) : undefined;
-  // How many things there are to decide, as the drawing has it; the other roles' titles say it.
+      : sections.length === 1 && only === 'store'
+        ? t('sections.customers')
+        : sections.length === 1 && (only === 'lead' || works)
+          ? t('sections.needsYou')
+          : t('sections.waits');
+  const links = [
+    ...(callersDue.length > STEPS_SHOWN && teamCalls !== undefined
+      ? [
+          <Link key="calls" href={homeListHref('team_calls_late')}>
+            {t('sections.allCalls', { count: teamCalls.count })}
+          </Link>,
+        ]
+      : []),
+    ...(leaveCount > LEAVES_SHOWN
+      ? [
+          <Link key="leaves" href="/hr/leave">
+            {t('sections.allLeaves', { count: leaveCount })}
+          </Link>,
+        ]
+      : []),
+    ...(stepCount > STEPS_SHOWN && steps?.ok === true
+      ? [
+          <Link key="steps" href="/converting">
+            {t(steps.data.cut ? 'sections.allStepsMore' : 'sections.allSteps', {
+              count: stepCount,
+            })}
+          </Link>,
+        ]
+      : []),
+  ];
+  // How many things there are to decide; the other roles' titles say it, and past a hundred
+  // suggestions nobody counted them.
   const things =
-    sections.length === 1 && only === 'executive' ? lines.length + +(suggestions > 0) : 0;
+    sections.length === 1 && only === 'executive' && suggestions < COUNTED_TO
+      ? thingsIn(lines) + suggestions
+      : 0;
   return (
-    <Section title={title} {...total(things)} {...(link === undefined ? {} : { link })}>
+    <Section
+      title={title}
+      {...total(things)}
+      {...(links.length === 0
+        ? {}
+        : { link: <span className="flex flex-wrap gap-x-4">{links}</span> })}
+    >
       {found + lines.length === 0 && next === null ? null : (
         <TodoList label={t('waiting.label')}>
-          {has('lead') ? <CallersDue primary={false} /> : null}
+          {has('lead') ? <CallersDue people={callersDue} /> : null}
           {has('converter') ? <Steps reach={reach} primary={false} /> : null}
+          {clashCount > 0 ? <Clashes /> : null}
           {late.map((l, i) => item(l, i))}
+          {leaveCount > 0 ? <LeavesAsked primary={primaryHere && late.length === 0} /> : null}
           {next === null ? null : (
             <TodoItem
               icon={<CallIcon />}
@@ -322,7 +403,7 @@ export async function HomeWaits({
               }
             />
           ) : null}
-          {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
+          {other.map((l, i) => item(l, i, primaryHere && late.length === 0 && leaveCount === 0))}
           {suggestions === 0 ? null : (
             <TodoItem
               icon={<InboxIcon />}
@@ -357,32 +438,68 @@ export async function HomeTitle({ section }: { section: DaySection }) {
   }
   if (section === 'converter') {
     const steps = await readSteps();
-    const count = steps.ok ? steps.data.length : 0;
-    return count === 0 ? t('title') : t('titles.converter', { count });
+    if (!steps.ok || steps.data.steps.length === 0) return t('title');
+    return t(steps.data.cut ? 'titles.converterMore' : 'titles.converter', {
+      count: steps.data.steps.length,
+    });
   }
   if (section === 'lead') {
-    const queues = await readTeamQueues();
-    const count = queues.ok ? sum(queues.data.map((q) => q.due + q.late)) : 0;
+    const count = (await readTeamCalls())?.count ?? 0;
     return count === 0 ? t('title') : t('titles.lead', { count });
+  }
+  if (section === 'store') return t('titles.store');
+  if (section === 'inventory') {
+    const pick = await readToPick();
+    return !pick.ok || pick.count === 0 ? t('title') : t('titles.inventory', { count: pick.count });
+  }
+  if (section === 'project') {
+    const days = await readScheduleToday();
+    if (!days.ok) return t('title');
+    const visits = sum(days.data.map((d) => d.visits));
+    const clashing = clashesOf(days.data, await readNow()).length;
+    return visits === 0
+      ? t('titles.projectNone')
+      : clashing === 0
+        ? t('titles.project', { count: visits })
+        : t('titles.projectClash', { count: visits, clashing });
+  }
+  if (section === 'field') return jobTitle();
+  if (section === 'hr') {
+    const [leaves, waiting] = await Promise.all([readLeavesAsked(), readWaiting()]);
+    const asked = waitingLines(waiting.ok ? waiting.data : []).filter(
+      (l) => l.kind === 'attendance_to_decide',
+    );
+    const count = (leaves.ok ? leaves.count : 0) + thingsIn(asked);
+    return count === 0 ? t('title') : t('titles.hr', { count });
+  }
+  if (section === 'accounts') {
+    const waiting = await readWaiting();
+    return listedLines(waitingLines(waiting.ok ? waiting.data : []), ['accounts']).length === 0
+      ? t('title')
+      : t('titles.accounts');
   }
   return t('title');
 }
 
-/** The team lead's main button: the queue of the caller with the most late calls. */
+/** The team lead's main button: the calls of the caller with the most late ones. */
 export async function LateQueueButton() {
   const t = await getTranslations('home.actions');
-  const queues = await readTeamQueues();
-  const [worst] = queues.ok ? callersWithCallsDue(queues.data) : [];
+  const [team, queues] = await Promise.all([readTeamCalls(), readTeamQueues()]);
+  const [worst] = team?.people ?? [];
+  if (worst === undefined) {
+    return (
+      <Button asChild>
+        <Link href="/calling">{t('openTeam')}</Link>
+      </Button>
+    );
+  }
+  const { href, queue } = lateCallsHref(worst, queues.ok ? queues.data : []);
   return (
     <Button asChild>
-      {worst === undefined ? (
-        <Link href="/calling">{t('openTeam')}</Link>
-      ) : (
-        <Link href={callerQueueHref(worst.callerId, worst.entityId)}>
-          <CallIcon />
-          {t('openQueue', { name: worst.callerName })}
-        </Link>
-      )}
+      <Link href={href}>
+        <CallIcon />
+        {t(queue ? 'openQueue' : 'openCalls', { name: worst.name ?? '' })}
+      </Link>
     </Button>
   );
 }

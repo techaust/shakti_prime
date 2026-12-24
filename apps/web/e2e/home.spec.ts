@@ -46,6 +46,25 @@ async function fits(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
+/** So it does with the text at twice its size, where every part still has the room to be read. */
+async function fitsWithLargeText(page: Page): Promise<void> {
+  const size = (percent: string) =>
+    page.evaluate((value) => {
+      document.documentElement.style.fontSize = value;
+    }, percent);
+  await size('200%');
+  await fits(page);
+  const least = await page
+    .getByRole('main')
+    .getByRole('region')
+    .evaluateAll((parts) =>
+      Math.min(...parts.map((p) => p.clientWidth / Math.min(window.innerWidth, 640))),
+    );
+  // Two columns become one before a part is too narrow for its words.
+  expect(least).toBeGreaterThan(0.75);
+  await size('');
+}
+
 /**
  * The line whose words are `words`, with its number, opens a list of exactly as many records. Read
  * again while another journey changes the company between the two pages.
@@ -99,6 +118,9 @@ test.describe('a tele-caller', () => {
     const target = page.getByRole('region', { name: 'Your target today' });
     await expect(target.getByText('14 of 40')).toBeVisible();
     await expect(target.getByText('0 of 5')).toBeVisible();
+    // A target of another period shows as well, under the day's.
+    const month = page.getByRole('region', { name: 'Your target this month' });
+    await expect(month.getByText('0 of 6')).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
     await snap(page, 'home-caller', { mask: [page.getByText(/\b20\d\d\b/)] });
@@ -133,6 +155,8 @@ test.describe('a lead converter', () => {
     await expect(records(page).filter({ hasText: 'Lalita Devi, Phagi' }).last()).toContainText(
       'Late',
     );
+    // No line tells the person their own name.
+    await expect(page.getByRole('main').getByText(/ has it\./)).toHaveCount(0);
     await expect(line(page, 'Ramesh Choudhary, Phagi: a payment is late')).toContainText(
       '5 days late',
     );
@@ -155,7 +179,7 @@ test.describe('a sales team lead', () => {
 
   test('opens on the callers with late calls and one table of the team', async ({ page }) => {
     await openHome(page);
-    await expect(title(page, '5 late calls in your team')).toBeVisible();
+    await expect(title(page, '6 late calls in your team')).toBeVisible();
     const worst = HOME_JOURNEY.people.caller;
     await expect(
       page.getByRole('main').getByRole('link', { name: `Open ${worst}’s queue` }),
@@ -164,6 +188,9 @@ test.describe('a sales team lead', () => {
       'Late · 14 calls made today',
     );
     await expect(line(page, `${HOME_JOURNEY.people.second} has 2 late calls`)).toBeVisible();
+    // The converter's late call is told as well, which no calling queue holds.
+    const converters = line(page, 'Kiran Joshi has 1 late call');
+    await expect(converters.getByRole('link', { name: /^Open: / })).toBeVisible();
     await expect(line(page, `${HOME_JOURNEY.people.third} asked for leave`)).toBeVisible();
     await expect(line(page, `${HOME_JOURNEY.people.third} sent an expense claim`)).toContainText(
       '₹640',
@@ -174,6 +201,10 @@ test.describe('a sales team lead', () => {
     for (const name of [worst, HOME_JOURNEY.people.second, HOME_JOURNEY.people.third]) {
       await expect(day(page).getByText(name).first()).toBeAttached();
     }
+    // On a phone what needs the lead comes before the team's day, on the computer after it.
+    const needs = await page.getByRole('region', { name: 'Needs you' }).boundingBox();
+    const line1 = await day(page).boundingBox();
+    expect((needs?.y ?? 0) < (line1?.y ?? 0)).toBe(projectName() === 'phone');
     const target = page.getByRole('region', { name: 'Team target today' });
     await expect(target.getByText('20 of 120')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -191,9 +222,16 @@ test.describe('a sales team lead', () => {
     await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
     // A caller's name opens their queue.
     await dataGrid(page, 'Callers of your team, This month')
-      .getByRole('link', { name: worst })
+      .getByRole('link', { name: worst, exact: true })
       .click();
     await expect(page).toHaveURL(/\/calling\?/);
+
+    // A caller's late calls open as many, the converter's own list among them.
+    await openHome(page);
+    await converters.getByRole('link').click();
+    await expect(title(page, '1 late call in your team')).toBeVisible();
+    await expect(records(page)).toHaveCount(1);
+    await expect(records(page).first()).toContainText('Lalita Devi, Phagi: a call is late');
   });
 });
 
@@ -209,6 +247,12 @@ test.describe('a General Manager', () => {
     const past = page.getByRole('region', { name: 'Past its limit' });
     await expect(past.getByText('Goods from Sambhar Cables are late')).toBeVisible();
     await expect(past.getByText(/^\d+ projects are late$/)).toBeVisible();
+    // Whatever is late longest comes first, and the number beside the title counts the things.
+    await expect(past.getByRole('listitem').first()).toContainText('projects are late');
+    const late = Number(
+      /\d+/.exec((await past.getByText(/^\d+ projects/).textContent()) ?? '')?.[0],
+    );
+    await expect(past.getByText(String(late + 1), { exact: true })).toBeVisible();
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
     const also = page.getByRole('region', { name: 'Also waiting' });
@@ -217,6 +261,13 @@ test.describe('a General Manager', () => {
     await expect(
       also.getByText(/has no e-way bill number|have no e-way bill number/),
     ).toBeVisible();
+    // The day line and the list say the same of goods that are stopped.
+    await expect(also.getByText('Cannot leave', { exact: true })).toBeVisible();
+    await expect(
+      day(page)
+        .getByText(/Cannot leave$/)
+        .first(),
+    ).toBeAttached();
     const people = page.getByRole('region', { name: 'People today' });
     await expect(people.getByText(/^\d+ of \d+$/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'This week so far' })).toBeVisible();
@@ -224,8 +275,35 @@ test.describe('a General Manager', () => {
     await expect(page.getByRole('region', { name: 'This morning' })).toContainText(
       HOME_JOURNEY.briefing,
     );
+    // The morning card's checks say no line of above again.
+    await expect(
+      page
+        .getByRole('region', { name: 'This morning' })
+        .getByRole('listitem')
+        .filter({ hasText: /no owner|held for credit/ }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .getByRole('region', { name: 'Open leads' })
+        .getByRole('link', { name: 'Open all leads' }),
+    ).toHaveAttribute('href', '/leads');
     await expectNoAxeViolations(page);
     await fits(page);
+
+    if (projectName() === 'phone') {
+      // A finger's room for each link of the parts.
+      const small = await page
+        .getByRole('main')
+        .getByRole('region')
+        .getByRole('link')
+        .evaluateAll((all) =>
+          all.flatMap((a) =>
+            a.checkVisibility() && a.getBoundingClientRect().height < 44 ? [a.textContent] : [],
+          ),
+        );
+      expect(small).toEqual([]);
+    }
+    await fitsWithLargeText(page);
 
     // The people not in yet: the figure opens as many people.
     const absent = people.getByRole('link', { name: /people not in yet: see who$/ });
@@ -329,10 +407,26 @@ test.describe('a converter for whom little waits', () => {
     await expect(page.getByText(/^No target is set for you yet\./)).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
+    await fitsWithLargeText(page);
     await snap(page, 'home-quiet', { mask: [page.getByText(/\b20\d\d\b/)] });
     await page.getByRole('link', { name: 'See the 1 quote with no answer' }).click();
     await expect(title(page, '1 quote has no answer yet')).toBeVisible();
     await expect(records(page)).toHaveCount(1);
+  });
+});
+
+test.describe('a list of somebody else’s work', () => {
+  test.use(signedInAs('homeCaller'));
+
+  test('says it is not theirs, and offers nothing to try again', async ({ page }) => {
+    await openHome(page);
+    await page.goto('/home?list=orders_held');
+    await expect(
+      page.getByText('This list is not part of your work. Home shows what is.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Home' })).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 });
 

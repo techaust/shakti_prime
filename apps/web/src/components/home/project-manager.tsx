@@ -179,8 +179,7 @@ export async function Stages() {
   const count = lanes.reduce((n, l) => n + l.count, 0);
   if (count === 0) return null;
   const [only, ...others] = boards.data;
-  const query =
-    only === undefined || others.length > 0 ? {} : { company: String(only.entityId) };
+  const query = only === undefined || others.length > 0 ? {} : { company: String(only.entityId) };
   return (
     <Section title={t('title')} link={<Link href={projectsHref('steps', query)}>{t('link')}</Link>}>
       <BarChart

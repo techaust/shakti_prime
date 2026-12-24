@@ -478,7 +478,12 @@ export async function ensureHomeWorkJourney(homeAt: string, p: HomeWorkPeople): 
                                             created_at)
         values (${next()}, ${E}, ${engineer}, ${day(-2)}, ${t(-2 * DAY + 7 * HOUR)}, 'I forgot to check out',
                 ${p.engineer}, 'requested', ${t(-DAY)})`;
-      const claim = async (who: string, state: 'submitted' | 'approved', total: number, sent: number) => {
+      const claim = async (
+        who: string,
+        state: 'submitted' | 'approved',
+        total: number,
+        sent: number,
+      ) => {
         const approved = state === 'approved';
         await tx`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at, manager_approved_by,
                                              manager_approved_at, approved_by, approved_at, created_by)

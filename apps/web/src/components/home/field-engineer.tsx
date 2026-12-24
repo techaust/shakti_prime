@@ -51,7 +51,10 @@ export async function jobTitle(): Promise<string> {
   const { visit } = job.current;
   const words = await homeWords(job.now);
   const nameOf = await visitNamer(words);
-  const what = visit.step === null ? (visit.place ?? visit.name ?? '') : nameOf({ ...visit, step: visit.step });
+  const what =
+    visit.step === null
+      ? (visit.place ?? visit.name ?? '')
+      : nameOf({ ...visit, step: visit.step });
   return !isOn(visit, job.now)
     ? t('titles.fieldNext', { visit: what, time: formatTime(visit.startsAt) })
     : visit.endsAt === null || minutesToday(visit.endsAt, job.now) === undefined
@@ -216,18 +219,13 @@ export async function OwnWork() {
               { id: 'leave', label: t('leave'), value: formatCount(sum('onLeave')) },
               ...(sum('waitingReview') === 0
                 ? []
-                : [
-                    { id: 'waits', label: t('waits'), value: formatCount(sum('waitingReview')) },
-                  ]),
+                : [{ id: 'waits', label: t('waits'), value: formatCount(sum('waitingReview')) }]),
             ].map((item) => ({ ...item, numeric: true }))}
           />
         </Section>
       )}
       {claims.length === 0 ? null : (
-        <Section
-          title={t('claims')}
-          link={<Link href={MY_CLAIMS_HREF}>{t('claimsLink')}</Link>}
-        >
+        <Section title={t('claims')} link={<Link href={MY_CLAIMS_HREF}>{t('claimsLink')}</Link>}>
           <Facts
             items={[
               {

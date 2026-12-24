@@ -227,6 +227,7 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       for (let k = 0; k < 14; k += 1) await call(mangals, p.caller, -(k + 1) * 6 * MINUTE);
       await target(p.caller, 'calls', 'day', 40);
       await target(p.caller, 'qualified', 'day', 5);
+      await target(p.caller, 'orders', 'month', 6);
 
       // The rest of the team: one with two callbacks behind, one with a day that goes well.
       const second = await customer('Mahendra Singh', 'Renwal');

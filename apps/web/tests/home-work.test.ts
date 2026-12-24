@@ -70,8 +70,9 @@ let other: HomeWorkData;
 
 beforeAll(async () => {
   session.now = NOW;
-  d = await seedHomeDay(E, NOW);
-  twin = await seedHomeDay(OTHER, NOW);
+  const shared = '01990000-0000-7000-8000-0000000ab002';
+  d = await seedHomeDay(E, NOW, { id: shared, role: 'store_manager' });
+  twin = await seedHomeDay(OTHER, NOW, { id: shared, role: 'project_manager' });
   w = await seedHomeWork(d);
   other = await seedHomeWork(twin);
 });

@@ -1,5 +1,6 @@
 import type { HomeLaneDto, HomeMarkDto } from '@shakti/contracts';
 import { DayLine, type DayLane, type DayMark } from '@shakti/ui/day-line';
+import { join, roomForLinks } from '@shakti/ui/join';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -10,7 +11,7 @@ import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatTime } from '../../screens/format';
 import type { DaySection } from '../../screens/home';
 import {
-  callersWithCallsDue,
+  callerLanes,
   dayFrame,
   hoursBeside,
   mergeLanes,
@@ -18,6 +19,7 @@ import {
 } from '../../screens/home-day';
 import {
   homeListHref,
+  lateCallsHref,
   lineHref,
   waitingLines,
   type HomeReach,
@@ -29,8 +31,9 @@ import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
 import { homeWords } from './words';
+import { workLanes } from './work-lanes';
 
-const STATE = { done: 'done', to_come: 'next', late: 'late' } as const;
+const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
 /** The menu screen that opens a lane's records, and the whole of what the line has no room for. */
 const LANES = {
@@ -88,11 +91,12 @@ export async function HomeDay({
   reach: HomeReach;
 }) {
   const isLead = sections.includes('lead');
-  const [day, waiting, queues, now] = await Promise.all([
+  const [day, waiting, queues, now, work] = await Promise.all([
     readLanes(),
     readWaiting(),
     isLead ? readTeamQueues() : undefined,
     readNow(),
+    workLanes(sections, reach),
   ]);
   // What waits and the team's queues say so in their own place when they cannot be read; the day's
   // own lanes stand without them.
@@ -121,13 +125,13 @@ export async function HomeDay({
       id: m.id,
       text,
       state: STATE[m.tone],
-      stateText: t(`tone.${m.tone}`),
+      stateText: t(lane === 'to_leave' && m.tone === 'late' ? 'tone.stopped' : `tone.${m.tone}`),
       timeText:
-        from === undefined
+        m.allDay || (from === undefined && m.endsAt === null)
           ? t('times.allDay')
-          : to === undefined
+          : m.endsAt === null
             ? t('times.at', { from: formatTime(m.startsAt) })
-            : t('times.span', { from: formatTime(m.startsAt), to: formatTime(m.endsAt ?? '') }),
+            : t('times.span', { from: words.time(m.startsAt), to: words.time(m.endsAt) }),
       ...(from === undefined ? {} : { from }),
       ...(to === undefined || from === undefined || to <= from ? {} : { to }),
       ...(href === undefined ? {} : { href }),
@@ -153,44 +157,66 @@ export async function HomeDay({
 
   const lines = waitingLines(waiting.ok ? waiting.data : []);
   const waits = await getTranslations('home.waiting.kind');
-  const lanes: DayLane[] = mergeLanes(day.data.lanes).map((lane) => {
-    const rule = LANES[lane.lane];
-    const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
-    const all =
-      lane.person === null ? (rule.all as Route) : callerQueueHref(lane.person.id, lane.entityId);
+  const merged = mergeLanes(day.data.lanes);
+  const kinds: DayLane[] = merged
+    .filter((l) => l.person === null)
+    .map((lane) => {
+      const rule = LANES[lane.lane];
+      const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
+      return {
+        id: lane.lane,
+        name: t(`lanes.${lane.lane}`),
+        items: lane.marks.map((m) => toMark(lane.lane, m)),
+        ...(more === undefined
+          ? {}
+          : {
+              more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
+                <Link href={rule.all as Route}>{more}</Link>
+              ) : (
+                more
+              ),
+            }),
+      };
+    });
+  const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
+  // A few callers of a team, whoever has something late first: a lane of its own for each of them
+  // stands on the queues.
+  const team = isLead
+    ? callerLanes(merged, line('team_calls_late')?.people ?? [], now)
+    : { lanes: [], more: 0 };
+  const callers = team.lanes.map(({ person, entityId, late, next, more }): DayLane => {
+    const items = next.map((m) => toMark('callbacks', m));
+    if (late?.only !== undefined) items.unshift(toMark('callbacks', late.only));
+    else if (late !== undefined) {
+      const { count, first, at } = late.person;
+      items.unshift({
+        id: `late-${person.id}`,
+        text: t(first === count ? 'firstCalls' : 'lateCalls', { count }),
+        state: 'late',
+        stateText: t('tone.late'),
+        timeText: t('times.since', { from: words.time(at) }),
+        from: late.from,
+        ...(late.from < nowMinute ? { to: nowMinute } : {}),
+        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : []).href,
+      });
+    }
     return {
-      id: lane.person === null ? lane.lane : lane.person.id,
-      name: lane.person?.name ?? t(`lanes.${lane.lane}`),
-      items: lane.marks.map((m) => toMark(lane.lane, m)),
-      ...(more === undefined
+      id: person.id,
+      name: person.name,
+      items,
+      ...(more === 0
         ? {}
         : {
-            more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
-              <Link href={all}>{more}</Link>
-            ) : (
-              more
+            more: (
+              <Link href={callerQueueHref(person.id, entityId)}>
+                {t('more', { count: formatCount(more) })}
+              </Link>
             ),
           }),
     };
   });
-  // A caller's late first calls stand on the caller's own lane, where the late call is.
-  const first = await getTranslations('home.day');
-  for (const q of callersWithCallsDue(queues?.ok === true ? queues.data : [])) {
-    if (q.late === 0) continue;
-    const mark: DayMark = {
-      id: `late-${q.callerId}`,
-      text: first('firstCalls', { count: q.late }),
-      state: 'late',
-      stateText: t('tone.late'),
-      timeText: t('times.allDay'),
-      href: callerQueueHref(q.callerId, q.entityId),
-    };
-    const own = lanes.findIndex((l) => l.id === q.callerId);
-    const held = lanes[own];
-    if (held === undefined) lanes.push({ id: q.callerId, name: q.callerName, items: [mark] });
-    else lanes[own] = { ...held, items: [mark, ...held.items] };
-  }
-  const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
+  const moreCallers = team.more + day.data.moreCallers;
+  const lanes = [...kinds, ...work.lanes, ...callers];
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
@@ -216,6 +242,19 @@ export async function HomeDay({
       items: [waitMark(late, waits('first_calls_late.short', { count: late.count }), true)],
     });
   }
+  // Goods that cannot leave stand beside those that may, for who enters the number.
+  const stopped = line('dispatches_without_eway');
+  if (stopped !== undefined && (sections.includes('inventory') || sections.includes('accounts'))) {
+    const text =
+      stopped.count === 1 && stopped.rows[0] !== undefined
+        ? t('noNumber', { who: words.who(stopped.rows[0]) })
+        : t('noNumbers', { count: stopped.count });
+    lanes.splice(lanes.findIndex((l) => l.id === 'to_leave') + 1, 0, {
+      id: 'eway',
+      name: t('lanes.eway'),
+      items: [{ ...waitMark(stopped, text, true), stateText: t('tone.stopped') }],
+    });
+  }
   const minutes = lanes.flatMap((l) => l.items.flatMap((m) => [m.from ?? [], m.to ?? []].flat()));
   const frame = dayFrame([...minutes, nowMinute]);
   const clock = (at: number) =>
@@ -232,9 +271,18 @@ export async function HomeDay({
         emptyText={t('empty')}
         linkAs={MarkLink}
       />
-      {day.data.moreCallers > 0 ? (
-        <p className="text-text-muted text-body-dense">
-          {t('moreCallers', { count: day.data.moreCallers })}
+      {work.more > 0 ? (
+        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
+          <Link href="/projects/schedule" className="underline-offset-4 hover:underline">
+            {t('morePeople', { count: work.more })}
+          </Link>
+        </p>
+      ) : null}
+      {moreCallers > 0 ? (
+        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
+          <Link href="/calling" className="underline-offset-4 hover:underline">
+            {t('moreCallers', { count: moreCallers })}
+          </Link>
         </p>
       ) : null}
     </div>

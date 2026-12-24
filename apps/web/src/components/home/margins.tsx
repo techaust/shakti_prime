@@ -187,7 +187,7 @@ export async function MarginsBlock({
       </HomeBlock>
       <HomeBlock id="home-executive-projects" title={t('projectsHeading')}>
         {margins.companies.map((summary) => (
-          <div key={summary.entityId} className="flex flex-col gap-2">
+          <div key={summary.entityId} className="@container flex flex-col gap-2">
             {summary.total.jobs === 0 ? (
               <>
                 {many ? <h3 className="font-semibold">{companyName(summary)}</h3> : null}
@@ -209,7 +209,7 @@ export async function MarginsBlock({
                     </Link>
                   </Button>
                 </div>
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-3">
                   <Stat label={t('budget')} value={formatRupees(summary.total.budget)} />
                   <Stat label={t('material')} value={formatRupees(summary.total.costs.material)} />
                   <Stat

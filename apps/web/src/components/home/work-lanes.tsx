@@ -37,8 +37,7 @@ async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
   if (!goods.ok) return [];
   const t = await getTranslations('home.day');
   const marks = goods.data.flatMap((g) => g.today.map((m) => ({ ...m, entityId: g.entityId })));
-  const more =
-    goods.data.reduce((n, g) => n + g.more, 0) + Math.max(0, marks.length - MARKS);
+  const more = goods.data.reduce((n, g) => n + g.more, 0) + Math.max(0, marks.length - MARKS);
   if (marks.length === 0) return [];
   const opens = (entityId: number) => reach.opens(entityId, 'procurement');
   const mark = (m: HomeMarkDto & { entityId: number }): DayMark => {
@@ -48,7 +47,8 @@ async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
       text: m.name ?? m.number ?? '',
       state: m.tone === 'done' ? 'done' : 'next',
       stateText: t(m.tone === 'done' ? 'tone.cameIn' : 'tone.expected'),
-      timeText: from === undefined ? t('times.allDay') : t('times.at', { from: formatTime(m.startsAt) }),
+      timeText:
+        from === undefined ? t('times.allDay') : t('times.at', { from: formatTime(m.startsAt) }),
       ...(from === undefined ? {} : { from }),
       ...(opens(m.entityId) ? { href: purchaseHref(m.opens) } : {}),
     };

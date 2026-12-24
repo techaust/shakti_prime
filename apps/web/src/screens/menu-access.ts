@@ -165,12 +165,14 @@ export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
 export function homeReach(
   entities: readonly { entityId: number; grants: readonly PermissionGrant[] }[],
   viewed: readonly number[],
+  me: string,
 ): HomeReach {
   const grants = new Map(entities.map((e) => [e.entityId, e.grants]));
   const screens = new Map(
     entities.map((e) => [e.entityId, new Set(visibleNav(e.grants).map((item) => item.id))]),
   );
   return {
+    me,
     viewed,
     opens: (entityId, screen) => screens.get(entityId)?.has(screen) === true,
     may: (entityId, [key, scope]) => hasGrant(grants.get(entityId) ?? [], key, scope),

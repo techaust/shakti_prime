@@ -13,7 +13,7 @@ import { unassignedLeadsSql } from '../../src/ai/chief/checks';
 import { listWaitingThreads } from '../../src/queries/messaging/whatsapp';
 import { listExpenseClaims } from '../../src/queries/finance/expense-approval';
 import { getLeaveScreen } from '../../src/queries/hr/hr';
-import { listCallQueue } from '../../src/queries/calls/call-queue';
+import { listCallQueue, listTeamQueues } from '../../src/queries/calls/call-queue';
 import { readPurchaseOrderReport } from '../../src/queries/inventory/reports';
 import { listSalesOrders } from '../../src/queries/sales/list-orders';
 import { readAgeing } from '../../src/queries/finance/ageing';
@@ -25,6 +25,7 @@ import {
   homeLeadsWithoutOwner,
   homeNewLeads,
   homeTeamCallbacks,
+  homeTeamCallsLate,
 } from '../../src/queries/home/calls';
 import {
   homeLeadsHandedOver,
@@ -45,7 +46,8 @@ import { homeClaimsToCheck, homeLeaveToDecide } from '../../src/queries/home/ans
 import { HOME_WAITING_READS } from '../../src/queries/home/kinds';
 import { homePeople } from '../../src/queries/home/people';
 import { homeLateProjects, homeOwnVisits, homeVisits } from '../../src/queries/home/projects';
-import type { HomeCtx } from '../../src/queries/home/waiting';
+import { homeToday, type HomeCtx } from '../../src/queries/home/waiting';
+import { scheduleBoard } from '../../src/queries/projects/schedule-board';
 import { homeWeek } from '../../src/queries/home/week';
 import {
   DAY,
@@ -163,6 +165,10 @@ const READS: Record<
   },
   homeTeamCallbacks: {
     run: (c) => homeTeamCallbacks(c, NOW),
+    roles: ['executive', 'general_manager', 'sales_team_lead'],
+  },
+  homeTeamCallsLate: {
+    run: (c) => homeTeamCallsLate(c, {}, NOW),
     roles: ['executive', 'general_manager', 'sales_team_lead'],
   },
   homeChatsWaiting: {
@@ -445,8 +451,14 @@ describe('callbacks', () => {
     expect(of(team, d.people.tele_caller_lc)).toEqual([d.leads.handedCalled]);
     expect(of(team, d.both)).toEqual([d.leads.bothOwn]);
     expect(team.moreLanes).toBe(0);
-    const names = team.lanes.map((x) => x.person?.name.toLowerCase() ?? '');
-    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y)));
+    expect(team.lanes.map((x) => [x.person?.id, x.late])).toEqual([
+      [d.people.tele_caller_cc.id, 1],
+      [d.both.id, 0],
+      [d.people.tele_caller_lc.id, 0],
+    ]);
+    // Whose call was due first comes first.
+    const firsts = team.lanes.map((x) => x.marks[0]?.startsAt ?? '');
+    expect(firsts).toEqual([...firsts].sort());
     // The other company's callers, and in this one the other team's lead reads none of these.
     const all = [...team.lanes].flatMap((x) => x.marks.map((m) => m.opens));
     for (const id of Object.values(twin.leads)) expect(all).not.toContain(id);
@@ -454,6 +466,99 @@ describe('callbacks', () => {
       homeTeamCallbacks(c, NOW),
     );
     expect(outsider.lanes).toEqual([]);
+  });
+});
+
+describe('homeTeamCallbacks of a full day', () => {
+  it('has the first late call and the next two of a caller, and counts the rest', async () => {
+    const cc = d.people.tele_caller_cc.id;
+    const add = [-90, -80, -30, 180, 200, 240].map((min) => ({ id: newId(), due: min * 60_000 }));
+    await asMigrator(async (m) => {
+      for (const { id, due } of add) {
+        await m`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id, kind,
+                                   due_at, state, created_by)
+          values (${id}, ${E}, ${d.leads.dueTomorrow}, ${d.accounts.farmer}, ${cc}, ${d.team},
+                  'callback', ${at(due)}::timestamptz, 'open', ${cc})`;
+      }
+    });
+    try {
+      const { lanes } = await read(d.people.sales_team_lead, (c) => homeTeamCallbacks(c, NOW));
+      const own = lanes.find((x) => x.person?.id === cc);
+      expect(own?.marks.map((m) => [m.tone, m.startsAt])).toEqual([
+        ['late', at(-1.5 * HOUR)],
+        ['to_come', at(2 * HOUR)],
+        ['to_come', at(3 * HOUR)],
+      ]);
+      expect(own).toMatchObject({ late: 4, more: 5 });
+    } finally {
+      await asMigrator((m) => m`delete from tasks where id = any(${add.map((x) => x.id)}::uuid[])`);
+    }
+  });
+});
+
+describe('homeTeamCallsLate', () => {
+  const query = (c: HomeCtx, input: unknown) => homeTeamCallsLate(c, input, NOW);
+  const peopleOf = (x: Awaited<ReturnType<typeof homeTeamCallsLate>>) =>
+    x.people.map((p) => [p.person.id, p.count, p.first, p.at]);
+
+  it('counts the late callbacks and first calls of everybody in the team, one a lead', async () => {
+    const team = await lists(
+      d.people.sales_team_lead,
+      query,
+      'leads',
+      ['lateDays', 'lateToday', 'firstLate'],
+      ['noOwnerTeam', 'firstLateOther', 'calledToday', 'archived', 'dueLater'],
+    );
+    expect(team.row('firstLate')).toMatchObject({
+      reason: 'first_call',
+      at: at(-2 * HOUR),
+      person: { id: d.people.tele_caller_cc.id },
+    });
+    expect(team.row('lateDays')).toMatchObject({ reason: 'callback', at: at(-3 * DAY) });
+    const line = await read(d.people.sales_team_lead, (c) => homeTeamCallsLate(c, {}, NOW));
+    expect(peopleOf(line)).toEqual([[d.people.tele_caller_cc.id, 3, 1, at(-3 * DAY)]]);
+    // A company reader has every team's.
+    const gm = await read(d.people.general_manager, (c) => homeTeamCallsLate(c, {}, NOW));
+    expect(gm.people.find((p) => p.person.id === d.otherCaller.id)).toMatchObject({
+      count: 1,
+      first: 1,
+    });
+    expect(gm.people.reduce((n, p) => n + p.count, 0)).toBe(gm.count);
+  });
+
+  it('has a Lead Converter’s late call, which no calling queue holds, and one person’s part', async () => {
+    const lc = d.people.tele_caller_lc.id;
+    await asMigrator(async (m) => {
+      await m`update opportunities set stage_id = (
+                select id from pipeline_stages where key = 'qualified' and pipeline_id = (
+                  select pipeline_id from opportunities where id = ${d.leads.handedCalled}))
+               where id = ${d.leads.handedCalled}`;
+      await m`update tasks set due_at = ${at(-HOUR)}::timestamptz
+               where opportunity_id = ${d.leads.handedCalled}`;
+    });
+    try {
+      const lead = d.people.sales_team_lead;
+      const line = await read(lead, (c) => homeTeamCallsLate(c, {}, NOW));
+      expect(peopleOf(line)).toEqual([
+        [d.people.tele_caller_cc.id, 3, 1, at(-3 * DAY)],
+        [lc, 1, 0, at(-HOUR)],
+      ]);
+      const queues = await read(lead, (c) => listTeamQueues(c, {}, NOW));
+      expect(queues.find((q) => q.callerId === lc)?.due ?? 0).toBe(0);
+      const own = await read(lead, (c) => query(c, { personId: lc }));
+      expect(own.count).toBe(1);
+      expect(own.rows.map((r) => r.id)).toEqual([d.leads.handedCalled]);
+      const others = await read(lead, (c) => query(c, { personId: d.otherCaller.id }));
+      expect(others).toMatchObject({ count: 0, rows: [] });
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update tasks set due_at = ${at(4 * HOUR)}::timestamptz
+                 where opportunity_id = ${d.leads.handedCalled}`;
+        await m`update opportunities set stage_id = (
+                  select stage_id from opportunities where id = ${d.leads.handedOver})
+                 where id = ${d.leads.handedCalled}`;
+      });
+    }
   });
 });
 
@@ -694,6 +799,30 @@ describe('homeUnpricedLists', () => {
     expect(exec.row('draft').missing).toBeGreaterThan(0);
     expect(exec.row('draft').name).toEqual(expect.any(String));
   });
+
+  it('says how many are the group’s own, which every company answers', async () => {
+    const run = (who: Principal, entityId: number) =>
+      read(who, (c) => homeUnpricedLists(c, { limit: 50 }, NOW), entityId);
+    const [was, wasTwin] = [
+      await run(d.people.executive, E),
+      await run(twin.people.executive, OTHER),
+    ];
+    expect(was.shared).toBe(wasTwin.shared);
+    await asMigrator(
+      (m) => m`update price_lists set entity_id = null where id = ${d.priceLists.draft}`,
+    );
+    try {
+      const mine = await run(d.people.executive, E);
+      const theirs = await run(twin.people.executive, OTHER);
+      expect([mine.count, mine.shared]).toEqual([was.count, was.shared + 1]);
+      expect([theirs.count, theirs.shared]).toEqual([wasTwin.count + 1, was.shared + 1]);
+      expect(theirs.rows.map((r) => r.id)).toContain(d.priceLists.draft);
+    } finally {
+      await asMigrator(
+        (m) => m`update price_lists set entity_id = ${E} where id = ${d.priceLists.draft}`,
+      );
+    }
+  });
 });
 
 describe('homePastDue', () => {
@@ -756,11 +885,18 @@ describe('homeLateProjects', () => {
 describe('visits', () => {
   it('puts the company’s visits of the day on one lane, done, to come and missed', async () => {
     const v = await read(d.people.general_manager, (c) => homeVisits(c, NOW));
-    expect(v).toMatchObject({ entityId: E, done: 1, toCome: 1, late: 1 });
+    expect(v).toMatchObject({ entityId: E, done: 1, toCome: 1, late: 1, proposed: 1 });
+    // As many as the schedule shows of the day, the times not confirmed among them.
+    const board = await read(d.people.project_manager, (c) =>
+      scheduleBoard(c, { entityId: E, firstDay: homeToday(NOW).day, days: 1 }),
+    );
+    expect(v.lane.marks.map((m) => m.id)).toHaveLength(board.slots.length);
+    expect(new Set(v.lane.marks.map((m) => m.id))).toEqual(new Set(board.slots.map((s) => s.id)));
     expect(v.lane.marks.map((m) => [m.id, m.opens, m.tone])).toEqual([
       [d.visits.missed, d.projects.stepDone, 'late'],
       [d.visits.done, d.projects.fresh, 'done'],
       [d.visits.toCome, d.projects.visitToday, 'to_come'],
+      [d.visits.proposed, d.projects.late, 'proposed'],
     ]);
     expect(v.lane.marks[2]).toMatchObject({
       name: `Home farmer ${d.tag}`,
