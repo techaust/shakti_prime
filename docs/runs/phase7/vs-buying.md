@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the brief drafted by seat 5 (lane 544) as part B of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); begun by seat 3 (lane 768), the early check by seat 17 (lane 792), Opus 5.6 at high |
-| State | the screens are built; the journeys and the last whole runs are open |
-| Next step | the lead reads the early check and runs the whole suite on a fresh database; the screens wait for vs-shell |
+| State | built, with its journeys; the report of the screens is below |
+| Next step | the review; then the owner's `checks-ok` for the two checks files, and the pictures in the Playwright image |
 
 ## Brief
 This is part B of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-buying <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -227,7 +227,7 @@ Approved, and good that you tested what you took over. Throw away as you have it
 **Tests removed with what they tested**
 - `components/procurement/leave-guard.test.ts`: that guard is the shell's `useLeaveGuard` now, with tests of its own.
 - `components/procurement/order-actions.test.tsx`: *offers no Approve to the person who drafted it* and *offers Approve to who may* are in `order-page.test.tsx`.
-- `components/imports/job-screen.test.tsx`: its ten cases are in `import-steps.test.tsx`.
+- `components/imports/job-screen.test.tsx`: its cases are in `import-steps.test.tsx`, with the two `fix/fu-calls-lists` added.
 - `e2e/imports.spec.ts` is written anew for the new screens; what each old journey proved is still pressed.
 
 **Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `style-rules.test.ts` (imports and procurement leave the list of old text sizes), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
@@ -247,7 +247,19 @@ Approved, and good that you tested what you took over. Throw away as you have it
 
 **What the kit lacks:** a unit beside a box (`Field`'s `actions` holds it now); a place for a note in `FormPage`'s bar; Call beside a card's name on a phone; an icon for PIN codes (Directions stands in).
 
-**To join once `vs-stock` has merged:** its counts on tabs, growing list, failed read and skeletons do what this area's `buying-list.ts`, `more-rows.tsx`, `read-again.tsx` and `buying-loading.tsx` do, and its serial entry what receiving does. No file of it was copied. **Once #480 has merged:** `failure-words.ts` and `read-again.tsx` should take `useSayError()` and `useErrorWords()`; until then a press with no signal says *Something went wrong on our side*, the press can be repeated, and nothing written is lost.
+**To join once `vs-stock` has merged:** its counts on tabs, growing list, failed read and skeletons do what this area's `buying-list.ts`, `more-rows.tsx`, `read-again.tsx` and `buying-loading.tsx` do, and its serial entry what receiving does. No file of it was copied.
+
+**The lead's two, on files brought in** (each test failed first on the code as it was)
+- **A.** A vendor a person archives between the check and the adding has its row set aside as *vendor_archived*, and the rest go in (`commit-job.ts`). Before, the job stopped as *failed*.
+- **B.** Adding a vendor list and undoing one both begin by holding their vendors by id (`lockFileVendors`, `lockVendors` in `imports/vendor-rows.ts`). The test holds the first vendor elsewhere and asks whether the last is still free while the work waits: it was not, in both directions.
+
+**Joined from `fix/fu-calls-lists`, on the new screens**
+- Rows that come back when somebody in them was added meanwhile: the page says nothing was added, opens on those rows, and still says it after it is read again (`imports/sent-back.tsx`).
+- Some rows added and others back: the page says how many of each, the button adds the rest, *More* has *Undo this import* and neither *Throw away* nor *Change the columns*, and the list reads *1 added, 2 to look at*. Left until its rows are cleared, it keeps the undo and says what stays.
+- After an undo, the rows and the counts of what stays because it is in use.
+- A vendor an undo archived says so on its page, with *Keep archived* and its question, for whoever may change vendors.
+- **Throwing away is now refused once a row was added**, by the command and by `app.discard_import_job()`, since that branch lets an import wait at its check with some of its rows in. The machine `import_job` has the two new moves.
+- Its journey and its two screen tests are written for the new screens; `job-panels.tsx`, `job-screen.tsx` and `vendor-sheet.tsx` stay removed.
 
 **With the text at double size, at 400 px,** every page stays readable, but the imports list grows wider than the screen (*Adding stopped* does not wrap: the kit's `StatusBadge`), an amount above two lakh runs past its card, and a column's *Goes into* box shows three letters, because the kit's cards keep a label and its value side by side. Dates of this area did the same and now wrap.
 
@@ -259,7 +271,7 @@ Approved, and good that you tested what you took over. Throw away as you have it
 | 2 Layout of its kind | 10 | 10 | 10 | 10 |
 | 3 Actions | 10 | 9: the missing count has no place in the bar | 10 | 10 |
 | 4 Menu and way back | 9: the menu says *Buying*, the help and permissions *Procurement* | 10 | 10 | 10 |
-| 5 Words and states | 9: the words for no signal wait for #480 | 9: the same | 9: the same | 8: the same, and *This value is not right* does not say what a right one is |
+| 5 Words and states | 10 | 10 | 10 | 9: *This value is not right* does not say what a right one is |
 | 6 Accessibility | 8: axe is clean; double text, above; no screen reader tried | 9: no screen reader tried | 9: the same | 8: double text, above |
 | 7 Weight | 8: the form is 0.2 to 0.4 kB under its limit | 9: 0.7 kB under | 10 | 10 |
 | 8 Journeys and pictures | 7: baselines not made | 7 | 7 | 7 |
@@ -279,7 +291,7 @@ CHECKS
 
 **For whoever integrates**
 - **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendors`, `procurement-vendor-no-rates`, `procurement-compare`, `imports-list`, `imports-kinds`, `imports-upload`, `imports-match`, `imports-identity-left-out`, `imports-check`, `imports-new-items`, `imports-row-counts`, and the shell's where its menu's words changed. `procurement-vendor-sheet-no-rates` and `imports-job` are no longer taken: delete them in the three folders. I looked at each screen myself, light, dark and on a phone, on a database of my own.
-- `feat/vs-shell` moved on after I took it in (fu-customers-across, fu-teams, fu-error-words); I did not take it again. `main` stands at #475, which is in.
+- **Taken in:** `feat/vs-shell` to db8f2abb4, `fix/fu-calls-lists` to 49d0be684 and `main` to bbf2ef661 (#479). The slice's migrations are 0465 and 0466.
 - The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
 
 **Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
