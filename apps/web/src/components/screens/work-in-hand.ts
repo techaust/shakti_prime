@@ -24,8 +24,8 @@ export function workInHand(): boolean {
 
 type Typed = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-/** The fields the person has been to on this page, with what each held before; null when unknown. */
-const fields = new Map<Typed, string | null>();
+/** The fields the person has been to on this page, with what each held before. */
+const fields = new Map<Typed, string>();
 
 /** What a screen holds that is in no field. */
 const kept = new Set<object>();
@@ -44,12 +44,14 @@ const isTicked = (field: Typed): field is HTMLInputElement =>
 
 const valueOf = (field: Typed): string => (isTicked(field) ? String(field.checked) : field.value);
 
+/** Where a field holds no work of the page: a list's filters, or a dialog, which counts itself. */
+const NO_WORK = '[role="search"], [role="dialog"], [role="alertdialog"]';
+
 /** The field an event is about, unless it only looks for something: a search box, a list's filters. */
 function workField(target: EventTarget | null): Typed | undefined {
   if (!(target instanceof Element) || !target.matches('input, textarea, select')) return undefined;
   const field = target as Typed;
-  // What stands in a dialog goes with it, so there the dialog itself is what counts.
-  return field.type === 'search' || field.closest('[role="search"], [role="dialog"]') !== null
+  return field.type === 'search' || field.closest(NO_WORK) !== null
     ? undefined
     : field;
 }
@@ -70,7 +72,7 @@ export function watchFields(page: Document): () => void {
       const field = workField(event.target);
       if (field === undefined || fields.has(field)) return;
       // Changed without being come to: a tick by its label, or the browser filled it in.
-      fields.set(field, isTicked(field) ? String(!field.checked) : null);
+      fields.set(field, isTicked(field) ? String(!field.checked) : '');
     },
     options,
   );
