@@ -590,7 +590,11 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     });
     root = createRoot(host);
     await start();
+    await toOutcomes();
+    // Until the server has said so, no result is taken for its lead beside the call.
+    expect(button('Not reachable').disabled).toBe(true);
     await last('providerCallStatus').ok({ ...placed('a'), callId: null });
+    expect(button('Not reachable').disabled).toBe(false);
     await open('b');
     expect(text()).toContain(note);
     await click(button(en.calling.unsaved.open));

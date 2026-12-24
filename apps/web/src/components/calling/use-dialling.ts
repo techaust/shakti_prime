@@ -158,6 +158,8 @@ export function useDialling(
   const [refusals, setRefusals] = useState<{ lead: string; reasons: Refusals }>();
   /** The lead whose call the provider is being asked for. */
   const [placing, setPlacing] = useState<string>();
+  /** The leads with a call of an earlier page, until the server says whether it has its result. */
+  const [unsure, setUnsure] = useState<readonly string[]>(() => [...withoutResult.keys()]);
   // The server's clock, which the call's times are on: the browser's plus the dial's offset.
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -193,6 +195,7 @@ export function useDialling(
       const { entityId: company, id, customerName: name, opportunityId: of } = call;
       void settle(() => providerCallStatus({ entityId: company, providerCallId: id })).then(
         (answer) => {
+          setUnsure((leads) => leads.filter((one) => one !== of));
           if (answer.ok && answer.data.callId === null) {
             const waits = { ...answer.data, customerName: name };
             if (here) {
@@ -302,7 +305,8 @@ export function useDialling(
     ownPhoneSet: ok?.dialPhoneSet === true,
     notice: ok?.notice,
     place,
-    placing: placing !== undefined && placing === opportunityId,
+    /** Its call is being placed, or looked up: there is no result to give yet. */
+    placing: opportunityId !== undefined && [placing, ...unsure].includes(opportunityId),
     shown,
     left: callsLeft(held, opportunityId, saved),
     live,
