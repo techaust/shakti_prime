@@ -1,15 +1,15 @@
 seat: 11
 max_agents: 2
-updated: 24-12-2026 17:34 UTC
+updated: 24-12-2026 17:41 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 924
-role: fix
-branch: feat/vs-leads
-run_file: docs/runs/phase7/vs-leads.md
+lane: 1028
+role: review
+branch: feat/vs-stock
+run_file: docs/runs/phase7/vs-stock.md
 wait_for: none
-done_when: report: vs-leads fixes
-note: Beside the settings, and first when both need the machine. The area's builder has two other pieces under way, so this round is yours: read the brief, the report and the review whole before the first change. Finding 1 first: a result saved on customers nobody called.
+done_when: review: vs-stock check
+note: Moved here: start now. The reviews you follow stand in the run file with their scenarios; take each one again as it was found. A review that sets the measure: thank you. Opens when seat 10 has reported the fixes. The check of them by the ways you found them, picking first, and your scores again.
 
 lane: 995
 role: review
