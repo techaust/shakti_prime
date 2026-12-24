@@ -786,4 +786,97 @@ Under way since 24-12-2026, 19:52 UTC, on the code of `d8e46fb0e` (built once at
 
 ### Check of the fixes, taken over (seat 7, lane 1067)
 
-Under way since 24-12-2026, 22:50 UTC, on the code of `64038e321` (the branch at `a9edfd9e9`; what follows it is in this file alone). Seat 4 had written nothing to take over, so every point is tried anew. Tried so far, on the local Postgres, migrated and seeded for this check: **H1, D1, D2, D3 and H2 are settled.** The verdict comes last.
+24-12-2026, on the code of `64038e321` (what follows it is in this file alone; `origin/main` had nothing newer). Seat 4 had written no result, so nothing is taken over from it and every point is tried anew.
+
+**Verdict: it may be made ready. No critical, high or medium fault of the slice's own is open.** H1 and the bank account's H2 are settled. Two low points take a line or so and are best put in before the merge (N1, N2). What stays open of H2, M1, D4 and D6 is left by the lead's rulings to `fix/fu-read-then-done` and `fix/fu-person-leaves`, and is still true on this branch until those merge.
+
+**How it was tried.** Real commands and reads as people of each role, by scripts on this slot's own Postgres, migrated and seeded for this; the production build with the journeys' seed and sign-in, driven in Chromium. *Read* means by the code alone. Every record is made up.
+
+#### The findings again, by the way they were found
+
+- **H1, D1, D3, the last day of a rate.** 5 % for a code, 3 % for an item and a 60:40 split on a kit, from 01-03-2029, last day 31-03-2029. A quote and a dealer's order made at nine moments around both ends, India's time (the last second of 28-02, midnight of 01-03, midday of 30-03, 00:00, 05:29 and 23:59:59 of 31-03, 00:00 and 05:29 of 01-04). The new rates hold from the first second of the first day to the last second of the last day, the old ones before and after. The order had the code and the item only. A rate of one day, and one until changed, are right too. The page's rule beside the engine's for 366 days and two kinds: 732 comparisons, none different, always one rate a day. An order from an accepted quote copies its lines (read).
+- **H2, a company's bank account.** Two windows, one at 1280 px and one at 320 px in the dark: the second is told "This changed while it was open on your screen", when and by whom, and which parts (*Account number*, *IFSC*). What was typed stays, a box shows what is saved now, and a third change in between is told as well. On two connections, 25 rounds: one saved and one refused each time. The refusal names who changed the account, not who changed the address after it, and an address changed in between stops nobody. The account's number, its last four digits and its IFSC are not in the answer the browser got. In the trail, the outbox, the idempotency rows, the notices and 72 log lines there is no value and no mark. The same press twice with its key saves once.
+- **D2, taking back.** A sooner rate goes before one to come; the same or the next one's first day is refused; taking it back gives back the earlier end; the right rate is then taken for the same day. Random plans and their undoing against a plain calendar: 39,066 comparisons, none different. Two people at once, 12 times: no gap and no overlap. **While a dealer's order is being made with the rate, 30 times:** the order kept its rate and the take-back was refused (1), or the order was refused with "A GST rate changed while this was being saved. Try again to use the new rate." (22), or it was made with the older rate (7). No line stands on a rate that is gone.
+- **M3, D7, the GSTIN.** 525 of 525 single wrong letters are caught, `08AAPFU0939F1Z1` with them. On the page a double says "RCREF already has this GSTIN. Check the GSTIN of both companies."
+- **M8, D5; D9; D8; M2; M7:** as the table says.
+
+#### What the fixes brought with them
+
+- **The four migrations** come after `main`'s last, in order (481 in the journal, 481 applied on an empty base). `entities_gstin_unique` stops on a base that has a double and leaves nothing half done, as the builder says; no hosted base exists. 0478 fills `planned_to` for older rows: where a typed end was also the next rate's first day it stays empty (8 of my 46 ended rows), since the old rows cannot tell the two apart. Taking the next one back then lets the earlier go on until changed (read). No matter while no base is older than this.
+- **The four definers** have an empty `search_path`, run for the app's role alone (`unused_tax_rows` for the reader too), and check their right in the body. DATABASE and SECURITY name them. Both take-back commands stand in the agents' refusal list.
+- **Rights.** Taking back: the Executive and Accounts with all four companies; with one or two companies refused, and the nine other roles refused. "Not used yet" is told to nobody else. The holder of a GSTIN is told to an Executive alone. On the pages, a General Manager, team lead, caller, store, stock, project, field and HR person open none of the slice's pages but Password and devices, and a person's name is not in the refused page's data. Accounts of one company reads Prices and tax with no *Add* and no *Take back*.
+- **`seen` with an account.** An account without it, with a part missing or one too many, or `seen` without an account is refused with the sentence to refresh. Made-up marks are refused.
+- **`main`'s merge and the message texts.** 398 keys that `main` added or changed: all have `main`'s words but one, whose group is gone on purpose. Nothing `main` removed is back.
+- **Tests run by me:** the two new Postgres files (9), the domain's tax tests (74), nine web files of these forms (36), the journeys `settings-company` and `settings-people` in three projects, pictures not compared (33 passed, 6 skipped).
+
+#### New findings
+
+None blocks the merge.
+
+| No. | Severity | Where | What is wrong, and when it shows | Fix | Known by |
+|---|---|---|---|---|---|
+| N1 | Low, *confirmed*; **best now** | `tax-settings-screen.tsx`, `returnFocusTo` of the take-back question | After a rate is taken back by the keyboard the focus is nowhere: it goes back to the row's own *Take back*, and the refreshed list then removes that row. The next Tab starts at the top of the page. | After a rate is taken back, give the focus to *Add a rate* (or *Add a split*); keep the row's button for Cancel | Tried twice, 3.5 seconds after |
+| N2 | Low, *confirmed*; **best now** | The phone bar on a company's page | At 400 px with the text at twice its size, *Edit details* is cut at its edge and its pencil is lost (112 px of words in an 89 px button). On People, *Roles* runs 4 px over. The other nine pages looked at have none. | Let the bar's buttons go one under another when they do not fit | Tried, measured and seen |
+| N3 | Low, *confirmed* | A company's form, the bank account | With two wrong boxes only the first is marked; the second is told at the next try. The tax and payment terms forms mark all. | Mark every box the schema names | Tried |
+| N4 | Low, *confirmed for customers* | `customer-dialogs.tsx:260`, `vendor-form.tsx:106` | A customer or supplier with an older mistyped GSTIN cannot have their name changed until it is put right or emptied, since the form sends it along. The sentence stands at the GSTIN. | Send the GSTIN only when it was changed, as a company's form does | The customer's command tried; both forms read |
+| N5 | Low, *confirmed* | The question for a start more than a year away | *Change the date* gives the focus to *Save rate*, not to the date. | Give it to *Applies from* | Tried |
+| N6 | Low, seen | Several | On a phone a date breaks at its hyphen ("25-12-" and "2026" on two lines) in the take-back question; the rows of Teams wrap unevenly; the band "9 people need a team" offers no button; an empty *Solar split* and an empty *Lenders* look different. | Keep a date in one piece; the rest as the design has it | Seen |
+| N7 | Low, *confirmed*, older | Prices and tax | A first day in the past is still taken without a word. | Ask, as for a start far away | Tried |
+
+#### The screens
+
+24 views at 1280, 400 and 320 px, light and dark (144 pictures), and at 400 px with twice the text: no axe finding, no sideways scroll, no error in the console, no target under 44 px on a phone. My measure for cut text missed N2; I found it by eye. **Keyboard:** up to 70 stops on five pages, none hidden, each with its ring. **Offline:** a rate's form keeps what was typed, says "The answer did not arrive. Check your connection and try again." and saves once the signal is back; the bank account's form says that it did not open. **Beside the drawing,** each screen it has (a company, templates, one message, people, one person, roles, one role) is there with its parts and order; the bands are violet where the drawing has yellow, and the list of settings beside a page starts at 1536 px, both the shell's. Prices and tax, terms, lenders and Teams are not drawn one by one.
+
+| Screen | Seat 12 | Seat 16 | Now | What keeps it from 10 |
+|---|---|---|---|---|
+| Companies | 9 | 9 | 9 | brand and state say little beside the badge |
+| A company, its form and dialogs | 7.5 | 8.5 | 8.5 | N2, N3; the rest of H2 (details, numbers) |
+| Prices and tax | 6 | 9 | 8.5 | N1, N5, N7; one long list with no search; the rest of H2 |
+| Message templates, a message | 8 | 9 | 9 | the band does not name the messages; the rest of H2 |
+| Payment terms, their form | 7.5 | 8.5 | 8.5 | the rest of H2 |
+| Lenders | 8.5 | 8.5 | 8.5 | the rest of H2 |
+| People, the invitation | 8.5 | 9 | 9 | the filters slide off a phone's edge |
+| A person, their roles | 7.5 | 8.5 | 8.5 | M1's command; the rest of H2 |
+| Roles, one role | 9 | 9 | 9 | long on a phone |
+| Teams | 8.5 | 9 | 8.5 | uneven rows on a phone, no button in the band; the rest of H2 |
+| Password and devices | 9 | 9 | 9 | four number boxes for someone who never calls |
+
+#### All findings of both reviews
+
+| No. | State | How it is known |
+|---|---|---|
+| H1 | Settled | Tried: quotes and orders at nine moments, 732 days compared |
+| H2 | **Settled in part:** the bank account. The forms for roles, terms, numbers, a company's details, lenders and teams still overwrite without a word: left by the lead's ruling to `fix/fu-read-then-done` | The bank account tried, two windows and two connections; the others read |
+| M1 | **Settled in part:** the sentence and the way in. The person still becomes Working: left by the lead's ruling to `fix/fu-person-leaves` | Tried whole: the question sends them to *Forgot your password?*; the email came, its link took a first password, and one is now kept. Signing in with it was not tried |
+| M2 | Settled | Tried: the line and *Move all leads* under *No access*, the band after saving, the row in Needs you; 4,209 answers beside my own reckoning, none different |
+| M3 | Settled | Tried: 525 wrong letters, and seat 12's own |
+| M4 | Settled, but for N3 | Tried on the pages: 10 wrong values of a company, 2 of a bank account, an email, an end before its start, a date that does not exist, shares that are not 100; each has its own sentence |
+| M5 | Settled | Tried: *Applying now*, *Still to come*; the year 2926 is asked about |
+| M6 | Settled | Tried: the question names what stops, the company and the number; Escape keeps it |
+| M7 | Settled | Tried on the page and by the command: off without a template saves, on without one is refused |
+| M8 | Settled | Tried: an Executive of another company is refused the sign-ins and the phones |
+| L1 | Settled | Tried: a last day typed alone, then Cancel, asks first |
+| L2 | Settled | Tried at 1280 and 320 px: two wrong payments, each at its box, the focus on the first |
+| L3 | Settled | Tried: "This browser" on one's own page, with no *Sign out* beside it |
+| L4 | Settled | Tried: "Someone already has this email. Look for them in People." at the email, with the focus |
+| L5 | Settled | Tried: "They are at Shakti Supreme (2) and Shakti Motor Pumps (1)." |
+| L6 | Settled for Teams and Message templates; N2 is beside it | Tried: no sideways scroll at twice the text; the journey |
+| L7 | Settled | The journey, and seen |
+| D1, D3 | Settled, with H1 | As H1 |
+| D2 | Settled | Tried: 39,066 comparisons, two people at once, an order made at the same moment |
+| D4 | Left by the lead's ruling, as M1 | Tried: still `active` with no password |
+| D5 | Settled, as M8 | As M8 |
+| D6 | Open, left by the lead's ruling to `fix/fu-person-leaves` | Read: the count is unchanged here |
+| D7 | Settled | Tried: a double refused by name, two at once by the index |
+| D8 | Settled | Tried: the trail names the parts, no digit |
+| D9 | Settled | Tried as each role: numbers out of use for the company's Executive alone |
+
+#### Not checked
+
+- The security suite whole, `EXPLAIN` with many order lines, `js-budget`, Lighthouse and `pnpm audit`: not run by me; the builder's runs or CI's. The other journeys, and the pictures against their stored ones.
+- A purchase order at the ends of a rate (it reads the same table; read). An order made of a kit.
+- A screen reader; a slow connection; a logo or letterhead put up; the printed proof.
+- My bank check in two windows was one person in both; two different people were tried by the commands. One's own phones, whose list asks for the authenticator app.
+- An account that no longer opens was tried by the command: reading, replacing and taking it away are all refused. The builder has named it; the way out is a migration.
+
+**The slot's database (54332) is used:** it holds my made-up people, rates to 2069 and leads. It needs making again before any picture or suite.
