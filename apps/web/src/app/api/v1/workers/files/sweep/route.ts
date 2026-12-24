@@ -5,6 +5,8 @@ import { incomingRequestId } from '../../../../../../request-id';
 import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { expireSelfies } from '../../../../../../workers/files/expire-selfies';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
+import { tellRefusedFiles } from '../../../../../../workers/files/refused-notice';
+import { roundStep } from '../../../../../../workers/files/stored-round';
 import { sweepRetiredFiles } from '../../../../../../workers/files/sweep-retired';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
 // DP1 the removal of expired privacy exports.
@@ -42,13 +44,18 @@ const CALLS_SWEEP_BUDGET_MS = 10_000;
 /** How long the selfies' retention keeps starting companies after the calls (`expireSelfies`). */
 const SELFIES_BUDGET_MS = 5_000;
 
+/** How long each of the shorter sweeps keeps starting deletions, whatever the store does. */
+const SHORT_BUDGET_MS = 5_000;
+
 /**
  * The hourly files sweep (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6): first the
  * bytes of replaced proof pages and guides, then of the package labels printed over 30 days ago
  * (`sweepRetiredFiles`, for both), then the abandoned uploads, the
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
- * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof
+ * erased files (DP1), the selfies' retention (F4), and a step of the round that holds the store
+ * against the rows (`runStoredRound`). What the store has refused to delete for two days is told once
+ * (`tellRefusedFiles`), and the run still counts as done. The replaced files go first because a proof
  * page prints a bank account in full and their time is short and fixed: a later step that fails or
  * runs to the route's limit then never costs them their hour. A company whose list or record fails
  * there costs neither the other companies nor the later steps theirs, and the run still answers a
@@ -81,6 +88,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const scheduled = fromSchedule(request.headers);
+  const started = Date.now();
   try {
     const store = fileStore();
     const { packageLabels, ...retired } = await sweepRetiredFiles({
@@ -88,26 +96,53 @@ export async function POST(request: Request): Promise<Response> {
       requestId,
       budgetMs: RETIRED_BUDGET_MS,
     });
-    const swept = await sweepAbandonedUploads({ store, requestId });
+    const swept = await sweepAbandonedUploads({
+      store,
+      requestId,
+      budgetMs: SHORT_BUDGET_MS,
+    });
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
     const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
     // DP1: privacy exports past their expiry, or no longer named by their case.
-    const privacyExports = await sweepPrivacyExports({ store, requestId });
+    const privacyExports = await sweepPrivacyExports({
+      store,
+      requestId,
+      budgetMs: SHORT_BUDGET_MS,
+    });
     // DP1: the files an erasure deleted whose bytes the store refused before.
-    const erasedFiles = await sweepErasedFiles({ store, requestId });
+    const erasedFiles = await sweepErasedFiles({
+      store,
+      requestId,
+      budgetMs: SHORT_BUDGET_MS,
+    });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
-    // Every step had its turn, but a company's files were not listed or recorded: the hour counts as
-    // failed, so one that keeps failing reaches the owner.
-    if (retired.failed + packageLabels.failed > 0) {
+    // What lies in the store with no row, a few pages an hour.
+    const storedRound = await roundStep({ store, requestId, started });
+    // What the store has refused for two days: told once for each company and kind.
+    const notDeleted = await tellRefusedFiles({ store, requestId });
+    // Every step had its turn, but a company's files were not listed or recorded, or the store not
+    // held against the rows: the hour counts as failed, so one that keeps failing reaches the owner.
+    if (retired.failed + packageLabels.failed > 0 || storedRound === 'failed') {
       logger.log('error', 'files.sweep_incomplete', { requestId, retired, packageLabels });
       await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });
       return workerFailure('internal', requestId, headers);
     }
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
-      { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired, packageLabels },
+      {
+        ...swept,
+        imports,
+        calls,
+        privacyExports,
+        erasedFiles,
+        selfies,
+        retired,
+        packageLabels,
+        storedRound,
+        notDeleted,
+      },
       { headers },
     );
   } catch (error) {

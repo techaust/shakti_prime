@@ -19,6 +19,7 @@ import {
 import { logger as appLogger } from '../../log';
 import { s3Settings } from '../../files/store';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { mediaOrphanSweepOn } from '../whatsapp-media-retention';
 import { REFUSALS_PER_COMPANY } from './refusals';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -241,4 +242,38 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
     log.log('error', 'files.round_not_trusted', { requestId, counts });
   }
   return result;
+}
+
+/** The most of the route's minute the round takes, and after how much of it the round starts nothing. */
+const STEP_BUDGET_MS = 10_000;
+const STEP_UNTIL_MS = 48_000;
+
+/**
+ * The hourly files sweep's step of the round, last of all in what is left of the route's minute (one
+ * call of the store may still take its whole limit). A round that fails is logged and answered as
+ * `failed`, so it costs the notice after it nothing and still counts against the hour. The files
+ * customers sent unmasked (`whatsapp_media`) are only counted until the owner switches their sweep
+ * on (`WHATSAPP_MEDIA_ORPHAN_SWEEP`).
+ */
+export async function roundStep(call: {
+  store: FileStore | undefined;
+  requestId: string;
+  /** When the route began. */
+  started: number;
+}): Promise<StoredRoundResult | 'failed' | 'no_time'> {
+  const { store, requestId } = call;
+  const budgetMs = Math.min(STEP_BUDGET_MS, STEP_UNTIL_MS - (Date.now() - call.started));
+  if (budgetMs <= 0) return 'no_time';
+  try {
+    return await runStoredRound({
+      store,
+      requestId,
+      owned: store !== undefined && ownsBucket(store.bucket),
+      countOnly: new Set(mediaOrphanSweepOn() ? [] : (['whatsapp_media'] as const)),
+      budgetMs,
+    });
+  } catch (error) {
+    appLogger.log('error', 'files.round_failed', { requestId, error });
+    return 'failed';
+  }
 }
