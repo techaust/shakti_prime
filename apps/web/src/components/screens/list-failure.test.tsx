@@ -8,7 +8,6 @@ import { KeptKits } from '../catalogue/kept-kits';
 import { CustomersScreen } from '../customers/customers-screen';
 import { DuplicatesScreen } from '../duplicates/duplicates-screen';
 import { LeadsScreen } from '../leads/leads-screen';
-import { DealerCreditScreen } from '../orders/dealer-credit-screen';
 import { OrdersScreen } from '../orders/orders-screen';
 import { PricedItems } from '../pricing/priced-items';
 import { PricedKits } from '../pricing/priced-kits';
@@ -57,16 +56,6 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
       initial={{ ...nothing, searchCapped: false }}
       initialShow={undefined}
       {...many}
-    />,
-  ],
-  [
-    'Dealer credit',
-    en.dealerCredit.empty,
-    <DealerCreditScreen
-      key="d"
-      initial={{ ...nothing, fromTally: false }}
-      entityId={1}
-      companies={many.companies}
     />,
   ],
   [

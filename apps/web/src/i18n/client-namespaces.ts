@@ -126,7 +126,7 @@ export const CLIENT_SCOPES = {
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
-  '/dealer-credit': ['common', 'dealerCredit'],
+  '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],

@@ -1,6 +1,6 @@
 'use client';
 
-import type { DealerCreditHistoryDto, DealerCreditRowDto } from '@shakti/contracts';
+import type { DealerStandingRowDto } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -16,80 +16,80 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type SyntheticEvent } from 'react';
-import { dealerCreditHistory, recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
-import {
-  formatCount,
-  formatDate,
-  formatDateTime,
-  formatRupees,
-  moneyFromTyped,
-} from '../../screens/format';
+import { useState, type SyntheticEvent } from 'react';
+import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
+import { moneyFromTyped } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 
-export type DealerCreditDialogKind = 'terms' | 'outstanding' | 'history';
+export type CreditFormKind = 'terms' | 'dues';
 
 /** Whole days a field holds: digits only, or nothing. */
 const DAYS = /^\d{1,4}$/;
 
 /**
- * The dialogs of `/dealer-credit`, loaded on first use: Accounts enter a dealer's credit limit and
- * days, or its outstanding as of a date with the oldest unpaid invoice; or read the dealer's
- * entries, newest first. Every entry is kept: a new one replaces nothing.
+ * The two forms of Dealer credit, loaded when one is opened: the credit limit and days, or what
+ * the dealer owes on one day. An entry replaces none before it, and closing asks before what was
+ * typed is lost.
  */
-export function DealerCreditDialog({
+export function CreditFormDialog({
   kind,
-  entityId,
   dealer,
+  company,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
-  kind: DealerCreditDialogKind;
-  entityId: number;
-  dealer: DealerCreditRowDto;
-  /** Where focus goes when the dialog closes: the row's Actions button. */
+  kind: CreditFormKind;
+  dealer: DealerStandingRowDto;
+  /** The company the figures are for, by name. */
+  company: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const common = useTranslations('common');
+  const [typed, setTyped] = useState(false);
+  const guard = useLeaveGuard(typed);
+  const close = () => {
+    guard.ask(onClose);
+  };
+  const Form = kind === 'terms' ? TermsForm : DuesForm;
   return (
     <Dialog
       open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
+      onOpenChange={(open) => {
+        if (!open) close();
       }}
     >
       <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        {kind === 'terms' ? (
-          <TermsForm entityId={entityId} dealer={dealer} onClose={onClose} onSaved={onSaved} />
-        ) : kind === 'outstanding' ? (
-          <OutstandingForm
-            entityId={entityId}
-            dealer={dealer}
-            onClose={onClose}
-            onSaved={onSaved}
-          />
-        ) : (
-          <History entityId={entityId} dealer={dealer} onClose={onClose} />
-        )}
+        <Form
+          dealer={dealer}
+          company={company}
+          onType={() => {
+            setTyped(true);
+          }}
+          onClose={close}
+          onSaved={onSaved}
+        />
+        {guard.question}
       </DialogContent>
     </Dialog>
   );
 }
 
 interface FormProps {
-  entityId: number;
-  dealer: DealerCreditRowDto;
+  dealer: DealerStandingRowDto;
+  company: string;
+  onType: () => void;
   onClose: () => void;
   onSaved: () => void;
 }
 
-function TermsForm({ entityId, dealer, onClose, onSaved }: FormProps) {
+/** The credit limit and the days to pay; a field left empty is one not agreed. */
+function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
   const t = useTranslations('dealerCredit.terms');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(setDealerTerms);
@@ -114,7 +114,7 @@ function TermsForm({ entityId, dealer, onClose, onSaved }: FormProps) {
     setProblem(undefined);
     run(
       {
-        entityId,
+        entityId: dealer.entityId,
         accountId: dealer.accountId,
         creditLimit,
         creditDays: daysText === '' ? null : Number(daysText),
@@ -127,10 +127,10 @@ function TermsForm({ entityId, dealer, onClose, onSaved }: FormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={submit} onChange={onType} className="flex flex-col gap-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
+        <DialogDescription>{t('intro', { company })}</DialogDescription>
       </DialogHeader>
       <Field
         id="dealer-credit-limit"
@@ -173,7 +173,8 @@ function TermsForm({ entityId, dealer, onClose, onSaved }: FormProps) {
   );
 }
 
-function OutstandingForm({ entityId, dealer, onClose, onSaved }: FormProps) {
+/** What the dealer owes on one day, and the oldest invoice of it. */
+function DuesForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
   const t = useTranslations('dealerCredit.outstanding');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(recordDealerOutstanding);
@@ -209,7 +210,7 @@ function OutstandingForm({ entityId, dealer, onClose, onSaved }: FormProps) {
     if (wrong !== undefined || outstanding === undefined) return;
     run(
       {
-        entityId,
+        entityId: dealer.entityId,
         accountId: dealer.accountId,
         outstanding,
         asOf,
@@ -224,10 +225,10 @@ function OutstandingForm({ entityId, dealer, onClose, onSaved }: FormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={submit} onChange={onType} className="flex flex-col gap-4" noValidate>
       <DialogHeader>
         <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
+        <DialogDescription>{t('intro', { company })}</DialogDescription>
       </DialogHeader>
       <Field
         id="dealer-outstanding-amount"
@@ -274,130 +275,5 @@ function OutstandingForm({ entityId, dealer, onClose, onSaved }: FormProps) {
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function History({
-  entityId,
-  dealer,
-  onClose,
-}: {
-  entityId: number;
-  dealer: DealerCreditRowDto;
-  onClose: () => void;
-}) {
-  const t = useTranslations('dealerCredit.historyDialog');
-  const credit = useTranslations('dealerCredit');
-  const common = useTranslations('common');
-  const errors = useTranslations('errors');
-  const [history, setHistory] = useState<DealerCreditHistoryDto | undefined>();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    void settle(() => dealerCreditHistory({ entityId, accountId: dealer.accountId })).then(
-      (result) => {
-        if (!current) return;
-        if (result.ok) setHistory(result.data);
-        else setFailed(true);
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [entityId, dealer.accountId]);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <DialogHeader>
-        <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
-      </DialogHeader>
-      {failed ? (
-        <p role="alert" className="text-danger">
-          {errors('internal')}
-        </p>
-      ) : history === undefined ? (
-        <p role="status" className="text-text-muted">
-          {t('loading')}
-        </p>
-      ) : (
-        <>
-          <section aria-labelledby="dealer-history-terms" className="flex flex-col gap-2">
-            <h3 id="dealer-history-terms" className="font-medium">
-              {t('terms')}
-            </h3>
-            {history.terms.length === 0 ? (
-              <p className="text-text-muted">{t('noTerms')}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {history.terms.map((row) => (
-                  <li key={row.id} className="flex flex-col">
-                    <span>
-                      {t('termsLine', {
-                        limit:
-                          row.creditLimit === null
-                            ? credit('notSet')
-                            : formatRupees(row.creditLimit),
-                        days:
-                          row.creditDays === null
-                            ? credit('notSet')
-                            : credit('days', { days: formatCount(row.creditDays) }),
-                      })}
-                    </span>
-                    <span className="text-text-muted text-sm">
-                      {t('entered', {
-                        time: formatDateTime(row.enteredAt),
-                        name: row.enteredByName ?? '',
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="dealer-history-outstanding" className="flex flex-col gap-2">
-            <h3 id="dealer-history-outstanding" className="font-medium">
-              {t('outstanding')}
-            </h3>
-            {history.outstanding.length === 0 ? (
-              <p className="text-text-muted">{t('noOutstanding')}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {history.outstanding.map((row) => (
-                  <li key={row.id} className="flex flex-col">
-                    <span>
-                      {t('outstandingLine', {
-                        amount: formatRupees(row.outstanding),
-                        date: formatDate(row.asOf),
-                      })}
-                    </span>
-                    {row.oldestUnpaidInvoiceNo === null ? null : (
-                      <span className="text-sm">
-                        {credit('unpaidDated', {
-                          invoice: row.oldestUnpaidInvoiceNo,
-                          date: formatDate(row.oldestUnpaidInvoiceDate ?? row.asOf),
-                        })}
-                      </span>
-                    )}
-                    <span className="text-text-muted text-sm">
-                      {t('entered', {
-                        time: formatDateTime(row.enteredAt),
-                        name: row.enteredByName ?? '',
-                      })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('close')}
-        </Button>
-      </DialogFooter>
-    </div>
   );
 }
