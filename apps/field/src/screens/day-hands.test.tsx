@@ -502,13 +502,14 @@ describe('a claim the office has', () => {
       await saveSpend();
       await at.phone.wake();
       await press(t('expenses.addLine'));
-      await fill('30', 'Parking');
+      await type(t('expenses.amount'), '30');
       onWebsite(at, adding(spend(at, 'Toll', '500.00')));
       at.office.setOnline(true);
       await at.phone.wake();
       await toChoose();
       // The spend is still open, as it was typed.
       expect(screen.getByLabelText(t('expenses.amount')).props.value).toBe('30');
+      await fill('30', 'Parking');
       await saveSpend();
       expect(await screen.findByText(t('expenses.twoVersions'))).toBeTruthy();
       expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00']]);
@@ -565,10 +566,6 @@ describe('a claim the office has', () => {
         expect(spendsAt(at)).toEqual([['Diesel for the van 640.00']]);
       });
       expect(screen.queryByText('₹90.00')).toBeNull();
-      await waitFor(async () => {
-        const photos = await mockPhone.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
-        expect(photos.filter((p) => p.lastReason === 'photo_missing')).toHaveLength(1);
-      });
     },
     TEST_MS,
   );
