@@ -1044,6 +1044,14 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     size: 1,
     sha256: 'a'.repeat(64),
   },
+  'hr.salary_sheet.file.reserve': {
+    entityId: 1,
+    sheetId: newId(),
+    bucket: 'test',
+    name: 'sheet.xlsx',
+    size: 1,
+    sha256: 'a'.repeat(64),
+  },
   'hr.salary_sheet.download': { entityId: 1, month: '2026-10', sheetId: newId() },
   // HR2: a correction of a day and a review of check-ins are people's alone.
   'hr.regularisation.request': {
@@ -1377,6 +1385,18 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'documents.intake.receive': { entityId: 1, fileId: newId() },
   'documents.intake.scan': { entityId: 1, intakeId: newId() },
   'documents.intake.mask': {
+    entityId: 1,
+    intakeId: newId(),
+    fileId: newId(),
+    stored: {
+      bucket: 'refused',
+      key: '1/customer_document/x.jpg',
+      contentType: 'image/jpeg',
+      size: 1,
+      sha256: 'a'.repeat(64),
+    },
+  },
+  'documents.intake.reserve_copy': {
     entityId: 1,
     intakeId: newId(),
     fileId: newId(),

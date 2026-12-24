@@ -165,15 +165,19 @@ function tableAliases(root: ts.Node): Map<string, Set<string>> {
 
 const DRIZZLE_WRITES = ['insert', 'update', 'delete'];
 
-/** The names a file gives a `Map` or a `Set`, whose `delete` writes nothing. */
+/**
+ * The names a file gives a `Map` or a `Set`, whose `delete` writes nothing, and the command's file
+ * store (`ctx.fileStore`), whose `delete` removes a file and no row.
+ */
 function collections(root: ts.Node): Set<string> {
   const names = new Set<string>();
   const visit = (node: ts.Node) => {
     if (
       ts.isVariableDeclaration(node) &&
       node.initializer &&
-      ts.isNewExpression(node.initializer) &&
-      /^(Weak)?(Map|Set)$/.test(node.initializer.expression.getText())
+      ((ts.isNewExpression(node.initializer) &&
+        /^(Weak)?(Map|Set)$/.test(node.initializer.expression.getText())) ||
+        node.initializer.getText() === 'ctx.fileStore')
     ) {
       names.add(node.name.getText());
     }

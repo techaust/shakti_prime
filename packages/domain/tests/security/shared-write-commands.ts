@@ -221,6 +221,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'imports.job.purge',
       'imports.purge.record_failure',
       'knowledge.file.record_index',
+      'files.round.record',
       'knowledge.file.record_transcript',
       'knowledge.playbook.record_check',
       'messaging.media.expire',

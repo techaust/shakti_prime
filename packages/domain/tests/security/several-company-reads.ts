@@ -445,10 +445,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/workers/payment-reminders.ts': [
         'runPaymentReminders.spec.batch.page readDueReminders',
       ],
-      'apps/web/src/workers/pdf/render-job.ts': [
-        'dropUnrecorded.file getStoredFile',
-        'recorded.file getStoredFile',
-      ],
+      'apps/web/src/workers/pdf/render-job.ts': ['recorded.file getStoredFile'],
       'apps/web/src/workers/procurement-reorder.ts': ['runReorder.standing companyStanding'],
       'apps/web/src/workers/project-reminders.ts': ['runProjectReminders.standing companyStanding'],
       'apps/web/src/workers/quote-expiry.ts': ['runQuoteExpiry.standing companyStanding'],

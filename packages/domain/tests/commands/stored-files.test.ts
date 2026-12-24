@@ -701,8 +701,11 @@ describe('an erasure that comes between two steps wins', () => {
 
 describe('a file the store will not delete', () => {
   const refused = (bucket: string) =>
-    executeQuery(principalFor('system:workers', []), { entityIds: [] }, (ctx) =>
-      refusedFiles(ctx, bucket),
+    executeQuery(
+      principalFor('system:workers', []),
+      { entityIds: [] },
+      (ctx) => refusedFiles(ctx, bucket),
+      { pool: 'app_user' },
     );
 
   it('is marked once with when it began, and counted by company and kind after two days', async () => {
@@ -749,7 +752,9 @@ describe('a file the store will not delete', () => {
       ),
     ).resolves.toMatchObject({ count: 0 });
     await expect(
-      executeQuery(exec, { entityIds: [E] }, (ctx) => refusedFiles(ctx, store.bucket)),
+      executeQuery(exec, { entityIds: [E] }, (ctx) => refusedFiles(ctx, store.bucket), {
+        pool: 'app_user',
+      }),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
     expect(await row(file.fileId)).toMatchObject({ marked: false });
   });

@@ -108,6 +108,7 @@ const SERVICE_COMMANDS: Readonly<Record<string, { holders: readonly string[]; in
     'documents.intake.classify': { holders: ['system:workers'] },
     'documents.intake.mask': { holders: ['system:workers'] },
     'documents.intake.receive': { holders: ['system:workers'] },
+    'documents.intake.reserve_copy': { holders: ['system:workers'] },
     'documents.intake.scan': { holders: ['system:workers'] },
     'documents.request.deliver': { holders: ['system:workers'] },
     'files.selfie.expire': {
