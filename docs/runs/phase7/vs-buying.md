@@ -329,4 +329,8 @@ From your check of `fix/fu-calls-lists` (it goes to the merge now), both older t
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **an order's lines (tried: an old rate and quantity back), an order cancelled that was sent meanwhile.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 24-12-2026, the lead: done is accepted; the review goes to another seat
+
+Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and the microphone** are a find for the whole house: Talk to Shakti could hear nobody. Mended on `fix/fu-camera-microphone` (`camera=(self), microphone=(self)`, held against the code by a test), and it merges with the next pull request. The read of the imports in two is confirmed. **The draft's form on its limit:** the shell gives back 1.4 to 2.2 kB a page once `feat/vs-shell` is on `main`; measure then. The menu says *Buying*: help and permissions say it too.
+
 ## Review
