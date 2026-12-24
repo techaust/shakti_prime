@@ -2,7 +2,6 @@
 
 import type { Theme } from '@shakti/contracts';
 import { DeferredMenu, toast } from '@shakti/ui';
-import { CompanyIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
 import { unstable_rethrow } from 'next/navigation';
 import {
@@ -19,6 +18,7 @@ import { connectionDropped } from '../screens/settle';
 import { leavePage } from './leave-page';
 import { CompanyTriggerButton, PersonTriggerButton, type CompanyOption } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
+import { ShellIcon } from './shell-icon';
 import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
 
 /**
@@ -91,7 +91,7 @@ export function DeferredCompanySwitcher({
   if (only !== undefined) {
     return (
       <span className="flex max-w-64 min-w-0 items-center gap-2 px-2.5 font-medium max-md:px-1.5">
-        <CompanyIcon aria-hidden className="text-text-muted size-4 shrink-0" />
+        <ShellIcon name="company" className="text-text-muted size-4 shrink-0" />
         <span className="truncate">{only.label}</span>
       </span>
     );
