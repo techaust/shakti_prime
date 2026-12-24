@@ -133,10 +133,11 @@ test.describe('as the Project Manager', () => {
     await expect(
       page.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
-    // Tomorrow, with the same crew.
-    const tomorrow = indiaNow(1);
-    await bookFromPage(page, projectNo, crew, tomorrow.day, '20:00');
-    await page.goto(schedule(company, tomorrow.iso, 'board'));
+    // The day after tomorrow, with the same crew. Not tomorrow: a visit booked in the last half hour
+    // of a day in India ends on the next, whose board shows it too.
+    const later = indiaNow(2);
+    await bookFromPage(page, projectNo, crew, later.day, '20:00');
+    await page.goto(schedule(company, later.iso, 'board'));
     const booked = page
       .getByRole('region', { name: 'Visit board' })
       .or(page.getByRole('list', { name: 'Visit board' }))
@@ -180,7 +181,7 @@ test.describe('as the Project Manager', () => {
     await expect(page.getByText('This project has ended')).toHaveCount(0);
     await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.goto(schedule(company, tomorrow.iso, 'board'));
+    await page.goto(schedule(company, later.iso, 'board'));
     await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
     await expect(booked).toHaveCount(0);
 
