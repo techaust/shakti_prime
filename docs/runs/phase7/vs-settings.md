@@ -470,3 +470,7 @@ Run as people on the production build and a fresh database of its own. **In prog
 
 - **GST: the last day of a rate is shown a day too long** (`apps/web/src/screens/tax.ts:21`). A rate's *until* day is the first day it no longer applies (`packages/domain/src/tax/resolve-rate.ts:18`, `[from, to)`), but `byForce()` keeps it "still its own", and its test says so too.
 - **An Executive of one company reads the sign-ins of a person who works only in another** (`listUserSessions()`, as on `main`), while their page is not found.
+- **A GSTIN with a wrong check character is saved**, and the company then lacks one thing less (`08AAPFU0939F1Z1`; the right one ends in `V`). As on `main`.
+- **Every wrong box of a company says one sentence:** "Some details are missing or incorrect. Please check and try again.", at its box and with the text kept, but never what is wrong with it.
+- **Two people at once, tried on the pages:** the second overwrites the first and both read that it is saved: payment terms, a person's roles, a company's same box, a number's reference, a lender's name, a team's name. Refused as it should be: what a role can do, a template of the same name.
+- **Prices and tax:** on the day a rate changes, both rates stand as applying; and rates of the future stand above the one in force, with nothing that says which applies now.
