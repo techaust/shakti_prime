@@ -1383,7 +1383,7 @@ describe('who may reach it', () => {
     expect(
       await asOwner(
         ['crm.retention.run:entity'],
-        `select app.erase_privacy_projects(1::smallint, ${Array(9).fill(none).join(', ')})`,
+        `select app.erase_privacy_projects(1::smallint, ${Array(10).fill(none).join(', ')})`,
       ),
     ).toBe('privacy.write is required');
   });
