@@ -273,3 +273,11 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **`feat/vs-people-hr`:** run 51668694971 read, two tests are its own (told in its run file).
 - **`fix/fu-person-leaves`:** run 51669415537, to be read with `sort.sh 51669415537 <prefix>`.
 - `sort.sh <run> <prefix>`: real failures, changed and missing pictures of an ended run, in one go.
+
+## 25-12-2026, 04:55: Money is green, three areas in their last pictures
+- **Pull request #492** (`feat/vs-people`, with Money): every check passed at 04:48; it waits for the owner's **label** alone.
+- **`feat/vs-projects`:** report read, one journey mended by the lead, changed pictures in; run 51685841148 brings the 18 new pictures (`putpics.py 51685841148`), then the pull request, **label** (js-budget: four new pages, none raised).
+- **`feat/vs-settings-people`** (holds #492's branch): run 51685336465 brings its 7 new pictures; its pull request opens once #492 is on `main`, **label**.
+- **Reported and at their checks:** `fix/fu-person-leaves` (seat 17), `feat/vs-visits` (seat 10, lane 1070), `feat/vs-returns` (seat 9, lane 1071), `feat/vs-settings` (seat 7, lane 1067), `feat/vs-settings-work` (seat 10, lane 1072). What the customer is told (lane 1069) is at seat 7.
+- **Stopped until the owner types `continue`:** seats 1 to 5, 11 to 15 and 18.
+- `one.sh <branch> "<job>"`: why one part failed; `again.sh <run>`: starts a run's failed parts again, only when each of them failed in the build step (GitHub's slow machines, 8 minutes). `real.py` now counts only what failed at the first try.
