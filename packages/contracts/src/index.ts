@@ -71,6 +71,7 @@ export * from './dto/lead';
 export * from './dto/board';
 export * from './dto/converting';
 export * from './dto/lead-list';
+export * from './dto/customer-list';
 export * from './dto/lead-page';
 export * from './dto/item';
 export * from './dto/price';

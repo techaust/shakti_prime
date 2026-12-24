@@ -132,6 +132,7 @@ describe('listBoardLeads (docs/08-design-system.md §6, Kanban board)', () => {
       'customerName',
       'entityId',
       'id',
+      'mayCall',
       'ownerId',
       'ownerName',
       'size',
@@ -143,6 +144,7 @@ describe('listBoardLeads (docs/08-design-system.md §6, Kanban board)', () => {
       'stateChangedAt',
       'updatedAt',
       'village',
+      'waitsFor',
     ]);
   });
 

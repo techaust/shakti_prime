@@ -3,7 +3,6 @@ import {
   ListLeadRowsInput,
   OpportunityStateSchema,
   SegmentSchema,
-  type CallBlock,
   type LeadRowDto,
   type LeadView,
   type Principal,
@@ -28,7 +27,7 @@ import { coversLead } from './lead-parts';
 import { leadScope, leadViewSql } from './lead-views';
 import { leadWaits, qualifiedStages } from './lead-waits';
 import { sizesOf, stageMovesOf } from './lead-facts';
-import { customersOf } from './list-leads';
+import { callBlockOf, customersOf } from './list-leads';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Input = z.output<typeof ListLeadRowsInput>;
@@ -170,17 +169,6 @@ async function rowsOf(
       return [[lead.id, row] as const];
     }),
   );
-}
-
-/** Why the customer's number cannot be called, as the lists and Account 360 judge it. */
-export function callBlockOf(customer: {
-  phone: string | null;
-  phoneIsDnd: boolean;
-  callConsentWithdrawn: boolean;
-}): CallBlock | null {
-  if (customer.phone === null) return 'no_number';
-  if (customer.callConsentWithdrawn) return 'consent_withdrawn';
-  return customer.phoneIsDnd ? 'on_dnd' : null;
 }
 
 /** The leads of a page with their stage, kind of work, person and village, under the policies. */

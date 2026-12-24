@@ -214,7 +214,7 @@ function callsBefore(where: SQL, until: Date, assignee: SQL): SQL {
  * The stages before their pipeline's live Qualified stage, where a lead waits for its first calls:
  * every open stage of a pipeline that has none. An array, read once.
  */
-const beforeQualified = () => sql`array(
+export const beforeQualified = () => sql`array(
   select ps.id from pipeline_stages ps
     left join pipeline_stages f
       on f.pipeline_id = ps.pipeline_id and f.key = 'qualified' and f.archived_at is null

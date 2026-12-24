@@ -667,6 +667,12 @@ export type { CompanyForPrint } from './queries/org/company-print';
 export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
+export {
+  countCustomerViews,
+  customerViewsOf,
+  listCustomersWithWork,
+} from './queries/crm/customer-views';
+export { loadDuplicatePair } from './queries/crm/duplicate-pair';
 export { listLeadRows } from './queries/crm/list-lead-rows';
 export { countLeadViews, leadViewsOf } from './queries/crm/lead-views';
 export {

@@ -1,6 +1,7 @@
 import {
   hasGrant,
   LeadListItemDto,
+  type CallBlock,
   type LeadSort,
   type Principal,
   type ScoreChanger,
@@ -249,6 +250,17 @@ export async function customersOf(ctx: LeadContext, accountIds: readonly string[
     });
   }
   return out;
+}
+
+/** Why the customer's number cannot be called, as the lists and Account 360 judge it. */
+export function callBlockOf(customer: {
+  phone: string | null;
+  phoneIsDnd: boolean;
+  callConsentWithdrawn: boolean;
+}): CallBlock | null {
+  if (customer.phone === null) return 'no_number';
+  if (customer.callConsentWithdrawn) return 'consent_withdrawn';
+  return customer.phoneIsDnd ? 'on_dnd' : null;
 }
 
 /** For tests and admin tools: how many leads the caller can see. */

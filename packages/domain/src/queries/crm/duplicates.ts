@@ -40,7 +40,7 @@ const Cursor = z.object({ c: z.number().int(), t: z.string().max(40), id: z.uuid
 const PG_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
 
 /** Neither side of the pair was merged away. */
-function bothLive(): SQL {
+export function bothLive(): SQL {
   const d = schema.duplicateCandidates;
   return sql`not exists (select 1 from ${schema.accounts} a
                           where a.id in (${d.accountId}, ${d.otherAccountId})
@@ -51,7 +51,10 @@ function bothLive(): SQL {
 }
 
 /** The two sides of each candidate as its card shows them, read under the caller's policies. */
-async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<DuplicateRowDto[]> {
+export async function withSides(
+  ctx: Ctx,
+  rows: readonly CandidateRow[],
+): Promise<DuplicateRowDto[]> {
   if (rows.length === 0) return [];
   const o = schema.opportunities;
   const leadIds = rows.flatMap((r) =>

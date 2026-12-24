@@ -14,6 +14,7 @@ import {
   MyTaskDto,
   TagDto,
   TaskDto,
+  type AccountType,
   type ActivityDto as Activity,
   type CustomerPageDto,
   type MyTaskPageDto,
@@ -40,6 +41,7 @@ import {
   accountOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from '../sales/orders-without-prices';
+import { customerFacts } from './customer-work';
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
@@ -57,7 +59,7 @@ const CUSTOMER_SORT_KEYS: SortKeys<'name'> = {
  * Either customer read or lead read at own scope or wider opens the customers screens; an agent
  * never does (docs/07-security.md §3.3: agents work on leads without customers' names or phones).
  */
-function checkCustomerRead(ctx: Ctx): void {
+export function checkCustomerRead(ctx: Ctx): void {
   if (isAgent(ctx.principal)) {
     throw new DomainError('forbidden', 'the customers screens are for people, not agents');
   }
@@ -73,25 +75,84 @@ function checkCustomerRead(ctx: Ctx): void {
  * village holding the text, or a phone ending in the typed digits, at most 200 customers a search
  * (`CUSTOMER_SEARCH_MAX`, `truncated` when it found more). A phone shows only its last four digits in the list.
  */
-export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<CustomerPageDto> {
+export async function listCustomers(
+  ctx: Ctx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
   checkCustomerRead(ctx);
   const a = schema.accounts;
   const ae = schema.accountEntities;
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const cs = schema.customerSites;
-  const ph = schema.contactPhones;
   const order = keysetOrder(CUSTOMER_SORT_KEYS, ae.id, input.sort, {
     column: 'name',
     direction: 'asc',
   });
 
+  const { where: found, truncated } = await customersAmong(ctx, input);
+
+  const rows = await ctx.tx
+    .select({
+      id: ae.id,
+      accountId: a.id,
+      entityId: ae.entityId,
+      name: a.name,
+      type: a.type,
+      ownerId: ae.ownerId,
+      sortValue: sortText(order),
+    })
+    .from(ae)
+    .innerJoin(a, eq(a.id, ae.accountId))
+    .where(
+      and(
+        inArray(ae.entityId, [...ctx.entityIds]),
+        isNull(a.archivedAt),
+        found,
+        afterCursor(order, input.cursor),
+      ),
+    )
+    .orderBy(...orderTerms(order))
+    .limit(input.limit + 1);
+  const page = rows.slice(0, input.limit);
+  const items = await customerRows(ctx, page, now);
+  const last = page.at(-1);
+  return {
+    items,
+    nextCursor: nextCursor(
+      order,
+      rows.length > input.limit,
+      last === undefined ? undefined : { value: last.sortValue, id: last.id },
+    ),
+    truncated,
+  };
+}
+
+export interface CustomerFilters {
+  q?: string | undefined;
+  ownerId?: string | undefined;
+  type?: AccountType | undefined;
+}
+
+/**
+ * The filters of the customers list as one condition on `accounts` and `account_entities`,
+ * undefined without any, and whether the search found more than it lists. A search tests every
+ * candidate of its lookup again, under the policies.
+ */
+export async function customersAmong(
+  ctx: Ctx,
+  filters: CustomerFilters,
+): Promise<{ where: SQL | undefined; truncated: boolean }> {
+  const a = schema.accounts;
+  const ac = schema.accountContacts;
+  const c = schema.contacts;
+  const cs = schema.customerSites;
+  const ph = schema.contactPhones;
+  const { q, ownerId, type } = filters;
   let found: SQL | undefined;
   let truncated = false;
-  if (input.q !== undefined) {
-    const pattern = containsPattern(input.q);
-    const digits = phoneDigits(input.q);
+  if (q !== undefined) {
+    const pattern = containsPattern(q);
+    const digits = phoneDigits(q);
     // Each test is tied to the customer row, so it runs only for the few candidates below.
     const byContact = exists(
       ctx.tx
@@ -123,7 +184,7 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
     // above under the policies, so the search finds exactly what it did without the lookup.
     const [lookup] = (await ctx.tx.execute(sql`
       select coalesce(array_agg(candidate), '{}') as ids
-        from app.customer_search_ids(${input.q}::text,
+        from app.customer_search_ids(${q}::text,
                                      ${digits === undefined ? null : reversedDigits(digits)}::text,
                                      ${CUSTOMER_SEARCH_MAX + 1}::integer) as candidate`)) as unknown as {
       ids: string[];
@@ -135,52 +196,43 @@ export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<C
       or(ilike(a.name, pattern), byContact, byVillage, byPhone),
     );
   }
-
-  const rows = await ctx.tx
-    .select({
-      id: ae.id,
-      accountId: a.id,
-      entityId: ae.entityId,
-      name: a.name,
-      type: a.type,
-      ownerId: ae.ownerId,
-      sortValue: sortText(order),
-    })
-    .from(ae)
-    .innerJoin(a, eq(a.id, ae.accountId))
-    .where(
-      and(
-        inArray(ae.entityId, [...ctx.entityIds]),
-        isNull(a.archivedAt),
-        found,
-        afterCursor(order, input.cursor),
-      ),
-    )
-    .orderBy(...orderTerms(order))
-    .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const details = await rowDetails(ctx, page);
-  const last = page.at(-1);
   return {
-    items: page.map((r) => {
-      const d = details(r.accountId, r.entityId, r.ownerId);
-      return CustomerRowDto.parse({
-        id: r.id,
-        accountId: r.accountId,
-        entityId: r.entityId,
-        name: r.name,
-        type: r.type,
-        ownerId: r.ownerId,
-        ...d,
-      });
-    }),
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
+    where: and(
+      ownerId === undefined ? undefined : eq(schema.accountEntities.ownerId, ownerId),
+      type === undefined ? undefined : eq(a.type, type),
+      found,
     ),
     truncated,
   };
+}
+
+/** The rows of one page of customers, in its order. */
+export async function customerRows(
+  ctx: Ctx,
+  page: readonly {
+    id: string;
+    accountId: string;
+    entityId: number;
+    name: string;
+    type: string;
+    ownerId: string | null;
+  }[],
+  now: Date,
+): Promise<CustomerRowDto[]> {
+  const details = await rowDetails(ctx, page);
+  const facts = await customerFacts(ctx, page, now);
+  return page.map((r) =>
+    CustomerRowDto.parse({
+      id: r.id,
+      accountId: r.accountId,
+      entityId: r.entityId,
+      name: r.name,
+      type: r.type,
+      ownerId: r.ownerId,
+      ...details(r.accountId, r.entityId, r.ownerId),
+      ...facts(r.accountId, r.entityId),
+    }),
+  );
 }
 
 /** The owner contact, main phone, first site's village, owner name and open leads of a page. */
