@@ -61,7 +61,7 @@ function Place({
   );
 }
 
-/** One visit of the day: done, the next one in a box, or later. */
+/** One stop of the day: done, the next one in a box, or later. One that opens nothing is read. */
 export function DayStop({
   hour,
   state,
@@ -78,10 +78,26 @@ export function DayStop({
   lines: readonly string[];
   /** The whole stop for a screen reader: its hour, what it is, where, and whether it is done. */
   words: string;
-  hint: string;
+  hint?: string;
   last: boolean;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
+  const inside = (
+    <>
+      <Text
+        className={`text-body-phone ${
+          state === 'done' ? 'font-medium text-text-muted' : 'font-semibold text-text'
+        }`}
+      >
+        {title}
+      </Text>
+      {lines.map((line) => (
+        <Text key={line} className="text-body-phone text-text-muted">
+          {line}
+        </Text>
+      ))}
+    </>
+  );
   return (
     <Place
       hour={hour}
@@ -102,30 +118,29 @@ export function DayStop({
         </View>
       }
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={words}
-        accessibilityHint={hint}
-        onPress={onPress}
-        className={`min-h-control rounded-xl ${
-          state === 'next'
-            ? 'border border-border-strong bg-surface p-3 active:bg-surface-2'
-            : 'pt-3 pb-1 active:bg-surface-2'
-        }`}
-      >
-        <Text
-          className={`text-body-phone ${
-            state === 'done' ? 'font-medium text-text-muted' : 'font-semibold text-text'
+      {onPress === undefined ? (
+        <View
+          accessible
+          accessibilityLabel={words}
+          className={`rounded-xl ${
+            state === 'next' ? 'border border-border-strong bg-surface p-3' : 'pt-3 pb-1'
           }`}
         >
-          {title}
-        </Text>
-        {lines.map((line) => (
-          <Text key={line} className="text-body-phone text-text-muted">
-            {line}
-          </Text>
-        ))}
-      </Pressable>
+          {inside}
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={words}
+          accessibilityHint={hint}
+          onPress={onPress}
+          className={`min-h-control rounded-xl active:bg-surface-2 ${
+            state === 'next' ? 'border border-border-strong bg-surface p-3' : 'pt-3 pb-1'
+          }`}
+        >
+          {inside}
+        </Pressable>
+      )}
     </Place>
   );
 }
