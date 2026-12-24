@@ -117,6 +117,7 @@ const ACTIONS = {
   'messaging.answer.queue': 'whatsappAnswerQueue',
   'crm.lead.ingest': 'leadIngest',
   'crm.lead.qualification.set': 'leadQualificationSet',
+  'crm.lead.person.set': 'leadPersonSet',
   'crm.source.set': 'sourceSet',
   'crm.source.archive': 'sourceArchive',
   'crm.source.record_questions': 'sourceQuestionsRecord',
@@ -1057,6 +1058,9 @@ const FIELD_KINDS = [
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
   ['attached', 'yesNo'],
+  ['personAdded', 'yesNo'],
+  ['numberAdded', 'yesNo'],
+  ['notSent', 'number'],
   // Sign-in
   ['detail', 'signInDetail'],
   ['method', 'method'],

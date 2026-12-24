@@ -199,6 +199,10 @@ export function SlotDialog({
               <>
                 <dt className="text-text-muted">{t('phone')}</dt>
                 <dd className="tabular-nums">
+                  {contact?.phone?.name == null ? null : (
+                    // Whose number it is, over it: who asked, the customer standing above.
+                    <span className="block">{contact.phone.name}</span>
+                  )}
                   {contact === undefined ? (
                     t('phoneLoading')
                   ) : contact.phone === null ? (
@@ -215,6 +219,9 @@ export function SlotDialog({
                       phone: formatPhone(contact.phone.e164),
                     })
                   )}
+                  {contact?.phone?.askerUnknown === true ? (
+                    <span className="text-text-muted block">{t('askerUnknown')}</span>
+                  ) : null}
                 </dd>
               </>
             )}

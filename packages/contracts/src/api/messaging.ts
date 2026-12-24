@@ -44,6 +44,8 @@ export const MESSAGING_REFUSALS = [
   'visit_changed',
   // The visit's time had come before the message could go.
   'visit_time_passed',
+  // Another person was named on the lead the message is about, and the chat is not theirs.
+  'person_changed',
 ] as const;
 export const MessagingRefusalSchema = z.enum(MESSAGING_REFUSALS);
 export type MessagingRefusal = z.infer<typeof MessagingRefusalSchema>;

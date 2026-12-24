@@ -15,7 +15,8 @@ import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
 import { CallPlan, useCallAllowed } from '../calling/call-plan';
-import { DialNumber, LeadCompany, Outcomes, Panel, WhoAsked } from '../calling/calling-parts';
+import { DialNumber, LeadCompany, Outcomes, Panel } from '../calling/calling-parts';
+import { nameOver, namesOf, WhoAsked } from '../calling/who-asked';
 import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
@@ -121,11 +122,14 @@ function CallsPanel({
   lead,
   calling,
   onPlan,
+  onNamed,
 }: {
   lead: CallLeadDto;
   calling: ReturnType<typeof useCallLogging>;
   /** Told whether the rules allow the call, for the call bar above the tabs. */
   onPlan: (lead: string, allowed: boolean) => void;
+  /** Told when who asked was said, or their number added. */
+  onNamed: () => void;
 }) {
   const t = useTranslations('calling');
   const { dial, saving, picked } = calling;
@@ -139,6 +143,7 @@ function CallsPanel({
         pending={dial.pending}
         leaving={calling.leaving}
         onShow={calling.showNumber}
+        onSet={onNamed}
       />
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
@@ -247,7 +252,16 @@ export function LeadWorkspace({
   }
 
   const body: Record<ConvertingPanel, ReactNode> = {
-    calls: <CallsPanel lead={lead} calling={calling} onPlan={onPlan} />,
+    calls: (
+      <CallsPanel
+        lead={lead}
+        calling={calling}
+        onPlan={onPlan}
+        onNamed={() => {
+          onChanged();
+        }}
+      />
+    ),
     sizing: (
       <div className="flex flex-col gap-6">
         <QualificationCard
@@ -293,9 +307,14 @@ export function LeadWorkspace({
               tabIndex={-1}
               className="text-h2 truncate outline-none"
             >
-              {lead.customerName}
+              {nameOver(namesOf(lead))}
             </h2>
-            <WhoAsked lead={lead} />
+            <WhoAsked
+              lead={lead}
+              onSet={() => {
+                onChanged();
+              }}
+            />
             <LeadCompany companies={companies} entityId={lead.entityId} />
             <p className="text-text-muted text-sm">
               {[lead.village, lead.district].filter((v) => v !== null).join(', ')}

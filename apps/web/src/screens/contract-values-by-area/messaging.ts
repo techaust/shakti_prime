@@ -34,6 +34,7 @@ export const MESSAGING_REFUSALS = [
   'output_filter',
   'visit_changed',
   'visit_time_passed',
+  'person_changed',
 ] as const satisfies readonly MessagingRefusal[];
 
 /** WhatsApp (docs/03-roadmap-appendix/phase2.md §6.1): who answers a thread. */

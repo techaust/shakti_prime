@@ -163,6 +163,7 @@ import {
 } from '../commands/messaging/platform';
 import { ingestLead } from '../commands/crm/ingest-lead';
 import { setLeadQualification } from '../commands/crm/lead-qualification';
+import { setLeadPerson } from '../commands/crm/set-lead-person';
 import {
   archiveIngestSource,
   createIngestKey,
@@ -563,6 +564,7 @@ export const commands = Object.freeze({
   [recordWhatsAppMediaOrphans.name]: recordWhatsAppMediaOrphans,
   [ingestLead.name]: ingestLead,
   [setLeadQualification.name]: setLeadQualification,
+  [setLeadPerson.name]: setLeadPerson,
   [setIngestSource.name]: setIngestSource,
   [archiveIngestSource.name]: archiveIngestSource,
   [createIngestKey.name]: createIngestKey,

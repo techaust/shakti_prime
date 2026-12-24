@@ -31,11 +31,10 @@ import {
   Panel,
   Search,
   UnsavedCalls,
-  WhoAsked,
-  customerAndAsker,
 } from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
+import { LeadNamesInList, nameOver, namesOf, WhoAsked } from './who-asked';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 
 // The detail dialog loads when an outcome first needs it. Without a `loading` of its own the whole
@@ -112,7 +111,7 @@ function Queue({
                   )}
                 >
                   <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="truncate font-medium">{customerAndAsker(item)}</span>
+                    <LeadNamesInList lead={item} muted={muted} />
                     <span className={cn(muted, 'shrink-0 text-xs tabular-nums')}>
                       {t('score', { score: item.score })}
                     </span>
@@ -236,6 +235,12 @@ export function CallingScreen({
     refreshQueue();
   }, [reread, headingRef, refreshQueue]);
 
+  // Who asked was said: the lead and the queue show them, and the focus goes back to its button.
+  const named = useCallback(() => {
+    reread();
+    refreshQueue();
+  }, [reread, refreshQueue]);
+
   const calling = useCallLogging(lead, leaving, saved);
   const { pick, showNumber, picked, dial, saving } = calling;
 
@@ -326,9 +331,9 @@ export function CallingScreen({
                     tabIndex={-1}
                     className="text-h2 truncate outline-none"
                   >
-                    {lead.customerName}
+                    {nameOver(namesOf(lead))}
                   </h2>
-                  <WhoAsked lead={lead} />
+                  <WhoAsked lead={lead} onSet={named} />
                   <LeadCompany companies={companies} entityId={lead.entityId} />
                   <p className="text-text-muted text-sm">
                     {t('lead.stage', { pipeline: lead.pipelineName, stage: lead.stageName })}
@@ -357,6 +362,7 @@ export function CallingScreen({
                 pending={dial.pending}
                 leaving={leaving}
                 onShow={showNumber}
+                onSet={named}
               />
               <LeadCall
                 lead={lead}

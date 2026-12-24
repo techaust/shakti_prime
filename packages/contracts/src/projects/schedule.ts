@@ -575,14 +575,19 @@ export const ProjectVisitsDto = z
 export type ProjectVisitsDto = z.infer<typeof ProjectVisitsDto>;
 
 /**
- * The customer's main number, for a visit's details: null for a caller who does not read the
- * project's customer (`crm.account.read`), and `phone` null when no number is saved.
+ * The number to call about a visit, for its details: that of who asked, whom the project's lead
+ * names, else the customer's main one. Null for a caller who does not read the project's customer
+ * (`crm.account.read`), and `phone` null when no number is saved.
  */
 export const VisitContactDto = z
   .object({
     phone: z
       .object({
         e164: z.string(),
+        /** Whose number it is; null for a person with no name. */
+        name: z.string().nullable(),
+        /** The project's lead names nobody, so it is not known who asked; false when not readable. */
+        askerUnknown: z.boolean(),
         /** False for a number on the do-not-disturb list, or a customer who asked for no calls. */
         mayCall: z.boolean(),
       })

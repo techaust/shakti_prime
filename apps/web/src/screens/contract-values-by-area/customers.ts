@@ -14,6 +14,7 @@ import type {
   OpportunityState,
   Segment,
   SiteType,
+  LeadPersonRole,
   TaskKind,
   TaskState,
 } from '@shakti/contracts';
@@ -82,6 +83,14 @@ export const CONSENT_SOURCES = [
 ] as const satisfies readonly ConsentSource[];
 
 /** What a task asks for, in the order the Add task dialog offers them. */
+/** Who a new person named on a lead is to the customer. */
+export const LEAD_PERSON_ROLES = [
+  'family',
+  'manager',
+  'accountant',
+  'other',
+] as const satisfies readonly LeadPersonRole[];
+
 export const TASK_KINDS = [
   'callback',
   'follow_up',
@@ -117,6 +126,7 @@ export const ACTIVITY_TYPES = [
   'customer_unmerged',
   'leads_merged',
   'call_logged',
+  'person_set',
 ] as const satisfies readonly ActivityType[];
 
 /** Duplicate cards (CRM-03): what a pair is, the facts behind it and where it stands. */

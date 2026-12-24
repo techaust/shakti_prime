@@ -814,12 +814,23 @@ begin
   select * into t from app.privacy_telling(v_near, p_people);
   return query
   with asked as materialized (
-    select a.opportunity_id as id, pg_catalog.min(a.created_at) as since
-      from public.activities a
-     where a.account_id = any (v_near) and a.type in ('lead_created', 'enquiry_repeated')
-       and ((a.payload_json ->> 'askedOn')::uuid = any (v_held)
-            or (a.payload_json ->> 'contactId')::uuid = any (p_people))
-     group by a.opportunity_id)
+    select x.id, pg_catalog.min(x.since) as since from (
+      select a.opportunity_id as id, a.created_at as since
+        from public.activities a
+       where a.account_id = any (v_near) and a.type in ('lead_created', 'enquiry_repeated')
+         and ((a.payload_json ->> 'contactId')::uuid = any (p_people)
+              -- Unless somebody who works the enquiry has said since who asked.
+              or ((a.payload_json ->> 'askedOn')::uuid = any (v_held)
+                  and not exists (select 1 from public.activities n
+                                   where n.opportunity_id = a.opportunity_id and n.type = 'person_set'
+                                     and n.created_at > a.created_at)))
+      union all
+      select o.id, o.created_at
+        from public.activities a join public.opportunities o on o.id = a.opportunity_id
+       where a.account_id = any (v_near) and a.type = 'person_set'
+         and ((a.payload_json ->> 'personBefore')::uuid = any (p_people)
+              or (a.payload_json ->> 'contactId')::uuid = any (p_people))) x
+     group by x.id)
   select 'lead'::text, o.id, o.entity_id, o.created_at, false
     from asked x join public.opportunities o on o.id = x.id
    where o.anonymised_at is null and not coalesce(o.contact_id = any (p_people), false)
@@ -900,13 +911,26 @@ begin
                 where ac.account_id = any (p_accounts) and ac.created_at = o.created_at), p_people)) as w
       from public.opportunities o where o.account_id = any (p_accounts)),
   -- Who asked on an enquiry, where its entry says so, or that it could not be told (`asker`): it was
-  -- the person who has the number and nobody they named. Read once for all the customer's.
+  -- the person who has the number and nobody they named. Read once for all the customer's. Somebody
+  -- who works the enquiry may say later who asked (`person_set`): that answers an entry that could
+  -- not tell, and an enquiry that named another before may hold their words from its start.
   asked as materialized (
-    select a.opportunity_id, a.created_at, a.payload_json ? 'asker' as unnamed,
-           app.privacy_whose(array[(a.payload_json ->> 'contactId')::uuid], p_people) as w
+    select a.opportunity_id, a.created_at, a.payload_json ? 'asker' and n.contact is null as unnamed,
+           app.privacy_whose(array[coalesce((a.payload_json ->> 'contactId')::uuid, n.contact)], p_people) as w
       from public.activities a
+      left join lateral (
+        select (x.payload_json ->> 'contactId')::uuid as contact from public.activities x
+         where a.payload_json ? 'asker' and x.opportunity_id = a.opportunity_id
+           and x.type = 'person_set' and x.created_at > a.created_at
+         order by x.created_at, x.id limit 1) n on true
      where a.account_id = any (p_accounts) and a.type in ('lead_created', 'enquiry_repeated')
-       and a.payload_json ?| array['contactId', 'asker']),
+       and a.payload_json ?| array['contactId', 'asker']
+    union all
+    select o.id, o.created_at, false,
+           app.privacy_whose(array[(a.payload_json ->> 'personBefore')::uuid], p_people)
+      from public.activities a join public.opportunities o on o.id = a.opportunity_id
+     where a.account_id = any (p_accounts) and a.type = 'person_set'
+       and a.payload_json ->> 'personBefore' <> a.payload_json ->> 'contactId'),
   -- One that names none and that a chat or a call of someone else is on since is no longer shown to
   -- be anyone's alone: a chat goes on the customer's newest enquiry, whoever wrote it, so it says
   -- nothing against a name (before). One that another person asked again on, or somebody nobody can
@@ -2450,10 +2474,16 @@ create or replace function app.whatsapp_customer_chat(p_entity smallint, p_accou
 declare
   v_thread public.whatsapp_threads;
   -- The numbers of the person the lead names.
-  v_theirs text[] := array(
+  v_theirs text[];
+begin
+  -- Held for a message about to be queued: whoever names another person on the lead at the same
+  -- moment waits, and then finds the message (app.set_lead_person()).
+  if p_lock then
+    perform 1 from public.opportunities o where o.id = p_lead for share;
+  end if;
+  v_theirs := array(
     select pg_catalog.substr(n.e164, 2) from public.opportunities o
       join public.contact_phones n on n.contact_id = o.contact_id where o.id = p_lead);
-begin
   if p_lock then
     select * into v_thread from public.whatsapp_threads t
      where t.entity_id = p_entity and t.account_id = p_account and t.wa_id is not null

@@ -17,6 +17,7 @@ import { FailureMessage } from '../screens/failure';
 import { mayBeSaved } from '../screens/settle';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { UnsavedCall } from './use-call-logging';
+import { nameOver, SayWhoAsked, useNameUnder } from './who-asked';
 
 // The parts the Cold Caller workspace and the Lead Converter workspace share: a titled panel, a
 // key hint, the number to dial, the outcome buttons and the sentence a saved call gets.
@@ -59,45 +60,6 @@ export function Key({ children }: { children: ReactNode }) {
   );
 }
 
-/** The customer of a lead with who asked, when that is another name than the customer's. */
-export function customerAndAsker(lead: { customerName: string; askedBy: string | null }): string {
-  return lead.askedBy === null || lead.askedBy === lead.customerName
-    ? lead.customerName
-    : `${lead.customerName} · ${lead.askedBy}`;
-}
-
-/**
- * Whom to ask for on the lead's number, under the customer's name, which may be another's: the
- * person who asked, or that it is not known and whose number it then is.
- */
-export function WhoAsked({ lead }: { lead: CallLeadDto }) {
-  const t = useTranslations('calling.lead');
-  const { askedBy, anotherAsked, contactName } = lead;
-  const whose =
-    askedBy !== null || !contactName || lead.phoneLast4 === null
-      ? undefined
-      : t('whoseNumber', { name: contactName });
-  return (
-    <p className="break-words">
-      {[
-        askedBy === null
-          ? anotherAsked === null
-            ? t('askerUnknown')
-            : undefined
-          : t('askFor', { name: askedBy.name }),
-        anotherAsked === null
-          ? undefined
-          : anotherAsked.name === null
-            ? t('anotherAsked')
-            : t('anotherAskedNamed', { name: anotherAsked.name }),
-        whose,
-      ]
-        .filter((words) => words !== undefined)
-        .join(' ')}
-    </p>
-  );
-}
-
 /** The lead's number in full, asked for with `D`, or why it cannot be shown now. */
 export function DialNumber({
   lead,
@@ -106,6 +68,7 @@ export function DialNumber({
   pending,
   leaving,
   onShow,
+  onSet,
 }: {
   lead: CallLeadDto;
   shown: string | undefined;
@@ -114,10 +77,21 @@ export function DialNumber({
   /** Another lead is on its way: the number of the one being left is not asked for. */
   leaving: boolean;
   onShow: () => void;
+  /** A number was added to the lead, or another person named on it. */
+  onSet: () => void;
 }) {
   const t = useTranslations('calling.lead');
   const keys = useTranslations('calling.keys');
-  if (lead.phoneLast4 === null) return <p className="text-text-muted">{t('noPhone')}</p>;
+  if (lead.phoneLast4 === null) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-text-muted">
+          {t('noPhone', { name: lead.contactName ?? lead.customerName })}
+        </p>
+        <SayWhoAsked lead={lead} words="addNumber" onSet={onSet} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -297,6 +271,7 @@ export function Search({
   const id = useId();
   const [hits, setHits] = useState<LeadSearchHitDto[] | undefined>();
   const search = useQuery<LeadSearchHitDto[]>();
+  const nameUnder = useNameUnder();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -329,7 +304,7 @@ export function Search({
       ) : (
         <ul aria-label={t('results')} className="flex flex-col gap-1">
           {hits.map((hit) => {
-            const words = [customerAndAsker(hit), hit.village]
+            const words = [nameOver(hit), nameUnder(hit), hit.village]
               .filter((v) => v !== null)
               .join(' · ');
             return (

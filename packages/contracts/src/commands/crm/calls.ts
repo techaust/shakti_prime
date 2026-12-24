@@ -200,6 +200,8 @@ export const CallLeadDto = z
     consentWithdrawn: z.boolean(),
     /** The caller may log a call on this lead (`calls.log` covers it and it is open or nurtured). */
     canLog: z.boolean(),
+    /** The caller works this lead (`crm.lead.write` covers it), so may say who asked on it. */
+    canSayWhoAsked: z.boolean(),
     /** What the current stage asks before the lead can move on. */
     exitChecks: z.array(ExitCheckDto),
     dispositions: z.array(DispositionDto),

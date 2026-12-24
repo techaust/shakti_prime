@@ -213,9 +213,11 @@ export async function visitCancelCheck(
 }
 
 /**
- * The customer's main number for a visit's details: a person who books visits and reads the
- * project's customer (`crm.account.read`, row security deciding which) sees it, as Account 360
- * shows it; anyone else gets null. Never an agent (docs/07-security.md §3.3).
+ * The number to call about a visit, with whose it is: that of who asked, whom the project's lead
+ * names, before the customer's main one. A person who books visits and reads the project's customer
+ * (`crm.account.read`, row security deciding which) sees it, as Account 360 shows it; anyone else
+ * gets null, and whom a lead the caller cannot read names is not told. Never an agent
+ * (docs/07-security.md §3.3).
  */
 export async function visitContact(
   ctx: VisitReadContext,
@@ -230,11 +232,15 @@ export async function visitContact(
   if (!hasGrant(ctx.principal.permissions, 'crm.account.read', 'own')) return null;
   const p = schema.projects;
   const ae = schema.accountEntities;
+  const so = schema.salesOrders;
+  const o = schema.opportunities;
   const [customer] = await ctx.tx
-    .select({ accountId: p.accountId })
+    .select({ accountId: p.accountId, leadId: o.id, asker: o.contactId })
     .from(p)
     // The customer as this company deals with them, under the customer's own read rule.
     .innerJoin(ae, and(eq(ae.accountId, p.accountId), eq(ae.entityId, p.entityId)))
+    .leftJoin(so, eq(so.id, p.salesOrderId))
+    .leftJoin(o, eq(o.id, so.opportunityId))
     .where(and(eq(p.id, input.projectId), eq(p.entityId, input.entityId)))
     .limit(1);
   if (!customer) return null;
@@ -242,12 +248,13 @@ export async function visitContact(
   const c = schema.contacts;
   const ph = schema.contactPhones;
   const [phone] = await ctx.tx
-    .select({ e164: ph.e164, isDnd: ph.isDnd })
+    .select({ e164: ph.e164, isDnd: ph.isDnd, name: c.name })
     .from(ac)
     .innerJoin(c, eq(c.id, ac.contactId))
     .innerJoin(ph, eq(ph.contactId, ac.contactId))
     .where(and(eq(ac.accountId, customer.accountId), isNull(c.archivedAt)))
     .orderBy(
+      sql`${ac.contactId} is distinct from ${customer.asker}::uuid`,
       sql`${ac.role} <> 'owner'`,
       desc(ph.isPrimary),
       asc(c.name),
@@ -259,6 +266,8 @@ export async function visitContact(
     phone: phone
       ? {
           e164: phone.e164,
+          name: phone.name === '' ? null : phone.name,
+          askerUnknown: customer.leadId !== null && customer.asker === null,
           mayCall: !phone.isDnd && !(await callOptOut(ctx.tx, customer.accountId)),
         }
       : null,

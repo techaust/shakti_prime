@@ -345,7 +345,7 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
 /**
  * Whether the lead's last enquiry came under a name that is nobody's of the customer (the intake's
  * `asker`), and the name: a note written in the enquiry's own step, which the erasure and the
- * retention of notes take.
+ * retention of notes take. No longer so once somebody who works the lead has said who asked.
  */
 async function anotherAsked(
   ctx: Ctx,
@@ -357,7 +357,8 @@ async function anotherAsked(
              where n.opportunity_id = e.opportunity_id and n.type = 'note' and n.created_at = e.created_at
                and n.payload_json ->> 'nameGiven' = 'true' limit 1) as name
       from activities e
-     where e.opportunity_id = ${opportunityId}::uuid and e.type in ('lead_created', 'enquiry_repeated')
+     where e.opportunity_id = ${opportunityId}::uuid
+       and e.type in ('lead_created', 'enquiry_repeated', 'person_set')
      order by e.created_at desc, e.id desc
      limit 1`)) as unknown as { asker: string | null; name: string | null }[];
   return last?.asker === 'other' ? { name: last.name } : null;
@@ -473,12 +474,12 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
 
   const state = OpportunityStateSchema.parse(lead.state);
   const perms = ctx.principal.permissions;
-  const covers =
-    hasGrant(perms, 'calls.log', 'entity') ||
-    (hasGrant(perms, 'calls.log', 'team') &&
+  const covers = (permission: 'calls.log' | 'crm.lead.write') =>
+    hasGrant(perms, permission, 'entity') ||
+    (hasGrant(perms, permission, 'team') &&
       lead.teamId !== null &&
       lead.teamId === teamIn(ctx, lead.entityId)) ||
-    (hasGrant(perms, 'calls.log', 'own') && lead.ownerId === ctx.principal.id);
+    (hasGrant(perms, permission, 'own') && lead.ownerId === ctx.principal.id);
   const last = latest[0];
   const next = nextTask[0];
   return CallLeadDto.parse({
@@ -502,7 +503,8 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
     district: customer.district,
     phoneLast4: customer.last4,
     consentWithdrawn: customer.withdrawn,
-    canLog: covers && (state === 'open' || state === 'nurture'),
+    canLog: covers('calls.log') && (state === 'open' || state === 'nurture'),
+    canSayWhoAsked: covers('crm.lead.write') && !isAgent(ctx.principal),
     exitChecks,
     dispositions: outcomes.dispositions,
     attempts: unansweredAttempts(last, lead.stateChangedAt),

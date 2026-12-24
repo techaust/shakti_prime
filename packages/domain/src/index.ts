@@ -65,6 +65,8 @@ export {
 } from './commands/messaging/platform';
 export { ingestLead } from './commands/crm/ingest-lead';
 export { setLeadQualification } from './commands/crm/lead-qualification';
+export { setLeadPerson } from './commands/crm/set-lead-person';
+export { leadPeople } from './queries/crm/lead-person';
 export {
   archiveIngestSource,
   createIngestKey,

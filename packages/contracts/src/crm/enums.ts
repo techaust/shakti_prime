@@ -166,6 +166,8 @@ export const ActivityTypeSchema = z.enum([
   'customer_unmerged',
   'leads_merged',
   'call_logged',
+  // Who asked on a lead, said by the person who works it.
+  'person_set',
 ]);
 export type ActivityType = z.infer<typeof ActivityTypeSchema>;
 

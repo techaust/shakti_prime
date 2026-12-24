@@ -1,6 +1,8 @@
-import { DomainError } from '@shakti/contracts';
+import { DomainError, LeadPeopleDto, LeadPeopleInput } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { checkPermission, isAgent } from '../../command/run-command';
+import { parseQueryInput } from '../parse-input';
 
 /**
  * Whom to ask for on a lead, the one place that says it: the person the lead names
@@ -42,4 +44,54 @@ export async function numberToCall(
     });
   }
   return { id: row.id, e164: row.e164 };
+}
+
+/**
+ * The people "Who asked?" offers for a lead (`crm.lead.person.set`): the customer's, under the
+ * caller's own policies, the Owner first, each with the last four digits of their main number, and
+ * whom the lead names now. One whose details were erased has no name and is not offered. For people
+ * only, as the choice is.
+ */
+export async function leadPeople(
+  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
+  rawInput: unknown,
+): Promise<LeadPeopleDto> {
+  const input = parseQueryInput(LeadPeopleInput, rawInput, 'crm.lead.person.choices');
+  if (isAgent(ctx.principal)) {
+    throw new DomainError('forbidden', 'who asked is said by people, not agents', {
+      reason: 'people_only',
+    });
+  }
+  checkPermission(ctx.principal, 'crm.lead.read', 'own');
+  if (!ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', {
+      entityId: input.entityId,
+    });
+  }
+  const rows = (await ctx.tx.execute(sql`
+    select o.contact_id as named, c.id, c.name, ac.role, right(n.e164, 4) as last4
+      from opportunities o
+      left join account_contacts ac on ac.account_id = o.account_id
+      left join contacts c on c.id = ac.contact_id and c.archived_at is null and c.name <> ''
+      left join contact_phones n on n.contact_id = c.id and n.is_primary
+     where o.id = ${input.opportunityId}::uuid and o.entity_id = ${input.entityId}::smallint
+       and o.archived_at is null
+     order by ac.role <> 'owner', c.name, c.id`)) as unknown as {
+    named: string | null;
+    id: string | null;
+    name: string | null;
+    role: string | null;
+    last4: string | null;
+  }[];
+  if (rows.length === 0) {
+    throw new DomainError('not_found', `lead ${input.opportunityId} is not visible`, {
+      reason: 'lead_missing',
+    });
+  }
+  return LeadPeopleDto.parse({
+    contactId: rows[0]?.named ?? null,
+    people: rows.flatMap((r) =>
+      r.id === null ? [] : [{ id: r.id, name: r.name, role: r.role, phoneLast4: r.last4 }],
+    ),
+  });
 }

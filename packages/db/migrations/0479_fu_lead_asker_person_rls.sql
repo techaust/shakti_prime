@@ -1,0 +1,107 @@
+-- fu-lead-asker, the lead's word of 24-12-2026: who asked on a lead, said by the person who works it
+-- (crm.lead.person.set). No request role may change whom a lead names, so this function does, for a
+-- person who may work the lead: one of its customer's people, with a number when they have none, or a
+-- new person of that customer. A WhatsApp message about the lead that is still on its way to another
+-- number is not sent; one already handed to WhatsApp cannot be called back.
+create or replace function app.set_lead_person(
+  p_entity smallint,
+  p_lead uuid,
+  p_contact uuid,
+  p_name text,
+  p_role text,
+  p_e164 text
+) returns table (outcome text, person uuid, person_before uuid, not_sent int)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := app.user_id();
+  v_lead public.opportunities;
+  v_person uuid := p_contact;
+  v_not_sent int := 0;
+begin
+  if v_actor is null or not app.request_is_person() then
+    raise exception 'a person says who asked' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into v_lead from public.opportunities o
+   where o.id = p_lead and o.entity_id = p_entity and o.archived_at is null and o.anonymised_at is null
+     for update;
+  if not found or not app.scope_ok('crm.lead.write', v_lead.owner_id, v_lead.team_id) then
+    raise exception 'the lead is not one the caller works' using errcode = '42501';
+  end if;
+  if (p_contact is null) = (p_name is null) then
+    raise exception 'one of the customer''s people, or a new one' using errcode = 'check_violation';
+  end if;
+  -- One of the customer's people, still known by a name; held, so that nobody takes them off now.
+  if p_contact is not null then
+    perform 1 from public.account_contacts ac
+      join public.contacts c on c.id = ac.contact_id
+     where ac.account_id = v_lead.account_id and ac.contact_id = p_contact
+       and c.archived_at is null and c.name <> ''
+       for key share of ac, c;
+    if not found then
+      return query select 'not_theirs'::text, null::uuid, null::uuid, 0;
+      return;
+    end if;
+  elsif exists (select 1 from public.account_contacts ac join public.contacts c on c.id = ac.contact_id
+                 where ac.account_id = v_lead.account_id and c.archived_at is null
+                   and app.match_text(c.name) = app.match_text(p_name)) then
+    return query select 'known_name'::text, null::uuid, null::uuid, 0;
+    return;
+  end if;
+  if p_e164 is not null then
+    if p_contact is not null
+       and exists (select 1 from public.contact_phones n where n.contact_id = p_contact) then
+      return query select 'has_number'::text, null::uuid, null::uuid, 0;
+      return;
+    end if;
+    -- A number of a customer a colleague looks after is that customer's, as on the lead form.
+    if app.contact_phone_status(p_e164, v_lead.account_id) = 'held_by_other' then
+      return query select 'held_by_other'::text, null::uuid, null::uuid, 0;
+      return;
+    end if;
+  end if;
+  if p_contact is null then
+    v_person := app.uuid_v7();
+    insert into public.contacts (id, name, created_by) values (v_person, p_name, v_actor);
+    insert into public.account_contacts (account_id, contact_id, role, created_by)
+    values (v_lead.account_id, v_person, p_role, v_actor);
+  end if;
+  if p_e164 is not null then
+    -- A number on the do-not-disturb list stays on it, whoever has it.
+    insert into public.contact_phones (id, contact_id, e164, is_primary, is_whatsapp, is_dnd,
+                                       dnd_checked_at, created_by)
+    select app.uuid_v7(), v_person, p_e164, true, true,
+           coalesce(pg_catalog.bool_or(n.is_dnd), false), pg_catalog.max(n.dnd_checked_at), v_actor
+      from public.contact_phones n where n.e164 = p_e164;
+  end if;
+  if v_lead.contact_id is distinct from v_person then
+    update public.opportunities o set contact_id = v_person, updated_by = v_actor where o.id = p_lead;
+    update public.whatsapp_messages m
+       set status = 'refused', status_at = pg_catalog.now(), refusal = 'person_changed'
+      from public.whatsapp_threads t
+      join public.whatsapp_milestone_sends s on s.thread_id = t.id
+     where t.entity_id = p_entity and t.account_id = v_lead.account_id
+       and s.entity_id = p_entity and s.message_id = m.id
+       and m.entity_id = p_entity and m.thread_id = t.id and m.direction = 'outbound'
+       and m.status = 'queued' and m.send_attempted_at is null
+       and not exists (select 1 from public.contact_phones n
+                        where n.contact_id = v_person and n.e164 = '+' || t.wa_id)
+       and s.subject_id in (
+         select q.id from public.quotes q where q.opportunity_id = p_lead
+         union all select so.id from public.sales_orders so where so.opportunity_id = p_lead
+         union all select d.id from public.dispatches d
+                     join public.sales_orders so on so.id = d.sales_order_id where so.opportunity_id = p_lead
+         union all select p.id from public.projects p
+                     join public.sales_orders so on so.id = p.sales_order_id where so.opportunity_id = p_lead);
+    get diagnostics v_not_sent = row_count;
+  end if;
+  return query select 'set'::text, v_person, v_lead.contact_id, v_not_sent;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.set_lead_person(smallint, uuid, uuid, text, text, text)
+  from public, app_reader, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.set_lead_person(smallint, uuid, uuid, text, text, text) to app_user;

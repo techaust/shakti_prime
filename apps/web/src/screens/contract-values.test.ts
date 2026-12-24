@@ -196,6 +196,7 @@ import {
   SubsidySchemeSchema,
   SizingReasonSchema,
   SiteTypeSchema,
+  LeadPersonRoleSchema,
   TaskKindSchema,
   TaskStateSchema,
   ThemeSchema,
@@ -404,6 +405,7 @@ import {
   DUPLICATE_REASONS,
   DUPLICATE_SIGNALS,
   DUPLICATE_STATES,
+  LEAD_PERSON_ROLES,
   TASK_KINDS,
   TASK_STATES,
   AGENT_ROLES,
@@ -621,6 +623,7 @@ describe('the contract values copied for the browser', () => {
     expect(PUMP_DRIVES).toEqual(PumpDriveSchema.options);
     expect(PIPE_MATERIALS).toEqual(PipeMaterialSchema.options);
     expect(TASK_KINDS).toEqual(TaskKindSchema.options);
+    expect(LEAD_PERSON_ROLES).toEqual(LeadPersonRoleSchema.options);
     expect(TASK_STATES).toEqual(TaskStateSchema.options);
     expect(AGENT_ROLES).toEqual(AGENT_ROLE_KEYS);
     expect(AGENT_AUTONOMY_LEVELS).toEqual(AGENT_AUTONOMY);

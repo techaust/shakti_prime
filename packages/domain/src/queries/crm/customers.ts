@@ -314,7 +314,11 @@ async function rowDetails(
 
 /** The position after a timeline row: its time as Postgres text (microseconds kept) and id. */
 /** The entries that say who asked. */
-const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set(['lead_created', 'enquiry_repeated']);
+const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set([
+  'lead_created',
+  'enquiry_repeated',
+  'person_set',
+]);
 const TimelineCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
