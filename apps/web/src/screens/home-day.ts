@@ -244,7 +244,7 @@ export function addPastDue(dues: readonly HomePastDueDto[]): PastDueFigures | un
   };
 }
 
-/** The callers with calls due, the most late first calls first, then the most due. */
+/** The callers with late calls, the most late first calls first, then the most due. */
 export function callersWithCallsDue(queues: readonly TeamQueueDto[]): TeamQueueDto[] {
   return queues
     .filter((q) => q.late + q.due > 0)

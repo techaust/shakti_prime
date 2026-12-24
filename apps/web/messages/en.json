@@ -1599,7 +1599,7 @@
       "titles": {
         "caller": "{count, plural, one {# call to make now} other {# calls to make now}}",
         "converter": "{count, plural, one {# next step for your customers} other {# next steps for your customers}}",
-        "lead": "{count, plural, one {# call due in your team} other {# calls due in your team}}"
+        "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}"
       },
       "when": "{weekday} {date}, {company}",
       "whenAll": "{weekday} {date}, {count} companies",
@@ -1700,8 +1700,8 @@
       "suggestionsMany": "More than {count} suggestions from the assistants",
       "suggestionsDetail": "Approve, change or reject them in the Inbox.",
       "firstCalls": "{count, plural, one {{name} has # late first call} other {{name} has # late first calls}}",
-      "callbacks": "{count, plural, one {{name} has # call due} other {{name} has # calls due}}",
-      "both": "{name} has {calls} calls due, {first} of them late first calls",
+      "callbacks": "{count, plural, one {{name} has # late call} other {{name} has # late calls}}",
+      "both": "{name} has {calls} late calls, {first} of them first calls",
       "callerDetail": "{count, plural, =0 {No call made today.} one {# call made today.} other {# calls made today.}}",
       "kind": {
         "callbacks_late": {
@@ -1854,7 +1854,7 @@
       "title": "Callers",
       "caption": "Callers of your team, {period}",
       "caller": "Caller",
-      "due": "Calls due",
+      "due": "Late calls",
       "waiting": "Waiting",
       "sort": "Sort by",
       "most": "most first",

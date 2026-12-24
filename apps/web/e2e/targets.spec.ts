@@ -58,7 +58,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       page,
     }) => {
       await page.goto('/home');
-      // The title counts the calls due in the team, or says "Today" when none is.
+      // The title counts the late calls in the team, or says "Today" when none is.
       await expect(
         page.getByRole('heading', { name: /due in your team$|^Today$/, level: 1 }),
       ).toBeVisible();
@@ -74,8 +74,8 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       const row = rowOf(board, /Neha Saini/);
       await expect(row).toBeVisible();
       await expect(row).toContainText('of 40');
-      // The queues stand in the same table: the calls due and what waits, beside what was done.
-      await expect(board).toContainText('Calls due');
+      // The queues stand in the same table: the late calls and what waits, beside what was done.
+      await expect(board).toContainText('Late calls');
       await expect(board).toContainText('Waiting');
       await expectNoAxeViolations(page);
       // The counts change with what other journeys saved, and with no fixed table layout a wider

@@ -194,7 +194,8 @@ export async function HomeDay({
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
-    lanes.push({
+    // Under the callbacks: both are the calls of the day.
+    lanes.splice(lanes.findIndex((l) => l.id === 'callbacks') + 1, 0, {
       id: 'new_leads',
       name: t('lanes.new_leads'),
       items: [

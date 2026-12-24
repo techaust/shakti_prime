@@ -1,5 +1,5 @@
 import { Button } from '@shakti/ui';
-import { CallIcon, InboxIcon, WaitsIcon } from '@shakti/ui/icons';
+import { CallIcon, InboxIcon, ItemIcon, OrdersIcon, QuotesIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
@@ -75,6 +75,14 @@ async function Quiet({
   );
 }
 
+/** What each of Converting's steps is about: the call, the quote, the order or the pump. */
+const STEP_ICONS = {
+  callback_due: CallIcon,
+  quote_expiring: QuotesIcon,
+  order_held: OrdersIcon,
+  sizing_missing: ItemIcon,
+} as const;
+
 /** Converting's own list of next steps, in its order, for a Lead Converter. */
 async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean }) {
   const steps = await readSteps();
@@ -87,6 +95,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
       {steps.data.slice(0, STEPS_SHOWN).map((step, i) => {
         const who = words.who({ name: step.customerName, place: step.lead?.village ?? null });
         const late = step.rule === 'callback_due';
+        const Icon = STEP_ICONS[step.rule];
         const href =
           step.lead !== undefined && reach.opens(step.entityId, 'customers')
             ? customerHref(step.lead.accountId, step.entityId)
@@ -94,7 +103,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
         return (
           <TodoItem
             key={`${step.opportunityId}-${step.rule}`}
-            icon={late ? <CallIcon /> : <WaitsIcon />}
+            icon={<Icon />}
             title={who}
             detail={t(step.rule, {
               when: step.at === null ? '' : words.when(step.at),
@@ -116,7 +125,7 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
   );
 }
 
-/** The callers with calls due, for a team lead: whose, how many and the way to the queue. */
+/** The callers with late calls, for a team lead: whose, how many and the way to the queue. */
 async function CallersDue({ primary }: { primary: boolean }) {
   const queues = await readTeamQueues();
   if (!queues.ok) return null;
@@ -136,7 +145,7 @@ async function CallersDue({ primary }: { primary: boolean }) {
             icon={<CallIcon />}
             title={title}
             detail={t('callerDetail', { count: q.callsToday })}
-            {...(q.late === 0 ? {} : { lateText: t('late') })}
+            lateText={t('late')}
             action={
               <LineButton
                 href={callerQueueHref(q.callerId, q.entityId)}
@@ -272,7 +281,8 @@ export async function HomeWaits({
       <Link href="/converting">{t('sections.allSteps', { count: stepCount })}</Link>
     ) : undefined;
   // How many things there are to decide, as the drawing has it; the other roles' titles say it.
-  const things = sections.length === 1 && only === 'executive' ? lines.length + +(suggestions > 0) : 0;
+  const things =
+    sections.length === 1 && only === 'executive' ? lines.length + +(suggestions > 0) : 0;
   return (
     <Section title={title} {...total(things)} {...(link === undefined ? {} : { link })}>
       {found + lines.length === 0 && next === null ? null : (

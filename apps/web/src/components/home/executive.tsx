@@ -1,3 +1,4 @@
+import { Button } from '@shakti/ui';
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { ProjectsIcon } from '@shakti/ui/icons';
@@ -189,17 +190,7 @@ export async function MoneyToComeIn() {
               label={t('pastDue')}
               value={rupees(due.amount)}
               action={
-                <>
-                  <span className="text-text-muted">
-                    {t('customers', { count: due.customers })}
-                  </span>{' '}
-                  <Link
-                    href={homeListHref('customers_past_due')}
-                    className="text-accent-text font-medium underline-offset-4 hover:underline"
-                  >
-                    {t('who')}
-                  </Link>
-                </>
+                <span className="text-text-muted">{t('customers', { count: due.customers })}</span>
               }
             />
           </Figures>
@@ -223,6 +214,9 @@ export async function MoneyToComeIn() {
             }))}
             emptyText={t('empty')}
           />
+          <Button asChild size="sm" variant="secondary" className="mt-1 self-start">
+            <Link href={homeListHref('customers_past_due')}>{t('who')}</Link>
+          </Button>
         </>
       )}
     </Section>

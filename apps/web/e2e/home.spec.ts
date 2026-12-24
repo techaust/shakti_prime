@@ -153,15 +153,17 @@ test.describe('a lead converter', () => {
 test.describe('a sales team lead', () => {
   test.use(signedInAs('homeLead'));
 
-  test('opens on the callers with calls due and one table of the team', async ({ page }) => {
+  test('opens on the callers with late calls and one table of the team', async ({ page }) => {
     await openHome(page);
-    await expect(title(page, '5 calls due in your team')).toBeVisible();
+    await expect(title(page, '5 late calls in your team')).toBeVisible();
     const worst = HOME_JOURNEY.people.caller;
     await expect(
       page.getByRole('main').getByRole('link', { name: `Open ${worst}’s queue` }),
     ).toHaveAttribute('href', /^\/calling\?.*caller=/);
-    await expect(line(page, `${worst} has 3 calls due`)).toContainText('14 calls made today');
-    await expect(line(page, `${HOME_JOURNEY.people.second} has 2 calls due`)).toBeVisible();
+    await expect(line(page, `${worst} has 3 late calls`)).toContainText(
+      'Late · 14 calls made today',
+    );
+    await expect(line(page, `${HOME_JOURNEY.people.second} has 2 late calls`)).toBeVisible();
     await expect(line(page, `${HOME_JOURNEY.people.third} asked for leave`)).toBeVisible();
     await expect(line(page, `${HOME_JOURNEY.people.third} sent an expense claim`)).toContainText(
       '₹640',
