@@ -61,6 +61,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
       'apps/web/src/actions/orders.ts': ['listOrders read'],
       'apps/web/src/actions/quotes.ts': ['listQuotes read'],
+      'apps/web/src/actions/return-work.ts': ['findClaimCustomers.pages companyRead'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
       'packages/domain/src/ai/ask/tools.ts': [
@@ -312,10 +313,20 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listPurchaseOrders listPurchaseOrders',
         'listReorderRules listReorderRules',
       ],
+      // A return's customer comes with its dispatch, from `app.dispatch_order_facts()`. The hubs, the
+      // vendors and the bins of a claim are the group's rows.
+      'apps/web/src/actions/return-work.ts': [
+        'listReturnWork listReturnWork',
+        'readClaimBins getHub',
+        'readClaimLog readClaimLog',
+        'readClaimTabs readClaimTabs',
+        'readClaimVendors listVendors',
+        'readCompanyHubs listHubNames',
+        'readReturnTabs readReturnTabs',
+        'readReturnWaiters readReturnWaiters',
+        'readReturnedItemBins listStockBalances',
+      ],
       'apps/web/src/actions/returns.ts': [
-        'findDeliveredDispatch findDeliveredDispatch',
-        'listReturns listReturns',
-        'listSurplus listSurplus',
         'listSurplusSuggestions listSurplusSuggestions',
         'readReturnSheet readReturnSheet',
         'readReturnSource readReturnSource',
@@ -337,6 +348,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readPickBins readPickBins',
         'readStockTabs readStockTabs',
       ],
+      'apps/web/src/actions/warranty.ts': ['readWarrantyClaimCosts readWarrantyClaimCosts'],
       'apps/web/src/app/(bos)/procurement/orders/[id]/pdf/route.ts': ['GET getPurchaseOrderPdf'],
     },
   },
@@ -359,8 +371,16 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
+      // The order a delivery or a leftover came from, and a claim's customer and place.
+      'apps/web/src/actions/return-work.ts': [
+        'listClaimWork listClaimWork',
+        'listCustomerProducts.readAs listCustomerProducts',
+        'listLeftovers listLeftovers',
+        'listReturnSources listReturnSources',
+      ],
       'apps/web/src/actions/stock-work.ts': ['readItemOrders readItemOrders'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
+      'apps/web/src/actions/warranty.ts': ['getWarrantyClaim getWarrantyClaim'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',
       ],
