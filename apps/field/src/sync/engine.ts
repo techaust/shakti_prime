@@ -397,11 +397,11 @@ function spendsOf(record: Record<string, unknown>, fileIds: ReadonlyMap<string, 
   const fileOf = (value: unknown) =>
     typeof value === 'string' ? (fileIds.get(value) ?? value) : null;
   return JSON.stringify(
-    lines
+    [...lines]
+      .sort((a, b) => (a.id as string).localeCompare(b.id as string))
       .map((line) =>
         SPEND_FIELDS.map((f) => (f === 'receiptFileId' ? fileOf(line[f]) : (line[f] ?? null))),
-      )
-      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      ),
   );
 }
 const CLAIM_SAVES = ['finance.expense.claim.create', 'finance.expense.claim.update'];
@@ -696,18 +696,22 @@ export function createSyncEngine(
    */
   async function seeOfficeNow(): Promise<void> {
     const rows = await outbox.query(mine, Q.where('status', 'conflict')).fetch();
-    const operations: Model[] = [];
+    const later: { row: OutboxModel; now: string }[] = [];
     for (const row of rows) {
       const { server } = row;
-      const record = server === null ? null : await recordNow(row);
-      if (record === null || JSON.stringify(record) === JSON.stringify(server)) continue;
-      operations.push(
-        row.prepareUpdate((r) => {
-          r._setRaw('server', JSON.stringify(record));
-        }),
-      );
+      const now = JSON.stringify(server === null ? null : await recordNow(row));
+      if (now !== 'null' && now !== JSON.stringify(server)) later.push({ row, now });
     }
-    if (operations.length > 0) await writePulled(() => database.batch(...operations));
+    if (later.length === 0) return;
+    await writePulled(() =>
+      database.batch(
+        ...later.map(({ row, now }) =>
+          row.prepareUpdate((r) => {
+            r._setRaw('server', now);
+          }),
+        ),
+      ),
+    );
   }
 
   /**
@@ -728,9 +732,9 @@ export function createSyncEngine(
     for (const row of saves) byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
     for (const [first, ...later] of byClaim.values()) {
       // The person's own earlier change is what the office has, or is about to.
-      if (first === undefined || first.status !== 'pending' || first.server === null) continue;
+      if (first?.status !== 'pending' || first.server === null) continue;
       const record = await recordNow(first);
-      if (record === null || record.state !== 'draft') continue;
+      if (record?.state !== 'draft') continue;
       const last = later.at(-1) ?? first;
       const photos = await photoTable
         .query(Q.where('id', Q.oneOf([...new Set([...idsIn(first.server), ...last.photos])])))
@@ -805,6 +809,8 @@ export function createSyncEngine(
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
     await database.write(async () => {
+      const carried = new Map<string, Model[]>();
+      for (const row of rows) carried.set(row.id, await keptUntilSent(row));
       const operations: Model[] = [];
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
@@ -821,7 +827,7 @@ export function createSyncEngine(
                   r._setRaw('status', 'sent');
                 }),
           );
-          for (const own of await keptUntilSent(row)) {
+          for (const own of carried.get(row.id) ?? []) {
             operations.push(own.prepareDestroyPermanently());
           }
         } else if (result.status === 'conflict') {

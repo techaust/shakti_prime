@@ -1,6 +1,7 @@
 import { SITE_EDIT_FIELDS } from '@shakti/contracts';
 import { moneyText, rupees, sumOf } from '../capture/capture';
 import { t, type MessageKey } from '../i18n';
+import type { OutboxStatus } from './models';
 
 /** One field of a change, theirs beside the office's. */
 export interface ConflictRow {
@@ -266,7 +267,7 @@ const editedAt = (input: Record<string, unknown>, field: string): string | undef
 
 export function describeConflict(item: {
   name: string;
-  status: 'pending' | 'conflict' | 'rejected';
+  status: OutboxStatus;
   reason: string | null;
   input: Record<string, unknown>;
   server: Record<string, unknown> | null;

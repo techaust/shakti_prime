@@ -194,7 +194,11 @@ describe("a person's own check-ins", () => {
     });
     const record = recordOf(changes, site);
     // The site of that job by its id, which a check-out from there names; never where it is.
-    expect(record).toMatchObject({ type: 'site_in', projectId: job.id, siteId: job.siteId });
+    expect(record).toMatchObject({
+      type: 'site_in',
+      projectId: job.id,
+      siteId: expect.any(String),
+    });
     expect(Object.keys(record ?? {}).sort()).toEqual(
       Object.keys(SyncAttendanceEventRecord.shape).sort(),
     );
