@@ -25,6 +25,7 @@ import {
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { withoutIds } from '../fixtures/without-ids';
 
 afterAll(closeDb);
 
@@ -391,7 +392,7 @@ describe('inventory.warranty.settle', () => {
       ),
     );
     expect(out).toMatchObject({ id: claimId, state: 'closed' });
-    const visible = JSON.stringify({ out, audit: recorded.records, events: events.records });
+    const visible = withoutIds({ out, audit: recorded.records, events: events.records });
     expect(visible).not.toMatch(/16250|creditAmount/);
     expect(recorded.records[0]).toMatchObject({
       after: { claimState: 'closed', settlement: 'credit' },
@@ -564,9 +565,7 @@ describe('the ledger steps: replace, the failed serial back, the supplier return
         >`select replacement_cost::text as c from warranty_claim_costs where claim_id = ${claim.id}`,
     );
     expect(cost?.c).toBe('12000.00');
-    expect(JSON.stringify({ replaced, a: recorded.records, e: events.records })).not.toMatch(
-      /12000/,
-    );
+    expect(withoutIds({ replaced, a: recorded.records, e: events.records })).not.toMatch(/12000/);
     expect(events.records.map((e) => e.type).sort()).toEqual([
       'inventory.stock.moved',
       'inventory.warranty.replaced',

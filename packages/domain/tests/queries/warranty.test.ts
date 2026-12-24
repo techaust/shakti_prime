@@ -10,6 +10,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listCustomerProducts } from '../../src/queries/inventory/claim-work';
 import { getWarrantyClaim, readWarrantyClaimCosts } from '../../src/queries/inventory/warranty';
+import { withoutIds } from '../fixtures/without-ids';
 
 afterAll(closeDb);
 
@@ -72,7 +73,7 @@ describe('getWarrantyClaim', () => {
       supplierRmaRef: 'RMA-9',
     });
     const asExec = await read(principalFor('executive', [4]));
-    expect(JSON.stringify(asExec)).not.toMatch(/18500|16250|cost|credit/i);
+    expect(withoutIds(asExec)).not.toMatch(/18500|16250|cost|credit/i);
     const gm = principalFor('general_manager', [4]);
     expect(await read(gm, claims[2])).toMatchObject({
       state: 'rejected',

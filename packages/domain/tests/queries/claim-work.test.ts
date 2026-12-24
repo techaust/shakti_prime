@@ -45,6 +45,7 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 import { everyPage } from '../stock/work-fixture';
+import { withoutIds } from '../fixtures/without-ids';
 
 // The Warranty claims screens' reads (vs-returns): who has the next move and since when, what a
 // claim can be started on, and what is recorded of a claim; for every role, over one company and
@@ -324,7 +325,7 @@ describe('who reads the claims', () => {
         )),
         await log(who, id('settled')),
       ];
-      expect(JSON.stringify(answers), role).not.toMatch(/6321|7654|cost|amount|price|value/i);
+      expect(withoutIds(answers), role).not.toMatch(/6321|7654|cost|amount|price|value/i);
       // The customer's name follows who may read the customer.
       const [row] = (answers[0] as Awaited<ReturnType<typeof all>>).items.filter(
         (r) => r.id === ids.unknown,
