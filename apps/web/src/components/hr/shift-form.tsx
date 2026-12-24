@@ -27,16 +27,18 @@ const minutesOk = (typed: string, most: number) =>
 
 /**
  * A shift's form (`hr.shift.set`): whose it is, its hours, lunch, the minutes allowed and its days
- * off. A shift keeps no history, so a change of any of them counts for the days already worked
- * too, and the form says so, with how many people it touches.
+ * off. A shift keeps no history, so a change of its hours, the minutes allowed or its days off
+ * counts for the days already worked too, and the form says so, with how many people it touches.
+ * Lunch is kept for the record: no day is counted by it.
  */
 export function ShiftForm({
-  shift,
+  shift: given,
   people,
   companies,
   start,
   back,
   onClose,
+  onChangedMeanwhile,
   onSaved,
 }: {
   shift: ShiftDto | undefined;
@@ -46,11 +48,15 @@ export function ShiftForm({
   start: ShiftStart;
   back: { href: Route; label: string };
   onClose: () => void;
+  /** Another changed the row since: the list reads it again, for the way back to it. */
+  onChangedMeanwhile: () => void;
   onSaved: (shift: ShiftDto) => void;
 }) {
   const t = useTranslations('hr.shifts.form');
   const hr = useTranslations('hr');
   const dayName = useDayName();
+  // The row as it was opened, which a save says it was read as, whatever the list shows since.
+  const [shift] = useState(given);
   const { run, pending, failure } = useCommand(setShift);
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'name',
@@ -97,7 +103,7 @@ export function ShiftForm({
     if (goToProblem(problems)) return;
     run(
       {
-        ...(shift === undefined ? {} : { id: shift.id }),
+        ...(shift === undefined ? {} : { id: shift.id, expectedUpdatedAt: shift.updatedAt }),
         entityId: shift === undefined ? companyOf(values.who) : shift.entityId,
         name: values.name.trim(),
         startTime: values.startTime,
@@ -108,13 +114,18 @@ export function ShiftForm({
         archived: shift?.archived ?? false,
       },
       onSaved,
+      {
+        onFailed: ({ error }) => {
+          if (error === 'hr_setting_changed_meanwhile') onChangedMeanwhile();
+        },
+      },
     );
   }
 
   const daysCountAnew =
     shift !== undefined &&
     people !== 0 &&
-    (['startTime', 'endTime', 'lunch', 'grace', 'off'] as const).some(
+    (['startTime', 'endTime', 'grace', 'off'] as const).some(
       (name) => String(values[name]) !== String(first[name]),
     );
   return (

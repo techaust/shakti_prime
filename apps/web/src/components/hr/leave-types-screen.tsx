@@ -55,7 +55,9 @@ export function LeaveTypesScreen({
     idOf,
   );
   const address = useFormAddress(LEAVE_TYPES);
-  const changed = list.rows.find((type) => type.id === address.changing);
+  const mayChange = (type: LeaveTypeDto) => type.entityId !== null || coversGroup;
+  // An address kept from before may name a row that is not to be changed here: it opens no form.
+  const changed = list.rows.find((type) => type.id === address.changing && mayChange(type));
   const formOpen = address.adding || changed !== undefined;
   const form = useFetchedForm(
     () => import('./leave-type-form').then((m) => m.LeaveTypeForm),
@@ -64,17 +66,21 @@ export function LeaveTypesScreen({
   const [onlyNotInUse, setOnlyNotInUse] = useState(false);
   const main = useRef<HTMLButtonElement>(null);
   const places = useFocusTargets<string>();
-  const backTo = useBackToPlace(!formOpen, places, main);
+  const backTo = useBackToPlace(formOpen ? (changed?.id ?? null) : undefined, places, main);
   const use = useChangeOfUse({
     action: setLeaveType,
     idOf,
     inUse: (type: LeaveTypeDto) => !type.archived,
-    whole: (type, archived) => ({ ...type, archived }),
+    whole: ({ updatedAt, ...type }, archived) => ({
+      ...type,
+      archived,
+      expectedUpdatedAt: updatedAt,
+    }),
+    list,
     onSaved: (saved) => {
       list.keep(saved);
       list.reload();
     },
-    onAsk: list.reload,
     places,
     main,
     backTo,
@@ -103,22 +109,19 @@ export function LeaveTypesScreen({
         companies={companies}
         back={back}
         onClose={() => {
-          if (changed === undefined) backTo();
-          else backTo(changed.id);
           address.close();
         }}
+        onChangedMeanwhile={list.reload}
         onSaved={(saved) => {
           list.keep(saved);
           backTo(saved.id);
-          address.close();
+          address.close(list.reload);
           toast.success(t('form.saved'));
-          list.reload();
         }}
       />
     );
   }
 
-  const mayChange = (type: LeaveTypeDto) => type.entityId !== null || coversGroup;
   const notInUse = list.rows.filter((type) => type.archived);
   const showing = onlyNotInUse && notInUse.length > 0;
   const rows = showing ? notInUse : list.rows.filter((type) => !type.archived);

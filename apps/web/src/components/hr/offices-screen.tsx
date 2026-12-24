@@ -72,12 +72,12 @@ export function OfficesScreen({
   const [onlyNotInUse, setOnlyNotInUse] = useState(false);
   const main = useRef<HTMLButtonElement>(null);
   const places = useFocusTargets<string>();
-  const backTo = useBackToPlace(!formOpen, places, main);
+  const backTo = useBackToPlace(formOpen ? (changed?.id ?? null) : undefined, places, main);
   const use = useChangeOfUse({
     action: setAttendanceSite,
     idOf,
     inUse: (site: AttendanceSiteDto) => site.archivedAt === null,
-    whole: ({ id, entityId, name, kind, lat, lng, radiusM }, archived) => ({
+    whole: ({ id, entityId, name, kind, lat, lng, radiusM, updatedAt }, archived) => ({
       id,
       entityId,
       name,
@@ -86,12 +86,13 @@ export function OfficesScreen({
       lng,
       radiusM,
       archived,
+      expectedUpdatedAt: updatedAt,
     }),
+    list,
     onSaved: (saved) => {
       list.keep(saved);
       list.reload();
     },
-    onAsk: list.reload,
     places,
     main,
     backTo,
@@ -121,16 +122,14 @@ export function OfficesScreen({
         defaultRadius={defaultRadius}
         back={back}
         onClose={() => {
-          if (changed === undefined) backTo();
-          else backTo(changed.id);
           address.close();
         }}
+        onChangedMeanwhile={list.reload}
         onSaved={(saved) => {
           list.keep(saved);
           backTo(saved.id);
-          address.close();
+          address.close(list.reload);
           toast.success(t('form.saved'));
-          list.reload();
         }}
       />
     );

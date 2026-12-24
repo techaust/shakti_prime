@@ -25,20 +25,25 @@ const DAYS_MAX = 366;
  * to go by, and the form says so.
  */
 export function LeaveTypeForm({
-  type,
+  type: given,
   companies,
   back,
   onClose,
+  onChangedMeanwhile,
   onSaved,
 }: {
   type: LeaveTypeDto | undefined;
   companies: readonly CompanyOption[];
   back: { href: Route; label: string };
   onClose: () => void;
+  /** Another changed the row since: the list reads it again, for the way back to it. */
+  onChangedMeanwhile: () => void;
   onSaved: (type: LeaveTypeDto) => void;
 }) {
   const t = useTranslations('hr.leaveTypes.form');
   const hr = useTranslations('hr');
+  // The row as it was opened, which a save says it was read as, whatever the list shows since.
+  const [type] = useState(given);
   const { run, pending, failure } = useCommand(setLeaveType);
   const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'daysPerYear']);
   const { values, first, set, changes } = useSettingValues<{
@@ -69,7 +74,7 @@ export function LeaveTypeForm({
     if (goToProblem(problems)) return;
     run(
       {
-        ...(type === undefined ? {} : { id: type.id }),
+        ...(type === undefined ? {} : { id: type.id, expectedUpdatedAt: type.updatedAt }),
         entityId: type === undefined ? companyOf(values.who) : type.entityId,
         name: values.name.trim(),
         daysPerYear: Number(days),
@@ -78,6 +83,11 @@ export function LeaveTypeForm({
         archived: type?.archived ?? false,
       },
       onSaved,
+      {
+        onFailed: ({ error }) => {
+          if (error === 'hr_setting_changed_meanwhile') onChangedMeanwhile();
+        },
+      },
     );
   }
 

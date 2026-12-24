@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentProps,
@@ -20,6 +21,7 @@ import {
 } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FailureMessage } from '../screens/failure';
+import { leavesFor } from '../screens/leaving';
 import type { CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -301,10 +303,34 @@ export function SettingForm({
   const common = useTranslations('common');
   const guard = useLeaveGuard(changes > 0);
   const form = useRef<HTMLFormElement>(null);
+  const leave = useEffectEvent(() => {
+    if (!pending) guard.ask(onClose);
+  });
   useEffect(() => {
     window.scrollTo(0, 0);
     form.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => {
+    // The way back does what Cancel does, so that both leave the same history and the same focus.
+    // Heard before the guard, which listens once something is changed and asks for links itself.
+    const listener = new AbortController();
+    window.addEventListener(
+      'click',
+      (event) => {
+        const link =
+          event.target instanceof Element &&
+          event.target.closest<HTMLAnchorElement>('[data-form-page] a[href]');
+        if (!link || link.getAttribute('href') !== back.href) return;
+        if (leavesFor(event, link, window.location) === undefined) return;
+        event.preventDefault();
+        leave();
+      },
+      { capture: true, signal: listener.signal },
+    );
+    return () => {
+      listener.abort();
+    };
+  }, [back.href]);
   return (
     <FormPage
       title={title}

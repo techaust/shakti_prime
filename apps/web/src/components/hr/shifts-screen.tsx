@@ -73,13 +73,15 @@ export function ShiftsScreen({
   const [people, setPeople] = useState(firstPeople);
   const count = useQuery<ShiftPeopleDto>();
   const address = useFormAddress(SHIFTS);
-  const changed = list.rows.find((shift) => shift.id === address.changing);
+  const mayChange = (shift: ShiftDto) => shift.entityId !== null || coversGroup;
+  // An address kept from before may name a row that is not to be changed here: it opens no form.
+  const changed = list.rows.find((shift) => shift.id === address.changing && mayChange(shift));
   const formOpen = address.adding || changed !== undefined;
   const form = useFetchedForm(() => import('./shift-form').then((m) => m.ShiftForm), formOpen);
   const [onlyNotInUse, setOnlyNotInUse] = useState(false);
   const main = useRef<HTMLButtonElement>(null);
   const places = useFocusTargets<string>();
-  const backTo = useBackToPlace(!formOpen, places, main);
+  const backTo = useBackToPlace(formOpen ? (changed?.id ?? null) : undefined, places, main);
 
   function reload() {
     list.reload();
@@ -90,12 +92,19 @@ export function ShiftsScreen({
     action: setShift,
     idOf,
     inUse: (shift: ShiftDto) => !shift.archived,
-    whole: (shift, archived) => ({ ...shift, archived }),
+    whole: ({ updatedAt, ...shift }, archived) => ({
+      ...shift,
+      archived,
+      expectedUpdatedAt: updatedAt,
+    }),
+    list,
     onSaved: (saved) => {
       list.keep(saved);
       reload();
     },
-    onAsk: reload,
+    onAsk: () => {
+      count.load(countShiftPeople, setPeople);
+    },
     places,
     main,
     backTo,
@@ -103,7 +112,6 @@ export function ShiftsScreen({
 
   const workedBy = (shift: ShiftDto) =>
     people?.shifts.find((counted) => counted.shiftId === shift.id)?.people;
-  const mayChange = (shift: ShiftDto) => shift.entityId !== null || coversGroup;
 
   const back = { href: SHIFTS, label: t('title') } as const;
   if (formOpen) {
@@ -130,16 +138,14 @@ export function ShiftsScreen({
         start={start}
         back={back}
         onClose={() => {
-          if (changed !== undefined) backTo(changed.id);
-          else backTo();
           address.close();
         }}
+        onChangedMeanwhile={reload}
         onSaved={(saved) => {
           list.keep(saved);
           backTo(saved.id);
-          address.close();
+          address.close(reload);
           toast.success(t('form.saved'));
-          reload();
         }}
       />
     );

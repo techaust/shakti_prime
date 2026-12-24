@@ -51,9 +51,12 @@ export interface TypedLevel {
 
 /** What is wrong with a level's two boxes, by the sentence's key. */
 export interface LevelProblems {
-  fromPct?: 'percentMissing' | 'percentTwice';
-  perUnit?: 'amountMissing';
+  fromPct?: 'percentMissing' | 'percentDecimals' | 'percentTwice';
+  perUnit?: 'amountMissing' | 'amountDecimals';
 }
+
+/** A number that is wrong only for having more than two decimals, which is then what is said. */
+const tooFine = (typed: string): boolean => /^\d+\.\d{3,}%?$/.test(typed.replaceAll(/[\s,₹]/g, ''));
 
 /** The levels as typed: each one's problems, and the whole list once none has any. */
 export function readLevels(levels: readonly TypedLevel[]): {
@@ -72,11 +75,13 @@ export function readLevels(levels: readonly TypedLevel[]): {
     else {
       problems[id] = {
         ...(fromPct === undefined
-          ? { fromPct: 'percentMissing' }
+          ? { fromPct: tooFine(typedPct) ? 'percentDecimals' : 'percentMissing' }
           : twice
             ? { fromPct: 'percentTwice' }
             : {}),
-        ...(perUnit === undefined ? { perUnit: 'amountMissing' } : {}),
+        ...(perUnit === undefined
+          ? { perUnit: tooFine(typedAmount) ? 'amountDecimals' : 'amountMissing' }
+          : {}),
       };
     }
   }
@@ -108,6 +113,9 @@ export interface RuleEffect {
 export type RuleEffects = Readonly<Record<string, readonly (RuleEffect & { from: string })[]>>;
 
 export const effectKey = (roleKey: string, metric: string): string => `${roleKey} ${metric}`;
+
+/** The newest version of each role and measure there is a rule for (`effectKey()`). */
+export type NewestVersions = Readonly<Record<string, number>>;
 
 /** What a version of this role and measure from this month does; undefined where it is the first. */
 export function effectFrom(

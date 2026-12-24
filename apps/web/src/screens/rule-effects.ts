@@ -1,6 +1,12 @@
 import type { IncentiveRuleDto } from '@shakti/contracts';
 import { newVersionEffect } from '@shakti/domain';
-import { effectKey, type RuleEffect, type RuleEffects, type TouchedRule } from './incentive-rules';
+import {
+  effectKey,
+  type NewestVersions,
+  type RuleEffect,
+  type RuleEffects,
+  type TouchedRule,
+} from './incentive-rules';
 
 const touched = (rule: IncentiveRuleDto): TouchedRule => ({
   month: rule.effectiveFrom,
@@ -40,4 +46,17 @@ export function ruleEffects(
     effects[key] = steps;
   }
   return effects;
+}
+
+/**
+ * The newest version of each role and measure, which a new one is published after: the form sends
+ * back the one it read, and a rule published over another's since is refused.
+ */
+export function newestVersions(rules: readonly IncentiveRuleDto[]): NewestVersions {
+  const newest: Record<string, number> = {};
+  for (const { roleKey, metric, version } of rules) {
+    const key = effectKey(roleKey, metric);
+    newest[key] = Math.max(newest[key] ?? 0, version);
+  }
+  return newest;
 }

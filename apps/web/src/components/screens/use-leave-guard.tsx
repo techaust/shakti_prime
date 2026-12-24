@@ -1,11 +1,17 @@
 'use client';
 
+import { toast } from '@shakti/ui';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
 import type { LeaveQuestion } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
+
+// The question's code comes with the page's own and not with the form, which may be opened, changed
+// and cancelled with no signal: its page fetches a form early (HR's settings do).
+if (typeof window !== 'undefined') import('./leave-question').catch(() => undefined);
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
 interface BrowserNavigation {
@@ -32,6 +38,7 @@ export function useLeaveGuard(unsaved: boolean): {
   question: ReactNode;
 } {
   const router = useRouter();
+  const common = useTranslations('common');
   const [leaving, setLeaving] = useState<(() => void) | undefined>();
   const [Question, setQuestion] = useState<typeof LeaveQuestion | undefined>();
 
@@ -39,15 +46,17 @@ export function useLeaveGuard(unsaved: boolean): {
     setLeaving(undefined);
   }
 
-  // Its code comes as the screen opens, since with no signal it could not come when it is asked;
-  // if it did not, each press asks for it again, and it is shown once it is here.
+  // It could not come when it was asked: the press says so and is over, and the next one asks for
+  // it again.
+  const notHere = useEffectEvent(() => {
+    if (leaving === undefined) return;
+    toast.error(common('openFailed'));
+    setLeaving(undefined);
+  });
   useEffect(() => {
-    import('./leave-question').then(
-      (m) => {
-        setQuestion(() => m.LeaveQuestion);
-      },
-      () => undefined,
-    );
+    import('./leave-question').then((m) => {
+      setQuestion(() => m.LeaveQuestion);
+    }, notHere);
   }, [leaving]);
 
   useEffect(() => {

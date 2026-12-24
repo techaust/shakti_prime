@@ -27,11 +27,12 @@ const WITHIN = { min: 10, max: 5000 } as const;
  * catches two numbers the wrong way round, and asks about a place outside India.
  */
 export function OfficeForm({
-  site,
+  site: given,
   company,
   defaultRadius,
   back,
   onClose,
+  onChangedMeanwhile,
   onSaved,
 }: {
   site: AttendanceSiteDto | undefined;
@@ -39,10 +40,14 @@ export function OfficeForm({
   defaultRadius: number;
   back: { href: Route; label: string };
   onClose: () => void;
+  /** Another changed the row since: the list reads it again, for the way back to it. */
+  onChangedMeanwhile: () => void;
   onSaved: (site: AttendanceSiteDto) => void;
 }) {
   const t = useTranslations('hr.attendance.offices.form');
   const kinds = useTranslations('hr.attendance.offices.kinds');
+  // The row as it was opened, which a save says it was read as, whatever the list shows since.
+  const [site] = useState(given);
   const { run, pending, failure } = useCommand(setAttendanceSite);
   const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'lat', 'lng', 'radiusM']);
   const { values, first, set, changes } = useSettingValues<{
@@ -80,7 +85,7 @@ export function OfficeForm({
     if (goToProblem(problems) || !('lat' in read) || values.within === null) return;
     run(
       {
-        ...(site === undefined ? {} : { id: site.id }),
+        ...(site === undefined ? {} : { id: site.id, expectedUpdatedAt: site.updatedAt }),
         entityId: company.id,
         name: values.name.trim(),
         kind: values.kind,
@@ -90,6 +95,11 @@ export function OfficeForm({
         archived: site !== undefined && site.archivedAt !== null,
       },
       onSaved,
+      {
+        onFailed: ({ error }) => {
+          if (error === 'hr_setting_changed_meanwhile') onChangedMeanwhile();
+        },
+      },
     );
   }
 

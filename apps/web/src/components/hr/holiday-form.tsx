@@ -5,7 +5,7 @@ import { Button, DateInput, Field, Input } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { listHolidays, setHoliday } from '../../actions/hr';
 import { dayWithName, monthName, monthOfDay } from '../../screens/calendar-days';
 import { useFieldFailure } from '../screens/failure';
@@ -57,7 +57,13 @@ export function HolidayForm({
   });
   const [tried, setTried] = useState(false);
   const [more, setMore] = useState(false);
-  const { month, setMonth, first, last, marked, failedYear } = useMarkedDays(year, today, holidays);
+  const days = useMarkedDays(
+    year,
+    today,
+    holidays,
+    holiday === undefined ? values.date : undefined,
+  );
+  const { month, setMonth, first, last } = days;
   // Counts the days the calendar gave, and the holidays saved, after which the box starts anew.
   const [picks, setPicks] = useState(0);
   const [saves, setSaves] = useState(0);
@@ -74,9 +80,10 @@ export function HolidayForm({
     'holiday-name': name.trim() === '' ? t('nameMissing') : undefined,
   };
   const said = (box: keyof typeof problems) => (tried ? problems[box] : undefined);
+  const { inMonth, failedYear, failedYearOfDay } = days;
   const already =
     holiday === undefined && date !== undefined && values.who !== ''
-      ? marked.find((h) => h.date === date && h.entityId === companyOf(values.who))
+      ? days.on(date).find((h) => h.entityId === companyOf(values.who))
       : undefined;
 
   function submit(another: boolean) {
@@ -93,6 +100,7 @@ export function HolidayForm({
       (saved) => {
         onSaved(saved, another);
         if (!another) return;
+        days.add(saved);
         startFrom({ who: values.who, date: undefined, name: '' });
         setTried(false);
         setPicks((n) => n + 1);
@@ -101,7 +109,6 @@ export function HolidayForm({
     );
   }
 
-  const inMonth = marked.filter((h) => monthOfDay(h.date) === month);
   return (
     <SettingForm
       title={holiday === undefined ? t('addTitle') : t('renameTitle', { name: holiday.name ?? '' })}
@@ -215,6 +222,9 @@ export function HolidayForm({
         />
       </Field>
       <FormNote>
+        {failedYearOfDay === undefined ? null : (
+          <NoticeBand tone="plain" title={t('dayNotRead', { year: String(failedYearOfDay) })} />
+        )}
         {already === undefined ? null : (
           <NoticeBand
             tone="plain"
@@ -256,32 +266,74 @@ function marksOf(
   return marks;
 }
 
-/**
- * The month the calendar shows and the holidays of its year: the list's own, or another year's,
- * read when the calendar first comes to it.
- */
-function useMarkedDays(year: number, today: string, holidays: readonly HolidayDto[]) {
-  const thisYear = Number(today.slice(0, 4));
-  const [month, setMonth] = useState(year === thisYear ? monthOfDay(today) : `${String(year)}-01`);
-  const [others, setOthers] = useState<Readonly<Record<number, readonly HolidayDto[]>>>({});
-  const { load, failure } = useQuery<HolidayListDto>(month.slice(0, 4));
-  const shown = Number(month.slice(0, 4));
-  const missing = shown !== year && others[shown] === undefined;
+const yearOf = (day: string) => Number(day.slice(0, 4));
+
+/** Another year's holidays, read when it is first asked for; none is asked for with undefined. */
+function useYearRead(
+  year: number | undefined,
+  onRead: (year: number, days: readonly HolidayDto[]) => void,
+) {
+  const { load, failure } = useQuery<HolidayListDto>(String(year));
+  const read = useEffectEvent(onRead);
   useEffect(() => {
-    if (!missing) return;
+    if (year === undefined) return;
     load(
-      () => listHolidays({ year: shown }),
+      () => listHolidays({ year }),
       (answer) => {
-        setOthers((all) => ({ ...all, [shown]: answer.holidays }));
+        read(year, answer.holidays);
       },
     );
-  }, [missing, shown, load]);
+  }, [year, load]);
+  return year !== undefined && failure !== undefined;
+}
+
+/**
+ * The month the calendar shows, and the holidays of its year and of the year of the day chosen,
+ * which may be typed far from it: the list's own, or another year's, read when it is first come to.
+ * Those the form has saved stand among them at once, whatever their year.
+ */
+function useMarkedDays(
+  year: number,
+  today: string,
+  holidays: readonly HolidayDto[],
+  chosen: string | undefined,
+) {
+  const thisYear = yearOf(today);
+  const [month, setMonth] = useState(year === thisYear ? monthOfDay(today) : `${String(year)}-01`);
+  const [others, setOthers] = useState<Readonly<Record<number, readonly HolidayDto[]>>>({});
+  const [saved, setSaved] = useState<readonly HolidayDto[]>([]);
+  const missing = (y: number) => (y !== year && others[y] === undefined ? y : undefined);
+  const keep = (y: number, days: readonly HolidayDto[]) => {
+    setOthers((all) => ({ ...all, [y]: days }));
+  };
+  const shown = yearOf(month);
+  const ofDay = chosen === undefined ? shown : yearOf(chosen);
+  const shownFailed = useYearRead(missing(shown), keep);
+  const ofDayFailed = useYearRead(ofDay === shown ? undefined : missing(ofDay), keep);
+
+  /** The holidays of a day's or a month's year, the saved ones in the place of those they replace. */
+  const yearsDays = (y: number) => {
+    const mine = saved.filter((h) => yearOf(h.date) === y);
+    const read = y === year ? holidays : (others[y] ?? []);
+    return [
+      ...read.filter((h) => !mine.some((m) => m.date === h.date && m.entityId === h.entityId)),
+      ...mine,
+    ];
+  };
   return {
     month,
     setMonth,
     first: `${String(Math.min(thisYear - 1, year))}-01`,
     last: `${String(Math.max(thisYear + 1, year))}-12`,
-    marked: shown === year ? holidays : (others[shown] ?? []),
-    failedYear: missing && failure !== undefined ? shown : undefined,
+    inMonth: yearsDays(shown)
+      .filter((h) => monthOfDay(h.date) === month)
+      .sort((a, b) => (a.date < b.date ? -1 : 1)),
+    on: (day: string) => yearsDays(yearOf(day)).filter((h) => h.date === day),
+    add: (h: HolidayDto) => {
+      setSaved((all) => [...all.filter((s) => s.date !== h.date || s.entityId !== h.entityId), h]);
+    },
+    /** The year shown could not be read, or that of the day chosen where it is another. */
+    failedYear: shownFailed ? shown : undefined,
+    failedYearOfDay: ofDayFailed ? ofDay : undefined,
   };
 }

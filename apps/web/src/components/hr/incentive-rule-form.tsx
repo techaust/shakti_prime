@@ -26,11 +26,13 @@ import {
 } from '../../screens/contract-values';
 import {
   effectFrom,
+  effectKey,
   inOrder,
   paidWithOrder,
   plainNumber,
   readLevels,
   rulesHref,
+  type NewestVersions,
   type RuleEffects,
   type TypedLevel,
 } from '../../screens/incentive-rules';
@@ -54,6 +56,7 @@ export function IncentiveRuleForm({
   from,
   roleNames,
   effects,
+  newest,
   months,
 }: {
   company: SettingCompany;
@@ -61,6 +64,8 @@ export function IncentiveRuleForm({
   from: IncentiveRuleDto | undefined;
   roleNames: Readonly<Record<string, string>>;
   effects: RuleEffects;
+  /** The versions the page read, over which this one is published. */
+  newest: NewestVersions;
   /** The months it can start from, this one first. */
   months: readonly string[];
 }) {
@@ -119,7 +124,7 @@ export function IncentiveRuleForm({
         ],
         [
           levelBox(id, 'rate'),
-          wrongLevels[id]?.perUnit === undefined ? undefined : t('form.amountMissing'),
+          wrongLevels[id]?.perUnit === undefined ? undefined : t(`form.${wrongLevels[id].perUnit}`),
         ],
       ]),
     ),
@@ -145,10 +150,18 @@ export function IncentiveRuleForm({
         releaseOn: release,
         effectiveFrom: month,
         slabs,
+        expectedVersion: newest[effectKey(role, metric)] ?? null,
       },
       () => {
         toast.success(t('form.published'));
         router.push(back.href);
+      },
+      {
+        // Another may have changed the rules: what this one does to them is worked out anew, with
+        // what was typed kept, and it is what the next press goes by.
+        onFailed: ({ error }) => {
+          if (error !== 'connection_lost') router.refresh();
+        },
       },
     );
   }

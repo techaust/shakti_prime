@@ -59,6 +59,8 @@ const words = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replaceAll('&#x27;', "'")
     .replace(/\s+/g, ' ');
+/** The page's own name, which a form's page has too. */
+const title = (html: string) => /<h1[^>]*>([^<]*)</.exec(html)?.[1];
 const named = (label: string) => `aria-label="${label}"`;
 
 beforeEach(() => {
@@ -69,6 +71,7 @@ const GROUP = { id: null, name: 'All companies' };
 const ONE = { id: 1, name: 'One' };
 const TWO = { id: 2, name: 'Two' };
 
+const READ_AT = '2026-06-01T04:00:00.000Z';
 const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 const shift = (over: Partial<ShiftDto>): ShiftDto => ({
@@ -81,6 +84,7 @@ const shift = (over: Partial<ShiftDto>): ShiftDto => ({
   graceMinutes: 5,
   weeklyOffDays: [7],
   archived: false,
+  updatedAt: READ_AT,
   ...over,
 });
 
@@ -134,6 +138,15 @@ describe('Shifts', () => {
     expect(words(own)).toContain('Ask an Executive.');
   });
 
+  it('opens no form by a kept address for a shift that may not be changed (finding 6)', () => {
+    address.search = `change=${id(1)}`;
+    expect(title(shifts())).toBe('Change Shared hours');
+    expect(title(shifts({ companies: [ONE], coversGroup: false }))).toBe('Shifts');
+    // Their own row's still opens.
+    address.search = `change=${id(2)}`;
+    expect(title(shifts({ companies: [ONE], coversGroup: false }))).toBe('Change Own hours');
+  });
+
   it('says a count that failed as one, never as nobody', () => {
     const page = words(shifts({ people: undefined }));
     expect(page).toContain('Could not be counted');
@@ -157,6 +170,7 @@ const type = (over: Partial<LeaveTypeDto>): LeaveTypeDto => ({
   carriesForward: false,
   paid: true,
   archived: false,
+  updatedAt: READ_AT,
   ...over,
 });
 
@@ -190,6 +204,17 @@ describe('Kinds of leave', () => {
     const one = types(false, both);
     expect(one).not.toContain(named('Change Shared kind'));
     expect(one).toContain(named('Change Own kind'));
+  });
+
+  it('opens no form by a kept address for a kind that may not be changed (finding 6)', () => {
+    address.search = `change=${id(11)}`;
+    expect(title(types(true, both))).toBe('Change Shared kind');
+    expect(title(types(false, both))).toBe('Kinds of leave');
+  });
+
+  it('is said by its new name when its name is taken (finding 10)', () => {
+    expect(en.errors.leave_type_name_taken).toContain('kind of leave');
+    expect(en.errors.leave_type_name_taken).not.toContain('leave type');
   });
 });
 
@@ -250,6 +275,13 @@ describe('Holidays', () => {
     expect(words(one)).toContain('change only with All companies chosen at the top');
   });
 
+  it('opens no form by a kept address for a holiday that may not be changed (finding 6)', () => {
+    const shared = holiday('2026-08-20', 'Shared day');
+    address.search = `change=${shared.id ?? ''}`;
+    expect(title(holidays([shared]))).toBe('Rename Shared day');
+    expect(title(holidays([shared], { companies: [ONE], coversGroup: false }))).toBe('Holidays');
+  });
+
   it('asks for the first one of an empty year', () => {
     expect(words(holidays([]))).toContain('No holiday is set for 2026');
   });
@@ -264,6 +296,7 @@ const site = (over: Partial<AttendanceSiteDto>): AttendanceSiteDto => ({
   lng: 77.25,
   radiusM: 150,
   archivedAt: null,
+  updatedAt: READ_AT,
   ...over,
 });
 
@@ -397,6 +430,7 @@ const form = (from: IncentiveRuleDto | undefined) =>
           },
         ],
       }}
+      newest={{ 'accounts orders': 2 }}
       months={['2026-06', '2026-07']}
     />,
   );

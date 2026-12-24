@@ -96,12 +96,18 @@ export function HolidaysScreen({
     idOf,
   );
   const address = useFormAddress(hrefOf(year));
-  const changed = list.rows.find((h) => idOf(h) === address.changing);
+  const mayChange = (h: HolidayDto) => h.entityId !== null || coversGroup;
+  // An address kept from before may name a holiday that is not to be changed here: it opens no form.
+  const changed = list.rows.find((h) => idOf(h) === address.changing && mayChange(h));
   const formOpen = address.adding || changed !== undefined;
   const form = useFetchedForm(() => import('./holiday-form').then((m) => m.HolidayForm), formOpen);
   const main = useRef<HTMLButtonElement>(null);
   const places = useFocusTargets<string>();
-  const backTo = useBackToPlace(!formOpen, places, main);
+  const backTo = useBackToPlace(
+    !formOpen ? undefined : changed === undefined ? null : idOf(changed),
+    places,
+    main,
+  );
   // A holiday saved in another year is found on that year's page.
   useEffect(() => {
     const saved = window.location.hash.slice(1);
@@ -143,8 +149,6 @@ export function HolidaysScreen({
         companies={companies}
         back={back}
         onClose={() => {
-          if (changed === undefined) backTo();
-          else backTo(idOf(changed));
           address.close();
         }}
         onSaved={(saved, another) => {
@@ -157,8 +161,7 @@ export function HolidaysScreen({
             return;
           }
           backTo(idOf(saved));
-          address.close();
-          list.reload();
+          address.close(list.reload);
         }}
       />
     );
@@ -166,7 +169,6 @@ export function HolidaysScreen({
 
   const order = holidayOrder(list.rows, year, at);
   const shown = [...order.toCome, ...order.earlier];
-  const mayChange = (h: HolidayDto) => h.entityId !== null || coversGroup;
   const asked = shown.find((h) => idOf(h) === question.id) ?? askedOf;
 
   /** Whose day off stays when a holiday goes, because another one is on the same day. */

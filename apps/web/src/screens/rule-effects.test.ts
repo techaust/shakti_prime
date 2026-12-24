@@ -2,7 +2,7 @@ import type { IncentiveRuleDto } from '@shakti/contracts';
 import { newVersionEffect } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import { effectFrom, monthsToChoose } from './incentive-rules';
-import { ruleEffects } from './rule-effects';
+import { newestVersions, ruleEffects } from './rule-effects';
 
 // What the form and the question before a stop look up is what the domain's rule answers, for
 // every month they offer. Every rate is a test value.
@@ -32,6 +32,11 @@ const rules = [
   rule('2027-05', 3, { archived: true }),
   rule('2026-12', 1, { roleKey: 'store_manager', metric: 'kw' }),
 ];
+
+it('the newest version of each role and measure is the one a rule is published after', () => {
+  expect(newestVersions(rules)).toEqual({ 'accounts orders': 3, 'store_manager kw': 1 });
+  expect(newestVersions([])).toEqual({});
+});
 
 describe('the effects handed to the browser', () => {
   const months = monthsToChoose('2026-12');

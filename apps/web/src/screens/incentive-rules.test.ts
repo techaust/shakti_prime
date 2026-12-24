@@ -54,6 +54,21 @@ describe('a level as typed', () => {
     });
   });
 
+  it('names the two decimals when they alone are wrong (finding 11)', () => {
+    const { problems, slabs } = readLevels([
+      { id: 1, fromPct: '80.123', perUnit: '1.234' },
+      { id: 2, fromPct: '90.555 %', perUnit: '₹1,200.505' },
+      { id: 3, fromPct: '1000.5', perUnit: 'ten' },
+    ]);
+    const fine = { fromPct: 'percentDecimals', perUnit: 'amountDecimals' };
+    expect(problems).toEqual({
+      1: fine,
+      2: fine,
+      3: { fromPct: 'percentMissing', perUnit: 'amountMissing' },
+    });
+    expect(slabs).toBeUndefined();
+  });
+
   it('gives the list once every level is right, read from the lowest up', () => {
     const { problems, slabs } = readLevels([
       { id: 1, fromPct: '100', perUnit: '1,200.50' },

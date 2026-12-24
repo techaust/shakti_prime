@@ -4,6 +4,7 @@ import { firstFocusable, type FocusTargets } from '@shakti/ui';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ActionResult } from '../../actions/result';
+import { unsavedParts } from '../screens/unsaved';
 import { useQuery } from '../screens/use-command';
 
 // What HR's five settings share behind their lists: the rows with what was just saved in them, the
@@ -23,6 +24,12 @@ export function useSettingRows<T, R>(
   const { load, pending, failure } = useQuery<R>();
   return {
     rows,
+    /** The rows as they are now, for whoever writes one of them whole; `show` puts them here. */
+    readRows: async (): Promise<ActionResult<readonly T[]>> => {
+      const answer = await read();
+      return answer.ok ? { ok: true, data: rowsOf(answer.data) } : answer;
+    },
+    show: setRows,
     /** The list is on its way again. */
     reading: pending,
     failure,
@@ -44,15 +51,19 @@ export function useSettingRows<T, R>(
   };
 }
 
+/** On a form's own entry in the browser's history: the entry before it is its list. */
+const AFTER_LIST = 'shaktiFormAfterList';
+
 /**
  * Which form of a settings page is open: `add`, the row that is changed by its id, or none. The
  * address keeps it, so Back leaves the form and not the page, and a link to it opens it again.
  */
 export function useFormAddress(list: string) {
   const params = useSearchParams();
+  const leaving = useRef(false);
   const at = (query: string) => `${list}${list.includes('?') ? '&' : '?'}${query}`;
   const go = (query: string) => {
-    window.history.pushState(null, '', at(query));
+    window.history.pushState({ [AFTER_LIST]: true }, '', at(query));
   };
   return {
     adding: params.get('add') !== null,
@@ -63,25 +74,53 @@ export function useFormAddress(list: string) {
     change: (id: string) => {
       go(`change=${encodeURIComponent(id)}`);
     },
-    /** Back to the list, in the form's own place in the history. */
-    close: () => {
-      window.history.replaceState(null, '', list);
+    /**
+     * Back to the list, and `then` once it is there. A form opened from its list goes back to it,
+     * so that the history does not hold the list twice and Back leaves the page at once; one
+     * opened by its address gives its place in the history to the list.
+     */
+    close: (then?: () => void) => {
+      // Pressed twice, it still goes back once.
+      if (leaving.current) return;
+      const state = window.history.state as Record<string, unknown> | null;
+      if (state?.[AFTER_LIST] !== true) {
+        window.history.replaceState(null, '', list);
+        then?.();
+        return;
+      }
+      // Saved, or given up in the question before this: the guard has nothing left to hold.
+      for (const part of unsavedParts) part.givenUp = true;
+      leaving.current = true;
+      window.addEventListener(
+        'popstate',
+        () => {
+          leaving.current = false;
+          then?.();
+        },
+        { once: true },
+      );
+      window.history.back();
     },
   };
 }
 
 /**
- * Puts the focus where a person was before a form took the page's place: on the first of the
- * places named that is there, else on the page's main button.
+ * Puts the focus where a person was before a form took the page's place, whichever way they left
+ * it: on the row they changed, or the one named meanwhile (the row just saved), else on the page's
+ * main button. `form` is the row whose form is open, `null` a new one's, and undefined the list.
  */
 export function useBackToPlace(
-  listShown: boolean,
+  form: string | null | undefined,
   places: FocusTargets<string>,
   main: RefObject<HTMLElement | null>,
 ): (...names: readonly string[]) => void {
   const wanted = useRef<readonly string[] | undefined>(undefined);
   useEffect(() => {
-    if (!listShown || wanted.current === undefined) return;
+    if (form !== undefined) {
+      wanted.current ??= form === null ? [] : [form];
+      return;
+    }
+    if (wanted.current === undefined) return;
     firstFocusable([...wanted.current.map((name) => places.get(name)), main.current])?.focus();
     wanted.current = undefined;
   });

@@ -10,7 +10,7 @@ import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { INCENTIVE_ROLE_KEYS } from '../../../../../screens/contract-values';
 import { monthsToChoose, rulesHref } from '../../../../../screens/incentive-rules';
 import { firstFailure } from '../../../../../screens/result';
-import { ruleEffects } from '../../../../../screens/rule-effects';
+import { newestVersions, ruleEffects } from '../../../../../screens/rule-effects';
 import { settingCompany } from '../../../../../screens/setting-company';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +61,7 @@ export default async function NewIncentiveRulePage({
       from={rules.find((rule) => rule.id === query.from && !rule.archived)}
       roleNames={Object.fromEntries(INCENTIVE_ROLE_KEYS.map((key) => [key, roleName(key)]))}
       effects={ruleEffects(rules, months)}
+      newest={newestVersions(rules)}
       months={months}
     />
   );
