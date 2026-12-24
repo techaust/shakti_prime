@@ -4,7 +4,7 @@ The people of your companies: who works here, who has something missing, and who
 
 ## What you can do
 
-- Find a person by name, and open the name to see their details, their month at work, their leave and, if you work in HR, what they earned.
+- Choose one company's staff, if you work in several. Find a person by name, and open the name to see their details, their month at work, their leave and, if you work in HR, what they earned.
 - Under Something missing, see who has no shift, no manager or no leave given. The button beside the name settles it.
 - Add a person or change their details, if you work in HR.
 - Under More on a person's page, change the leave they have left, ask for leave for them, open their sign-in, or say that they have left.
@@ -16,5 +16,8 @@ The people of your companies: who works here, who has something missing, and who
 - Only HR and the Executive see a person's phone number.
 - A cancelled day that is over, with no check-in, counts as Absent, on the salary sheet too.
 - When leave is cut short, the days that stay are counted again with today's holidays and shift. The rest go back to the balance.
+- Leave left counts the paid days. Days of unpaid leave stand under it.
+- Say that somebody has left on their last day or after it, not before.
+- With another shift, days of a month whose salary sheet is not made yet are counted anew.
 - When somebody leaves, approved leave after their last day stays until you cancel it.
 - Shifts, holidays and kinds of leave are set in Settings.

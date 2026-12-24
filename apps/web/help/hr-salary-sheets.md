@@ -14,6 +14,8 @@ Each month's days, leave, time beyond the shift, incentives and paid claims for 
 
 - Leave cancelled after the sheet was made shows when you check the month, if it changed the figures. Make the next version to carry it.
 - A sheet is never changed once made. The CA reads what changed on each later version.
-- Someone paid an incentive in the month who is not on the staff list stops the sheet. Add them under [Staff](/hr/people) first.
-- A check-in still waiting to be looked at shows as a day not decided.
+- An incentive released in the month to somebody whose sign-in is on no staff record stops the sheet. Link the sign-in on their record under [Staff](/hr/people), or add them.
+- Whatever can still change the sheet stands on top: check-ins, check-outs and corrections nobody has decided, and leave nobody has answered. You cannot decide your own; somebody else in HR does.
+- Somebody on the staff of two companies counts as absent in one for each day worked in the other. The page says who.
+- Incentives released are those of the month, less what was taken back in it, whichever month they were earned in.
 - Each sheet made and each download is kept in the activity log.

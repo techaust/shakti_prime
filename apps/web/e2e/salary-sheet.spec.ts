@@ -151,7 +151,10 @@ test.describe('the salary sheet for the CA', () => {
 
     await (await hydrated(page.getByRole('button', { name: 'Make the sheet' }))).click();
     const question = page.getByRole('alertdialog', { name: `Make the sheet for ${j.label}?` });
-    await expect(question).toBeVisible();
+    // Whom and what the sheet takes, and what is still open: the correction that waits.
+    await expect(question).toContainText(
+      /\d+ (person|people), ₹[\d,.]+ of incentives released and ₹[\d,.]+ of paid claims\. \d+ things? (is|are) still open\./,
+    );
     await expectNoAxeViolations(page);
     // The month's name moves with the clock.
     await snap(page, 'salary-sheet-make-dialog', {

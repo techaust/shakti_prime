@@ -116,6 +116,29 @@ test.describe('as HR, incentive rules and statements', () => {
   });
 });
 
+test.describe('as HR on a phone, a month that waits', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('Confirm the month has the bar, and the file is under More', async ({ page }) => {
+    test.skip(projectName() !== 'phone', 'the bar at the foot is a phone’s');
+    const { entityId, months } = seededUsers().incentives;
+    const { month } = months.phone;
+    await page.goto(`/hr/incentives?company=${String(entityId)}&month=${month}`);
+    const confirm = await hydrated(page.getByRole('button', { name: 'Confirm the month' }));
+    const more = page.getByRole('button', { name: 'More about incentives' });
+    await expect(page.getByRole('button', { name: 'Download file' })).toHaveCount(0);
+    // Two buttons of one height, neither over the bar's edge.
+    const [one, other] = [await confirm.boundingBox(), await more.boundingBox()];
+    expect(one?.height).toBe(other?.height);
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Incentive rules' })).toBeVisible();
+    const file = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Download file' }).click();
+    expect((await file).suggestedFilename()).toMatch(/\.csv$/);
+    await expectNoAxeViolations(page);
+  });
+});
+
 test.describe('as the Lead Converter, her own statement', () => {
   test.use(signedInAs('converter'));
 

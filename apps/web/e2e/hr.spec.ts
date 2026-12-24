@@ -662,6 +662,11 @@ test.describe('as HR, somebody new on the staff', () => {
     const question = page.getByRole('alertdialog', { name: `Has ${name} left?` });
     await question.getByRole('button', { name: 'Yes, has left' }).click();
     await expect(question.getByText('Type their last day.')).toBeVisible();
+    // A last day still to come is not taken: until it has passed the person works as before.
+    const tomorrow = dmy(new Date(Date.now() + 29.5 * 3_600_000).toISOString().slice(0, 10));
+    await question.getByLabel('Last day on the staff').fill(tomorrow);
+    await question.getByRole('button', { name: 'Yes, has left' }).click();
+    await expect(question.getByText('Enter this on or after the last day.')).toBeVisible();
     await question.getByLabel('Last day on the staff').fill(today);
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Yes, has left' }).click();
