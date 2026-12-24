@@ -969,6 +969,12 @@ export {
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
 export { dropFileBytes, recordRefusedFiles, reserveFile } from './commands/files/stored-bytes';
+export { deleteUnheldFile, recordStoredRound } from './commands/files/stored-round';
+export {
+  storedKeysStanding,
+  storedRoundState,
+  type StoredRoundState,
+} from './queries/files/stored-round';
 export { storeBeside, StoredBytesMissing, storeRowFirst } from './files/row-first';
 export type { RowFirst, RowFirstOutcome } from './files/row-first';
 export { namedKeys, pagesFolder, storedKeysOf, type KeyedFile } from './files/stored-keys';

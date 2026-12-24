@@ -113,3 +113,78 @@ export const RefusedFilesDto = z
   })
   .strict();
 export type RefusedFilesDto = z.infer<typeof RefusedFilesDto>;
+
+/*
+ * The round of stored files: the store's keys held against the rows, a few pages an hour, so bytes
+ * no row holds are found and, two days old, deleted.
+ */
+
+/** How old bytes no row holds must be before the round deletes them. */
+export const UNHELD_AFTER_DAYS = 2;
+
+/** The most keys one question about their rows may name: a page of the store's listing. */
+export const STANDING_KEYS_MAX = 1000;
+
+export const STORED_KEY_STANDINGS = ['recorded', 'unrecorded', 'unknown'] as const;
+/**
+ * How a key of the store stands: `recorded`, a row holds it or has a sweep of its own to delete it;
+ * `unrecorded`, none does; `unknown`, not a key the app makes, which is left alone.
+ */
+export const StoredKeyStandingSchema = z.enum(STORED_KEY_STANDINGS);
+export type StoredKeyStanding = z.infer<typeof StoredKeyStandingSchema>;
+
+/** By kind of file; a kind with none is left out. */
+const CountByKind = z.partialRecord(FilePurposeSchema, z.number().int().min(0));
+
+/** What a round has counted so far; the last step of a round holds the whole round's. */
+export const StoredRoundCountsSchema = z
+  .object({
+    listed: z.number().int().min(0),
+    recorded: z.number().int().min(0),
+    /** No row, and younger than `UNHELD_AFTER_DAYS`: left for a later round. */
+    young: z.number().int().min(0),
+    unknown: z.number().int().min(0),
+    /** No row and old enough, by kind; `deleted` are those of them that went. */
+    unrecorded: CountByKind,
+    deleted: CountByKind,
+    /** Those the store would not delete, by `<company id>:<kind>`. */
+    refused: z.record(z.string().regex(/^[0-9]{1,5}:[a-z_]{1,40}$/), z.number().int().min(0)),
+  })
+  .strict();
+export type StoredRoundCounts = z.infer<typeof StoredRoundCountsSchema>;
+
+/** `files.round.record`: one step of the round, and where the next goes on (null at its end). */
+export const RecordStoredRoundInput = z
+  .object({
+    bucket: BucketSchema,
+    startedAt: z.iso.datetime(),
+    resumeKey: z.string().min(1).max(300).nullable(),
+    counts: StoredRoundCountsSchema,
+    /** What this step alone deleted and was refused. */
+    deleted: z.number().int().min(0),
+    refused: z.number().int().min(0),
+  })
+  .strict();
+export type RecordStoredRoundInput = z.infer<typeof RecordStoredRoundInput>;
+
+export const StoredRoundRecordedDto = z.object({ finished: z.boolean() }).strict();
+export type StoredRoundRecordedDto = z.infer<typeof StoredRoundRecordedDto>;
+
+/**
+ * `files.unheld.delete`: the bytes under one key of a company that the round found with no row,
+ * deleted after its rows were asked for once more, under a lock no new row passes.
+ */
+export const DeleteUnheldFileInput = z
+  .object({
+    entityId: EntityIdSchema,
+    bucket: BucketSchema,
+    key: FileKeySchema,
+    /** When the store says its newest version was stored. */
+    storedAt: z.iso.datetime(),
+  })
+  .strict();
+export type DeleteUnheldFileInput = z.infer<typeof DeleteUnheldFileInput>;
+
+/** `deleted` is false when a row holds the key after all, and nothing was deleted. */
+export const UnheldFileDeletedDto = z.object({ deleted: z.boolean() }).strict();
+export type UnheldFileDeletedDto = z.infer<typeof UnheldFileDeletedDto>;

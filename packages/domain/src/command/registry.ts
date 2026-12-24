@@ -746,6 +746,8 @@ export const commands = Object.freeze({
   [recordRenderedFile.name]: recordRenderedFile,
   [reserveFile.name]: reserveFile,
   [dropFileBytes.name]: dropFileBytes,
+  [recordStoredRound.name]: recordStoredRound,
+  [deleteUnheldFile.name]: deleteUnheldFile,
   [recordRefusedFiles.name]: recordRefusedFiles,
   [retireRenderedFiles.name]: retireRenderedFiles,
   [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,

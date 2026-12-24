@@ -609,7 +609,8 @@ grant execute on function app.expire_privacy_exports(smallint, uuid[]) to app_us
 
 -- 11. app.files_refused(bucket): how many files of each company and kind the store has refused to
 --     delete for two days, for the notice of the hourly files sweep: codes and counts, never a
---     file's name or key. A file an erasure deleted is of the kind `erased`. The worker's alone,
+--     file's name or key; and those with no row that the last whole round of stored files (12) could
+--     not delete. A file an erasure deleted is of the kind `erased`. The worker's alone,
 --     across the companies (`files.process:all`).
 create or replace function app.files_refused(p_bucket text)
   returns table (company text, kind text, files integer)
@@ -619,13 +620,26 @@ begin
     raise exception 'files.process is required' using errcode = '42501';
   end if;
   return query
-    select e.code, case when f.bytes_pending then 'erased' else f.purpose end, pg_catalog.count(*)::integer
-      from public.files f
-      join public.entities e on e.id = f.entity_id
-     where f.delete_refused_since < pg_catalog.now() - interval '2 days'
-       and f.bucket = p_bucket
-     group by 1, 2
-     order by 1, 2;
+    select e.code, x.kind, pg_catalog.sum(x.files)::integer
+      from (select f.entity_id::integer as entity_id,
+                   case when f.bytes_pending then 'erased' else f.purpose end as kind,
+                   pg_catalog.count(*) as files
+              from public.files f
+             where f.delete_refused_since < pg_catalog.now() - interval '2 days'
+               and f.bucket = p_bucket
+             group by 1, 2
+            union all
+            -- What the last whole round of stored files found with no row and the store kept.
+            select pg_catalog.split_part(k.key, ':', 1)::integer, pg_catalog.split_part(k.key, ':', 2),
+                   k.value::bigint
+              from (select r.counts_json from public.retention_runs r
+                     where r.job = 'stored-files-round' and r.bucket = p_bucket
+                       and r.finished_at is not null and r.resume_key is null
+                     order by r.started_at desc, r.id desc limit 1) w,
+                   pg_catalog.jsonb_each_text(w.counts_json -> 'refused') k) x
+      join public.entities e on e.id = x.entity_id
+     group by e.code, x.kind
+     order by e.code, x.kind;
 end
 $$;
 --> statement-breakpoint
