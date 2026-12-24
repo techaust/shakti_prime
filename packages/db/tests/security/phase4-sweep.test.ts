@@ -59,7 +59,6 @@ import {
   type SweepPrincipal,
   type SweepRecords,
   type SweepTable,
-  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
@@ -717,9 +716,9 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.expense_reimburse_month(smallint,date)': {
     of: 'FN5',
     control: { by: 'owner:accounts' },
-    args: () => ({
-      1: sql`(date_trunc('month', ${INDIA_TODAY}) - interval '1 day')::date`,
-    }),
+    // The approved claim is of 1989, so this month's run would pay it; a journey may have made
+    // last month's.
+    args: () => ({ 1: sql`'1990-01-31'::date` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
