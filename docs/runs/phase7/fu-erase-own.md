@@ -235,6 +235,10 @@ Read whole, with every row of 216 tables before and after. Some may be mended by
 
 `feat/vs-shell` is on `main` since 17:48: take `main` in before the last suites. Then `report: fu-erase-own fixes`; both reviewers look once more, each at their own.
 
+### 24-12-2026, the lead: one clash with `main` that no conflict shows
+
+`app.privacy_export_records()` here starts from the text before #486 and drops the three keys leave taken back adds to a person's copy (`approvedToDate`, `cancelledAt`, `cancelReason`; `main`'s `0467_fu_leave_cancel_rls.sql`). Join the two bodies when `main` is taken in; `privacy-coverage.test.ts` fails until it is so (found by `fix/fu-joined-retention`).
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 852), Opus 5.6 at high: the first review
