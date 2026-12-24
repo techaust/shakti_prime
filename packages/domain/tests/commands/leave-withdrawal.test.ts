@@ -152,7 +152,10 @@ async function approved(employeeId: string, fromDate: string, toDate = fromDate)
   return run<LeaveRequestDto>(gm, approveLeave, { id, note: 'Enjoy it' });
 }
 
-const withdrawal = (leave: LeaveRequestDto, lastDayKept: string | null = null) => ({
+const withdrawal = (
+  leave: Pick<LeaveRequestDto, 'id' | 'toDate'>,
+  lastDayKept: string | null = null,
+) => ({
   id: leave.id,
   lastDayKept,
   seenToDate: leave.toDate,
@@ -330,19 +333,25 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
         days: 8,
         decidedAt: leave.decidedAt,
         decisionNote: 'Enjoy it',
-        withdrawReason: 'The plans changed',
       },
     });
+    // The answer is kept for a repeated press, so the reason is not in it.
+    expect(answer.request).not.toHaveProperty('withdrawReason');
     expect(await balanceOf(employee.id)).toBe(10);
     expect(await movementsOf(leave.id)).toEqual([
       { kind: 'use', days: -8, reason: null, by: gm.id },
       { kind: 'return', days: 8, reason: 'The plans changed', by: otherHr.id },
     ]);
     const [row] = await asMigrator(
-      (m) => m`select decided_by::text as decided, withdrawn_by::text as withdrawn
+      (m) => m`select decided_by::text as decided, withdrawn_by::text as withdrawn,
+                      withdraw_reason as reason
                  from leave_requests where id = ${leave.id}`,
     );
-    expect(row).toEqual({ decided: gm.id, withdrawn: otherHr.id });
+    expect(row).toEqual({
+      decided: gm.id,
+      withdrawn: otherHr.id,
+      reason: 'The plans changed',
+    });
     expect(await eventsOf('hr.leave.changed', leave.id)).toEqual([
       { entity: E, payload: { v: 1, leaveRequestId: leave.id, employeeId: employee.id } },
     ]);

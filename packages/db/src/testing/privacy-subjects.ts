@@ -848,6 +848,11 @@ async function employee(
   await tx`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
     values (${target}, 1, 'caller', ${userId}, ${team}, 'calls', 'day', '2026-01-01', 10, ${o})`;
   add(rows, 'targets', target);
+  // In no team, as their role says, so the trigger finds nothing to add as this commits.
+  const stay = newId();
+  await tx`insert into team_membership_changes (id, entity_id, user_id, team_id, from_at)
+    values (${stay}, 1, ${userId}, null, '2026-01-01')`;
+  add(rows, 'team_membership_changes', stay);
   const notice = newId();
   await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key)
     values (${notice}, ${userId}, 1, 'lead_assigned', 'opportunity', ${newId()}, ${`privacy:${notice}`})`;

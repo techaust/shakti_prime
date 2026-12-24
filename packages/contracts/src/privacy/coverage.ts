@@ -867,6 +867,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'targets', staff: staffRecord(out('work_record')) },
   { table: 'tasks', customer: erased(null, ['title'], part('tasks')) },
   { table: 'tax_rates', holds: SETTING },
+  { table: 'team_membership_changes', staff: staffRecord(out('work_record')) },
   { table: 'teams', holds: SETTING, checked: { name: 'a team’s name' } },
   {
     table: 'unavailability',

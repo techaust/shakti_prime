@@ -1063,6 +1063,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: grant('projects.schedule.write', 'entity'),
   },
+  // The leave of a company under way since before today, as its schedulers are told it: from today.
+  'app.leave_under_way(smallint)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('projects.schedule.write', 'entity'),
+  },
   // Which companies hold a person's leave, for the platform alone: a visit of one moves them all.
   'app.person_leave_companies(uuid)': {
     slice: 'HR1',
@@ -1239,10 +1246,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     slice: 'HR3, redefining T1',
     kind: 'definer',
     pools: BOTH,
-    callers: allOf(
-      STAFF,
-      anyOf(grant('sales.targets.write', 'entity'), grant('sales.targets.write', 'team')),
-    ),
+    // A team lead asks app.team_actuals() (team-membership.test.ts), never for another person here.
+    callers: allOf(STAFF, grant('sales.targets.write', 'entity')),
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
     slice: 'HR3',
@@ -1327,8 +1332,8 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
     fragments: [
       "like 'agent:%'",
       "like 'system:%'",
-      "app.has_perm('sales.targets.write:team')",
-      "raise exception 'progress is answered for yourself, or for your team to a team lead'",
+      "app.has_perm('sales.targets.write:entity')",
+      "raise exception 'progress is answered for yourself, or for the company to its managers'",
     ],
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {

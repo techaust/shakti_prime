@@ -40,7 +40,6 @@ import {
   targetPlan,
   visitOf,
   visitStep,
-  clashAtSave,
   VISIT_LENGTHS,
   type VisitPlan,
   type VisitTarget,
@@ -62,8 +61,9 @@ export interface Assignees {
  * Books a visit to a step from the queue, or moves one, by keyboard as well as by mouse: who does
  * it (an engineer or a crew), the day, the start and how long. Before saving, the visit's
  * conflicts are named by the same check the command makes; to save over them the person gives a
- * reason, which the visit keeps and the Activity log records. The save itself may name one more,
- * approved leave of somebody not on the board so far, and asks the same. A new visit can take one
+ * reason, which the visit keeps and the Activity log records. The save itself may find one more,
+ * approved leave of somebody not on the board so far: it is named in the same list, and a reason
+ * already typed does not carry the save over it. A new visit can take one
  * of the slot finder's free times.
  */
 export function VisitForm({
@@ -88,9 +88,6 @@ export function VisitForm({
   const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>(() =>
     targetClashes(target),
   );
-  const [refused, setRefused] = useState(
-    target.mode === 'move' && target.dropped?.refused === true,
-  );
   const [reasonMissing, setReasonMissing] = useState(false);
   const [invalid, setInvalid] = useState<'who' | 'day' | 'start' | undefined>();
   const check = useQuery<VisitCheckDto>();
@@ -107,7 +104,6 @@ export function VisitForm({
   function change(next: Partial<VisitPlan>) {
     setPlan((now) => ({ ...now, ...next }));
     setConflicts(undefined);
-    setRefused(false);
   }
 
   const projectId = target.mode === 'propose' ? target.projectId : target.slot.projectId;
@@ -140,17 +136,18 @@ export function VisitForm({
     const booking = submitter?.getAttribute('value') === 'book';
     setIntent(booking ? 'book' : 'propose');
     const save = (overrideReason: string | null) => {
-      const input = saveInputOf(target, visit, overrideReason);
+      const shown = overrideReason === null ? undefined : conflicts;
+      const input = saveInputOf(target, visit, overrideReason, shown);
       const options = {
         onFailed: (failure: CommandFailure) => {
-          if (clashAtSave(failure)) setRefused(true);
+          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
         },
       };
       if ('slotId' in input) move.run(input, onDone, options);
       else if (booking) book.run(input, onDone, options);
       else propose.run(input, onDone, options);
     };
-    const step = visitStep(conflicts, reason, refused);
+    const step = visitStep(conflicts, reason);
     setReasonMissing(step === 'askReason');
     if (step === 'askReason') return;
     if (step === 'saveWithReason') {
@@ -166,7 +163,7 @@ export function VisitForm({
     );
   }
 
-  const clashing = refused || (conflicts !== undefined && conflicts.length > 0);
+  const clashing = conflicts !== undefined && conflicts.length > 0;
   return (
     <Dialog
       open
@@ -306,7 +303,7 @@ export function VisitForm({
           ) : null}
           {clashing ? (
             <>
-              <ConflictList conflicts={conflicts ?? []} nameOf={nameOf} />
+              <ConflictList conflicts={conflicts} nameOf={nameOf} />
               <Field
                 id="visit-reason"
                 label={t('reason')}
@@ -325,11 +322,7 @@ export function VisitForm({
             </>
           ) : null}
           <FailureMessage failure={check.failure} />
-          <FailureMessage
-            failure={
-              formFailure ?? (refused ? { error: 'schedule_conflict', attempt: 0 } : undefined)
-            }
-          />
+          <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('cancel')}

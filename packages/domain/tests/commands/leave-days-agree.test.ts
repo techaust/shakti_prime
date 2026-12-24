@@ -21,6 +21,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { createEmployee } from '../../src/commands/hr/employees';
 import {
@@ -113,7 +114,11 @@ async function approved(employeeId: string, fromDate: string, toDate: string) {
 const shown = (id: string, lastDayKept: string | null) =>
   asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id, lastDayKept }));
 
-const cut = (leave: LeaveRequestDto, lastDayKept: string | null, more = {}) =>
+const cut = (
+  leave: Pick<LeaveRequestDto, 'id' | 'toDate'>,
+  lastDayKept: string | null,
+  more = {},
+) =>
   run<LeaveWithdrawnDto>(hr, withdrawLeave, {
     id: leave.id,
     lastDayKept,
@@ -491,6 +496,58 @@ describe('why HR cancelled leave', () => {
       toDate: on(week, 1),
       leaveDays: 2,
       cancelReasonGiven: true,
+    });
+  });
+
+  it('is left out of the answer kept for a repeated press, which still answers the same', async () => {
+    const week = mondayOf(11, 12);
+    const employee = await staff(shifts.six);
+    const leave = await approved(employee, on(week, 0), on(week, 4));
+    const reason = `A private reason ${newId()}`;
+    const pressId = newId();
+    // As a press in the browser runs it: with a key, so its answer is kept.
+    const press = (words: string) =>
+      executeCommand(
+        hr,
+        { entityIds: [E] },
+        withdrawLeave,
+        {
+          id: leave.id,
+          lastDayKept: on(week, 1),
+          seenToDate: leave.toDate,
+          seenDaysKept: 2,
+          reason: words,
+        },
+        { idempotencyKey: pressId },
+      );
+    const first = await press(reason);
+    expect(first).toMatchObject({
+      daysReturned: 3,
+      daysKept: 2,
+      request: { id: leave.id, state: 'approved', toDate: on(week, 1), days: 2 },
+    });
+    const kept = await asMigrator(
+      (m) => m<{ answer: Record<string, unknown> | null; holds: boolean }[]>`
+        select response_json as answer, strpos(k::text, ${reason}) > 0 as holds
+          from idempotency_keys k where key = ${pressId} and principal_id = ${hr.id}`,
+    );
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.answer).toEqual(first);
+    expect(kept[0]?.holds).toBe(false);
+
+    // The same press again: the same answer, and the days go back once.
+    expect(await press(reason)).toEqual(first);
+    const [written] = await asMigrator(
+      (m) => m<{ reason: string; returns: number }[]>`
+        select r.withdraw_reason as reason,
+               (select count(*)::int from leave_balances b
+                 where b.leave_request_id = r.id and b.kind = 'return') as returns
+          from leave_requests r where r.id = ${leave.id}`,
+    );
+    expect(written).toEqual({ reason, returns: 1 });
+    // The same press with other words is another request, and is refused.
+    await expect(press(`${reason} and more`)).rejects.toMatchObject({
+      details: { reason: 'idempotency_mismatch' },
     });
   });
 

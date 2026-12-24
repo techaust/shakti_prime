@@ -59,7 +59,6 @@ import {
   type SweepPrincipal,
   type SweepRecords,
   type SweepTable,
-  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
@@ -683,8 +682,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.documents_missing(smallint,uuid,uuid,text,text)': {
     of: 'J3',
-    engineers:
-      'a project’s step is asked with projects.read, whichever project: the papers it lacks, by key',
     args: () => ({
       1: uuid(SWEEP_RECORDS.account),
       2: uuid(SWEEP_RECORDS.project),
@@ -725,9 +722,9 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.expense_reimburse_month(smallint,date)': {
     of: 'FN5',
     control: { by: 'owner:accounts' },
-    args: () => ({
-      1: sql`(date_trunc('month', ${INDIA_TODAY}) - interval '1 day')::date`,
-    }),
+    // The approved claim is of 1989, so this month's run would pay it; a journey may have made
+    // last month's.
+    args: () => ({ 1: sql`'1990-01-31'::date` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
@@ -765,8 +762,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
     people: true,
-    voice:
-      'it asks for the two grants alone, as docs/05-database.md §4.1 gives it; no voice route undoes an import',
     control: { by: 'owner:executive' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.vendorsImport),
@@ -829,6 +824,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
+  },
+  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
   },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
@@ -1023,6 +1023,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
     }),
   },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
   'app.person_leave_companies(uuid)': {
     of: "J5, HR1's approved leave",
     group: 'company ids alone: a visit of one company moves the person’s leave in each',
@@ -1056,6 +1057,19 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
+  'app.visit_cancel_check(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.visit_messages_told(smallint,uuid,uuid[])': {
+    of: 'fu-visit-cancelled, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.project),
+      2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+    }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
@@ -1141,8 +1155,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
-  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[])':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */
