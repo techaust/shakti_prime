@@ -435,6 +435,10 @@ The migrations are `0466` and `0467`, timed after the last of `main` and of `fix
 - Pictures: seat 6's list stands. No other picture holds a sentence this round changed: the three schedule sentences that differ are not in one.
 - Follow-ups, not touched: payment reminders and document requests choose a chat of their own and can still pick one on a number out of use; a message already queued when its number is put out of use still waits.
 
+### 24-12-2026, the lead: the fixes are accepted, one last look
+
+M4's second half (a failure WhatsApp reports later told nobody) is a find of its own. The decisions stand, all five. Payment reminders and document requests that can pick a chat on a number out of use go to `fix/fu-chance-tests`' neighbour list as a follow-up of the lead's. Seat 5 looks once more; then the merge line, behind `feat/vs-print`.
+
 ## Review
 
 ### 24-12-2026, seat 11 (lane 884)
