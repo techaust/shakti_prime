@@ -5,7 +5,15 @@ import { Button, EmptyState, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { setTarget } from '../../actions/targets';
 import type { ErrorKey } from '../../i18n/types';
 import { formatCount, formatDate } from '../../screens/format';
@@ -13,7 +21,10 @@ import type { TargetsChosen } from '../../screens/target-address';
 import {
   changesIn,
   copiedEdits,
+  typedTarget,
+  withSaved,
   type GridEdits,
+  type SavedTargets,
   type TargetChange,
 } from '../../screens/target-edits';
 import { settle } from '../screens/settle';
@@ -25,7 +36,7 @@ import { boxId, TargetRow, type RefusedBoxes } from './target-row';
 
 type Asked = 'copy' | 'remove';
 
-/** The change and the first day it holds from, which name its key: a second try acts once. */
+/** What names a change's key: the same change sent again after a lost answer acts once. */
 const keyName = ({ row, metric, value }: TargetChange) => `${row.id}/${metric}/${String(value)}`;
 
 /**
@@ -61,9 +72,17 @@ export function TargetsGrid({
   const keys = useRef(new Map<string, string>());
   /** The box to put the cursor in once it is drawn as refused. */
   const [first, setFirst] = useState<{ id: string }>();
-  const { rows, period, startsOn, lastStartsOn, gone } = data;
+  // What was saved holds until the grid has been read again.
+  const [saved, setSaved] = useState<{ since: TargetsGridDto; targets: SavedTargets }>({
+    since: data,
+    targets: {},
+  });
+  const { period, startsOn, lastStartsOn, gone } = data;
+  const rows = useMemo(
+    () => (saved.since === data ? withSaved(data.rows, saved.targets) : data.rows),
+    [data, saved],
+  );
 
-  // Saved boxes keep what was typed until the page has read the grid again; then they are its own.
   const { changes, wrong } = changesIn(rows, edits);
   const left = changes.length + wrong.length;
   const { question } = useLeaveGuard(left > 0);
@@ -90,7 +109,8 @@ export function TargetsGrid({
         reasons[rowId] = { ...reasons[rowId], [metric]: why };
       };
       for (const { row, metric } of wrong) refuse(row.id, metric, 'wrong');
-      let saved = 0;
+      const done: Record<string, Partial<Record<TargetMetric, number | null>>> = {};
+      let count = 0;
       for (const change of changes) {
         const { row, metric, value } = change;
         const name = keyName(change);
@@ -112,7 +132,8 @@ export function TargetsGrid({
           ),
         );
         if (answer.ok) {
-          saved += 1;
+          count += 1;
+          done[row.id] = { ...done[row.id], [metric]: value };
           keys.current.delete(name);
           continue;
         }
@@ -120,11 +141,32 @@ export function TargetsGrid({
         refuse(row.id, metric, answer.error);
       }
       setRefused(reasons);
-      const stopped = left - saved;
+      setSaved((last) => {
+        const before = last.since === data ? last.targets : {};
+        const all = Object.entries(done).map(
+          ([id, own]) => [id, { ...before[id], ...own }] as const,
+        );
+        return { since: data, targets: { ...before, ...Object.fromEntries(all) } };
+      });
+      // A saved box shows the target itself again, unless another one was typed meanwhile.
+      setEdits((all) =>
+        Object.fromEntries(
+          Object.entries(all).map(([id, own]) => [
+            id,
+            Object.fromEntries(
+              Object.entries(own).filter(([metric, text]) => {
+                const value = done[id]?.[metric as TargetMetric];
+                return value === undefined || typedTarget(text) !== value;
+              }),
+            ),
+          ]),
+        ),
+      );
+      const stopped = left - count;
       if (stopped === 0) {
-        toast.success(t('saved', { count: saved, shown: formatCount(saved) }));
+        toast.success(t('saved', { count, shown: formatCount(count) }));
       } else {
-        toast.error(t('someLeft', { saved, left: stopped }));
+        toast.error(t('someLeft', { saved: count, left: stopped }));
         const box = rows.flatMap((row) =>
           row.cells
             .filter((c) => reasons[row.id]?.[c.metric] !== undefined)
@@ -134,8 +176,8 @@ export function TargetsGrid({
         )[0];
         if (box !== undefined) setFirst(box);
       }
-      // The grid as it stands now, with the new targets in it: a saved box is no change any more.
-      if (saved > 0) router.refresh();
+      // The grid as it stands now: what was done against the new targets, and Changed lately.
+      if (count > 0) router.refresh();
     });
   };
 

@@ -10,6 +10,31 @@ export type RowEdits = Readonly<Partial<Record<TargetMetric, string>>>;
 /** The same for the whole grid, by the person or team. */
 export type GridEdits = Readonly<Record<string, RowEdits>>;
 
+/** Targets that were saved since the grid was read, by the person or team; null for one taken away. */
+export type SavedTargets = Readonly<
+  Record<string, Readonly<Partial<Record<TargetMetric, number | null>>>>
+>;
+
+/**
+ * The grid with what was saved since it was read, so that a saved box is no change any more, even
+ * when the grid cannot be read again at once. A row with nothing saved is the same row.
+ */
+export const withSaved = (
+  rows: readonly TargetsGridRowDto[],
+  saved: SavedTargets,
+): readonly TargetsGridRowDto[] =>
+  rows.map((row) => {
+    const own = saved[row.id];
+    if (own === undefined) return row;
+    return {
+      ...row,
+      cells: row.cells.map((cell) => {
+        const target = own[cell.metric];
+        return target === undefined ? cell : { ...cell, target };
+      }),
+    };
+  });
+
 /** One target to send: `value` is null for one taken away. */
 export interface TargetChange {
   row: TargetsGridRowDto;

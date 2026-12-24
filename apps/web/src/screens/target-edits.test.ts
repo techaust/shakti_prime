@@ -1,6 +1,6 @@
 import type { TargetMetric, TargetsGridRowDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { boxText, changesIn, copiedEdits, isChanged, typedTarget } from './target-edits';
+import { boxText, changesIn, copiedEdits, isChanged, typedTarget, withSaved } from './target-edits';
 
 const row = (
   id: string,
@@ -65,6 +65,19 @@ describe('the changes to send', () => {
       ['Rakesh', 'qualified', null, 60],
     ]);
     expect(wrong.map((w) => [w.row.id, w.metric])).toEqual([['Rakesh', 'orders']]);
+  });
+});
+
+describe('what was saved since the grid was read', () => {
+  it('is what stands, so a saved box is no change, and other rows stay the same rows', () => {
+    const rows = [row('Neha', { calls: [900], kw: [60] }), row('Rakesh', { calls: [900] })];
+    const now = withSaved(rows, { Neha: { calls: null, kw: 75 } });
+    expect(now[0]?.cells.map((c) => c.target)).toEqual([null, null, null, 75]);
+    expect(now[1]).toBe(rows[1]);
+    const typed = { Neha: { calls: '', kw: '75' }, Rakesh: { calls: '750' } };
+    expect(changesIn(now, typed).changes.map((c) => [c.row.id, c.value])).toEqual([
+      ['Rakesh', 750],
+    ]);
   });
 });
 
