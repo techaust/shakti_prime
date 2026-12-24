@@ -233,6 +233,8 @@ The seven exported reads are in `reader-parity.test.ts`. No new command, so the 
 | ESLint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/actions` and `src/screens` | each after its last change | clean |
 | `pnpm format:check`; `pnpm copy-lint`; `pnpm db:generate` | `4b901dd37` | clean; clean; no change |
 | `pnpm build`; `js-budget` | `4b901dd37` | passed; 137 pages within budget |
+| `pnpm test:security` on `65c13aa75`, an empty database | db 3,910 passed, 1 failed (above); domain and web not reached |
+| On `c30b0e0ca`, the same database, by suite | `phase4-sweep` and `projects` 168 passed; domain 3,492 passed; web 882 passed, 3 skipped |
 | `check-doc-links.py` | `4b901dd37` | one finding, not of this slice: no page links to `vs-kit.md` |
 
 **The one failure was in this slice's own test,** not in the product. It asked that no two people of the filter share a name; on a database filled by the other suites, two different people do (checked there: every repeated name belongs to different people). It now asks what was meant, that no person is listed twice. The domain suite was not run whole a second time: since that run the domain package has changed in this assertion, one comment and a measuring script of `vs-shared`.
@@ -415,7 +417,7 @@ What keeps each from 10:
 The page draws its frame first and streams the tabs' counts, the filters and the list, as the early check asked.
 
 #### Checks
-The full security suite is still to run on an empty database.
+The full security suite has not yet passed in one unbroken run; one more, on an empty database, is still to do. The run on `65c13aa75` stopped at the db suite with one failure, this slice's: `phase4-sweep` asked `app.projects_missing_documents()` about a project whose site photo is filed, so it answered no row. `c30b0e0ca` names a project of the sweep with no photo, a change of the test's argument only.
 
 | Check | Result |
 |---|---|
@@ -426,4 +428,4 @@ The full security suite is still to run on an empty database.
 | `build`; `js-budget`, on `063bc9a19` | passed; 143 pages within budget |
 | `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
 
-After the journeys only words changed: two sentences of the help page of Subsidy approvals, one error sentence, and documents.
+After the journeys, which ran on `104b3c023`, only words and one test changed: two sentences of the help page of Subsidy approvals, one error sentence, documents, and the sweep's argument above.
