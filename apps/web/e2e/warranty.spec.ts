@@ -88,6 +88,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await adjust.getByLabel('Change').selectOption({ label: 'Found (add stock)' });
     await adjust.getByLabel('Serial numbers').fill(replacementNo);
     await adjust.getByLabel('Serial numbers').press('Enter');
+    await expect(adjust.getByText(`${replacementNo} added`)).toBeVisible();
     await adjust.getByLabel('Reason').fill(`Replacement stock, walk ${run}`);
     await adjust.getByRole('button', { name: 'Save adjustment' }).click();
     await expect(page.getByText('Stock adjusted.')).toBeVisible();
@@ -145,7 +146,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     // To the vendor with their number, from the list's own button.
     await page.goto('/inventory/warranty?state=replacement_issued');
     const claimId = new URL(claimPage).pathname.split('/').at(-1) ?? '';
-    await page.locator(`a[href*="${claimId}"][href*="act=send"]`).click();
+    await page.locator(`a[href*="${claimId}"][href*="act=send"]`).filter({ visible: true }).click();
     const rma = page.getByRole('dialog', { name: 'Send the faulty one to its vendor?' });
     await rma
       .getByLabel('Vendor', { exact: true })

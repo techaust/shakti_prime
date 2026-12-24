@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   chooseMore,
   dataGrid,
@@ -32,6 +32,9 @@ const id = (n: number) => RETURNS_IDS.project(projectName(), n);
 
 /** The supplier return the fourth step made, for the Store Manager's look. */
 let supplierReturn = '';
+
+/** The one a person sees: a list is a table on a computer and cards on a phone, both in the page. */
+const seen = (found: Locator) => found.filter({ visible: true });
 
 async function dialogDo(page: Page, opener: string, confirm: string): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: opener }).first())).click();
@@ -99,8 +102,8 @@ test.describe('returns and leftover stock', () => {
       if ((await bin.inputValue()) === '') await bin.selectOption({ index: 1 });
       await item.getByRole('button', { name: 'Save this part' }).click();
       const decided = page.getByRole('region', { name: /^What was decided/ });
-      await expect(decided.getByText('1 back on the shelf', { exact: true })).toBeVisible();
-      await expect(decided.getByText(kept)).toBeVisible();
+      await expect(seen(decided.getByText('1 back on the shelf', { exact: true }))).toBeVisible();
+      await expect(seen(decided.getByText(kept))).toBeVisible();
       // The keyboard goes on to what is left.
       await expect(item).toBeFocused();
       await item.getByLabel('Write it off').check();
@@ -109,8 +112,8 @@ test.describe('returns and leftover stock', () => {
       await item.getByLabel('Why is it written off?').fill('The casing is cracked');
       await item.getByRole('button', { name: 'Save and finish' }).click();
       await expect(page.getByText('Finished', { exact: true })).toBeVisible();
-      await expect(decided.getByText('1 written off', { exact: true })).toBeVisible();
-      await expect(decided.getByText(broken)).toBeVisible();
+      await expect(seen(decided.getByText('1 written off', { exact: true }))).toBeVisible();
+      await expect(seen(decided.getByText(broken))).toBeVisible();
       // Nothing is left to do here, so the keyboard is where it was, not at the top.
       await expect(page.getByRole('group', { name: 'What this return waits for' })).toBeFocused();
       await expectNoAxeViolations(page);
