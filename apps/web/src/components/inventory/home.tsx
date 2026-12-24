@@ -63,6 +63,37 @@ export async function InventoryHome({
               : [{ key: f, label: label(f), count, href: figureHref(f, company.entityId) }];
           });
         const shown = read(company.figures);
+        const drawGroup = (group: (typeof FIGURE_GROUPS)[number]) => {
+          const figures = group.figures.filter((f) => company.figures.includes(f));
+          // A group with nothing in it is left to the folded line under these.
+          const nothing =
+            group.id !== LATER_GROUP && read(figures).every((figure) => figure.count === 0);
+          if (figures.length === 0 || nothing) return null;
+          const groupId = `${headingId}-${group.id}`;
+          return (
+            <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-1">
+              <GroupHeading id={groupId} className="text-text-muted font-semibold">
+                {t(`groups.${group.id}`)}
+              </GroupHeading>
+              {group.id === LATER_GROUP ? (
+                <HomeStockHealth
+                  entityId={company.entityId}
+                  figures={figures}
+                  labels={Object.fromEntries(figures.map((f) => [f, label(f)]))}
+                  hrefs={Object.fromEntries(
+                    figures.map((f) => [f, figureHref(f, company.entityId)]),
+                  )}
+                  loading={t('loading')}
+                  hiddenByCount={t('hiddenByCount')}
+                  title={t(`groups.${group.id}`)}
+                  zero={zero}
+                />
+              ) : (
+                <HomeFigures label={t(`groups.${group.id}`)} figures={read(figures)} />
+              )}
+            </section>
+          );
+        };
         return (
           <section
             key={company.entityId}
@@ -78,38 +109,9 @@ export async function InventoryHome({
             {answer?.ok === true && shown.every((figure) => figure.count === 0) ? (
               <p className="text-text-muted">{t('nothing')}</p>
             ) : null}
-            {FIGURE_GROUPS.map((group) => {
-              const figures = group.figures.filter((f) => company.figures.includes(f));
-              // A group with nothing in it is left to the folded line under the others.
-              const nothing =
-                group.id !== LATER_GROUP && read(figures).every((figure) => figure.count === 0);
-              if (figures.length === 0 || nothing) return null;
-              const groupId = `${headingId}-${group.id}`;
-              return (
-                <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-1">
-                  <GroupHeading id={groupId} className="text-text-muted font-semibold">
-                    {t(`groups.${group.id}`)}
-                  </GroupHeading>
-                  {group.id === LATER_GROUP ? (
-                    <HomeStockHealth
-                      entityId={company.entityId}
-                      figures={figures}
-                      labels={Object.fromEntries(figures.map((f) => [f, label(f)]))}
-                      hrefs={Object.fromEntries(
-                        figures.map((f) => [f, figureHref(f, company.entityId)]),
-                      )}
-                      loading={t('loading')}
-                      hiddenByCount={t('hiddenByCount')}
-                      title={t(`groups.${group.id}`)}
-                      zero={zero}
-                    />
-                  ) : (
-                    <HomeFigures label={t(`groups.${group.id}`)} figures={read(figures)} />
-                  )}
-                </section>
-              );
-            })}
+            {FIGURE_GROUPS.filter((g) => g.id !== LATER_GROUP).map(drawGroup)}
             <FoldedFigures figures={shown} names={zero} />
+            {FIGURE_GROUPS.filter((g) => g.id === LATER_GROUP).map(drawGroup)}
             <p>
               <Link
                 href={`/inventory/reports?company=${String(company.entityId)}` as Route}

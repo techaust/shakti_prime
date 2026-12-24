@@ -14038,7 +14038,7 @@
         "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
       },
       "accounts": {
-        "title": "Cannot leave yet",
+        "title": "Something to settle first",
         "detail": "Accounts sees to it."
       }
     },

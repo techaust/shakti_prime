@@ -27,12 +27,13 @@ function figure(page: Page, label: string | RegExp): Locator {
   return page.getByRole('link', { name: label });
 }
 
-/** The lines that fold the figures of zero, open: the one of the page and, later, stock health's. */
-async function unfold(page: Page): Promise<void> {
-  for (const line of await page
-    .locator('details:not([open]) > summary', { hasText: /at zero$/ })
-    .all()) {
-    await line.click();
+/** Opens the line that folds the figures of zero, where the figure of these words stands in it. */
+async function unfold(page: Page, label: RegExp): Promise<void> {
+  // The figures of stock health come after the page.
+  const link = page.locator('main li > a').filter({ hasText: label }).first();
+  await expect(link).toBeAttached({ timeout: 30_000 });
+  if (!(await link.isVisible())) {
+    await page.locator('details').filter({ has: link }).locator('summary').click();
   }
 }
 
@@ -151,9 +152,7 @@ test.describe('the Inventory home', () => {
       for (const [label, list] of FIGURE_LISTS) {
         await expect(async () => {
           await page.goto('/home');
-          // Stock health comes after the page, and a figure of zero stands in a folded line.
-          await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
-          await unfold(page);
+          await unfold(page, label);
           const link = figure(page, label);
           await expect(link).toBeVisible();
           const count = await countOf(link);
@@ -241,13 +240,15 @@ test.describe('the Inventory home', () => {
         'href',
         `/inventory/stock?view=items&company=${String(SNAPSHOT_COMPANY.entityId)}`,
       );
-      await expect(figure(page, /No movement in \d+ days$/)).toBeVisible({ timeout: 30_000 });
-      const folded = company.locator('summary', { hasText: /at zero$/ });
-      await expect(folded.first()).toBeVisible();
+      // Its overdue order waits; the two folded lines are the page's own and, later, stock health's.
+      await expect(figure(page, /Purchase orders overdue$/)).toBeVisible();
+      await expect(company.locator('summary', { hasText: /at zero$/ })).toHaveCount(2, {
+        timeout: 30_000,
+      });
       await expect(figure(page, /^0/)).toHaveCount(0);
       await expectNoAxeViolations(page);
       await snap(page, 'inventory-home-section', { element: company, mask: [counts(page)] });
-      await unfold(page);
+      await unfold(page, /Dispatches to pick$/);
       await expect(figure(page, /^0/).first()).toBeVisible();
       await expectNoAxeViolations(page);
     });
