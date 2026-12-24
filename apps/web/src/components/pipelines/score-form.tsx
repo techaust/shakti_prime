@@ -85,6 +85,23 @@ export function ScoreForm({
     });
   }
 
+  const addButton = (
+    <Button
+      id={ADD}
+      variant="secondary"
+      onClick={() => {
+        const rowId = crypto.randomUUID();
+        change((all) => [...all, emptyRule(rowId)]);
+        setTimeout(() => {
+          document.getElementById(place(rowId, 'factor'))?.focus();
+        });
+      }}
+    >
+      <AddIcon aria-hidden />
+      {t('addRule')}
+    </Button>
+  );
+
   return (
     <FormPage
       title={t('scoring')}
@@ -105,7 +122,7 @@ export function ScoreForm({
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormFailure failure={formFailure} />
         {form.length === 0 ? (
-          <EmptyState title={t('rulesNone')} message={t('rulesEmpty')} className="py-8" />
+          <EmptyState title={t('rulesNone')} message={t('rulesEmpty')} action={addButton} />
         ) : (
           <ol className="border-border flex flex-col border-t">
             {form.map((d, i) => {
@@ -137,22 +154,7 @@ export function ScoreForm({
             })}
           </ol>
         )}
-        <div>
-          <Button
-            id={ADD}
-            variant="secondary"
-            onClick={() => {
-              const rowId = crypto.randomUUID();
-              change((all) => [...all, emptyRule(rowId)]);
-              setTimeout(() => {
-                document.getElementById(place(rowId, 'factor'))?.focus();
-              });
-            }}
-          >
-            <AddIcon aria-hidden />
-            {t('addRule')}
-          </Button>
-        </div>
+        {form.length === 0 ? null : <div>{addButton}</div>}
       </form>
       {question}
     </FormPage>

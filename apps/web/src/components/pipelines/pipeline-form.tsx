@@ -288,11 +288,18 @@ export function PipelineForm({
               </ul>
             </div>
           )}
-          <ul aria-label={t('closingStages')} className="flex flex-col gap-3 pt-2">
+          {/* In the same columns as the rows above, with nothing to move or remove. */}
+          <ul aria-label={t('closingStages')} className="border-border flex flex-col border-t">
             {form.closing.map((stage) => (
-              <li key={stage.rowId} className="flex flex-col gap-1 pl-7 sm:pl-8">
-                {nameBox(stage, t(stage.kind === 'won' ? 'wonName' : 'lostName'))}
-                <span className="text-text-muted text-body-dense">{t('closing')}</span>
+              <li
+                key={stage.rowId}
+                className="border-border grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-2 border-b py-2.5 sm:gap-x-3 md:grid-cols-[1.25rem_minmax(0,1fr)_6.75rem]"
+              >
+                <span aria-hidden />
+                <div className="flex min-w-0 flex-col gap-1">
+                  {nameBox(stage, t(stage.kind === 'won' ? 'wonName' : 'lostName'))}
+                  <span className="text-text-muted text-body-dense">{t('closing')}</span>
+                </div>
               </li>
             ))}
           </ul>
@@ -334,8 +341,6 @@ export function PipelineForm({
               />
             </Field>
           </div>
-        </Section>
-        <Section title={t('nameSection')}>
           <Field
             id={boxId('name')}
             label={t('name')}

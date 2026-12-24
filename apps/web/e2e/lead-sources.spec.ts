@@ -71,7 +71,7 @@ test.describe('lead sources as an Executive', () => {
     await page.getByLabel('Version of the consent wording').fill('2026-11 website');
     await page.getByLabel('Calls').check();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save form' }).click();
+    await page.getByRole('button', { name: 'Save source' }).click();
     await expect(page.getByText(`${name} is saved.`)).toBeVisible();
 
     // A website sends nothing without a key, so its own page opens next and says so.
@@ -137,7 +137,7 @@ test.describe('lead sources as an Executive', () => {
 
   test('shows the screen', async ({ page }) => {
     await openLeadSources(page);
-    await expect(page.getByRole('heading', { name: 'Keys for no website' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Keys without a website' })).toBeVisible();
     // A key of its own, so the picture always shows a list of keys (masked), never the sentence
     // that there are none, which the first run on a fresh database would otherwise show.
     const label = `Snapshot key ${String(Date.now()).slice(-6)}`;

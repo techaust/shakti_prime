@@ -17,6 +17,7 @@ import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../sc
 import { callResultsPlace } from '../../../../screens/call-results';
 import { SEGMENTS } from '../../../../screens/contract-values';
 import { firstFailure } from '../../../../screens/result';
+import { inSentence } from '../../../../screens/settings-words';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ export default async function CallResultsPage({
   const lines = await getTranslations('activity.values.segment');
   const read = await callResults({ entityId, segment });
   const mayChange = read.ok && (entityId !== null || read.data.coversAll);
-  const line = segment === null ? undefined : lines(segment);
+  const line = segment === null ? '' : inSentence(lines(segment));
 
   /** Which list these callers get, when it is not the one set here. */
   const from = () => {
@@ -59,8 +60,8 @@ export default async function CallResultsPage({
     if (applied.entityId !== null) return t('listOfCompany', { company: companyName ?? '' });
     const which = segment === null ? 'any' : applied.segment === null ? 'all' : 'line';
     return entityId === null
-      ? t('listSharedForLine', { line: line ?? '' })
-      : t(`listFromShared.${which}`, { company: companyName ?? '', line: line ?? '' });
+      ? t('listSharedForLine', { line })
+      : t(`listFromShared.${which}`, { company: companyName ?? '', line });
   };
 
   return (

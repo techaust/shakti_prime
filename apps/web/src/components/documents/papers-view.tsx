@@ -53,7 +53,7 @@ export function PapersOfFlow({
                   cell: (p) => (
                     <PageLink
                       href={paperHref(p)}
-                      className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
+                      className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline lg:w-48"
                     >
                       {docs(`requirement.${p.requirementKey}`)}
                     </PageLink>
@@ -63,7 +63,7 @@ export function PapersOfFlow({
                   id: 'takes',
                   header: t('takes'),
                   cell: (p) => (
-                    <span className="text-text-muted">
+                    <span className="text-text-muted block lg:w-48">
                       {listed(
                         p.acceptedKinds.map((k) => docs(`kind.${k}`)),
                         'disjunction',
@@ -74,14 +74,13 @@ export function PapersOfFlow({
                 {
                   id: 'rule',
                   header: t('rule'),
-                  cell: (p) =>
-                    p.active ? (
-                      <StatusBadge tone={p.mandatory ? 'info' : 'neutral'}>
-                        {p.mandatory ? t('mandatory') : t('optional')}
+                  cell: (p) => (
+                    <span className="block lg:w-32">
+                      <StatusBadge tone={p.active && p.mandatory ? 'info' : 'neutral'}>
+                        {t(!p.active ? 'off' : p.mandatory ? 'mandatory' : 'optional')}
                       </StatusBadge>
-                    ) : (
-                      <StatusBadge tone="neutral">{t('off')}</StatusBadge>
-                    ),
+                    </span>
+                  ),
                 },
               ]}
               actions={{

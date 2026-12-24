@@ -7005,7 +7005,7 @@
       "per_kw": "Amount per kW",
       "per_hp": "Amount per HP"
     },
-    "name": "Pipeline name",
+    "name": "Name on the lead screens",
     "lockHours": "Hours a lead stays with its caller",
     "lockHoursHelper": "From 1 to 720.",
     "sla": "Minutes until a new lead is called",
@@ -7137,8 +7137,7 @@
     "removeTitle": "{count, plural, one {Remove {name}?} other {Remove # stages?}}",
     "removeBody": "{count, plural, one {{names} leaves the leads board.} other {{names} leave the leads board.}} Leads that passed through keep their history. Your other changes are saved too.",
     "removeConfirm": "Save and remove",
-    "nameSection": "Name on the lead screens",
-    "nameHelper": "What the leads board and the lead forms call it.",
+    "nameHelper": "What the leads board and the lead forms call this pipeline.",
     "nameShort": "Use a name of two letters or more.",
     "nameTwice": "Another stage has this name. Choose a different one.",
     "notMinutes": "Enter a whole number of minutes, or leave it empty for no limit.",
@@ -9435,7 +9434,7 @@
     "pageToken": "Facebook Page access key",
     "pageTokenHelper": "Paste the Page access key from Facebook. It is locked away when saved and never shown again.",
     "pageTokenKept": "A Page access key is saved. Paste a new one only to replace it.",
-    "save": "Save form",
+    "save": "Save source",
     "saved": "{name} is saved.",
     "keysHeading": "Website keys",
     "keysIntro": "The website sends its enquiries with one of these keys. Its leads go to the business line above.",
@@ -9476,9 +9475,9 @@
     "moreFor": "More for {name}",
     "pageHeading": "Facebook Page",
     "keysOff": "Keys turned off",
-    "otherKeys": "Keys for no website",
+    "otherKeys": "Keys without a website",
     "otherKeysIntro": "For a form or an app that names the business line itself in each enquiry. A key for a website is made on that website's own page.",
-    "noOtherKeys": "There are none."
+    "noOtherKeys": "There are none that are on."
   },
   "qualification": {
     "heading": "Lead details",

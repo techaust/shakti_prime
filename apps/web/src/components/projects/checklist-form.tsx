@@ -115,6 +115,29 @@ export function ChecklistForm({
     else publish();
   }
 
+  const addButton = (
+    <Button
+      id={ADD}
+      variant="secondary"
+      aria-disabled={full || undefined}
+      onClick={() => {
+        if (full) return;
+        newRows.current += 1;
+        const rowId = `new-${String(newRows.current)}`;
+        change((rows) => [
+          ...rows,
+          { rowId, key: undefined, name: '', kind: 'yes_no', min: '', max: '' },
+        ]);
+        setTimeout(() => {
+          document.getElementById(rowPlace('item', rowId, 'box'))?.focus();
+        });
+      }}
+    >
+      <AddIcon aria-hidden />
+      {t('addItem')}
+    </Button>
+  );
+
   return (
     <FormPage
       title={title}
@@ -138,7 +161,7 @@ export function ChecklistForm({
           <EmptyState
             title={t('none')}
             message={t(items.length === 0 ? 'noItems' : 'noneNote')}
-            className="py-8"
+            action={addButton}
           />
         ) : (
           <MovableRows
@@ -203,26 +226,7 @@ export function ChecklistForm({
           />
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            id={ADD}
-            variant="secondary"
-            aria-disabled={full || undefined}
-            onClick={() => {
-              if (full) return;
-              newRows.current += 1;
-              const rowId = `new-${String(newRows.current)}`;
-              change((rows) => [
-                ...rows,
-                { rowId, key: undefined, name: '', kind: 'yes_no', min: '', max: '' },
-              ]);
-              setTimeout(() => {
-                document.getElementById(rowPlace('item', rowId, 'box'))?.focus();
-              });
-            }}
-          >
-            <AddIcon aria-hidden />
-            {t('addItem')}
-          </Button>
+          {form.length === 0 ? null : addButton}
           {full ? <p className="text-text-muted">{t('tooMany')}</p> : null}
         </div>
       </form>

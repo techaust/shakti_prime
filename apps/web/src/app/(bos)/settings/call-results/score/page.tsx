@@ -9,6 +9,7 @@ import { navRequires } from '../../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../../screens/access';
 import { callResultsPlace } from '../../../../../screens/call-results';
 import { firstFailure } from '../../../../../screens/result';
+import { inSentence } from '../../../../../screens/settings-words';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,10 @@ export default async function ScoreEditPage({
       </Page>
     );
   }
-  const values = { company: companyName ?? '', line: segment === null ? '' : lines(segment) };
+  const values = {
+    company: companyName ?? '',
+    line: segment === null ? '' : inSentence(lines(segment)),
+  };
   return (
     <ScoreForm
       key={back}

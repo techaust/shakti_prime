@@ -93,6 +93,25 @@ export function OutcomesForm({
     });
   }
 
+  const addButton = (
+    <Button
+      id={ADD}
+      variant="secondary"
+      aria-disabled={free === undefined || undefined}
+      onClick={() => {
+        if (free === undefined) return;
+        const rowId = crypto.randomUUID();
+        change((all) => [...all, { rowId, key: free, label: '', nextAction: 'callback' }]);
+        setTimeout(() => {
+          document.getElementById(place(rowId, 'label'))?.focus();
+        });
+      }}
+    >
+      <AddIcon aria-hidden />
+      {t('addOutcome')}
+    </Button>
+  );
+
   return (
     <FormPage
       title={t('outcomes')}
@@ -113,7 +132,7 @@ export function OutcomesForm({
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormFailure failure={formFailure} />
         {form.length === 0 ? (
-          <EmptyState title={t('outcomesNone')} message={t('outcomesEmpty')} className="py-8" />
+          <EmptyState title={t('outcomesNone')} message={t('outcomesEmpty')} action={addButton} />
         ) : (
           <ul aria-label={t('outcomes')} className="border-border flex flex-col border-t">
             {form.map((d, i) => {
@@ -202,22 +221,7 @@ export function OutcomesForm({
           </ul>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button
-            id={ADD}
-            variant="secondary"
-            aria-disabled={free === undefined || undefined}
-            onClick={() => {
-              if (free === undefined) return;
-              const rowId = crypto.randomUUID();
-              change((all) => [...all, { rowId, key: free, label: '', nextAction: 'callback' }]);
-              setTimeout(() => {
-                document.getElementById(place(rowId, 'label'))?.focus();
-              });
-            }}
-          >
-            <AddIcon aria-hidden />
-            {t('addOutcome')}
-          </Button>
+          {form.length === 0 ? null : addButton}
           {free === undefined ? <p className="text-text-muted">{t('keysFull')}</p> : null}
         </div>
       </form>

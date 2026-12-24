@@ -70,7 +70,7 @@ export function StepsOfLine({
             header: t('step'),
             primary: true,
             cell: (s) => (
-              <span className="flex gap-3">
+              <span className="flex gap-3 lg:w-72">
                 <span className="text-text-muted w-4 shrink-0 font-normal tabular-nums">
                   {s.number}
                 </span>
@@ -116,7 +116,7 @@ function StepAsksCell({
 }) {
   const t = useTranslations('projectSteps');
   return (
-    <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5 lg:w-64">
       {checks === 0 ? (
         <span className="text-text-muted">{t('noChecklist')}</span>
       ) : (

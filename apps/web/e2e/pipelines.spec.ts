@@ -123,7 +123,7 @@ test.describe('Settings › Call results and scores as an Executive', () => {
     ).check({ force: true });
     await expect(page).toHaveURL(/line=residential_rooftop/);
     await expect(
-      page.getByText('RCREF has no list of its own for Home rooftop solar.'),
+      page.getByText('RCREF has no list of its own for home rooftop solar.'),
     ).toBeVisible();
   });
 

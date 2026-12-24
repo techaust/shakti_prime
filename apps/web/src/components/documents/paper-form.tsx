@@ -20,6 +20,7 @@ import {
 } from '../../screens/document-values';
 import { kindOf, papersOfStep } from '../../screens/papers';
 import { settingHref } from '../../screens/setting-address';
+import { inSentence } from '../../screens/settings-words';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
@@ -103,7 +104,7 @@ export function PaperForm({
   const known = new Set(listed.map((p) => p.requirementKey));
   const stepName = (key: string) =>
     docs(`step.${key as (typeof DOCUMENT_STEP_KEYS)[DocumentFlow][number]}`);
-  const where = { company, flow: docs(`flow.${flow}`) };
+  const where = { company, flow: inSentence(docs(`flow.${flow}`)) };
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
