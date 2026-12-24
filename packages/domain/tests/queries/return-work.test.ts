@@ -142,7 +142,8 @@ beforeAll(async () => {
   await asMigrator(
     (m) => m`insert into bins (id, warehouse_id, code, kind, created_by) values
       (${quarantine}, ${s.hub}, 'Q1', 'quarantine', ${exec.id}),
-      (${surplus}, ${s.hub}, 'S1', 'surplus', ${exec.id})`,
+      (${surplus}, ${s.hub}, 'S1', 'surplus', ${exec.id}),
+      (${newId()}, ${s.otherHub}, 'R1', 'receiving', ${exec.id})`,
   );
   for (const e of [ONE, TWO, THREE]) {
     const manager = await createTestPrincipal('inventory_manager', [e]);
@@ -538,7 +539,9 @@ describe('what a return is started from', () => {
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
         return tx<{ no: number }[]>`
-          update dispatches set state = 'delivered', departed_at = now(), delivered_at = now()
+          update dispatches set state = 'delivered', departed_at = now(), delivered_at = now(),
+                 arrival_photo_file_id = (select arrival_photo_file_id from dispatches
+                                           where id = ${id('firstDelivery')})
            where id = ${transfer.dispatchId} returning dispatch_no as no`;
       }),
     );

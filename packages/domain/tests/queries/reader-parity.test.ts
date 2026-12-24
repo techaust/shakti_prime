@@ -233,6 +233,19 @@ import {
   readCountTabs,
 } from '../../src/queries/inventory/count-work';
 import {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from '../../src/queries/inventory/claim-work';
+import { listLeftovers } from '../../src/queries/inventory/leftovers';
+import {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from '../../src/queries/inventory/return-work';
+import {
   findDispatches,
   listDispatchWork,
   readDispatchTabs,
@@ -923,6 +936,27 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getWarrantyClaim: (ctx) => getWarrantyClaim(ctx, { entityId: 1, claimId: NO_CLAIM }),
   listClaimSerials: (ctx) => listClaimSerials(ctx, { entityId: 1, accountId: NO_CUSTOMER }),
   readWarrantyClaimCosts: (ctx) => readWarrantyClaimCosts(ctx, { entityId: 1, claimId: NO_CLAIM }),
+  // The returns, leftovers and warranty claims screens' reads (vs-returns).
+  listReturnWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'finished'] as const).map((view) => listReturnWork(ctx, { view, limit: 20 })),
+    ),
+  readReturnTabs: (ctx) => readReturnTabs(ctx, {}),
+  listReturnSources: async (ctx) =>
+    Promise.all(
+      (['customer', 'supplier'] as const).map((kind) => listReturnSources(ctx, { kind })),
+    ),
+  readReturnWaiters: (ctx) => readReturnWaiters(ctx, { entityId: 1, returnId: NO_RECORD }),
+  listLeftovers: (ctx) => listLeftovers(ctx, { limit: 20 }),
+  listClaimWork: async (ctx) =>
+    Promise.all(
+      (['with_us', 'with_vendor', 'finished'] as const).map((view) =>
+        listClaimWork(ctx, { view, limit: 20 }, QUOTES_AT),
+      ),
+    ),
+  readClaimTabs: (ctx) => readClaimTabs(ctx, {}),
+  listCustomerProducts: (ctx) => listCustomerProducts(ctx, { accountId: NO_CUSTOMER }, QUOTES_AT),
+  readClaimLog: (ctx) => readClaimLog(ctx, { entityId: 1, claimId: NO_CLAIM }),
   // TC2: a connector's cursor (its definer refuses anyone but the connector) and a connector as
   // the Executive sees it.
   readTallyCursor: (ctx) => readTallyCursor(ctx, { entityId: 1, company: 'Parity company' }),

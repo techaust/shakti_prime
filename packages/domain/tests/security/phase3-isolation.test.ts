@@ -66,6 +66,7 @@ import { recordVendorQuote } from '../../src/commands/procurement/quotes';
 import { setReorderRule } from '../../src/commands/procurement/reorder';
 import * as financeValuation from '../../src/queries/finance/stock-valuation';
 import * as availability from '../../src/queries/inventory/availability';
+import * as claimWork from '../../src/queries/inventory/claim-work';
 import * as countWork from '../../src/queries/inventory/count-work';
 import * as counts from '../../src/queries/inventory/counts';
 import * as dispatchGates from '../../src/queries/inventory/dispatch-gates';
@@ -78,8 +79,10 @@ import * as itemOrders from '../../src/queries/inventory/item-orders';
 import * as hubs from '../../src/queries/inventory/hubs';
 import * as jobDispatches from '../../src/queries/inventory/job-dispatches';
 import * as labels from '../../src/queries/inventory/labels';
+import * as leftovers from '../../src/queries/inventory/leftovers';
 import * as reports from '../../src/queries/inventory/reports';
 import * as reservations from '../../src/queries/inventory/reservations';
+import * as returnWork from '../../src/queries/inventory/return-work';
 import * as returns from '../../src/queries/inventory/returns';
 import * as serialSearch from '../../src/queries/inventory/serial-search';
 import * as stock from '../../src/queries/inventory/stock';
@@ -813,6 +816,38 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     warranty.listClaimSerials(ctx, { entityId: E, accountId: w.f.account }),
   readWarrantyClaimCosts: (ctx) =>
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
+  // The returns, leftovers and warranty claims screens' reads (vs-returns).
+  listReturnWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'finished'] as const).map((view) =>
+        returnWork.listReturnWork(ctx, { view, limit: 100 }),
+      ),
+    ),
+  readReturnTabs: (ctx) => returnWork.readReturnTabs(ctx, {}),
+  listReturnSources: async (ctx) =>
+    Promise.all(
+      [{}, { q: w.f.tag }].map((words) =>
+        returnWork.listReturnSources(ctx, { kind: 'customer', ...words }),
+      ),
+    ),
+  'listReturnSources, receipts': async (ctx) =>
+    Promise.all(
+      [{}, { q: w.f.tag }].map((words) =>
+        returnWork.listReturnSources(ctx, { kind: 'supplier', ...words }),
+      ),
+    ),
+  readReturnWaiters: (ctx) =>
+    returnWork.readReturnWaiters(ctx, { entityId: E, returnId: ids.customerReturn }),
+  listLeftovers: (ctx) => leftovers.listLeftovers(ctx, { limit: 100 }),
+  listClaimWork: async (ctx) =>
+    Promise.all(
+      (['with_us', 'with_vendor', 'finished'] as const).map((view) =>
+        claimWork.listClaimWork(ctx, { view, limit: 100 }),
+      ),
+    ),
+  readClaimTabs: (ctx) => claimWork.readClaimTabs(ctx, {}),
+  listCustomerProducts: (ctx) => claimWork.listCustomerProducts(ctx, { accountId: w.f.account }),
+  readClaimLog: (ctx) => claimWork.readClaimLog(ctx, { entityId: E, claimId: ids.claim }),
   // U1
   listVendors: (ctx) => vendorQueries.listVendors(ctx, { limit: 100, includeArchived: true }),
   findVendorsNamed: (ctx) =>
@@ -871,6 +906,7 @@ const READ_NAME = /^(read|list|get|load|search|resolve|find|preview)[A-Z]/;
 
 const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   availability,
+  claimWork,
   counts,
   countWork,
   dispatchGates,
@@ -883,9 +919,11 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   itemOrders,
   jobDispatches,
   labels,
+  leftovers,
   reports,
   reservations,
   returns,
+  returnWork,
   serialSearch,
   stock,
   stockLists,
