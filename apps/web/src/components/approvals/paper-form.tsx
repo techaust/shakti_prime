@@ -173,6 +173,7 @@ export function PaperForm({
             <div className="flex min-w-0 flex-col gap-4">
               <RadioField
                 legend={t('question')}
+                look="cards"
                 name="paper-kind"
                 value={values.pick}
                 onValueChange={(pick) => {

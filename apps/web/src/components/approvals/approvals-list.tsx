@@ -112,6 +112,7 @@ export function ApprovalsList({
       id: 'since',
       header: t(side === 'todo' ? 'list.since' : 'list.waited'),
       numeric: true,
+      phoneLabel: null,
       cell: ({ since }) => {
         const days = daysBetween(istDay(new Date(since)), today);
         return (
