@@ -28,9 +28,9 @@ $$;
 revoke execute on function app.retention_customers(uuid) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
 
--- 2. The named default for the files a person sent on WhatsApp: they go with the customer, as an
---    erasure takes them. With false they stay on the blanked chat until the three years of the chat's
---    own files are over. The owner is asked; his answer changes this one line.
+-- 2. The files a person sent on WhatsApp go with the customer (the owner, 24-12-2026), as an erasure
+--    takes them. The rule stands here alone. With false they would stay on the blanked chat until
+--    the three years of the chat's own files are over.
 create or replace function app.retention_takes_chat_files() returns boolean
   language sql immutable set search_path = '' as $$
   select true
@@ -272,6 +272,9 @@ update public.opportunities
 --    whole with nothing kept, which only a person's request may open; a paper of a project stays with
 --    it here as there, though a customer with a project has an order and is never reached. It answers
 --    the files they were and the ids whose audit rows are blanked, and marks no file itself.
+--    The rules stand twice, because a job may ask for no permission a person holds and so cannot
+--    call that function: A CHANGE TO ONE MUST BE MADE IN THE OTHER, app.erase_privacy_projects()
+--    and this one. The test "the same papers and files an erasure of the person takes" compares them.
 create or replace function app.retention_papers(p_accounts uuid[], p_threads uuid[],
                                                 out files uuid[], out audit text[])
   language plpgsql volatile set search_path = '' as $$
@@ -323,8 +326,8 @@ revoke execute on function app.retention_papers(uuid[], uuid[]) from public, app
 --       bill, what was typed into their sizings; the notes on the timeline and in the Agent Inbox;
 --       the assistants' notes and what the Co-pilot wrote;
 --     - the papers with the last digits of the identity numbers on them, the uploads never filed,
---       the number and the person's own words of the WhatsApp chats and, by the named default
---       app.retention_takes_chat_files(), the files the person sent there. A file's name goes at
+--       the number and the person's own words of the WhatsApp chats and, as
+--       app.retention_takes_chat_files() says, the files the person sent there. A file's name goes at
 --       once and its bytes at the next hourly sweep (`bytes_pending`);
 --     - what the import rows that made them said, and every text and number in the audit rows about
 --       them (owner, 13-10-2026).
@@ -451,7 +454,7 @@ begin
       continue when exists (select 1 from pg_catalog.unnest(v_leads) l(id)
                              where not app.lead_is_stale(l.id, v_cutoff));
 
-      -- Their papers (step 9), and the files the person sent on WhatsApp by the named default.
+      -- Their papers (step 9), and the files the person sent on WhatsApp.
       select p.files, p.audit into v_files, v_paper_ids
         from app.retention_papers(v_ids, v_threads) p;
       if app.retention_takes_chat_files() then

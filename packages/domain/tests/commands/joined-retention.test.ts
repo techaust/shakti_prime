@@ -852,7 +852,7 @@ describe('what goes with them, as in an erasure', () => {
     ]);
   });
 
-  it('the files the person sent on WhatsApp, as the one named default says', async () => {
+  it('the files the person sent on WhatsApp go too; with the rule turned round they would stay', async () => {
     const [kept, joined] = [await customer(), await customer()];
     const chats = [await chatOf(kept), await chatOf(joined)];
     const photos = chats.map((c) => c.photo);
