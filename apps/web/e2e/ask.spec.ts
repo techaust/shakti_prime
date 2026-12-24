@@ -17,20 +17,16 @@ import {
 /** The stand-in's answer: a cited stage with open leads (the seed gives each company some). */
 const ANSWERED = /has \d+ open leads/;
 
-/** The answer's sources and its figure card, which every answer of the stand-in has. */
-async function expectSourcesAndFigure(open: Locator): Promise<void> {
+/** The answer's source, and its amount: one that nothing names stands in its sentence, on no card. */
+async function expectSourceAndAmount(open: Locator): Promise<void> {
   await expect(
     open
       .getByRole('region', { name: 'Where this comes from' })
       .first()
       .getByText('Stage of a lead'),
   ).toBeVisible();
-  await expect(
-    open
-      .getByRole('region', { name: 'Figures in this answer' })
-      .first()
-      .getByText(/^₹[\d,]+\.\d{2}$/),
-  ).toBeVisible();
+  await expect(open.getByRole('article').first()).toContainText(/₹[\d,]+\.\d{2}/);
+  await expect(open.getByRole('region', { name: 'Figures in this answer' })).toHaveCount(0);
 }
 
 /** Goes to Files through the search box, which goes there without loading the page anew. */
@@ -84,7 +80,7 @@ test.describe('as a General Manager', () => {
     // The citation is a numbered link to its record, never the raw mark.
     await expect(open).not.toContainText('[ref:');
     await expect(open).not.toContainText('[unsourced]');
-    await expectSourcesAndFigure(open);
+    await expectSourceAndAmount(open);
     await expectNoAxeViolations(page);
 
     await expect(page.getByRole('heading', { name: question, level: 1 })).toBeVisible();
@@ -206,7 +202,7 @@ test.describe('as the snapshot company’s Executive', () => {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const open = page.getByRole('region', { name: question });
     await expect(open.getByRole('article')).toContainText(ANSWERED, { timeout: 45_000 });
-    await expectSourcesAndFigure(open);
+    await expectSourceAndAmount(open);
     await expectNoAxeViolations(page);
     await snap(page, 'ask', { mask: [earlierOnes(page), page.locator('main time')] });
     await deleteIt(page);

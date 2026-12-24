@@ -107,7 +107,7 @@ test.describe('as an Executive', () => {
     ).toBeVisible();
     await expect(page.getByText('Management and Accounts')).toBeVisible();
     await expect(page.getByText(SNAPSHOT_RECORDING.transcript)).toBeVisible();
-    await expect(page.getByLabel('What was said', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
     await expectNoAxeViolations(page);
     // The browser's own player is drawn differently as it loads the recording.
     await snap(page, 'knowledge-recording', {
