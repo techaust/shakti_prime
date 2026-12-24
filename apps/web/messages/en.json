@@ -3525,14 +3525,14 @@
       "tallyBatchIngest": "Records received from Tally",
       "tallySnapshotRecord": "Daily Tally check received",
       "tallySnapshotConfirm": "Daily Tally check confirmed",
-      "tallyHeartbeatRecord": "Tally connector checked in",
-      "tallyConnectorRegister": "Tally connector added",
+      "tallyHeartbeatRecord": "Office computer for Tally answered",
+      "tallyConnectorRegister": "Office computer for Tally added",
       "tallyConnectorMap": "Tally company linked",
       "tallyConnectorUnmap": "Tally company unlinked",
-      "tallyConnectorRotate": "New Tally connector key made",
-      "tallyConnectorRetireKey": "Old Tally connector key turned off",
-      "tallyConnectorRevoke": "Tally connector turned off",
-      "tallyConnectorRecordAlert": "Alert sent about a Tally connector",
+      "tallyConnectorRotate": "New key made for an office computer",
+      "tallyConnectorRetireKey": "Old key of an office computer turned off",
+      "tallyConnectorRevoke": "Office computer for Tally stopped",
+      "tallyConnectorRecordAlert": "Alert sent about an office computer",
       "countStart": "Stock count started",
       "countRecord": "Item counted",
       "countRecount": "Item asked to be counted again",
@@ -3614,7 +3614,7 @@
       "documentIntakeReject": "Rejected a document sent on WhatsApp",
       "documentIntakeView": "Opened a document sent on WhatsApp",
       "tallyCompanyReadAgain": "Tally company read again from the start",
-      "tallyReleasePublish": "New Tally connector version published",
+      "tallyReleasePublish": "New version of the Tally program added",
       "privacyRequestLog": "Privacy case logged",
       "privacyRequestStart": "Privacy case started",
       "privacyRequestAnswer": "Privacy case answered",
@@ -4290,7 +4290,7 @@
       "reappeared": "Records back in Tally",
       "tallyCompany": "Tally company",
       "nextKeyHint": "New key ends with",
-      "refused": "Tally records the connector could not send",
+      "refused": "Tally records the office computer could not send",
       "held": "Tally records held back for Accounts",
       "alert": "Alert",
       "countScope": "What the count covers",
@@ -4748,8 +4748,8 @@
         "other": "Other"
       },
       "tallyAlert": {
-        "silent": "Tally connector stopped checking in",
-        "rows_held": "Tally connector holding records it could not send"
+        "silent": "Office computer went silent",
+        "rows_held": "Office computer holds records it could not send"
       },
       "tallySnapshotState": {
         "receiving": "Arriving in parts",
@@ -6278,7 +6278,7 @@
     "tally": {
       "heading": "Tally",
       "intro": "Each Tally company the office computer sends records from, and when it last checked in. Records in Tally reach the system within a few minutes while the computer is on.",
-      "caption": "Each Tally company and its connector",
+      "caption": "Each Tally company and its office computer",
       "empty": "No office computer is set up yet. Set one up on the Tally page.",
       "otherCompany": "A company you are not working in",
       "never": "Not yet",
@@ -6287,7 +6287,7 @@
       "noneSetAside": "None",
       "noProblem": "Reading normally",
       "columns": {
-        "connector": "Connector",
+        "connector": "Office computer",
         "company": "Company",
         "health": "Checking in",
         "lastCheckIn": "Last check-in",
@@ -6296,7 +6296,7 @@
         "setAside": "Set aside",
         "problem": "Reading",
         "lastSync": "Last records received",
-        "version": "Connector version"
+        "version": "Version"
       },
       "health": {
         "ok": "On time",
@@ -6316,9 +6316,9 @@
         "bad_url": "Its download address is not on the release page.",
         "bad_signature": "Its signature did not check out, so it was not trusted.",
         "download_failed": "The download failed. The computer tries again the next day, three tries in all.",
-        "too_large": "The file was larger than a connector can be.",
+        "too_large": "The file was larger than the program can be.",
         "wrong_hash": "The file did not match its check code.",
-        "folder_unsafe": "The connector’s folder on the office computer is open to other accounts. Lock it as the setup guide says, and the computer tries again the next day.",
+        "folder_unsafe": "The program’s folder on the office computer is open to other accounts. Lock it as the setup guide says, and the computer tries again the next day.",
         "failed_to_start": "The new version did not start, so the computer kept the version it runs.",
         "no_heartbeat": "The new version did not reach the system, so the computer kept the version it runs.",
         "rolled_back": "The new version stopped working, so the last good version was put back."
@@ -12706,7 +12706,7 @@
     "readAgain": {
       "act": "Read again from the start",
       "title": "Read {tally} again from the start",
-      "intro": "Do this only after Tally was restored from a backup. The connector reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
+      "intro": "Do this only after Tally was restored from a backup. The office computer reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
       "reason": "Why it is read again",
       "reasonHelper": "Say which backup was restored and its date. It is kept in the activity log.",
       "submit": "Read from the start",
