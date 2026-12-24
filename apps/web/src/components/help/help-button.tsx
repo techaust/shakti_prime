@@ -1,11 +1,11 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { HelpIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
+import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
 
@@ -69,7 +69,7 @@ export function HelpButton() {
         onFocus={preloadPanel}
         onClick={showHere}
       >
-        <HelpIcon aria-hidden />
+        <ShellIcon name="help" />
       </Button>
       {draw({
         open,

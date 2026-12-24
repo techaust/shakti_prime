@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and both reviews' findings mended (lanes 798 and 809), 24-12-2026; part two is not begun |
-| Next step | the lead's look at the fixes, then the prep lane makes the pictures of the whole app |
+| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, both reviews' findings mended (lanes 798 and 809), and put on the line that goes first, `fix/fu-customers-across` (lane 834), 24-12-2026; part two is not begun |
+| Next step | GitHub's run on the report commit of lane 896 (the last pictures), whose entry names the pictures it will still find out of date; then the merge, behind `fix/fu-customers-across` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -572,6 +572,105 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 **Not run:** the rest of the security suite (no command, policy or migration changed), the journeys not named above, and no journey on a fresh database after the first. The pictures are the prep's: the outlines, the rings, the marks and the width of the settings change many.
 
 **Left alone,** as the lead ruled: M5, M6, M7, M8, L10 and L11. L12 is each area's. The open points of lane 798 stand.
+
+### 24-12-2026, seat 18, lane 834: on the line (cloud worktree)
+`origin/fix/fu-customers-across` is taken in by merge commits: `47f821d6e` (`1176427af`), and its two later test commits, `b2c2f987a` (`e9184b407`), without a conflict. `packages/db` is equal to theirs, so no migration is this branch's.
+
+**The clashes.** The lead's twelve, and one more, `tools/copy-lint/copy-lint.config.json`.
+
+| File | Settled |
+|---|---|
+| `e2e/design.spec.ts` | both sides whole |
+| `en.json` | both whole (`merge-json.py`): no key was changed by both; every key was compared with both sides afterwards |
+| `design/page.tsx` | four views under one address: colours, parts, more parts, form |
+| `parts-gallery.tsx` | their `Shelf` from its own file, our `ListFilters` |
+| `profile-menu.tsx` | our items; every failure said by `useSayError()` |
+| `use-company-switch.ts` | our question before leaving, their lost answer (`connection_lost`) and wait for the sentence |
+| `i18n/add-messages.tsx` | our joining of groups, which also joins a page's own error sentences to the short set |
+| `i18n/client-messages.tsx` | their sentences and `auth` groups first, then our cut to the names this person can meet; `PageErrorSentences` and `PageMessages` both |
+| `client-namespaces.test.ts` | their `pattern` in place of our `parts`; the cases of both |
+| `nav.ts` | our icons and no groups; their notes; the catalogue by `anyOf`; Teams with our Settings icon |
+| `docs/08-design-system.md` | our rows, with their third view of `/design` and their rule on classes no token makes |
+| `reader-parity.test.ts` | the readers of both |
+| `copy-lint.config.json` | theirs: its list of button keys holds all of ours |
+
+**What no conflict showed.**
+- Teams has its line in the settings, "Teams: Who leads which callers", beside Team members, for the Executive alone (`menu.test.ts`: 24 screens in place of 23), with words for the search.
+- Our own readers of `errors.*` moved to `useSayError()`: the sign-out, the person's menu, taking new leads, the company switcher. `useContrastChoice` now hands on the key alone. `use-error-words.ts` is the only file that reads the group.
+- `instrumentation-client.ts`, `history-first.ts` and `app/providers.tsx` are theirs to the letter, and `leaveGuard` stands nowhere.
+- Two pages new since then did not keep the header's rules. Teams drew Add a team in the page's body: it is the header's main button now. The order without prices handed over its way back as a button (`actions`): it has the way back above the title and its state beside it, as `/design` shows them. Neither joined the list of pages still to move.
+- The list of reads over several companies (`several-company-reads.ts`, new on their side) lacked our `ownPresences`: it stands under "own rows", beside `ownPresence`.
+
+**The weight.** After the merge eleven pages were over their limit in `js-budget.json` by 0.1 to 1.1 kB: both sides had added to the shell. No limit moved. The shell gives the weight back instead, 1.4 to 2.2 kB on a staff page: its eleven own icons (search, bell, Help, Talk and the rest) come from the sprite the menu's lines already use, and what signing out and changing the company do loads with the menu each stands in. All 139 pages are within their limits; the least room is 0.6 kB, on `/calling`. The lines of `/settings` (177.8 of 183) and `/admin/teams` (208.2 of 210) both stay.
+
+`/leads` for a tele-caller, compressed, limit 55 kB: **20.3 kB** on the fresh seed with 16 leads, **29.0 kB** with a full page of 50. The open point of lanes 692 and 798 is closed.
+
+**What the journeys showed,** which no conflict did:
+- A press whose answer got lost reads "The answer did not arrive" since fu-error-words, also from the shell: three journeys waited for the older words.
+- The list of the settings has 22 lines for the Executive.
+- `purchase-orders.spec.ts` changes the company of an order not saved, and then the top bar's. The shell asks about unsaved work before a change of company, so the journey now answers it. The page does as before.
+
+**Checks,** on the last commit before this report. The build is of `7a9ccdd53`: what came after it changes journeys, pictures, this file and one comment.
+
+| Check | Result |
+|---|---|
+| Typecheck, the whole lint, `format:check`, copy lint | clean |
+| Unit tests, none from the cache | web 3,160 and 1 skipped, domain 4,432, contracts 382, ui 253, db 240, tokens 218, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20: all pass |
+| `several-company-reads`, `reader-parity`, `own-presences` on Postgres | 23 pass; the rest of the security suites was not run here, since no schema, policy or query changed on this branch beside them: GitHub runs them |
+| Build and `js-budget` | 139 pages within their limits |
+| Journeys, `desktop-light`, fresh database | the whole suite, not only the seven asked for: 644 passed, 12 skipped, 5 failed for the three reasons above; the five pass since |
+| Document links | one false alarm, theirs: `fu-label-files.md` names the branch of the status documents, which reads like a folder |
+
+Journeys on a phone, fresh database (shell, teams, orders without prices, leave-guard, public, profile, purchase orders): 121 passed, 7 skipped.
+
+**Pictures.** `design-form` in its three projects, each on a fresh database, made and then compared (20 passed each time), and looked at: the four views, the way back, the state, Undo and Save, and the week's boxes stand as built. No other picture is changed here; the rest are the lead's.
+
+Making them showed a fault in every picture of a staff page: the counts of the bell and the Agent Inbox stand past the edge of their buttons, so a sliver of the number stood beside the mask, and it changes from run to run. `snap.css` leaves the counts out now. The lead's run on this commit has it.
+
+**Open.**
+- The pictures of the whole app, the lead's.
+- `/settings` and `/admin/teams` have lines of their own in `js-budget.json`: they need the owner's `checks-ok`.
+- `/calling` has 0.6 kB of room and eight more pages 1.0 to 1.3, so an area that adds to one of them must give weight back.
+
+### 24-12-2026, the lead: the pictures, after two of GitHub's runs
+
+Taken from the runs, each looked at: 439 and then 104. `main` to #479 is in. For the seat, on fresh databases in the Linux image:
+- **New, so GitHub cannot make them:** `menu-executive`, `menu-tele-caller`, `person-menu`, `settings` in the three projects, and `phone-bar` on the phone (`shell.spec.ts:668`, `:680`, `:942`, `:1368`, `:715`).
+- **`stock-valuation-month` holds the message that something was saved** (a green edge over its first line on the phone, a line at its foot on the computer): the journey waits until it has gone, then the picture. Look for others of the kind among the element pictures.
+- **`project-documents`** (`document-collection.spec.ts:48`) failed again in dark and on the phone with no new picture: see whether it stands still.
+- `support/parts.ts` no longer reads folders that change under it; `settings-page.test.ts` knows Teams; the letter after wrong passwords names the menu as it now is.
+
+### 24-12-2026, seat 18, lane 896: the last pictures (cloud worktree)
+
+**Sixteen pictures,** made in the Linux image one project at a time, each on a fresh database, compared on a second one with nothing changed, and each opened:
+- `menu-executive`: the four daily screens, "All work" with its areas, Stock open at Stock counts, Reports, and Settings at the foot; on the phone also Talk to Shakti, Help for this screen and the person.
+- `menu-tele-caller`: one list of nine screens, Customers marked; on the phone Help and the person under it.
+- `person-menu`: the name and role, the four companies' new leads, the three pages, light or dark, stronger contrast, Sign out.
+- `settings`: the six groups, in three columns on the computer and one on the phone.
+- `phone-bar` (phone): Home marked, Orders, Payments, Leads, Menu.
+- `stock-valuation-month`, made again in the three projects: the month, its figures and its two versions, with no message over them. On the phone its last row still touches the bar at the foot, one pixel, as before.
+
+**The menu's picture was as long as the page behind it** (1,857 pixels for the Executive on the phone, 6,191 for the tele-caller, whose page is the list of customers), so it would have changed with every customer another journey adds. The menu is as tall as any screen, and `snap()` made the screen as tall as the page. A picture with a `screenHeight` keeps that height now, and the two menus are taken at 1,200. The four other pictures with a `screenHeight` are shorter than theirs, so nothing changes for them.
+
+**What did not stand still.**
+- `stock-valuation-month`: the picture came right after "The stock check is corrected", whose message stays four seconds. The journey waits until it has gone (`savedMessagesGone()` in `support/snap.ts`, the wait the loans journey has).
+- `project-documents` stands still. In run 51536677895 it passed, then `documents-to-check`, the next test of the file, was out of date; the file runs one test after the other, so all of it ran again on the same database, where the first try had already asked the customer today. The tab then showed today's ask, and a second ask is refused, so no later try could pass. The journey pictures the tab and asks only while the ask is the seed's of 1 April; the refusal is checked every time. The picture is unchanged.
+
+| Test | Each of the three projects |
+|---|---|
+| `stock-valuation.spec.ts:35` | made once, then compared on 4 fresh databases: 4 of 4 |
+| `document-collection.spec.ts:48` | 5 of 5 on fresh databases with the picture, then 5 of 5 on one where the ask was already made |
+
+**Other element pictures.** Of the 764 pictures on the branch, only `stock-valuation-month` held a message (searched by the message's colours, then the dialogs looked at). Twelve more could: they come within seconds of a saved message on the same page, and wait now: `stock-move-dialog`, `stock-reverse-dialog`, `project-hold-dialog`, `privacy-erase-dialog`, `quote-send-dialog`, `reconciliation-waiting-receipt`, `salary-sheet-versions`, `tally-read-again-row`, and the warranty dialogs identify, replace, rma and settle.
+
+**Nine pictures changed that this lane does not commit,** since it was asked for no others. All nine are out of date, none is a fault: a journey stops at its first picture that differs, so GitHub's two runs never reached them, and its next run will fail on them.
+- Phone: `warranty-identify-dialog`, `warranty-replace-dialog`, `warranty-rma-dialog`, `warranty-settle-dialog`, `stock-reverse-dialog` ("Cancel" is now "Not now", and the labels are larger).
+- `salary-sheet-versions` in the three projects: the label breaks over two lines on the phone; on the computer the table is one pixel narrower, and in light the row is no longer lit under the pointer, which this lane's wait moves away.
+- `documents-to-check` in light still shows the frame from before this slice.
+
+By the same reading, 33 more pictures, not run here, stand after one that the second run replaced and were in neither run, so some or all of them may be out of date too: `stock-hubs` (dark, phone), `order-builder`, `dealer-credit`, `project-page-engineer`, `quote-builder`, `surplus-list`, `concierge-review`, `concierge-review-print` and `copilot-review` (three projects each), `sizing-review` (light, dark), `orchestrator-review` (dark), and on the phone `set-password-saved`, `two-factor-codes`, `schedule-time-away` and `concierge-handoffs`.
+
+**Checks:** the picture runs, 37 passed twice on the phone and 36 twice in light and in dark (`phone-bar` skipped there); typecheck of `web`, the lint of `apps/web/e2e`, its 48 support tests, copy lint and `format:check`, clean; document links, the one false alarm in `fu-label-files.md`. The build is of `5935aa194`: only journeys, pictures and this file changed after it. The security suites and the whole journey suite were not run, since nothing of the app changed.
 
 ## Review
 

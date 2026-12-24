@@ -67,18 +67,16 @@ export function OrderWithoutPricesScreen({
     <Page
       width="detail"
       title={order.soNo}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          {order.creditHeld ? (
-            <StatusBadge tone="warning">{t('heldForCredit')}</StatusBadge>
-          ) : (
-            <StatusBadge tone={ORDER_STATE_TONE[order.state]}>
-              {t(`state.${order.state}`)}
-            </StatusBadge>
-          )}
-          {order.customerName}
-        </span>
+      badge={
+        order.creditHeld ? (
+          <StatusBadge tone="warning">{t('heldForCredit')}</StatusBadge>
+        ) : (
+          <StatusBadge tone={ORDER_STATE_TONE[order.state]}>
+            {t(`state.${order.state}`)}
+          </StatusBadge>
+        )
       }
+      description={order.customerName}
       back={{ href: '/orders', label: t('page.back') }}
     >
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">

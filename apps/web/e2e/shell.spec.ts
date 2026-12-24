@@ -30,6 +30,12 @@ const teammateCustomer = () => `Leaver customer team ${projectName()} 1`;
 
 const isPhone = () => projectName() === 'phone';
 
+/**
+ * The screen the menu's own pictures are taken on, taller than the Executive's menu with a section
+ * open: the menu is as tall as the screen, and the page behind it as long as its rows.
+ */
+const MENU_SCREEN = 1200;
+
 /** Opens the search box and gives back its dialog. */
 async function openPalette(page: Page) {
   await (await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())).click();
@@ -670,7 +676,11 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     const menu = isPhone() ? await openPhoneMenu(page) : mainMenu(page);
     await expect(menu.locator('[aria-current="page"]')).toHaveText('Stock counts');
     await expectNoAxeViolations(page);
-    await snap(page, 'menu-executive', { element: menu, unmasked: true });
+    await snap(page, 'menu-executive', {
+      element: menu,
+      unmasked: true,
+      screenHeight: MENU_SCREEN,
+    });
   });
 });
 
@@ -700,7 +710,11 @@ test.describe('the menu of a role with few screens, as a tele-caller', () => {
       await expect(page.getByRole('link', { name: 'Talk to Shakti' })).toHaveCount(0);
     }
     await expectNoAxeViolations(page);
-    await snap(page, 'menu-tele-caller', { element: menu, unmasked: true });
+    await snap(page, 'menu-tele-caller', {
+      element: menu,
+      unmasked: true,
+      screenHeight: MENU_SCREEN,
+    });
   });
 });
 
@@ -898,7 +912,9 @@ test.describe("the person's menu", () => {
         route.request().method() === 'POST' ? route.abort() : route.fallback();
       await page.route('**/home', lose);
       await line.click();
-      await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+      await expect(
+        page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+      ).toBeVisible();
       await expect(line).toHaveAttribute('aria-checked', before ?? '');
 
       await page.keyboard.press('Escape');
@@ -1030,7 +1046,9 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await page.route('**/admin/roles/**', lose);
     await choose();
     await question.getByRole('button', { name: 'Leave' }).click();
-    await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+    ).toBeVisible();
     await expect(seeLeads).toHaveValue(other);
     await page.unroute('**/admin/roles/**', lose);
     await choose();
@@ -1371,7 +1389,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(21);
+      await expect(settings(page)).toHaveCount(22);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

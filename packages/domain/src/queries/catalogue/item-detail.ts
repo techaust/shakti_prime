@@ -44,6 +44,7 @@ export async function readItemDetail(tx: Tx, itemId: string): Promise<ItemDetail
       item.purchaseUnitFactor === null ? null : trimZeros(item.purchaseUnitFactor),
     serialPattern: item.serialPattern,
     isStocked: item.isStocked,
+    takenOutByUndo: item.archivedByImport !== null,
     curve: curve.map((p) => ({ flowLph: trimZeros(p.flowLph), headM: trimZeros(p.headM) })),
   });
 }

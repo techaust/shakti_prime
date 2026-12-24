@@ -255,6 +255,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   getHrChoices: { dto: 'HrChoicesDto', run: (ctx) => hrQ.getHrChoices(ctx, { entityId: 1 }) },
   getLeaveScreen: { dto: 'LeaveScreenDto', run: (ctx) => hrQ.getLeaveScreen(ctx) },
+  getLeaveWithdrawal: {
+    dto: 'LeaveWithdrawalDto',
+    run: (ctx) => hrQ.getLeaveWithdrawal(ctx, { id: R.approvedLeave, lastDayKept: null }),
+  },
   listShifts: { dto: 'ShiftListDto', run: (ctx) => hrQ.listShifts(ctx, {}) },
   listLeaveTypes: { dto: 'LeaveTypeListDto', run: (ctx) => hrQ.listLeaveTypes(ctx, {}) },
   listHolidays: { dto: 'HolidayListDto', run: (ctx) => hrQ.listHolidays(ctx, { year: 2098 }) },

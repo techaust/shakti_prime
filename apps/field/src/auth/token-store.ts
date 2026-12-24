@@ -6,11 +6,17 @@ import * as SecureStore from 'expo-secure-store';
  * held in the Android Keystore (docs/07-security.md §2): the refresh token, the installation's id
  * (a random UUID from expo-crypto), the PIN as a salted SHA-256 and its wrong tries, and the
  * person's name and email for the screens while offline, and (F5) the oldest and newest app
- * versions the office named last, so the update gate holds after a restart with no network. The
+ * versions the office named last, so the update gate holds after a restart with no network. A
+ * sign-out the office has not heard of keeps the ended sign-in's refresh token here, and nowhere
+ * else, until it has. The
  * access token lives in memory only, and nothing is kept in the app's plain storage.
  */
 const KEYS = {
   refreshToken: 'shakti.refresh_token',
+  // When that token ends, on this phone's clock.
+  refreshTokenEnds: 'shakti.refresh_token_ends',
+  // A sign-out still to reach the office; kept across `clear()`.
+  owedSignOut: 'shakti.owed_sign_out',
   deviceId: 'shakti.device_id',
   pin: 'shakti.pin',
   pinTries: 'shakti.pin_tries',
@@ -19,6 +25,8 @@ const KEYS = {
   userId: 'shakti.user_id',
   // F5: the phone's alert token the office last accepted, so it is sent only when it changes.
   alertToken: 'shakti.alert_token',
+  // Whose sign-in the phone's Firebase token was fetched under; kept until the token is dropped.
+  alertTokenOf: 'shakti.alert_token_of',
   // F5: the versions the office named last; kept across a sign-out, since they are the app's.
   minimumVersion: 'shakti.minimum_version',
   latestVersion: 'shakti.latest_version',
@@ -31,6 +39,13 @@ const KEYS = {
 export interface KeptMinimum {
   version: string;
   known: boolean;
+}
+
+/** A sign-out the office has not heard of: the ended sign-in's token, and when it ends by itself. */
+export interface OwedSignOut {
+  refreshToken: string;
+  /** On this phone's clock, in milliseconds. */
+  until: number;
 }
 
 /** Readable only while the phone is unlocked, and never copied to another phone by a backup. */
@@ -76,7 +91,32 @@ export const tokenStore = {
     return made;
   },
   refreshToken: () => get(KEYS.refreshToken),
-  saveRefreshToken: (token: string) => set(KEYS.refreshToken, token),
+  /** Keeps the refresh token with its end, which is written first, so no token is without one. */
+  saveRefreshToken: async (token: string, ends?: number) => {
+    if (ends !== undefined) await set(KEYS.refreshTokenEnds, String(ends));
+    await set(KEYS.refreshToken, token);
+  },
+  /** When the refresh token ends, or null on a phone signed in before the end was kept. */
+  async refreshTokenEnds(): Promise<number | null> {
+    const value = Number(await get(KEYS.refreshTokenEnds));
+    return Number.isFinite(value) && value > 0 ? value : null;
+  },
+  forgetRefreshToken: () => remove(KEYS.refreshToken),
+  /** The sign-out still to reach the office, or null. */
+  async owedSignOut(): Promise<OwedSignOut | null> {
+    const raw = await get(KEYS.owedSignOut);
+    if (raw === null) return null;
+    try {
+      const value = JSON.parse(raw) as Partial<OwedSignOut>;
+      return typeof value.refreshToken === 'string' && typeof value.until === 'number'
+        ? { refreshToken: value.refreshToken, until: value.until }
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  saveOwedSignOut: (owed: OwedSignOut) => set(KEYS.owedSignOut, JSON.stringify(owed)),
+  forgetOwedSignOut: () => remove(KEYS.owedSignOut),
   /** Whether a PIN has been chosen on this phone since the person signed in. */
   hasPin: async () => (await get(KEYS.pin)) !== null,
   /** Keeps the PIN as a salted SHA-256, never as typed, and starts its wrong tries again. */
@@ -118,6 +158,10 @@ export const tokenStore = {
   saveSentAlertToken: (token: string) => set(KEYS.alertToken, token),
   /** F5: the office was told this phone has no alerts token (the permission was taken back). */
   forgetSentAlertToken: () => remove(KEYS.alertToken),
+  /** Whose sign-in this phone's Firebase token was fetched under, or null when it holds none. */
+  alertTokenOf: () => get(KEYS.alertTokenOf),
+  saveAlertTokenOf: (userId: string) => set(KEYS.alertTokenOf, userId),
+  forgetAlertTokenOf: () => remove(KEYS.alertTokenOf),
   /** F5: the oldest version the office accepts, as last known, or null before any answer. */
   async keptMinimum(): Promise<KeptMinimum | null> {
     const raw = await get(KEYS.minimumVersion);
@@ -137,11 +181,13 @@ export const tokenStore = {
   saveLatestVersion: (version: string) => set(KEYS.latestVersion, version),
   /**
    * Signs the phone out: every value but the installation's id is removed, and (F5) the versions,
-   * which are the app's, not the person's.
+   * which are the app's, not the person's. What the sign-out still has to do stays too: the
+   * office to tell (`owedSignOut`) and the Firebase token to drop (`alertTokenOf`).
    */
   async clear(): Promise<void> {
     await Promise.all([
       remove(KEYS.refreshToken),
+      remove(KEYS.refreshTokenEnds),
       remove(KEYS.pin),
       remove(KEYS.pinTries),
       remove(KEYS.person),

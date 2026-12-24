@@ -23,6 +23,8 @@ export const ItemDetailDto = ItemDto.extend({
   purchaseUnitFactor: z.string().nullable(),
   serialPattern: z.string().nullable(),
   isStocked: z.boolean(),
+  /** Out of sale by the undo of an import: a later file brings it back unless a person takes it out. */
+  takenOutByUndo: z.boolean(),
   curve: z.array(PumpCurvePointDto),
 }).strict();
 export type ItemDetailDto = z.infer<typeof ItemDetailDto>;

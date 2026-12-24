@@ -27,12 +27,12 @@ import {
 import {
   approveInboxItem as approveCommand,
   completeInboxItem as completeCommand,
-  countInbox as countInboxQuery,
+  countInboxAcross,
   dismissInboxItem as dismissCommand,
   editInboxItem as editCommand,
   executeCommand,
   executeQuery,
-  listInbox as listInboxQuery,
+  listInboxAcross,
   loadAgentSettings as loadAgentSettingsQuery,
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
@@ -46,6 +46,7 @@ import { inboxCountKey, inboxCounts } from './inbox-count-cache';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
+  companyRead,
   parseInput,
   requestMeta,
   signedIn,
@@ -78,9 +79,7 @@ export async function recheckAnsweredMessages(): Promise<
 async function inboxPage(principal: Principal, rawInput: unknown): Promise<InboxPageDto> {
   const input = parseInput(ListInboxInput, rawInput);
   const { requestId } = await requestMeta();
-  return executeQuery(principal, { requestId }, (context) => listInboxQuery(context, input), {
-    name: 'listInbox',
-  });
+  return listInboxAcross(principal, companyRead(principal, requestId, 'listInbox'), input);
 }
 
 /**
@@ -114,11 +113,9 @@ export async function inboxCount(): Promise<ActionResult<InboxCountDto>> {
     const kept = inboxCounts.get(key, Date.now());
     if (kept !== undefined) return { open: kept };
     const { requestId } = await requestMeta();
-    const count = await executeQuery(
+    const count = await countInboxAcross(
       principal,
-      { requestId },
-      (context) => countInboxQuery(context),
-      { name: 'inboxCount' },
+      companyRead(principal, requestId, 'inboxCount'),
     );
     inboxCounts.set(key, count.open, Date.now());
     return count;

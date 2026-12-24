@@ -1,12 +1,12 @@
 'use client';
 
-import { MenuIcon as OpenMenuIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Ref } from 'react';
 import type en from '../../../messages/en.json';
 import { entryIconId, MenuIcon } from './menu-icon';
+import { ShellIcon } from './shell-icon';
 import { markedEntry, type StaffMenu, type StaffMenuEntry } from './staff-menu';
 
 type PhoneBarKey = keyof (typeof en)['shell']['phoneBar'];
@@ -67,7 +67,7 @@ export function PhoneBar({
           onClick={onMenu}
           className={`${place} border-t-2 border-transparent`}
         >
-          <OpenMenuIcon aria-hidden />
+          <ShellIcon name="menu" />
           <span className={word}>{words('menu')}</span>
         </button>
       </div>
