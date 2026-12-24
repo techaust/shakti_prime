@@ -33,6 +33,8 @@ export const MESSAGING_REFUSALS = [
   'template_not_approved',
   'tier_budget_reached',
   'output_filter',
+  'visit_changed',
+  'visit_time_passed',
 ] as const satisfies readonly MessagingRefusal[];
 
 /** WhatsApp (docs/03-roadmap-appendix/phase2.md §6.1): who answers a thread. */
@@ -105,6 +107,7 @@ export const WHATSAPP_MILESTONES = [
   'dispatched',
   'visit_booked',
   'visit_reminder',
+  'visit_cancelled',
   'installed',
   'payment_due',
   'handover_kit',
@@ -122,6 +125,7 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   // J9 visit booking
   visit_booked: 2,
   visit_reminder: 2,
+  visit_cancelled: 1,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
   // J11 handover: the order's number and the installation's date; the order's number.

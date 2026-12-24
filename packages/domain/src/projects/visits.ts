@@ -1,4 +1,9 @@
-import { VISIT_OFFER_MAX } from '@shakti/contracts';
+import {
+  VISIT_OFFER_MAX,
+  WHATSAPP_VISIT_MILESTONES,
+  type MessagingRefusal,
+} from '@shakti/contracts';
+import { maskIdentityNumbers } from '../privacy/identity-numbers';
 import { istDay, type SlotSuggestion } from './schedule';
 
 /**
@@ -69,10 +74,75 @@ export function visitOfferLine(position: number, startsAt: Date): string {
   return `${String(position)}. ${visitTimeWords(startsAt)}`;
 }
 
+/** Each time once, the earliest first. */
+export function distinctTimes(times: readonly Date[]): Date[] {
+  return [...new Set(times.map((time) => time.getTime()))]
+    .sort((a, b) => a - b)
+    .map((time) => new Date(time));
+}
+
+/** How many days of visits cancelled together their one message names; the rest are counted. */
+const CANCELLED_DAYS_NAMED = 3;
+
+/**
+ * The starts of the visits one act cancelled as their customer reads them, in one line:
+ * `Thursday 03-12-2026, 10:30 am and Friday 04-12-2026, 2:00 pm`; beyond three, the first three
+ * and how many more. Two visits at one time, an engineer's and a crew's, are one time.
+ */
+export function cancelledVisitWords(starts: readonly Date[]): string {
+  const days = distinctTimes(starts).map(visitTimeWords);
+  const named = days.slice(0, CANCELLED_DAYS_NAMED);
+  const rest = days.length - named.length;
+  const last = rest > 0 ? `${String(rest)} more` : (named.pop() ?? '');
+  return named.length === 0 ? last : `${named.join(', ')} and ${last}`;
+}
+
 /**
  * The values of a visit's milestone (`visit_booked`, `visit_reminder`), in the order
  * `WHATSAPP_MILESTONE_VALUES` names them: who comes (the engineer's name, or the crew's) and when.
  */
 export function visitMilestoneValues(visit: { with: string; startsAt: Date }): string[] {
   return [visit.with, visitTimeWords(visit.startsAt)];
+}
+
+/** The visit a waiting milestone message is about, as it stands when the message would go. */
+export interface MessagedVisit {
+  slotId: string;
+  state: string;
+  startsAt: Date;
+  /** Who comes now: the engineer's name, or the crew's. */
+  with: string;
+  /** Another visit of the project is confirmed for a time the message names. */
+  replaced: boolean;
+  /** The first time the message names, as the customer reads it. */
+  firstTime: Date;
+}
+
+/**
+ * Why a visit's message may no longer go, asked just before it does; null when it may.
+ * `visit_changed`: it no longer says what is so. A booking or a reminder does while its visit is
+ * confirmed for the time and the person its values name (compared as they were stored, with long
+ * numbers masked); a cancellation does unless somebody comes at such a time after all.
+ * `visit_time_passed`: the first time it names has come, so it would reach the customer too late.
+ * Every other milestone may always go.
+ */
+export function visitMessageRefusal(
+  milestone: string,
+  values: readonly string[],
+  visit: MessagedVisit | null,
+  now: Date,
+): Extract<MessagingRefusal, 'visit_changed' | 'visit_time_passed'> | null {
+  if (!(WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(milestone)) return null;
+  if (visit === null) return 'visit_changed';
+  if (milestone === 'visit_cancelled') {
+    if (visit.replaced) return 'visit_changed';
+  } else {
+    const current = visitMilestoneValues(visit).map((v) => maskIdentityNumbers(v).text);
+    const stands =
+      visit.state === 'confirmed' &&
+      current.length === values.length &&
+      current.every((v, i) => v === values[i]);
+    if (!stands) return 'visit_changed';
+  }
+  return visit.firstTime <= now ? 'visit_time_passed' : null;
 }

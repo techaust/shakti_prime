@@ -97,15 +97,19 @@ export function TeamPeopleSheet({
   );
 }
 
-/** The open leads of people who are not in the team, with Move all leads for each of them. */
+/**
+ * The open leads of people who are not in the team, with Move all leads for each of them; or that
+ * they are not listed, for whoever does not see every lead.
+ */
 export function LeadsLeft({
   left,
   onMoveLeads,
 }: {
-  left: readonly TeamLeadsLeftDto[];
+  left: readonly TeamLeadsLeftDto[] | null;
   onMoveLeads: (from: { id: string; displayName: string }) => void;
 }) {
   const t = useTranslations('teams.peopleSheet');
+  if (left === null) return <p className="text-text-muted text-body mt-6">{t('leftNotSeen')}</p>;
   if (left.length === 0) return null;
   return (
     <section aria-labelledby="team-leads-left" className="mt-6 flex flex-col gap-3">

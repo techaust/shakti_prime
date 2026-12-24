@@ -107,9 +107,9 @@ Each requirement states what the product does, then its acceptance criteria (*AC
 - **TEL-05 Inbound screen-pop** on the matching account, or a new-lead form.
   - *AC:* an inbound call from a known number opens the matching customer's page for the answering caller while it rings; a number shared by several customers lists them.
   - *AC:* an unknown number opens the new-lead form with the number filled in.
-- **TEL-06 Targets and leaderboards** per caller and team for calls, qualified leads, conversions and kW; live progress; the same targets feed incentives.
+- **TEL-06 Targets and leaderboards** per caller and team for calls, qualified leads, conversions and kW; live progress; a team's figures count the work people did while they were in the team, so it stays with that team when they move; the same targets feed incentives.
   - *AC:* a person with `sales.targets.write` sets a target per caller or team, per metric (calls, qualified, orders, kW) and per day, week or month; the values are the workshop value (CALL-6).
-  - *AC:* a caller's home shows progress against each target, counting every logged call, qualification and confirmed order as soon as the page refreshes; the team leaderboard ranks the team's callers.
+  - *AC:* a caller's home shows progress against each target, counting every logged call, qualification and confirmed order as soon as the page refreshes; the team leaderboard ranks the team's callers and whoever else worked in the team in the period, and says when a person joined or left it, and why somebody in it shows no target.
   - *AC:* the incentive engine (HR-03) reads the same targets.
 
 ### 4.3 Price Master, quotes and sales orders (SAL)
@@ -378,7 +378,7 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | TEL-03 | 1, 2 | L1, W1, A2 | The rules: `packages/domain/src/crm/next-best-action.test.ts`; the board's reads: `packages/domain/tests/queries/converting-board.test.ts`, `packages/domain/tests/queries/reader-parity.test.ts`; the keys: `apps/web/src/screens/converting.test.ts`; journey `apps/web/e2e/converting.spec.ts`; the WhatsApp thread beside the lead: `packages/domain/tests/commands/messaging.test.ts`, `apps/web/e2e/messages.spec.ts`; the Caller Co-pilot's panel beside the lead: `packages/domain/tests/commands/copilot-runs.test.ts`, `apps/web/e2e/copilot.spec.ts` |
 | TEL-04 | 2 | — | `packages/domain/src/telecom/dial-policy.test.ts`, `apps/web/src/integrations/exotel/exotel.test.ts` |
 | TEL-05 | 2 | T4 | `packages/domain/tests/commands/inbound-calls.test.ts`, `packages/db/tests/security/inbound-calls.test.ts`, `apps/web/tests/inbound-calls.test.ts` (the pop held within 2 seconds of the Passthru call on the local stack), `apps/web/e2e/screen-pop.spec.ts`; the 2 seconds for every call rest on Realtime (G2) |
-| TEL-06 | 1 | R1 | `packages/domain/src/sales/targets.test.ts`, `packages/domain/tests/commands/targets.test.ts`, `packages/db/tests/security/targets.test.ts`, `apps/web/e2e/targets.spec.ts` |
+| TEL-06 | 1 | R1 | `packages/domain/src/sales/targets.test.ts`, `packages/domain/tests/commands/targets.test.ts`, `packages/domain/tests/commands/team-day.test.ts`, `packages/db/tests/security/targets.test.ts`, `packages/db/tests/security/team-membership.test.ts`, `apps/web/e2e/targets.spec.ts` |
 | SAL-01 | 1 | C1 | `packages/domain/tests/commands/set-price.test.ts`, `packages/domain/tests/commands/price-lists.test.ts`, `packages/db/tests/security/catalogue-scope.test.ts`, `apps/web/e2e/price-master.spec.ts` |
 | SAL-02 | 1 | C1 | `packages/domain/src/tax/tax.test.ts`, `packages/domain/src/tax/golden.test.ts`, `packages/domain/tests/commands/tax.test.ts`, `apps/web/e2e/catalogue.spec.ts` |
 | SAL-03 | 1 | S1 | Quote machine: `packages/domain/src/state-machines/machines/quote.test.ts`; numbering `packages/domain/tests/numbering/next-document-no.test.ts`; prices from the list and a price in the input refused: `packages/domain/tests/commands/quotes.test.ts`, `packages/domain/src/sales/quote-pricing.test.ts`; policies `packages/db/tests/security/quotes.test.ts`; journey `apps/web/e2e/quotes.spec.ts` |

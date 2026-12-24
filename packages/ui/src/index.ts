@@ -71,15 +71,15 @@ export {
   canHideColumn,
   columnLabel,
   nextSort,
-  sortRows,
   toggleAllSelection,
-  toggleColumn,
   toggleRowSelection,
   visibleColumns,
   type GridDensity,
   type GridSort,
   type SortDirection,
 } from './data-grid-state';
+export { toggleColumn } from './data-grid-chooser';
+export { sortRows } from './data-grid-sort';
 export { Avatar, initials } from './avatar';
 export {
   BoardCard,

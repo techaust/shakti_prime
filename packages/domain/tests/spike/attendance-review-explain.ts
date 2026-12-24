@@ -15,6 +15,7 @@ import type { Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   closeDb,
   createTestPrincipal,
   prepareDatabase,
@@ -56,6 +57,10 @@ async function remove(): Promise<void> {
       await tx`update employees set manager_id = null where name like ${`${NAME}%`}`;
       await tx`delete from employees where name like ${`${NAME}%`}`;
       await tx`delete from shifts where name = ${`${NAME}shift`}`;
+      await clearTeamChanges(
+        tx,
+        tx`user_id in (select id from users where email like 'ehr-%@shakti.test')`,
+      );
       await tx`delete from users where email like 'ehr-%@shakti.test'`;
       await tx`delete from principals where display_name like ${`${NAME}%`}`;
     }),

@@ -1,19 +1,37 @@
-// A stock count's sheet for the record (docs/03-roadmap-appendix/phase3.md §7.3): the company, the
-// hub, what was counted, and every line with what the records held when it was counted, what was
-// counted and the difference, the value only for a reader of costs, and lines to sign. A4, light
-// theme. It prints the Inventory Manager's review as it stands; no worker reads a count, so the
+// A stock count's sheet for the record (docs/03-roadmap-appendix/phase3.md §7.3), made of the parts
+// every paper shares (`paper.ts`): how many lines differ, the hub and what was counted stand first;
+// then the lines that differ, those not counted and the rest, each with what the records held when it
+// was counted, what was counted and the difference, the value only for a reader of costs; and room to
+// sign. A4, light theme. It prints the Inventory Manager's review as it stands; no worker reads a count, so the
 // expected quantities reach no one the review would not show them to.
+import type { CompanyPrint } from './company';
 import { printCopy } from './copy';
-import { formatAmount, formatDate, formatRupees } from './format';
-import { html, trusted } from './html';
-import type { PrintDocument } from './quote-template';
-import { baseCss, type TemplateOptions } from './styles';
+import { formatAmount, formatDate } from './format';
+import { html } from './html';
+import {
+  answer,
+  answerBand,
+  cssText,
+  footWords,
+  linesTable,
+  MARGIN,
+  pairs,
+  paperHead,
+  paperPage,
+  signingBlock,
+  totalAlone,
+  unbroken,
+  type PrintDocument,
+} from './paper';
+import { lightColor, type TemplateOptions } from './styles';
 
 export interface StockCountLinePrint {
   bin: string;
   item: string;
   sku: string;
   serial: string | null;
+  /** The other bin the records had the serial in, and whether that bin is counted for it too. */
+  foundFrom: { bin: string; hub: string; inCount: boolean } | null;
   /** Ledger quantities, `12.500`; the moved and expected ones may be below zero. */
   atStart: string;
   moved: string;
@@ -41,22 +59,44 @@ export interface StockCountPrint {
   printedOn: string;
 }
 
-const MARGIN = { top: '12mm', right: '12mm', bottom: '15mm', left: '12mm' };
+/** A company by its name alone, which is all the count's screen reads of it. */
+const named = (name: string): CompanyPrint => ({
+  legalName: name,
+  brandName: name,
+  addressLines: [],
+  gstin: null,
+  phone: null,
+  email: null,
+  website: null,
+  logo: null,
+  letterhead: null,
+  bank: null,
+});
 
 const css = `
-.head{display:flex;justify-content:space-between;gap:24px;padding-bottom:8px;border-bottom:2px solid var(--accent);}
-.head h1{font-size:18px;line-height:24px;}
-dl.facts{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:12px 0;}
-dl.facts dt{color:var(--text-muted);}
-dl.facts dd{margin:0;}
-table.lines{width:100%;border-collapse:collapse;margin-top:8px;}
-table.lines th{font-weight:510;text-align:left;color:var(--text-muted);padding:4px;border-bottom:1px solid var(--border-strong);}
-table.lines td{padding:4px;border-bottom:1px solid var(--border);vertical-align:top;}
-table.lines tr{break-inside:avoid;}
+table.lines>tbody>tr>td.item{width:40%;}
+table.lines>*>tr>.num{padding-left:8px;padding-right:2px;}
+.lines .bin{white-space:nowrap;}
+.lines .bin.long{white-space:normal;min-width:32mm;}
+.lines tr.group>th{text-align:left;font-size:14px;line-height:20px;font-weight:590;padding:14px 0 4px;border-bottom:1px solid var(--border);}
+.lines tr.group{break-inside:avoid;break-after:avoid;}
 .diff{font-weight:590;}
-.total{margin-top:8px;text-align:right;font-weight:590;}
-.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px;}
-.signs div{border-top:1px solid var(--border-strong);padding-top:4px;color:var(--text-muted);}
+.count-note{margin-top:12px;overflow-wrap:anywhere;}
+.found{margin-top:4px;text-align:right;color:var(--text-muted);}
+@media screen{body{padding:15mm;}}
+`;
+
+/**
+ * The sheet is printed by the browser of whoever opened it, not by the render worker, so its foot
+ * and its page numbers are the page's own print rules.
+ */
+const pageCss = (foot: string, page: string) => `
+@page{
+size:A4;
+margin:${MARGIN.top} ${MARGIN.right} ${MARGIN.bottom} ${MARGIN.left};
+@bottom-left{content:${cssText(foot)};width:75%;text-align:left;vertical-align:top;padding-top:3mm;font:9pt/12pt Inter,system-ui,sans-serif;color:${lightColor('text-muted')};}
+@bottom-right{content:${page};width:25%;text-align:right;vertical-align:top;padding-top:3mm;font:9pt/12pt Inter,system-ui,sans-serif;color:${lightColor('text-muted')};}
+}
 `;
 
 /** A ledger quantity as printed: lakh grouping, no trailing zeros, its sign kept. */
@@ -82,116 +122,158 @@ function when(iso: string): string {
   return `${formatDate(shifted.toISOString().slice(0, 10))} ${time}`;
 }
 
+const differs = (line: StockCountLinePrint) =>
+  line.variance !== null && Number(line.variance) !== 0;
+
+/** The lines as the sheet lists them: those that differ, those not counted, then the rest. */
+function groupsOf(lines: readonly StockCountLinePrint[]) {
+  return {
+    differ: lines.filter(differs),
+    notCounted: lines.filter((line) => line.counted === null),
+    agree: lines.filter((line) => line.counted !== null && !differs(line)),
+  };
+}
+
 export function renderStockCountSheet(
   sheet: StockCountPrint,
   options: TemplateOptions = {},
 ): PrintDocument {
   const t = printCopy();
-  const fact = (label: string, value: string) =>
-    html`<dt>${label}</dt>
-      <dd>${value}</dd>`;
-  const page = html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta
-          http-equiv="Content-Security-Policy"
-          content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
-        />
-        <title>${t('stockCount.fileTitle', { hub: sheet.hub })}</title>
-        <style>
-          ${trusted(baseCss(options))}${trusted(css)}
-        </style>
-      </head>
-      <body>
-        <header class="head">
-          <h1>${t('stockCount.title')}</h1>
-          <span class="muted"
-            >${t('stockCount.printedOn', { date: formatDate(sheet.printedOn) })}</span
-          >
-        </header>
-        <dl class="facts">
-          ${fact(t('stockCount.company'), sheet.company)} ${fact(t('stockCount.hub'), sheet.hub)}
-          ${fact(t('stockCount.scope'), sheet.scope)} ${fact(t('stockCount.state'), sheet.state)}
-          ${fact(t('stockCount.started'), when(sheet.startedAt))}
-          ${fact(t('stockCount.startedBy'), sheet.startedBy)}
-          ${sheet.postedAt === null ? '' : fact(t('stockCount.posted'), when(sheet.postedAt))}
-          ${sheet.note === null ? '' : fact(t('stockCount.note'), sheet.note)}
-        </dl>
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>${t('stockCount.columns.bin')}</th>
-              <th>${t('stockCount.columns.item')}</th>
-              <th>${t('stockCount.columns.serial')}</th>
-              <th class="num">${t('stockCount.columns.atStart')}</th>
-              <th class="num">${t('stockCount.columns.moved')}</th>
-              <th class="num">${t('stockCount.columns.expected')}</th>
-              <th class="num">${t('stockCount.columns.counted')}</th>
-              <th class="num">${t('stockCount.columns.variance')}</th>
-              ${sheet.showsValues ? html`<th class="num">${t('stockCount.columns.value')}</th>` : ''}
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              sheet.lines.length === 0
-                ? html`<tr>
-                    <td colspan="${sheet.showsValues ? 9 : 8}">${t('stockCount.empty')}</td>
-                  </tr>`
-                : ''
-            }
-            ${sheet.lines.map(
-              (line) =>
-                html`<tr>
-                  <td>${line.bin}</td>
-                  <td>
-                    ${line.item}
-                    <div class="muted">${line.sku}</div>
-                  </td>
-                  <td>${line.serial ?? ''}</td>
-                  <td class="num">${qty(line.atStart)}</td>
-                  <td class="num">${signed(line.moved)}</td>
-                  <td class="num">${qty(line.expected)}</td>
-                  <td class="num">
-                    ${line.counted === null ? t('stockCount.notCounted') : qty(line.counted)}
-                  </td>
-                  <td
-                    class="num ${line.variance !== null && Number(line.variance) !== 0 ? 'diff' : ''}"
-                  >
-                    ${line.variance === null ? '' : signed(line.variance)}
-                  </td>
-                  ${
-                    sheet.showsValues
-                      ? html`<td class="num">
-                          ${line.value === null ? '' : formatRupees(line.value)}
-                        </td>`
-                      : ''
-                  }
-                </tr>`,
-            )}
-          </tbody>
-        </table>
+  const title = t('stockCount.title');
+  const groups = groupsOf(sheet.lines);
+  const columns = [
+    t('stockCount.columns.bin'),
+    t('stockCount.columns.item'),
+    { num: t('stockCount.columns.atStart') },
+    { num: t('stockCount.columns.moved') },
+    { num: t('stockCount.columns.expected') },
+    { num: t('stockCount.columns.counted') },
+    { num: t('stockCount.columns.variance') },
+    ...(sheet.showsValues ? [{ num: t('stockCount.columns.value') }] : []),
+  ];
+  const lineRow = (line: StockCountLinePrint) =>
+    html`<tr>
+      <td class="bin ${line.bin.length > 24 ? 'long' : ''}">${line.bin}</td>
+      <td class="item">
+        ${line.item}
+        <div class="detail">${line.sku}</div>
         ${
-          sheet.showsValues && sheet.netValue !== null && sheet.lines.length > 0
-            ? html`<p class="total">
-                ${t('stockCount.netValue')}: ${formatRupees(sheet.netValue)}
-              </p>`
-            : ''
+          line.serial === null
+            ? ''
+            : html`<div class="detail">${t('stockCount.serial')} ${unbroken([line.serial])}</div>`
         }
-        <div class="signs">
-          <div>${t('stockCount.signCounted')}</div>
-          <div>${t('stockCount.signReviewed')}</div>
-          <div>${t('stockCount.signApproved')}</div>
-        </div>
-      </body>
-    </html>`;
-  return {
-    html: page.value,
-    options: {
-      format: 'A4',
-      margin: MARGIN,
-      headerTemplate: '<span></span>',
-      footerTemplate: '<span></span>',
+        ${
+          line.foundFrom === null
+            ? ''
+            : html`<div class="detail">
+                ${t('stockCount.foundFrom', { bin: line.foundFrom.bin, hub: line.foundFrom.hub })}
+              </div>`
+        }
+      </td>
+      <td class="num">${qty(line.atStart)}</td>
+      <td class="num">${signed(line.moved)}</td>
+      <td class="num">${qty(line.expected)}</td>
+      <td class="num">${line.counted === null ? t('stockCount.notCounted') : qty(line.counted)}</td>
+      <td class="num ${differs(line) ? 'diff' : ''}">
+        ${line.variance === null ? '' : signed(line.variance)}
+      </td>
+      ${
+        sheet.showsValues
+          ? html`<td class="num">${line.value === null ? '' : formatAmount(line.value)}</td>`
+          : ''
+      }
+    </tr>`;
+  const group = (heading: string, lines: readonly StockCountLinePrint[]) =>
+    lines.length === 0
+      ? []
+      : [
+          html`<tr class="group">
+            <th colspan="${columns.length}" scope="colgroup">${heading}</th>
+          </tr>`,
+          ...lines.map(lineRow),
+        ];
+  const sign = (heading: string) => ({
+    heading,
+    rows: [
+      { label: t('paper.sign.name') },
+      { label: t('paper.sign.date') },
+      { label: t('paper.sign.signature'), tall: true },
+    ],
+  });
+  const ending = html`${
+    sheet.showsValues && sheet.netValue !== null && sheet.lines.length > 0
+      ? html`${totalAlone(t('stockCount.netValue'), sheet.netValue)}
+        ${
+          sheet.lines.some((l) => l.foundFrom?.inCount === false)
+            ? html`<p class="found">${t('stockCount.foundElsewhere')}</p>`
+            : ''
+        }`
+      : ''
+  }
+  ${signingBlock([
+    sign(t('stockCount.signCounted')),
+    sign(t('stockCount.signReviewed')),
+    sign(t('stockCount.signApproved')),
+  ])}`;
+  const body = html`${paperHead(
+    {
+      company: named(sheet.company),
+      title,
+      facts: [[t('stockCount.printedOn'), formatDate(sheet.printedOn)]],
     },
+    t,
+  )}
+  ${answerBand([
+    answer(
+      t('stockCount.differ'),
+      t('stockCount.differOf', { count: groups.differ.length, total: sheet.lines.length }),
+      groups.notCounted.length === 0
+        ? []
+        : [t('stockCount.notCountedLines', { count: groups.notCounted.length })],
+    ),
+    answer(t('stockCount.hub'), sheet.hub, [t('stockCount.scopeOf', { scope: sheet.scope })]),
+    pairs([
+      [t('stockCount.state'), sheet.state],
+      [t('stockCount.started'), when(sheet.startedAt)],
+      [t('stockCount.startedBy'), sheet.startedBy],
+      ...(sheet.postedAt === null ? [] : [[t('stockCount.posted'), when(sheet.postedAt)] as const]),
+    ]),
+  ])}
+  ${
+    sheet.note === null
+      ? ''
+      : html`<p class="count-note"><strong>${t('stockCount.note')}</strong>: ${sheet.note}</p>`
+  }
+  ${linesTable(
+    columns,
+    sheet.lines.length === 0
+      ? [
+          html`<tr>
+            <td colspan="${columns.length}">${t('stockCount.empty')}</td>
+          </tr>`,
+        ]
+      : [
+          ...group(t('stockCount.groups.differ'), groups.differ),
+          ...group(t('stockCount.groups.notCounted'), groups.notCounted),
+          ...group(t('stockCount.groups.agree'), groups.agree),
+        ],
+    ending,
+  )}`;
+  const foot = footWords(
+    { company: named(sheet.company), paper: title, number: sheet.hub, printedOn: sheet.printedOn },
+    t,
+  );
+  // The browser counts the pages; the sentence stays whole in the catalogue.
+  const page = cssText(t('paper.page', { page: '\u0001', total: '\u0002' }))
+    .replace('\\1 ', '" counter(page) "')
+    .replace('\\2 ', '" counter(pages) "');
+  return {
+    html: paperPage({
+      title: t('stockCount.fileTitle', { hub: sheet.hub }),
+      css: css + pageCss(foot, page),
+      body,
+      options,
+    }),
+    options: { format: 'A4', margin: MARGIN },
   };
 }

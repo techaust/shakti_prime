@@ -6,7 +6,7 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { rejectSuggestion } from '../../actions/agents';
 import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
 import { useLoadedAhead } from '../../components/calling/loaded-ahead';
@@ -95,7 +95,7 @@ export const WhatsAppThread = forwardRef<
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
-    /** Something was sent or decided, so a list of chats beside it is out of date. */
+    /** A read of the chat says that no reply is waited for any more. */
     onAnswered?: () => void;
   }
 >(function WhatsAppThread(
@@ -162,6 +162,11 @@ export const WhatsAppThread = forwardRef<
     };
   }, [read]);
 
+  const tellAnswered = useEffectEvent(() => onAnswered?.());
+  useEffect(() => {
+    if (view?.thread.needsReply === false) tellAnswered();
+  }, [view]);
+
   const mayAnswer = view?.canSend === true && !view.thread.optedOut;
   const draft = useDraft({ entityId, threadId, reads, off: !mayAnswer });
 
@@ -215,7 +220,6 @@ export const WhatsAppThread = forwardRef<
     setRepliedOn(newest ?? null);
     setReady(false);
     reload();
-    onAnswered?.();
   };
   const number = thread.number === null ? undefined : formatPhone(thread.number);
   const name = thread.customerName ?? number ?? t('numberRemoved');

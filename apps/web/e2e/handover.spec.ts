@@ -219,7 +219,9 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Move leads' }).click();
     await expect(
-      page.getByText(`2 leads moved from ${leaver}. Leads outside your team stay with ${leaver}.`),
+      page.getByText(
+        `2 leads moved from ${leaver}. Leads you cannot see may still be with ${leaver}.`,
+      ),
     ).toBeVisible({ timeout: 30_000 });
 
     // Nothing of the team is left with them: a second run finds no lead to move.
@@ -227,6 +229,8 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     const again = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await again.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await again.getByRole('button', { name: 'Move leads' }).click();
-    await expect(page.getByText(`${leaver} had no leads to move.`).first()).toBeVisible();
+    await expect(
+      page.getByText(`You can see no leads to move from ${leaver}.`).first(),
+    ).toBeVisible();
   });
 });

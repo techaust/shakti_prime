@@ -98,7 +98,21 @@ export function ReviewScreen({
         </span>
       ),
     },
-    { id: 'serial', header: t('columns.serial'), cell: (l) => l.serialNo ?? '' },
+    {
+      id: 'serial',
+      header: t('columns.serial'),
+      cell: (l) =>
+        l.foundFrom === null ? (
+          (l.serialNo ?? '')
+        ) : (
+          <span className="flex flex-col">
+            <span>{l.serialNo}</span>
+            <span className="text-text-muted text-sm">
+              {t('foundFrom', { bin: l.foundFrom.binCode, hub: l.foundFrom.hubName })}
+            </span>
+          </span>
+        ),
+    },
     {
       id: 'atStart',
       header: t('columns.atStart'),
@@ -240,9 +254,12 @@ export function ReviewScreen({
         empty={<EmptyState message={t('noLines')} />}
       />
       {review.netValue === null ? null : (
-        <p className="text-right font-semibold">
-          {t('netValue', { value: formatRupees(review.netValue) })}
-        </p>
+        <div className="flex flex-col gap-1 text-right">
+          <p className="font-semibold">{t('netValue', { value: formatRupees(review.netValue) })}</p>
+          {lines.some((l) => l.foundFrom?.inCount === false) ? (
+            <p className="text-text-muted text-sm">{t('foundElsewhere')}</p>
+          ) : null}
+        </div>
       )}
 
       <section aria-labelledby="count-movements" className="flex flex-col gap-2">

@@ -20,6 +20,7 @@ import {
   seedPrivacySharedCustomer,
   seedPrivacySubjects,
   stageId,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -373,7 +374,11 @@ describe('the copy of a customer’s person', () => {
       ['aadhaar', '4321'],
       ['PAN', '5678'],
     ]);
-    expect(text).not.toContain('9012');
+    // In the papers nowhere at all, their times apart: a fraction of a second may hold any digits.
+    const papers = (copy.documents ?? []).map((r) => ({ ...r, at: null }));
+    expect(withoutIds(JSON.stringify(papers))).not.toContain('9012');
+    // Elsewhere by itself, masked or not: a time, a phone number or an address may hold them by chance.
+    expect(withoutIds(text)).not.toMatch(/(?<![0-9a-f.])9012(?![0-9a-f])/);
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
       expect.arrayContaining(['amount,order,paidOn,source', 'amount,order,remindedOn']),
@@ -423,6 +428,15 @@ describe('the copy of someone on the staff', () => {
     expect(unlisted(copy)).toEqual([]);
     const text = JSON.stringify(copy);
     expect(text).not.toContain(fx.controlEmployee.marker);
+    // Their leave says it was cancelled, when and why, and the last day it was approved to.
+    expect(copy.leave).toEqual([
+      expect.objectContaining({
+        state: 'cancelled',
+        approvedToDate: '2098-02-03',
+        cancelledAt: expect.any(String) as string,
+        cancelReason: 'privacy leave cancelled',
+      }),
+    ]);
     expect(text).not.toContain('privacy reviewer note');
     expect(copy.incentives).toHaveLength(1);
     expect(text).not.toMatch(/selfie|receipt|policy_limit|"rate"/i);

@@ -90,12 +90,11 @@ test.describe('as a tele-caller', () => {
     await expect(messagesOf(page).getByText(reply)).toBeVisible();
     await expect(box).toHaveValue('');
     if (!phone) {
-      // The answered chat leaves the waiting list on its own, and stays open beside it.
+      // The answered chat leaves the waiting list with the answer, before the list is read again
+      // (every 15 seconds), and stays open beside it.
       await expect(waiting.getByRole('button', { name: new RegExp(customer.name) })).toHaveCount(
         0,
-        {
-          timeout: 30_000,
-        },
+        { timeout: 5_000 },
       );
       await expect(messagesOf(page).getByText(reply)).toBeVisible();
     }
