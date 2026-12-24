@@ -425,6 +425,20 @@ Exactly the shape it needs: facts through the reader's own DTO, so nobody learns
 
 **The command side of the 75 now,** the high ones first, without the six of the prices: on this branch, in commits by area, each with its two-connection test, and the list in the tests of the screens that do not send it yet. `report: fu-read-then-done commands` when the high ones stand (they merge then), and `done` for the rest. Seat 15 reviews the helper meanwhile.
 
+### 24-12-2026, the lead: the review of the helper, taken whole
+
+**The helper first, before one more command is built on it: `report: fu-read-then-done helper mends`, a push of its own.** H1, M1 to M5 and L1 to L7 by the reviewer's mends, each with the reviewer's case as its test. What needed a word:
+
+- **H1.** `seen` moves on only for a fact the notice shows with its value now. One it can only name keeps the page's own, the press stays refused, and the notice says to open the page again. Its button does that and keeps what was typed where the form can.
+- **M1.** The notice and what the press sends come from one place, always. A question's own words that name a fact are made from it too.
+- **M2.** `by` comes from the newest row that `now` was read from; where a child row has no such columns, neither a name nor a time is said. Saying nothing is better than naming the wrong person.
+- **M4.** No optional fact. A `seen` with no fact in it is refused, as `conflict` (L1), so the person is told to open the page again, not that a detail is missing.
+- **M5.** Built as `STRICT_AUDIT_FIELDS` is: outside production the runner fails a command that takes `seen` and never checked it.
+- **L6.** A refused row keeps nothing of `seen`.
+- **The 12 faults not tried** are tried with the mends, so each has the test that catches it.
+
+What the commands built so far took from the old recipe is brought along in the same round. Seat 15 looks at the mends alone, then the helper merges by itself, and the areas take it from `main`.
+
 ## Review
 
 ### Review, the helper (seat 15, lane 977)
