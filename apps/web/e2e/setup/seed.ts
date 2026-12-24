@@ -1286,7 +1286,7 @@ for (const project of PROJECTS) {
     [1],
   );
 }
-await ensureFieldPhones(ids.snapshotCaller ?? '', phoneOwners);
+await ensureFieldPhones(ids.snapshotCaller ?? '', ids.executive ?? '', phoneOwners);
 
 // Q1 labels: a serial per project, in the stock journeys' first bin.
 progress('the labels journeys');

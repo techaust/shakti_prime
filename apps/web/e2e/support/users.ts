@@ -1117,6 +1117,19 @@ export const FIELD_PHONES = {
       commandsWaiting: 3,
     },
   },
+  // fu-phone-empty: the snapshot caller's lost phone, emptied, at fixed times.
+  snapshotEmptied: {
+    deviceId: '0199e2e0-0000-4000-8000-00000000f002',
+    model: 'Vivo Y28',
+    appVersion: '1.0.0',
+    signedInAt: '2026-11-02T05:00:00Z',
+    lastSeenAt: '2026-11-18T12:10:00Z',
+    askedAt: '2026-11-19T04:20:00Z',
+    toldAt: '2026-11-19T09:45:00Z',
+    emptiedAt: '2026-11-19T09:46:00Z',
+    changes: 4,
+    photos: 1,
+  },
   owners: {
     'desktop-light': {
       name: 'E2E phone owner desktop-light',
@@ -1129,10 +1142,32 @@ export const FIELD_PHONES = {
     phone: { name: 'E2E phone owner phone', deviceId: '0199e2e0-0000-4000-8000-00000000f013' },
   },
   ownerModel: 'Redmi Note 13',
+  // fu-phone-empty: each owner's two lost phones, made again by every seed run: one the Project
+  // Manager orders emptied, one an Executive does. The last digits of a project's phones follow its
+  // owner's own.
+  lost: {
+    byManager: { model: 'Poco M6', digit: '2' },
+    byExecutive: { model: 'Moto G34', digit: '3' },
+  },
 } as const satisfies {
   owners: Record<ProjectName, { name: string; deviceId: string }>;
   [key: string]: unknown;
 };
+
+/**
+ * A lost phone of a project's owner as the app itself would send it: its installation, and the
+ * token it signed in with, made of words so that it is no secret.
+ */
+export function lostPhoneOf(project: ProjectName, by: keyof typeof FIELD_PHONES.lost) {
+  const { model, digit } = FIELD_PHONES.lost[by];
+  const deviceId = FIELD_PHONES.owners[project].deviceId.replace(/f01/, `f0${digit}`);
+  return {
+    model,
+    deviceId,
+    refreshToken: `made-up-${by}-${project}-`.padEnd(43, 'x').slice(0, 43),
+    waiting: { changes: 5, photos: 2 },
+  };
+}
 
 /** The sign-in email of a project's phone owner. */
 export const fieldPhoneOwnerKey = (project: ProjectName) => `fieldPhoneOwner-${project}`;

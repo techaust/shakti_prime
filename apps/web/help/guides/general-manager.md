@@ -17,6 +17,10 @@ Your work is to keep every team of your companies moving: leads called on time, 
 
 - Watch stock on [Stock](/inventory/stock) and visits on [Visit schedule](/projects/schedule).
 
+## Lost phones
+
+- When a phone with the field app is lost or stolen, call its person, then empty it on [Phones](/hr/phones).
+
 ## Answers
 
 - Ask questions about the business on [Ask](/ask). Each answer shows its records.

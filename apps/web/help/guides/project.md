@@ -24,6 +24,7 @@ Your work is to take each installation from a confirmed order to a finished site
 ## In the field
 
 - Engineers work from the field app on their phone.
+- When an engineer's phone is lost or stolen, the Project Manager calls them, then empties it on [Phones](/hr/phones).
 
 ## Rules to keep
 
