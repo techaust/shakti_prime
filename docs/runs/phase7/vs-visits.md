@@ -523,6 +523,11 @@ The seven specs in update mode, in the Linux image, on a new database, on the co
 
 **Scores on the phone:** *Papers and approvals* **8** (`ListFilters` cuts the second filter and the words typed in the first; the row's button); *Book and move a visit* **9** (the browser's own hour box); *Time away* **9** (the row's button); the others 9.
 
+### 24-12-2026, seat 7 (lane 824): the verify runs on the final code
+The seven specs, in the Linux image, on the code of `e8b6692d8`, no picture written (`--update-snapshots=none`).
+
+- **Desktop light: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` with `main`'s picture among them. The 2 skipped are the phone's own checks at 320 pixels. The database was new, and its seed ran twice: the first try waited 27 minutes for the lock and was cut off by its own time limit while it seeded. That seed was left to finish, no journey had run, and the second try seeded again and ran them all.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
