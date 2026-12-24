@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | the screens and journeys of Part A's five roles are built and looked at; the full security suite and one more run of the journeys wait for an empty database |
-| Next step | the lead empties the database on 54331; then the suite, the journeys and the report `done`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | the screens of Part A's five roles are built, looked at and pass their journeys on an empty database; the full security suite waits for an empty one |
+| Next step | the lead empties the database on 54331; then `pnpm test:security` and the report `done`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -284,7 +284,7 @@ Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no 
 **Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
 
 ### 24-12-2026, seat 6: a fresh database needed
-**For the lead:** please empty the slot's Postgres on 54331. Two things wait for it: the full security suite, never run on this branch as it now is, and the journeys once more, since three failed on a database that a day of runs has filled. Everything else below is finished.
+**For the lead:** please empty the slot's Postgres on 54331 once more. Only the full security suite waits for it; the journeys have passed on an empty database and the pictures were looked at again.
 
 Opus 5.6 at high. The seats before built the reads (above) and most of the screens (23 and 24-12-2026, `7f7fa922b` to `9c2bba84f`); this seat took the frame in, found why the journeys failed, held every figure against its list, looked at every screen beside the drawing and mended what follows. Skill loaded: `vercel-react-best-practices`.
 
@@ -300,7 +300,7 @@ Opus 5.6 at high. The seats before built the reads (above) and most of the scree
 | The actions, one transaction a company | `actions/home-day.ts`, `actions/home-support.ts`, `actions/home.ts` |
 | Four lines more than the early check: new leads, late purchase orders, leave, claims | `packages/domain/src/queries/home/answers.ts`, `calls.ts`, `goods.ts`, `kinds.ts` |
 
-No table, policy, definer, command or migration. `feat/vs-shell` at `5935aa194` and what it held of `main` are in, by merge commits; the migrations that came are theirs.
+No table, policy, definer, command or migration. **The branch stands on `feat/vs-shell` at `5935aa194` and `main` at `bbf2ef661`**, by merge commits; the migrations that came are theirs.
 
 **Mended by this seat**
 - A person in no team is told so on their target, and a caller's queue is called late where its time has passed, as the drawing says ("5 late calls in your team").
@@ -325,7 +325,7 @@ No table, policy, definer, command or migration. `feat/vs-shell` at `5935aa194` 
 
 **A part that does not answer, tried for real.** A second session held `tasks`, then `dispatches`, locked while Home opened. The page came at once with grey shapes in the parts concerned; the others were there within 3 seconds. After 10.7 seconds (the roles' lock limit) each part concerned said it could not be loaded, with a reference and "Try again"; the rest stood. After the lock was freed one press brought all of them back. What waits is read in one transaction a company, so one unreadable kind takes the whole list, not its line. A read that is slow for another reason than a lock may take 30 seconds.
 
-**Pictures.** Taken from the built app with this VM's Chromium, looked at and not committed: the five roles, an Executive of four companies, the quiet day and the failed part, in light and dark on the computer and the phone; the five roles at 320 px; the General Manager at higher contrast and in forced colours; the list and the tab *Figures*. The dark ones, and the phone at 390 px, were taken before the last mends of words and signs, so those show the older words. No page slides sideways. By keyboard the order is that of the page and nothing focused is covered.
+**Pictures.** Taken from the built app with this VM's Chromium, looked at and not committed: the five roles, an Executive of four companies, the quiet day and the failed part, in light and dark on the computer and the phone; the five roles at 320 px; the General Manager at higher contrast and in forced colours; the list and the tab *Figures*. After the last mends of words and signs, the converter, the team lead, both Executives and the failed part were looked at again, dark and at 390 px. No page slides sideways. By keyboard the order is that of the page and nothing focused is covered.
 
 **Beside the drawing**
 
@@ -389,10 +389,10 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 | `apps/web/tests/home-day.test.ts` on Postgres | 21 passed, on `32bb1bd55`; not again since the reads were wrapped anew in `bc16c5719` |
 | `pnpm build`; `js-budget` | passed; `/home` 183.3 of 185 kB, `/leads` 189.8 of 194 kB, no limit raised |
 | `home.spec.ts` with `inventory-home.spec.ts`, pictures not compared | 40 of 40 in each of the three projects, on `3ff3913fe` |
-| `home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator` on the last build | **not green:** desktop-light 81 passed, 2 failed, 1 flaky; desktop-dark and phone 83 passed, 1 failed |
+| `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`: the build of `f4764f414`, an empty database seeded once, pictures not compared | 84 of 84 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
 | `pnpm test:security` in full | **not run on this branch**; it needs an empty database |
 
-**The journeys that failed:** in each project `chief-briefing`, the notice of the briefing in the notification centre; in desktop-light also `orchestrator`, a visit to approve, with its notice flaky. Both passed on this same database earlier in the day, before three more runs. The log shows two notices of one late project there, so the likely cause is what those runs left; that is not proven until they run on an empty database.
+**The journeys that failed earlier in the day,** `chief-briefing`'s notice and `orchestrator`'s visit to approve, did so on a database that several runs had used. The code between that run and this one differs only by the line's field app and phone sign-in, so the used database is the cause: the visit's suggestion can be approved once, and the notice gives way to newer ones.
 
 **Assumptions**
 - "Late" for a team lead's caller is a callback whose hour has passed or a first call past its limit, though Calling's own column says "Calls due" for the first.
