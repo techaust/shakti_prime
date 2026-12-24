@@ -1,0 +1,80 @@
+# A person is told before they send, cancel or lose something
+
+| | |
+|---|---|
+| Branch | `fix/fu-told-before` on GitHub, from `main` once what it waits for is there |
+| Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (the lead confirms it) |
+| Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
+| State | briefed |
+| Next step | the build lane: take `main` in first |
+
+## Brief
+Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm and fu-group-writes. Each point names the branch its lines are of.
+
+1. **A drafted reply says when the customer has written again.** (`fix/fu-inbox-knowledge` at `eefe602f3`.)
+   - *Today:* a card in the Agent Inbox shows the message the draft answers, which is the newest one from before the draft was filed (`answeredMessagesSql()`, `queries/agents/inbox.ts:219`, `m.created_at <= i.created_at`). A later message is shown nowhere on the card (`components/agents/inbox-screen.tsx:601`), nor in the Edit dialog (`edit-suggestion-dialog.tsx:101`). `messaging.reply.send` checks the thread, the customer and that the draft is undecided, not whether the customer wrote since (`commands/messaging/reply.ts:29` on). An older draft stays open beside a newer one, since nothing closes it. So a person approves an answer to a question the customer has withdrawn or changed, and the customer gets it.
+   - *After:* `InboxAnsweredMessageDto` (`packages/contracts/src/agents.ts:397`) also carries when the customer last wrote after the draft was filed, or null. The card, its question and the Edit dialog then say "The customer has written again since, {when}. Read the chat before you send this.", with a link to the chat.
+   - The time only, not the newer message's words (the lead confirms it): the chat is where a person reads on. The same `(thread_id, created_at)` index answers it, and a chat the reader may not read gives nothing, as today.
+   - **Approving is not refused** (the lead confirms it). The words may still be right, and the person now knows. In the chat itself the newer message stands right above the draft, so `screens/concierge/draft-line.tsx` stays as it is.
+2. **Cancelling an order says what happens to its project and its visits.** (`fix/fu-visits-end` at `9f95b9d8c`.)
+   - *Today:* the question says that the referral commission is cancelled and the lead stays won (`en.json:7915`, `orders.cancel.intro`, shown by `components/orders/order-screen.tsx`). It says nothing of the project. The worker then cancels a standard project with no step done, with its visits still to come, and tells the engineers; any other project is kept and its Project Manager is told to close it (`commands/projects/cancel-for-order.ts:58` on). A person who cancels an order to make it again learns of the lost visits from an engineer.
+   - *After:* the question adds two sentences: a project with no step done is cancelled too, with its visits still to come, and its engineers are told; a project with work recorded, or one with a subsidy, stays open for its Project Manager to close.
+   - One text for every order, with no new read, and no number of visits (the lead confirms it). The number would need the order's page to read the project's visits, which a person who cancels orders need not be able to read.
+3. **A claim that cannot be saved names the spend.** (`fix/fu-money-confirm` at `ed6eb4ab1`, its review's finding 10.)
+   - *Today:* `checkLineRefs()` stops at the first receipt it cannot use and throws `expense_receipt_missing` without saying which line (`commands/finance/expenses.ts:114`). `actionFailure()` passes on a field for input problems only (`actions/result.ts:55`). The form shows "We couldn't find this receipt photo. Add the photo again." under all the spends (`components/expenses/claim-editor.tsx`, its last `FailureMessage`; `en.json:815`). It happens to the copy of a claim turned down whose photo the file checks refused: every spend says "A receipt is already saved for this spend", and none is named. With ten spends the person photographs ten bills, or gives up on the money.
+   - *After:* the refusal carries the line it is about, in the shape an input problem has (`lines.2.receiptFileId`). `actionFailure()` passes on a field a domain error names itself, whatever its code. The form shows the sentence at that spend, moves the focus there, and no longer says that this spend has a receipt. `useFieldFailure()` (`components/screens/failure.tsx:50`) already does this for other forms. A spend whose job the person no longer reads (`expense_project_missing`) is named the same way.
+   - The error's code and reason stay the same, since the field app reads them (`apps/field/src/sync/describe.ts:89`), and the new detail holds a position only, never an id.
+4. **Deleting one conversation in Ask does not close another.** (`fix/fu-inbox-knowledge` at `eefe602f3`; `main` has the same.)
+   - *Today:* `deleteOpen()` (`components/ask/ask-screen.tsx:252`) puts an empty conversation on the screen when the answer arrives, whatever is open by then. A person who deletes one, chooses another and starts to type sees it vanish, and the address changes with it.
+   - *After:* the deleted one leaves the list, and the screen changes only when it is still the one shown. The file's own count of views (`view`) tells, as it does for a late answer.
+5. **"Choose All companies" also says whom to ask.** (`fix/fu-settings-safety` at `7e5cb33e5`; the same on `fix/fu-group-writes`.)
+   - *Today:* an Executive of three of the four companies who already has All companies chosen still reads these sentences, and cannot follow them: `catalogue_needs_all_companies` (`en.json:317`), `knowledge_needs_all_companies` (`:79`), `playbook_needs_all_companies` (`:225`), `agents_need_all_companies` (`:399`), and the catalogue's `groupNote` (`:5843`).
+   - *After:* each ends as those of the hubs and Tax rates do: "If you do not work in every company, ask an Executive who does." A help page of these screens that gives the same advice says it too.
+   - The Price lists' note (`priceMaster.groupListNote`, `:2055`) is `vs-sales`'s, whose brief keeps it.
+
+**Not here:** the keys S and D in a chat and A and R in the Co-pilot, which decide on one press ([to `vs-leads`](#goes-to-a-visual-slice)); a claim kept on the device ([left over](#left-over-no-slice)); telling the customer that a visit is cancelled ([for the owner](#for-the-owner)); any prompt.
+
+**Early check:** points 1 and 3 without their screens: the DTO, the query with its plan, the command's detail and `actionFailure()`, with their tests. Then `report: fu-told-before early check`, and stop.
+
+### Tests, each seen to fail on the old code first
+Commit the first three first, for the early check.
+- The inbox query on real Postgres: a customer who wrote only before the draft, after it, twice after it, and in another chat; a chat the reader may not read; two drafts on one chat, the older one with the time and the newer one without; a message of ours after the draft, which does not count. `EXPLAIN (ANALYZE)` with the script that exists (`packages/domain/tests/spike/inbox-explain.ts`).
+- `finance.expense.claim.create` and `.update`: the first, a middle and the last receipt refused; a stranger's file, a refused one, a deleted one; a job no longer read. The code and the reason are the old ones, and the detail names the line. The field app's `describe.test.ts` passes unchanged.
+- `actionFailure()`: a domain error that names a field, one that does not, an input problem, and an internal error, which never passes one on.
+- The card, its question and the Edit dialog with and without the new time; the claim form with the refusal at spend 2 of 3, the focus there, and "already saved" gone for that spend only.
+- `ask-screen.test.tsx`: a deletion answered after another conversation was chosen, after a new one was begun, and with nothing else done; the address each time.
+- Journeys: `agents` or `concierge` (a second message arrives, the card says so); `expenses` (a copy with one refused receipt); `orders` (the question's words, and what then happens to the project).
+
+### Files owned
+`queries/agents/inbox.ts`, `InboxAnsweredMessageDto` in `packages/contracts/src/agents.ts`, `components/agents/inbox-screen.tsx` and `edit-suggestion-dialog.tsx` for the new line only; `commands/finance/expenses.ts` (`checkLineRefs()`), `actions/result.ts`, `components/expenses/claim-editor.tsx`; `components/ask/ask-screen.tsx` (`deleteOpen()`); the named keys of `en.json` and any help page of point 5; their tests, and the journeys `agents` or `concierge`, `expenses` and `orders`.
+
+### Do not touch
+Any prompt, `agent-defaults.ts`, an eval set or script; `commands/messaging/reply.ts`; `screens/concierge`, `screens/messaging` and `screens/copilot` (fu-calling-lead, fu-calls-lists, then `vs-leads`); `cancel-for-order.ts` and what cancelling does (fu-visits-end); `commands/imports` and `components/catalogue` (fu-calls-lists); `components/expenses/claim-view.tsx`; `apps/field`; the look of any page.
+
+### Review checklist
+- A person who may not read a chat learns neither the newer message nor its time. The new fact names a time and nothing else.
+- The older of two drafts on one chat is marked, the newer is not, and a message of ours never marks one.
+- The order's question is true for each case the worker knows: no project; a standard one with no step done, in progress and on hold; one with a step done; one that is finished; one with a subsidy.
+- `actionFailure()` hands a screen no detail but the field: no id, no text of the error. Look at every command that already sets a detail with that name.
+- The refused spend is named by position in the order the form shows, also after a spend was taken off.
+- A deletion that fails leaves everything as it was.
+- Every new sentence is plain, and says what to do next.
+
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: <slug> <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: <slug> blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+## Review

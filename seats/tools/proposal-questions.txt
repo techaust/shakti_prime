@@ -79,3 +79,34 @@ Lead: fix CLAUDE.md line 17 "the trial first", design par 5, accounts 50, DEPLOY
 LABEL: vs-shell (js-budget.json: one new line, /settings 183 kB; no limit raised)
 FOLLOW-UP to brief: fu-page-words: the 955 error sentences (27 kB) go with every staff page; the leads list's rows are drawn twice; /leads grows past its HTML limit at ~40 leads. Send an error sentence only when needed.
 vs-shell holds fu-settings-safety at e2886ba98 (not be79ba89e): settings-safety merges first.
+LABEL: vs-field (apps/field/src/test/setup.ts: two stand-ins; the reviewer: they hide no fault). After #473.
+
+fu-page-words' first half (error sentences) IS fu-error-words (seat 6, 782). Left: the leads list's rows drawn twice (vs-leads).
+fu-leave-cancel fix round (after review 1, lane 795): review 2's ten; lead: 2 = what stays is counted afresh by today's calendar, all else goes back; 3 mended here; 4 note on the person's own list + a notice.
+
+MAIN, small, to brief: N2 salary sheet link after sign-in lands on an empty page; N4 the review sheet printed from dark has a black edge (vs-public check). ORDER: fu-error-words before vs-public (leads weight 55.4 of 55).
+
+LABEL FIRST: #478 (.gitleaksignore, one line): every merge waits for it. Then #473 (phone), then the rest of the night.
+
+vs-sales follow-ups from the stock lists review: "In stock" on an order whose goods have left; "No stock is held" beside "2 held" once picked; comment reservations.ts:150.
+
+MORNING LABELS (07:00): 478 scan, 473 phone, 479 field app, 481? teams. Push nothing to them.
+
+Follow-up small: the approver's own note on leave stands in the audit row too (Accounts reads it): same rule as HR's reason.
+
+== 11:40 24-12 ==
+FOR THE CLIENT'S ACCOUNTANT (CA), via the owner: days off and holidays inside UNPAID leave: today the salary sheet counts them as unpaid (5 working days = 8 on the sheet), HR's balance does not. Which is right for the group?
+STOPPED: seats 1-5 since 03:00, 11-14 since ~07:15 24-12.
+LABEL: fu-lockfile-judged ready (automerge.yml), PR to open.
+
+LABEL later: vs-prices (js-budget: new lines, none raised).
+Follow-up low: the wrong-password letter: the wait also under "If it was not you" (vs-labels-mail N1).
+
+OWNER (fu-visit-cancelled): a customer asked not to be called and their confirmed visit is cancelled, and WhatsApp may not be used either: may the office call them about their own visit? Advice: yes, once, about the visit only (not a sales call); the note "asked not to be called" stays beside the number.
+
+OWNER (vs-returns): after how many days without a vendor answer does a warranty claim need a person? Advice: 15.
+LABEL later: vs-returns (js-budget: one new line).
+
+OWNER 24-12 14:40: O1 decided: one production, ONE database, no second project; test there, then clean out all made-up data (in place: whole database rebuilt once, guarded by the mark). Others O2-O12 still open.
+
+OWNER 24-12 14:50: ALL AS ADVISED (1-4, 6-12). Rows written.

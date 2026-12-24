@@ -1,0 +1,126 @@
+# The Agent Inbox, Ask, Talk to Shakti, Files and the Playbook (vs-assistants)
+
+| | |
+|---|---|
+| Branch | `feat/vs-assistants` on GitHub, from `main` |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742) |
+| State | brief confirmed, not started |
+| Next step | the lead opens the early check once the slices of "Needs" are on `main`; one question stays with the owner (point 16) |
+
+## Brief
+The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, Ask, Talk to Shakti, Files and the Playbook to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js`, `pages/insight.css` and `pages/rest.js` (its Talk, recording and Add a file pages) with the reports of the lanes `insight` and `rest`, and the audit's `home` and `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F, `public-knowledge` PK). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
+
+**It is the second of two slices** (confirmed, its name too). [vs-insight](vs-insight.md) holds the figures, points 1 to 9; this one the helpers, points 10 to 21, and the numbers are kept, since other briefs name them. They share no file and may be built at the same time, by two seats. This one is the longer. If it must be cut once more, the line is between points 17 and 18: Files and the Playbook own `components/knowledge` and nothing else of it.
+
+**Needs:** `vs-kit` and `vs-shell` on `main`, then fu-page-weight (it lowers the limits of every page here and moves shared values into `screens/contract-values-by-area/`); `vs-shared`, which builds the hold of point 12; fu-inbox-knowledge whole (on 23-12-2026 only its points 1 and 2 were built, and points 11, 15 and 18 here stand on its points 3 to 6), fu-voice-fallbacks (its screens too), fu-files-guides, and fu-projects-truth for the journeys of the Project Orchestrator's cards.
+
+**What stays as it is:** who may see, decide or download what; what each figure means; every command, its grants and its audit row; every prompt, tool, eval set and model choice of an agent. Where the drawing would need one of these changed, the point says what to do instead.
+
+10. **Names** (PK F9, F30, F45). A person reads "Shakti" for the one they talk to, "assistant" for each of the others with its plain name, "Files" for Knowledge and "Playbook" for the rules. "Agent Inbox" keeps its name. The plain names are vs-settings' in the catalogue; use its keys, and add none. Files, Playbook and Ask link to each other in one line at the head of each. The five areas share one page width and each gets a loading shape (PK F25: Ask, Knowledge and Talk have none).
+
+11. **The Agent Inbox is a list beside the chosen item** (PK F11, F16, F17, F31 to F33, F35). Tabs: Waiting with its count, Decided. Waiting is grouped by kind, with a filter by kind and, for those of several companies, by company. The chosen item shows whom it is about, why it is suggested, and what will happen, the words open to change in place. On a phone the list comes first, then the item, with its two buttons at the thumb. The chosen item is in the address, so Back returns to the list.
+    - **The button names what happens:** Send reply or Do not send; Send message; Propose visit; Make draft quote; Save details; Add task; and so on for each kind.
+    - **Kinds the drawing leaves out, which stay:** a lead to give to a person, two customers that may be the same, a template to send, and an enquiry passed on (its button is Done). A suggestion that an assistant may only suggest has the link that opens the record first, and Not needed as the quieter button: the one button is never the one that throws the work away (PK F17).
+    - **Only what can be changed is a box:** a task's name and time, a reply's words, a visit's times, a quote's lines. A customer's details, a request for papers and a late step have no editable text today, and an edit would change what the assistant proposes, so they are shown as read. For a late step the drawing's note to a colleague does not exist: show the step, its days and the person told.
+    - **A reply** stands under the customer's messages it answers, from fu-inbox-knowledge, shown as plain text.
+    - **The page holds more than its first 50** by Load more. The tab's count comes from the count query, never from the rows on the page.
+
+12. **Undo for ten seconds** (new; PK F18). A decision waits before it runs, and nothing is done until it does.
+    - **It waits in the page, not on the server** (confirmed, with the safe way to fail). The hold itself is `vs-shared`'s `components/screens/use-held.ts`, which vs-leads uses too (border 1): use it, and build no second one. The person presses; the item leaves the list, the next one opens, and a notice says "The reply goes in 10 seconds" with Undo. After ten seconds the page sends the command that exists, once, with its own key. The notice says "Sent" only after the server has answered.
+    - **It goes at once** when the person decides another item, leaves the page by a link of the app, or hides the tab. **If the browser is closed or loses its line first, nothing has run** and the item still waits: the safe way to fail. The words never claim more than this.
+    - **The ten seconds stop** while the pointer or the keyboard is on the notice, and Undo can be reached by keyboard and is read aloud. On a phone it stands above the two buttons.
+    - **A refusal puts the item back** in its place with its reason and the words the person had typed. Another person may decide the same item in those seconds; the command refuses the second, as today.
+    - **It covers** every decision made in the inbox, Do not send included. The keys of fu-inbox-knowledge still open a question first; a decision confirmed in a question also has its ten seconds.
+    - **What the other way would cost:** a held state on the server needs a migration, a worker that runs a decision later as the person who took it, their rights asked again at that moment, and a stop when an assistant is switched off meanwhile. That is a Tier A slice, not needed for this.
+
+13. **Decided** (new; PK F18, F22). What the person's rights let them see of the last 30 days: what it was, whom it was about, what was done (Sent as written, Sent with your changes, Not sent, and so on by kind), by whom, when. A row opens the record. Nothing can be taken back from here, and no such button is shown.
+    - A rejection has no reason: the drawing asks for none, and Undo and this list stand in for it. "Say why, so the agent learns" is untrue in the help page and goes.
+
+14. **Add both** (new). When two or more calls to plan are for the same person to do, one button adds them after a question that lists them. It sends the command that exists once for each, with a key each, and says which was refused. It needs no Undo, because the question comes first. No other kind has it: a message to a customer is always decided alone (confirmed: for calls only).
+
+15. **Ask** (PK F6, F7, F23, F24, F40 to F42). The question is the heading; the answer stands below it with "Where this comes from" and the follow-ups. Earlier questions are at the side, on a page of their own on a phone. New question is the page's button; Delete is under More with the shared question. While Ask works, its steps are shown and read aloud, and the question leaves the box; when the answer comes it is announced and focus stays.
+    - **An answer is words and named figures.** The product's answers hold no table, and one would need the prompt changed. A figure with no name is not shown as a large card (PK F24): it stays in the sentence.
+    - **A source opens what it names:** a file opens its page at the passage (point 18), a lead, order, quote or customer its own page. A source with no page is plain text with its kind.
+    - **Questions to begin with** (new) are catalogue text by grant, and only ones that the present tools can answer: leads by stage, the newest leads, quotes and orders by state, this month's sales, progress against targets, a dealer's credit, an item, a rule, a file. The drawing's "compared with last month", "leads with no owner" and "orders waiting for payment" have no tool and are left out.
+    - Conversations stay the person's own, kept as long as today.
+
+16. **Talk to Shakti** (PK F21, F22, F43, F44). The first page names the three ways to talk: ask about the business, tell Shakti what to set up, teach a rule.
+    - **The question about the recording stays before every talk,** until the owner says otherwise. The drawing asks it only for Teach, the one talk that is recorded. But asking each time is a safeguard of [the blueprint](../../01-blueprint.md) (§9.2, "per-session recording consent") and of [SECURITY](../../07-security.md), and a picture does not lift it: it is a question for the owner, and the lead's advice until then is no: it is asked before every talk, as the blueprint has it. Meanwhile it is asked in one line beside the choice of talk, with no answer filled in, and Start talking says beside it what it waits for (PK F21). If the owner agrees to Teach only, the page sends "not recorded" for the others, and the blueprint's and SECURITY's lines change first.
+    - **In a talk** the state stands in words at the top; the person's words and Shakti's have sides and names. **The box to type in is always there:** the worker takes typed words at any time (`onPage` in `apps/voice-agent/src/session.ts`), and only the page hides it. On a weak line Hold to talk is at the thumb.
+    - **What waits for a yes** stands above the talk, one at a time. Once confirmed it moves to Done with a link to the callback or lead it changed.
+    - **After a talk** the page lists what was asked, with its links, from what the page already holds. Nothing more is stored, and the list is gone when the person leaves; say so.
+    - Minutes left stay shown, as today. On a phone nothing opens Talk: its place in the phone's menu is vs-shell's.
+
+17. **The weight and the sound:** the LiveKit room, the More menu and the questions load when used. The grants of Talk, its stop switch and its refusals stay as fu-voice-fallbacks leaves them.
+
+18. **Files** (`/knowledge`; PK F12 to F15, F33, F36, F37). One box finds a file by its name or by the words inside. Filters: kind, company. The table says File, For, Who can find it (only for those who may change it) and Added.
+    - **With words in the box** two groups answer: files whose name has the words, then places inside files, with the words marked; each opens the file at that place. When nothing is near enough it says "No other file is close" and offers Ask with the same question.
+    - **A file's page shows what the assistants read, not the paper itself.** The drawing shows the paper page by page; the product keeps a file's text in passages, with no page numbers and no picture of a page. So the page shows the text that was read, in order, opened and marked at the place found, and Open file or Download file for the paper itself (fu-inbox-knowledge's, audited). It says "Part 3 of 12", never "page 3" or a number of pages (confirmed; the pages of the paper would be a slice of their own). Identity numbers are masked in it, as they are stored.
+    - **More** holds Read the file again, and Archive with its question. **Rules that come from it** lists the Playbook's rules made from the file, for those who may draft rules.
+
+19. **A recording's page** (PK F39) has the player and the text of the recording. **Lines by speaker and time, "press a time to play from there" and a box for each line cannot be built:** the text is stored whole, with no speaker or time, and would need the reading of recordings changed. The text is shown as read, and Correct the words, under More, opens it in one box of its own size. Report it as a slice for later.
+
+20. **Add a file** (PK F38): the file comes first and gives its name; then whom it is for and who can find it, as choices with their meaning; the kinds allowed in one short line. The buttons stay in sight on a phone. A file that cannot be used says why, beside the file.
+
+21. **The Playbook** (PK F3, F10, F19, F20, F34, F35). Tabs with counts: To approve, In force, Retired. The list stands beside the chosen rule; on a phone the rule opens as its own view. Approve rule asks once. A rule that clashes says so in the band at its top, with the two ways out, in place of a grey button with no reason; the approved rules on the subject stand beside it. With no rules at all, the page offers Write a rule. A person who cannot approve sees who can. The chosen rule is in the address. The checks, the clashes and who approves stay as they are.
+
+**Reads this slice is missing.** None is measured yet: the early check brings each one's `EXPLAIN (ANALYZE)` at 50,000 decided items, 2,000 files and 400 passages in a file.
+
+| Read | How | Cost expected |
+|---|---|---|
+| Decided, 30 days (point 13) | keyset by `done_at desc, id desc`, joined to its action; the read policies that exist | no index serves `done_at`: a partial index `(entity_id, done_at desc, id desc) where state = 'done'`, in this slice's one migration; then a page is a few ms |
+| Waiting by kind with counts (point 11) | the inbox list's rule, grouped; the filter in the list's statement | one statement beside the count that exists, over open items only |
+| Files by name, kind and company (point 18) | filters on `listKnowledgeFiles`, as `listPlaybookSources` finds by title; its cursor kept | some thousands of files at most: no index |
+| The passages of one file in order (point 18) | by file and position, a page at a time, the 200 letters that overlap taken off | through the unique index of file and position; 400 rows at most |
+| Rules made from a file (point 18) | the Playbook's rules by `source_file_id`, under the Playbook's grants | tens of rows |
+| The Playbook's counts by state (point 21) | one grouped count | tens to hundreds of rows |
+
+`searchKnowledge`, `queries/knowledge/ask.ts` and the Playbook's readers also feed the assistants: a new need gets a new query, and what these return does not change.
+
+**Early check (Tier B):** the reads, the migration and their tests, and the ten-second hold with its unit tests (the hold is `vs-shared`'s: test here what this inbox asks of it, and add nothing it already has); no screen. Then the report, and stop. The tests to commit first:
+- **Decided:** each role reads exactly the items they could have decided, never another company's, nor another team's; 30 days in Indian time; the cursor with two decided in the same moment;
+- **the hold:** Undo sends nothing; after ten seconds one command, one key; a second decision, leaving and hiding the tab send at once and only once; focus stops the clock; a refusal brings back the item and the typed words; closing sends nothing twice;
+- **a file's text:** staff never read the passages of a file for management, nor by its address; an archived file gives none; the overlap is neither doubled nor lost;
+- the search of files answers with nothing for words that match nothing; rules from a file only for those who read the Playbook;
+- a test that Ask's tools return what they returned before.
+
+**Journeys and pictures:** `agents` (its inbox steps: decide, Undo, find it in Decided; a phone), `concierge`, `orchestrator`, `sizing-agent`, `handover` and `triage` (their inbox steps only: the names of the buttons, and the ten seconds), `ask` (a source and Back; a question to begin with), `knowledge` (find by name, by words, nothing found; open at the place), `knowledge-audio`, `playbook`, `voice` and `voice-command`. A journey never waits ten seconds in real time to pass: it uses Playwright's clock, or leaves by a link. Pictures in the three projects: `agent-inbox`, the Orchestrator's cards, `sizing-suggestion-card`, `ask`, `knowledge`, `knowledge-recording`, `playbook`, `voice-start`, `voice-live`, the voice cards; new: Decided, the notice with Undo, a file opened at a place, a new Ask.
+
+**Files owned:** `apps/web/src/app/(bos)/{inbox,ask,voice,knowledge}`; `components/{ask,knowledge,voice}` and, of `components/agents`, `inbox-screen.tsx`, `edit-suggestion-dialog.tsx`, `quote-suggestion-panel.tsx`, `refused-card.test.tsx` and `routed-card.test.tsx`; `screens/ask.ts` and the screen helpers of these pages; `actions/{ask,knowledge,playbook,voice}.ts` and the inbox's part of `actions/agents.ts`; `packages/domain/src/queries/agents/inbox.ts` and `queries/knowledge` (new queries in files of their own; `inbox-rights.ts` is used as fu-inbox-knowledge leaves it); one migration (the index); their contracts, tests and the journeys above; their keys in `en.json`; the help pages `inbox.md`, `ask.md`, `knowledge.md`, `knowledge-playbook.md`, `voice.md`, and the lines of the role guides that name a changed button.
+
+**Do not touch:** every path of `EVAL_PATHS` in `automerge.yml` (prompts, `agent-defaults.ts`, `provider.ts`, `models.ts`, the eval sets and scripts, the voice worker's `prompts.ts` and `command-sets.ts`, the voice commands' contract), and every tool of an agent; `apps/voice-agent` and `packages/voice`; the commands of the inbox, the vault and the Playbook; `agents-screen.tsx` and the rest of `components/agents` (vs-settings); the badge and the microphone of the top bar and the phone's menu (vs-shell); the quote form a draft opens (vs-sales); the callers' and converters' own cards from the assistants (vs-leads).
+
+**Review checklist:** nothing runs before its ten seconds, or twice, or after Undo, and no words say it ran before it did; nobody sees in Decided or in a file's text what they could not see before; no message to a customer goes with others in one press; a customer's words and a file's words are shown as text, never as page code; no agent's prompt, tool or eval set differs from `main`; nothing on the page promises what the product does not keep; the recording question is asked as point 16 says; every state of a talk can be followed with no sound and with no sight.
+
+**The kit and the shell**
+- **A part the kit lacks is reported, never built here.** What this slice asks for was answered in the borders (§5; confirmed): the list beside the chosen item with its phone form, and the notice with a button and a clock that stops, come from `vs-kit`.
+- **Weight:** the limits fu-page-weight sets stand. The questions, More and the tabs that are not open load when used. A page that passes its limit is reported with its measure, and no limit is raised here.
+- **Reasons for the tier:** B, because it adds reads under the caller's rights, and no read across companies, no table and no new write. Point 12's other way would be Tier A.
+- **After `vs-kit` and `vs-shell` merge,** check the names of their parts and props before the first screen, and list in the early check each part this brief counts on that is not there.
+- **Skills:** `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`, `writing-guidelines`; `add-table` for the index's migration only.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: vs-assistants <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: vs-assistants blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+**Built beside you:** after `vs-kit`, `vs-shell` and `vs-home`, the areas are built side by side and merge one after another. What each owns next to this one:
+- `vs-leads`: the Leads list, calling, converting and the assistants' cards there;
+- `vs-sales`: quotes and orders, the quote form too;
+- `vs-settings`: the assistants' plain names, switches and limits (its part `vs-settings-systems` writes the names with its early check, and owns its own functions of `actions/agents.ts`, whose names stay: borders 12 and 20);
+- `vs-public`, `vs-print`, `vs-field`: nothing shared but `en.json`.
+
+## Report
+
+## Review
