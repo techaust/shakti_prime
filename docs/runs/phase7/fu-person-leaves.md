@@ -307,3 +307,5 @@ The first of two reviews of the early check, at `67fde44be`, by data: tried on t
 |---|---|---|---|
 | PC1 | Medium, *confirmed* | `checkSignIn()` in `commands/hr/employees.ts` | The rule that nobody who left puts their own sign-in back on a staff list looks only at the staff records the request may read. It does not hold for a record that ended in a company outside the request. |
 | PC2 | Medium, for `close`, *confirmed* | `lastNight()` in `hr/leaving.ts` | Whom the night closed is named until midnight of that day alone. A closing of Saturday's or a holiday's night is on nobody's list by the next working morning. |
+| PC3 | Medium, *confirmed* | The six questions of `components/leaving`, loaded with a bare `dynamic()` | On a first press without a signal the whole page, Home included, becomes "Something went wrong on our side". The repository's own `useDeferredPart()` says that it did not open and lets the next press try again. |
+| PC4 | Low, *confirmed* | `users.reactivateDialog.left`; *Left* on Team members | After HR put a person back they still read Left there, and the question before *Reactivate* says that they have left and that HR must put them back. |
