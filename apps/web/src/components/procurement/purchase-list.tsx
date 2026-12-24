@@ -236,10 +236,7 @@ export async function PurchaseList({
       header: past ? t('columns.received') : t('columns.due'),
       cell: (row) => {
         const day = past ? (row.lastReceipt?.receivedAt ?? null) : row.expectedAt;
-        return twoLines(
-          day === null ? unknown(past ? t('never') : t('noDay')) : date(day),
-          row.hubName,
-        );
+        return day === null ? unknown(past ? t('never') : t('noDay')) : date(day);
       },
     },
     ...(worth === undefined

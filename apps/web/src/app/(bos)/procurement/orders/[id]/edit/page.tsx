@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
-import { hasRates } from '../../../../../../components/procurement/order-sheet';
+import { hasRates } from '../../../../../../screens/purchase-orders';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';

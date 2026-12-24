@@ -35,7 +35,6 @@ const STILL_IN_ONE_LUMP = [
   'leads/page.tsx',
   'orders/[entityId]/[orderId]/page.tsx',
   'orders/new/page.tsx',
-  'procurement/orders/[id]/page.tsx',
   'projects/[entityId]/[projectId]/page.tsx',
   'quotes/[entityId]/[quoteId]/page.tsx',
   'quotes/new/page.tsx',
