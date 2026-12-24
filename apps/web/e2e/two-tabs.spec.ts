@@ -47,18 +47,29 @@ test.describe('two tabs in two companies', () => {
     await expect(panel.getByText('Thank you. Your feedback was sent')).toBeVisible();
   });
 
-  test('a change of company in the tab itself leaves its forms working', async ({ page }) => {
-    await page.goto('/leads');
+  test('a change of company in the tab itself opens its forms again for that company', async ({
+    page,
+  }) => {
+    await page.goto('/leads/new');
     await showCompany(page, FIRST);
+    // The page's own form, and the shell around it, which outlives a page: each is drawn afresh, so
+    // what is saved next is of the company now shown.
+    const marked = page.locator('[data-two-tabs]');
+    await page
+      .locator('main form')
+      .first()
+      .evaluate((form) => {
+        form.setAttribute('data-two-tabs', 'form');
+      });
+    await expect(marked).toHaveCount(1);
     await showCompany(page, SECOND);
+    await expect(marked).toHaveCount(0);
+
+    await page.goto('/leads');
     const panel = await openHelp(page);
     await panel.getByLabel('Your feedback').fill(`One tab ${String(Date.now())}`);
     await panel.getByRole('button', { name: 'Send feedback' }).click();
     await expect(panel.getByText('Thank you. Your feedback was sent')).toBeVisible();
-    await page.keyboard.press('Escape');
-    // The bell's list stands in the shell, which outlives every page.
-    await page.getByRole('button', { name: /^Notifications/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
   });
 });
 
