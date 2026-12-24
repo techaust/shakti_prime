@@ -13826,7 +13826,6 @@
       "openLoan": "Open the order's loan",
       "panelsLabel": "Made-in-India (DCR) panels",
       "panels": {
-        "notRequired": "Not checked: this order's scheme does not need made-in-India panels.",
         "ok": "Every panel is ready to go",
         "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
         "listLabel": "Panel problems to fix"

@@ -31,9 +31,12 @@ async function openItem(page: Page, item: { sku: string; name: string }): Promis
   await expect(page.getByRole('heading', { name: 'Stock', level: 1 })).toBeVisible();
   // It searches as it is typed.
   await (await hydrated(page.getByLabel('Item name or code'))).fill(item.sku);
-  const row = rowOf(dataGrid(page, 'Stock by item'), item.sku);
+  const list = dataGrid(page, 'Stock by item');
+  const row = rowOf(list, item.sku);
   await expect(row).toHaveCount(1);
-  // The page's title comes with the answer to the last letter typed.
+  // The answer has come once the item stands alone; before that it is one of all, and the page's
+  // title goes and comes again with the answer.
+  await expect(list.getByRole('link')).toHaveCount(1);
   await expect(page).toHaveTitle(/^Stock/);
   await expectNoAxeViolations(page);
   await row.getByRole('link', { name: item.name }).click();
