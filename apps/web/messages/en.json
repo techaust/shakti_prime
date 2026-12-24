@@ -15410,7 +15410,7 @@
       "quotes": "Quotes sent",
       "accepted": "Accepted",
       "quoteOrders": "Became orders",
-      "before": "{n} in the days before",
+      "before": "{n} before",
       "daysTitle": "Days, step by step",
       "deliveryTitle": "Days to deliver, by business line",
       "approvalsTitle": "Days for each approval",

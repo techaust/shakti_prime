@@ -98,7 +98,7 @@ describe('where leads and orders come from', () => {
     expect(page).toContain('Value of orders ₹21,40,000.00 ₹2,50,000.00 less');
     expect(page).toContain('Set beside 01-11-2026 to 23-11-2026.');
     expect(page).toContain('Those leads have had longer to become orders.');
-    expect(page).toContain('262 in the days before');
+    expect(page).toContain('262 before');
     // More or fewer, never a share.
     expect(page).not.toContain('%');
   });
@@ -109,7 +109,7 @@ describe('where leads and orders come from', () => {
       before({ leads: 0, qualified: 0, quoted: 0, won: 0, orders: 0, ordersValue: '0.00' }),
     );
     expect(page).toContain('Leads 290 Nothing in the days before');
-    expect(page).not.toMatch(/290 more|0 in the days before|had longer/);
+    expect(page).not.toMatch(/290 more|\b0 before|had longer/);
   });
 
   it('keeps its own figures when the days before could not be read', async () => {
