@@ -18,6 +18,7 @@ import { formatDate, formatDateTime } from '../../screens/format';
 import type { ProjectView } from '../../screens/project-list';
 import type { ProjectMove, ProjectRights } from '../../screens/project-page';
 import { projectFormHref, projectHref } from '../../screens/projects';
+import { ROOFTOP_STAGES } from '../../screens/rooftop-stages';
 import { istTime } from '../../screens/visit-links';
 import { useVisitStepName } from '../schedule/use-visit-step-name';
 import { Happened, type Happening } from './happened';
@@ -383,24 +384,36 @@ function LaterNeeds({ view, row, visits, papers }: StepsTabProps) {
   const visitStep = useVisitStepName();
   const { project } = view;
   const where = useStepPlace(project.flow, project.milestones);
-  const ticks: Tick[] = (papers?.neededLater ?? []).map((need) => ({
-    id: `${need.stepKey}-${need.requirementKey}`,
-    state: 'waits',
-    title: docs(need.requirementKey),
-    detail: where(need.stepKey),
+  const order =
+    project.flow === 'surya_ghar'
+      ? ROOFTOP_STAGES
+      : [...project.milestones].sort((a, b) => a.position - b.position).map((step) => step.key);
+  const waits: { step: string; tick: Tick }[] = (papers?.neededLater ?? []).map((need) => ({
+    step: need.stepKey,
+    tick: {
+      id: `${need.stepKey}-${need.requirementKey}`,
+      state: 'waits',
+      title: docs(need.requirementKey),
+      detail: where(need.stepKey),
+    },
   }));
   const next = visits?.next;
   const nextKey = next?.subsidyStage ?? next?.stepKey;
   const booked = visits?.open.some((v) => (v.subsidyStage ?? v.stepKey) === nextKey);
   if (next && nextKey !== undefined && nextKey !== row?.step.key && booked === false) {
-    ticks.push({
-      id: 'visit',
-      state: 'waits',
-      title: t('visitFor', { step: visitStep(next) }),
-      detail: where(nextKey),
+    waits.push({
+      step: nextKey,
+      tick: {
+        id: 'visit',
+        state: 'waits',
+        title: t('visitFor', { step: visitStep(next) }),
+        detail: where(nextKey),
+      },
     });
   }
-  if (ticks.length === 0) return null;
+  if (waits.length === 0) return null;
+  const at = (key: string) => order.findIndex((step) => step === key);
+  const ticks = waits.sort((a, b) => at(a.step) - at(b.step)).map((need) => need.tick);
   return (
     <Section title={t('later')}>
       <Ticks label={t('later')} ticks={ticks} />
