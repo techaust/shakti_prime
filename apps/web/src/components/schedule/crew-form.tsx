@@ -11,6 +11,7 @@ import { saveCrew } from '../../actions/schedule';
 import { seenAwayIn } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
 import { ActQuestion } from '../projects/act-question';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -70,7 +71,10 @@ export function CrewForm({
     const name = values.name.trim();
     const lacks = name === '' ? 'name' : values.lead === '' ? 'lead' : undefined;
     setWrong(lacks);
-    if (lacks !== undefined) return;
+    if (lacks !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const reason = values.reason.trim();
     save.run(
       {

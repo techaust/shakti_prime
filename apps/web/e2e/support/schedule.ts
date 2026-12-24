@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // The visit schedule as the journeys read it (docs/03-roadmap-appendix/phase4.md §7.2): a computer
 // has the day by the hour, a phone the same visits in the order of their hours, so a journey finds
@@ -59,15 +59,33 @@ export async function dragTo(
   time: string,
   held?: () => Promise<void>,
 ): Promise<void> {
+  // The board slides under the list beside it when it has many people: theirs comes into sight.
+  await columnOf(page, name).evaluate((el) => {
+    const board = el.closest<HTMLElement>('.overflow-auto');
+    if (board === null) return;
+    const [mine, all] = [el.getBoundingClientRect(), board.getBoundingClientRect()];
+    board.scrollLeft += mine.left + mine.width / 2 - (all.left + all.width / 2);
+  });
   const box = await card.boundingBox();
   const column = await columnOf(page, name).boundingBox();
   if (box === null || column === null) throw new Error('nothing to drag, or nowhere to drag it');
   const grip = { x: 24, y: 10 };
-  const to = { x: column.x + column.width / 2, y: (await heightOf(page, time)) + grip.y + 1 };
+  const x = column.x + column.width / 2;
+  const aim = async () => (await heightOf(page, time)) + grip.y + 1;
   await page.mouse.move(box.x + grip.x, box.y + grip.y);
   await page.mouse.down();
   await page.mouse.move(box.x + grip.x + 12, box.y + grip.y + 12, { steps: 4 });
-  await page.mouse.move(to.x, to.y, { steps: 12 });
+  let y = await aim();
+  await page.mouse.move(x, y, { steps: 12 });
+  // The page slides while a card is held near its foot, and the hours with it: the hand follows
+  // until the hour stands still.
+  await expect(async () => {
+    const now = await aim();
+    if (now === y) return;
+    y = now;
+    await page.mouse.move(x, y, { steps: 2 });
+    throw new Error(`${time} has moved`);
+  }).toPass({ intervals: [200], timeout: 10_000 });
   await held?.();
   await page.mouse.up();
 }

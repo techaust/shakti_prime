@@ -30,6 +30,7 @@ import { ActFailure } from '../projects/act-failure';
 import { ActButton } from '../projects/act-question';
 import { useStepName } from '../projects/use-step-name';
 import { usePageForm } from '../schedule/use-page-form';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -98,7 +99,10 @@ export function PaperForm({
   function save() {
     if (file.pending) return;
     setMissing(kind === undefined);
-    if (kind === undefined) return;
+    if (kind === undefined) {
+      toFirstWrong();
+      return;
+    }
     file.run({ entityId, intakeId, kind, requirementKey }, () => {
       toast.success(t('filed'));
       form.done(next);

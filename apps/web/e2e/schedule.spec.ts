@@ -8,6 +8,8 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { linesOf } from './support/lists';
+import { noticeGone } from './support/projects';
 import { columnOf, dragTo, scheduleOf, visitAt, visitsOf } from './support/schedule';
 import { SCHEDULE_JOURNEY } from './support/users';
 
@@ -102,6 +104,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(page.getByText('This visit clashes with another booking')).toBeVisible();
     await expect(page.getByText('Not confirmed yet', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
+    await noticeGone(page);
     await snap(page, 'schedule-visit-clash', { element: page.getByRole('main') });
     await (await hydrated(page.getByRole('button', { name: /^Move it to / }))).click();
     const question = page.getByRole('alertdialog', { name: /^Move to / });
@@ -163,6 +166,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     });
     await expect(drop).toContainText('is booked, so the change is told');
     await expectNoAxeViolations(page);
+    await noticeGone(page);
     await snap(page, 'schedule-drop-asks', { element: drop, screenHeight: 1400 });
     await drop.getByRole('button', { name: 'Go back' }).click();
     await expect(drop).toBeHidden();
@@ -182,7 +186,10 @@ test.describe('as the Project Manager, the visit schedule', () => {
     const project = projectName();
     const day = SCHEDULE_JOURNEY.day[project];
     await page.goto(scheduleOf(COMPANY, day, 'week'));
-    await expect(page.getByRole('link', { name: 'Week' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('link', { name: 'Week', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const booked = page
       .getByRole('link')
       .filter({ hasText: SCHEDULE_JOURNEY.customer })
@@ -242,16 +249,16 @@ test.describe('as the Project Manager, the visit schedule', () => {
     // With no signal it says so and keeps every box; the next press saves it.
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Record time away' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('connection');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'There is no signal, so nothing was saved.',
+    );
     await expect(page.getByLabel('First day')).toHaveValue(awayDay);
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Record time away' }).click();
     await expect(page.getByText('The time away is recorded.')).toBeVisible();
 
     // The engineer's time away of this journey's own day: the other journeys record theirs too.
-    const recorded = page
-      .getByRole('table', { name: /^Time away, now and to come/ })
-      .getByRole('row')
+    const recorded = linesOf(page, /^Time away, now and to come/)
       .filter({ hasText: ENGINEER })
       .filter({ hasText: awayDay });
     await expect(recorded).toContainText('Training');

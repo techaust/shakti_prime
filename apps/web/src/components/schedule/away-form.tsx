@@ -10,6 +10,7 @@ import { recordUnavailability } from '../../actions/schedule';
 import { UNAVAILABILITY_KINDS } from '../../screens/contract-values';
 import { istInstant } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -83,7 +84,10 @@ export function AwayForm({
               ? 'ends'
               : undefined;
     setWrong(lacks);
-    if (lacks !== undefined) return;
+    if (lacks !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const note = values.note.trim();
     record.run(
       {

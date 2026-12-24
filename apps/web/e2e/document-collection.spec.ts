@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { linesOf, TO_DO, WAITING } from './support/lists';
 import { onProject, tabsOf } from './support/projects';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
@@ -62,7 +63,7 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     const search = page.getByRole('searchbox', { name: 'Customer, village or project number' });
     await (await hydrated(search)).fill(projectNo);
     await expect(page).toHaveURL(/[?&]q=/);
-    const rows = page.getByRole('row').filter({ hasText: customer });
+    const rows = linesOf(page, TO_DO).filter({ hasText: customer });
     await expect(rows).toHaveCount(3);
     await page.reload();
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
@@ -82,7 +83,7 @@ test.describe('Papers and approvals for a Field Engineer', () => {
     await signInThroughScreens(page, emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    await expect(page.getByRole('row').filter({ hasText: customer })).toHaveCount(3);
+    await expect(linesOf(page, TO_DO).filter({ hasText: customer })).toHaveCount(3);
     await expectNoAxeViolations(page);
     // Projects of the same company that they are not on.
     for (const other of [
@@ -139,10 +140,7 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
   test('checks three papers one after another: files two and rejects one', async ({ page }) => {
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    const rows = page
-      .getByRole('table', { name: 'For you to do, the longest waiting first' })
-      .getByRole('row')
-      .filter({ hasText: customer });
+    const rows = linesOf(page, TO_DO).filter({ hasText: customer });
     await expect(rows).toHaveCount(3);
     await expect(rows.first()).toContainText('Electricity bill');
     await expect(rows.first()).toContainText('Sent on WhatsApp');
@@ -203,9 +201,12 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
   test('fits a phone 320 pixels wide', async ({ page }) => {
     test.skip(projectName() !== 'phone', 'the phone’s own check');
     await page.setViewportSize({ width: 320, height: 700 });
-    for (const path of ['/projects/approvals', '/projects/approvals?side=waiting']) {
+    for (const [path, list] of [
+      ['/projects/approvals', TO_DO],
+      ['/projects/approvals?side=waiting', WAITING],
+    ] as const) {
       await page.goto(path);
-      await expect(page.getByRole('table').first()).toBeVisible();
+      await expect(linesOf(page, list).first()).toBeVisible();
       const over = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

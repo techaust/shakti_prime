@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { linesOf, WAITING } from './support/lists';
 import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
 import { SUBSIDY_JOURNEY } from './support/users';
 
@@ -140,10 +141,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await expect(
       page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
     ).toBeVisible();
-    const waiting = page.getByRole('table', {
-      name: 'Waiting for others, the longest waiting first',
-    });
-    const row = waiting.getByRole('row').filter({ hasText: projectNo });
+    const row = linesOf(page, WAITING).filter({ hasText: projectNo });
     await expect(row).toContainText('Feasibility');
     await expectNoAxeViolations(page);
 

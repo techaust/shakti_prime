@@ -33,6 +33,7 @@ import {
   type VisitPlan,
 } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -178,7 +179,9 @@ export function VisitForm({
     const typed: VisitPlan = values;
     const lacks = other ? planProblem(typed) : 'pick';
     setWrong(lacks);
-    return lacks === undefined ? visitOf(typed) : undefined;
+    if (lacks === undefined) return visitOf(typed);
+    toFirstWrong();
+    return undefined;
   }
 
   function save(ends: 'book' | 'keep') {
@@ -188,8 +191,10 @@ export function VisitForm({
     setEnding(ends);
     const reason = values.reason.trim();
     if (clashing) {
-      if (reason === '') setWrong('reason');
-      else send(ends, visit, reason);
+      if (reason === '') {
+        setWrong('reason');
+        toFirstWrong();
+      } else send(ends, visit, reason);
       return;
     }
     check.load(
