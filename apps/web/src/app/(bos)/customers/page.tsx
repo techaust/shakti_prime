@@ -12,7 +12,7 @@ import { listDuplicates } from '../../../actions/duplicates';
 import { listLeadHolders } from '../../../actions/leads-list';
 import { CustomersList } from '../../../components/customers/customers-list';
 import { CountedCustomersTabs, CustomersTabs } from '../../../components/customers/customers-tabs';
-import { PairsList } from '../../../components/duplicates/pairs-list';
+import { PairsList } from '../../../components/customers/views';
 import { FailureMessage } from '../../../components/screens/failure';
 import { SavedFilters } from '../../../components/screens/saved-filters';
 import { ListFilters } from '../../../components/shell/list-filters';

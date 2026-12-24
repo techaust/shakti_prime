@@ -24,11 +24,13 @@ import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { listAccountLoans } from '../../../../actions/loans';
 import { accountProjects } from '../../../../actions/projects';
 import { CustomerScreen } from '../../../../components/customers/customer-screen';
-import { HistoryView } from '../../../../components/customers/history-view';
-import { OpenView } from '../../../../components/customers/open-view';
-import { PeopleView } from '../../../../components/customers/people-view';
 import { SalesView } from '../../../../components/customers/sales-view';
-import { CustomerDocuments } from '../../../../components/documents/customer-documents';
+import {
+  CustomerDocuments,
+  HistoryView,
+  OpenView,
+  PeopleView,
+} from '../../../../components/customers/views';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { ListFilters } from '../../../../components/shell/list-filters';

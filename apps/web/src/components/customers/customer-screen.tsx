@@ -1,18 +1,7 @@
 'use client';
 
-import type { Account360Dto, CustomerHeaderDto, CustomerWorkDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Skeleton,
-  StatusBadge,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import type { CustomerHeaderDto, CustomerWorkDto } from '@shakti/contracts';
+import { Button, StatusBadge, type ReturnFocusTo } from '@shakti/ui';
 import { CallIcon, QuotesIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
@@ -23,31 +12,23 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react';
-import { loadAccount360 } from '../../actions/crm';
 import { CUSTOMER_PAGE_VIEWS, customerHref, type CustomerPageView } from '../../screens/customers';
 import { workTone } from '../../screens/customers-list';
 import { leadPageHref } from '../../screens/lead-page';
 import { dealerOrderHref, orderHref } from '../../screens/orders';
 import { projectHref } from '../../screens/projects';
 import { quoteBuilderHref } from '../../screens/quotes';
-import { warrantyClaimHref } from '../../screens/warranty';
 import { SignalPlace } from '../calling/signal';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
 import { PageMore } from '../shell/page-more';
 import { Page } from '../shell/page';
-import type { CustomerDialogKind } from './customer-dialogs';
+import type { CustomerQuestion } from './customer-question';
 import { useWorkWords } from './work-badge';
 
 // The dialogs load on first use, so the page ships only what it shows.
-const CustomerDialog = dynamic(() => import('./customer-dialogs').then((m) => m.CustomerDialog));
-const RaiseClaimDialog = dynamic(() =>
-  import('../inventory/warranty-dialogs').then((m) => m.RaiseClaimDialog),
+const CustomerQuestionDialog = dynamic(() =>
+  import('./customer-question').then((m) => m.CustomerQuestionDialog),
 );
-
-/** What a view or the menu opens: a change to the customer, or a warranty claim of theirs. */
-export type CustomerQuestion = CustomerDialogKind | { kind: 'claim' };
 
 interface Asks {
   /** Opens a dialog of the page; the focus comes back to `opener`, or to More without one. */
@@ -112,13 +93,10 @@ export function CustomerScreen({
   const kinds = useTranslations('leads.accountType');
   const blocks = useTranslations('leadsList.cannotCall');
   const nav = useTranslations('nav');
-  const common = useTranslations('common');
   const router = useRouter();
   const workWords = useWorkWords();
   const { accountId, entityId, name, callLeadId, open } = header;
-  const [asked, setAsked] = useState<CustomerQuestion>();
-  const [whole, setWhole] = useState<Account360Dto>();
-  const { load, failure } = useQuery<Account360Dto>();
+  const [asked, setAsked] = useState<{ question: CustomerQuestion; time: number }>();
   const more = useRef<HTMLSpanElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -126,16 +104,13 @@ export function CustomerScreen({
     () => ({
       ask: (question, from = null) => {
         opener.current = from;
-        setWhole(undefined);
-        setAsked(question);
-        // The dialogs work on the customer as they stand now, which no view reads whole.
-        load(() => loadAccount360({ accountId, entityId }), setWhole);
+        setAsked((before) => ({ question, time: (before?.time ?? 0) + 1 }));
       },
       changed: () => {
         router.refresh();
       },
     }),
-    [load, router, accountId, entityId],
+    [router],
   );
   const close = () => {
     setAsked(undefined);
@@ -352,60 +327,18 @@ export function CustomerScreen({
       <SignalPlace>
         <AskContext value={asks}>{children}</AskContext>
       </SignalPlace>
-      {asked === undefined ? null : whole === undefined ? (
-        <Dialog
-          open
-          onOpenChange={(is) => {
-            if (!is) close();
-          }}
-        >
-          <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-            <DialogHeader>
-              <DialogTitle>{name}</DialogTitle>
-              <DialogDescription>
-                {t(failure === undefined ? 'opening' : 'notOpened')}
-              </DialogDescription>
-            </DialogHeader>
-            {failure === undefined ? (
-              <Skeleton className="h-40 w-full" />
-            ) : (
-              <>
-                <FailureMessage failure={failure} />
-                <DialogFooter>
-                  <Button
-                    onClick={() => {
-                      asks.ask(asked, opener.current);
-                    }}
-                  >
-                    {t('tryAgain')}
-                  </Button>
-                </DialogFooter>
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
-      ) : asked.kind === 'claim' ? (
-        <RaiseClaimDialog
+      {asked === undefined ? null : (
+        <CustomerQuestionDialog
+          // Each opening reads the customer anew.
+          key={asked.time}
+          question={asked.question}
+          accountId={accountId}
           entityId={entityId}
-          on={{ kind: 'customer', accountId, sites: whole.sites }}
-          returnFocusTo={returnFocusTo}
-          onClose={close}
-          onSaved={(claim) => {
-            close();
-            router.push(warrantyClaimHref(claim.entityId, claim.id));
-          }}
-        />
-      ) : (
-        <CustomerDialog
-          dialog={asked}
-          view={whole}
+          name={name}
           proofLimit={proofLimit}
           returnFocusTo={returnFocusTo}
-          onDone={() => {
-            close();
-            asks.changed();
-          }}
-          onCancel={close}
+          onClose={close}
+          onChanged={asks.changed}
         />
       )}
     </Page>

@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { formatDate, formatRupees } from '../../screens/format';
 import { ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
-import { AccountLoans } from '../loans/account-loans';
+import { AccountLoans } from './views';
 
 /** A quote or an order in the one list. */
 interface SalesRow {
