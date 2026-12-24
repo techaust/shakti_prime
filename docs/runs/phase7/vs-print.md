@@ -458,3 +458,10 @@ The six findings of the review, as the lead answered them, then `main` (#478, an
 - Payment states, the delivered material of the full pack and kit, and the net meter stage were set by SQL, since nothing in the app records a receipt by hand.
 - `zxing` would not load here, so one decoder read the codes. No paper was printed on a printer, and no phone scanned a code.
 - Not in this review: the screen of point 9 (it waits for `vs-shell`), and the labels and the emails, which are part B on another branch.
+
+### The check of the fixes (24-12-2026, seat 5, lane 937)
+
+In progress. Proved so far on the lane's own database, with Chromium and the real commands and worker:
+- **Challan, cancelled before, while and after its print, by two people, events twice and out of order:** no unmarked challan is offered for a cancelled dispatch in any order. One gap: a dispatch made ready while another person's cancel waits is cancelled with a numbered challan, and no marked one is ever asked for (`dispatch.ts:508` tests what was read before the lock).
+- **Proforma, twenty states of its payments:** each sum and each code agree with the rows. One race, as on `main`: a first print that is still running when the proforma is cancelled can replace the marked one with the unmarked, its code to pay included (`app.attach_proforma_pdf()`, 0266).
+- **Definers:** `main` (last migration 0471) has redefined none of the five since the base.
