@@ -401,10 +401,12 @@ A change to a workflow is in commits of its own, for the owner's `checks-ok`. No
 
 **Its order.**
 1. *Who starts it:* a person at a terminal; no sign of CI, a hosted runtime or an agent. Nothing is opened before this holds.
-2. *The environment:* no `BOS_…` name and none of the app's settings (a whole file was copied), every database address readable and on one project, all of them on this machine or none.
+2. *The environment:* no `BOS_…` name and none of the app's settings (a whole file was copied), every database address readable and on one project, all of them on this machine or none. The transaction pooler (port 6543) is refused, with the words of what to use instead.
 3. *The project's reference,* typed by the person and compared with every address. The tool never shows it.
-4. *The database:* one session, and in it a lock that a second person cannot take. A migration that runs at the same time refuses it too.
-5. *The marks:* a mark of go-live is looked for first and refuses whatever else is there; then the pre-launch mark, letter for letter.
+4. *The database:* one session, proved by the same session number over two transactions, and in it a lock that a second person cannot take. A migration that runs at the same time refuses it too.
+5. *The marks:* a mark of go-live is looked for first and refuses whatever else is there; then the pre-launch mark, letter for letter. After them, still before anything is asked:
+   - *what is not the app's:* a schema, a login, a table, view, function or type in the app's schemas, or a scheduled job that is on no list refuses the run. "Everything the app has made" is what the migrations' own text creates by name (`known.ts`), and nothing else makes any; Supabase's own schemas and logins are a second list, and are neither counted, dropped nor barred;
+   - *the rights:* the owner of every object that will be dropped, the right to make a schema and a table and to end other sessions are read in the catalogue; the mark is taken off and the logins are barred and let back in for real, with the run's own statements, inside a transaction that takes it back at once. No run can find out after the emptying that it may not.
 6. *The site:* its health address must give the maintenance answer, made in the last minute. Any other answer, and none, counts as serving.
 7. *The copy,* named by the line its build printed: there, opened, the same bytes, whole, of this database, started within the hour, and started after the last thing written.
 8. *The count:* customers, leads, orders, payments, files, team members and every record together, with who made the last of each. Then the question; the answer has to repeat the number.
