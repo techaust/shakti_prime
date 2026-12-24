@@ -693,15 +693,19 @@ describe('Calling, one call after another', () => {
 
   it.each([
     ['names the company on each lead while several are viewed', undefined, true],
-    ["leaves it out of one company's own list", 1, false],
-  ])('%s', async (_, entityId, named) => {
+    [
+      "leaves it out of a person's list in one company",
+      { callerId: id('e001'), entityId: 1 },
+      false,
+    ],
+  ])('%s', async (_, member, named) => {
     await mount(
       <CallingScreen
         initialQueue={queue}
         initialLead={null}
         companies={companies}
         severalCompanies
-        {...(entityId === undefined ? {} : { entityId })}
+        {...(member === undefined ? {} : { member })}
       />,
     );
     expect(row('b').textContent.includes(companies[1])).toBe(named);

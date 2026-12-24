@@ -53,7 +53,7 @@ const {
   unmergeCustomers,
 } = await import('../src/actions/duplicates');
 const { openFile } = await import('../src/actions/files');
-const { listWaitingThreads } = await import('../src/actions/messaging');
+const { listChats } = await import('../src/actions/messaging');
 const { listNotices } = await import('../src/actions/notifications');
 const { askRouteDeps } = await import('../src/ask/route-deps');
 
@@ -114,7 +114,7 @@ describe('a team lead of two companies with All companies chosen', () => {
     expect(await views(inbox)).toEqual([[f.inboxItem], [f.inboxItem], []]);
     const count = async () => ok(await inboxCount()).open;
     expect(await views(count)).toEqual([1, 1, 0]);
-    const chats = async () => ok(await listWaitingThreads({})).items.map((t) => t.id);
+    const chats = async () => ok(await listChats({ view: 'waiting' })).items.map((t) => t.id);
     expect(await views(chats)).toEqual([[f.thread], [f.thread], []]);
     const queues = async () =>
       ok(await listTeamQueues({}))

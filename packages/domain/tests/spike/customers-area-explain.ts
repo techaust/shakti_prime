@@ -5,8 +5,8 @@
 // `… EXPLC customer`), one lead each, in the
 // four companies, over 80 callers in two teams of ten per company, with their calls, tasks,
 // history, orders, projects, papers and pairs that may be one; `fill()` holds the shares. The Farmer
-// Pumps pipeline is given a limit for its first call, so that part of Needs attention is measured
-// too. Then prints, for an Executive, a General Manager, a team lead of one and of two companies
+// Pumps pipeline has a limit for its first call while this runs, so that part of Needs attention is
+// measured too. Then prints, for an Executive, a General Manager, a team lead of one and of two companies
 // and a tele-caller, the middle and the longest of 20 runs of each read, and with `--plans` the
 // `EXPLAIN (ANALYZE, BUFFERS)` of the statements that find or count. What it makes stays, and it is
 // filled once: a second run measures the rows of the first. Local database only (prepareDatabase
@@ -254,7 +254,6 @@ async function fill(by: string, people: readonly Person[]): Promise<void> {
     }),
   );
   await asMigrator(async (m) => {
-    await m`update pipelines set first_contact_sla_minutes = 30 where id = ${FARMER ?? ''}`;
     await m`vacuum analyze`;
   });
 }
@@ -360,6 +359,13 @@ async function onePerson(label: string, who: Principal, accountId: string): Prom
   );
 }
 
+/** Farmer Pumps' limit for its first call, which has none until the client gives one. */
+const firstCallLimit = (minutes: number | null) =>
+  asMigrator(
+    (m) =>
+      m`update pipelines set first_contact_sla_minutes = ${minutes} where id = ${FARMER ?? ''}`,
+  );
+
 async function main(): Promise<void> {
   await prepareDatabase();
   const [filled] = await asMigrator(
@@ -404,6 +410,7 @@ async function main(): Promise<void> {
       await createTestPrincipal('tele_caller_lc', [1], { id: long.owner_id, teamId: long.team_id }),
     ],
   ];
+  await firstCallLimit(30);
   say('| Read | Answer | Middle, ms | Longest, ms |\n|---|---|---|---|');
   for (const [label, who] of people) {
     await leads(label, who);
@@ -429,9 +436,11 @@ async function main(): Promise<void> {
 }
 
 main()
-  .then(() => closeDb())
-  .catch(async (error: unknown) => {
+  .catch((error: unknown) => {
     console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await firstCallLimit(null);
     await closeDb();
-    process.exit(1);
   });
