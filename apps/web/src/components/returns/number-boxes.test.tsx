@@ -25,6 +25,17 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/inventory/returns',
 }));
 
+// jsdom has neither; a form asks for both.
+Element.prototype.scrollIntoView = vi.fn();
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  },
+);
+
 const words = en.returns;
 
 const page = () => document.body.textContent;
@@ -169,6 +180,7 @@ describe('a number box of a return', () => {
         onClose={vi.fn()}
       />,
     );
+    await settled();
     const amount = document.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
     const why = document.querySelector('textarea');
     if (amount === null || why === null) throw new Error('the question has two boxes');
