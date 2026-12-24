@@ -306,6 +306,29 @@ test.describe('customers as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('with no signal, a dialog says that it did not open and the page stays', async ({
+    page,
+    context,
+  }) => {
+    await addCustomer(page, 'Nathu Lal');
+    await openView(page, 'People and places');
+    const add = await hydrated(
+      section(page, 'People').getByRole('button', { name: 'Add a person' }),
+    );
+    await context.setOffline(true);
+    await add.click();
+    await expect(page.getByText('This did not open.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Something went wrong on our side')).toHaveCount(0);
+    await expect(section(page, 'People')).toBeVisible();
+    await expect(page.getByText('There is no signal', { exact: true })).toHaveCount(1);
+    await context.setOffline(false);
+    await expect(page.getByText('There is no signal', { exact: true })).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await add.click();
+    await expect(page.getByRole('dialog', { name: 'Add a person' })).toBeVisible();
+  });
+
   test('may not make their customer a dealer, and is told who can (DOM-1)', async ({ page }) => {
     const { name } = await addCustomer(page, 'Kesar Meena');
     await chooseMore(page, name, 'Edit details');
