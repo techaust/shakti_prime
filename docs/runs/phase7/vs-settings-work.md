@@ -659,3 +659,10 @@ Saving a score all companies share took 3.1 s when it reached all 26,009 leads, 
 - The commits of the fix round after `017756c12`.
 
 **This slot's database is used up:** it holds the made-up rows above, and needs to be new before any journey runs on it.
+
+### Check of the fixes, seat 10 (24-12-2026)
+
+In progress. Judged commit: `60f774834` (the code; the commits after it change no file).
+
+- Five forms, two people, on the real commands: nothing overwritten, 25 races of 25 each with one saved and one told by name.
+- The website's key: sound. **Found:** a website whose enquiry names its business line still reads "No lead yet" (`ingest-lead.ts:408`, `ingest/routes.ts`), tried.
