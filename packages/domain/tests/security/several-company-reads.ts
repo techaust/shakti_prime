@@ -255,13 +255,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
-        'HolidaysPage.coversGroup requestCoversAllCompanies',
+        'HolidaysPage requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/leave-types/page.tsx': [
-        'LeaveTypesPage.coversGroup requestCoversAllCompanies',
+        'LeaveTypesPage requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/shifts/page.tsx': [
-        'ShiftsPage.coversGroup requestCoversAllCompanies',
+        'ShiftsPage requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/imports/new/page.tsx': [
         'NewImportPage.coversAll requestCoversAllCompanies',
@@ -323,6 +323,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/app/(bos)/procurement/orders/[id]/pdf/route.ts': ['GET getPurchaseOrderPdf'],
     },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'The people on the staff counted by shift, for `hr.employee.write` alone: a grant that exists only over whole companies and is the same in each one of the person’s, so the count of several is the sum of the count of each, and names nobody.',
+    calls: { 'apps/web/src/actions/hr.ts': ['countShiftPeople countShiftPeople'] },
   },
   {
     word: 'no team rule',
