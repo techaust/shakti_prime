@@ -57,6 +57,7 @@ beforeEach(() => {
   stop = watchPresses();
 });
 afterEach(() => {
+  vi.stubGlobal('window', page);
   stop();
   vi.useRealTimers();
   vi.unstubAllGlobals();
