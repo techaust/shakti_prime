@@ -43,6 +43,7 @@ import {
 import { accountQuotes } from '../sales/list-quotes';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
+import { unreviewedSizings } from './latest-sizing';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -593,6 +594,11 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
   const ordersWithoutPrices = withoutPrices
     ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
     : null;
+  const unreviewed = await unreviewedSizings(
+    ctx.tx,
+    entityId,
+    leads.map((l) => l.id),
+  );
 
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
@@ -651,6 +657,9 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
       tags: leadTags
         .filter((x) => x.opportunityId === l.id)
         .map((x) => ({ id: x.id, name: x.name })),
+      unreviewedSizings: unreviewed
+        .filter((x) => x.opportunityId === l.id)
+        .map(({ kind, why }) => ({ kind, why })),
     })),
     tasks: tasks.map((x) => ({
       ...taskDto(x.task),
@@ -672,6 +681,7 @@ function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
     teamId: row.teamId,
     kind: row.kind,
     title: row.title,
+    routedReason: row.routedReason,
     dueAt: row.dueAt.toISOString(),
     state: row.state,
     doneAt: row.doneAt?.toISOString() ?? null,
