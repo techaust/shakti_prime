@@ -94,7 +94,7 @@ async function file(purpose: FilePurpose, made: Made = {}): Promise<string> {
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
                               scan_result, account_id, created_by, created_at, updated_at)
       values (${id}, ${entityId}, ${purpose}, ${store}, ${`${key}/${id}.pdf`}, 'file',
-              'image/jpeg', 10, ${SHA}, ${status}, ${scan === null ? null : m.json(scan as never)}, ${account},
+              'image/jpeg', 10, ${SHA}, ${status}, ${scan === null ? null : m.json(scan)}, ${account},
               ${person.id}, now() - ${age}::interval, now() - ${checked}::interval)`,
   );
   return id;
