@@ -19,6 +19,8 @@ export type SurveyDraft = Record<string, TypedAnswer>;
 export interface ChecklistDraft {
   answers: Record<string, ChecklistAnswer>;
   typed: Record<string, string>;
+  /** When it was last changed, in milliseconds on the phone's clock. */
+  at?: number;
 }
 
 /** A signature drawn and a name typed, before Accept, which gives them the signature's id. */
@@ -89,7 +91,7 @@ export function leftUnsaved(
       ) as Record<string, unknown>;
       const left = Object.entries(draft.value as SurveyDraft).filter(([field, typed]) => {
         const answer = surveyAnswer(field, typed.text);
-        // The survey saves nothing while a box is no number: what it holds is in no command.
+        // A box that is no number, or more than the survey takes, stays typed: no command holds it.
         return answer === undefined || answer !== answers[field];
       });
       return left.length === 0 ? undefined : Object.fromEntries(left);

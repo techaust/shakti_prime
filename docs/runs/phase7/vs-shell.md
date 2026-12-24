@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
 | State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, both reviews' findings mended (lanes 798 and 809), and put on the line that goes first, `fix/fu-customers-across` (lane 834), 24-12-2026; part two is not begun |
-| Next step | GitHub's run on the report commit, whose pictures the lead takes; then the merge, behind `fix/fu-customers-across` |
+| Next step | lane 896, seat 18, under way at 09:08 UTC on 24-12-2026: the phone's pictures are made and compared, the computer's two projects run now, about 40 minutes more; then the report commit with every picture, and the merge, behind `fix/fu-customers-across` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -631,6 +631,14 @@ Making them showed a fault in every picture of a staff page: the counts of the b
 - The pictures of the whole app, the lead's.
 - `/settings` and `/admin/teams` have lines of their own in `js-budget.json`: they need the owner's `checks-ok`.
 - `/calling` has 0.6 kB of room and eight more pages 1.0 to 1.3, so an area that adds to one of them must give weight back.
+
+### 24-12-2026, the lead: the pictures, after two of GitHub's runs
+
+Taken from the runs, each looked at: 439 and then 104. `main` to #479 is in. For the seat, on fresh databases in the Linux image:
+- **New, so GitHub cannot make them:** `menu-executive`, `menu-tele-caller`, `person-menu`, `settings` in the three projects, and `phone-bar` on the phone (`shell.spec.ts:668`, `:680`, `:942`, `:1368`, `:715`).
+- **`stock-valuation-month` holds the message that something was saved** (a green edge over its first line on the phone, a line at its foot on the computer): the journey waits until it has gone, then the picture. Look for others of the kind among the element pictures.
+- **`project-documents`** (`document-collection.spec.ts:48`) failed again in dark and on the phone with no new picture: see whether it stands still.
+- `support/parts.ts` no longer reads folders that change under it; `settings-page.test.ts` knows Teams; the letter after wrong passwords names the menu as it now is.
 
 ## Review
 
