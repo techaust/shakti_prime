@@ -1,6 +1,7 @@
 import { newId, type PermissionGrant } from '@shakti/contracts';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OrderAside } from '../../../components/orders/order-aside';
 import { OrderScreen } from '../../../components/orders/order-screen';
 import { OrderWithoutPricesScreen } from '../../../components/orders/order-without-prices-screen';
 import { OrdersList } from '../../../components/orders/orders-list';
@@ -25,6 +26,8 @@ const reads = vi.hoisted(() => ({
   orderHistory: vi.fn(),
   orderHistoryWithoutPrices: vi.fn(),
   dealerOrderCredit: vi.fn(),
+  orderContact: vi.fn(),
+  orderViewSizes: vi.fn(),
 }));
 const availability = vi.hoisted(() => ({ getLineAvailability: vi.fn() }));
 const forbidden = vi.hoisted(() => () => Promise.resolve({ ok: false, error: 'forbidden' }));
@@ -141,6 +144,8 @@ beforeEach(() => {
     reads.orderPapers,
     reads.orderHistory,
     reads.dealerOrderCredit,
+    reads.orderContact,
+    reads.orderViewSizes,
   ]) {
     read.mockReset().mockResolvedValue({ ok: false, error: 'forbidden' });
   }
@@ -266,6 +271,40 @@ describe('the order page', () => {
     const tree = await page();
     expect(find(tree, OrderScreen)?.props).toMatchObject({ initial: full });
     expect(find(tree, OrderWithoutPricesScreen)).toBeUndefined();
+  });
+
+  it('asks what is paid, and shows it, for a reader of payments alone', async () => {
+    reads.getOrder.mockResolvedValue({ ok: true, data: full });
+    const paid = { planned: true, paid: '1000.00', toPay: '5667.68' };
+    reads.orderPaid.mockResolvedValue({ ok: true, data: paid });
+    const beside = async () =>
+      find(find(await page(), OrderScreen)?.props.aside, OrderAside)?.props;
+    as([grant('crm.account.read'), grant('crm.lead.read')]);
+    expect((await beside())?.paid).toBeUndefined();
+    expect(reads.orderPaid).not.toHaveBeenCalled();
+    as([grant('crm.account.read'), grant('crm.lead.read'), grant('finance.read')]);
+    expect((await beside())?.paid).toEqual(paid);
+  });
+
+  it('says that it does not know what the order waits for when that could not be read', async () => {
+    reads.getOrder.mockResolvedValue({ ok: true, data: full });
+    as([grant('crm.account.read'), grant('crm.lead.read')]);
+    const waits = async () => find(await page(), OrderScreen)?.props;
+    expect(await waits()).toHaveProperty('wait', undefined);
+    reads.orderWait.mockResolvedValue({ ok: true, data: { wait: null } });
+    expect(await waits()).toHaveProperty('wait', null);
+  });
+
+  it('counts beside its views what was counted, and names a view alone where nothing was', async () => {
+    as(DISPATCH);
+    expect((await views()).props.tabs.props).toMatchObject({ counts: { items: 0 } });
+    reads.orderViewSizes.mockResolvedValue({
+      ok: true,
+      data: { dispatch: 2, payments: null, papers: 1 },
+    });
+    expect((await views()).props.tabs.props).toMatchObject({
+      counts: { items: 0, dispatch: 2, papers: 1 },
+    });
   });
 
   it('is not found for a caller who sends nothing, or when neither read gives the order', async () => {

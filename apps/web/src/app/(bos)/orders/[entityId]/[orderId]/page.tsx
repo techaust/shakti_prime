@@ -1,6 +1,7 @@
 import {
   hasGrant,
   type DealerOrderCreditDto,
+  type ExtendAuthority,
   type OrderContactDto,
   type OrderDispatchesDto,
   type OrderLineWithoutPricesDto,
@@ -61,7 +62,6 @@ import { ListFailed } from '../../../../../components/sales-lists/list-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
-import { orderReachOf } from '../../../../../screens/order-reach';
 import {
   openOrderView,
   stillSending,
@@ -72,6 +72,13 @@ import { firstFailure } from '../../../../../screens/result';
 import { one, type AddressParams } from '../../../../../screens/sales-lists';
 
 export const dynamic = 'force-dynamic';
+
+/** The grant a person extends a hold with: the Inventory Manager's, else the General Manager's. */
+function extendAuthorityOf(principal: Principal): ExtendAuthority | null {
+  if (hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')) return 'stock';
+  if (hasGrant(principal.permissions, 'sales.order.cancel', 'entity')) return 'order';
+  return null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -89,7 +96,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('orders'), (await getTranslations('orders'))('list.title'));
 }
 
-type Reach = ReturnType<typeof orderReachOf>;
+/** What the reader may do beside the order itself, by their grants in its company. */
+function reachOf(principal: Principal) {
+  const holds = (key: Parameters<typeof hasGrant>[1], scope: 'own' | 'entity') =>
+    hasGrant(principal.permissions, key, scope);
+  return {
+    readsStock: holds('inventory.stock.read', 'entity'),
+    canAdjust: holds('inventory.stock.adjust', 'entity'),
+    sendsGoods: holds('inventory.dispatch.write', 'entity'),
+    readsPayments: holds('finance.read', 'own'),
+    recordsPayments: holds('finance.payment.write', 'entity'),
+    extendAuthority: extendAuthorityOf(principal),
+  };
+}
+type Reach = ReturnType<typeof reachOf>;
 
 /**
  * One order (docs/03-roadmap-appendix/phase1.md §8.3): whose it is, the one thing it waits for, and
@@ -113,7 +133,7 @@ export default async function OrderPage({
   }
   const ref: OrderRef = { entityId, orderId };
   const query = await searchParams;
-  const reach = orderReachOf(principal);
+  const reach = reachOf(principal);
   // Whoever sees orders without their prices is told what one waits for with its own form.
   const priceless = seesOrdersWithoutPrices(principal);
   const sizesRead = orderViewSizes(ref);
