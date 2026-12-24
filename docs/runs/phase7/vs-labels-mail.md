@@ -5,9 +5,9 @@
 | Branch | `feat/vs-labels-mail` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high; the rest on seat 5 (lane 752), Opus 5.6 at high |
-| State | built: the labels and the eleven emails, waiting for the review |
-| Next step | the review; then the prep makes the pictures named in the report. When `vs-public` is on `main`, one journey gains two lines (report of lane 752) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high; the rest on seat 5 (lane 752), Opus 5.6 at high; the review on seat 18 (lane 772) and its fixes on seat 19 (lane 796), Opus 5.6 at high |
+| State | built, reviewed and fixed; ready for the pictures |
+| Next step | the lead makes the Linux pictures of the four specs on fresh databases and runs the db, domain and web suites once on one (report of lane 796). When `vs-public` is on `main`, one journey gains two lines (report of lane 752) |
 
 ## Brief
 **This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
@@ -284,6 +284,64 @@ The letter says the same words in the same order, with the address behind one bu
 4. A vendor's person is greeted by the whole recorded name ("Hello Sales desk,"); a first name would make "Sales" of it.
 
 **Unfinished:** the two lines of the journey above; the three tests above on a database of their own (CI, or the prep); the paper trial (row Q1).
+
+**Skills loaded:** none; the brief names none.
+
+### 24-12-2026, seat 19 (lane 796): the fixes, ready for the pictures
+
+**No paper was scanned and no email was sent.** All five findings are fixed as the lead answered them. Each has a unit test that was run before its fix and seen to fail. Two tests on the database were added with the fixes and never ran without them: `auth.test.ts` (M1) and `dispatch.test.ts` (L2).
+
+| # | What changed | Where | Its test, and how it failed before |
+|---|---|---|---|
+| M1 | The letter says what happened, that it may have been the reader, and the one thing to do, change the password. The note under the button says what to press when the reader cannot sign in. "There is nothing to do" is gone from this letter alone | `mail.signInAttempts` in `en.json`, `src/auth/mail-copy.ts` | `mail-copy.test.ts`: the letter word for word; no wait is longer than the hour it names. Both failed ("to contain 'try again in an hour'"). `apps/web/tests/auth.test.ts`: a locked person still gets a link, and the new password works from another place |
+| M2 | A label's words and code are pure black `#000000` on white, `labelColors` in `packages/tokens`. `qrSvg()` takes the colours to draw with; without them it draws as before, so **no other paper changes** | `packages/tokens/src/tokens.ts`, `src/print/qr.ts`, `label-template.ts` | `labels.test.ts` and `labels.spec.ts` read each code as a driver that turns shades into dots prints it. With the old ink 13 of 13 labels were not read; with the new one all are |
+| M3 | Every message names its sender (`fromName`, required, so a new email cannot forget it): Shakti Prime for the ten, the company's own registered name for the order. `senderOf()` writes it before the address of `SES_FROM` | `packages/domain/src/ports/mailer.ts`, `src/mail/ses-mailer.ts`, `purchase-order-letter.ts`, `src/auth/mail-copy.ts`; DEPLOY §1 | `ses-mailer.test.ts`: the sender whole, eight names that try to add a line or an address, and encoded names; `mail-copy.test.ts` and `procurement-mail.test.ts`: whose name each has. All failed (`undefined`, or no `senderOf`) |
+| L1 | A first word that ends in a full stop is no greeting: "Md. Irfan", "Dr. A K Meena", "Smt. Kavita Devi" are greeted whole | `firstName()` in `src/mail/letter.ts` | `letter.test.ts`: four new names failed. "Md Irfan" without the stop is still "Md" |
+| L2 | On a package's label a hub's name that may be cut has the hub's code whole beside it, or under it where the code is long | `label-fit.ts`, `label-template.ts`, `PackageLabelDto`, and the migration `vs_labels_mail_hub_code_rls` | `labels.test.ts`: failed (no code on the label). `dispatch.test.ts` reads the code from the database |
+
+**The wrong-password email now,** from the message on:
+
+```
+A wrong password was typed several times for your Shakti Prime account. The last time was on 30-11-2026 03:10 (India time). It may have been you.
+
+Change my password:
+<the same address as before>
+Once you are signed in, this opens the page where you change it. If you cannot sign in, press "Forgot your password?" on the sign-in page and type this email address.
+
+If it was you
+If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.
+
+If it was not you
+Change your password now, and tell your manager today.
+```
+
+**The sender's name.** Quotes, backslashes, line breaks and control letters are taken out; letters outside ASCII are encoded in words of at most 75 letters, none cut in two; a name that looks like an encoded word is encoded itself; a name with nothing left gives the address alone. The role's `ses:FromAddress` condition (`infra/aws/app.yaml`) compares the address; the name has a key of its own, `ses:FromDisplayName`, which our policy does not name. So it still matches. This is by reading AWS's list of keys as I know it: only a real send proves it, and none was made. No file of `infra` was touched.
+
+**The migration, which the lead may not expect.** The worker's read did not hold a package's hub code, so L2 needs it. `app.labels_for_print()` is written again from `main`'s latest version (0425) with one line more, `hubCode`; its permission, companies and grants are the same. There is no new list or search, so no `EXPLAIN`.
+
+**`main` was taken in twice:** #474 first, as ordered; then #475, which merged meanwhile and had taken the same migration number. The slice's one migration is now 0455.
+
+**Checks**
+
+- **At 5f2c835a4, with #475 in:** `pnpm typecheck` 12 of 12; unit tests web 2,851 passed and 1 skipped, domain 4,426, contracts 382, tokens 209, db 240 passed; ESLint with no warning on each folder touched; `format:check` and `copy-lint` pass; `pnpm build` passes; `js-budget` within budget. The build in the worktree is this commit's; only this file changed after it.
+- **At e4182963a, with #474 in, on the slot's fresh database:** the security suites whole: db 3,880 passed; domain 3,148 passed; web 851 passed, 3 skipped (none this slice's) and 1 failed (below). At 130e8aab4 that file, `auth` and `purchase-order-render` again: 74 passed.
+- **At 5b718d31f, on a real build:** `mail.spec.ts` and `print.spec.ts` whole, desktop light, pictures not compared, 66 passed, none by a second try. The read-back and the 500 labels of `labels.spec.ts`: 2 passed. All 13 labels looked at: nothing is cut but a name.
+- `check-doc-links.py` names two things, neither of this slice: a link in `fu-label-files.md`, and `vs-kit.md`.
+
+**Runs that failed, and why**
+- `label-render.test.ts` (1 of the web suite): it looked for a label's code in the old ink. It now names the label's own; run again it passes.
+- `data-docs.test.ts` (1 of the db's unit tests): `docs/data` was not made again after the migration. It is now.
+
+**Assumptions, for the lead**
+1. The button of the wrong-password email stays as the brief has it. Its page is the sign-in, where "Forgot your password?" stands too, so one button serves both readers.
+2. A new password does not end the wait of the place the wrong ones came from; the email says so by "try again in an hour". Whether it should is a rule of the sign-in, not of this slice.
+3. The order goes out under the company's registered name, the same as in its letter.
+4. The brief would take the company beside the hub on a package's label "when that function next changes". It changed now, for the code alone; I did not add the company, since nobody asked for it.
+5. `SES_FROM` must be an address alone. DEPLOY says so; nothing checks it at start.
+
+**Pictures to be made** (none was made or accepted here): `print-label-serial`, `print-label-bin`, `print-label-package`; `design` in its three projects; new, `mail-invitation`, `mail-invitation-four-companies`, `mail-wrong-password` and `mail-purchase-order`, each at 640 and 400.
+
+**Not run:** the db, domain and web suites on the tree with #475. The slot's database already holds this slice's migration, which is newer than #475's three, and the migrator skips older ones; it takes a fresh database. Also not run: the dark and phone projects, the bin journeys of `labels.spec.ts` (the suites had filled the database), a real printer, a real mail program, paper.
 
 **Skills loaded:** none; the brief names none.
 
