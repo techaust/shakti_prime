@@ -12,6 +12,7 @@ import {
   claimWork,
   dropReceipt,
   handOverClaim,
+  keepTheirs,
   openRefusedClaim,
   refusedClaim,
   sendClaim,
@@ -437,6 +438,41 @@ describe('the receipts of a claim nobody goes on with', () => {
       expect((await gone(p)).map((x) => x.id)).toEqual(when === 'during' ? [] : [receipt]);
     },
   );
+
+  it('leave with the phone’s version when the office’s is chosen, but not one a spend typed since names', async () => {
+    const p = phone();
+    const work = await p.typed(await p.line('640', 'Diesel'));
+    const id = work.claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: true });
+    await p.engine.syncOnce();
+    const add = async (what: string) => {
+      const more = await p.line('90', what);
+      const base = claimWork(id, await p.sources());
+      if (base === undefined) throw new Error('no claim');
+      changeClaim(p.engine, base, (now) => ({
+        ...now,
+        claim: now.claim === null ? null : { ...now.claim, lines: [...now.claim.lines, more] },
+        localPhotos: [...now.localPhotos, more.receiptFileId ?? ''],
+      }));
+      await handOverClaim(p.engine, id, { left: true });
+      return more.receiptFileId ?? '';
+    };
+    p.office.setOnline(false);
+    const tea = await add('Tea');
+    const [stored] = sentClaims(p);
+    if (stored === undefined) throw new Error('no claim at the office');
+    p.office.put('expense_claims', id, { ...stored.record, lines: [] });
+    p.office.setOnline(true);
+    await p.engine.syncOnce();
+    const [item] = await p.engine.toCheck();
+    if (item === undefined) throw new Error('nothing to choose');
+    const parking = await add('Parking');
+    await keepTheirs(p.engine, item);
+    const left = (await gone(p)).map((x) => x.id);
+    expect(left).toContain(tea);
+    expect(left).not.toContain(parking);
+    expect((await p.workOf(id))?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
+  });
 
   it('stay while a change already handed over names them', async () => {
     const p = phone();
