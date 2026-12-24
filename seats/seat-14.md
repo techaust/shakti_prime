@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-sales.md
 wait_for: report: vs-sales fixes
 done_when: review: vs-sales data check
 note: Findings 2 to 7 of seat 20's look at the data, by the ways it found them, on Postgres; then what the fixes brought to the two definers and the credit figures.
+
+lane: 1049
+role: fix
+branch: feat/vs-settings-work
+run_file: docs/runs/phase7/vs-settings-work.md
+wait_for: none
+done_when: report: vs-settings-work ready
+note: Start now: make your slice ready for main while seat 3 checks its fixes; the check's points come on top. The lead's word at the end of the run file says how.
