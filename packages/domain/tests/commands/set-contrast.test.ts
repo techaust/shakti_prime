@@ -98,7 +98,7 @@ describe('profile.contrast.set', () => {
         runCommand(setContrast, { context, audit, outbox }, { contrast: 'high' }),
       ),
     ).rejects.toMatchObject({ code: 'not_found' });
-    expect((await rowOf(user.id)).contrast).toBe('standard');
+    expect((await rowOf(user.id)).contrast).toBeNull();
   });
 
   it('the database function refuses a caller without profile.write:own', async () => {
@@ -109,6 +109,6 @@ describe('profile.contrast.set', () => {
         context.tx.execute(sql`select app.set_own_contrast('high')`),
       ),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
-    expect((await rowOf(user.id)).contrast).toBe('standard');
+    expect((await rowOf(user.id)).contrast).toBeNull();
   });
 });
