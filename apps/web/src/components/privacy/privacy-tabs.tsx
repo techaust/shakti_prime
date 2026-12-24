@@ -19,7 +19,7 @@ export async function CompanyTabs({
   const t = await getTranslations('privacy');
   return (
     // Four names are wider than a phone: they go on in a second line, so that all stand in sight.
-    <div className="max-md:[&_ul]:flex-wrap">
+    <div className="max-md:[&_ul]:flex-wrap max-md:[&_ul]:gap-y-0">
       <PageTabs label={t('companiesLabel')}>
         {companies.map((c) => (
           <PageTab key={c.id} asChild current={c.id === entityId}>
