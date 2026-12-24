@@ -567,6 +567,10 @@ A hundred calls in a row, none lost, none twice, none on the wrong customer: the
 
 **Then this branch is made ready, by the same lane:** `origin/main` (with #490, the shared rows, and #491 if it is there by then) taken in by a merge commit, each conflict read on both sides; the migration after `main`'s last, its journal time too, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check it redefines compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; typecheck, lint, unit tests, build and page sizes. The suites and journeys run on GitHub: no database is waited for. In `.github/workflows/ci.yml` the time limit of the step *Build* goes from 8 to 12 minutes in the same change as the name in `LOAD_PATHS`: a slow machine of GitHub ran past it twice on 24-12-2026, and no check changes. The report lists the pictures that are new or changed. `report: vs-leads ready`.
 
+### 25-12-2026, the lead: this lane goes on at seat 9
+
+Seat 11's account waits for its usage limit. If its agent comes back, it stops here: seat 9 has the branch.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
