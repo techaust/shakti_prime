@@ -145,7 +145,7 @@ export function PasswordInput({
         ) : null}
       </span>
       {strength === undefined ? null : (
-        <span id={lineId} aria-live="polite" className="text-text-muted text-xs">
+        <span id={lineId} aria-live="polite" className="text-text-muted text-caption">
           {strength(length)}
         </span>
       )}

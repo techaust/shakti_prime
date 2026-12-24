@@ -13,6 +13,8 @@ import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('procurement'), (await getTranslations('procurement'))('title'));
 }
@@ -28,10 +30,16 @@ function quoteDocumentLimit() {
  * Procurement › Vendors (INV-04, docs/03-roadmap-appendix/phase3.md §6.3): the group's vendor
  * list. Whoever reads stock or writes purchase orders opens it; adding and changing vendors needs
  * `procurement.po.write`, and quotes are shown and recorded only with `procurement.rate.read`, as
- * the commands and queries check again.
+ * the commands and queries check again. `?vendor=` (a vendor the ⌘K palette found) opens their sheet.
  */
-export default async function VendorsPage() {
+export default async function VendorsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
   const { principal, access, can } = await screenAccess(navRequires('procurement'));
+  const asked = (await searchParams)?.vendor;
+  const vendor = typeof asked === 'string' && UUID.test(asked) ? asked : undefined;
   const t = await getTranslations('procurement');
   const first = await listVendors({ limit: 50 });
   const readsRates = can('procurement.rate.read', 'entity');
@@ -56,6 +64,7 @@ export default async function VendorsPage() {
       />
       {first.ok ? (
         <VendorsScreen
+          openVendor={vendor}
           initialPage={first.data}
           powers={{
             canWrite,

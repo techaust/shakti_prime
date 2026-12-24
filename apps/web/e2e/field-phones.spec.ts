@@ -36,6 +36,11 @@ test.describe('as an Executive', () => {
   test('signs a lost phone out', async ({ page }) => {
     const owner = FIELD_PHONES.owners[projectName()].name;
     await page.goto('/admin/users');
+    // Offered from a company the person works in, and from no other: they are not on its list.
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await expect(page.getByRole('button', { name: 'Actions for Geeta Kumari' })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Actions for ${owner}` })).toHaveCount(0);
+    await showCompany(page, 'Shakti Supreme');
     await page.getByRole('button', { name: `Actions for ${owner}` }).click();
     await page.getByRole('menuitem', { name: 'Phones' }).click();
     const sheet = page.getByRole('dialog', { name: `Phones of ${owner}` });

@@ -50,7 +50,7 @@ import {
   SITE_TYPES,
   TASK_KINDS,
 } from '../../screens/contract-values';
-import { dueFromLocal, localFromIso } from '../../screens/customers';
+import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
@@ -803,7 +803,7 @@ function TagForm({ view, onDone, onCancel, opportunityId }: FormProps & { opport
           <Input name="name" maxLength={40} autoComplete="off" />
         </Field>
       ) : null}
-      {view.canManageTags && view.tags.length > 0 ? <TagList view={view} onDone={onDone} /> : null}
+      <TagList view={view} onDone={onDone} />
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submitAdd')}
@@ -814,19 +814,22 @@ function TagForm({ view, onDone, onCancel, opportunityId }: FormProps & { opport
 
 /**
  * The tags on the list, each with a button that takes it off (`crm.tag.archive`); the leads that
- * carry a tag keep it. Only for someone who may make tags.
+ * carry a tag keep it. Only for someone who may make tags; a tag of the whole group is left out
+ * until every company is being viewed.
  */
 function TagList({ view, onDone }: { view: Account360Dto; onDone: () => void }) {
   const t = useTranslations('customers.dialogs');
   const archive = useCommand(archiveTag);
   const [busy, setBusy] = useState<string | undefined>();
+  const tags = archivableTags(view);
+  if (tags.length === 0) return null;
   return (
     <section aria-labelledby="tag-list-heading" className="flex flex-col gap-2">
       <h3 id="tag-list-heading" className="text-text-muted text-sm font-medium">
         {t('tagListTitle')}
       </h3>
       <ul className="flex flex-col gap-1">
-        {view.tags.map((tag) => (
+        {tags.map((tag) => (
           <li key={tag.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="break-words">{tag.name}</span>
             <Button

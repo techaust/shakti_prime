@@ -9,17 +9,10 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { useNameSimilarity } from '../name-match';
 import { parseQueryInput } from '../parse-input';
-import { matchesBySimilarity, phoneDigits } from '../search-text';
+import { matchesBySimilarity, phoneDigits, reversedDigits } from '../search-text';
 import { scopeFilter } from './list-leads';
 
 type SearchContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The typed digits backwards, the prefix of `contact_phones.e164_reversed` they end. */
-function reversed(digits: string): string {
-  let out = '';
-  for (const d of digits) out = d + out;
-  return out;
-}
 
 /**
  * The ⌘K search for leads (docs/08-design-system.md §6, Command palette): the leads the caller can see whose
@@ -73,7 +66,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const pl = schema.pipelines;
 
   // The lookup's leads with their place in the search's order (`n`).
-  const phoneReversed = digits === undefined ? null : reversed(digits);
+  const phoneReversed = digits === undefined ? null : reversedDigits(digits);
   const candidate = sql`app.lead_search_ids(${q}::text, ${bySpelling}::boolean, ${phoneReversed}::text, ${input.limit}::integer) with ordinality as candidate(id, n)`;
 
   const query = ctx.tx

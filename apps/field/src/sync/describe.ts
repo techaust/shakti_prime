@@ -29,7 +29,18 @@ const COMMAND_TITLES: Readonly<Record<string, MessageKey>> = {
   'inventory.dispatch.arrive': 'conflicts.commands.arrive',
   'projects.handover.sign': 'conflicts.commands.sign',
   'projects.slot.done': 'conflicts.commands.visitDone',
+  // F4 attendance and expense capture; a check-in's own words are `checkInTitle`'s.
+  'finance.expense.claim.create': 'conflicts.commands.saveClaim',
+  'finance.expense.claim.update': 'conflicts.commands.saveClaim',
+  'finance.expense.claim.submit': 'conflicts.commands.sendClaim',
 };
+
+/** A check-in says whether the person came or left. */
+function checkInTitle(input: Record<string, unknown>): MessageKey {
+  return input.type === 'office_out' || input.type === 'site_out'
+    ? 'conflicts.commands.checkOut'
+    : 'conflicts.commands.checkIn';
+}
 
 const REASONS: Readonly<Record<string, MessageKey>> = {
   state_changed: 'conflicts.reasons.state_changed',
@@ -71,6 +82,18 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   qc_project_not_active: 'conflicts.refused.qc_project_not_active',
   qc_no_checklist: 'conflicts.refused.qc_no_checklist',
   slot_not_started: 'conflicts.refused.slot_not_started',
+  // F4: a check-in or a claim refused.
+  own_employee_missing: 'conflicts.refused.own_employee_missing',
+  attendance_visit_missing: 'conflicts.refused.attendance_visit_missing',
+  attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
+  expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
+  expense_project_missing: 'conflicts.refused.expense_project_missing',
+};
+
+/** A change refused to a claim the office has: the claim is still in My expenses, to open again. */
+const CLAIM_CHANGE_REFUSALS: Readonly<Record<string, MessageKey>> = {
+  expense_receipt_missing: 'conflicts.refused.expense_change_receipt_missing',
+  expense_project_missing: 'conflicts.refused.expense_change_project_missing',
 };
 
 const STATES: Readonly<Record<string, MessageKey>> = {
@@ -192,14 +215,27 @@ export function describeConflict(item: {
   /** The fields the office kept as it has them (`field_newer_on_server`). */
   kept?: readonly string[];
 }): ConflictView {
-  const title = COMMAND_TITLES[item.name] ?? 'conflicts.commands.other';
-  const why =
-    item.status === 'conflict'
+  const title =
+    item.name === 'hr.attendance.check_in'
+      ? checkInTitle(item.input)
+      : (COMMAND_TITLES[item.name] ?? 'conflicts.commands.other');
+  // A step someone else finished first is as the person wanted it: there is nothing to compare.
+  const alreadyDone =
+    item.status === 'conflict' &&
+    item.name === 'projects.milestone.complete' &&
+    item.server?.state === 'done';
+  const why = alreadyDone
+    ? 'conflicts.reasons.step_already_done'
+    : item.status === 'conflict'
       ? (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
-      : (REFUSALS[item.reason ?? ''] ?? 'conflicts.refused.other');
+      : ((item.name === 'finance.expense.claim.update'
+          ? CLAIM_CHANGE_REFUSALS[item.reason ?? '']
+          : undefined) ??
+        REFUSALS[item.reason ?? ''] ??
+        'conflicts.refused.other');
   const rows: ConflictView['rows'] = [];
   const server = item.server;
-  if (item.status === 'conflict' && item.name === 'projects.milestone.complete') {
+  if (item.status === 'conflict' && item.name === 'projects.milestone.complete' && !alreadyDone) {
     const state = server === null ? undefined : STATES[String(server.state)];
     rows.push({
       label: 'conflicts.fields.step',

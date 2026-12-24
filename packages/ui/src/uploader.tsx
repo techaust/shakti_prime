@@ -166,7 +166,7 @@ export function UploaderView({
 
   return (
     <div className="flex flex-col gap-2">
-      <label id={labelId} htmlFor={id} className="text-text-muted text-sm font-medium">
+      <label id={labelId} htmlFor={id} className="text-text-muted text-body font-medium">
         {label}
       </label>
       <div
@@ -210,10 +210,10 @@ export function UploaderView({
           <Upload aria-hidden />
           <span id={chooseId}>{text.choose}</span>
         </Button>
-        <span className="text-text-muted text-sm">{text.drop}</span>
+        <span className="text-text-muted text-body">{text.drop}</span>
       </div>
       {hint === undefined ? null : (
-        <p id={hintId} className="text-text-muted text-sm">
+        <p id={hintId} className="text-text-muted text-body">
           {hint}
         </p>
       )}
@@ -224,7 +224,7 @@ export function UploaderView({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={phase.percent}
-          className="bg-surface-sunken h-2 w-full overflow-hidden rounded-full"
+          className="bg-surface-3 h-2 w-full overflow-hidden rounded-full"
         >
           <div className="bg-accent h-full" style={{ width: `${String(phase.percent)}%` }} />
         </div>
@@ -235,7 +235,7 @@ export function UploaderView({
           role="status"
           aria-live="polite"
           className={cn(
-            'flex items-center gap-2 text-sm [&_svg]:size-4 [&_svg]:shrink-0',
+            'flex items-center gap-2 text-body [&_svg]:size-4 [&_svg]:shrink-0',
             tone === 'muted' && 'text-text-muted',
             tone === 'success' && 'text-success',
             tone === 'danger' && 'text-danger',

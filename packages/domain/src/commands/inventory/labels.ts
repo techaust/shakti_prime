@@ -7,7 +7,7 @@ import {
   type PrintableLabelKind,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
@@ -15,10 +15,10 @@ import { assertEntityInScope } from '../imports/shared';
 
 /**
  * Printing QR labels (Q1, docs/03-roadmap-appendix/phase3.md §7.4). Each command checks that the
- * caller may read every serial or bin it names (the `serials` and `bins` policies, a serial only
- * of the company), then asks the render worker for one sheet (`print.labels.requested`), whose PDF
+ * caller may read every serial, bin or package it names (their policies, a serial or a package only
+ * of the company, a package never of a cancelled dispatch), then asks the render worker for one sheet (`print.labels.requested`), whose PDF
  * is stored under the sheet's id at the label stock's size (`WORKSHOP_DEFAULTS.labels`). A reprint
- * says why and is audited on each serial or bin it labels again. Neither writes a table: the
+ * says why and is audited on each serial, bin or package it labels again. Neither writes a table: the
  * labels carry only ids, so printing one again never changes what it says.
  */
 
@@ -39,6 +39,14 @@ async function assertTargets(
       .select({ id: s.id })
       .from(s)
       .where(and(inArray(s.id, [...ids]), eq(s.entityId, entityId)));
+  } else if (labelKind === 'package') {
+    const p = schema.dispatchPackages;
+    const d = schema.dispatches;
+    found = await ctx.tx
+      .select({ id: p.id })
+      .from(p)
+      .innerJoin(d, eq(d.id, p.dispatchId))
+      .where(and(inArray(p.id, [...ids]), eq(p.entityId, entityId), ne(d.state, 'cancelled')));
   } else {
     const b = schema.bins;
     found = await ctx.tx
@@ -47,7 +55,7 @@ async function assertTargets(
       .where(and(inArray(b.id, [...ids]), isNull(b.archivedAt)));
   }
   if (found.length !== ids.length) {
-    throw new DomainError('not_found', 'a label names a serial or bin not in reach', {
+    throw new DomainError('not_found', 'a label names a record not in reach', {
       reason: 'label_target_missing',
       missing: ids.length - found.length,
     });
@@ -78,7 +86,7 @@ function sheetPayload(sheet: LabelSheetDto, ids: readonly string[]) {
 
 /**
  * `inventory.label.print`: a sheet of labels for serials of the company (every serial of a
- * receipt, or one) or the group's bins (a hub's, or one), in the order given.
+ * receipt, or one), the group's bins (a hub's, or one) or a dispatch's packages, in the order given.
  */
 export const printLabels = defineCommand({
   name: 'inventory.label.print',
@@ -111,7 +119,7 @@ export const printLabels = defineCommand({
 
 /**
  * `inventory.label.reprint`: labels printed again with why (a torn, faded or lost label),
- * audited on each serial or bin with the kind, how many the sheet holds and the note.
+ * audited on each serial, bin or package with the kind, how many the sheet holds and the note.
  */
 export const reprintLabels = defineCommand({
   name: 'inventory.label.reprint',

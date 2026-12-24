@@ -16,6 +16,10 @@ export const EntityDto = z
     addressLine2: z.string().nullable(),
     city: z.string().nullable(),
     pin: z.string().nullable(),
+    /** How a customer or vendor reaches the company, printed on its papers once recorded. */
+    phone: z.string().nullable(),
+    email: z.string().nullable(),
+    website: z.string().nullable(),
     /** Whether a bank account is recorded; the account itself never leaves in this DTO. */
     bankDetailsSet: z.boolean(),
   })

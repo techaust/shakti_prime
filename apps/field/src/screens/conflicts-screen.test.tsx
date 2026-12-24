@@ -66,10 +66,11 @@ describe('the Conflicts screen', () => {
         </SyncEngineProvider>,
       );
       expect(await screen.findByText(t('conflicts.commands.completeStep'))).toBeOnTheScreen();
-      expect(screen.getByText(t('conflicts.reasons.state_changed'))).toBeOnTheScreen();
+      // Both sides hold it done: it says so, and offers nothing to compare.
+      expect(screen.getByText(t('conflicts.reasons.step_already_done'))).toBeOnTheScreen();
       expect(
-        screen.getByText(`${t('conflicts.yours')}: ${t('conflicts.states.done')}`),
-      ).toBeOnTheScreen();
+        screen.queryByText(`${t('conflicts.yours')}: ${t('conflicts.states.done')}`),
+      ).toBeNull();
       expect(screen.getByText(t('conflicts.commands.editSite'))).toBeOnTheScreen();
       expect(screen.getByText(t('conflicts.reasons.field_newer_on_server'))).toBeOnTheScreen();
       expect(screen.getByText(`${t('conflicts.yours')}: Mine`)).toBeOnTheScreen();

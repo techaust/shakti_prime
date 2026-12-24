@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   containsPattern,
+  dispatchNumber,
   matchesBySimilarity,
   phoneDigits,
+  reversedDigits,
   startsWithPattern,
 } from './search-text';
 
@@ -53,5 +55,28 @@ describe('phoneDigits', () => {
     expect(phoneDigits('Ward 12')).toBeUndefined();
     expect(phoneDigits('7')).toBeUndefined();
     expect(phoneDigits('1234567890123456')).toBeUndefined();
+  });
+});
+
+describe('reversedDigits', () => {
+  it('turns the last digits of a phone into the start of the stored reversed number', () => {
+    expect(reversedDigits('43210')).toBe('01234');
+    expect(reversedDigits('')).toBe('');
+  });
+});
+
+describe('dispatchNumber', () => {
+  it('reads the number bare or as the screens name a dispatch', () => {
+    expect(dispatchNumber('12')).toBe(12);
+    expect(dispatchNumber('Dispatch 12')).toBe(12);
+    expect(dispatchNumber(' dispatch12 ')).toBe(12);
+    expect(dispatchNumber('999999999')).toBe(999_999_999);
+  });
+
+  it('is no number for any other text, or for one longer than a dispatch can have', () => {
+    expect(dispatchNumber('Ward 12')).toBeUndefined();
+    expect(dispatchNumber('Dispatch')).toBeUndefined();
+    expect(dispatchNumber('12/3')).toBeUndefined();
+    expect(dispatchNumber('9876543210')).toBeUndefined();
   });
 });

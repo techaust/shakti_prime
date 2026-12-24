@@ -2,18 +2,21 @@ import {
   IMPORT_LIMITS,
   MAX_AUDIO_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
+  MAX_WHATSAPP_RECORDING_BYTES,
+  WHATSAPP_RECORDING_TYPES,
   type FilePurpose,
+  type StoredContentType,
   type UploadContentType,
 } from '@shakti/contracts';
 
 /**
  * What an upload of a purpose may be: its types and its largest size, and a larger size for the
- * types that have one (a vault recording).
+ * types that have one (a vault recording, a customer's voice note or video).
  */
 export interface UploadLimit {
-  contentTypes: readonly UploadContentType[];
+  contentTypes: readonly StoredContentType[];
   maxBytes: number;
-  maxBytesOf?: Readonly<Partial<Record<UploadContentType, number>>>;
+  maxBytesOf?: Readonly<Partial<Record<StoredContentType, number>>>;
 }
 
 const IMAGES: readonly UploadContentType[] = ['image/jpeg', 'image/png', 'image/webp'];
@@ -51,7 +54,14 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
     maxBytesOf: { 'audio/wav': MAX_AUDIO_UPLOAD_BYTES },
   },
   consent_evidence: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
-  whatsapp_media: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
+  // Never uploaded: what the platform keeps of a customer's WhatsApp message (a sticker is a WebP).
+  whatsapp_media: {
+    contentTypes: [...IMAGES_AND_PDF, ...WHATSAPP_RECORDING_TYPES],
+    maxBytes: MAX_UPLOAD_BYTES,
+    maxBytesOf: Object.fromEntries(
+      WHATSAPP_RECORDING_TYPES.map((type) => [type, MAX_WHATSAPP_RECORDING_BYTES]),
+    ),
+  },
   import: { contentTypes: SHEETS, maxBytes: IMPORT_LIMITS.maxFileBytes },
   // U1: a supplier's quote, as a PDF or a photo of the paper.
   vendor_quote: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
@@ -59,6 +69,7 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   customer_document: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
   // Q1: a sheet of up to 500 labels (about 1.3 MB at 50 × 25 mm).
   label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  package_label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // J6: a quality check's photo, as a phone takes it.
   qc_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   // U2: a purchase order of up to 200 lines on the letterhead (well under 2 MB).
@@ -97,18 +108,18 @@ export function uploadLimitProblem(
   if (limit === undefined || !(limit.contentTypes as readonly string[]).includes(contentType)) {
     return 'file_type_not_allowed';
   }
-  return size > uploadMaxBytes(limit, contentType as UploadContentType)
+  return size > uploadMaxBytes(limit, contentType as StoredContentType)
     ? 'file_too_large'
     : undefined;
 }
 
 /** The largest upload of a type within a purpose's limit. */
-export function uploadMaxBytes(limit: UploadLimit, contentType: UploadContentType): number {
+export function uploadMaxBytes(limit: UploadLimit, contentType: StoredContentType): number {
   return limit.maxBytesOf?.[contentType] ?? limit.maxBytes;
 }
 
 /** The file name extension the store's key carries for a type. */
-export const EXTENSIONS: Readonly<Record<UploadContentType, string>> = {
+export const EXTENSIONS: Readonly<Record<StoredContentType, string>> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
@@ -117,6 +128,13 @@ export const EXTENSIONS: Readonly<Record<UploadContentType, string>> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'audio/wav': 'wav',
+  'audio/aac': 'aac',
+  'audio/amr': 'amr',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/ogg': 'ogg',
+  'video/mp4': 'mp4',
+  'video/3gpp': '3gp',
 };
 
 /** Where an upload's bytes go: `<company>/<purpose>/<file id>.<extension>`. */
@@ -124,7 +142,7 @@ export function uploadKey(
   entityId: number,
   purpose: FilePurpose,
   fileId: string,
-  contentType: UploadContentType,
+  contentType: StoredContentType,
 ): string {
   return `${String(entityId)}/${purpose}/${fileId}.${EXTENSIONS[contentType]}`;
 }

@@ -134,6 +134,8 @@ export const ListSalesOrdersInput = z
   .object({
     entityId: EntityIdSchema.optional(),
     state: SalesOrderStateSchema.optional(),
+    /** Only the orders held for credit, which are all drafts; it goes before `state`. */
+    heldForCredit: z.literal(true).optional(),
     /** Any part of the order number (RPT-03); the matches come newest first, one page. */
     q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),

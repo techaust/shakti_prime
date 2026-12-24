@@ -10,7 +10,7 @@ Each `fu-*` slice's brief is `docs/runs/phase7/<slice>.md` on its branch `fix/<s
 | Step | Slice | Tier | Holds | First seat |
 |---|---|---|---|---|
 | 1 | SR1 sessions and lockout, `feat/sr1-sessions-lockout` | A | built; two reviews at once | 1 and 6 |
-| 2 | `fu-merge-guard` | A | the owner's label judged by the merge workflow; the workflow's gaps | 5 |
+| 2 | [`fu-merge-guard`](fu-merge-guard.md) | A | the owner's label judged by the merge workflow; the workflow's gaps | 5 |
 | 2 | `fu-finance-speed` | A | ageing and job costs under 300 ms; one lock order at 00:30 | 10 |
 | 2 | `fu-messaging-controls` | B | a Low rating holds marketing, click-to-dial off, a number brought back, template form, voice notes and video | 14 |
 | 2 | `fu-voice-fallbacks` | B | a text box when voice is down, the right fault named, voice spend and its stop, failed transcriptions | 15 |

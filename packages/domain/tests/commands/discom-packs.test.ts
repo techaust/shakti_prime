@@ -41,6 +41,7 @@ import {
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
+import { loadDiscomPackPreview } from '../../src/queries/projects/paper-gaps';
 import { readSubsidyFlow } from '../../src/queries/projects/subsidy';
 
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3, PRD PRJ-03): the gate's `build_pack`
@@ -457,6 +458,34 @@ describe('no field typed again (PRJ-03)', () => {
         select sha256 as sha, status from files where id = ${fileId}`,
     );
     expect(stored).toEqual({ sha: 'd'.repeat(64), status: 'ready' });
+  });
+});
+
+describe('what a pack would print, read before it is made', () => {
+  const preview = (who: Principal, gateId: string) =>
+    asPrincipal(who, (context) => loadDiscomPackPreview(context, gateId));
+
+  it('is exactly what the next pack prints, for the people who could open it', async () => {
+    const { gateId } = await atRegistration();
+    const before = await preview(manager, gateId);
+    expect(before).toMatchObject({
+      connection: { consumerNo: APPLICATION.consumerNo, sanctionedLoadKw: null },
+      site: { address: null, village: 'pack suite village' },
+      sizing: null,
+    });
+    expect(await preview(engineer, gateId)).toEqual(before);
+    const made = await run<DiscomPackDto>(manager, prepareDiscomPack, { entityId: E, gateId });
+    const { id, reason, requestedAt, ...printed } = await printOf(made.id);
+    expect({ id, reason }).toEqual({ id: made.id, reason: 'prepared' });
+    expect(requestedAt).not.toBe('');
+    expect(printed).toEqual(before);
+  });
+
+  it('is refused to an engineer not on the project, the platform and another company', async () => {
+    const { gateId } = await atRegistration();
+    for (const who of [strangerEngineer, workers(), otherManager]) {
+      await expect(preview(who, gateId)).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 });
 

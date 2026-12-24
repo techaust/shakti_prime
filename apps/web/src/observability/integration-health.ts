@@ -11,6 +11,7 @@ import {
   executeQuery,
   readAgentSpend,
   messagingHealth,
+  qualityRating,
   readWhatsAppCounts,
   readOutboxHealth,
   readScheduledJobs,
@@ -24,7 +25,6 @@ import { logger } from '../log';
 import { readDeliveryCheck, rememberProbe } from '../workers/events/probe';
 import { refusedLastDay } from '../webhooks/refusals';
 import { lastPublisherRun } from '../workers/outbox';
-import { qualityRating } from './whatsapp-quality';
 
 /**
  * The page's own permission (docs/06-api.md §3.7). The outbox part is checked again in the database
@@ -97,11 +97,7 @@ export async function readIntegrationHealth(
     name: 'readWhatsAppCounts',
   });
   const messaging = await fromStore(requestId, () =>
-    messagingHealth(
-      keyValue,
-      whatsapp.numbers.map((n) => n.entityId),
-      now,
-    ),
+    messagingHealth(keyValue, whatsapp.numbers, now),
   );
   const [lastRun, check, refused] = await Promise.all([
     fromStore(requestId, () => lastPublisherRun(keyValue)),

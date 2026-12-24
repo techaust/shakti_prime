@@ -5,18 +5,35 @@ import type {
   HeldTallyVoucherDto,
   HeldTallyVoucherPageDto,
 } from '@shakti/contracts';
-import { Button, DataGrid, EmptyState, Skeleton, toast, type DataGridColumn } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useState } from 'react';
 import {
-  confirmTallySnapshot,
-  listHeldTallySnapshots,
-  listHeldTallyVouchers,
-} from '../../actions/tally';
+  Button,
+  DataGrid,
+  EmptyState,
+  Skeleton,
+  toast,
+  useFocusTargets,
+  type DataGridColumn,
+} from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { listHeldTallySnapshots, listHeldTallyVouchers } from '../../actions/tally';
 import { formatCount, formatDate } from '../../screens/format';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useQuery } from '../screens/use-command';
+
+// The question loads on first use.
+const ConfirmCheckDialog = dynamic(
+  () => import('./confirm-check-dialog').then((m) => m.ConfirmCheckDialog),
+  { loading: () => null },
+);
+
+/** A check the question is open for, with what confirming it does, counted as Confirm was pressed. */
+interface Asking {
+  check: HeldTallySnapshotDto;
+  counts: Pick<HeldTallyVoucherPageDto, 'recordsMarked' | 'paymentsUndone'>;
+}
 
 /** Records shown at a time under a check. */
 const PAGE_SIZE = 50;
@@ -27,15 +44,25 @@ const PAGE_SIZE = 50;
  * would mark more than a tenth of a company's records (and more than twenty) as removed is far
  * likelier a wrong company or an empty export, so it waits here until Accounts confirm it
  * (`finance.recon.write`); a newer check of the company replaces it. Each check lists the records
- * it would mark removed (number, date, party and type), a page at a time, to compare with Tally
- * before confirming.
+ * it would mark removed (number, date, party and type), a page at a time, to compare with Tally:
+ * Confirm waits until those records were opened, and then asks, saying how many records are marked
+ * removed and how many payments that undoes, both counted again as it is pressed: a payment linked
+ * or a record read from Tally again since the records were opened changes them.
  */
 export function TallyChecksScreen({ companies }: { companies: Record<number, string> }) {
   const t = useTranslations('tallyChecks');
   const { load, failure } = useQuery<HeldTallySnapshotDto[]>();
   const [held, setHeld] = useState<HeldTallySnapshotDto[] | undefined>();
   const [shown, setShown] = useState<HeldTallySnapshotDto | undefined>();
-  const confirm = useCommand(confirmTallySnapshot);
+  // The checks whose records were opened on this visit.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState<Asking | undefined>();
+  const recount = useQuery<HeldTallyVoucherPageDto>();
+  const [counting, setCounting] = useState<string | undefined>();
+  const confirmButtons = useFocusTargets<string>();
+  const list = useRef<HTMLDivElement>(null);
+  /** The check just confirmed: its row is leaving, so focus goes to the list instead. */
+  const confirmed = useRef<string | undefined>(undefined);
 
   const reload = useCallback(() => {
     load(
@@ -50,6 +77,21 @@ export function TallyChecksScreen({ companies }: { companies: Record<number, str
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const recordsOpened = useCallback((snapshotId: string) => {
+    setOpened((all) => new Set(all).add(snapshotId));
+  }, []);
+
+  function ask(check: HeldTallySnapshotDto) {
+    if (recount.pending) return;
+    setCounting(check.snapshotId);
+    recount.load(
+      () => listHeldTallyVouchers({ snapshotId: check.snapshotId, limit: 1 }),
+      (counts) => {
+        setAsking({ check, counts });
+      },
+    );
+  }
 
   const companyOf = (r: HeldTallySnapshotDto) => companies[r.entityId] ?? t('otherCompany');
 
@@ -95,14 +137,13 @@ export function TallyChecksScreen({ companies }: { companies: Record<number, str
             {t('seeRecords')}
           </Button>
           <Button
+            ref={confirmButtons.ref(r.snapshotId)}
             size="sm"
-            pending={confirm.pending}
+            disabled={!opened.has(r.snapshotId)}
+            pending={recount.pending && counting === r.snapshotId}
             aria-label={t('confirmLabel', { company: r.tallyCompany })}
             onClick={() => {
-              confirm.run({ entityId: r.entityId, snapshotId: r.snapshotId }, (done) => {
-                toast.success(t('confirmed', { count: done.tombstoned }));
-                reload();
-              });
+              ask(r);
             }}
           >
             {t('confirmCheck')}
@@ -121,7 +162,7 @@ export function TallyChecksScreen({ companies }: { companies: Record<number, str
   }
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
+      <div ref={list} role="group" aria-label={t('caption')} tabIndex={-1} className="outline-none">
         <DataGrid
           caption={t('caption')}
           columns={columns}
@@ -129,17 +170,54 @@ export function TallyChecksScreen({ companies }: { companies: Record<number, str
           rowKey={(r) => r.snapshotId}
           empty={<EmptyState message={t('empty')} />}
         />
-        <FailureMessage failure={confirm.failure} />
       </div>
+      <FailureMessage failure={recount.failure} />
       {shown === undefined ? null : (
-        <HeldRecords key={shown.snapshotId} check={shown} company={companyOf(shown)} />
+        <HeldRecords
+          key={shown.snapshotId}
+          check={shown}
+          company={companyOf(shown)}
+          onOpened={recordsOpened}
+        />
+      )}
+      {asking === undefined ? null : (
+        <ConfirmCheckDialog
+          check={asking.check}
+          counts={asking.counts}
+          returnFocusTo={() => [
+            confirmed.current === asking.check.snapshotId
+              ? []
+              : confirmButtons.get(asking.check.snapshotId),
+            list.current,
+          ]}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+          onDone={(marked) => {
+            confirmed.current = asking.check.snapshotId;
+            setAsking(undefined);
+            toast.success(t('confirmed', { count: marked }));
+            reload();
+          }}
+        />
       )}
     </div>
   );
 }
 
-/** The records one held check would mark removed, newest first, a page at a time. */
-function HeldRecords({ check, company }: { check: HeldTallySnapshotDto; company: string }) {
+/**
+ * The records one held check would mark removed, newest first, a page at a time. `onOpened` hears
+ * once they are on the screen.
+ */
+function HeldRecords({
+  check,
+  company,
+  onOpened,
+}: {
+  check: HeldTallySnapshotDto;
+  company: string;
+  onOpened: (snapshotId: string) => void;
+}) {
   const t = useTranslations('tallyChecks');
   const common = useTranslations('common');
   const id = useId();
@@ -147,8 +225,14 @@ function HeldRecords({ check, company }: { check: HeldTallySnapshotDto; company:
   const [page, setPage] = useState<HeldTallyVoucherPageDto | undefined>();
 
   useEffect(() => {
-    load(() => listHeldTallyVouchers({ snapshotId: check.snapshotId, limit: PAGE_SIZE }), setPage);
-  }, [load, check.snapshotId]);
+    load(
+      () => listHeldTallyVouchers({ snapshotId: check.snapshotId, limit: PAGE_SIZE }),
+      (first) => {
+        setPage(first);
+        onOpened(check.snapshotId);
+      },
+    );
+  }, [load, check.snapshotId, onOpened]);
 
   function loadMore() {
     const cursor = page?.nextCursor;

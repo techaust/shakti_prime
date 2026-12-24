@@ -223,6 +223,133 @@ export const ReserveCallTranscriptDto = z
   .strict();
 export type ReserveCallTranscriptDto = z.infer<typeof ReserveCallTranscriptDto>;
 
+/**
+ * Why a call's recording has no transcript (`provider_calls.transcript_failure`), as a code the
+ * screen words; never the speech service's own message.
+ * - `service_unavailable`: the speech service, or the recording's store, did not answer;
+ * - `timed_out`: the time for it ran out;
+ * - `unreadable`: nothing could be made out, or not in Roman script;
+ * - `day_limit`: the Co-pilot's spending limit for the day had no room for it;
+ * - `switched_off`: asked for again while the Co-pilot or call transcription is off, or no longer
+ *   takes this call;
+ * - `too_long`, `not_wav`: longer than a call it takes, or in a format it does not read;
+ * - `recording_gone`: the recording is no longer kept.
+ */
+export const CALL_TRANSCRIPT_FAILURES = [
+  'service_unavailable',
+  'timed_out',
+  'unreadable',
+  'day_limit',
+  'switched_off',
+  'too_long',
+  'not_wav',
+  'recording_gone',
+] as const;
+export const CallTranscriptFailureSchema = z.enum(CALL_TRANSCRIPT_FAILURES);
+export type CallTranscriptFailure = z.infer<typeof CallTranscriptFailureSchema>;
+
+/** The failures trying again cannot change: the recording itself is why (`app.retry_call_transcript()`). */
+export const FINAL_TRANSCRIPT_FAILURES = [
+  'too_long',
+  'not_wav',
+  'recording_gone',
+] as const satisfies readonly CallTranscriptFailure[];
+
+/**
+ * `calls.transcript.record_failure` (the platform's, `calls.process`): a call's recording could
+ * not be turned into text, and why. Kept only while the call has no transcript.
+ */
+export const RecordTranscriptFailureInput = z
+  .object({
+    entityId: EntityIdSchema,
+    providerCallId: IdSchema,
+    failure: CallTranscriptFailureSchema,
+  })
+  .strict();
+export type RecordTranscriptFailureInput = z.input<typeof RecordTranscriptFailureInput>;
+
+/**
+ * What recording it did: `recorded`, or nothing for `unchanged` (the same failure stands, the call
+ * has a transcript or did not complete, or its lead was anonymised) or `missing` (no such call).
+ */
+export const TRANSCRIPT_FAILURE_OUTCOMES = ['recorded', 'unchanged', 'missing'] as const;
+
+export const RecordTranscriptFailureDto = z
+  .object({ providerCallId: IdSchema, outcome: z.enum(TRANSCRIPT_FAILURE_OUTCOMES) })
+  .strict();
+export type RecordTranscriptFailureDto = z.infer<typeof RecordTranscriptFailureDto>;
+
+/**
+ * How long one summary run holds a call (`calls.summary.hold`): longer than a delivery may run
+ * (the event route's minute), so a run that stopped without letting go blocks the next only this
+ * long.
+ */
+export const CALL_SUMMARY_HOLD_SECONDS = 90;
+
+/**
+ * `calls.summary.hold` (the platform's, `calls.process`): one run holds the call while it pays for
+ * its transcription and summary (`hold` true), and lets go of it at its end (`hold` false). A hold
+ * ends by itself after `CALL_SUMMARY_HOLD_SECONDS`.
+ */
+export const HoldCallSummaryInput = z
+  .object({
+    entityId: EntityIdSchema,
+    providerCallId: IdSchema,
+    /** The run's own id: only it lets go of what it holds. */
+    claimId: IdSchema,
+    hold: z.boolean(),
+  })
+  .strict();
+export type HoldCallSummaryInput = z.input<typeof HoldCallSummaryInput>;
+
+/** `held` by this run, `busy` with another, `released`, or `missing` (no such call). */
+export const CALL_SUMMARY_HOLD_OUTCOMES = ['held', 'busy', 'released', 'missing'] as const;
+
+export const HoldCallSummaryDto = z
+  .object({ providerCallId: IdSchema, outcome: z.enum(CALL_SUMMARY_HOLD_OUTCOMES) })
+  .strict();
+export type HoldCallSummaryDto = z.infer<typeof HoldCallSummaryDto>;
+
+/**
+ * `calls.transcript.retry`: a person who reads the call asks for its transcript again after it
+ * failed; the summary worker tries again from `calls.transcript.requested`.
+ */
+export const RetryCallTranscriptInput = z
+  .object({ entityId: EntityIdSchema, providerCallId: IdSchema })
+  .strict();
+export type RetryCallTranscriptInput = z.input<typeof RetryCallTranscriptInput>;
+
+export const RetryCallTranscriptDto = z
+  .object({ providerCallId: IdSchema, requestedAt: z.iso.datetime() })
+  .strict();
+export type RetryCallTranscriptDto = z.infer<typeof RetryCallTranscriptDto>;
+
+/**
+ * How long a transcript asked for again may take before it counts as failed: longer than the
+ * queue's last try comes after the request, so a call whose worker died says so and may be asked
+ * for again. `app.retry_call_transcript()` holds the same hour.
+ */
+export const CALL_TRANSCRIPT_REQUEST_MINUTES = 60;
+
+/**
+ * A call without a transcript that a screen has something to say about: it failed (and may be
+ * tried again or not), or it was asked for again and is waiting, for at most
+ * `CALL_TRANSCRIPT_REQUEST_MINUTES`. A call never tried, or with a
+ * transcript, has none.
+ */
+export const CallTranscriptStateDto = z.discriminatedUnion('state', [
+  z
+    .object({
+      state: z.literal('failed'),
+      entityId: EntityIdSchema,
+      failure: CallTranscriptFailureSchema,
+      canRetry: z.boolean(),
+    })
+    .strict(),
+  z.object({ state: z.literal('requested'), entityId: EntityIdSchema }).strict(),
+]);
+export type CallTranscriptStateDto = z.infer<typeof CallTranscriptStateDto>;
+
 /** The key a call's transcript is stored under: `<company>/call_transcript/<file id>.txt`. */
 export function callTranscriptKey(entityId: number, fileId: string): string {
   return `${String(entityId)}/call_transcript/${fileId}.txt`;

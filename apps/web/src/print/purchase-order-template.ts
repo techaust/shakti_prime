@@ -1,6 +1,6 @@
 // A4 purchase order (docs/03-roadmap-appendix/phase3.md §7.2): the buying company's letterhead
-// strip, logo and block (the print loader's, as the quote's), the vendor, the hub goods go to, the
-// lines and, for a reader of supplier rates only, the rates, amounts and the tax split; light
+// strip, logo and block (the print loader's, as the quote's), the vendor, the hub goods go to with
+// its address, the lines, the note written on the order for the vendor and, for a reader of supplier rates only, the rates, amounts and the tax split; light
 // theme, 15 mm side margins, Inter embedded. Every amount arrives computed by the domain (the
 // order's rates and the tax engine); this only places them. An order prints from its approval on,
 // dated the day it was approved; its cancelled version prints with "Cancelled" across it. Only the
@@ -43,6 +43,7 @@ table.totals{border-collapse:collapse;min-width:260px;margin:12px 0 0 auto;break
 table.totals td{padding:3px 6px;}
 table.totals tr.total td{border-top:1px solid var(--border-strong);font-weight:590;font-size:14px;line-height:20px;padding-top:6px;}
 .withheld{margin-top:12px;color:var(--text-muted);}
+.note{margin-top:12px;white-space:pre-line;break-inside:avoid;}
 .sign{margin-top:24px;break-inside:avoid;}
 .sign p{margin:0;}
 .sign .for{font-weight:590;}
@@ -132,6 +133,7 @@ export function renderPurchaseOrder(
           <div>
             <p class="label">${t('purchaseOrder.deliverTo')}</p>
             <p><strong>${order.hubName}</strong></p>
+            ${data.hub.addressLines.map((line) => html`<p>${line}</p>`)}
             <p>${t('purchaseOrder.placeOfSupply')}: ${states(order.placeOfSupplyStateCode)}</p>
           </div>
         </section>
@@ -216,6 +218,11 @@ export function renderPurchaseOrder(
                     <td class="num">${formatRupees(rated.totals.grandTotal)}</td>
                   </tr>
                 </table>`
+        }
+        ${
+          order.notes === null || order.notes.trim() === ''
+            ? ''
+            : html`<p class="note"><strong>${t('purchaseOrder.note')}</strong>: ${order.notes}</p>`
         }
         <section class="sign">
           <p class="for">${t('quote.signatory', { entity: company.legalName })}</p>

@@ -458,6 +458,8 @@ async function scriptedCount(
     postStockCount,
     {
       countId: count.id,
+      seenChanges: review.lines.filter((l) => l.variance !== null && milli(l.variance) !== 0)
+        .length,
       note: REHEARSAL_NOTE,
       serialNotes:
         missingLine === undefined

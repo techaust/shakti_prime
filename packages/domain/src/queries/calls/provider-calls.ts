@@ -12,6 +12,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { toProviderCallDto } from '../../commands/calls/provider-calls';
+import { clickToDialOn } from '../field/feature-flags';
 
 // The reads of click-to-dial (docs/03-roadmap-appendix/phase2.md §6.3): what the workspaces ask
 // before offering the Dial key, the call bar's call, and the platform's lookups for the status
@@ -26,14 +27,14 @@ function inRequest(ctx: Ctx, entityId: number): void {
 }
 
 /**
- * Whether the company has a 140 or 160 calling number in use, and whether the caller has set their
- * own dial phone there, for a person holding `calls.dial`. Whether the runtime has a provider is
+ * Whether the company has a 140 or 160 calling number in use, whether an Executive turned calling
+ * from the screen off there, and whether the caller has set their own dial phone, for a person holding `calls.dial`. Whether the runtime has a provider is
  * the web app's to add.
  */
 export async function dialReadiness(
   ctx: Ctx,
   entityId: number,
-): Promise<{ companyHasNumbers: boolean; dialPhoneSet: boolean }> {
+): Promise<{ companyHasNumbers: boolean; switchedOff: boolean; dialPhoneSet: boolean }> {
   checkPermission(ctx.principal, 'calls.dial', 'own');
   inRequest(ctx, entityId);
   const ec = schema.entityChannels;
@@ -55,6 +56,7 @@ export async function dialReadiness(
     .limit(1);
   return {
     companyHasNumbers: (numbers?.n ?? 0) > 0,
+    switchedOff: !(await clickToDialOn(ctx, entityId)),
     dialPhoneSet: profile?.phone != null,
   };
 }
@@ -75,11 +77,12 @@ export async function dialPhoneTaken(
 
 /** The workspace's answer, once the web app knows whether a provider is set up. */
 export function toDialReadiness(
-  facts: { companyHasNumbers: boolean; dialPhoneSet: boolean },
+  facts: { companyHasNumbers: boolean; switchedOff: boolean; dialPhoneSet: boolean },
   providerSetUp: boolean,
 ): DialReadinessDto {
   return DialReadinessDto.parse({
-    available: providerSetUp && facts.companyHasNumbers,
+    available: providerSetUp && facts.companyHasNumbers && !facts.switchedOff,
+    switchedOff: providerSetUp && facts.companyHasNumbers && facts.switchedOff,
     dialPhoneSet: facts.dialPhoneSet,
     notice: { hinglish: CALL_RECORDING_NOTICE.hinglish, en: CALL_RECORDING_NOTICE.en },
   });
@@ -187,20 +190,40 @@ export async function dueCallRecordings(
 ): Promise<DueCallRecordingDto[]> {
   const rows = (await ctx.tx.execute(sql`
     select file_id, entity_id, bucket, key
-      from app.call_recordings_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as {
-    file_id: string;
-    entity_id: number;
-    bucket: string;
-    key: string;
-  }[];
-  return rows.map((r) =>
-    DueCallRecordingDto.parse({
-      fileId: r.file_id,
-      entityId: r.entity_id,
-      bucket: r.bucket,
-      key: r.key,
-    }),
-  );
+      from app.call_recordings_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as DueRow[];
+  return rows.map(toDueRecording);
+}
+
+/** A stored recording due for removal, as its definer answers it. */
+interface DueRow {
+  file_id: string;
+  entity_id: number;
+  bucket: string;
+  key: string;
+}
+
+const toDueRecording = (r: DueRow): DueCallRecordingDto =>
+  DueCallRecordingDto.parse({
+    fileId: r.file_id,
+    entityId: r.entity_id,
+    bucket: r.bucket,
+    key: r.key,
+  });
+
+/**
+ * A page of the request's companies' voice notes due for removal, as `dueCallRecordings` answers
+ * the calls' recordings: those whose message came before `before`, and every one of a chat whose
+ * customer was removed (`app.voice_notes_due()`).
+ */
+export async function dueVoiceNotes(
+  ctx: Pick<RequestContext, 'tx'>,
+  before: Date,
+  limit: number,
+): Promise<DueCallRecordingDto[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select file_id, entity_id, bucket, key
+      from app.voice_notes_due(${before.toISOString()}::timestamptz, ${limit}::integer)`)) as unknown as DueRow[];
+  return rows.map(toDueRecording);
 }
 
 /**

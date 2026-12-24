@@ -58,13 +58,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-139 types, 62 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+140 types, 64 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`org.entity.updated`](#orgentityupdated) | A company's brand name, UPI id, GSTIN, state, registered address or bank account changed; `fields` names which. | `org.entity.update` | none |
+| [`org.entity.updated`](#orgentityupdated) | A company's brand name, UPI id, GSTIN, state, registered address, phone, email, website or bank account changed; `fields` names which. | `org.entity.update` | none |
 
 ### CRM
 
@@ -141,7 +141,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | none |
+| [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | `POST /api/v1/workers/outbox/hr.leave.approved` (QStash URL group `evt-hr.leave.approved`) |
 
 ### Sign-in
 
@@ -185,7 +185,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
-| [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
+| [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials, bins or packages, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
 
@@ -217,6 +217,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`calls.dial.completed`](#callsdialcompleted) | A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line. | `calls.provider_call.record` | `POST /api/v1/workers/outbox/calls.dial.completed` (QStash URL group `evt-calls.dial.completed`) |
+| [`calls.transcript.requested`](#callstranscriptrequested) | A person asked for a recorded call's transcript again after it failed; the Caller Co-pilot's summary worker tries again. | `calls.transcript.retry` | `POST /api/v1/workers/outbox/calls.transcript.requested` (QStash URL group `evt-calls.transcript.requested`) |
 | [`calls.inbound.ringing`](#callsinboundringing) | A customer's call to a company's IVR number is ringing a person (the one whose own dial phone the IVR rings); `accountIds` are the company's customers holding the caller's number, none when no customer does. The screen-pop is waiting for that person. | `calls.inbound_call.record` | none |
 | [`calls.missed.recorded`](#callsmissedrecorded) | A customer's call to a company's missed-call number was recorded on the lead it made or joined, with a callback for the lead's owner in calling hours (`taskId`, none when the lead has no owner or one is due already); the notify worker tells the owner. | `calls.inbound_call.record` | `POST /api/v1/workers/outbox/calls.missed.recorded` (QStash URL group `evt-calls.missed.recorded`) |
 
@@ -279,7 +280,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
 | [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
 | [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
-| [`projects.visit.cancelled`](#projectsvisitcancelled) | A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications. | `projects.slot.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
+| [`projects.visit.cancelled`](#projectsvisitcancelled) | A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications. | `projects.slot.cancel`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
 | [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
 | [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | `POST /api/v1/workers/outbox/projects.subsidy.stage_moved` (QStash URL group `evt-projects.subsidy.stage_moved`) |
 | [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
@@ -325,7 +326,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Field | Type |
 |---|---|
-| `fields` | list of values from `brandName`, `upiId`, `gstin`, `stateCode`, `addressLine1`, `addressLine2`, `city`, `pin`, `bankDetails`, at least 1 |
+| `fields` | list of values from `brandName`, `upiId`, `gstin`, `stateCode`, `addressLine1`, `addressLine2`, `city`, `pin`, `phone`, `email`, `website`, `bankDetails`, at least 1 |
 
 ### crm.lead.created
 
@@ -722,7 +723,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf`, `salary_sheet` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `package_label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf`, `salary_sheet` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
@@ -738,7 +739,7 @@ No fields apart from `v`.
 | Field | Type |
 |---|---|
 | `sheetId` | id |
-| `labelKind` | one of `serial`, `bin` |
+| `labelKind` | one of `serial`, `bin`, `package` |
 | `size` | one of `50x25`, `100x50` |
 | `ids` | list of ids, at least 1 |
 
@@ -820,6 +821,12 @@ No fields apart from `v`.
 | `callerId` | id or null |
 | `status` | one of `completed`, `no_answer`, `busy`, `failed`, `canceled` |
 | `durationSeconds` | whole number from 0 or null |
+
+### calls.transcript.requested
+
+| Field | Type |
+|---|---|
+| `requestedById` | id |
 
 ### calls.inbound.ringing
 

@@ -1,6 +1,10 @@
 import { ConnectorBatchRequest } from '@shakti/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMPANIES, FAST, harness, KEY, type Harness } from './harness';
+
+// Each test runs whole cycles against a Tally and a BOS of its own, over HTTP: near the 5-second
+// limit on Windows. Ten seconds leaves room for a busy PC and still fails a reader that waits on Tally.
+vi.setConfig({ testTimeout: 10_000 });
 
 const [SS, SMP] = COMPANIES as [(typeof COMPANIES)[number], (typeof COMPANIES)[number]];
 let h: Harness;

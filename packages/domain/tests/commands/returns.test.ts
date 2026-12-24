@@ -1411,17 +1411,21 @@ describe('the returns and leftover stock reads (point 9)', () => {
     expect(after.lines.find((l) => l.itemId === pump)?.serials).toEqual([serials[1]]);
     expect(after.lines.find((l) => l.itemId === panel)?.available).toBe('3.000');
 
-    const open = await read(w.manager, (c) => listReturns(c, { entityId: E, view: 'open' }));
-    expect(open.items.find((r) => r.id === made.returnId)).toMatchObject({
+    // The open returns read oldest first, so the newest is on the last page.
+    const newestOpen = (kind?: 'supplier') =>
+      read(w.manager, async (c) => {
+        const input = { entityId: E, view: 'open', limit: 100, ...(kind ? { kind } : {}) };
+        let page = await listReturns(c, input);
+        while (page.next !== null) page = await listReturns(c, { ...input, after: page.next });
+        return page.items;
+      });
+    expect((await newestOpen()).find((r) => r.id === made.returnId)).toMatchObject({
       kind: 'customer',
       state: 'draft',
       qty: '2.000',
       lineCount: 2,
     });
-    const supplierOnly = await read(w.manager, (c) =>
-      listReturns(c, { entityId: E, view: 'open', kind: 'supplier' }),
-    );
-    expect(supplierOnly.items.some((r) => r.id === made.returnId)).toBe(false);
+    expect((await newestOpen('supplier')).some((r) => r.id === made.returnId)).toBe(false);
 
     const sheet = await read(w.manager, (c) =>
       readReturnSheet(c, { entityId: E, returnId: made.returnId }),

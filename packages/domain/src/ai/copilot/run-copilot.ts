@@ -48,14 +48,17 @@ export interface CopilotDeps extends AgentStepDeps {
    */
   timeLeft?: () => number;
   /**
-   * Where the model's answer for one event is kept (`copilot:answer:{eventId}`), so a delivery
+   * Where the model's answer for one run is kept (`copilot:answer:{eventId}`), so a delivery
    * that runs again after a partial run asks the model nothing for the parts left.
    */
   keyValue?: KeyValue;
 }
 
 export interface CopilotRunInput {
-  /** The outbox event that started the run: one run per event. */
+  /**
+   * What the run is recorded under, so it happens once: the outbox event that started a brief, or
+   * the call a summary is of, which more than one event may ask for.
+   */
   eventId: string;
   kind: CopilotNoteKind;
   entityId: number;
@@ -231,7 +234,7 @@ async function briefedRecently(
   );
 }
 
-/** The key of the model's answer for one event. */
+/** The key of the model's answer for one run (`CopilotRunInput.eventId`). */
 export const copilotAnswerKey = (eventId: string): string => `copilot:answer:${eventId}`;
 
 interface KeptAnswer {
@@ -275,7 +278,7 @@ async function keepAnswer(eventId: string, kept: KeptAnswer, deps: CopilotDeps):
   }
 }
 
-/** The idempotency key of a run's note: its event and kind, as 64 hex characters. */
+/** The idempotency key of a run's note: what it is recorded under and its kind, as 64 hex characters. */
 const noteKey = (eventId: string, kind: CopilotNoteKind): string =>
   createHash('sha256').update(`${eventId}\nagents.note.record\n${kind}`).digest('hex');
 

@@ -46,6 +46,10 @@ export interface ReportData {
   sources: [string, string];
   leads: { id: string; owner: 'a' | 'b'; accountId: string }[];
   quotes: string[];
+  /** The quotes sent within the month and not replaced: what quote to order counts. */
+  sentInMonth: string[];
+  /** The quotes sent before sent times were kept, by the lead's owner. */
+  sentUntimed: { a: string; b: string };
   orders: string[];
   /** The fixture's delivered dispatches (D2's part), taken away by `removeReportData()`. */
   dispatches: string[];
@@ -100,7 +104,7 @@ async function lead(
 }
 
 /**
- * Five leads (three of team A's caller, two of team B's), six quotes, four orders (one cancelled,
+ * Five leads (three of team A's caller, two of team B's), ten quotes, four orders (one cancelled,
  * one a dealer's without a lead) with three delivered dispatches, four projects (one cancelled)
  * with their steps, three of them under PM Surya Ghar with an application and its three gates
  * (J4), and three loans, as listed in `reports.test.ts`.
@@ -145,6 +149,12 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     (m) => m<{ id: string }[]>`select id from warehouses order by created_at, id limit 1`,
   );
   const hub = { id: existingHub?.id ?? newId(), made: existingHub === undefined };
+  const at = <T>(list: readonly T[], i: number): T => {
+    const value = list[i];
+    if (value === undefined) throw new Error(`no row ${String(i)}`);
+    return value;
+  };
+  const quoteIds = Array.from({ length: 10 }, () => newId());
   const data: ReportData = {
     entityId,
     from,
@@ -156,7 +166,9 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     teamB,
     sources: [s1, s2],
     leads,
-    quotes: [newId(), newId(), newId(), newId(), newId(), newId()],
+    quotes: quoteIds,
+    sentInMonth: [0, 1, 3, 4].map((i) => at(quoteIds, i)),
+    sentUntimed: { a: at(quoteIds, 6), b: at(quoteIds, 7) },
     orders: [newId(), newId(), newId(), newId()],
     dispatches: [newId(), newId(), newId(), newId()],
     hub,
@@ -164,13 +176,8 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
     applications: [newId(), newId(), newId()],
     loans: [newId(), newId(), newId()],
   };
-  const at = <T>(list: readonly T[], i: number): T => {
-    const value = list[i];
-    if (value === undefined) throw new Error(`no row ${String(i)}`);
-    return value;
-  };
   const [L1, L2, L3, L4] = [0, 1, 2, 3].map((i) => at(leads, i).id);
-  const [Q1, Q2, Q3, Q4, Q5, Q6] = data.quotes;
+  const [Q1, Q2, Q3, Q4, Q5, Q6, Q7, Q8, Q9, Q10] = data.quotes;
   const [O1, O2, O3, O4] = data.orders;
   const [D1, D2, D3, D4] = data.dispatches;
   const [P1, P2, P3, P4] = data.projects;
@@ -180,6 +187,9 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
   const leadOf = (i: number) => at(leads, i).id;
   const made = dayOf(data, 10);
   const by = caller.id;
+  /** Noon in India, `days` after the fixture's first day. */
+  const istDay = (days: number) =>
+    new Date(Date.parse(dayOf(data, 1)) + days * 86_400_000).toISOString();
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // Triggers and foreign keys off: the rows are written as they would stand, dated in the
@@ -200,27 +210,46 @@ export async function seedReportData(entityId: number): Promise<ReportData> {
         id: string | undefined,
         leadIndex: number,
         state: string,
-        extra: { acceptedVia?: string; withdrawnReason?: string } = {},
+        extra: {
+          acceptedVia?: string;
+          withdrawnReason?: string;
+          /** The day it was made; the 12th unless given. */
+          madeAt?: string;
+          /** When it was sent; the 13th unless given, null for never or not kept. */
+          sentAt?: string | null;
+        } = {},
       ) => tx`
         insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id,
                             scheme, place_of_supply_state, supply_kind, valid_until, state, accepted_via,
                             withdrawn_reason, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
-                            created_at, created_by, updated_by)
+                            created_at, sent_at, created_by, updated_by)
         values (${id ?? ''}, ${entityId}, ${`RPT/${newId()}`}, ${fy}, ${leadOf(leadIndex)},
                 ${accountOf(leadIndex)}, ${newId()}, ${newId()}, 'none', '08', 'intra',
                 ${dayOf(data, 28)}::timestamptz + interval '400 days', ${state},
                 ${extra.acceptedVia ?? null}, ${extra.withdrawnReason ?? null},
-                0, 0, 0, 0, 0, 0, 0, ${dayOf(data, 12)}, ${by}, ${by})`;
+                0, 0, 0, 0, 0, 0, 0, ${extra.madeAt ?? dayOf(data, 12)},
+                ${extra.sentAt === undefined ? dayOf(data, 13) : extra.sentAt}, ${by}, ${by})`;
       await quote(Q1, 0, 'accepted', { acceptedVia: 'whatsapp_reply' });
       await quote(Q2, 1, 'sent');
-      await quote(Q3, 2, 'draft');
+      await quote(Q3, 2, 'draft', { sentAt: null });
       // Accepted, then withdrawn when its order was cancelled; the lead accepted another quote.
       await quote(Q4, 3, 'withdrawn', {
         acceptedVia: 'whatsapp_reply',
         withdrawnReason: 'order cancelled',
       });
-      await quote(Q5, 3, 'accepted', { acceptedVia: 'whatsapp_reply' });
+      // Made before the month and sent in it: the report goes by the day it was sent.
+      await quote(Q5, 3, 'accepted', {
+        acceptedVia: 'whatsapp_reply',
+        madeAt: istDay(-3),
+      });
       await quote(Q6, 1, 'superseded');
+      // Sent before sent times were kept: one of each team.
+      await quote(Q7, 2, 'sent', { sentAt: null });
+      await quote(Q8, 3, 'sent', { sentAt: null });
+      // Made in the month and sent after it.
+      await quote(Q9, 1, 'sent', { sentAt: istDay(40) });
+      // Withdrawn with no sent time: it may never have been sent, so nothing says it was.
+      await quote(Q10, 1, 'withdrawn', { sentAt: null, withdrawnReason: 'made by mistake' });
 
       const order = (
         id: string | undefined,

@@ -141,10 +141,10 @@ describe('the connector’s routes answer 401 to any call but the connector’s,
   let connectorId = '';
 
   beforeAll(async () => {
-    exec = await createTestPrincipal('executive', [1]);
+    exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
     const registered = await executeCommand(
       exec,
-      { entityIds: [1] },
+      { entityIds: [1, 2, 3, 4] },
       registerTallyConnector,
       { name: `G5 sweep ${RUN}`, key: newConnectorKey().key },
       { fieldCipher: cipher },
@@ -163,7 +163,9 @@ describe('the connector’s routes answer 401 to any call but the connector’s,
         select revoked_at is not null as revoked from tally_connectors where id = ${connectorId}`,
     );
     if (row?.revoked === false) {
-      await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+      await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, {
+        connectorId,
+      });
     }
   });
 

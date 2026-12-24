@@ -24,6 +24,7 @@ import {
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import {
   fileWaitingDocument,
@@ -33,6 +34,7 @@ import {
 } from '../../actions/document-collection';
 import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from '../../screens/document-values';
 import { formatDateTime } from '../../screens/format';
+import { documentQueueHref } from '../../screens/projects';
 import { useDocumentNames } from './document-names';
 import { settle } from '../screens/settle';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -52,20 +54,26 @@ interface Dialogs {
  */
 export function DocumentQueue({
   companies,
+  entityId,
   initial,
+  elsewhere,
 }: {
   companies: readonly { id: number; name: string }[];
-  initial: { entityId: number; queue: DocumentQueueDto };
+  /** The company shown, as the address names it. */
+  entityId: number;
+  initial: DocumentQueueDto;
+  /** The person's other companies with documents waiting, and how many. */
+  elsewhere: readonly { id: number; name: string; waiting: number }[];
 }) {
   const t = useTranslations('documents.queue');
-  const [entityId, setEntityId] = useState(initial.entityId);
-  const [queue, setQueue] = useState(initial.queue);
+  const router = useRouter();
+  const [queue, setQueue] = useState(initial);
   const [dialog, setDialog] = useState<Dialogs | undefined>();
   const read = useQuery<DocumentQueueDto>();
   const opener = useOpenWaiting();
 
-  function reload(company: number) {
-    read.load(() => loadDocumentQueue({ entityId: company }), setQueue);
+  function reload() {
+    read.load(() => loadDocumentQueue({ entityId }), setQueue);
   }
 
   return (
@@ -75,9 +83,7 @@ export function DocumentQueue({
           <Select
             value={String(entityId)}
             onChange={(e) => {
-              const next = Number(e.currentTarget.value);
-              setEntityId(next);
-              reload(next);
+              router.push(documentQueueHref(Number(e.currentTarget.value)));
             }}
           >
             {companies.map((c) => (
@@ -88,6 +94,20 @@ export function DocumentQueue({
           </Select>
         </Field>
       ) : null}
+      {elsewhere.length === 0 ? null : (
+        <p className="flex flex-wrap gap-x-3 gap-y-1">
+          {t('elsewhere')}
+          {elsewhere.map((c) => (
+            <Link
+              key={c.id}
+              href={documentQueueHref(c.id)}
+              className="text-accent-text hover:underline"
+            >
+              {t('elsewhereCompany', { company: c.name, count: c.waiting })}
+            </Link>
+          ))}
+        </p>
+      )}
       <FailureMessage failure={read.failure ?? opener.failure} />
       {queue.items.length === 0 ? (
         <EmptyState message={t('empty')} />
@@ -137,7 +157,7 @@ export function DocumentQueue({
           }}
           onDone={() => {
             setDialog(undefined);
-            reload(entityId);
+            reload();
           }}
         />
       )}
@@ -258,6 +278,10 @@ function QueueDialog({
 
 const NO_REQUIREMENT = 'none';
 
+/**
+ * File: what the paper is, with our suggestion chosen when there is one, and what it is filed as,
+ * which the person always chooses, since a paper is often not the first one asked for.
+ */
 function FileForm({
   item,
   canFileSensitive,
@@ -274,6 +298,7 @@ function FileForm({
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(fileWaitingDocument);
   const { fieldError, formFailure } = useFieldFailure(failure, ['kind', 'requirementKey']);
+  const [missing, setMissing] = useState<{ kind?: boolean; requirement?: boolean }>({});
   const sensitive = SENSITIVE_DOCUMENT_KINDS as readonly string[];
   // An identity or bank paper is filed only as one; anyone else's choice leaves those out.
   const kinds = DOCUMENT_KINDS.filter((k) =>
@@ -288,11 +313,13 @@ function FileForm({
     const data = new FormData(e.currentTarget);
     const kind = DOCUMENT_KINDS.find((k) => k === formText(data, 'kind'));
     const requirement = formText(data, 'requirementKey');
+    setMissing({ kind: kind === undefined, requirement: requirement === '' });
+    if (kind === undefined || requirement === '') return;
     run(
       {
         entityId: item.entityId,
         intakeId: item.intakeId,
-        kind: kind ?? '',
+        kind,
         requirementKey:
           requirement === NO_REQUIREMENT
             ? null
@@ -311,8 +338,19 @@ function FileForm({
         <DialogTitle>{t('fileTitle')}</DialogTitle>
         <DialogDescription>{t('fileIntro')}</DialogDescription>
       </DialogHeader>
-      <Field id="queue-kind" label={t('kind')} error={fieldError('kind')}>
-        <Select name="kind" defaultValue={suggested} required>
+      <Field
+        id="queue-kind"
+        label={t('kind')}
+        error={missing.kind ? t('kindMissing') : fieldError('kind')}
+      >
+        <Select
+          name="kind"
+          defaultValue={suggested}
+          required
+          onChange={() => {
+            setMissing((now) => ({ ...now, kind: false }));
+          }}
+        >
           <option value="" disabled>
             {t('chooseKind')}
           </option>
@@ -323,8 +361,22 @@ function FileForm({
           ))}
         </Select>
       </Field>
-      <Field id="queue-requirement" label={t('requirement')} error={fieldError('requirementKey')}>
-        <Select name="requirementKey" defaultValue={item.requirementKeys[0] ?? NO_REQUIREMENT}>
+      <Field
+        id="queue-requirement"
+        label={t('requirement')}
+        error={missing.requirement ? t('requirementMissing') : fieldError('requirementKey')}
+      >
+        <Select
+          name="requirementKey"
+          defaultValue=""
+          required
+          onChange={() => {
+            setMissing((now) => ({ ...now, requirement: false }));
+          }}
+        >
+          <option value="" disabled>
+            {t('chooseKind')}
+          </option>
           {item.requirementKeys.map((k) => (
             <option key={k} value={k}>
               {docs(`requirement.${k}`)}

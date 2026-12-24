@@ -25,7 +25,8 @@ export interface ContrastPair {
 /**
  * The pairs docs/08-design-system.md §2.5 relies on, the same ones the token package's contrast test checks:
  * text on every surface, accent text, labels on accent fills, status text on its soft tint, and
- * the colours that carry meaning on their own (outlines, focus, status dots).
+ * the colours that carry meaning on their own (outlines, focus, status dots, chart lines). The sun
+ * is not one: the day line says the present hour in words beside it.
  */
 export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'text', bg: 'surface', kind: 'text' },
@@ -39,8 +40,16 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'accent-fg', bg: 'accent', kind: 'text' },
   { fg: 'accent-fg', bg: 'accent-hover', kind: 'text' },
   { fg: 'text', bg: 'accent-soft', kind: 'text' },
+  // The menu and the top bar stand on the ground.
+  { fg: 'text', bg: 'ground', kind: 'text' },
+  { fg: 'text-muted', bg: 'ground', kind: 'text' },
+  { fg: 'text-subtle', bg: 'ground', kind: 'text' },
+  { fg: 'accent-text', bg: 'ground', kind: 'text' },
   // Selected cards and ticked rows carry muted labels on the soft tint.
   { fg: 'text-muted', bg: 'accent-soft', kind: 'text' },
+  // A band that says what is done or went wrong holds its whole message on the soft tint.
+  { fg: 'text', bg: 'success-soft', kind: 'text' },
+  { fg: 'text', bg: 'danger-soft', kind: 'text' },
   // The hover grey: highlighted menu and search items, the current menu entry, hovered buttons.
   { fg: 'text', bg: 'surface-3', kind: 'text' },
   { fg: 'text-muted', bg: 'surface-3', kind: 'text' },
@@ -61,6 +70,13 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { fg: 'info', bg: 'surface', kind: 'ui' },
   { fg: 'stage-contacted', bg: 'surface', kind: 'ui' },
   { fg: 'stage-quoted', bg: 'surface', kind: 'ui' },
+  { fg: 'focus', bg: 'ground', kind: 'ui' },
+  { fg: 'accent', bg: 'ground', kind: 'ui' },
+  { fg: 'chart-1', bg: 'surface', kind: 'ui' },
+  { fg: 'chart-2', bg: 'surface', kind: 'ui' },
+  { fg: 'chart-3', bg: 'surface', kind: 'ui' },
+  { fg: 'chart-4', bg: 'surface', kind: 'ui' },
+  { fg: 'chart-5', bg: 'surface', kind: 'ui' },
 ];
 
 export interface ContrastRow extends ContrastPair {

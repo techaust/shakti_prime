@@ -16,7 +16,7 @@ import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4, PRD HR-01).
 // The seed (`e2e/setup/attendance.ts`) gives the HR journeys' asker, Neha, on recent past days of
 // each project's own: a late day, an absent day and a check-in away from the office waiting for
-// review; and her team lead a check-in of his own waiting on that day. In order: she sees the three
+// review; and her team lead a check-in of his own waiting on that day, sent with no place. In order: she sees the three
 // days and asks to correct the absent one; her team lead approves it and accepts her check-in, with
 // no photo offered and no decision on his own; she sees the day present, marked Corrected; HR turns
 // down a second request with a note, which she reads; HR adds an office in HR › Offices and
@@ -133,10 +133,13 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     const his = rowOf(review, at).filter({ hasText: LEAD });
     await expect(his).toBeVisible();
     await expect(his.getByRole('button')).toHaveCount(0);
+    await expect(his).toContainText('No place was sent');
+    await expect(his).not.toContainText('metre');
     await expect(lead.getByRole('button', { name: /photo/ })).toHaveCount(0);
-    await expect(
-      rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`),
-    ).toBeVisible();
+    // And so says his day, where nobody knows that he was away.
+    const hisDay = rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`);
+    await expect(hisDay).toContainText('No place was sent');
+    await expect(hisDay).not.toContainText('Away from the office');
     if (!retry) {
       await expect(request).toContainText(word);
       await expect(hers).toContainText('850 metres');
@@ -235,22 +238,65 @@ test.describe('HR', () => {
     await expect(dialog.getByLabel('Name')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'attendance-office-dialog', { element: dialog });
-    await dialog.getByLabel('Name').fill(name);
-    await dialog.getByLabel('Latitude').fill('28.022900');
-    await dialog.getByLabel('Longitude').fill('73.311900');
-    await dialog.getByLabel('Counts within (metres)').fill('150');
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    const fillAndSave = async (called: string) => {
+      await dialog.getByLabel('Name').fill(called);
+      await dialog.getByLabel('Latitude').fill('28.022900');
+      await dialog.getByLabel('Longitude').fill('73.311900');
+      await dialog.getByLabel('Counts within (metres)').fill('150');
+      await dialog.getByRole('button', { name: 'Save' }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+    await fillAndSave(name);
     await expect(page.getByText('Office saved.')).toBeVisible();
 
     const office = rowOf(dataGrid(page, /^Offices and hubs of /), name);
     await expect(office).toContainText('150 metres');
     await expect(office).toContainText('In use');
-    await (await hydrated(office.getByRole('button', { name: `Archive ${name}` }))).click();
+    const archive = office.getByRole('button', { name: `Archive ${name}` });
+    await (await hydrated(archive)).click();
+    const question = page.getByRole('dialog', { name: 'Archive this office' });
+    await expect(question).toContainText(`are no longer measured from ${name}.`);
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(archive).toBeFocused();
+    await expect(office).toContainText('In use');
+    await archive.click();
+    await question.getByRole('button', { name: 'Archive' }).click();
     await expect(
       page.getByText('Office archived. Check-ins are no longer measured from it.'),
     ).toBeVisible();
     await expect(office).toContainText('Archived');
-    await expect(office.getByRole('button', { name: `Use again: ${name}` })).toBeVisible();
+    const useAgain = office.getByRole('button', { name: `Use again: ${name}` });
+    await expect(useAgain).toBeVisible();
+
+    // An office brought back answers late: the question about another office stays open.
+    const second = name.replace(J.officePrefix, `${J.officePrefix}B `);
+    await page.getByRole('button', { name: 'Add an office' }).click();
+    await fillAndSave(second);
+    const archiveSecond = page
+      .getByRole('button', { name: `Archive ${second}` })
+      .filter({ visible: true });
+    await expect(archiveSecond).toBeVisible();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/hr/offices**', async (route) => {
+      if (route.request().method() === 'POST') await held;
+      await route.continue();
+    });
+    await useAgain.click();
+    await archiveSecond.click();
+    await expect(question).toContainText(`are no longer measured from ${second}.`);
+    release();
+    await expect(page.getByText('Office in use again.')).toBeVisible();
+    await expect(question).toContainText(`are no longer measured from ${second}.`);
+    // Both archived again, so no check-in is measured from the run's own offices.
+    await question.getByRole('button', { name: 'Archive' }).click();
+    await expect(question).toHaveCount(0);
+    await office.getByRole('button', { name: `Archive ${name}`, exact: true }).click();
+    await question.getByRole('button', { name: 'Archive' }).click();
+    await expect(question).toHaveCount(0);
   });
 });
 

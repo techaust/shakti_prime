@@ -331,7 +331,7 @@ export function QuoteFormDialog({
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
+              {common('notNow')}
             </Button>
             <Button type="submit" pending={pending || uploading}>
               {t('submit')}

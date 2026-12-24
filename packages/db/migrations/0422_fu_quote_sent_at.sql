@@ -1,0 +1,2 @@
+ALTER TABLE "quotes" ADD COLUMN "sent_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "quotes_entity_sent_idx" ON "quotes" USING btree ("entity_id","sent_at") WHERE "quotes"."sent_at" is not null;

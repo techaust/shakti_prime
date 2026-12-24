@@ -54,8 +54,26 @@ test.describe('as the Project Manager, the feasibility approval', () => {
       .getByRole('listitem')
       .filter({ has: page.getByRole('heading', { name: 'Portal registration', level: 3 }) });
     await expect(registration.getByText('Approved', { exact: true })).toBeVisible();
+    // The next step is the approval, whose card is below.
+    await expect(
+      page.getByText("The next step is this stage's approval, under Approvals below."),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'subsidy-tab');
+
+    // What Cancel ends is said on its button and in its question: the project, not its steps alone.
+    await (await hydrated(page.getByRole('button', { name: 'Cancel project' }))).click();
+    const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
+    await expect(cancel).toContainText('This cancels the whole project, with its subsidy steps.');
+    await expect(cancel.getByText('The project has no visits still to come.')).toBeVisible();
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
+    const missing = cancel.getByText('Write the reason, at least 3 characters.');
+    await expect(missing).toBeVisible();
+    await cancel.getByLabel('Reason').fill('The customer moved away');
+    await expect(missing).toBeHidden();
+    await expectNoAxeViolations(page);
+    await cancel.getByRole('button', { name: 'Go back' }).click();
+    await expect(cancel).toBeHidden();
 
     await (await hydrated(gate.getByRole('button', { name: 'Send for approval' }))).click();
     await expect(page.getByText('Sent for approval.')).toBeVisible();
@@ -99,6 +117,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await dialog.getByRole('button', { name: 'Record return' }).click();
     await expect(dialog.getByText('Write the reason, at least 3 characters.')).toBeVisible();
     await dialog.getByLabel('Reason').fill(SUBSIDY_JOURNEY.returnReason);
+    await expect(dialog.getByText('Write the reason, at least 3 characters.')).toBeHidden();
     await expectNoAxeViolations(page);
     await snap(page, 'subsidy-return-dialog', { element: dialog });
     await dialog.getByRole('button', { name: 'Record return' }).click();

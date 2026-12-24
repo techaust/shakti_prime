@@ -25,6 +25,11 @@ export const UserDto = z
     twoFactorEnabled: z.boolean(),
     lastLoginAt: z.iso.datetime().nullable(),
     entityRoles: z.array(EntityRoleDto),
+    /**
+     * Whether every company the person works in is in the request, which changing their roles,
+     * status, authenticator or sign-ins needs (`app.user_roles_outside_request()`).
+     */
+    canChangeAccess: z.boolean(),
     updatedAt: z.iso.datetime(),
   })
   .strict();

@@ -72,18 +72,22 @@ export const ProposeVisitInput = z
 export type ProposeVisitInput = z.input<typeof ProposeVisitInput>;
 
 /**
- * `projects.visit.bind`: the Concierge's run binds the offer it made to the reply that carries its
- * times (the reply's agent action), once the run recorded that reply; a time is picked only once
- * that very reply was sent to the customer.
+ * `projects.visit.bind`: the Concierge's run binds what its tool made to the reply that speaks of
+ * it (the reply's agent action), once the run recorded that reply: the offer (`batchId`) to the
+ * reply that carries its times, a time of it being picked only once that very reply was sent to the
+ * customer; or the visit picked (`slotId`) to the reply that gives thanks for it. Neither reply is
+ * sent once the project has ended.
  */
-export const BindVisitOfferInput = z
-  .object({ entityId: EntityIdSchema, threadId: IdSchema, batchId: IdSchema, actionId: IdSchema })
-  .strict();
+const VisitReplyRef = { entityId: EntityIdSchema, threadId: IdSchema, actionId: IdSchema };
+export const BindVisitOfferInput = z.union([
+  z.object({ ...VisitReplyRef, batchId: IdSchema }).strict(),
+  z.object({ ...VisitReplyRef, slotId: IdSchema }).strict(),
+]);
 export type BindVisitOfferInput = z.input<typeof BindVisitOfferInput>;
 
-/** How many times of the offer were bound (none when already bound). */
+/** How many times of the offer were bound, or the one picked (none when already bound). */
 export const VisitOfferBoundDto = z
-  .object({ batchId: IdSchema, actionId: IdSchema, bound: z.number().int().min(0) })
+  .object({ actionId: IdSchema, bound: z.number().int().min(0) })
   .strict();
 export type VisitOfferBoundDto = z.infer<typeof VisitOfferBoundDto>;
 

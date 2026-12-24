@@ -13,6 +13,7 @@ import { and, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-o
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { KNOWLEDGE_FILE_COLUMNS, knowledgeFileDto } from '../../commands/knowledge/shared';
+import { opensArchived } from './vault-upload';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -79,7 +80,8 @@ export async function listKnowledgeFiles(
 /**
  * One vault file the caller may read, for its page (K3): the list's fields with a recording's
  * transcript, by primary key under `knowledge_files_read` (its company and sensitivity), archived
- * or not; undefined when the caller may not read it.
+ * or not; undefined when the caller may not read it. An archived recording keeps its transcript from
+ * whoever may not open it (`opensArchived()`).
  */
 export async function getKnowledgeFile(
   ctx: Ctx,
@@ -96,7 +98,7 @@ export async function getKnowledgeFile(
   if (row === undefined) return undefined;
   return KnowledgeFileDetailDto.parse({
     ...knowledgeFileDto(row),
-    transcript: row.transcript,
+    transcript: row.state === 'archived' && !opensArchived(ctx) ? null : row.transcript,
     transcriptCorrectedAt: row.transcriptCorrectedAt?.toISOString() ?? null,
   });
 }
@@ -112,10 +114,10 @@ export const ITERATIVE_SCAN = sql`select set_config('hnsw.iterative_scan', 'rela
 /**
  * The search's statement (`query` is the question's embedding as pgvector text): the nearest
  * `most` passages the caller reads, found through the HNSW index under the read policy, then put
- * in exact order with their file's title. The spike `pnpm spike:knowledge` explains this same
- * statement.
+ * in exact order with their file's title, without those farther than `farthest`. The spike
+ * `pnpm spike:knowledge` explains this same statement.
  */
-export function knowledgeSearchSql(query: string, most: number): SQL {
+export function knowledgeSearchSql(query: string, most: number, farthest = 2): SQL {
   return sql`
     with nearest as materialized (
       select c.knowledge_file_id, c.position, c.chunk_text,
@@ -127,6 +129,7 @@ export function knowledgeSearchSql(query: string, most: number): SQL {
     select n.knowledge_file_id, f.title, n.position, n.chunk_text, n.distance
       from nearest n
       join knowledge_files f on f.id = n.knowledge_file_id
+     where n.distance <= ${farthest}
      order by n.distance, n.knowledge_file_id, n.position`;
 }
 
@@ -136,18 +139,20 @@ export function knowledgeSearchSql(query: string, most: number): SQL {
  * request and the group's and to the sensitivities the caller holds before anything is ranked.
  * The HNSW index is read with iterative scan (`relaxed_order`), so passages the policies filter
  * out do not leave the answer short; the few found are put back in exact order. Each passage
- * comes with its file's title.
+ * comes with its file's title. `farthest` leaves out passages farther than it, so a search can find
+ * nothing: the staff search asks for `KNOWLEDGE_FARTHEST_MATCH`; without it every distance counts.
  */
 export async function searchKnowledge(
   ctx: Ctx,
   vector: readonly number[],
   limit: number = KNOWLEDGE_SEARCH_LIMIT,
+  farthest?: number,
 ): Promise<KnowledgeHitDto[]> {
   checkPermission(ctx.principal, 'knowledge.vault.read.staff', 'all');
   const query = JSON.stringify(QueryVector.parse(vector));
   const most = Math.max(1, Math.min(limit, KNOWLEDGE_SEARCH_LIMIT));
   await ctx.tx.execute(ITERATIVE_SCAN);
-  const rows = (await ctx.tx.execute(knowledgeSearchSql(query, most))) as unknown as {
+  const rows = (await ctx.tx.execute(knowledgeSearchSql(query, most, farthest))) as unknown as {
     knowledge_file_id: string;
     title: string;
     position: number;

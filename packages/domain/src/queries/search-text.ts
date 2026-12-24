@@ -28,3 +28,19 @@ export function phoneDigits(text: string): string | undefined {
   const digits = text.replaceAll(/[\s\-()]/g, '').replace(/^\+/, '');
   return /^\d{2,15}$/.test(digits) ? digits : undefined;
 }
+
+/** The digits backwards: the start of the `contact_phones.e164_reversed` of a phone they end. */
+export function reversedDigits(digits: string): string {
+  let out = '';
+  for (const d of digits) out = d + out;
+  return out;
+}
+
+/**
+ * The number of a dispatch a text names, as its screens write it ("Dispatch 12") or bare ("12"),
+ * or undefined for any other text. Nine digits at most, so it always fits the column.
+ */
+export function dispatchNumber(text: string): number | undefined {
+  const digits = /^(?:dispatch\s*)?(\d{1,9})$/i.exec(text.trim())?.[1];
+  return digits === undefined ? undefined : Number(digits);
+}

@@ -458,6 +458,24 @@ describe('messaging.template.register', () => {
     ]);
   });
 
+  it('changes a registered name only when the person agreed to it', async () => {
+    const n = name();
+    const input = { entityId: 1, name: n, label: 'Visit update', category: 'utility' };
+    const first = await run<WhatsAppTemplateDto>(exec, registerWhatsAppTemplate, {
+      ...input,
+      change: false,
+    });
+    // The person’s page did not know the name was registered meanwhile.
+    expect(
+      await refusal(
+        run(exec, registerWhatsAppTemplate, { ...input, category: 'marketing', change: false }),
+      ),
+    ).toMatchObject({ code: 'conflict', reason: 'whatsapp_template_changed_meanwhile' });
+    expect(
+      await run(exec, registerWhatsAppTemplate, { ...input, category: 'marketing', change: true }),
+    ).toMatchObject({ id: first.id, category: 'marketing' });
+  });
+
   it('keeps one template for each purpose, with no values to fill', async () => {
     expect(
       await refusal(

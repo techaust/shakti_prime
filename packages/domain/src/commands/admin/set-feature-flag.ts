@@ -2,10 +2,12 @@ import { DomainError, FeatureFlagDto, newId, SetFeatureFlagInput } from '@shakti
 import { schema } from '@shakti/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { assertConfigScope } from '../crm/config-scope';
 
 /**
  * `admin.flag.set` (docs/03-roadmap-appendix/phase4.md §6.4): switches a feature on or off for the
- * group (`entityId` null) or for one company of the request, whose row then wins for that company.
+ * group (`entityId` null, only in a request for every active company, ADR 0016) or for one company of
+ * the request, whose row then wins for that company.
  * A row is switched, never deleted, so the audit trail keeps every change.
  */
 export const setFeatureFlag = defineCommand({
@@ -15,13 +17,9 @@ export const setFeatureFlag = defineCommand({
   peopleOnly: true,
   input: SetFeatureFlagInput,
   output: FeatureFlagDto,
-  auditFields: ['enabled'],
+  auditFields: ['feature', 'enabled'],
   async handler(ctx, input) {
-    if (input.entityId !== null && !ctx.entityIds.includes(input.entityId)) {
-      throw new DomainError('forbidden', 'the company is outside the request', {
-        entityId: input.entityId,
-      });
-    }
+    await assertConfigScope(ctx, input.entityId);
     const f = schema.featureFlags;
     const where = and(
       eq(f.key, input.key),
@@ -56,8 +54,9 @@ export const setFeatureFlag = defineCommand({
       aggregateType: 'feature_flag',
       aggregateId: row.id,
       entityId: row.entityId,
-      before: before === undefined ? null : { enabled: before.enabled },
-      after: { enabled: row.enabled },
+      // The key, so the Activity log says which feature it was.
+      before: before === undefined ? null : { feature: row.key, enabled: before.enabled },
+      after: { feature: row.key, enabled: row.enabled },
     });
     return {
       id: row.id,

@@ -8,8 +8,9 @@ type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * My expenses on the web (docs/03-roadmap-appendix/phase4.md §8.5): the caller's own claims in the
  * request's companies, newest first, each with its lines, read under the caller's own row security
  * (the claims' policy shows the Executive everyone's, so the read names the caller's own employee
- * records itself); the companies where the caller is on the staff list; and the live jobs they run
- * or are on. `(employee_id, created_at desc, id)` serves the list.
+ * records itself); the companies where the caller is on the staff list; the live jobs they run or
+ * are on; and the number of each job a listed claim names, whatever its state, so an old claim
+ * still says what it was for. `(employee_id, created_at desc, id)` serves the list.
  */
 export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
   const e = schema.employees;
@@ -62,6 +63,16 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
        and p.state in ('active', 'on_hold')
      order by p.project_no
      limit 200`)) as unknown as { id: string; entity_id: number; project_no: string }[];
+  const claimed = [...new Set(lines.flatMap((l) => (l.projectId === null ? [] : [l.projectId])))];
+  const job = schema.projects;
+  const claimedProjects =
+    claimed.length === 0
+      ? []
+      : await ctx.tx
+          .select({ id: job.id, entityId: job.entityId, projectNo: job.projectNo })
+          .from(job)
+          .where(inArray(job.id, claimed))
+          .orderBy(asc(job.projectNo));
   return MyExpensesDto.parse({
     claims: claims.map((claim) => ({
       id: claim.id,
@@ -87,6 +98,7 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
     })),
     companies: [...new Set(own.map((o) => o.entityId))].sort((a, b) => a - b),
     projects: projects.map((p) => ({ id: p.id, entityId: p.entity_id, projectNo: p.project_no })),
+    claimedProjects,
     // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): each step's day and a rejection's reason.
     progress: claims
       .filter((claim) => claim.state !== 'draft')

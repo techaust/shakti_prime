@@ -93,6 +93,15 @@ describe('app.replay_dead_letter() (integrations.dlq.replay, design §4.4)', () 
     expect(await row(id)).toMatchObject({ attempts: 10, last_error: 'http_404' });
   });
 
+  it('leaves an event of a company outside the request as it is, and answers nothing', async () => {
+    const id = await deadLetter();
+    expect(await replay(principalFor('executive', [2, 3]), id)).toEqual([]);
+    expect(await row(id)).toMatchObject({ attempts: 10, last_error: 'http_404' });
+    expect((await row(id))?.dead_lettered_at).not.toBeNull();
+    // Its own company alone is enough.
+    expect(await replay(principalFor('executive', [1]), id)).toHaveLength(1);
+  });
+
   it('puts a dead letter back in the queue with its attempts and error cleared', async () => {
     const id = await deadLetter();
     const executive = await createTestPrincipal('executive');

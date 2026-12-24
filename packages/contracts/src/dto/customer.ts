@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { QuoteRowDto } from './quote';
+import { OrderWithoutPricesRowDto } from './order-without-prices';
 import { SalesOrderRowDto } from './sales-order';
 import {
   AccountTypeSchema,
@@ -201,6 +202,8 @@ export const Account360Dto = z
     canWorkLeads: z.boolean(),
     /** Whether the caller may make tags (`crm.lead.assign`). */
     canManageTags: z.boolean(),
+    /** Whether they may take a tag of the whole group off the list: in a request for every company. */
+    canArchiveGroupTags: z.boolean(),
     /** Whether the caller may set the customer's price tier (`crm.account.tier.set`). */
     canSetTier: z.boolean(),
     /**
@@ -208,6 +211,8 @@ export const Account360Dto = z
      * (`sales.credit.write` at company scope besides the customer write scope, DOM-1).
      */
     canChangeDealer: z.boolean(),
+    /** Whether the caller reads leads, so the page names the customer's leads and quotes at all. */
+    readsLeads: z.boolean(),
     /** Whether the caller may make a quote on the customer's leads (`sales.quote.create`). */
     canQuote: z.boolean(),
     /** The customer's newest quotes in this company (`sales.quote.*`, read with their leads). */
@@ -219,6 +224,11 @@ export const Account360Dto = z
     canOrder: z.boolean(),
     /** The customer's newest orders in this company (read with their leads, or with the dealer). */
     orders: z.array(SalesOrderRowDto),
+    /**
+     * The same for whoever dispatches for the company and does not read every order's amounts:
+     * their orders without a price, in place of `orders`, which is then empty; null for anyone else.
+     */
+    ordersWithoutPrices: z.array(OrderWithoutPricesRowDto).nullable(),
     contacts: z.array(CustomerContactDto),
     /**
      * Whether a contact of the customer has withdrawn consent to calls and given none since

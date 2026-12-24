@@ -763,6 +763,7 @@ describe('sign-in lock policy (AUDIT M6, L21)', () => {
       .slice(before)
       .filter((m) => m.to === user.email && m.subject.includes('tried to sign in'));
     expect(notices).toHaveLength(1);
+    expect(notices[0]?.text).toContain(`the last on ${formatDateTime(clock)} (India time)`);
 
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).rejects.toSatisfy(
       (e) => code(e) === 'account_locked',

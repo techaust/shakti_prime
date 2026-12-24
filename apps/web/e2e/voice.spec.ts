@@ -4,7 +4,7 @@ import type { VoiceConnection } from '../src/components/voice/room';
 import {
   expect,
   expectNoAxeViolations,
-  hydrated,
+  openVoice,
   projectName,
   signedInAs,
   snap,
@@ -25,6 +25,7 @@ declare global {
     voiceMicrophone?: boolean[];
     voiceConnection?: (connection: VoiceConnection) => void;
     voiceSoundBlocked?: (blocked: boolean) => void;
+    voiceWeak?: () => void;
     voiceSoundStarted?: number;
     voiceLeft?: number;
   }
@@ -32,10 +33,10 @@ declare global {
 
 /**
  * Installs the fake room before the page loads. The session route answers a talk, or, once
- * `refuseNext()` is called, the day's limit for the next start.
+ * `refuseNext()` is called, a refusal with that reason for the next start.
  */
-async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
-  let refuse = false;
+async function fakeRoom(page: Page): Promise<{ refuseNext: (reason: string) => void }> {
+  let refuse: string | undefined;
   await page.addInitScript(() => {
     window.voiceSent = [];
     window.voiceMicrophone = [];
@@ -48,6 +49,9 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
         },
         onConnection: (handler: (connection: VoiceConnection) => void) => {
           window.voiceConnection = handler;
+        },
+        onWeakConnection: (handler: () => void) => {
+          window.voiceWeak = handler;
         },
         onSoundBlocked: (handler: (blocked: boolean) => void) => {
           window.voiceSoundBlocked = handler;
@@ -73,8 +77,9 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
   });
   const session = '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a0e';
   await page.route('**/api/v1/voice/session', (route) => {
-    if (refuse) {
-      refuse = false;
+    if (refuse !== undefined) {
+      const reason = refuse;
+      refuse = undefined;
       return route.fulfill({
         status: 403,
         json: {
@@ -82,7 +87,7 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
             code: 'forbidden',
             message: 'refused',
             requestId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a0f',
-            details: { reason: 'voice_cap_reached' },
+            details: { reason },
           },
         },
       });
@@ -102,8 +107,8 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: () => void }> {
     });
   });
   return {
-    refuseNext: () => {
-      refuse = true;
+    refuseNext: (reason) => {
+      refuse = reason;
     },
   };
 }
@@ -125,10 +130,9 @@ test.describe('as an Executive', () => {
   }) => {
     test.setTimeout(90_000);
     const session = await fakeRoom(page);
-    await page.goto('/voice');
+    const start = await openVoice(page);
     await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
     await expect(page.getByText('Answer the recording question to start.')).toBeVisible();
-    const start = await hydrated(page.getByRole('button', { name: 'Start talking' }));
     // No talk starts without the recording answer.
     await expect(start).toBeDisabled();
     await expectNoAxeViolations(page);
@@ -204,9 +208,33 @@ test.describe('as an Executive', () => {
     await expect(page.getByRole('button', { name: 'Turn on sound' })).toHaveCount(0);
     expect(await page.evaluate(() => window.voiceSoundStarted)).toBe(1);
 
-    // A weak connection: push-to-talk and the text box.
+    // The speech service fails: the screen names our side, never the person's connection.
+    await worker(page, { type: 'faults', faults: ['speech'] });
     await worker(page, { type: 'state', state: 'push_to_talk' });
-    await expect(page.getByText('The connection is weak.', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText('Shakti cannot hear speech right now.', { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText('Your connection has been weak in this talk.')).toHaveCount(0);
+    await expect(page.getByText('Hold the button to speak, or type below.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    // Speaking back and answering fail with their own sentences, and each goes when it is well.
+    await worker(page, { type: 'faults', faults: ['voice', 'reply'] });
+    await expect(page.getByText('Shakti cannot speak right now', { exact: false })).toBeVisible();
+    await expect(page.getByText('Shakti cannot answer right now.', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText('Shakti cannot hear speech right now.', { exact: false }),
+    ).toHaveCount(0);
+
+    // The person's own connection stays weak: the page tells the worker, which says so.
+    await page.evaluate(() => {
+      window.voiceWeak?.();
+    });
+    await expect.poll(() => sent(page)).toEqual([{ type: 'weak_connection' }]);
+    await worker(page, { type: 'faults', faults: ['network'] });
+    await expect(page.getByText('Your connection has been weak in this talk.')).toBeVisible();
+    await expect(page.getByText('Shakti cannot answer right now.', { exact: false })).toHaveCount(
+      0,
+    );
     // The microphone is off until the hold button is held.
     await expect.poll(() => page.evaluate(() => window.voiceMicrophone?.at(-1))).toBe(false);
     const hold = page.getByRole('button', { name: 'Hold to talk' });
@@ -218,6 +246,7 @@ test.describe('as an Executive', () => {
     await expect
       .poll(() => sent(page))
       .toEqual([
+        { type: 'weak_connection' },
         { type: 'push_to_talk', held: true },
         { type: 'push_to_talk', held: false },
         { type: 'text', text: 'Aur dealers ke liye?' },
@@ -270,7 +299,7 @@ test.describe('as an Executive', () => {
     await expect(start).toBeDisabled();
 
     // A start the BOS refuses: the reason, and the recording question asked again.
-    session.refuseNext();
+    session.refuseNext('voice_cap_reached');
     await page.getByLabel('Yes, keep a recording').check();
     await start.click();
     await expect(page.getByText("You have used today's time for talking to Shakti.")).toBeVisible();
@@ -278,6 +307,55 @@ test.describe('as an Executive', () => {
     await expect(start).toBeDisabled();
     await page.goto('/knowledge/playbook');
     await expect(page.getByText(title).first()).toBeVisible();
+  });
+});
+
+test.describe('as a General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('a talk that cannot start, a Command one too, offers a typed question that Ask answers', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const session = await fakeRoom(page);
+    // What the page sends to Ask: the question and its conversation, never the talk's mode.
+    const asked: unknown[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/v1/ask')) asked.push(request.postDataJSON());
+    });
+    const start = await openVoice(page);
+    const typed = page.getByRole('region', { name: 'Type your question instead' });
+    await expect(typed).toHaveCount(0);
+
+    session.refuseNext('voice_unavailable');
+    await page.getByLabel('Tell Shakti what to set up').check();
+    await page.getByLabel('No recording').check();
+    await start.click();
+    await expect(
+      page.getByText('Talking to Shakti is not working right now.', { exact: false }),
+    ).toBeVisible();
+    await expect(typed).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    const question = `How many open leads are in each stage, ${projectName()} ${Date.now().toString(36)}?`;
+    await typed.getByLabel('Your question').fill(question);
+    await typed.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(typed.getByRole('article')).toContainText(/has \d+ open leads/, {
+      timeout: 45_000,
+    });
+    await expect(
+      typed.getByRole('region', { name: 'Where this comes from' }).getByText('Pipeline stage'),
+    ).toBeVisible();
+    expect(asked).toEqual([{ conversationId: null, question }]);
+    // Nothing was typed into a talk, and no spoken task was filed.
+    expect(await sent(page)).toEqual([]);
+    await expectNoAxeViolations(page);
+
+    // A talk that starts takes the page again.
+    await page.getByLabel('No recording').check();
+    await start.click();
+    await expect(page.getByRole('region', { name: 'Your talk' })).toBeVisible();
+    await expect(typed).toHaveCount(0);
   });
 });
 

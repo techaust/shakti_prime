@@ -18,11 +18,11 @@ import {
   defaultWindow,
   eventNameKey,
   isNamedField,
-  istToday,
   NAMED_FIELDS,
   SIGN_IN_DETAILS,
-  wordsOf,
 } from './audit';
+import { istToday } from './ist';
+import { wordsOf } from './words';
 
 describe('the Activity log window', () => {
   it('opens on the last seven days in India, today included', () => {
@@ -146,6 +146,19 @@ describe('what changed', () => {
       ['existingAccount', { kind: 'empty' }, { kind: 'yesNo', value: true }],
       ['consent', { kind: 'empty' }, { kind: 'yesNo', value: false }],
     ]);
+  });
+
+  it('says which feature was switched, not only that one was', () => {
+    const rows = auditChanges(
+      { feature: 'calls.click_to_dial', enabled: true },
+      { feature: 'calls.click_to_dial', enabled: false },
+    );
+    const feature = { kind: 'code', group: 'feature', value: 'calls.click_to_dial' };
+    expect(rows.map((r) => [r.field, r.before, r.after])).toEqual([
+      ['feature', feature, feature],
+      ['enabled', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: false }],
+    ]);
+    expect(en.activity.values.feature.clickToDial).toBe('Calling from the screen');
   });
 
   it("reads a voice session's spend, kept in paise, as rupees", () => {

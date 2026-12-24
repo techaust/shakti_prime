@@ -4,7 +4,10 @@ import {
   ArchiveEntityChannelInput,
   DomainError,
   ListEntityChannelsInput,
+  CLICK_TO_DIAL_FLAG,
   ReadBankDetailsInput,
+  RestoreEntityChannelInput,
+  SetClickToDialInput,
   SetEntityChannelInput,
   type EntityChannelDto,
   RequestPrintProofInput,
@@ -15,10 +18,14 @@ import {
 } from '@shakti/contracts';
 import {
   archiveEntityChannel as archiveEntityChannelCommand,
+  clickToDialOn,
   executeCommand,
   executeQuery,
-  listEntityChannels as listEntityChannelsQuery,
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+  restoreEntityChannel as restoreEntityChannelCommand,
   setEntityChannel as setEntityChannelCommand,
+  setFeatureFlag,
   listEntities as listEntitiesQuery,
   readEntityBankDetails,
   requestPrintProof as requestPrintProofCommand,
@@ -107,19 +114,30 @@ export async function requestPrintProof(
   });
 }
 
-/** Settings › Companies › Channels: a company's numbers in use, for the Executive setting them. */
-export async function listEntityChannels(
-  rawInput: unknown,
-): Promise<ActionResult<EntityChannelDto[]>> {
-  return toResult('listEntityChannels', async () => {
+/** What Settings › Companies › Numbers shows of a company. */
+export interface CompanyNumbers {
+  inUse: EntityChannelDto[];
+  /** Those that may be brought back, the last taken out of use first within a channel. */
+  outOfUse: EntityChannelDto[];
+  /** Whether its callers may call from the screen. */
+  clickToDial: boolean;
+}
+
+/** Settings › Companies › Numbers: a company's numbers and its calling switch, for the Executive. */
+export async function loadCompanyNumbers(rawInput: unknown): Promise<ActionResult<CompanyNumbers>> {
+  return toResult('loadCompanyNumbers', async () => {
     const principal = await signedIn();
     const input = parseInput(ListEntityChannelsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (ctx) => listEntityChannelsQuery(ctx, input),
-      { name: 'listEntityChannels' },
+      async (ctx) => ({
+        inUse: await listEntityChannels(ctx, input),
+        outOfUse: await listOutOfUseEntityChannels(ctx, input),
+        clickToDial: await clickToDialOn(ctx, input.entityId),
+      }),
+      { name: 'loadCompanyNumbers' },
     );
   });
 }
@@ -159,5 +177,44 @@ export async function archiveEntityChannel(
       input,
       commandOptions(meta, idempotencyKey),
     );
+  });
+}
+
+/** Settings › Companies › Numbers: an Executive brings back a number taken out of use. */
+export async function restoreEntityChannel(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<EntityChannelDto>> {
+  return toResult('restoreEntityChannel', async () => {
+    const principal = await signedIn();
+    const input = parseInput(RestoreEntityChannelInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      restoreEntityChannelCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Settings › Companies › Numbers: an Executive turns calling from the screen on or off. */
+export async function setClickToDial(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<{ enabled: boolean }>> {
+  return toResult('setClickToDial', async () => {
+    const principal = await signedIn();
+    const { entityId, enabled } = parseInput(SetClickToDialInput, rawInput);
+    const meta = await requestMeta();
+    const flag = await executeCommand(
+      principal,
+      { entityIds: [entityId], requestId: meta.requestId },
+      setFeatureFlag,
+      { key: CLICK_TO_DIAL_FLAG, entityId, enabled },
+      commandOptions(meta, idempotencyKey),
+    );
+    return { enabled: flag.enabled };
   });
 }

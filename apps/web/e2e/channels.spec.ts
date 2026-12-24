@@ -13,10 +13,13 @@ function freshMobile(): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
-/** A lead of the tele-caller's own, added through the lead form; answers the customer's name. */
-async function addLead(page: Page, first: string): Promise<string> {
+/** A lead of the caller's own, added through the lead form; answers the customer's name. */
+async function addLead(page: Page, first: string, company?: string): Promise<string> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
   await page.goto('/leads/new');
+  if (company !== undefined) {
+    await page.getByLabel('Company', { exact: true }).selectOption({ label: company });
+  }
   await page.getByLabel('Customer name').fill(name);
   await page.getByLabel('Mobile number').fill(freshMobile());
   await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
@@ -41,6 +44,9 @@ async function openInWorkspace(page: Page, name: string): Promise<void> {
 
 test.describe('company numbers as an Executive', () => {
   test.use(signedInAs('executive'));
+  // One after another: two of these change the one sales calls number of RCREF, and with it out of
+  // use the other's caller is offered no call from the screen.
+  test.describe.configure({ mode: 'default' });
 
   test('sets a sales calls number, says when it is not of its series, and takes it out of use', async ({
     page,
@@ -94,9 +100,80 @@ test.describe('company numbers as an Executive', () => {
     await expect(checked).not.toBeChecked();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-    // Out of use: the channel reads Not set again.
+    // Out of use: the channel reads Not set again, and the number is listed to bring back.
     await sales.getByRole('button', { name: /out of use/ }).click();
     await expect(sales.getByText('Not set')).toBeVisible();
+    const old = dialog.getByRole('region', { name: 'Numbers out of use' });
+    await expectNoAxeViolations(page);
+    await old.getByRole('button', { name: 'Bring back +91 14000 00401' }).click();
+    await expect(sales.getByText('+91 14000 00401')).toBeVisible();
+    // As it was, its check kept, and no longer offered.
+    await expect(sales.getByText('Checked and working')).toBeVisible();
+    await expect(old.getByText('+91 14000 00401')).toHaveCount(0);
+
+    // Another number in its place: the first cannot come back beside it, and the screen says why.
+    await sales.getByRole('button', { name: /^Change: Sales calls number/ }).click();
+    await dialog.getByLabel('Number', { exact: true }).fill('140 000 0403');
+    await dialog.getByRole('button', { name: 'Save number' }).click();
+    await expect(sales.getByText('+91 14000 00403')).toBeVisible();
+    await old.getByRole('button', { name: 'Bring back +91 14000 00401' }).click();
+    await expect(
+      old.getByText(
+        'Another number is in use here. Take that one out of use first, then bring this one back.',
+      ),
+    ).toBeVisible();
+  });
+
+  test('turns calling from the screen off for a company, whose callers then dial by hand', async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the switch is turned in one project');
+    test.setTimeout(120_000);
+    await setClocks(context, callingHours('inside'));
+    /** Opens RCREF's numbers and leaves its switch as asked; answers the switch's section. */
+    const turn = async (to: 'on' | 'off') => {
+      await page.goto('/settings/companies');
+      await (await hydrated(page.getByRole('button', { name: 'Numbers of RCREF' }))).click();
+      const part = page
+        .getByRole('dialog')
+        .getByRole('region', { name: 'Calling from the screen' });
+      const press = part.getByRole('button', { name: `Turn ${to} calling from the screen` });
+      const now = part.getByText(to === 'on' ? 'Turned on' : 'Turned off', { exact: true });
+      await expect(press.or(now)).toBeVisible();
+      if (await press.isVisible()) await press.click();
+      await expect(now).toBeVisible();
+      return part;
+    };
+    // The bar is offered only in a company with a calling number: the test above leaves one, and
+    // this one sets it again when it runs alone.
+    await turn('on');
+    const dialog = page.getByRole('dialog');
+    const sales = dialog.getByRole('listitem').filter({ hasText: 'Sales calls number' }).first();
+    await sales.getByRole('button', { name: /^(Add|Change): Sales calls number/ }).click();
+    await dialog.getByLabel('Number', { exact: true }).fill('140 000 0403');
+    await dialog.getByRole('button', { name: 'Save number' }).click();
+    await expect(sales.getByText('+91 14000 00403')).toBeVisible();
+
+    const lead = await addLead(page, 'Ghanshyam Sharma', 'RCREF');
+    await openInWorkspace(page, lead);
+    await expect(page.getByRole('region', { name: 'Call from the screen' })).toBeVisible();
+
+    const off = await turn('off');
+    await expect(off.getByText(/They dial each number by hand/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await openInWorkspace(page, lead);
+    await expect(
+      page.getByText(
+        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Call from the screen' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Show number/ }).click();
+    await expect(page.getByText('Number to dial')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await turn('on');
   });
 });
 

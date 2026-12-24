@@ -96,7 +96,8 @@ type GuideStage =
 
 /**
  * The caller's role guide: printed by the render worker when asked for (in this process when no
- * queue is configured, so often at once), waited for, then opened as its file in a new tab.
+ * queue is configured, so often at once), waited for, then opened as its file in a new tab. A
+ * file that no longer opens brings back the button that asks for the guide.
  */
 function GuideSection({ open }: { open: boolean }) {
   const t = useTranslations('help');
@@ -142,14 +143,17 @@ function GuideSection({ open }: { open: boolean }) {
         {status}
       </p>
       <FailureMessage failure={failure} />
-      <FailureMessage failure={openFailure} />
+      {stage.kind === 'idle' ? <FailureMessage failure={openFailure} /> : null}
       {stage.kind === 'ready' ? (
         <Button
           size="sm"
           className="self-start"
           pending={opening}
           onClick={() => {
-            openGuide(stage.fileId);
+            // A colleague's print of a changed guide deletes this file: ask for it again.
+            openGuide(stage.fileId, () => {
+              setStage({ kind: 'idle' });
+            });
           }}
         >
           {t('openGuide')}

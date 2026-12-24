@@ -73,10 +73,13 @@ describe('org.entity.update', () => {
             address_line2: string | null;
             city: string | null;
             pin: string | null;
+            phone: string | null;
+            email: string | null;
+            website: string | null;
             bank_details_set: boolean;
           }[]
         >`select brand_name, gstin, upi_id, address_line1, address_line2, city, pin,
-                 bank_details_set
+                 phone, email, website, bank_details_set
             from entities where id = 1`,
     );
     if (!before) throw new Error('entity 1 is seeded');
@@ -103,6 +106,9 @@ describe('org.entity.update', () => {
         addressLine2: before.address_line2,
         city: before.city,
         pin: before.pin,
+        phone: before.phone,
+        email: before.email,
+        website: before.website,
         bankDetailsSet: before.bank_details_set,
       });
       expect(recorded.records).toContainEqual(
@@ -231,6 +237,95 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
   });
 });
 
+describe('org.entity.update: how to reach the company (its papers print it)', () => {
+  const contact = {
+    phone: '0141 234 5678',
+    email: ' Office@ShaktiSupreme.in ',
+    website: 'https://www.ShaktiSupreme.in/',
+  };
+
+  it('is denied for a General Manager, and for a company outside the request', async () => {
+    const gm = await createTestPrincipal('general_manager', [1]);
+    const other = await createTestPrincipal('executive', [2]);
+    for (const [who, code] of [
+      [gm, 'forbidden'],
+      [other, 'not_found'],
+    ] as const) {
+      await expect(
+        asPrincipal(who, (context) =>
+          runCommand(updateEntity, { context, audit, outbox }, { entityId: 1, ...contact }),
+        ),
+      ).rejects.toMatchObject({ code });
+    }
+  });
+
+  it('refuses a phone, email or website that reaches nobody', async () => {
+    const exec = await createTestPrincipal('executive', [1]);
+    for (const wrong of [
+      { phone: '12345' },
+      { email: 'office at shaktisupreme' },
+      { website: 'shakti supreme' },
+      { website: 'javascript:alert(1)' },
+      { website: `${'a'.repeat(118)}.in` },
+    ]) {
+      await expect(
+        asPrincipal(exec, (context) =>
+          runCommand(updateEntity, { context, audit, outbox }, { entityId: 1, ...wrong }),
+        ),
+        JSON.stringify(wrong),
+      ).rejects.toMatchObject({ code: 'validation_failed' });
+    }
+  });
+
+  it('records them as they are printed, names them in the event, and clears them', async () => {
+    const [before] = await asMigrator(
+      (m) => m<{ phone: string | null; email: string | null; website: string | null }[]>`
+        select phone, email, website from entities where id = 1`,
+    );
+    if (!before) throw new Error('entity 1 is seeded');
+    const exec = await createTestPrincipal('executive', [1]);
+    const recorded = memoryAuditSink();
+    const emitted = memoryOutboxSink();
+    const run = (input: Record<string, unknown>) =>
+      asPrincipal(exec, (context) =>
+        runCommand(
+          updateEntity,
+          { context, audit: recorded, outbox: emitted },
+          { entityId: 1, ...input },
+        ),
+      );
+    try {
+      expect(await run(contact)).toMatchObject({
+        phone: '+911412345678',
+        email: 'office@shaktisupreme.in',
+        website: 'www.shaktisupreme.in',
+      });
+      expect(recorded.records[0]).toMatchObject({
+        command: 'org.entity.update',
+        entityId: 1,
+        after: { website: 'www.shaktisupreme.in' },
+      });
+      expect(Object.keys(recorded.records[0]?.after ?? {})).toEqual(['phone', 'email', 'website']);
+      expect(emitted.records).toEqual([
+        expect.objectContaining({
+          type: 'org.entity.updated',
+          payload: { fields: ['phone', 'email', 'website'], v: 1 },
+        }),
+      ]);
+      expect(await run({ phone: null, email: null, website: null })).toMatchObject({
+        phone: null,
+        email: null,
+        website: null,
+      });
+    } finally {
+      await asMigrator(
+        (m) => m`update entities set phone = ${before.phone}, email = ${before.email},
+                        website = ${before.website} where id = 1`,
+      );
+    }
+  });
+});
+
 describe('listEntities', () => {
   it('returns only the entities in scope, as DTOs', async () => {
     const lc = principalFor('tele_caller_lc', [2, 3]);
@@ -244,12 +339,15 @@ describe('listEntities', () => {
         'brandName',
         'city',
         'code',
+        'email',
         'gstin',
         'id',
         'legalName',
+        'phone',
         'pin',
         'stateCode',
         'upiId',
+        'website',
       ]);
   });
 });

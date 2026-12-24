@@ -5,16 +5,18 @@ import { Button, cn, Toaster, usePaletteShortcut } from '@shakti/ui';
 import { Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import { HelpButton } from '../help/help-button';
+import { NotificationBell } from '../notifications/notification-bell';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
+import type { SearchReach } from '../../screens/palette';
 import type { ShellNavEntry } from './nav-entry';
+import { preload, useShellPart } from './shell-part';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
 
@@ -25,26 +27,11 @@ const noSubscribe = () => () => undefined;
  * fetched when first opened, and a pointer over the search button or focus on it starts the
  * download a moment earlier. The shortcut itself is always listening.
  */
-const ShellPalette = dynamic(() => import('./shell-palette').then((m) => m.ShellPalette));
-
-function preloadPalette(): void {
-  void import('./shell-palette');
-}
+const loadPalette = () => import('./shell-palette').then((m) => m.ShellPalette);
+const preloadPalette = preload(loadPalette);
 
 /** The phone menu's sheet, likewise fetched when the menu is first opened. */
-const PhoneMenu = dynamic(() => import('./phone-menu').then((m) => m.PhoneMenu));
-
-/**
- * The bell and its count are drawn by the server with the page, and their code (the polling of
- * the count, the link of each notice) loads beside the page rather than in its first load. Until
- * it has loaded on a page drawn in the browser, a box of the bell's size keeps the top bar still.
- */
-const NotificationBell = dynamic(
-  () => import('../notifications/notification-bell').then((m) => m.NotificationBell),
-  {
-    loading: () => <span aria-hidden className="size-control max-md:size-control-phone shrink-0" />,
-  },
-);
+const loadPhoneMenu = () => import('./phone-menu').then((m) => m.PhoneMenu);
 
 /** ⌘K on a Mac, Ctrl K elsewhere; the server draws Ctrl K and the browser corrects it. */
 function useIsMac(): boolean {
@@ -114,7 +101,7 @@ export function AppShell({
   nav,
   iconSprite,
   actionIds,
-  searchable,
+  reach,
   theme,
   sidebarCollapsed,
   inboxCount,
@@ -132,8 +119,8 @@ export function AppShell({
   iconSprite: string;
   /** The ids of the palette actions the principal's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
-  /** Whether the palette may search leads or team members, from `canSearch()`. */
-  searchable: boolean;
+  /** What the palette finds for this person besides pages, from `searchReach()`. */
+  reach: SearchReach;
   theme: Theme;
   sidebarCollapsed: boolean;
   /**
@@ -155,24 +142,20 @@ export function AppShell({
   const isMac = useIsMac();
 
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
-  const [menuOpen, setMenuOpen] = useState(false);
-  // Mounted from the first opening on, so the menu then behaves like any sheet.
-  const [menuWanted, setMenuWanted] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  // Mounted from the first opening on, so the palette keeps its state like any dialog.
-  const [paletteWanted, setPaletteWanted] = useState(false);
+  const menu = useShellPart('menu', loadPhoneMenu);
+  const palette = useShellPart('search', loadPalette);
 
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
     setMenuPath(pathname);
-    setMenuOpen(false);
+    menu.setOpen(false);
   }
 
-  const togglePalette = useCallback(() => {
-    setPaletteWanted(true);
-    setPaletteOpen((open) => !open);
-  }, []);
+  const togglePalette = () => {
+    if (palette.open) palette.setOpen(false);
+    else palette.show();
+  };
   usePaletteShortcut(togglePalette);
 
   function toggleSidebar() {
@@ -223,32 +206,30 @@ export function AppShell({
             variant="ghost"
             size="icon"
             aria-label={t('openMenu')}
-            aria-expanded={menuOpen}
-            onClick={() => {
-              setMenuWanted(true);
-              setMenuOpen(true);
-            }}
+            aria-expanded={menu.open}
+            onClick={menu.show}
             className="-ml-2 md:hidden"
           >
             <Menu aria-hidden />
           </Button>
-          {menuWanted ? (
-            <PhoneMenu
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              title={t('mainMenu')}
-              closeLabel={t('closeMenu')}
-            >
-              <Brand collapsed={false} />
-              <SidebarNav
-                items={nav}
-                iconSprite={iconSprite}
-                onNavigate={() => {
-                  setMenuOpen(false);
-                }}
-              />
-            </PhoneMenu>
-          ) : null}
+          {menu.draw({
+            open: menu.open,
+            onOpenChange: menu.setOpen,
+            title: t('mainMenu'),
+            closeLabel: t('closeMenu'),
+            children: (
+              <>
+                <Brand collapsed={false} />
+                <SidebarNav
+                  items={nav}
+                  iconSprite={iconSprite}
+                  onNavigate={() => {
+                    menu.setOpen(false);
+                  }}
+                />
+              </>
+            ),
+          })}
 
           <DeferredCompanySwitcher companies={companies} active={activeCompany} />
 
@@ -290,16 +271,14 @@ export function AppShell({
         </main>
       </div>
 
-      {paletteWanted ? (
-        <ShellPalette
-          open={paletteOpen}
-          onOpenChange={setPaletteOpen}
-          nav={nav}
-          iconSprite={iconSprite}
-          actionIds={actionIds}
-          searchable={searchable}
-        />
-      ) : null}
+      {palette.draw({
+        open: palette.open,
+        onOpenChange: palette.setOpen,
+        nav,
+        iconSprite,
+        actionIds,
+        reach,
+      })}
       {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}
       {screenPop === undefined ? null : (
         <DeferredScreenPop settings={screenPop} companies={companies} />

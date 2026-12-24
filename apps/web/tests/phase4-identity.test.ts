@@ -400,8 +400,10 @@ describe('an identity number through every Phase 4 path (SECURITY §11 item 8)',
     const before = pages.length;
     await print(await printRequestOf('project_handover', handover?.id ?? ''));
     expect(pages.length).toBe(before + 1);
-    // An identity paper is never a certificate of the kit: it prints as not recorded.
-    if (realOcr) expect(pages.at(-1)).toContain(en.print.handoverKit.notRecorded);
+    // An identity paper is never a certificate of the kit: the kit has no such page.
+    if (realOcr) {
+      expect(pages.at(-1)).not.toContain(en.print.handoverKit.certificates.commissioning_report);
+    }
   }, 300_000);
 
   it('J7: takes the customer’s WhatsApp photo in masked, and the classifier is shown only the masked copy', async () => {

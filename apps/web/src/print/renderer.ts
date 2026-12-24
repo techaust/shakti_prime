@@ -22,7 +22,11 @@ export interface PdfOptions {
 }
 
 export interface PrintRenderer {
-  /** A PDF of `html`; header and footer templates turn on page numbering. */
+  /**
+   * A PDF of `html`; header and footer templates turn on page numbering. Tagged, as every PDF here
+   * (Chromium's own option, which the serverless build has too): its headings, tables and pictures'
+   * words are structure, so a screen reader reads a paper in its order.
+   */
   renderPdf(html: string, options?: PdfOptions): Promise<Buffer>;
   /** A PDF with one label per page, at the label stock's size. */
   renderLabel(html: string, size: LabelSize): Promise<Buffer>;
@@ -101,6 +105,7 @@ export async function createPrintRenderer(
         const footer = pdf.footerTemplate !== undefined || pdf.headerTemplate !== undefined;
         return await page.pdf({
           printBackground: true,
+          tagged: true,
           ...(pdf.format ? { format: pdf.format } : {}),
           ...(pdf.width ? { width: pdf.width } : {}),
           ...(pdf.height ? { height: pdf.height } : {}),
@@ -127,6 +132,7 @@ export async function createPrintRenderer(
           height: `${heightMm}mm`,
           margin: { top: '0', right: '0', bottom: '0', left: '0' },
           printBackground: true,
+          tagged: true,
           preferCSSPageSize: true,
         });
       } finally {

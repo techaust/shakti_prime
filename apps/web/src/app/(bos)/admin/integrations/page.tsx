@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * `app.outbox_health()`, which checks the permission itself.
  */
 export default async function IntegrationsPage() {
-  const { access } = await screenAccess(navRequires('admin-integrations'));
+  const { access, activeEntityId } = await screenAccess(navRequires('admin-integrations'));
   const t = await getTranslations('integrations');
   const [health, waiting, unowned] = await Promise.all([
     integrationHealth({ limit: 50 }),
@@ -40,7 +40,11 @@ export default async function IntegrationsPage() {
     <Page title={t('title')} description={t('intro')}>
       {health.ok ? (
         <div className="flex flex-col gap-8">
-          <IntegrationsScreen initial={health.data} companies={companyNames(access)} />
+          <IntegrationsScreen
+            initial={health.data}
+            companies={companyNames(access)}
+            oneCompany={activeEntityId !== undefined}
+          />
           {unowned.ok ? (
             <UnownedLeads initial={unowned.data} companies={companyNames(access)} />
           ) : (

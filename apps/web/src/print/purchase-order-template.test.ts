@@ -16,6 +16,9 @@ const company: CompanyPrint = {
   brandName: 'Shakti Supreme',
   addressLines: ['Plot 4, Industrial Area', 'Jaipur 302013'],
   gstin: '08AAACS1234A1Z5',
+  phone: '+91 98123 45678',
+  email: 'purchase@shaktisupreme.in',
+  website: null,
   logo: PIXEL,
   letterhead: PIXEL,
   bank: null,
@@ -47,6 +50,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
     placeOfSupplyStateCode: '08',
     notes: null,
     createdAt: '2026-11-01T05:00:00.000Z',
+    updatedAt: null,
     lines: [
       {
         id: ID,
@@ -78,6 +82,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
       roundOff: '0.00',
       grandTotal: '145679.00',
     },
+    approvalHolds: [],
   };
   return order;
 }
@@ -92,6 +97,7 @@ function data(order: PurchaseOrderPrintData['order']): PurchaseOrderPrintData {
       gstin: null,
     },
     vendor: { name: 'Mewar Cables', gstin: null, addressLines: ['Udaipur'] },
+    hub: { addressLines: ['Plot 9, Sitapura', '302022'] },
   };
 }
 
@@ -104,12 +110,29 @@ describe('the purchase order PDF', () => {
     );
     expect(html).toContain('class="letterhead-strip"');
     expect(html).toContain('class="logo"');
+    expect(html).toContain('Phone: +91 98123 45678');
+    expect(html).toContain('Email: purchase@shaktisupreme.in');
     expect(html).toContain('03-11-2026');
     expect(html).not.toContain('01-11-2026');
     // ₹1,234.5678 on the sheet: the same figure, grouped, in the rate column.
     expect(html).toContain('1,234.5678');
     expect(html).not.toContain('1234.5678');
     expect(html).not.toContain('class="cancelled"');
+  });
+
+  it('tells the vendor where the hub is, and prints the order’s note as text', () => {
+    const order = rated('sent', '2026-11-03T06:00:00.000Z');
+    const { html } = renderPurchaseOrder(data(order), company, '2026-11-27');
+    expect(html).toMatch(/Jaipur hub<\/strong><\/p>\s*<p>Plot 9, Sitapura<\/p>\s*<p>302022<\/p>/);
+    expect(html).not.toContain('class="note"');
+    const noted = renderPurchaseOrder(
+      data({ ...order, notes: 'Deliver before noon.\nCall <the gate> first.' }),
+      company,
+      '2026-11-27',
+    ).html;
+    expect(noted).toContain(
+      '<strong>Note</strong>: Deliver before noon.\nCall &lt;the gate&gt; first.',
+    );
   });
 
   it('marks a cancelled order across the page, and keeps its version as approved unmarked', () => {

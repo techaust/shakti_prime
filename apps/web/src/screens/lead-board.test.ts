@@ -49,6 +49,7 @@ function card(n: number, stage: number, state: BoardLeadDto['state'] = 'open'): 
     sla: null,
     stageSince: '2026-09-20T04:30:00.000Z',
     size: null,
+    sold: false,
     updatedAt: `2026-09-2${String(n)}T04:30:00.000Z`,
   };
 }
@@ -122,15 +123,16 @@ describe('moveDecision', () => {
     expect(moveDecision(lead, SITE_VISIT)).toBe('move');
   });
   it('asks to win or lose on a closing column, never moves there', () => {
-    expect(moveDecision(lead, WON)).toBe('win');
+    expect(moveDecision({ ...lead, sold: true }, WON)).toBe('win');
     expect(moveDecision(lead, LOST)).toBe('lose');
   });
 });
 
 describe('cardActions', () => {
   const all = { write: true, assign: true };
-  it('offers an open lead every move, win included', () => {
-    expect(cardActions('open', all)).toEqual({
+  const lead = (state: BoardLeadDto['state'], sold = false) => ({ state, sold });
+  it('offers an open lead with an accepted quote or a confirmed order every move, win included', () => {
+    expect(cardActions(lead('open', true), all)).toEqual({
       move: true,
       assign: true,
       nurture: true,
@@ -139,16 +141,30 @@ describe('cardActions', () => {
       lose: true,
     });
   });
+  it('offers no win, by the menu or by a drop, on a lead nothing was sold to', () => {
+    expect(cardActions(lead('open'), all)).toEqual({
+      ...cardActions(lead('open', true), all),
+      win: false,
+    });
+    expect(moveDecision(card(1, 1), WON)).toBe('unsold');
+    for (const state of ['nurture', 'lost', 'won'] as const) {
+      expect(cardActions(lead(state, true), all).win).toBe(false);
+    }
+  });
   it('offers a parked lead reopen and lose, a lost one reopen, a won one nothing', () => {
-    expect(cardActions('nurture', all)).toMatchObject({ reopen: true, lose: true, move: false });
-    expect(cardActions('lost', all)).toMatchObject({ reopen: true, lose: false, win: false });
-    expect(Object.values(cardActions('won', all)).some(Boolean)).toBe(false);
+    expect(cardActions(lead('nurture'), all)).toMatchObject({
+      reopen: true,
+      lose: true,
+      move: false,
+    });
+    expect(cardActions(lead('lost'), all)).toMatchObject({ reopen: true, lose: false, win: false });
+    expect(Object.values(cardActions(lead('won'), all)).some(Boolean)).toBe(false);
   });
   it('follows the caller’s permissions', () => {
-    expect(cardActions('open', { write: true, assign: false }).assign).toBe(false);
-    expect(Object.values(cardActions('open', { write: false, assign: true })).some(Boolean)).toBe(
-      false,
-    );
+    expect(cardActions(lead('open'), { write: true, assign: false }).assign).toBe(false);
+    expect(
+      Object.values(cardActions(lead('open'), { write: false, assign: true })).some(Boolean),
+    ).toBe(false);
   });
 });
 

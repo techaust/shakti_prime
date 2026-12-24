@@ -1,6 +1,6 @@
 # The visual build: rules, slices and the 10/10 checklist (Phase 7, step 3)
 
-The owner approved the direction of the design proposal on 23-12-2026 ([DECISIONS](../../11-decisions.md)). This page holds what every visual slice shares; each slice's own brief is `docs/runs/phase7/vs-<area>.md`.
+The owner approved the direction of the design proposal on 23-12-2026 ([DECISIONS](../../11-decisions.md)). This page holds what every visual slice shares; each slice's own brief is `docs/runs/phase7/vs-<area>.md`. Who owns which file, what is built once for all, and the building order are in [the borders between the briefs](visual-borders.md), which holds where a brief says otherwise.
 
 **The drawing** is on the proposal's own branch (its name is in the command below), in the folder `design-proposal` of the client packs, and stays there: it is a picture, never copied into the app. Read a file of it with `git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/pages/<lane>.js`, or check the branch out in a second folder, serve it from the repository's root and open it. Each lane's report, in `design-proposal.md` of this folder on that branch, names the findings it answers and what is new.
 

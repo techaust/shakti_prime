@@ -2,6 +2,7 @@ import { newId, type Principal, type WhatsAppWebhook } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -12,24 +13,37 @@ import {
   whatsappCustomer,
 } from '@shakti/db/testing';
 import {
+  activeWhatsAppNumber,
+  archiveEntityChannel,
   claimWhatsAppMessage,
   executeCommand,
   executeQuery,
   ingestIdempotencyKey,
   memoryFileStore,
   memoryKeyValue,
+  qualityIsLow,
   recordWhatsAppOptOut,
   readWhatsAppThread,
   recordInboundWhatsApp,
+  recordQuality,
   recordWhatsAppSend,
+  restoreEntityChannel,
+  setEntityChannel,
   sendWhatsAppMessage,
   type KeyValue,
+  WORKSHOP_DEFAULTS,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
 import { ProviderError } from '../src/integrations/http';
+import { readThreadView } from '../src/screens/messaging/thread-view';
+import { MediaTooLarge } from '../src/integrations/whatsapp/media';
 import type { WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
+import { handleFileUploaded } from '../src/workers/files/handle-file-uploaded';
+import { mp4, oggOpus } from '../src/workers/files/recording-samples';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
+import type { DocumentMasker } from '../src/workers/ocr/mask-document';
 import {
   whatsappHandler,
   type WhatsAppHandlerDeps,
@@ -178,6 +192,35 @@ async function messagesOf(threadId: string) {
           where thread_id = ${threadId} order by created_at, id`,
   );
 }
+
+/** The number of a company's channel, as Meta's quality events and the rating's key name it. */
+async function numberOf(channelId: string): Promise<string> {
+  const [row] = await asMigrator(
+    (m) =>
+      m<{ number_e164: string }[]>`select number_e164 from entity_channels where id = ${channelId}`,
+  );
+  return row?.number_e164 ?? '';
+}
+
+/** Meta's word on a number, as its quality events carry it. */
+const qualityEvent = (number: string, event: string, limit?: string): WhatsAppWebhook => ({
+  object: 'whatsapp_business_account',
+  entry: [
+    {
+      id: 'waba-test',
+      changes: [
+        {
+          field: 'phone_number_quality_update',
+          value: {
+            display_phone_number: number.slice(1),
+            event,
+            ...(limit === undefined ? {} : { current_limit: limit }),
+          },
+        },
+      ],
+    },
+  ],
+});
 
 describe('the meta_whatsapp handler', () => {
   it('records a message in the company of the number it was sent to, and never in another', async () => {
@@ -455,6 +498,217 @@ describe('the meta_whatsapp handler', () => {
     expect(files?.n).toBe(1);
   });
 
+  /** A voice note, a video or a sticker sent by a new customer, kept and then checked. */
+  async function sentFile(
+    type: 'audio' | 'video' | 'sticker',
+    mimeType: string,
+    bytes: Uint8Array,
+    caption?: string,
+  ) {
+    const customer = await whatsappCustomer(1);
+    const store = memoryFileStore();
+    const downloads: string[] = [];
+    const message = {
+      from: customer.waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type,
+      [type]: { id: `media-${type}`, mime_type: mimeType, ...(caption && { caption }) },
+    };
+    const handle = whatsappHandler(
+      deps({
+        store,
+        // As once the owner decides that videos are kept.
+        keepVideos: true,
+        downloadMedia: (mediaId) => {
+          downloads.push(mediaId);
+          return Promise.resolve({ bytes, contentType: mimeType.split(';')[0] ?? '' });
+        },
+      }),
+    );
+    await handle(delivery(one.phoneNumberId, { messages: [message] }), context());
+    await handle(delivery(one.phoneNumberId, { messages: [message] }), context());
+    expect(downloads).toEqual([`media-${type}`]);
+    const [thread] = await threadsOf(customer.waId);
+    const [sent] = (await messagesOf(thread?.id ?? '')).filter((m) => m.direction === 'inbound');
+    const fileId = sent?.file_id ?? '';
+    const [body] = await asMigrator(
+      (m) => m<{ body: string | null }[]>`
+        select body_masked as body from whatsapp_messages where file_id = ${fileId}`,
+    );
+    const outcome = await handleFileUploaded(
+      {
+        id: newId(),
+        sequence: '1',
+        type: 'files.file.uploaded',
+        entityId: 1,
+        aggregateType: 'file',
+        aggregateId: fileId,
+        payload: { purpose: 'whatsapp_media', v: 1 },
+      },
+      {
+        store,
+        principal: systemWorkersPrincipal(1),
+        hosted: false,
+        // What a photo's masking answers when it finds no number: the picture it was given, a JPEG.
+        masker: () =>
+          Promise.resolve({
+            mask: async (photo: Buffer) => ({
+              status: 'clean' as const,
+              image: await sharp(photo).jpeg().toBuffer(),
+              rects: 0,
+            }),
+            close: () => Promise.resolve(),
+          } as unknown as DocumentMasker),
+      },
+    );
+    const [file] = await asMigrator(
+      (m) => m<{ status: string; content_type: string; key: string; reason: string | null }[]>`
+        select status, content_type, key, scan_result ->> 'rejectReason' as reason
+          from files where id = ${fileId}`,
+    );
+    const events = await asOutboxPublisher(
+      (p) => p<{ type: string }[]>`select type from outbox_events where aggregate_id = ${fileId}`,
+    );
+    const view = await readThreadView(
+      customer.owner,
+      newId(),
+      { entityId: 1, threadId: thread?.id ?? '' },
+      memoryKeyValue(),
+    );
+    const fileKind = view.messages.find((m) => m.fileId === fileId)?.fileKind;
+    return {
+      store,
+      outcome,
+      file,
+      fileKind,
+      caption: body?.body,
+      events: events.map((e) => e.type),
+    };
+  }
+
+  it('keeps a voice note and a video with their chat once checked, and offers neither as a document', async () => {
+    const voice = await sentFile('audio', 'audio/ogg; codecs=opus', oggOpus());
+    expect(voice.outcome).toEqual({ status: 'ready' });
+    expect(voice.file).toMatchObject({ status: 'ready', content_type: 'audio/ogg' });
+    expect(voice.fileKind).toBe('sound');
+    // The copy with its comments taken out, under a key of its own.
+    expect(voice.file?.key).toMatch(/^1\/whatsapp_media\/[0-9a-f-]+-checked\.ogg$/);
+    // No `messaging.media.checked`, the one event that may show a file to a model (J7).
+    expect(voice.events).toEqual(['files.file.uploaded']);
+
+    const video = await sentFile('video', 'video/mp4', mp4(), 'Pump noise');
+    expect(video.file).toMatchObject({ status: 'ready', content_type: 'video/mp4' });
+    expect(video.caption).toBe('Pump noise');
+    expect(video.fileKind).toBe('video');
+    expect(video.events).toEqual(['files.file.uploaded']);
+    // The copy without the place it was filmed at replaces the original, which is deleted.
+    expect([...video.store.objects.keys()]).toEqual([video.file?.key]);
+    expect(video.file?.key).toMatch(/-checked\.mp4$/);
+  });
+
+  it('fetches and keeps no video until that is decided, and its chat says one came', async () => {
+    expect(WORKSHOP_DEFAULTS.whatsapp.keepVideos).toBe(false);
+    const customer = await whatsappCustomer(1);
+    const store = memoryFileStore();
+    const downloads: string[] = [];
+    const handle = whatsappHandler(
+      deps({
+        store,
+        downloadMedia: (mediaId) => {
+          downloads.push(mediaId);
+          // Whatever the message said, this is a video by the type it came with.
+          return Promise.resolve({ bytes: mp4(), contentType: 'video/mp4' });
+        },
+      }),
+    );
+    const sent = (type: string, media: Record<string, unknown>) => ({
+      from: customer.waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type,
+      [type]: media,
+    });
+    const messages = [
+      sent('video', { id: 'v1', mime_type: 'video/mp4', caption: 'Pump noise' }),
+      sent('video', { id: 'v2' }),
+      sent('document', { id: 'v3', mime_type: 'video/3gpp', filename: 'Pump.3gp' }),
+      sent('document', { id: 'v4', mime_type: 'application/pdf', filename: 'Pump.pdf' }),
+    ];
+    // Delivered twice, as Meta repeats a delivery.
+    await handle(delivery(one.phoneNumberId, { messages }), context());
+    await handle(delivery(one.phoneNumberId, { messages }), context());
+    // Only the file said to be a PDF was fetched, and it was a video, so it was not kept either.
+    expect(new Set(downloads)).toEqual(new Set(['v4']));
+    expect(store.objects.size).toBe(0);
+    const [thread] = await threadsOf(customer.waId);
+    const view = await readThreadView(
+      customer.owner,
+      newId(),
+      { entityId: 1, threadId: thread?.id ?? '' },
+      memoryKeyValue(),
+    );
+    const inbound = view.messages.filter((m) => m.direction === 'inbound');
+    expect(inbound).toHaveLength(4);
+    for (const m of inbound) {
+      expect(m).toMatchObject({ fileId: null, mediaSummary: { verdict: 'not_kept' } });
+    }
+    expect(inbound.map((m) => m.body)).toContain('Pump noise');
+  });
+
+  it('keeps a sticker as a photo is kept, and never offers it as a document', async () => {
+    const webp = new Uint8Array(
+      await sharp({ create: { width: 64, height: 64, channels: 4, background: '#00000000' } })
+        .webp()
+        .toBuffer(),
+    );
+    const sticker = await sentFile('sticker', 'image/webp', webp);
+    expect(sticker.file).toMatchObject({ status: 'ready', content_type: 'image/jpeg' });
+    expect(sticker.fileKind).toBe('sticker');
+    expect(sticker.events).toEqual(['files.file.uploaded']);
+  });
+
+  it('refuses a file whose bytes are not the type it was sent as, and deletes them', async () => {
+    const page = new TextEncoder().encode('<!doctype html><script>alert(1)</script>');
+    for (const [type, mimeType, bytes] of [
+      ['audio', 'audio/ogg', page],
+      ['audio', 'audio/mpeg', mp4()],
+      ['video', 'video/mp4', oggOpus()],
+      ['sticker', 'image/webp', PNG],
+    ] as const) {
+      const sent = await sentFile(type, mimeType, bytes);
+      expect(sent.outcome).toEqual({ status: 'rejected' });
+      expect(sent.file).toMatchObject({ status: 'rejected', reason: 'file_unreadable' });
+      expect(sent.store.objects.size).toBe(0);
+    }
+  });
+
+  it('goes on without a file that is too large or of another type, and finishes the message', async () => {
+    const waId = `91${testPhone()}`;
+    const store = memoryFileStore();
+    const video = (mime: string) => ({
+      from: waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type: 'video',
+      video: { id: 'media-large', mime_type: mime },
+    });
+    const d = deps({
+      store,
+      downloadMedia: () => Promise.reject(new MediaTooLarge('video/mp4')),
+    });
+    await whatsappHandler(d)(
+      delivery(one.phoneNumberId, { messages: [video('video/mp4'), video('video/quicktime')] }),
+      context(),
+    );
+    const [thread] = await threadsOf(waId);
+    const inbound = (await messagesOf(thread?.id ?? '')).filter((m) => m.direction === 'inbound');
+    expect(inbound.map((m) => m.file_id)).toEqual([null, null]);
+    expect(store.objects.size).toBe(0);
+    // The steps after the file still ran: the number went to the intake.
+    expect(d.calls.length).toBeGreaterThan(0);
+  });
+
   it('sends no STOP confirmation on a retry after the customer opted back in', async () => {
     const customer = await whatsappCustomer(1);
     const stop = text(customer.waId, 'STOP');
@@ -689,37 +943,70 @@ describe('the meta_whatsapp handler', () => {
       (m) => m<{ status: string }[]>`select status from whatsapp_templates where name = ${name}`,
     );
     expect(statuses.map((s) => s.status)).toEqual(['approved', 'approved']);
-    const [channel] = await asMigrator(
-      (m) =>
-        m<
-          { number_e164: string }[]
-        >`select number_e164 from entity_channels where id = ${one.channelId}`,
-    );
-    await handle(
-      {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            id: 'waba-test',
-            changes: [
-              {
-                field: 'phone_number_quality_update',
-                value: {
-                  display_phone_number: (channel?.number_e164 ?? '').slice(1),
-                  event: 'FLAGGED',
-                  current_limit: 'TIER_1K',
-                },
-              },
-            ],
-          },
-        ],
-      },
-      context(),
-    );
+    const number = await numberOf(one.channelId);
+    await handle(qualityEvent(number, 'FLAGGED', 'TIER_1K'), context());
     expect(await kv.get('whatsapp:limit')).toBe('1000');
-    expect(JSON.parse((await kv.get('whatsapp:quality:1')) ?? '{}')).toMatchObject({
-      event: 'FLAGGED',
+    expect(await qualityIsLow(kv, number)).toBe(true);
+    // Meta lowers the limit of a number that stays Low: the offers stay held.
+    await handle(qualityEvent(number, 'DOWNGRADE', 'TIER_250'), context());
+    expect(await kv.get('whatsapp:limit')).toBe('250');
+    expect(await qualityIsLow(kv, number)).toBe(true);
+    await handle(qualityEvent(number, 'UNFLAGGED'), context());
+    expect(await qualityIsLow(kv, number)).toBe(false);
+  });
+
+  it('keeps a rating by the number: it goes with it when it is changed, taken out or brought back', async () => {
+    const exec = await createTestPrincipal('executive', [3]);
+    const channel = await whatsappChannel(3);
+    const first = await numberOf(channel.channelId);
+    const second = `+91${testPhone()}`;
+    const kv: KeyValue = memoryKeyValue();
+    const handle = whatsappHandler(deps({ keyValue: kv }));
+    const low = async () => {
+      const inUse = await executeQuery(
+        exec,
+        { entityIds: [3] },
+        (ctx) => activeWhatsAppNumber(ctx, 3),
+        { name: 'number' },
+      );
+      return [inUse, await qualityIsLow(kv, inUse)];
+    };
+    const run = (command: Parameters<typeof executeCommand>[2], input: object) =>
+      executeCommand(exec, { entityIds: [3] }, command, { entityId: 3, ...input });
+    await handle(qualityEvent(first, 'FLAGGED'), context());
+    expect(await low()).toEqual([first, true]);
+    // Meta's word on a number no company has yet is kept for the day one has it; its limit is not.
+    expect(await handle(qualityEvent(second, 'UNFLAGGED', 'TIER_100K'), context())).toEqual({
+      entityId: null,
+      code: 'whatsapp_number_unknown',
     });
+    expect(await kv.get('whatsapp:limit')).toBeNull();
+    try {
+      // The company changes its Low number: the new one's offers go.
+      const changed = (await run(setEntityChannel, {
+        channel: 'whatsapp',
+        number: second,
+        verified: false,
+      })) as { id: string };
+      expect(await low()).toEqual([second, false]);
+      // Out of use, the first is rated better and the second Low; brought back, each has its own.
+      await handle(qualityEvent(first, 'UNFLAGGED'), context());
+      await run(archiveEntityChannel, { channelId: changed.id });
+      expect(await low()).toEqual([null, false]);
+      await handle(qualityEvent(second, 'FLAGGED'), context());
+      await run(restoreEntityChannel, { channelId: changed.id });
+      expect(await low()).toEqual([second, true]);
+      await run(archiveEntityChannel, { channelId: changed.id });
+      await run(restoreEntityChannel, { channelId: channel.channelId });
+      expect(await low()).toEqual([first, false]);
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update entity_channels set is_active = false
+                 where entity_id = 3 and channel = 'whatsapp' and number_e164 = ${second}`;
+        await m`update entity_channels set is_active = true where id = ${channel.channelId}
+                   and not is_active`;
+      });
+    }
   });
 });
 
@@ -831,6 +1118,77 @@ describe('the messaging worker', () => {
     expect(stopped).toBe(true);
     expect(sent).toEqual([]);
     expect((await messagesOf(threadId)).find((m) => m.id === messageId)?.status).toBe('refused');
+  });
+
+  it('holds an offer while the company’s number is rated Low, and sends it once after a better rating', async () => {
+    const customer = await whatsappCustomer(1);
+    await whatsappHandler(deps())(
+      delivery(one.phoneNumberId, { messages: [text(customer.waId, 'HUMAN')] }),
+      context(),
+    );
+    const [thread] = await threadsOf(customer.waId);
+    const name = `offer_${testTag(12)}`;
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into whatsapp_templates (id, entity_id, name, label, category, status, created_by)
+        values (${newId()}, 1, ${name}, 'Season offer', 'marketing', 'approved', ${executiveId})`,
+    );
+    const queue = (input: Record<string, unknown>) =>
+      executeCommand(customer.owner, { entityIds: [1] }, sendWhatsAppMessage, {
+        entityId: 1,
+        threadId: thread?.id ?? '',
+        ...input,
+      });
+    const offer = await queue({ kind: 'template', templateName: name, params: [] });
+    const reply = await queue({ kind: 'text', body: 'Your engineer visits tomorrow.' });
+    const kv = memoryKeyValue();
+    // The chat says why the offer waits, and of the offer alone.
+    const chat = (store: KeyValue = kv) =>
+      readThreadView(customer.owner, newId(), { entityId: 1, threadId: thread?.id ?? '' }, store);
+    expect(await chat()).toMatchObject({ offersHeld: false });
+    const number = await numberOf(one.channelId);
+    await recordQuality(kv, number, 'FLAGGED', undefined, new Date());
+    const held = await chat();
+    expect(held.offersHeld).toBe(true);
+    expect(held.messages.filter((m) => m.isOffer).map((m) => m.id)).toEqual([offer.id]);
+    const broken = { ...kv, get: () => Promise.reject(new Error('the store is away')) };
+    expect(await chat(broken)).toMatchObject({ offersHeld: false });
+    let n = 0;
+    const { fake, sent } = client(() => {
+      n += 1;
+      return Promise.resolve({ messageId: `wamid.${newId()}.${String(n)}`, waId: undefined });
+    });
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'held',
+      held: 'quality_held',
+    });
+    expect(sent).toEqual([]);
+    // It keeps its place in the chat, waiting to go, and a reply goes meanwhile.
+    const statusOf = async (id: string) =>
+      (await messagesOf(thread?.id ?? '')).find((m) => m.id === id)?.status;
+    expect(await statusOf(offer.id)).toBe('queued');
+    const shown = async () => {
+      const view = await chat();
+      return [view.offersHeld, view.messages.filter((m) => m.isHeld).map((m) => m.id)];
+    };
+    expect(await shown()).toEqual([true, [offer.id]]);
+    expect(await sendQueuedMessage(job(reply.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'sent',
+    });
+    // The rating is better: the chat still says the offer was held, since nothing sends it later.
+    await recordQuality(kv, number, 'UNFLAGGED', undefined, new Date());
+    expect(await shown()).toEqual([false, [offer.id]]);
+    // Another company's rating holds nothing here.
+    await recordQuality(kv, await numberOf(two.channelId), 'FLAGGED', undefined, new Date());
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'sent',
+    });
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'skipped',
+    });
+    expect(sent).toHaveLength(2);
+    expect(await statusOf(offer.id)).toBe('sent');
   });
 
   it('shows a message taken but never answered as not delivered, and the platform’s as sent automatically', async () => {

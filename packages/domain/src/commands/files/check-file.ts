@@ -9,6 +9,7 @@ import {
   MarkFileReadyInput,
   MarkFileScannedInput,
   RejectFileInput,
+  type StoredContentType,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
@@ -102,6 +103,12 @@ export const markFileScanned = defineCommand({
   },
 });
 
+/** Whether a checked WhatsApp file may be a paper: a photo or a PDF, not sent as a sticker. */
+function mayBeDocument(row: FileRow, contentType: StoredContentType): boolean {
+  if (scanResultOf(row).sticker === true) return false;
+  return contentType === 'application/pdf' || contentType.startsWith('image/');
+}
+
 /** `files.file.mark_ready`: the checked copy (re-encoded, checked or masked) is the one kept. */
 export const markFileReady = defineCommand({
   name: 'files.file.mark_ready',
@@ -135,8 +142,9 @@ export const markFileReady = defineCommand({
           : {}),
       },
     });
-    // J7: a customer's WhatsApp file, checked, may answer a request for documents.
-    if (row.purpose === 'whatsapp_media') {
+    // J7: a customer's photo or PDF, checked, may answer a request for documents. A sticker, a voice
+    // note or a video is no document: it stays in the chat, and no model is ever shown it.
+    if (row.purpose === 'whatsapp_media' && mayBeDocument(row, input.stored.contentType)) {
       ctx.emit({
         type: 'messaging.media.checked',
         entityId: row.entityId,

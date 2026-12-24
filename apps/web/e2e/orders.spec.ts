@@ -165,7 +165,20 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await expect(page.getByText('This order is held for credit.')).toBeVisible();
     await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
     await expect(page.getByText('Held for credit', { exact: true })).toBeVisible();
+    // Confirming again would only hold it again, so it is not offered until the hold is released.
+    await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+
+    // The list of held orders holds it, and no order that is not held.
+    const orderUrl = page.url();
+    const orderNo = (await title.textContent()) ?? '';
+    await page.goto('/orders?show=held');
+    await expect(page.getByLabel('Show', { exact: true })).toHaveValue('held');
+    const held = dataGrid(page, 'Orders');
+    await expect(held.getByRole('link', { name: orderNo })).toBeVisible();
+    await expect(held.getByText('Confirmed', { exact: true })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.goto(orderUrl);
 
     // Only the Executive releases it, with a reason; the next confirmation then passes once.
     await page.getByRole('button', { name: 'Release the hold' }).click();

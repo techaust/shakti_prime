@@ -47,12 +47,17 @@ const EmployeeFormDialog = dynamic(() =>
   import('./employee-form').then((m) => m.EmployeeFormDialog),
 );
 
-type Open = 'edit' | 'leave' | 'balance';
+const AskLeaveForPersonDialog = dynamic(() =>
+  import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
+);
+
+type Open = 'edit' | 'ask' | 'left' | 'balance';
 
 /**
  * A person's page (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): their details,
  * shift and manager, each leave balance, and their newest requests and balance changes. HR edits
- * the record, records the day the person left and grants or corrects leave.
+ * the record, records the day the person left, grants or corrects leave and asks for leave for the
+ * person, who may have no sign-in of their own.
  */
 export function PersonScreen({
   sheet,
@@ -185,6 +190,14 @@ export function PersonScreen({
           <Button
             variant="secondary"
             onClick={(e) => {
+              ask('ask', e.currentTarget);
+            }}
+          >
+            {t('askLeave')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={(e) => {
               ask('balance', e.currentTarget);
             }}
           >
@@ -193,7 +206,7 @@ export function PersonScreen({
           <Button
             variant="ghost"
             onClick={(e) => {
-              ask('leave', e.currentTarget);
+              ask('left', e.currentTarget);
             }}
           >
             {t('markLeft')}
@@ -253,9 +266,18 @@ export function PersonScreen({
           onClose={close}
           onSaved={saved}
         />
+      ) : open === 'ask' ? (
+        <AskLeaveForPersonDialog
+          employeeId={employee.id}
+          name={employee.name}
+          types={sheet.leaveTypes}
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onSaved={saved}
+        />
       ) : open === undefined ? null : (
         <Frame returnFocusTo={returnFocusTo} onClose={close}>
-          {open === 'leave' ? (
+          {open === 'left' ? (
             <LeftForm
               employeeId={employee.id}
               name={employee.name}

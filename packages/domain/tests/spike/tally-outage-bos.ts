@@ -113,7 +113,7 @@ async function check(resultFile: string, setupFile: string): Promise<void> {
     );
   }
   const exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
-  await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, {
+  await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, {
     connectorId: mapping.connectorId,
   });
   if (failures.length > 0) {

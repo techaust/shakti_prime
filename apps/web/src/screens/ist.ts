@@ -9,3 +9,8 @@ export const IST_OFFSET_MS = 330 * 60_000;
 export function istDay(at: Date): string {
   return new Date(at.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** Today's calendar date in India, as `YYYY-MM-DD`. */
+export function istToday(now: Date): string {
+  return istDay(now);
+}

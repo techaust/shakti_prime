@@ -21,25 +21,26 @@ import {
   Textarea,
   toast,
   type DataGridColumn,
-  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { cancelStockCount, postStockCount, recountStockCount } from '../../../actions/stock-counts';
+import { postStockCount, recountStockCount } from '../../../actions/stock-counts';
 import { formatDateTime, formatRupees } from '../../../screens/format';
 import { formatQty } from '../../../screens/inventory';
 import {
   countHref,
   countSheetHref,
   countStateTone,
+  linesChangingStock,
   formatSignedQty,
 } from '../../../screens/stock-counts';
 import { FailureMessage, useFieldFailure } from '../../screens/failure';
 import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 import { useReasonText } from '../use-inventory-text';
+import { CancelCountDialog } from './cancel-count-dialog';
 
 const signed = (qty: string) => formatSignedQty(qty, formatQty);
 
@@ -289,12 +290,15 @@ export function ReviewScreen({
         </Link>
       </div>
       {cancelling ? (
-        <CancelDialog
+        <CancelCountDialog
           entityId={count.entityId}
           countId={count.id}
           returnFocusTo={() => [cancelButton.current]}
           onClose={() => {
             setCancelling(false);
+          }}
+          onCancelled={() => {
+            router.refresh();
           }}
         />
       ) : null}
@@ -302,14 +306,31 @@ export function ReviewScreen({
   );
 }
 
-/** Post the count: the note kept with every movement, and why each missing serial is missing. */
+/**
+ * Post the count: the note kept with every movement, and why each missing serial is missing; then,
+ * before anything moves, how many lines change stock, to post or go back to checking. That number is
+ * sent with the post: a count that would change another by then is refused, and read again.
+ */
 function PostForm({ review }: { review: StockCountReviewDto }) {
   const t = useTranslations('inventory.counts.review.post');
+  const common = useTranslations('common');
   const router = useRouter();
   const { count, lines } = review;
-  const { run, pending, failure } = useCommand(postStockCount);
+  const [asking, setAsking] = useState<
+    { note: string; serialNotes: { lineId: string; note: string }[] } | undefined
+  >();
+  const { run, pending, failure } = useCommand(async (input: unknown, key?: unknown) => {
+    const answer = await postStockCount(input, key);
+    if (!answer.ok && answer.error === 'concurrent_change') {
+      setAsking(undefined);
+      router.refresh();
+    }
+    return answer;
+  });
   const { fieldError, formFailure } = useFieldFailure(failure, ['note']);
   const [problem, setProblem] = useState<string | undefined>();
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const changes = linesChangingStock(lines);
   const missing = lines.filter(
     (l) => l.serialId !== null && l.variance !== null && Number(l.variance) < 0,
   );
@@ -334,8 +355,14 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
       serialNotes.push({ lineId: line.lineId, note: text });
     }
     setProblem(undefined);
-    run({ entityId: count.entityId, countId: count.id, note, serialNotes }, () => {
+    setAsking({ note, serialNotes });
+  }
+
+  function post() {
+    if (pending || asking === undefined) return;
+    run({ entityId: count.entityId, countId: count.id, seenChanges: changes, ...asking }, () => {
       toast.success(t('posted'));
+      setAsking(undefined);
       router.refresh();
     });
   }
@@ -367,82 +394,40 @@ function PostForm({ review }: { review: StockCountReviewDto }) {
         ))}
         <FailureMessage failure={formFailure} />
         <div>
-          <Button type="submit" pending={pending}>
+          <Button ref={submitButton} type="submit" pending={pending}>
             {t('submit')}
           </Button>
         </div>
       </form>
+      {asking === undefined ? null : (
+        <Dialog
+          open
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setAsking(undefined);
+          }}
+        >
+          <DialogContent closeLabel={common('close')} returnFocusTo={() => [submitButton.current]}>
+            <DialogHeader>
+              <DialogTitle>{t('confirmTitle')}</DialogTitle>
+              <DialogDescription>{t('confirmIntro', { count: changes })}</DialogDescription>
+            </DialogHeader>
+            <FailureMessage failure={failure} />
+            <DialogFooter>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setAsking(undefined);
+                }}
+              >
+                {common('notNow')}
+              </Button>
+              <Button pending={pending} onClick={post}>
+                {t('submit')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </section>
-  );
-}
-
-/** Cancel the count, with why; nothing moves. */
-function CancelDialog({
-  entityId,
-  countId,
-  returnFocusTo,
-  onClose,
-}: {
-  entityId: number;
-  countId: string;
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-}) {
-  const t = useTranslations('inventory.counts.review.cancel');
-  const common = useTranslations('common');
-  const router = useRouter();
-  const { run, pending, failure } = useCommand(cancelStockCount);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['cancelReason']);
-  const [problem, setProblem] = useState(false);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const cancelReason = formText(new FormData(e.currentTarget), 'cancelReason');
-    if (cancelReason.length < 3 || cancelReason.length > 300) {
-      setProblem(true);
-      return;
-    }
-    setProblem(false);
-    run({ entityId, countId, cancelReason }, () => {
-      toast.success(t('cancelled'));
-      onClose();
-      router.refresh();
-    });
-  }
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
-    >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          <Field
-            id="count-cancel-reason"
-            label={t('reason')}
-            helper={t('reasonHelper')}
-            error={problem ? t('reasonInvalid') : fieldError('cancelReason')}
-          >
-            <Textarea name="cancelReason" rows={3} maxLength={300} />
-          </Field>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {t('keep')}
-            </Button>
-            <Button type="submit" variant="danger" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

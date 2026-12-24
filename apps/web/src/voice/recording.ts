@@ -10,6 +10,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import type { ClientMeta, KeyValue, VoiceSessionFacts } from '@shakti/domain';
+import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
 import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
@@ -26,6 +27,9 @@ import { formatDate } from '../screens/format';
 // only, and links it to the session. K3's index job transcribes it, masks the transcript and keeps
 // it as the vault file's own text, so no transcript travels separately. Only for a live Teach
 // session of the token's person who answered yes to the recording question, once per session.
+
+/** The recording's names in the vault; the one catalogue is English (ADR 0014). */
+const words = () => createTranslator({ locale: 'en', messages: en, namespace: 'voice.recording' });
 
 /** Either body is two short fields. */
 const BODY_MAX_BYTES = 512;
@@ -176,7 +180,7 @@ export async function voiceRecordingRoute(
       {
         entityId: vaultCompany(session),
         purpose: 'knowledge',
-        name: en.voice.recording.fileName.replace('{date}', day),
+        name: words()('fileName', { date: day }),
         contentType: 'audio/wav',
         size: input.data.size,
         sha256: input.data.sha256,
@@ -225,7 +229,7 @@ export async function voiceRecordingCompleteRoute(
       {
         entityId: vaultCompany(session),
         fileId: input.data.fileId,
-        title: en.voice.recording.title.replace('{date}', day),
+        title: words()('title', { date: day }),
       },
       call,
     );

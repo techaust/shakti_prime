@@ -2,9 +2,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { tokenBypasses } from './class-rules';
+import {
+  sunUses,
+  tailwindSizes,
+  tokenBypasses,
+  tokenNames,
+  unknownTokenClasses,
+} from './class-rules';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const tokens = tokenNames(readFileSync(join(here, '../../tokens/src/tailwind.css'), 'utf8'));
 const sources = readdirSync(here)
   .filter((name) => /\.(tsx?|css)$/.test(name) && !name.includes('.test.'))
   .map((name) => ({ name, text: readFileSync(join(here, name), 'utf8') }));
@@ -59,6 +66,11 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'w-[min(24rem,calc(100%-3rem))]',
     why: 'a side sheet leaves a strip of the page visible on phones',
   },
+  {
+    name: 'list-beside.tsx',
+    value: 'max-h-[calc(100dvh-7rem)]',
+    why: 'the list scrolls inside the window, below the top bar, while a long item is read',
+  },
 ];
 
 describe('component source rules', () => {
@@ -86,6 +98,29 @@ describe('component source rules', () => {
       );
       expect({ name, found }).toEqual({ name, found: [] });
     }
+  });
+
+  it('names no colour or type class a token does not make, which Tailwind drops without a word', () => {
+    for (const { name, text } of sources) {
+      // It names tailwind-merge's kinds of class (`outline-style`, `ring-w`), not classes.
+      if (name === 'cn-classes.ts') continue;
+      expect({ name, found: unknownTokenClasses(text, tokens) }).toEqual({ name, found: [] });
+    }
+  });
+
+  it("names a type role for every size, never one of Tailwind's own (docs/08-design-system.md §3)", () => {
+    for (const { name, text } of sources) {
+      expect({ name, found: tailwindSizes(text) }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('keeps the sun for the day line (docs/08-design-system.md §2.4)', () => {
+    // class-rules.ts spells the name in the rule itself.
+    const allowed = ['day-line.tsx', 'class-rules.ts'];
+    const offenders = sources
+      .filter(({ name, text }) => !allowed.includes(name) && sunUses(text).length > 0)
+      .map(({ name }) => name);
+    expect(offenders).toEqual([]);
   });
 
   it('lists only exceptions that are still in use', () => {

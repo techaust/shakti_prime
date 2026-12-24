@@ -6,7 +6,7 @@ import { PdfDocumentTypeSchema } from './print-documents';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { KnowledgeSensitivitySchema } from '../knowledge';
 import { SCRIPT_LANGUAGES } from '../templates/index';
-import { MessagingRefusalSchema } from './messaging';
+import { MessagingRefusalSchema, MessagingRetryableSchema } from './messaging';
 
 /**
  * Bodies and answers of the QStash workers under `/api/v1/workers/*` (docs/06-api.md §3.6,
@@ -108,7 +108,8 @@ export type MessagingSendJob = z.infer<typeof MessagingSendJob>;
 /**
  * What the worker did: `sent` with Meta's id; `refused` with the check that refused it; `failed`
  * when Meta refused it or did not answer in time (it is never sent again); `held` for a marketing
- * template over the hold share of the budget, which stays queued; `skipped` for a message no
+ * template over the hold share of the budget or of a company whose number is rated Low (`held` says
+ * which), which stays queued; `skipped` for a message no
  * longer queued (already taken, sent or refused). A thread over its rate limit answers a 5xx
  * (`rate_limited`) instead, so the queue delivers the message again later.
  */
@@ -135,7 +136,15 @@ export const MessagingSendResult = z.union([
     .object({
       eventId: IdSchema,
       outcome: z.literal('done'),
-      status: z.enum(['failed', 'held', 'skipped']),
+      status: z.literal('held'),
+      held: MessagingRetryableSchema.exclude(['rate_limited']),
+    })
+    .strict(),
+  z
+    .object({
+      eventId: IdSchema,
+      outcome: z.literal('done'),
+      status: z.enum(['failed', 'skipped']),
     })
     .strict(),
 ]);
@@ -195,10 +204,11 @@ export const PdfRenderJob = z
   .strict();
 export type PdfRenderJob = z.infer<typeof PdfRenderJob>;
 
+/** `pages` and `bytes` are 0 when a job done printed nothing: a guide another release asked for. */
 export const PdfRenderResult = workerResult({
   fileId: IdSchema,
-  pages: z.number().int().min(1),
-  bytes: z.number().int().min(1),
+  pages: Count,
+  bytes: Count,
 });
 export type PdfRenderResult = z.infer<typeof PdfRenderResult>;
 

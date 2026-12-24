@@ -23,6 +23,7 @@ import {
   VOICE_COMMAND_ACTION_TYPES,
   VOICE_COMMAND_STATES,
   SLA_DISMISS_REASONS,
+  AGENT_ACTION_OVERTAKEN,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -36,6 +37,7 @@ import {
   NOTICE_TYPES,
   AccountTypeSchema,
   CallerPresenceSchema,
+  CALL_TRANSCRIPT_FAILURES,
   CallDirectionSchema,
   TargetMetricSchema,
   TargetPeriodSchema,
@@ -51,6 +53,7 @@ import {
   AUDIT_OUTCOMES,
   ConsentChannelSchema,
   EntityChannelKindSchema,
+  MEDIA_SUMMARY_VERDICTS,
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_DIRECTIONS,
@@ -115,6 +118,7 @@ import {
   SubsidyGateKeySchema,
   SubsidyGateStateSchema,
   SubsidyStageSchema,
+  SubsidyVisitStageSchema,
   // J11 handover and the CMC register
   CmcStateSchema,
   HandoverWarrantyBasisSchema,
@@ -237,6 +241,7 @@ afterAll(closeDb);
 const PAIRS: Record<string, readonly string[]> = {
   agent_actions_autonomy_check: AGENT_AUTONOMY,
   agent_actions_state_check: AGENT_ACTION_STATES,
+  agent_actions_overtaken_by_check: AGENT_ACTION_OVERTAKEN,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
   // AU1
@@ -398,10 +403,13 @@ const PAIRS: Record<string, readonly string[]> = {
   whatsapp_messages_template_check: WHATSAPP_MESSAGE_KINDS.filter(
     (k) => k === 'template' || k === 'system',
   ),
-  // W2: a summary is a JSON object, and only a media message's file has one.
+  // W2: a summary is a JSON object, and only a media message has one; without a file, only `not_kept`.
   whatsapp_messages_media_summary_check: [
     'object',
     ...WHATSAPP_MESSAGE_KINDS.filter((k) => k === 'media'),
+    ...MEDIA_SUMMARY_VERDICTS.filter((v) => v === 'not_kept'),
+    // The summary's field the check reads.
+    'verdict',
   ],
   whatsapp_templates_language_check: WHATSAPP_TEMPLATE_LANGUAGES,
   whatsapp_templates_category_check: WHATSAPP_TEMPLATE_CATEGORIES,
@@ -424,6 +432,11 @@ const PAIRS: Record<string, readonly string[]> = {
   provider_calls_series_check: PROVIDER_CALL_SERIES,
   provider_calls_purpose_check: CALL_PURPOSES,
   provider_calls_status_check: PROVIDER_CALL_STATUSES,
+  // Only a completed call is held for its summary.
+  provider_calls_summary_claim_check: ['completed'],
+  // Only a completed call has a failed or repeated transcription.
+  provider_calls_transcript_failed_check: ['completed', 'completed'],
+  provider_calls_transcript_failure_check: CALL_TRANSCRIPT_FAILURES,
   // An outbound call is a person's dial, on one of the lines a person dials out on.
   provider_calls_outbound_check: ['outbound', ...DIALLED_SERIES],
   // An inbound call came in on a line a customer calls (T4); a missed call names its lead.
@@ -654,13 +667,16 @@ const PAIRS: Record<string, readonly string[]> = {
   payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
-  // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
+  // J5: the subsidy stages a visit may be for; a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
   // cancelled one why; the kinds of time away.
+  schedule_slots_subsidy_stage_check: SubsidyVisitStageSchema.options,
   schedule_slots_state_check: ScheduleSlotStateSchema.options,
   schedule_slots_confirmed_check: ['confirmed', 'done'],
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // Time away that names an approved leave is of kind leave.
+  unavailability_leave_check: ['leave'],
   // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
   // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
   // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).

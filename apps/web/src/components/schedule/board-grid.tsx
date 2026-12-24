@@ -22,7 +22,14 @@ import { useTranslations } from 'next-intl';
 import { useMemo, type ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
-import { istTime, moveToCell, slotColumn, slotInRow, type SlotMove } from '../../screens/schedule';
+import {
+  istTime,
+  lastMinuteAway,
+  moveToCell,
+  slotColumn,
+  slotInRow,
+  type SlotMove,
+} from '../../screens/schedule';
 
 /**
  * The board's grid (docs/03-roadmap-appendix/phase4.md §7.2): a row per engineer or crew, a
@@ -190,7 +197,9 @@ function awayIn(
   return away.some((a) => {
     if (!people.includes(a.personId)) return false;
     if (range === 'week')
-      return istDay(new Date(a.startsAt)) <= day && istDay(new Date(a.endsAt)) >= day;
+      return (
+        istDay(new Date(a.startsAt)) <= day && istDay(new Date(lastMinuteAway(a.endsAt))) >= day
+      );
     const hourStart = Date.parse(`${column}:00:00+05:30`);
     return Date.parse(a.startsAt) < hourStart + 3_600_000 && Date.parse(a.endsAt) > hourStart;
   });

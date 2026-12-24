@@ -45,10 +45,13 @@ export function AccountLoans({ loans }: { loans: readonly AccountLoanRowDto[] })
                 </StatusBadge>
               </div>
               <span className="text-text-muted text-sm tabular-nums">
-                {t('account.summary', {
-                  lender: loan.lenderName,
-                  amount: formatRupees(loan.sanctionedAmount ?? loan.amount),
-                })}
+                {/* Whoever reads no order's amounts is given none. */}
+                {loan.amount === null
+                  ? loan.lenderName
+                  : t('account.summary', {
+                      lender: loan.lenderName,
+                      amount: formatRupees(loan.sanctionedAmount ?? loan.amount),
+                    })}
                 {' · '}
                 <time dateTime={loan.stateChangedAt}>{formatDate(loan.stateChangedAt)}</time>
               </span>

@@ -3,11 +3,13 @@ import {
   COMPARE_EXPIRED_DAYS,
   CompareQuotesInput,
   DomainError,
+  FindVendorsNamedInput,
   GetVendorInput,
   ListVendorsInput,
   VendorListPageDto,
   VendorSheetDto,
   VendorSheetWithQuotesDto,
+  VendorsNamedDto,
   type CompareRowDto,
   type ItemCategory,
   type ItemUnit,
@@ -18,6 +20,7 @@ import { z } from 'zod';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
 import {
+  activeVendorsNamed,
   assertRateReader,
   assertVendorReader,
   quoteDay,
@@ -85,6 +88,20 @@ export async function listVendors(
         ? encodeCursor({ name: last.name, id: last.id })
         : null,
   });
+}
+
+/**
+ * The active vendors already on the list under a name (`activeVendorsNamed`), for the form that
+ * adds a vendor without a GSTIN, which nothing else tells apart from one of the same name.
+ */
+export async function findVendorsNamed(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<VendorsNamedDto> {
+  assertVendorReader(ctx.principal);
+  const input = parseQueryInput(FindVendorsNamedInput, rawInput, 'procurement.vendors.named');
+  const found = await activeVendorsNamed(ctx.tx, [input.name]);
+  return VendorsNamedDto.parse({ vendors: [...found.values()].flat() });
 }
 
 /**

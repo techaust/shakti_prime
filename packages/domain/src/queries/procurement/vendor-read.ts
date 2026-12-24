@@ -6,13 +6,15 @@ import {
   type VendorAddress,
   type VendorContactDto,
   type VendorDto,
+  type VendorNamesakeDto,
   type VendorQuoteDto,
   type VendorQuoteStatus,
   type VendorSheetDto,
   VendorKindSchema,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { matchKey } from '../../imports/leads';
 import { istCalendarDate } from '../../numbering/financial-year';
 
 /**
@@ -112,6 +114,59 @@ export async function readVendor(tx: RequestTx, vendorId: string): Promise<Vendo
     });
   }
   return row;
+}
+
+/** Names looked up per statement. */
+const NAMES_PER_STATEMENT = 1000;
+/** Vendors of one name put forward, at most. */
+const MAX_NAMESAKES = 5;
+
+/**
+ * The active vendors the caller sees with each of these names, by `matchKey`: the names are
+ * compared as an import of customers compares theirs, so `Ram Traders`, `RAM TRADERS.` and
+ * `Ram-Traders` are one name. At most five a name. The vendor list is a few hundred rows, so a
+ * statement reads it once rather than keeping a compared name of its own in the table.
+ */
+export async function activeVendorsNamed(
+  tx: RequestTx,
+  names: readonly string[],
+): Promise<Map<string, VendorNamesakeDto[]>> {
+  const found = new Map<string, VendorNamesakeDto[]>();
+  const keys = [...new Set(names.map(matchKey).filter((key) => key !== ''))];
+  for (let start = 0; start < keys.length; start += NAMES_PER_STATEMENT) {
+    const wanted = JSON.stringify(keys.slice(start, start + NAMES_PER_STATEMENT));
+    const rows = (await tx.execute(sql`
+      select w.key, v.id, v.name, v.gstin, v.address_json ->> 'city' as city
+        from jsonb_array_elements_text(${wanted}::jsonb) as w(key)
+        join vendors v on regexp_replace(lower(v.name), '[^a-z0-9]+', '', 'g') = w.key
+       where v.is_active
+       order by w.key, v.name, v.id`)) as unknown as (VendorNamesakeDto & { key: string })[];
+    for (const { key, ...vendor } of rows) {
+      const list = found.get(key) ?? [];
+      if (list.length < MAX_NAMESAKES) list.push(vendor);
+      found.set(key, list);
+    }
+  }
+  return found;
+}
+
+/** The vendors with these ids the caller sees, archived ones too, by id. */
+export async function vendorNamesakes(
+  tx: RequestTx,
+  ids: readonly string[],
+): Promise<Record<string, VendorNamesakeDto>> {
+  if (ids.length === 0) return {};
+  const v = schema.vendors;
+  const rows = await tx
+    .select({
+      id: v.id,
+      name: v.name,
+      gstin: v.gstin,
+      city: sql<string | null>`${v.addressJson} ->> 'city'`,
+    })
+    .from(v)
+    .where(inArray(v.id, [...new Set(ids)]));
+  return Object.fromEntries(rows.map((row) => [row.id, row]));
 }
 
 export async function readContacts(tx: RequestTx, vendorId: string): Promise<VendorContactDto[]> {

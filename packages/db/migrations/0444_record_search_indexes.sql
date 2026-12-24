@@ -1,0 +1,3 @@
+CREATE INDEX "delivery_challans_challan_no_trgm_idx" ON "delivery_challans" USING gin ("challan_no" gin_trgm_ops) WITH (fastupdate=false);--> statement-breakpoint
+CREATE INDEX "projects_project_no_trgm_idx" ON "projects" USING gin ("project_no" gin_trgm_ops) WITH (fastupdate=false);--> statement-breakpoint
+CREATE INDEX "purchase_orders_po_no_trgm_idx" ON "purchase_orders" USING gin ("po_no" gin_trgm_ops) WITH (fastupdate=false);

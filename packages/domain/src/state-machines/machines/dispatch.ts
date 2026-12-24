@@ -1,4 +1,9 @@
-import { DISPATCH_STATES, type DispatchState, type Money } from '@shakti/contracts';
+import {
+  DISPATCH_STATES,
+  type DispatchEwayHold,
+  type DispatchState,
+  type Money,
+} from '@shakti/contracts';
 import { fromPaise, toPaise } from '../../money/paise';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
@@ -61,20 +66,36 @@ export function needsEwayBill(consignmentValue: Money): boolean {
   return toPaise(consignmentValue) > WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise;
 }
 
+/** The record's fields the e-way bill check reads. */
+export type EwayFacts = Pick<
+  DispatchRecord,
+  | 'consignmentValue'
+  | 'ewayRequired'
+  | 'ewayBillNo'
+  | 'ewayValidFrom'
+  | 'ewayValidUntil'
+  | 'vehicleNo'
+>;
+
+/**
+ * Why the e-way bill holds the dispatch, or undefined when it does not: the machine's gate, and
+ * what the dispatch sheet names before anyone presses Send off (`readDispatchGates()`).
+ */
+export function ewayBillHold(record: EwayFacts, now: Date): DispatchEwayHold | undefined {
+  if (!(record.ewayRequired ?? needsEwayBill(record.consignmentValue))) return undefined;
+  if (!present(record.ewayBillNo) || !record.ewayValidUntil) return 'eway_bill_required';
+  if (!present(record.vehicleNo)) return 'vehicle_required';
+  if (record.ewayValidFrom !== null && record.ewayValidFrom.getTime() > now.getTime()) {
+    return 'eway_bill_not_yet_valid';
+  }
+  return record.ewayValidUntil.getTime() > now.getTime() ? undefined : 'eway_bill_expired';
+}
+
 const ewayGate: G = {
   description: `e-way bill gate: above ₹${fromPaise(WORKSHOP_DEFAULTS.dispatch.ewayBillThresholdPaise)} consignment value, the latest e-way bill is recorded, names the vehicle the dispatch leaves in and has a validity begun and not yet passed (\`app.dispatch_gate()\` checks it again)`,
   check: (record, { now }) => {
-    if (!(record.ewayRequired ?? needsEwayBill(record.consignmentValue))) return undefined;
-    if (!present(record.ewayBillNo) || !record.ewayValidUntil) {
-      return { code: 'conflict', reason: 'eway_bill_required' };
-    }
-    if (!present(record.vehicleNo)) return { code: 'conflict', reason: 'vehicle_required' };
-    if (record.ewayValidFrom !== null && record.ewayValidFrom.getTime() > now.getTime()) {
-      return { code: 'conflict', reason: 'eway_bill_not_yet_valid' };
-    }
-    return record.ewayValidUntil.getTime() > now.getTime()
-      ? undefined
-      : { code: 'conflict', reason: 'eway_bill_expired' };
+    const reason = ewayBillHold(record, now);
+    return reason === undefined ? undefined : { code: 'conflict', reason };
   },
 };
 

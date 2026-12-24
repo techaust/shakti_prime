@@ -36,6 +36,10 @@ export const GATES_JOURNEY = {
   loanOrderNo: byProject((p) => `JRN/SO/2098-99/G00${suffix(p)}`),
   panelOrders: byProject((p) => per(0x0020, p)),
   panelOrderNo: byProject((p) => `JRN/SO/2098-99/G01${suffix(p)}`),
+  /** An order whose balance is due before its dispatch. */
+  paymentCustomer: 'Journey balance farm',
+  paymentOrders: byProject((p) => per(0x0050, p)),
+  paymentOrderNo: byProject((p) => `JRN/SO/2098-99/G02${suffix(p)}`),
   projects: byProject((p) => per(0x0030, p)),
   projectNo: byProject((p) => `JRN/PRJ/2098-99/018${suffix(p)}`),
   /** The panel serial each project sends, and the certificate number recorded on it. */

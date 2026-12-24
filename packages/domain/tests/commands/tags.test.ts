@@ -110,8 +110,28 @@ describe('crm.tag.create and crm.tag.archive', () => {
   });
 
   it('makes a group-wide tag only in a request for every company', async () => {
-    await expect(tag(teamLead, null)).rejects.toMatchObject({ code: 'forbidden' });
+    const some = { ...everywhere, entityIds: [1, 2, 3] };
+    for (const who of [teamLead, some]) {
+      await expect(tag(who, null)).rejects.toMatchObject({
+        code: 'forbidden',
+        ...reason('config_group_scope'),
+      });
+    }
     expect(await tag(everywhere, null)).toMatchObject({ entityId: null });
+  });
+
+  it('archives a group-wide tag only in a request for every company, and says what to choose', async () => {
+    const group = await tag(everywhere, null);
+    const some = { ...everywhere, entityIds: [1, 2, 3] };
+    for (const who of [teamLead, some]) {
+      await expect(run(who, archiveTag, { tagId: group.id })).rejects.toMatchObject({
+        code: 'forbidden',
+        ...reason('config_group_scope'),
+      });
+    }
+    expect(await run(everywhere, archiveTag, { tagId: group.id })).toMatchObject({
+      archivedAt: expect.any(String) as unknown,
+    });
   });
 
   it('refuses a company outside the request', async () => {

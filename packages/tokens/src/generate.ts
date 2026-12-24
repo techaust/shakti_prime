@@ -125,6 +125,7 @@ export function reach(
 
 export const GENERATED_TOKENS = [
   'bg',
+  'ground',
   'surface',
   'surface-2',
   'surface-3',
@@ -160,6 +161,10 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
   const surface = dark ? neutral(surfaceL) : bg;
   const surface2 = neutral(surfaceL + sign * 3.2 * spread);
   const surface3 = neutral(surfaceL + sign * 6.4 * spread);
+  // The ground behind the menu and the top bar, so that the work on white stands out. The dark base
+  // already lies below its surface. The tint does not widen with the contrast input: text stands on
+  // it, and in the high-contrast variant the wider borders mark its edge.
+  const ground = dark ? bg : neutral(base.l - 3.7, 1.5);
   const border = neutral(surfaceL + sign * (dark ? 10 : 9.5) * spread);
 
   const min = contrastMinimums(inputs.contrast);
@@ -219,6 +224,7 @@ export function generateTheme(inputs: ThemeInputs): Record<GeneratedToken, strin
 
   return {
     bg,
+    ground,
     surface,
     'surface-2': surface2,
     'surface-3': surface3,

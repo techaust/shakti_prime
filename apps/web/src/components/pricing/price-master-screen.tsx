@@ -32,7 +32,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { listKitPrices, listPriceLists, listPrices, setPrice } from '../../actions/pricing';
-import { istToday } from '../../screens/audit';
+import { istToday } from '../../screens/ist';
 import { KIT_PRICE_SORT_COLUMNS, PRICE_SORT_COLUMNS } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
 import { useCatalogueText } from '../catalogue/use-spec-text';
@@ -540,7 +540,7 @@ export function PriceMasterScreen({
               onApply={view.apply}
             />
           }
-          empty={<EmptyState message={t('empty')} />}
+          empty={failure === undefined ? <EmptyState message={t('empty')} /> : null}
           loadMore={more}
         />
       ) : (
@@ -551,7 +551,7 @@ export function PriceMasterScreen({
           rowKey={(r) => r.kitId}
           loading={kitQuery.pending && !loadingMore}
           {...kitView.grid}
-          empty={<EmptyState message={t('kitsEmpty')} />}
+          empty={kitQuery.failure === undefined ? <EmptyState message={t('kitsEmpty')} /> : null}
           loadMore={more}
         />
       )}

@@ -1,6 +1,6 @@
 import { PERMISSION_KEYS, STAFF_ROLE_KEYS, type PermissionGrant } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Rocket } from 'lucide-react';
@@ -154,7 +154,7 @@ describe('the menu stays out of the browser', () => {
     expect(navImport.test(`import type { NavGroup } from '../../nav';`)).toBe(false);
   });
 
-  it("no client component imports the menu's table or its icons, except the design preview", () => {
+  it("no client component imports the menu's table or its icons", () => {
     const offenders = files(src)
       .map((path) => ({
         name: relative(src, path).replaceAll('\\', '/'),
@@ -162,7 +162,27 @@ describe('the menu stays out of the browser', () => {
       }))
       .filter(({ text }) => text.startsWith("'use client';") && navImport.test(text))
       .map(({ name }) => name);
-    // The component gallery shows the palette with the menu's own entries on /design only.
-    expect(offenders).toEqual(['components/design/component-gallery.tsx']);
+    expect(offenders).toEqual([]);
+  });
+
+  it("the shell's first load reaches no such module through another one either", () => {
+    // Follows the imports the shell is loaded with; `import()` is fetched later, and is left out.
+    const reached = new Map<string, string>();
+    const follow = (path: string, from: string) => {
+      if (reached.has(path)) return;
+      reached.set(path, from);
+      const imports = /^(?:import|export)\s+(?!type\s)[^;]*?from '(\.[^']+)';/gm;
+      for (const [, target = ''] of readFileSync(path, 'utf8').matchAll(imports)) {
+        const at = join(dirname(path), target);
+        const file = [`${at}.ts`, `${at}.tsx`].find((candidate) => existsSync(candidate));
+        // A server action's module is a reference in the browser, never its code.
+        if (file !== undefined && !readFileSync(file, 'utf8').startsWith("'use server';")) {
+          follow(file, path);
+        }
+      }
+    };
+    follow(join(src, 'components', 'shell', 'app-shell.tsx'), '');
+    expect(reached.size).toBeGreaterThan(8);
+    expect(reached.get(join(src, 'nav.ts'))).toBeUndefined();
   });
 });

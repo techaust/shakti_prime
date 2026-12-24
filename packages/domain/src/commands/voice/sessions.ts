@@ -51,7 +51,8 @@ interface OpenedRow {
  * earlier session still open ends (the route then deletes its room), then their minutes and spend
  * of the day in India are read across every company; at either limit nothing is written and the
  * answer is `voice_cap_reached`. The session keeps its own longest length: a session's longest,
- * or the minutes the person has left today when fewer.
+ * or the minutes the person has left today when fewer. While the group's stop switch is on
+ * (`voice.stop.set`) nothing starts and nothing is written (`voice_stopped`).
  * A Command session (VC1) offers the action types the person's voice principal holds, and is
  * refused when there is none (`voice_command_none`).
  */
@@ -102,6 +103,11 @@ export const startVoiceSession = defineCommand({
     if (row.outcome === 'cap_reached') {
       throw new DomainError('forbidden', 'the day’s voice minutes or spend are used up', {
         reason: 'voice_cap_reached',
+      });
+    }
+    if (row.outcome === 'stopped') {
+      throw new DomainError('forbidden', 'talking to Shakti is stopped for the group', {
+        reason: 'voice_stopped',
       });
     }
     if (row.outcome !== 'started' || row.started_at === null || row.max_minutes === null) {

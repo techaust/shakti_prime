@@ -20,7 +20,7 @@ let fontCss: string | undefined;
 /**
  * Where the font files are: under the app's own folder, which every runner of the templates starts
  * in (the server, the tests, the scripts). A path from the module's own address would point into
- * the server's build output instead; on the hosted platform the render route carries the folder
+ * the server's build output instead; on the hosted platform every route carries the fonts
  * with it (`outputFileTracingIncludes` in next.config.ts).
  */
 export const FONTS_DIR = join('src', 'print', 'fonts');

@@ -415,12 +415,46 @@ describe('app.import_accounts_in_use: the customers a rollback keeps', () => {
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${newId()}, 2, ${terms}, 50000.00, 30, ${gm2.id})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
-          values (${newId()}, 1, ${outstanding}, 100.00, current_date, ${gm1.id})`;
+          values (${newId()}, 1, ${outstanding}, 100.00,
+                  (now() at time zone 'Asia/Kolkata')::date, ${gm1.id})`;
         await tx`update accounts set updated_by = ${gm2.id} where id = ${changed}`;
         await tx`update accounts set updated_by = ${gm1.id} where id = ${own}`;
       }),
     );
     expect(await inUse(gm1, jobId, ids)).toEqual([terms, outstanding, changed].sort());
+  });
+
+  it('names both customers of a merge that can still be undone, and neither once it is undone', async () => {
+    const { jobId, ids } = await accountsJob([
+      'fixture kept in a merge',
+      'fixture merged away',
+      'fixture free of merges',
+    ]);
+    const [kept = '', merged = '', free = ''] = ids;
+    const older = newId();
+    const merges = [newId(), newId()];
+    // The importer's own merges: an older customer into an imported one, an imported one into it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into accounts (id, type, name, created_by)
+          values (${older}, 'farm', 'fixture older', ${gm1.id})`;
+        for (const [i, [k, a]] of [
+          [kept, older],
+          [older, merged],
+        ].entries()) {
+          await tx`insert into customer_merges (id, entity_id, kept_account_id, merged_account_id,
+                                                moved_json, created_by)
+            values (${merges[i] ?? ''}, 1, ${k ?? ''}, ${a ?? ''}, '{}'::jsonb, ${gm1.id})`;
+        }
+      }),
+    );
+    expect(await inUse(gm1, jobId, ids)).toEqual([kept, merged].sort());
+    await asMigrator(
+      (m) => m`update customer_merges set undone_at = now(), undone_by = ${gm1.id}
+                where id = any (${merges}::uuid[])`,
+    );
+    expect(await inUse(gm1, jobId, ids)).toEqual([]);
+    expect(await inUse(gm1, jobId, [free])).toEqual([]);
   });
 
   it('answers only the job’s own customers among those given, and locks them until the end', async () => {

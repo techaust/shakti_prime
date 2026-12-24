@@ -12,6 +12,7 @@ import {
   toast,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
@@ -30,6 +31,7 @@ import {
 } from '../../screens/import-wizard';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useCorrectionsDownload } from './download-corrections';
 import { checkProgress } from './progress-check';
 
 /** How often the screen asks how far adding has come. */
@@ -124,14 +126,22 @@ export function CheckPanel({
   );
 }
 
-/** Step three: the counts, and adding the ready rows; or matching the columns again. */
+/**
+ * Step three: the counts, and adding the ready rows; or matching the columns again, or taking the
+ * rows to correct away as a file. Ready rows that may already be on the list are said first, since
+ * adding takes every ready row; for opening stock, so is that the rest cannot be added
+ * from a file later.
+ */
 export function CommitPanel({
   job,
+  suggested,
   refreshing,
   onRemap,
   onDone,
 }: {
   job: ImportJobDto;
+  /** How many of the ready rows may already be on the list. */
+  suggested: number;
   refreshing: boolean;
   onRemap: () => void;
   onDone: () => void;
@@ -139,6 +149,7 @@ export function CommitPanel({
   const t = useTranslations('imports.check');
   const errors = useTranslations('errors');
   const { run, pending, failure } = useCommand(commitImportJob);
+  const corrections = useCorrectionsDownload(job);
   const left = job.invalidRows + job.skippedRows;
   return (
     <Panel title={t('title')} intro={t('intro')}>
@@ -150,11 +161,21 @@ export function CommitPanel({
           {t('commitHelper', { count: left, shown: formatCount(left) })}
         </p>
       ) : null}
+      {job.kind === 'opening_stock' && job.invalidRows > 0 ? (
+        <p className="text-sm">{t('openingHelper')}</p>
+      ) : null}
+      {suggested > 0 ? (
+        <p className="text-sm">
+          {t('suggestedHelper', { count: suggested, shown: formatCount(suggested) })}
+        </p>
+      ) : null}
       <FailureMessage failure={failure} />
+      {corrections.failure}
       <Actions>
         <Button variant="secondary" onClick={onRemap}>
           {t('remap')}
         </Button>
+        {corrections.button}
         {job.validRows === 0 ? null : (
           <Button
             pending={pending || refreshing}
@@ -294,25 +315,19 @@ export function ProgressPanel({
 export function OutcomePanel({
   job,
   batchSize,
+  seeAdded,
   onDone,
 }: {
   job: ImportJobDto;
   batchSize: number;
+  /** Where what the import added is seen, for a person who may open it. */
+  seeAdded: Route | undefined;
   onDone: () => void;
 }) {
   const t = useTranslations('imports');
   const [confirming, setConfirming] = useState(false);
   const { done, total } = commitProgress(job);
   const kind = screenKind(job.kind);
-  // Where the records a finished import added are seen; the PIN code list has no screen of its own.
-  const seeAdded =
-    kind === 'leads'
-      ? '/leads'
-      : kind === 'accounts'
-        ? '/customers'
-        : kind === 'items'
-          ? '/catalogue'
-          : undefined;
 
   const title =
     job.state === 'failed'
@@ -378,8 +393,8 @@ function rangeWords(range: { from: number; to: number }) {
 /**
  * The undo, confirmed in a dialog that says what it takes back: every lead the file added, newest
  * row first, while their customers stay, because other leads may belong to them (ADR 0008); the
- * customers a customers file added, but one a lead now uses; the post offices a PIN code list
- * added. The dialog's form is rendered afresh each time it opens, which gives it a new
+ * customers a customers file added, but one a lead now uses; the vendors, items, stock, serials or
+ * post offices the other kinds added. The dialog's form is rendered afresh each time it opens, which gives it a new
  * idempotency key.
  */
 function RollbackDialog({

@@ -7,6 +7,9 @@
 /** The preview site, the hosted site a run is meant for (docs/03-roadmap-appendix/new-deployment.md §2). */
 export const PREVIEW_ORIGIN = 'https://preview.shaktiprime.com';
 
+/** Its host, cut from the address by hand: k6 runs this file and has no `URL`. */
+const PREVIEW_HOST = PREVIEW_ORIGIN.slice('https://'.length);
+
 /** Production's domain: it, and every name under it but the preview site, are refused by name. */
 export const PRODUCTION_DOMAIN = 'shaktiprime.com';
 
@@ -54,7 +57,7 @@ function isHostingDefault(host) {
 /** Whether a host is production's domain or a name under it other than the preview site. */
 function isProduction(host) {
   const name = host.replace(/\.$/, '');
-  if (name === new URL(PREVIEW_ORIGIN).hostname) return false;
+  if (name === PREVIEW_HOST) return false;
   return name === PRODUCTION_DOMAIN || name.endsWith(`.${PRODUCTION_DOMAIN}`);
 }
 

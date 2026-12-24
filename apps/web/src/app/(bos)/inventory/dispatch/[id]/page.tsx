@@ -6,11 +6,13 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readDispatchSheet } from '../../../../../actions/dispatch';
+import { readDispatchHolds } from '../../../../../actions/dispatch-gates';
 import { getArrivalRecord } from '../../../../../actions/field-jobs';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import type { ActionResult } from '../../../../../actions/result';
 import { DispatchActionsBar } from '../../../../../components/dispatch/dispatch-actions';
 import { DispatchSheet } from '../../../../../components/dispatch/dispatch-sheet';
+import { DispatchWaits } from '../../../../../components/dispatch/dispatch-waits';
 import { LeftoverStock } from '../../../../../components/returns/leftover-stock';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -60,10 +62,24 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
   // The company's own grants decide what the sheet offers in it.
   const grants =
     access.entities.find((e) => e.entityId === dispatch.entityId)?.grants ?? principal.permissions;
-  const allowed = dispatchActions(dispatch.state, {
-    dispatch: hasGrant(grants, 'inventory.dispatch.write', 'entity'),
-    eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
-  });
+  const canDispatch = hasGrant(grants, 'inventory.dispatch.write', 'entity');
+  const picked = dispatch.lines.some((l) => Number(l.qtyPicked) > 0);
+  // When what holds the dispatch cannot be read, Send off stays: its command checks the gate.
+  const waits =
+    dispatch.state === 'ready'
+      ? await readDispatchHolds({ entityId: dispatch.entityId, dispatchId: dispatch.id })
+      : undefined;
+  const holds = waits?.ok === true ? waits.data.holds : [];
+  const allowed = dispatchActions(
+    dispatch.state,
+    {
+      dispatch: canDispatch,
+      eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
+      // Whoever prints the serial and bin labels prints a dispatch's (INV-07).
+      labels: hasGrant(grants, 'inventory.stock.move', 'entity'),
+    },
+    { picked, held: holds.length > 0 },
+  );
   // F3: who recorded the arrival in the field app.
   const arrival =
     dispatch.arrivalPhotoFileId === null
@@ -108,12 +124,17 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
           picked: dispatch.lines
             .filter((l) => Number(l.qtyPicked) > 0)
             .map((l) => ({ lineId: l.id, qty: l.qtyPicked })),
+          packageIds: dispatch.packages.map((p) => p.id),
         }}
         allowed={allowed}
         photoLimit={{
           contentTypes: photo?.contentTypes ?? [],
           maxBytes: photo?.maxBytes ?? 0,
         }}
+      />
+      <DispatchWaits
+        holds={holds}
+        nothingPicked={canDispatch && dispatch.state === 'draft' && !picked}
       />
       {takesBack ? (
         <div className="flex flex-wrap gap-2">

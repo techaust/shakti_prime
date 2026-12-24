@@ -78,6 +78,20 @@ test.describe('as Accounts, in one company', () => {
   });
 });
 
+test.describe('as the Inventory Manager of one company', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('is told who can change items and kits, not to choose All companies', async ({ page }) => {
+    for (const address of ['/catalogue', '/catalogue/kits']) {
+      await page.goto(address);
+      const note = page.getByRole('note');
+      await expect(note).toContainText('Ask an Executive to add or change them.');
+      await expect(note).not.toContainText('All companies');
+    }
+    await expectNoAxeViolations(page);
+  });
+});
+
 test.describe('as a tele-caller, who reads prices only', () => {
   test.use(signedInAs('teleCaller'));
 

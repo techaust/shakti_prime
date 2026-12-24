@@ -53,9 +53,12 @@ function useUpdateName() {
 export function IntegrationsScreen({
   initial,
   companies,
+  oneCompany,
 }: {
   initial: IntegrationHealthResponse;
   companies: Record<number, string>;
+  /** One company is being viewed, whose voice spend leaves out talks across several. */
+  oneCompany: boolean;
 }) {
   const t = useTranslations('integrations');
   const updateName = useUpdateName();
@@ -119,7 +122,7 @@ export function IntegrationsScreen({
       />
       <TallyHealth connectors={initial.connectors} companies={companies} />
       <ScheduledUpkeep jobs={initial.jobs} />
-      <AiSpend spend={initial.aiSpend} companies={companies} />
+      <AiSpend spend={initial.aiSpend} companies={companies} oneCompany={oneCompany} />
     </div>
   );
 }
@@ -301,12 +304,14 @@ function HeldUpdates({
  * own runs, beside the daily limits that apply there. Spend changes with every run, so screenshots
  * mask the figures.
  */
-function AiSpend({
+export function AiSpend({
   spend,
   companies,
+  oneCompany,
 }: {
   spend: IntegrationHealthResponse['aiSpend'];
   companies: Record<number, string>;
+  oneCompany: boolean;
 }) {
   const t = useTranslations('integrations');
   const agents = useTranslations('agents');
@@ -389,6 +394,18 @@ function AiSpend({
         rowKey={(r) => `${r.agent}-${String(r.entityId)}`}
         empty={<EmptyState message={t('aiSpend.empty')} />}
       />
+      <h3 className="font-medium">{t('aiSpend.voiceHeading')}</h3>
+      <p data-dynamic className="text-text-muted">
+        {t('aiSpend.voice', {
+          today: formatRupees(spend.voice.today),
+          talksToday: spend.voice.talksToday,
+          month: formatRupees(spend.voice.monthToDate),
+          talksMonth: spend.voice.talksMonthToDate,
+        })}
+      </p>
+      {oneCompany ? (
+        <p className="text-text-muted text-sm">{agents('voice.acrossCompanies')}</p>
+      ) : null}
     </section>
   );
 }

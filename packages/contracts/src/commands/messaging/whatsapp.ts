@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MessagingRefusalSchema, WhatsAppTemplateNameSchema } from '../../api/messaging';
+import { WHATSAPP_RECORDING_TYPES } from '../../api/files';
 import { ChannelProviderRefSchema } from '../org/channels';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import {
@@ -100,6 +101,11 @@ export const RegisterWhatsAppTemplateInput = z
     buttons: z.array(WhatsAppTemplateButtonSchema).max(10).default([]),
     header: WhatsAppTemplateHeaderSchema.default('none'),
     purpose: WhatsAppTemplatePurposeSchema.nullable().default(null),
+    /**
+     * Whether the person agreed to change the template already registered under this name; the
+     * screen says false until then, and one it did not know of is refused, never changed.
+     */
+    change: z.boolean().default(true),
   })
   .strict();
 export type RegisterWhatsAppTemplateInput = z.input<typeof RegisterWhatsAppTemplateInput>;
@@ -335,7 +341,15 @@ export const AttachWhatsAppMediaInput = z
     fileId: IdSchema,
     bucket: z.string().min(1).max(63),
     key: z.string().min(1).max(300),
-    contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+    contentType: z.enum([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+      ...WHATSAPP_RECORDING_TYPES,
+    ]),
+    /** The file came as a sticker, which is shown in the chat and is never taken in as a document. */
+    sticker: z.boolean().default(false),
     size: z.number().int().min(1),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
   })

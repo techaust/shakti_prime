@@ -616,6 +616,43 @@ describe('sending, withdrawing and re-quoting', () => {
     });
   });
 
+  it('records once when the quote was sent, and nothing afterwards moves it', async () => {
+    const timesOf = async (id: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ state: string; sent_at: Date | null; state_changed_at: Date }[]>`
+          select state, sent_at, state_changed_at from quotes where id = ${id}`,
+      );
+      if (!row) throw new Error('no quote');
+      return row;
+    };
+    const draft = await sizedRooftopQuote();
+    expect((await timesOf(draft.id)).sent_at).toBeNull();
+    const quote = await sentQuote();
+    const sent = await timesOf(quote.id);
+    expect(sent.sent_at).toEqual(sent.state_changed_at);
+    // Sending again is refused and leaves the time as it was.
+    expect(await failure(lc, sendQuote, { entityId: E, quoteId: quote.id })).toMatchObject({
+      code: 'conflict',
+      reason: 'quote_transition_not_allowed',
+    });
+    expect((await timesOf(quote.id)).sent_at).toEqual(sent.sent_at);
+    // Replaced by a re-quote, the old quote keeps its time and the new draft has none.
+    const next = await run(lc, requoteQuote, { entityId: E, quoteId: quote.id });
+    expect(await timesOf(quote.id)).toMatchObject({ state: 'superseded', sent_at: sent.sent_at });
+    expect((await timesOf(next.id)).sent_at).toBeNull();
+    // Withdrawn: a sent quote keeps its time, a draft never had one.
+    const other = await sentQuote();
+    const otherSent = await timesOf(other.id);
+    for (const id of [other.id, draft.id]) {
+      await run(lc, withdrawQuote, { entityId: E, quoteId: id, reason: 'No longer needed' });
+    }
+    expect(await timesOf(other.id)).toMatchObject({
+      state: 'withdrawn',
+      sent_at: otherSent.sent_at,
+    });
+    expect(await timesOf(draft.id)).toMatchObject({ state: 'withdrawn', sent_at: null });
+  });
+
   it('refuses a colleague who does not own the lead, and another company, every change', async () => {
     const quote = await sizedRooftopQuote();
     const ref = { entityId: E, quoteId: quote.id };

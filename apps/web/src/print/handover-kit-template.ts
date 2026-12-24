@@ -91,10 +91,14 @@ export function renderHandoverKit(
           [kit.site.district, kit.site.pin].filter(Boolean).join(' '),
           state(kit.site.stateCode),
         ].filter((line): line is string => line !== null && line !== '');
-  const day = (value: string | null) =>
+  // What the records lack is the office's to see before the kit is made (`handoverKitPaperGaps()`), never
+  // the customer's: a date not recorded and a certificate not filed leave no line and no page.
+  const dated = (label: string, value: string | null) =>
     value === null
-      ? html`<span class="missing">${t('handoverKit.notRecorded')}</span>`
-      : formatDate(value);
+      ? ''
+      : html`<dt>${label}</dt>
+          <dd>${formatDate(value)}</dd>`;
+  const certificates = print.certificates.filter((c) => c.pages !== null && c.pages.length > 0);
   const certificateName = (key: HandoverKitCertificate['requirementKey']) =>
     t(`handoverKit.certificates.${key}`);
   const page = html`<!doctype html>
@@ -134,8 +138,8 @@ export function renderHandoverKit(
         <h3>${t('handoverKit.holdsTitle')}</h3>
         <ul class="holds">
           <li>${t('handoverKit.holds.cards')}</li>
-          <li>${t('handoverKit.holds.items')}</li>
-          <li>${t('handoverKit.holds.certificates')}</li>
+          ${kit.items.length === 0 ? '' : html`<li>${t('handoverKit.holds.items')}</li>`}
+          ${certificates.map((c) => html`<li>${certificateName(c.requirementKey)}</li>`)}
         </ul>
         ${
           kit.cmc === null
@@ -164,10 +168,8 @@ export function renderHandoverKit(
                         <dd class="product">${s.itemName}</dd>
                         <dt>${t('handoverKit.card.serial')}</dt>
                         <dd>${s.serialNo}</dd>
-                        <dt>${t('handoverKit.card.starts')}</dt>
-                        <dd>${day(s.startsOn)}</dd>
-                        <dt>${t('handoverKit.card.ends')}</dt>
-                        <dd>${day(s.endsOn)}</dd>
+                        ${dated(t('handoverKit.card.starts'), s.startsOn)}
+                        ${dated(t('handoverKit.card.ends'), s.endsOn)}
                       </dl>
                     </div>`,
                 )
@@ -195,21 +197,17 @@ export function renderHandoverKit(
                   </table>`
           }
         </section>
-        ${print.certificates.map(
+        ${certificates.map(
           (c) =>
             html`<section class="certificate">
               <h3>${certificateName(c.requirementKey)}</h3>
-              ${
-                c.pages === null || c.pages.length === 0
-                  ? html`<p class="missing">${t('handoverKit.notRecorded')}</p>`
-                  : c.pages.map(
-                      (image) =>
-                        html`<img
-                          src="${imageSource(image)}"
-                          alt="${certificateName(c.requirementKey)}"
-                        />`,
-                    )
-              }
+              ${(c.pages ?? []).map(
+                (image) =>
+                  html`<img
+                    src="${imageSource(image)}"
+                    alt="${certificateName(c.requirementKey)}"
+                  />`,
+              )}
             </section>`,
         )}
       </body>

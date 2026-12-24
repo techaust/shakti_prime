@@ -54,7 +54,7 @@ async function stored(
   at: Date,
   options: {
     entityId?: 1 | 2 | 3 | 4;
-    contentType?: 'image/jpeg' | 'application/pdf';
+    contentType?: 'image/jpeg' | 'application/pdf' | 'audio/ogg';
     checkedCopy?: boolean;
     fileId?: string;
   } = {},
@@ -121,6 +121,7 @@ describe('the WhatsApp media retention job', () => {
       contentType: 'application/pdf',
       checkedCopy: true,
     });
+    const voice = await stored(old(), { entityId: 2, contentType: 'audio/ogg' });
     const masked = pdf.key;
     const original = pdf.originalKey ?? '';
     const page = original.replace(/\.pdf$/, '-checked/p0001.jpg');
@@ -139,7 +140,7 @@ describe('the WhatsApp media retention job', () => {
     expect(dry).toMatchObject({ dryRun: true, done: true });
     expect(dry.removed).toBeGreaterThanOrEqual(2);
     expect(dry.orphansRemoved).toBeGreaterThanOrEqual(1);
-    for (const key of [photo.key, original, masked, page, fresh.key, orphan]) {
+    for (const key of [photo.key, voice.key, original, masked, page, fresh.key, orphan]) {
       expect(store.objects.has(key)).toBe(true);
     }
     for (const media of [photo, pdf, fresh]) {
@@ -153,7 +154,7 @@ describe('the WhatsApp media retention job', () => {
     const result = await runWhatsAppMediaRetention({ store, requestId: newId(), logger: silent });
     expect(result).toMatchObject({ dryRun: false, failed: 0, done: true });
     expect(result.removed).toBeGreaterThanOrEqual(2);
-    for (const key of [photo.key, original, masked, page, orphan]) {
+    for (const key of [photo.key, voice.key, original, masked, page, orphan]) {
       expect(store.objects.has(key)).toBe(false);
     }
     expect(store.objects.has(fresh.key)).toBe(true);

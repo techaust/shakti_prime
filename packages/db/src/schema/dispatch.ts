@@ -391,6 +391,10 @@ export const deliveryChallans = pgTable(
     check('delivery_challans_fy_check', sql`${t.fy} ~ '^[0-9]{4}-[0-9]{2}$'`),
     check('delivery_challans_no_check', sql`char_length(${t.challanNo}) between 1 and 60`),
     index('delivery_challans_pdf_idx').on(t.pdfFileId),
+    // ⌘K finds a dispatch by any part of its challan's number, through `app.dispatch_search_ids()`.
+    index('delivery_challans_challan_no_trgm_idx')
+      .using('gin', t.challanNo.op('gin_trgm_ops'))
+      .with({ fastupdate: false }),
   ],
 );
 

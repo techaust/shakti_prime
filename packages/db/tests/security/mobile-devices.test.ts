@@ -164,7 +164,10 @@ describe('who signs a phone out', () => {
   it('a holder of field.device.revoke for a company of the person, and nobody else', async () => {
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(engineerPhone))).toBe(1);
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(elsewherePhone))).toBe(0);
-    expect(await rowsAs(principalFor('executive', [3]), revoke(elsewherePhone))).toBe(1);
+    // The grant at all reads every phone, and signs out those of the request's companies.
+    expect(await rowsAs(principalFor('executive', [3]), revoke(elsewherePhone))).toBe(0);
+    expect(await rowsAs(principalFor('executive', [2]), revoke(elsewherePhone))).toBe(1);
+    expect(await rowsAs(principalFor('executive'), revoke(elsewherePhone))).toBe(1);
     // The person signs their own phone out only as themselves (SR1-L1, `mobile_devices_sign_out_own`):
     // a sign-out that names nobody, as an administrator's statement here does, breaks its check.
     await expect(

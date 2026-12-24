@@ -31,6 +31,7 @@ import {
   executeCommand,
   executeQuery,
   getRoleGrants as getRoleGrantsQuery,
+  invitationFacts,
   inviteUser as inviteUserCommand,
   listAuditPeople as listAuditPeopleQuery,
   listRoles as listRolesQuery,
@@ -46,7 +47,11 @@ import {
   suspendUser as suspendUserCommand,
 } from '@shakti/domain';
 import { auth } from '../auth/auth';
-import { clearSignInLock as clearLock, setPasswordMailFailed } from '../auth/create-auth';
+import {
+  clearSignInLock as clearLock,
+  setPasswordMailFailed,
+  withInvitation,
+} from '../auth/create-auth';
 import { currentSession, forgetPrincipal } from '../auth/current-principal';
 import { defaultAuthDeps } from '../auth/deps';
 import { twoFactorResetMail } from '../auth/mail-copy';
@@ -76,9 +81,17 @@ export async function inviteUser(
     );
     // The set-password link goes out through the auth module's own flow (no headers: an internal
     // call). Inviting someone still invited sends a fresh link, which withdraws the old one.
-    await auth.api.requestPasswordReset({
-      body: { email: user.email, redirectTo: '/set-password' },
-    });
+    const facts = await executeQuery(
+      principal,
+      { requestId: meta.requestId },
+      (ctx) => invitationFacts(ctx, user.id),
+      { name: 'invitationFacts' },
+    );
+    await withInvitation(facts, () =>
+      auth.api.requestPasswordReset({
+        body: { email: user.email, redirectTo: '/set-password' },
+      }),
+    );
     if (await setPasswordMailFailed(defaultAuthDeps(), user.id)) {
       throw new DomainError('integration_unavailable', 'the invitation email did not go out', {
         reason: 'invite_mail_failed',

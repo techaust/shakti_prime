@@ -29,7 +29,7 @@ export const buttonVariants = cva(
       },
       size: {
         default: 'h-control px-4 max-md:h-control-phone',
-        sm: 'h-8 px-3 text-sm max-md:h-control-phone',
+        sm: 'h-8 px-3 text-body max-md:h-control-phone',
         icon: 'size-control max-md:size-control-phone',
       },
     },
@@ -70,7 +70,8 @@ export function Button({
     <button
       type="button"
       {...props}
-      aria-disabled={pending || props.disabled === true || undefined}
+      // A caller's own mark stands: a button at the end of its range keeps the focus and says so.
+      aria-disabled={(pending || props.disabled === true || props['aria-disabled']) ?? undefined}
       aria-busy={pending || undefined}
       onClick={(e) => {
         if (pending) {

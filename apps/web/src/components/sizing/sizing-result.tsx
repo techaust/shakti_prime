@@ -10,7 +10,7 @@ import type {
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { oneOf } from '../../screens/audit';
+import { oneOf } from '../../screens/words';
 import { SIZING_ADVISORIES, SIZING_REASONS } from '../../screens/contract-values';
 import { formatQuantity } from '../../screens/sizing';
 import { momentValues } from '../date-time';

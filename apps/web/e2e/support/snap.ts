@@ -31,6 +31,16 @@ function alwaysMasked(page: Page): Locator[] {
 }
 
 /**
+ * The places of a mask that a picture shows: all of them on a whole page, and in a picture of one
+ * element only those inside it. A mask is drawn over everything, so a time on the page behind a
+ * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
+ */
+function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
+  if (element === undefined) return places;
+  return places.map((place) => place.and(element.locator('*')));
+}
+
+/**
  * Marks the masked values that take their width from their own text: an inline element or a
  * text-only item of a flex row (`data-snap-fixed`), a table cell holding one (`data-snap-cell`)
  * and its table (`data-snap-table`), whose heads keep their columns' minimum widths
@@ -97,7 +107,8 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
  * phone). Baselines are made and compared only on Linux, inside the Playwright image
  * (`pnpm --filter web e2e:snap`), so fonts and anti-aliasing match CI; elsewhere the call returns
  * without comparing, and no baseline is ever written from another system. `element` pictures one
- * part of the page alone (a card that floats over a page whose content changes from run to run).
+ * part of the page alone (a card that floats over a page whose content changes from run to run),
+ * with only the masked places inside it.
  * `screenHeight` pictures it on a screen of that height: a centred dialog taller than the usual
  * screen otherwise sits on a screen as tall as the page behind it, whose length other journeys
  * change, and a top at half a pixel made the picture one pixel taller or shorter from run to run
@@ -125,6 +136,8 @@ export async function snap(
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
     ];
+    // Every changing value on the page, those around an element too: a phone's page widens with a
+    // long value on it, and a dialog over it with the page.
     await markFixedWidths(changing);
     // An element taller than the screen is pictured by scrolling, which draws the fixed top bar
     // across it and leaves the masks where its values were before the scroll (the phone's Co-pilot
@@ -149,7 +162,7 @@ export async function snap(
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
-        mask: [...alwaysMasked(page), ...changing],
+        mask: shownIn(options.element, [...alwaysMasked(page), ...changing]),
         stylePath: SNAP_CSS,
       });
     } finally {

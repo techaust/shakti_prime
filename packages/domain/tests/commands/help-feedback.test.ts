@@ -4,8 +4,11 @@ import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type FeedbackSubmittedDto,
+  type FileDto,
+  type GuideRequestedDto,
   type NoticeBatchDto,
   type Principal,
+  type RetireRenderedFilesDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -20,10 +23,15 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
+import { recordRenderedFile } from '../../src/commands/files/record-rendered';
+import { retireRenderedFiles } from '../../src/commands/files/retire-rendered';
 import { requestGuide } from '../../src/commands/help/request-guide';
 import { submitFeedback } from '../../src/commands/help/submit-feedback';
 import { notifyEvent } from '../../src/commands/notifications/notify';
+import { uploadKey } from '../../src/files/limits';
+import { guideFileIds } from '../../src/help/guide-file';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { sha256Hex } from '../../src/ports/file-store';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -182,39 +190,188 @@ describe('help.feedback.submit', () => {
 });
 
 describe('help.guide.request', () => {
-  it("asks the render worker for the guide of the caller's own role, as a file the panel waits for", async () => {
-    const asked = await run<{ fileId: string; guide: string }>(caller, requestGuide, {
-      entityId: E,
-    });
-    expect(asked.guide).toBe('tele-caller');
-    const events = await asOutboxPublisher(
+  /** An edition of this run's own, so a file an earlier run printed is never found. */
+  const anEdition = () => sha256Hex(new TextEncoder().encode(newId()));
+  const ask = (by: Principal, edition: string, entityId = E, bucket = 'local') =>
+    run<GuideRequestedDto>(by, requestGuide, { entityId, edition, bucket });
+
+  const askedFor = (fileId: string) =>
+    asOutboxPublisher(
       (p) => p<{ type: string; payload_json: Record<string, unknown> }[]>`
-        select type, payload_json from outbox_events where aggregate_id = ${asked.fileId}`,
+        select type, payload_json from outbox_events where aggregate_id = ${fileId}`,
     );
-    expect(events).toEqual([
+
+  /** Records the guide's file as the render worker does once it is printed. */
+  const print = (fileId: string, entityId = E, documentVersion = 1, bucket = 'local') =>
+    run<FileDto>(
+      principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID }),
+      recordRenderedFile,
+      {
+        entityId,
+        fileId,
+        purpose: 'role_guide',
+        bucket,
+        key: uploadKey(entityId, 'role_guide', fileId, 'application/pdf'),
+        name: 'Guide for tele-callers.pdf',
+        size: 2048,
+        sha256: 'd'.repeat(64),
+        documentVersion,
+      },
+    );
+  const retire = (keepFileId: string, documentVersion = 1) =>
+    run<RetireRenderedFilesDto>(workers(), retireRenderedFiles, {
+      entityId: E,
+      purpose: 'role_guide',
+      keepFileId,
+      documentVersion,
+    });
+  const statusOf = async (id: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ status: string }[]>`select status from files where id = ${id}`,
+    );
+    return row?.status;
+  };
+
+  it("asks the render worker for the guide of the caller's own role, as a file the panel waits for", async () => {
+    const edition = anEdition();
+    const asked = await ask(caller, edition);
+    expect(asked).toEqual({
+      fileId: guideFileIds(E, 'tele-caller', edition)[0],
+      guide: 'tele-caller',
+    });
+    expect(await askedFor(asked.fileId)).toEqual([
       {
         type: 'print.document.requested',
         payload_json: { documentType: 'role_guide', documentId: asked.fileId, version: 1, v: 1 },
       },
     ]);
-    const exec2 = await run<{ guide: string }>(exec, requestGuide, { entityId: E });
-    expect(exec2.guide).toBe('executive');
+    // Another role's guide, and the same guide in another company, are files of their own.
+    const executives = await ask(exec, edition);
+    expect(executives.guide).toBe('executive');
+    const other = await createTestUser([{ entityId: 4, roleKey: 'tele_caller_cc' }]);
+    const elsewhere = await ask(principalFor('tele_caller_cc', [4], { id: other.id }), edition, 4);
+    expect(new Set([asked.fileId, executives.fileId, elsewhere.fileId]).size).toBe(3);
+  });
+
+  it('hands back an unchanged guide printed before, asking for nothing', async () => {
+    const edition = anEdition();
+    const { fileId } = await ask(caller, edition);
+    await print(fileId);
+    const colleague = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const again = await ask(principalFor('tele_caller_cc', [E], { id: colleague.id }), edition);
+    expect(again).toEqual({ fileId, guide: 'tele-caller' });
+    expect(await askedFor(fileId)).toHaveLength(1);
+    // A changed guide is another file.
+    expect((await ask(caller, anEdition())).fileId).not.toBe(fileId);
+  });
+
+  it('prints a guide again when the file printed before is in another store, where none opens it', async () => {
+    const edition = anEdition();
+    const ids = guideFileIds(E, 'tele-caller', edition);
+    const { fileId } = await ask(caller, edition);
+    await print(fileId);
+    // The environment's bucket changed (a restored database, a new bucket): the next id is asked
+    // for, printed, and from then on handed back.
+    const moved = await ask(caller, edition, E, 'local-2');
+    expect(moved.fileId).toBe(ids[1]);
+    expect(await askedFor(moved.fileId)).toHaveLength(1);
+    await print(moved.fileId, E, 1, 'local-2');
+    expect((await ask(caller, edition, E, 'local-2')).fileId).toBe(ids[1]);
+    expect(await askedFor(moved.fileId)).toHaveLength(1);
+    // A third store finds neither, and the first still finds its own.
+    expect((await ask(caller, edition, E, 'local-3')).fileId).toBe(ids[2]);
+    expect((await ask(caller, edition)).fileId).toBe(fileId);
+  });
+
+  it('gives two people asking at the same moment one file, recorded once', async () => {
+    const edition = anEdition();
+    const colleague = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const people = [caller, principalFor('tele_caller_cc', [E], { id: colleague.id })];
+    // Neither transaction commits until both have asked, so neither can see the other.
+    let asked = 0;
+    let bothAsked: () => void = () => undefined;
+    const both = new Promise<void>((resolve) => {
+      bothAsked = resolve;
+    });
+    const answers = await Promise.all(
+      people.map((person) =>
+        asPrincipal(person, async (context) => {
+          const answer = await runCommand(
+            requestGuide,
+            { context, audit, outbox },
+            { entityId: E, edition, bucket: 'local' },
+          );
+          asked += 1;
+          if (asked === people.length) bothAsked();
+          await both;
+          return answer;
+        }),
+      ),
+    );
+    const [fileId] = answers.map((answer) => answer.fileId);
+    expect(fileId).toBeDefined();
+    expect(answers.map((answer) => answer.fileId)).toEqual([fileId, fileId]);
+
+    // Their two jobs record it at the same moment too: one row, one audit row, one answer.
+    const recorded = await Promise.all([print(fileId ?? ''), print(fileId ?? '')]);
+    expect(recorded.map((file) => file.id)).toEqual([fileId, fileId]);
+    const [audited] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from audit_logs
+         where command = 'files.document.record' and aggregate_id = ${fileId ?? ''}
+           and after_json ->> 'fileStatus' = 'ready'`,
+    );
+    expect(audited?.n).toBe(1);
+  });
+
+  it('retires a guide’s earlier editions alone, and prints one that comes back afresh', async () => {
+    const [first, second] = [anEdition(), anEdition()];
+    const before = await ask(caller, first);
+    await print(before.fileId);
+    const executives = await ask(exec, first);
+    await print(executives.fileId, E, 7);
+    const after = await ask(caller, second);
+    await print(after.fileId);
+
+    const { keys } = await retire(after.fileId);
+    expect(keys).toContain(uploadKey(E, 'role_guide', before.fileId, 'application/pdf'));
+    expect(await statusOf(before.fileId)).toBe('rejected');
+    expect(await statusOf(after.fileId)).toBe('ready');
+    expect(await statusOf(executives.fileId)).toBe('ready');
+    expect(await retire(after.fileId)).toEqual({ retired: 0, keys: [] });
+
+    // The first edition again (a release taken back): its file is gone, so a new one is asked for.
+    const back = await ask(caller, first);
+    expect(back.fileId).toBe(guideFileIds(E, 'tele-caller', first)[1]);
+    expect(await askedFor(back.fileId)).toHaveLength(1);
+    await print(back.fileId);
+    expect((await retire(back.fileId)).retired).toBe(1);
+    expect((await ask(caller, first)).fileId).toBe(back.fileId);
+  });
+
+  it('retires nothing for a guide of another version, or with no version named', async () => {
+    const { fileId } = await ask(caller, anEdition());
+    await print(fileId);
+    await expect(retire(fileId, 7)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(
+      run(workers(), retireRenderedFiles, {
+        entityId: E,
+        purpose: 'role_guide',
+        keepFileId: fileId,
+      }),
+    ).rejects.toMatchObject({ code: 'validation_failed' });
   });
 
   it('is refused to a role with no guide, to an agent and for a company outside the request', async () => {
     const hr = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }]);
     await expect(
-      run(principalFor('hr_admin', [E], { id: hr.id }), requestGuide, { entityId: E }),
+      ask(principalFor('hr_admin', [E], { id: hr.id }), anEdition()),
     ).rejects.toMatchObject({ code: 'not_found' });
     const agent = principalFor('agent:concierge', [E], {
       id: AGENT_PRINCIPAL_IDS['agent:concierge'],
     });
-    await expect(run(agent, requestGuide, { entityId: E })).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(run(caller, requestGuide, { entityId: 4 })).rejects.toMatchObject({
-      code: 'forbidden',
-    });
+    await expect(ask(agent, anEdition())).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(ask(caller, anEdition(), 4)).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 

@@ -1,38 +1,29 @@
 'use client';
 
-import type {
-  CallLeadDto,
-  CallQueueItemDto,
-  CallQueuePageDto,
-  DispositionDto,
-} from '@shakti/contracts';
-import { Button, cn, EmptyState, StatusBadge, toast, type StatusTone } from '@shakti/ui';
+import type { CallLeadDto, CallQueueItemDto, CallQueuePageDto } from '@shakti/contracts';
+import { Button, cn, EmptyState, StatusBadge, type StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CallBar, type DialledCall } from './call-bar';
-import { CallPlan } from './call-plan';
-import { dialNumber, listCallQueue, loadCallLead, logCall } from '../../actions/calling';
-import {
-  isTypingTarget,
-  nextLead,
-  outcomeForKey,
-  outcomeNeeds,
-  shortcutFor,
-  type OutcomeNeed,
-} from '../../screens/calling';
+import { LeadCall } from './call-plan';
+import { listCallQueue } from '../../actions/calling';
+import { isTypingTarget, nextLead, outcomeForKey, shortcutFor } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
-import { DialNumber, Key, Outcomes, Panel, Search, savedMessage } from './calling-parts';
-import type { OutcomeDetail } from './outcome-dialog';
+import { useQuery } from '../screens/use-command';
+import { DialNumber, Key, Outcomes, Panel, Search, UnsavedCalls } from './calling-parts';
+import { useCallLogging } from './use-call-logging';
+import { useOpenLead } from './use-open-lead';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
 
-// The detail dialog loads when an outcome first needs it.
-const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.OutcomeDialog));
+// The detail dialog loads when an outcome first needs it. Without a `loading` of its own the whole
+// page would give way to its loading screen meanwhile, the open lead and its call with it.
+const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.OutcomeDialog), {
+  loading: () => null,
+});
 
 const REASON_TONE: Record<CallQueueItemDto['reason'], StatusTone> = {
   call_due: 'accent',
@@ -204,43 +195,12 @@ export function CallingScreen({
 }) {
   const t = useTranslations('calling');
   const [queue, setQueue] = useState(initialQueue);
-  const [lead, setLead] = useState<CallLeadDto | null>(initialLead);
+  const { lead, leaving, open, reread, headingRef, pending, failure } = useOpenLead(initialLead);
   const copilot = useCopilot(lead);
-  const [shown, setShown] = useState<string | undefined>();
-  // When Dial showed the number: the call's start, which calling hours are checked on (DOM-6).
-  const [dialledAt, setDialledAt] = useState<string | undefined>();
-  // A call placed from the screen (T3): its log takes the provider call's start and length.
-  const [dialled, setDialled] = useState<DialledCall | undefined>();
-  // Dialled calls saved on this screen: the call bar is mounted afresh after each, so a saved
-  // dialled call is never sent again with the next log.
-  const [saves, setSaves] = useState(0);
-  const [picked, setPicked] = useState<{ outcome: DispositionDto; need: OutcomeNeed }>();
   const searchRef = useRef<HTMLInputElement>(null);
-  const workspaceRef = useRef<HTMLHeadingElement>(null);
 
-  const leadQuery = useQuery<CallLeadDto>();
   const queueQuery = useQuery<CallQueuePageDto>();
   const moreQuery = useQuery<CallQueuePageDto>();
-  const dial = useQuery<{ e164: string; dialledAt: string }>();
-  // One form per lead: another lead's call is sent under a key of its own.
-  const save = useCommand(logCall, lead?.opportunityId);
-
-  const open = useCallback(
-    (ref: { entityId: number; opportunityId: string }) => {
-      setShown(undefined);
-      setDialledAt(undefined);
-      // Only the lead's reference: the input is strict, and a queue row or a lead carries more.
-      const input = { entityId: ref.entityId, opportunityId: ref.opportunityId };
-      leadQuery.load(
-        () => loadCallLead(input),
-        (loaded) => {
-          setLead(loaded);
-          workspaceRef.current?.focus();
-        },
-      );
-    },
-    [leadQuery],
-  );
 
   const refreshQueue = useCallback(() => {
     queueQuery.load(
@@ -249,66 +209,17 @@ export function CallingScreen({
     );
   }, [queueQuery, callerId]);
 
-  const showNumber = useCallback(() => {
-    if (lead === null) return;
-    dial.load(
-      () => dialNumber({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
-      (n) => {
-        setShown(n.e164);
-        setDialledAt(n.dialledAt);
-      },
-    );
-  }, [dial, lead]);
+  // A call saved: the lead and the queue are read again. The workspace takes the keyboard back,
+  // unless the caller is already typing the next lead's name.
+  const saved = useCallback(() => {
+    reread(() => {
+      if (!isTypingTarget(document.activeElement)) headingRef.current?.focus();
+    });
+    refreshQueue();
+  }, [reread, headingRef, refreshQueue]);
 
-  const saveCall = useCallback(
-    (outcome: DispositionDto, detail: OutcomeDetail | Record<string, never> = {}) => {
-      if (lead === null) return;
-      // The dialled call this log saves: only the open lead's. Another lead's stays for its own
-      // log (T3 re-check 12).
-      const linked = dialled?.opportunityId === lead.opportunityId ? dialled : undefined;
-      save.run(
-        {
-          entityId: lead.entityId,
-          opportunityId: lead.opportunityId,
-          dispositionId: outcome.id,
-          ...(linked !== undefined
-            ? {
-                providerCallId: linked.providerCallId,
-                ...(linked.durationSeconds === undefined
-                  ? {}
-                  : { durationSeconds: linked.durationSeconds }),
-              }
-            : dialledAt === undefined
-              ? {}
-              : { startedAt: dialledAt }),
-          ...detail,
-        },
-        (result) => {
-          setPicked(undefined);
-          if (linked !== undefined) {
-            setDialled((current) =>
-              current?.providerCallId === linked.providerCallId ? undefined : current,
-            );
-            setSaves((n) => n + 1);
-          }
-          toast.success(savedMessage(t, result));
-          open(lead);
-          refreshQueue();
-        },
-      );
-    },
-    [lead, save, t, open, refreshQueue, dialledAt, dialled],
-  );
-
-  const pick = useCallback(
-    (outcome: DispositionDto) => {
-      if (lead === null || !lead.canLog || lead.consentWithdrawn || save.pending) return;
-      const need = outcomeNeeds(outcome.nextAction, lead.state);
-      if (need === undefined) saveCall(outcome);
-      else setPicked({ outcome, need });
-    },
-    [lead, save.pending, saveCall],
-  );
+  const calling = useCallLogging(lead, leaving, saved);
+  const { pick, showNumber, picked, dial, saving } = calling;
 
   const goNext = useCallback(() => {
     const next = nextLead(queue.items, lead?.opportunityId);
@@ -377,21 +288,22 @@ export function CallingScreen({
         />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        <FailureMessage failure={leadQuery.failure} />
+        <FailureMessage failure={failure} />
+        <UnsavedCalls calls={calling.unsaved} onOpen={open} onClose={calling.settled} />
         {lead === null ? (
           <EmptyState message={t('lead.empty')} />
         ) : (
           <>
             <section
               aria-labelledby="calling-lead"
-              aria-busy={leadQuery.pending}
+              aria-busy={pending}
               className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col gap-1">
                   <h2
                     id="calling-lead"
-                    ref={workspaceRef}
+                    ref={headingRef}
                     tabIndex={-1}
                     className="text-h2 truncate outline-none"
                   >
@@ -419,13 +331,19 @@ export function CallingScreen({
               </div>
               <DialNumber
                 lead={lead}
-                shown={shown}
+                shown={calling.shown}
                 failure={dial.failure}
                 pending={dial.pending}
+                leaving={leaving}
                 onShow={showNumber}
               />
-              <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
-              <CallBar key={saves} lead={lead} dialKey onCall={setDialled} />
+              <LeadCall
+                lead={lead}
+                dialKey
+                saved={calling.saved}
+                leaving={leaving}
+                onCall={calling.onDialled}
+              />
               <p className="text-sm">
                 {lead.nextCall === null ? (
                   t('lead.noNextCall')
@@ -446,12 +364,12 @@ export function CallingScreen({
             </section>
             <Outcomes
               lead={lead}
-              pending={save.pending}
+              pending={saving || leaving}
               onPick={pick}
               suggestedId={copilot.preselectId}
             />
-            <FailureMessage failure={picked === undefined ? save.failure : undefined} />
-            <CopilotPanel copilot={copilot} />
+            <FailureMessage failure={picked === undefined ? calling.failure : undefined} />
+            <CopilotPanel copilot={copilot} leaving={leaving} />
             <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
               <ScriptCard lead={lead} />
               <Checklist lead={lead} />
@@ -470,17 +388,17 @@ export function CallingScreen({
           </>
         )}
       </div>
-      {picked === undefined || lead === null ? null : (
+      {picked === undefined ? null : (
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}
-          pending={save.pending}
-          failure={save.failure}
+          pending={saving}
+          failure={calling.failure}
           onSave={(detail) => {
-            saveCall(picked.outcome, detail);
+            calling.saveCall(picked.outcome, detail);
           }}
           onCancel={() => {
-            setPicked(undefined);
+            calling.setPicked(undefined);
           }}
         />
       )}

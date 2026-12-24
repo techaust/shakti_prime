@@ -5,6 +5,7 @@ import {
   ArchiveKitInput,
   CreateItemInput,
   CreateKitInput,
+  hasGrant,
   ListItemsInput,
   SetPumpCurveInput,
   UpdateItemInput,
@@ -14,6 +15,7 @@ import {
   type ItemPageDto,
   type KitDetailDto,
   type KitPageDto,
+  type Principal,
 } from '@shakti/contracts';
 import {
   archiveItem as archiveItemCommand,
@@ -27,15 +29,46 @@ import {
   getKit as getKitQuery,
   listItems as listItemsQuery,
   listKits as listKitsQuery,
+  principalForAll,
+  requestCoversAllCompanies,
   setPumpCurve as setPumpCurveCommand,
   updateItem as updateItemCommand,
   updateKit as updateKitCommand,
 } from '@shakti/domain';
+import { currentSession } from '../auth/current-principal';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
 // Thin wrappers (docs/06-api.md §4): parse → request context → command or query → DTO. The
 // catalogue is shared by every company; the commands check `catalogue.write`.
+
+/**
+ * Who may add and change items and kits, which every company shares: the caller `now`; the caller
+ * once they choose `all_companies` at the top of the screen; an `executive`, for a caller who works
+ * in some of the companies only and has no such choice; or nobody is asked (`none`), for a caller
+ * whose role changes no products.
+ */
+export type CatalogueWrite = 'now' | 'all_companies' | 'executive' | 'none';
+
+/** Whether the caller may change the catalogue as they view it now, and else who can. */
+export async function readCatalogueWrite(): Promise<ActionResult<CatalogueWrite>> {
+  return toResult('readCatalogueWrite', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    const writesFor = async (who: Principal | undefined): Promise<boolean> =>
+      who !== undefined &&
+      hasGrant(who.permissions, 'catalogue.write', 'entity') &&
+      executeQuery(who, { requestId }, (context) => requestCoversAllCompanies(context), {
+        name: 'readCatalogueWrite',
+      });
+    if (!hasGrant(principal.permissions, 'catalogue.write', 'entity')) return 'none';
+    if (await writesFor(principal)) return 'now';
+    const session = await currentSession();
+    const everywhere =
+      session === undefined ? undefined : principalForAll(principal, session.access);
+    return (await writesFor(everywhere)) ? 'all_companies' : 'executive';
+  });
+}
 
 export async function createItem(
   rawInput: unknown,
@@ -163,12 +196,20 @@ export async function archiveKit(
   });
 }
 
+/**
+ * The catalogue's reads ask for what opens its screen: a reader of prices, or whoever keeps the
+ * catalogue (docs/07-security.md §3.2). Items and kits carry no price.
+ */
+function checkCatalogueReader(principal: Principal): void {
+  if (hasGrant(principal.permissions, 'catalogue.write', 'entity')) return;
+  checkPermission(principal, 'pricing.read', 'entity');
+}
+
 /** Catalogue › Items: a page of the catalogue, sorted and filtered on the server. */
 export async function listItems(rawInput: unknown): Promise<ActionResult<ItemPageDto>> {
   return toResult('listItems', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const input = parseInput(ListItemsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => listItemsQuery(context, input), {
@@ -181,8 +222,7 @@ export async function listItems(rawInput: unknown): Promise<ActionResult<ItemPag
 export async function listKits(rawInput: unknown): Promise<ActionResult<KitPageDto>> {
   return toResult('listKits', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => listKitsQuery(context, rawInput), {
       name: 'listKits',
@@ -194,8 +234,7 @@ export async function listKits(rawInput: unknown): Promise<ActionResult<KitPageD
 export async function getItem(rawInput: unknown): Promise<ActionResult<ItemDetailDto>> {
   return toResult('getItem', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => getItemQuery(context, rawInput), {
       name: 'getItem',
@@ -207,8 +246,7 @@ export async function getItem(rawInput: unknown): Promise<ActionResult<ItemDetai
 export async function getKit(rawInput: unknown): Promise<ActionResult<KitDetailDto>> {
   return toResult('getKit', async () => {
     const principal = await signedIn();
-    // The catalogue screen opens with pricing.read; its reads ask for the same (docs/07-security.md §3.2).
-    checkPermission(principal, 'pricing.read', 'entity');
+    checkCatalogueReader(principal);
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (context) => getKitQuery(context, rawInput), {
       name: 'getKit',
