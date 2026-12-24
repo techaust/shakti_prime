@@ -73,6 +73,19 @@ $$;
 revoke execute on function app.privacy_whose(uuid[], uuid[]) from public, readonly_reporter, app_user;
 --> statement-breakpoint
 
+-- The same of a telephone number's people, where several known people settle it: nothing else says
+-- who wrote or rang on a family's one number, the enquiry least of all (every chat is put on the
+-- customer's newest one), so it is 'unclear' and no later proof is looked at.
+create or replace function app.privacy_whose_number(p_found uuid[], p_people uuid[]) returns text
+  language sql stable set search_path = '' as $$
+  select coalesce(app.privacy_whose(p_found, p_people),
+                  case when pg_catalog.cardinality(p_found) > 0 then 'unclear' end)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_whose_number(uuid[], uuid[])
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
+
 -- Whether words name someone: one of these names (as app.person_name_key() writes them) or the
 -- last ten digits of one of these numbers. A longer name of someone else that holds one of them is
 -- taken out first, so "Ram Kumar" is not read as "Ram".
@@ -163,19 +176,24 @@ begin
   chat as materialized (
     select th.id, th.entity_id, th.account_id, th.opportunity_id, th.created_at, th.wa_id,
            th.last_inbound_at,
-           app.privacy_whose(array(
+           app.privacy_whose_number(array(
              select p.contact_id from public.contact_phones p
               where p.id = th.contact_phone_id or p.e164 = '+' || th.wa_id
                  or p.e164 = (select l.e164 from public.contact_phones l where l.id = th.contact_phone_id)),
              p_people) as by_phone
       from public.whatsapp_threads th where th.account_id = any (p_accounts)),
-  -- So does a call.
+  -- So does a call. One kept as maybe another person's, when somebody with its number was erased,
+  -- has no number since, and is still nobody's by its enquiry.
   call as materialized (
     select pc.id, pc.entity_id, o.account_id, pc.opportunity_id, pc.started_at,
-           app.privacy_whose(array(
+           coalesce(app.privacy_whose_number(array(
              select p.contact_id from public.contact_phones p
               where p.e164 = (select l.e164 from public.contact_phones l where l.id = pc.contact_phone_id)),
-             p_people) as by_phone,
+             p_people),
+             case when pc.contact_phone_id is null
+                   and exists (select 1 from public.privacy_request_items i
+                                where i.kind = 'call' and i.record_id = pc.id and i.choice = 'keep')
+                  then 'unclear' end) as by_phone,
            exists (select 1 from public.files f
                     where f.id in (pc.recording_file_id, pc.transcript_file_id) and f.deleted_at is null)
              or exists (select 1 from public.copilot_notes n where n.provider_call_id = pc.id) as holds
@@ -294,8 +312,9 @@ begin
       from thread x where x.wa_id is not null
     union all
     select 'call', c.id, c.entity_id, c.account_id, c.started_at,
-           coalesce(c.by_phone, (select l.w from lead l where l.id = c.opportunity_id),
-                    -- Only its time and outcome: nothing to ask about.
+           -- One that holds only its time and outcome leaves nothing to ask about.
+           coalesce(case when c.by_phone = 'unclear' and not c.holds then 'other' else c.by_phone end,
+                    (select l.w from lead l where l.id = c.opportunity_id),
                     case when not c.holds then 'other' end), null
       from call c
     union all
@@ -867,6 +886,8 @@ declare
   v_audit_rows uuid[] := '{}';
   v_waiting jsonb;
   v_kept_by_choice uuid[];
+  v_kept_chats uuid[];
+  v_kept_calls uuid[];
 begin
   if v_actor is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -975,7 +996,13 @@ begin
   v_threads := array(select x.id from public.whatsapp_threads x
                       where x.account_id = any (v_full) or x.id = any (v_shared.chats)
                          or (x.contact_phone_id = any (v_phone_ids)
-                             and not (coalesce(x.account_id = any (v_person_only), false))));
+                             and not (coalesce(x.account_id = any (v_person_only), false))
+                             and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts)));
+  -- One there on a number somebody else has too stays, and is told as what may be theirs.
+  v_kept_chats := array(select x.id from public.whatsapp_threads x
+                         where x.contact_phone_id = any (v_phone_ids) and x.wa_id is not null
+                           and not (x.id = any (v_threads))
+                           and not (coalesce(x.account_id = any (v_person_only), false)));
   -- DP1b (review 8): the chats are locked, in id order, before anything on them is erased, so a
   -- message or a paper the WhatsApp path adds at the same time waits for the erasure.
   perform 1 from public.whatsapp_threads x where x.id = any (v_threads) order by x.id for update;
@@ -985,7 +1012,17 @@ begin
                            join public.opportunities o on o.id = pc.opportunity_id
                           where pc.opportunity_id = any (v_full_leads) or pc.id = any (v_shared.calls)
                              or (pc.contact_phone_id = any (v_phone_ids)
-                                 and not (o.account_id = any (v_person_only))));
+                                 and not (o.account_id = any (v_person_only))
+                                 and app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+  v_kept_calls := array(select pc.id from public.provider_calls pc
+                         join public.opportunities o on o.id = pc.opportunity_id
+                        where pc.contact_phone_id = any (v_phone_ids) and not (pc.id = any (v_person_calls))
+                          and not (o.account_id = any (v_person_only))
+                          and (exists (select 1 from public.files f
+                                        where f.id in (pc.recording_file_id, pc.transcript_file_id)
+                                          and f.deleted_at is null)
+                               or exists (select 1 from public.copilot_notes n
+                                           where n.provider_call_id = pc.id)));
   v_orders := array(select so.id from public.sales_orders so
                      where so.account_id = any (v_full) or so.id = any (v_shared.orders)
                         or so.opportunity_id = any (v_shared.leads));
@@ -1216,7 +1253,8 @@ begin
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('sizings', v_n);
 
-  -- A chat that stays because the number is another person's too is theirs from here on.
+  -- A chat that stays because the number is another person's too is theirs from here on. A call's
+  -- number is only ever cleared: app.privacy_shared_records() goes by the choice that kept it.
   update public.whatsapp_threads x
      set contact_phone_id = o.id, updated_by = v_actor
     from (select distinct on (th.id) th.id as thread_id, p.id
@@ -1224,7 +1262,7 @@ begin
             join public.contact_phones mine on mine.id = th.contact_phone_id
             join public.contact_phones p on p.e164 = mine.e164 and not (p.contact_id = any (v_contacts))
             join public.account_contacts ac on ac.contact_id = p.contact_id
-             and ac.account_id = any (v_person_only)
+             and (ac.account_id = any (v_person_only) or ac.account_id = th.account_id)
            where th.contact_phone_id = any (v_phone_ids) and not (th.id = any (v_threads))
            order by th.id, p.created_at, p.id) o
    where x.id = o.thread_id;
@@ -1425,7 +1463,12 @@ begin
        from public.serials s
       where s.account_id = any (v_full) or s.id = any (v_shared.serials) having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'consents', 'count', pg_catalog.count(*), 'reason', 'consent_proof')
-       from public.consents k where k.contact_id = any (v_contacts) having pg_catalog.count(*) > 0)
+       from public.consents k where k.contact_id = any (v_contacts) having pg_catalog.count(*) > 0),
+    -- On another customer, by a number the asker and somebody else both have.
+    case when pg_catalog.cardinality(v_kept_chats) > 0 then pg_catalog.jsonb_build_object(
+      'record', 'chats', 'count', pg_catalog.cardinality(v_kept_chats), 'reason', 'may_be_others') end,
+    case when pg_catalog.cardinality(v_kept_calls) > 0 then pg_catalog.jsonb_build_object(
+      'record', 'calls', 'count', pg_catalog.cardinality(v_kept_calls), 'reason', 'may_be_others') end
   ], null))::jsonb
     || (select coalesce(pg_catalog.jsonb_agg(k.value order by p.n, k.n), '[]'::jsonb)
           from pg_catalog.jsonb_array_elements(v_parts) with ordinality p(value, n),
@@ -1787,6 +1830,7 @@ declare
   -- What is shown to be another person's.
   v_others uuid[] := '{}';
   -- On a customer others share: what is shown to be the person's own, and what is not shown to be.
+  -- With the second, on any customer, a chat or a call of a number somebody else has too.
   v_own uuid[] := '{}';
   v_unshown uuid[] := '{}';
   v_own_orders uuid[] := '{}';
@@ -1919,7 +1963,8 @@ begin
     select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id) filter (where s.shared and s.whose = 'asker'), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id)
-                      filter (where s.shared and s.whose in ('unclear', 'held')), '{}'::uuid[]),
+                      filter (where (s.shared and s.whose in ('unclear', 'held'))
+                                or (s.kind in ('chat', 'call') and s.whose = 'unclear')), '{}'::uuid[]),
            coalesce(pg_catalog.array_agg(s.record_id)
                       filter (where s.shared and s.whose = 'asker' and s.kind = 'order'), '{}'::uuid[])
       into v_others, v_own, v_unshown, v_own_orders
@@ -1929,9 +1974,15 @@ begin
     -- The names that tell the person from the customers' other people.
     v_own_names := (select n.asker_names from app.privacy_telling(v_people, v_contacts) n);
   else
-    v_others := array(select s.record_id from app.privacy_shared_records(v_accounts, v_contacts) s
-                       where s.whose = 'other');
+    select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id)
+                      filter (where s.kind in ('chat', 'call') and s.whose = 'unclear'), '{}'::uuid[])
+      into v_others, v_unshown
+      from app.privacy_shared_records(v_accounts, v_contacts) s;
   end if;
+  -- A paper a chat brought is no more shown to be theirs than the chat.
+  v_unshown := v_unshown || array(select i.document_id from public.document_intakes i
+                                   where i.thread_id = any (v_unshown) and i.document_id is not null);
   v_leads := array(select l from pg_catalog.unnest(v_leads) l where not (l = any (v_others))
                    union
                    select o.id from public.opportunities o where o.id = any (v_own) and o.entity_id = p_entity);
@@ -1972,14 +2023,14 @@ begin
                                        where pc.call_id = k.id and pc.contact_phone_id is not null
                                          and not (pc.contact_phone_id = any (v_phones)))
                       and not exists (select 1 from public.provider_calls pc
-                                       where pc.call_id = k.id and pc.id = any (v_unshown))
+                                       where pc.call_id = k.id and pc.id = any (v_others || v_unshown))
                    union
                    select pc.call_id from public.provider_calls pc
                      left join public.opportunities o on o.id = pc.opportunity_id
                     where pc.entity_id = p_entity and pc.call_id is not null
                       and pc.contact_phone_id = any (v_phones)
-                      and not (pc.id = any (v_unshown))
-                      and (not v_customer_wide or o.account_id = any (v_accounts || v_people)
+                      and not (pc.id = any (v_others || v_unshown))
+                      and (o.account_id = any (v_accounts || v_people)
                            or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
   return jsonb_build_object(
     'people', (select coalesce(jsonb_agg(jsonb_build_object(

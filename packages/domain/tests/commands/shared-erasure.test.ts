@@ -202,21 +202,25 @@ async function chat(
   return { id, file: media };
 }
 
-/** A recorded call about a lead to a number, with what the Co-pilot wrote from it. */
+/** A recorded call about a lead to a number, logged by its caller, with what the Co-pilot wrote. */
 async function call(
   leadId: string,
   phoneId: string | null,
   words: string,
 ): Promise<{ id: string; file: string }> {
   const recording = await file('call_recording', 'call.mp3');
-  const id = newId();
+  const [id, logged] = [newId(), newId()];
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      await tx`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series,
+                                  disposition_id, attempt_no, started_at, duration_s)
+        select ${logged}, 1, ${leadId}, ${exec.id}, 'outbound', '140', d.id, 1, now(), 30
+          from call_dispositions d where d.entity_id is null or d.entity_id = 1 order by d.id limit 1`;
       await tx`insert into provider_calls (id, entity_id, opportunity_id, contact_phone_id, caller_id, direction,
                                            series, purpose, provider_call_sid, status, started_at, ended_at,
-                                           duration_s, recording_file_id)
+                                           duration_s, recording_file_id, call_id)
         values (${id}, 1, ${leadId}, ${phoneId}, ${exec.id}, 'outbound', '140', 'promotional', ${`sid-${id}`},
-                'completed', now(), now(), 30, ${recording})`;
+                'completed', now(), now(), 30, ${recording}, ${logged})`;
       await tx`insert into copilot_notes (id, entity_id, opportunity_id, provider_call_id, kind, body, created_by)
         values (${newId()}, 1, ${leadId}, ${id}, 'call_summary', ${words}, ${exec.id})`;
     }),
@@ -327,6 +331,25 @@ async function signedProject(account: string, orderId: string, signer: string): 
   );
   await sign(id, signer);
   return id;
+}
+
+/** An identity paper a chat brought for a project's step, filed. */
+async function sentPaper(project: string, account: string, threadId: string, last4: string) {
+  const filed = await paper(account, 'card.jpg', last4, project);
+  const source = await file('whatsapp_media', 'card.jpg');
+  const request = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key,
+                                              requirement_keys, requested_on, requested_by)
+        values (${request}, 1, ${project}, ${account}, 'survey', array['identity_proof'], current_date, ${exec.id})`;
+      await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
+                                             message_id, source_file_id, state, sender_is_customer, scan_clean,
+                                             masked_file_id, sensitive, classified_at, document_id, created_by)
+        values (${newId()}, 1, ${request}, ${project}, ${account}, ${threadId}, ${newId()}, ${source}, 'ready',
+                true, true, ${filed.file}, true, now(), ${filed.id}, ${exec.id})`;
+    }),
+  );
 }
 
 /** What the person's own copy holds. */
@@ -652,15 +675,35 @@ describe('an erasure asked for by lead', () => {
 });
 
 describe('a family on one phone', () => {
-  it('is asked about the chat, and what is kept is the other person’s from then on', async () => {
+  // WhatsApp's webhook puts every chat on the customer's newest lead, whoever wrote it: the lead
+  // proves nothing of a number two of them have (review 2, H1).
+  it.each([
+    ['with no lead', false],
+    ['on the lead made with the asker', true],
+  ])('is asked about a chat and a call %s, and what is kept is the other’s', async (_, onLead) => {
     const first = await customer();
     const asks = await someone(first);
     const stays = await addPerson(first.account, { phone: asks.phone });
-    const shared = await chat(first.account, asks, 'Please send the price');
+    const shared = await chat(
+      first.account,
+      asks,
+      'Please send the price',
+      onLead ? first.lead : null,
+    );
+    const rang = await call(first.lead, asks.phoneId, 'He wants the bill for the shop');
     const answer = await erase(contact(asks.person), 'keep');
-    expect(lines(answer.asked)).toEqual([`chat:${shared.id}`]);
-    expect(answer.asked[0]?.text).toBe('Please send the price');
-    expect(answer.kept).toContainEqual({ record: 'chats', count: 1, reason: 'may_be_others' });
+    expect(lines(answer.asked)).toEqual([`call:${rang.id}`, `chat:${shared.id}`]);
+    expect(answer.asked.find((i) => i.kind === 'chat')?.text).toBe('Please send the price');
+    for (const record of ['chats', 'calls'] as const)
+      expect(answer.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
+    expect(await gone([rang.file])).toEqual([]);
+    expect(await rowsOf('copilot_notes', 'provider_call_id', rang.id)).toHaveLength(1);
+    // With somebody else on the customer still, theirs is the chat, and the call is asked about.
+    const third = await addPerson(first.account);
+    expect(lines(await itemsOf(await inHand('erasure', contact(stays.person))))).toEqual([
+      `call:${rang.id}`,
+    ]);
+    await erase(contact(third.person), 'keep');
     expect(await rowsOf('whatsapp_threads', 'id', shared.id)).toMatchObject([
       { row: { wa_id: asks.phone.slice(1), contact_phone_id: stays.phoneId } },
     ]);
@@ -671,11 +714,33 @@ describe('a family on one phone', () => {
     expect(await gone([shared.file])).toEqual([shared.file]);
   });
 
+  it('keeps a chat and a call on a number the asker has too, on a customer that is not theirs', async () => {
+    const [mine, hers] = [await customer(), await customer()];
+    const asks = await someone(mine);
+    const other = await addPerson(hers.account, { phone: asks.phone });
+    const [chatted, rang] = [
+      await chat(hers.account, asks, 'The well is dry'),
+      await call(hers.lead, asks.phoneId, 'She asked for a visit'),
+    ];
+    // On a customer nobody of the number is a person of, a number of theirs alone is proof enough.
+    const alone = await customer();
+    const reached = await chat(hers.account, await someone(alone), 'From his own phone');
+    const answer = await erase(contact(asks.person));
+    expect(await gone([chatted.file, rang.file])).toEqual([]);
+    for (const record of ['chats', 'calls'] as const)
+      expect(answer.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
+    expect(await rowsOf('whatsapp_threads', 'id', chatted.id)).toMatchObject([
+      { row: { wa_id: asks.phone.slice(1), contact_phone_id: other.phoneId } },
+    ]);
+    await erase(contact(alone.person));
+    expect(await gone([reached.file])).toEqual([reached.file]);
+  });
+
   it('loses the chat when it is chosen to be erased', async () => {
     const first = await customer();
     const asks = await someone(first);
     const stays = await addPerson(first.account, { phone: asks.phone });
-    const shared = await chat(first.account, asks, 'Please send the price');
+    const shared = await chat(first.account, asks, 'Please send the price', first.lead);
     await erase(contact(asks.person), 'erase');
     expect(await gone([shared.file])).toEqual([shared.file]);
     expect(await rowsOf('contact_phones', 'contact_id', stays.person)).toHaveLength(1);
@@ -1197,8 +1262,16 @@ describe('the asker’s own copy on a customer others share', () => {
     const asks = await someone(first);
     const stays = await addPerson(first.account, { phone: asks.phone });
     const words = testTag(10);
-    await chat(first.account, asks, `Family words ${words}`);
+    await chat(first.account, asks, `Family words ${words}`, first.lead);
     await call(first.lead, asks.phoneId, `Family call ${words}`);
+    // The same with a number of one person's alone, which is all in their copy.
+    const alone = await customer();
+    await addPerson(alone.account);
+    await chat(alone.account, await someone(alone), 'Alone', alone.lead);
+    await call(alone.lead, (await someone(alone)).phoneId, 'Alone');
+    const whole = await copyOf(contact(alone.person));
+    expect(whole.messages).toHaveLength(1);
+    expect(whole.calls).toHaveLength(1);
     for (const who of [asks, stays]) {
       const copy = await copyOf(contact(who.person));
       expect(JSON.stringify(copy)).not.toContain(words);
@@ -1207,6 +1280,31 @@ describe('the asker’s own copy on a customer others share', () => {
     }
     expect((await copyOf(contact(asks.person))).leads).toHaveLength(1);
     expect((await copyOf(contact(stays.person))).leads).toEqual([]);
+  });
+
+  it.each([
+    ['none of a number somebody of another customer has too', true],
+    ['all of a number that is theirs alone', false],
+  ])('holds, on their own customer, %s', async (_, shared) => {
+    const [mine, hers] = [await customer(), await customer()];
+    const asks = await someone(mine);
+    await addPerson(hers.account, shared ? { phone: asks.phone } : {});
+    const words = testTag(10);
+    const sent = await chat(mine.account, asks, `Whose words ${words}`, mine.lead);
+    await call(mine.lead, asks.phoneId, `Whose call ${words}`);
+    const so = await order(mine.account, mine.lead, mine.site);
+    const project = await signedProject(mine.account, so.id, mine.personName);
+    await sentPaper(project, mine.account, sent.id, '6422');
+    const n = shared ? 0 : 1;
+    for (const subject of [contact(asks.person), { kind: 'lead', id: mine.lead }]) {
+      const copy = await copyOf(subject);
+      const text = JSON.stringify(copy);
+      expect(text.includes(words), subject.kind).toBe(!shared);
+      expect(text.includes('6422'), subject.kind).toBe(!shared);
+      expect(copy.messages, subject.kind).toHaveLength(n);
+      expect(copy.calls, subject.kind).toHaveLength(n);
+      expect(copy.leads, subject.kind).toHaveLength(1);
+    }
   });
 
   it('gives a chat on a number they share with somebody of another customer to neither', async () => {
