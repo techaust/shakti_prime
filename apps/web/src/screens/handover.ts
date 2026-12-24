@@ -4,7 +4,6 @@
 
 import type { CmcState, HandoverMilestone, ProjectMilestoneSendDto } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
-import type { Route } from 'next';
 
 /** The two messages a handover sends, in the order they go. */
 export const HANDOVER_MESSAGES: readonly HandoverMilestone[] = ['installed', 'handover_kit'];
@@ -55,18 +54,6 @@ export function cmcRenewable(state: CmcState): boolean {
 
 /** The register's states, in the order its filter shows them, due first. */
 export const CMC_REGISTER_STATES: readonly CmcState[] = ['due', 'active', 'expired', 'renewed'];
-
-/** The register filtered by one state, in one company. */
-export function cmcRegisterHref(entityId: number, state: CmcState): Route {
-  return `/projects/cmc?company=${String(entityId)}&state=${state}` as Route;
-}
-
-/** The register's state a `?state=` value names, due for anything else. */
-export function cmcRegisterState(value: string | undefined): CmcState {
-  return (CMC_REGISTER_STATES as readonly string[]).includes(value ?? '')
-    ? (value as CmcState)
-    : 'due';
-}
 
 /** How long the tab waits for a kit being prepared, asking every `HANDOVER_KIT_POLL_MS`. */
 export const HANDOVER_KIT_POLL_MS = 2_000;

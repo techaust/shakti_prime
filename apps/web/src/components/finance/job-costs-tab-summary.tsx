@@ -56,7 +56,7 @@ export async function JobCostsTabSummary({
             id: type,
             name: t(`types.${type}`),
             value: Math.max(0, Number(rollup.costs[type])),
-            valueText: formatRupees(rollup.costs[type]),
+            text: formatRupees(rollup.costs[type]),
           }))}
         />
       </Section>
@@ -105,7 +105,7 @@ function Money({
         value={formatRupees(size(margin))}
         comparison={{
           text:
-            share === undefined
+            share === null
               ? t('costsTab.noShare')
               : t(isLoss(margin) ? 'costsTab.lossShare' : 'costsTab.profitShare', {
                   share: share.replace('-', ''),
