@@ -9,7 +9,6 @@ import type {
 import {
   Button,
   DataGrid,
-  DateInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -38,8 +37,10 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
-import { adjustLeave, deactivateEmployee } from '../../actions/hr';
+import { adjustLeave } from '../../actions/hr';
 import { formatDate, formatDateTime, formatPhone } from '../../screens/format';
+import { leaveNotBack } from '../../screens/leaving';
+import type { LeavingFacts } from '../leaving/left-question';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -60,28 +61,37 @@ const AskLeaveForPersonDialog = dynamic(() =>
   import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
 );
 
+const LeftQuestion = dynamic(() => import('../leaving/left-question').then((m) => m.LeftQuestion));
+
+const ReinstateQuestion = dynamic(() =>
+  import('../leaving/reinstate-question').then((m) => m.ReinstateQuestion),
+);
+
 // Its page's budget is small, so each question about a leave loads when it is first asked. One that
 // cannot be fetched says so, and the next press tries again.
 const loadTakeBack = () => import('./take-back-dialog').then((m) => m.TakeBackDialog);
 const loadCancelLeave = () => import('./cancel-leave-dialog').then((m) => m.CancelLeaveDialog);
 
-type Open = 'edit' | 'ask' | 'left' | 'balance';
+type Open = 'edit' | 'ask' | 'left' | 'balance' | 'back';
 
 /**
  * A person's page (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): their details,
  * shift and manager, each leave balance, and their newest requests and balance changes. HR edits
- * the record, records the day the person left, grants or corrects leave and asks for leave for the
- * person, who may have no sign-in of their own. A waiting request is taken back, and approved leave
+ * the record, records the day the person left or puts them back on the staff list, grants or
+ * corrects leave and asks for leave for the person, who may have no sign-in of their own. A waiting request is taken back, and approved leave
  * cancelled whole or in part, by whoever the read says may.
  */
 export function PersonScreen({
   sheet,
   companies,
   canEdit,
+  leaving,
 }: {
   sheet: EmployeeSheetDto;
   companies: readonly CompanyOption[];
   canEdit: boolean;
+  /** What HR's question before *Mark as left* says; given to whoever keeps the staff list. */
+  leaving?: LeavingFacts | undefined;
 }) {
   const t = useTranslations('hr.person');
   const hr = useTranslations('hr');
@@ -105,6 +115,9 @@ export function PersonScreen({
   const actionGone = useRef(false);
   const { employee, shift } = sheet;
   const editable = canEdit && employee.active;
+  const companyNames = Object.fromEntries(
+    companies.flatMap((c) => (c.id === null ? [] : [[c.id, c.name]])),
+  ) as Record<number, string>;
 
   const ask = (what: Open, button: HTMLButtonElement) => {
     opener.current = button;
@@ -307,6 +320,17 @@ export function PersonScreen({
             {t('markLeft')}
           </Button>
         </div>
+      ) : canEdit ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={(e) => {
+              ask('back', e.currentTarget);
+            }}
+          >
+            {t('putBack')}
+          </Button>
+        </div>
       ) : null}
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
         {details.map(([label, value]) => (
@@ -394,24 +418,40 @@ export function PersonScreen({
           onClose={close}
           onSaved={saved}
         />
+      ) : open === 'left' ? (
+        <LeftQuestion
+          employeeId={employee.id}
+          name={employee.name}
+          facts={leaving ?? { leaving: undefined, closesItself: false, standing: undefined }}
+          companies={companyNames}
+          returnFocusTo={returnFocusTo}
+          onLinkSignIn={() => {
+            setOpen('edit');
+          }}
+          onClose={close}
+          onDone={saved}
+        />
+      ) : open === 'back' ? (
+        <ReinstateQuestion
+          employeeId={employee.id}
+          name={employee.name}
+          leftOn={employee.leftOn}
+          leaveNotBack={
+            employee.leftOn === null ? [] : leaveNotBack(sheet.requests, employee.leftOn)
+          }
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onDone={saved}
+        />
       ) : open === undefined ? null : (
         <Frame returnFocusTo={returnFocusTo} onClose={close}>
-          {open === 'left' ? (
-            <LeftForm
-              employeeId={employee.id}
-              name={employee.name}
-              onClose={close}
-              onSaved={saved}
-            />
-          ) : (
-            <BalanceForm
-              employeeId={employee.id}
-              name={employee.name}
-              balances={sheet.balances}
-              onClose={close}
-              onSaved={saved}
-            />
-          )}
+          <BalanceForm
+            employeeId={employee.id}
+            name={employee.name}
+            balances={sheet.balances}
+            onClose={close}
+            onSaved={saved}
+          />
         </Frame>
       )}
     </div>
@@ -439,66 +479,6 @@ function Frame({
         {children}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Records the day a person left. */
-function LeftForm({
-  employeeId,
-  name,
-  onClose,
-  onSaved,
-}: {
-  employeeId: string;
-  name: string;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const t = useTranslations('hr.person.leftForm');
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(deactivateEmployee);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['leftOn']);
-  const [missing, setMissing] = useState(false);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const leftOn = formText(new FormData(e.currentTarget), 'leftOn');
-    if (leftOn === '') {
-      setMissing(true);
-      return;
-    }
-    setMissing(false);
-    run({ id: employeeId, leftOn }, () => {
-      toast.success(t('saved'));
-      onSaved();
-    });
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>{t('title', { name })}</DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
-      </DialogHeader>
-      <Field
-        id="employee-left-on"
-        label={t('leftOn')}
-        helper={t('dateHelper')}
-        error={missing ? t('leftOnMissing') : fieldError('leftOn')}
-      >
-        <DateInput name="leftOn" />
-      </Field>
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
-        </Button>
-        <Button type="submit" variant="danger" pending={pending}>
-          {t('submit')}
-        </Button>
-      </DialogFooter>
-    </form>
   );
 }
 

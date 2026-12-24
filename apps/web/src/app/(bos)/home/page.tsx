@@ -17,6 +17,7 @@ import {
   // RP1b
   homeMargins,
 } from '../../../actions/home';
+import { listLeftSignIns, listNightClosed } from '../../../actions/hr';
 import { myProgress, teamProgress } from '../../../actions/targets';
 import {
   AccountsSection,
@@ -33,6 +34,8 @@ import {
 } from '../../../components/home/report-sections';
 import { BriefingCard } from '../../../components/home/briefing-card';
 import { MarginsBlock } from '../../../components/home/margins';
+import { ClosedLastNight } from '../../../components/leaving/closed-last-night';
+import { LeftSignIns } from '../../../components/leaving/left-sign-ins';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
@@ -155,6 +158,44 @@ async function BriefingPart({
   );
 }
 
+/**
+ * Who left and can still sign in, for whoever manages people, and whose sign-in the last night
+ * closed, for them and for HR (docs/03-roadmap-appendix/phase5.md §6.4). Nothing on most days.
+ */
+async function LeavingPart({
+  companies,
+  managesPeople,
+  keepsStaffList,
+}: {
+  companies: Companies;
+  managesPeople: boolean;
+  keepsStaffList: boolean;
+}) {
+  const [left, closed] = await Promise.all([
+    managesPeople ? listLeftSignIns() : undefined,
+    listNightClosed(),
+  ]);
+  return (
+    <>
+      {left === undefined ? null : left.ok ? (
+        <LeftSignIns left={left.data} companies={companies} />
+      ) : (
+        <FailureMessage failure={firstFailure(left)} />
+      )}
+      {closed.ok ? (
+        <ClosedLastNight
+          closed={closed.data}
+          companies={companies}
+          canPutBack={keepsStaffList}
+          canOpen={managesPeople}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(closed)} />
+      )}
+    </>
+  );
+}
+
 /** Each check's list, by its menu entry (`nav.ts`). */
 const CHECK_LISTS = {
   leads_unassigned: 'leads',
@@ -233,7 +274,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access } = await screenAccess(navRequires('home'));
+  const { principal, access, can } = await screenAccess(navRequires('home'));
   const query = await searchParams;
   const t = await getTranslations('home');
   const auth = await getTranslations('auth.home');
@@ -265,6 +306,8 @@ export default async function HomePage({
   const view = tabs ? homeView(query.view) : 'own';
   // AG3: the morning card shows once, before the first of the Executive's and the Manager's parts.
   const briefingAt = held.find((s) => s === 'executive' || s === 'manager');
+  const managesPeople = can('admin.users.write', 'all');
+  const keepsStaffList = can('hr.employee.write', 'all');
   const links: Partial<Record<keyof typeof CHECK_LISTS, Route>> = {};
   for (const [check, id] of Object.entries(CHECK_LISTS) as [keyof typeof CHECK_LISTS, string][]) {
     const item = shortcuts.find((s) => s.id === id);
@@ -322,6 +365,13 @@ export default async function HomePage({
           label={inventoryWords('views')}
           own={inventoryWords('ownView')}
           inventory={inventoryWords('inventoryView')}
+        />
+      ) : null}
+      {managesPeople || keepsStaffList ? (
+        <LeavingPart
+          companies={companies}
+          managesPeople={managesPeople}
+          keepsStaffList={keepsStaffList}
         />
       ) : null}
       {/* H4: the Inventory view reads only its own figures, in place of the person's sections. */}

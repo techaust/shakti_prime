@@ -227,6 +227,7 @@ export {
 
 // Leave and time away.
 export {
+  REINSTATE_REASON_MAX,
   LEAVE_REQUEST_STATES,
   LEAVE_MOVEMENT_KINDS,
   ISO_WEEKDAYS,

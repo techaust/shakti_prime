@@ -6,6 +6,7 @@ import {
   CreateEmployeeInput,
   DeactivateEmployeeInput,
   DecideLeaveInput,
+  EmployeeLeavingInput,
   GetEmployeeInput,
   HrChoicesInput,
   LeaveWithdrawalInput,
@@ -13,6 +14,8 @@ import {
   ListHolidaysInput,
   ListLeaveTypesInput,
   ListShiftsInput,
+  PersonStandingInput,
+  ReinstateEmployeeInput,
   RequestLeaveInput,
   SetHolidayInput,
   SetLeaveTypeInput,
@@ -20,6 +23,7 @@ import {
   UpdateEmployeeInput,
   WithdrawLeaveInput,
   type EmployeeDto,
+  type EmployeeLeavingDto,
   type EmployeePageDto,
   type EmployeeSheetDto,
   type HolidayDto,
@@ -32,6 +36,9 @@ import {
   type LeaveTypeListDto,
   type LeaveWithdrawalDto,
   type LeaveWithdrawnDto,
+  type LeftSignInsDto,
+  type NightClosedDto,
+  type PersonStandingDto,
   type ShiftDto,
   type ShiftListDto,
 } from '@shakti/contracts';
@@ -50,7 +57,12 @@ import {
   listEmployees as listEmployeesQuery,
   listHolidays as listHolidaysQuery,
   listLeaveTypes as listLeaveTypesQuery,
+  listLeftSignIns as listLeftSignInsQuery,
+  listNightClosed as listNightClosedQuery,
   listShifts as listShiftsQuery,
+  readEmployeeLeaving as readEmployeeLeavingQuery,
+  readPersonStanding as readPersonStandingQuery,
+  reinstateEmployee as reinstateEmployeeCommand,
   rejectLeave as rejectLeaveCommand,
   requestLeave as requestLeaveCommand,
   setHoliday as setHolidayCommand,
@@ -123,6 +135,20 @@ export async function deactivateEmployee(
     'deactivateEmployee',
     DeactivateEmployeeInput,
     deactivateEmployeeCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** The same staff record goes on, from the day the person is back. */
+export async function reinstateEmployee(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<EmployeeDto>> {
+  return hrCommand(
+    'reinstateEmployee',
+    ReinstateEmployeeInput,
+    reinstateEmployeeCommand,
     rawInput,
     idempotencyKey,
   );
@@ -300,6 +326,56 @@ export async function listHolidays(rawInput: unknown): Promise<ActionResult<Holi
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => listHolidaysQuery(ctx, input), {
       name: 'listHolidays',
+    });
+  });
+}
+
+/** What HR is told of a person's sign-in before it marks them as left. */
+export async function readEmployeeLeaving(
+  rawInput: unknown,
+): Promise<ActionResult<EmployeeLeavingDto>> {
+  return toResult('readEmployeeLeaving', async () => {
+    const principal = await signedIn();
+    const input = parseInput(EmployeeLeavingInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readEmployeeLeavingQuery(ctx, input), {
+      name: 'readEmployeeLeaving',
+    });
+  });
+}
+
+/** What still stands in the name of a person who leaves or left. */
+export async function readPersonStanding(
+  rawInput: unknown,
+): Promise<ActionResult<PersonStandingDto>> {
+  return toResult('readPersonStanding', async () => {
+    const principal = await signedIn();
+    const input = parseInput(PersonStandingInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readPersonStandingQuery(ctx, input), {
+      name: 'readPersonStanding',
+    });
+  });
+}
+
+/** Who left and can still sign in, for whoever manages people. */
+export async function listLeftSignIns(): Promise<ActionResult<LeftSignInsDto>> {
+  return toResult('listLeftSignIns', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => listLeftSignInsQuery(ctx), {
+      name: 'listLeftSignIns',
+    });
+  });
+}
+
+/** Whose sign-in the last night closed because they left, for the Executives and HR. */
+export async function listNightClosed(): Promise<ActionResult<NightClosedDto[]>> {
+  return toResult('listNightClosed', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => listNightClosedQuery(ctx), {
+      name: 'listNightClosed',
     });
   });
 }

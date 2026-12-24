@@ -102,7 +102,7 @@ export function personHref(userId: string): Route {
 
 /** Whether a row's changes wait for every company to be viewed, which the screen then says. */
 export function needsEveryCompany(user: UserDto, selfId: string): boolean {
-  return user.id !== selfId && user.status !== 'offboarded' && !user.canChangeAccess;
+  return user.id !== selfId && !user.canChangeAccess;
 }
 
 /**
@@ -114,9 +114,11 @@ export function userActions(user: UserDto, selfId: string) {
   const gone = user.status === 'offboarded';
   const access = !self && user.canChangeAccess;
   return {
-    changeRoles: access && !gone,
+    // Of somebody whose sign-in is closed too: they come back in the roles they are to have.
+    changeRoles: access,
     suspend: access && (user.status === 'active' || user.status === 'invited'),
-    reactivate: access && user.status === 'suspended',
+    reactivate: access && (user.status === 'suspended' || gone),
+    inviteAgain: access && user.status === 'invited' && user.entityRoles.length > 0,
     resetAuthenticator: access && !gone && user.twoFactorEnabled,
     liftLock: !self && !gone,
     // Somebody who lost their role in a company can still own open leads there.

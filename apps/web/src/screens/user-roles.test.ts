@@ -154,6 +154,7 @@ describe('row actions', () => {
       false,
       false,
       false,
+      false,
     ]);
   });
 
@@ -176,23 +177,37 @@ describe('row actions', () => {
     }
   });
 
-  it('says so for such a person, never for oneself or a person who left', () => {
+  it('says so for such a person, one who left included, never for oneself', () => {
     const elsewhere = { canChangeAccess: false } as const;
     expect(needsEveryCompany(user(elsewhere), 'me')).toBe(true);
     expect(needsEveryCompany(user({}), 'me')).toBe(false);
     expect(needsEveryCompany(user({ ...elsewhere, id: 'me' }), 'me')).toBe(false);
-    expect(needsEveryCompany(user({ ...elsewhere, status: 'offboarded' }), 'me')).toBe(false);
+    expect(needsEveryCompany(user({ ...elsewhere, status: 'offboarded' }), 'me')).toBe(true);
   });
 
-  it('offers reactivation only to a suspended person, and a reset only when an app is set up', () => {
+  it('offers reactivation to a person whose sign-in is closed for either reason, and a reset only when an app is set up', () => {
     expect(userActions(user({ status: 'suspended' }), 'me')).toMatchObject({
       suspend: false,
       reactivate: true,
     });
     expect(userActions(user({ twoFactorEnabled: false }), 'me').resetAuthenticator).toBe(false);
     expect(userActions(user({ status: 'offboarded' }), 'me')).toMatchObject({
-      changeRoles: false,
+      // They come back in the roles they are to have, and in no other.
+      changeRoles: true,
+      reactivate: true,
+      suspend: false,
       liftLock: false,
+      inviteAgain: false,
     });
+  });
+
+  it('offers the invitation again only to somebody still invited', () => {
+    const held = [{ entityId: 1, roleKey: 'store_manager' as const, teamId: null }];
+    const again = (over: Partial<UserDto>) =>
+      userActions(user({ entityRoles: held, ...over }), 'me').inviteAgain;
+    expect(again({ status: 'invited' })).toBe(true);
+    expect(again({ status: 'active' })).toBe(false);
+    expect(again({ status: 'suspended' })).toBe(false);
+    expect(again({ status: 'invited', canChangeAccess: false })).toBe(false);
   });
 });

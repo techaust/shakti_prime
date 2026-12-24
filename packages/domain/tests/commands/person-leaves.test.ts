@@ -5,6 +5,7 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type CloseLeftSignInsDto,
   type EmployeeDto,
+  type EntityRoleInput,
   type NoticeBatchDto,
   type Principal,
   type RoleKey,
@@ -34,15 +35,25 @@ import { setUserRoles } from '../../src/commands/admin/set-user-roles';
 import { archiveTeam } from '../../src/commands/admin/teams';
 import { reactivateUser, suspendUser } from '../../src/commands/admin/user-status';
 import { closeLeftSignIns } from '../../src/commands/hr/close-left-sign-ins';
-import { createEmployee, deactivateEmployee } from '../../src/commands/hr/employees';
+import {
+  createEmployee,
+  deactivateEmployee,
+  reinstateEmployee,
+  updateEmployee,
+} from '../../src/commands/hr/employees';
 import { notifyEvent, scanNotices } from '../../src/commands/notifications/notify';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { readEmployeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
+import {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from '../../src/queries/hr/leaving';
 import { listUsers } from '../../src/queries/admin/list-users';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { heldCommand, meets } from '../held-command';
+import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
 
 // What happens to somebody's sign-in when they leave (docs/03-roadmap-appendix/phase5.md §6.4). The
 // suites never clean staff records, so every check reads the people it made itself.
@@ -114,9 +125,44 @@ async function onStaff(userId: string, name: string, entityId: number): Promise<
 const leaves = (employeeId: string, leftOn: string) =>
   run<EmployeeDto>(hr, deactivateEmployee, { id: employeeId, leftOn });
 
-/** Back on the staff list, as no command does yet. */
-const takenBack = (employeeId: string) =>
-  asMigrator((m) => m`update employees set active = true, left_on = null where id = ${employeeId}`);
+/** Back on the staff list, from the day after their last one. */
+const takenBack = async (employeeId: string, who: Principal = hr) => {
+  const [row] = await asMigrator(
+    (m) => m<{ back: string }[]>`
+      select (left_on + 1)::text as back from employees where id = ${employeeId}`,
+  );
+  return run<EmployeeDto>(who, reinstateEmployee, {
+    id: employeeId,
+    backFrom: row?.back,
+    reason: 'marked by mistake',
+  });
+};
+
+/** The staff record as HR's form sends it, with another sign-in or none. */
+const linked = async (employeeId: string, userId: string | null, who: Principal = hr) => {
+  const [row] = await asMigrator(
+    (m) => m<{ name: string }[]>`select name from employees where id = ${employeeId}`,
+  );
+  return run<EmployeeDto>(who, updateEmployee, {
+    id: employeeId,
+    userId,
+    name: row?.name,
+    phone: null,
+    managerId: null,
+    shiftId: null,
+    office: null,
+    joinedOn: '2024-04-01',
+  });
+};
+
+/** Taken off the record so many days ago. */
+const unlinkedDaysAgo = (employeeId: string, days: number) =>
+  asMigrator(
+    (m) => m`update employees set former_user_on = ${day(-days)} where id = ${employeeId}`,
+  );
+
+const inCompany = (...entityIds: number[]): EntityRoleInput[] =>
+  entityIds.map((entityId) => ({ entityId, roleKey: 'store_manager' as const }));
 
 const statusOf = async (userId: string) => {
   const [row] = await asMigrator(
@@ -154,8 +200,11 @@ describe('what waits: who left and can still sign in', () => {
     const named = {
       userId: p.id,
       name: p.name,
-      companies: [{ entityId: E, employeeId: p.employeeId, leftOn: day(1) }],
+      companies: [
+        { entityId: E, roleKey: 'store_manager', employeeId: p.employeeId, leftOn: day(1) },
+      ],
       onStaffElsewhere: false,
+      takenOff: false,
       canChangeAccess: true,
     };
     expect(await waiting(exec, p.id, midnight)).toEqual(named);
@@ -211,10 +260,104 @@ describe('what waits: who left and can still sign in', () => {
     await leaves(p.employeeId, day(-1));
     await leaves(second, day(-2));
     expect((await waiting(exec, p.id))?.companies).toEqual([
-      { entityId: OTHER, employeeId: second, leftOn: day(-2) },
-      { entityId: E, employeeId: p.employeeId, leftOn: day(-1) },
+      { entityId: OTHER, roleKey: 'store_manager', employeeId: second, leftOn: day(-2) },
+      { entityId: E, roleKey: 'store_manager', employeeId: p.employeeId, leftOn: day(-1) },
     ]);
     expect((await waiting(single, p.id))?.companies).toHaveLength(1);
+  });
+
+  it('names somebody on no staff list any more wherever a role remains, though none does in the company they left', async () => {
+    const third = 2;
+    const p = await staff(inCompany(E, OTHER, third));
+    await leaves(p.employeeId, day(-1));
+    // Their role in the company they left goes first: the other two still open.
+    await run(exec, setUserRoles, { userId: p.id, entityRoles: inCompany(OTHER, third) });
+    expect(await waiting(exec, p.id)).toMatchObject({
+      companies: [
+        { entityId: third, employeeId: null, leftOn: null },
+        { entityId: OTHER, employeeId: null, leftOn: null },
+      ],
+      onStaffElsewhere: false,
+      canChangeAccess: true,
+    });
+    // An Executive of a company that has no staff record of theirs reads of its own role, no day.
+    const elsewhere = await createTestExecutive([OTHER]);
+    expect(await waiting(elsewhere, p.id)).toMatchObject({
+      companies: [{ entityId: OTHER, leftOn: null }],
+      canChangeAccess: false,
+    });
+    expect(await waiting(single, p.id)).toBeUndefined();
+    await run(exec, suspendUser, { userId: p.id });
+    expect(await statusOf(p.id)).toBe('offboarded');
+    expect(await waiting(exec, p.id)).toBeUndefined();
+  });
+
+  it('never names somebody who was on no staff list, whatever roles they hold', async () => {
+    const adviser = await createTestUser(inCompany(E, OTHER));
+    expect(await waiting(exec, adviser.id, morning(9))).toBeUndefined();
+  });
+
+  it('counts a staff list of a company put away for nobody', async () => {
+    const p = await staff(inCompany(E, OTHER));
+    await onStaff(p.id, p.name, OTHER);
+    await leaves(p.employeeId, day(-1));
+    const undo = new Error('rolled back');
+    // In a transaction that is rolled back: the suites share the companies.
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          const elsewhere = async () => {
+            const [row] = await tx<{ elsewhere: boolean }[]>`
+              select on_staff_elsewhere as elsewhere
+                from app.left_staff(${day(0)}::date, array['active'], ${p.id}::uuid)
+               where entity_id = ${E}`;
+            return row?.elsewhere;
+          };
+          expect(await elsewhere()).toBe(true);
+          await tx`update entities set archived_at = now() where id = ${OTHER}`;
+          expect(await elsewhere()).toBe(false);
+          await tx`select set_config('app.user_id', ${exec.id}, true),
+                          set_config('app.entity_ids', ${`{${exec.entityIds.join(',')}}`}, true),
+                          set_config('app.permissions', ${serializeGrants(exec.permissions)}, true)`;
+          const [left] = await tx<{ left: boolean }[]>`
+            select app.person_has_left(${p.id}::uuid, ${day(0)}::date) as left`;
+          expect(left?.left).toBe(true);
+          throw undo;
+        }),
+      ),
+    ).rejects.toBe(undo);
+  });
+
+  it('names somebody whose sign-in was taken off a record that ended within 30 days, as such', async () => {
+    const soon = await staff();
+    const late = await staff();
+    const moved = await staff();
+    for (const p of [soon, late, moved]) await linked(p.employeeId, null);
+    await unlinkedDaysAgo(soon.employeeId, 31);
+    await unlinkedDaysAgo(late.employeeId, 32);
+    expect(await waiting(exec, soon.id)).toBeUndefined();
+    for (const p of [soon, late, moved]) await leaves(p.employeeId, day(-1));
+    expect(await waiting(exec, soon.id)).toMatchObject({
+      companies: [{ entityId: E, employeeId: soon.employeeId, leftOn: day(-1) }],
+      takenOff: true,
+    });
+    expect(await waiting(exec, late.id)).toBeUndefined();
+    // On a staff record of their own again, they are no longer taken for the one who left.
+    expect(await waiting(exec, moved.id)).toBeDefined();
+    await onStaff(moved.id, moved.name, E);
+    expect(await waiting(exec, moved.id)).toBeUndefined();
+  });
+
+  it('forgets whose sign-in was taken off once it is linked again', async () => {
+    const p = await staff();
+    await linked(p.employeeId, null);
+    await linked(p.employeeId, p.id);
+    const other = await createTestUser(inCompany(E));
+    await linked(p.employeeId, other.id);
+    await linked(p.employeeId, p.id);
+    await leaves(p.employeeId, day(-1));
+    expect(await waiting(exec, p.id)).toMatchObject({ takenOff: false });
+    expect(await waiting(exec, other.id)).toMatchObject({ takenOff: true });
   });
 
   it('names an invited person too, whose invitation still opens a sign-in', async () => {
@@ -242,29 +385,44 @@ describe('what waits: who left and can still sign in', () => {
 });
 
 describe("HR's question before Mark as left", () => {
-  const canSignIn = async (who: Principal, id: string) =>
-    (await asPrincipal(who, (ctx) => readEmployeeSignIn(ctx, { id }))).canSignIn;
+  const ask = (who: Principal, id: string) =>
+    asPrincipal(who, (ctx) => readEmployeeLeaving(ctx, { id }));
 
-  it('says whether the person can sign in to this company', async () => {
+  it("says how the person's sign-in stands, and that a record has none linked", async () => {
     const p = await staff();
     const invited = await staff(undefined, { status: 'invited', password: false });
     const closed = await staff(undefined, { status: 'suspended' });
-    const { id: noSignIn } = await run<EmployeeDto>(hr, createEmployee, {
-      entityId: E,
-      name: `No sign-in ${TAG}`,
-      joinedOn: '2024-04-01',
-      userId: null,
-      phone: null,
-      managerId: null,
-      shiftId: null,
-      office: null,
-    });
-    expect(await canSignIn(hr, p.employeeId)).toBe(true);
-    expect(await canSignIn(hr, invited.employeeId)).toBe(true);
-    expect(await canSignIn(hr, closed.employeeId)).toBe(false);
-    expect(await canSignIn(hr, noSignIn)).toBe(false);
+    expect(await ask(hr, p.employeeId)).toEqual({ signIn: 'open', someoneTold: true });
+    expect(await ask(hr, invited.employeeId)).toMatchObject({ signIn: 'open' });
+    expect(await ask(hr, closed.employeeId)).toMatchObject({ signIn: 'closed' });
+    // The link taken off: HR is told so, not that the person cannot sign in.
+    await linked(p.employeeId, null);
+    expect(await ask(hr, p.employeeId)).toMatchObject({ signIn: 'none' });
     // From another company the person is not there to ask about.
-    expect(await canSignIn({ ...hr, entityIds: [OTHER] }, p.employeeId)).toBe(false);
+    await expect(ask({ ...hr, entityIds: [OTHER] }, invited.employeeId)).rejects.toMatchObject({
+      details: { reason: 'employee_missing' },
+    });
+  });
+
+  it('says so when nobody would hear of it: they are the only Executive where they work', async () => {
+    const p = await staff([{ entityId: E, roleKey: 'executive' }]);
+    expect(await ask(hr, p.employeeId)).toEqual({ signIn: 'open', someoneTold: true });
+    const undo = new Error('rolled back');
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`update users set status = 'suspended' where id <> ${p.id} and id in (
+                     select r.user_id from user_entity_roles r join roles o on o.id = r.role_id
+                      where o.key = 'executive' and r.entity_id = ${E})`;
+          await tx`select set_config('app.user_id', ${hr.id}, true),
+                          set_config('app.entity_ids', ${`{${hr.entityIds.join(',')}}`}, true),
+                          set_config('app.permissions', ${serializeGrants(hr.permissions)}, true)`;
+          const [row] = await tx`select * from app.employee_leaving(${p.employeeId}::uuid)`;
+          expect(row).toEqual({ sign_in: 'open', someone_told: false });
+          throw undo;
+        }),
+      ),
+    ).rejects.toBe(undo);
   });
 
   it('is refused to a General Manager and to an agent', async () => {
@@ -273,7 +431,7 @@ describe("HR's question before Mark as left", () => {
       gm,
       principalFor('agent:chief', [E], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
     ]) {
-      await expect(canSignIn(who, p.employeeId)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(ask(who, p.employeeId)).rejects.toMatchObject({ code: 'forbidden' });
     }
   });
 });
@@ -288,12 +446,12 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     );
     return batch.notices.map((n) => n.userId);
   };
-  /** Everybody the scan told of the staff record; it hands on what does not fit one batch. */
-  const scan = async (employeeId: string, now: Date) => {
+  /** Everybody the scan told of the person; it hands on what does not fit one batch. */
+  const scan = async (userId: string, now: Date, entityId = E) => {
     const told: string[] = [];
     for (let i = 0; i < 20; i += 1) {
-      const batch = await run<NoticeBatchDto>(workers(), scanNotices, { entityId: E }, now);
-      told.push(...batch.notices.filter((n) => n.subjectId === employeeId).map((n) => n.userId));
+      const batch = await run<NoticeBatchDto>(workers([entityId]), scanNotices, { entityId }, now);
+      told.push(...batch.notices.filter((n) => n.subjectId === userId).map((n) => n.userId));
       if (batch.notices.length === 0) break;
     }
     return told;
@@ -327,7 +485,7 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(new Set(told).size).toBe(told.length);
     // The delivery repeated, and the scan after it.
     expect(await tell(p.employeeId)).toEqual([]);
-    expect(await scan(p.employeeId, morning(0))).toEqual([]);
+    expect(await scan(p.id, morning(0))).toEqual([]);
   });
 
   it('never tells the person who left, an Executive themselves', async () => {
@@ -338,7 +496,7 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(told).not.toContain(p.id);
     const own = principalFor('executive', [E], { id: p.id });
     const page = await asPrincipal(own, (ctx) => listNotices(ctx, { limit: 50 }));
-    expect(page.items.filter((n) => n.subjectId === p.employeeId)).toEqual([]);
+    expect(page.items.filter((n) => n.subjectId === p.id)).toEqual([]);
   });
 
   it('waits for a last day still to come: the scan tells it that morning, once, or days later when it did not run', async () => {
@@ -347,15 +505,15 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     await leaves(p.employeeId, day(2));
     await leaves(late.employeeId, day(2));
     expect(await tell(p.employeeId)).toEqual([]);
-    expect(await scan(p.employeeId, morning(1))).toEqual([]);
+    expect(await scan(p.id, morning(1))).toEqual([]);
     // One in the morning in India on the day: it has come, and nobody is woken for it.
-    expect(await scan(p.employeeId, new Date(`${day(1)}T19:30:00Z`))).toEqual([]);
-    const told = await scan(p.employeeId, morning(2));
+    expect(await scan(p.id, new Date(`${day(1)}T19:30:00Z`))).toEqual([]);
+    const told = await scan(p.id, morning(2));
     expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
-    expect(await scan(p.employeeId, morning(2))).toEqual([]);
+    expect(await scan(p.id, morning(2))).toEqual([]);
     // No run for two days: whoever was not told yet is told then.
-    await asMigrator((m) => m`delete from notifications where subject_id = ${late.employeeId}`);
-    expect(await scan(late.employeeId, morning(4))).toContain(exec.id);
+    await asMigrator((m) => m`delete from notifications where subject_id = ${late.id}`);
+    expect(await scan(late.id, morning(4))).toContain(exec.id);
   });
 
   it('tells nobody of a person taken back before the day, or whose sign-in is closed already', async () => {
@@ -365,11 +523,39 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     await leaves(closed.employeeId, day(1));
     await takenBack(back.employeeId);
     await run(exec, suspendUser, { userId: closed.id });
-    expect(await scan(back.employeeId, morning(1))).toEqual([]);
-    expect(await scan(closed.employeeId, morning(1))).toEqual([]);
+    expect(await scan(back.id, morning(1))).toEqual([]);
+    expect(await scan(closed.id, morning(1))).toEqual([]);
     // Taken back and gone again on another day: that is news.
     await leaves(back.employeeId, day(3));
-    expect(await scan(back.employeeId, morning(3))).toContain(exec.id);
+    expect(await scan(back.id, morning(3))).toContain(exec.id);
+  });
+
+  it('reaches the Executives of another company where a role remains, by its own scan, once', async () => {
+    const p = await staff(inCompany(E, OTHER));
+    const elsewhere = await createTestExecutive([OTHER]);
+    await leaves(p.employeeId, day(-1));
+    await run(exec, setUserRoles, { userId: p.id, entityRoles: inCompany(OTHER) });
+    // No role is left in the company the event is of.
+    expect(await tell(p.employeeId)).toEqual([]);
+    const told = await scan(p.id, morning(0), OTHER);
+    expect(told).toEqual(expect.arrayContaining([exec.id, elsewhere.id]));
+    expect(told).not.toContain(single.id);
+    expect(await scan(p.id, morning(0), OTHER)).toEqual([]);
+    const page = await asPrincipal(elsewhere, (ctx) => listNotices(ctx, { limit: 50 }));
+    expect(page.items.find((n) => n.subjectId === p.id)?.left).toEqual({
+      userId: p.id,
+      name: p.name,
+      leftOn: null,
+      takenOff: false,
+      canSignIn: true,
+    });
+  });
+
+  it('tells of a sign-in taken off a record that then ended as of a leaving', async () => {
+    const p = await staff();
+    await linked(p.employeeId, null);
+    await leaves(p.employeeId, day(-1));
+    expect(await tell(p.employeeId)).toEqual(expect.arrayContaining([exec.id, single.id]));
   });
 
   it('names the person to whoever manages people, and says so no longer once the sign-in is closed', async () => {
@@ -378,12 +564,12 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     await tell(p.employeeId);
     const notice = async (who: Principal) =>
       (await asPrincipal(who, (ctx) => listNotices(ctx, { limit: 50 }))).items.find(
-        (n) => n.subjectId === p.employeeId,
+        (n) => n.subjectId === p.id,
       );
     expect(await notice(exec)).toMatchObject({
       type: 'left_can_sign_in',
-      subjectType: 'employee',
-      left: { userId: p.id, name: p.name, leftOn: day(-1), canSignIn: true },
+      subjectType: 'user',
+      left: { userId: p.id, name: p.name, leftOn: day(-1), takenOff: false, canSignIn: true },
     });
     // The same row read by somebody who manages nobody any more names nobody.
     expect(
@@ -393,7 +579,7 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect((await notice(exec))?.left).toMatchObject({ canSignIn: false });
     // The row itself holds no name.
     const rows = await asMigrator(
-      (m) => m`select distinct payload_json from notifications where subject_id = ${p.employeeId}`,
+      (m) => m`select distinct payload_json from notifications where subject_id = ${p.id}`,
     );
     expect(rows).toEqual([{ payload_json: {} }]);
   });
@@ -423,14 +609,48 @@ describe('suspend and reactivate give the true status', () => {
     expect(resolvePrincipalFromGrants(left.id, await loadUserGrants(left.id))).toMatchObject({
       kind: 'inactive',
     });
-    // Closed, so no role is given until the sign-in is opened again.
-    await expect(
-      run(exec, setUserRoles, {
-        userId: left.id,
-        entityRoles: [{ entityId: E, roleKey: 'accounts' }],
-      }),
-    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'user_offboarded' } });
+    // Their role changes while the sign-in is closed, so they come back in the new one alone.
+    const changed = await run<UserDto>(exec, setUserRoles, {
+      userId: left.id,
+      entityRoles: [{ entityId: E, roleKey: 'accounts' }],
+    });
+    expect(changed).toMatchObject({ status: 'offboarded', entityRoles: [{ roleKey: 'accounts' }] });
     expect((await run<UserDto>(exec, reactivateUser, { userId: left.id })).status).toBe('active');
+  });
+
+  it('says in the trail that the person left, never the day, which HR reads in its own row', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    await run(exec, suspendUser, { userId: p.id });
+    const rows = await asMigrator(
+      (m) => m`select entity_id, after_json from audit_logs
+                where aggregate_id = ${p.id} and command = 'admin.user.suspend' and outcome = 'ok'`,
+    );
+    expect(rows).toEqual([
+      {
+        entity_id: null,
+        after_json: { status: 'offboarded', revokedSessions: 0, personLeft: true },
+      },
+    ]);
+  });
+
+  it('ends a sign-in left open behind the suspension before it opens the person again', async () => {
+    const p = await staff();
+    await run(exec, suspendUser, { userId: p.id });
+    // A website sign-in that was under way while the suspension was saved.
+    const session = newId();
+    await asMigrator(
+      (m) => m`insert into sessions (id, user_id, token, expires_at)
+               values (${session}, ${p.id}, ${`leaving-${session}`}, now() + interval '1 day')`,
+    );
+    const phone = await createTestMobileDevice(p.id);
+    await run(exec, reactivateUser, { userId: p.id });
+    const ended = await asMigrator(
+      (m) => m`select s.revoked_at is not null as session, d.revoked_at is not null as phone
+                 from sessions s, mobile_devices d where s.id = ${session} and d.id = ${phone}`,
+    );
+    expect(ended).toEqual([{ session: true, phone: true }]);
+    expect(await statusOf(p.id)).toBe('active');
   });
 
   it('gives an invited person back their invitation, and an active person their sign-in', async () => {
@@ -487,7 +707,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(before).toBe('tell');
     const p = await staff();
     await leaves(p.employeeId, day(-2));
-    expect(await close()).toEqual({ closedUserIds: [], keptUserIds: [] });
+    expect(await close()).toMatchObject({ closedUserIds: [], keptUserIds: [] });
     expect(await statusOf(p.id)).toBe('active');
   });
 
@@ -525,7 +745,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
       actor_principal_id: SYSTEM_WORKERS_PRINCIPAL_ID,
       entity_id: null,
       before_json: { status: 'active' },
-      after_json: { status: 'offboarded', revokedSessions: 1, leftOn: day(-1) },
+      after_json: { status: 'offboarded', revokedSessions: 1, personLeft: true },
     };
     expect(await rows()).toEqual([row]);
     const events = await asOutboxPublisher(
@@ -543,51 +763,96 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect((await run<UserDto>(exec, reactivateUser, { userId: p.id })).status).toBe('active');
   });
 
-  it('never closes the last Executive of as many companies, whom the others are told of instead', async () => {
+  it('never closes an Executive of a company in use, whoever else is one: another Executive does', async () => {
     settings.signInAfterLeaving = 'close';
-    const last = await createTestExecutive(undefined, { name: `Last ${TAG}` });
-    const rollback = new Error('rollback');
-    let answer: CloseLeftSignInsDto | undefined;
-    let named: string[] = [];
-    // In a transaction that is rolled back, so the shared database keeps its Executives. Somebody
-    // of three companies stays active, and a plain count of Executives would let the last one go.
+    // HR of one company alone says they left; the widest Executive and one of a single company.
+    const wide = await createTestExecutive(undefined, { name: `Wide ${TAG}` });
+    const wideRecord = await onStaff(wide.id, `Wide ${TAG}`, E);
+    const narrow = await staff([
+      { entityId: E, roleKey: 'store_manager' },
+      { entityId: OTHER, roleKey: 'executive' },
+    ]);
+    await leaves(wideRecord, day(-1));
+    await leaves(narrow.employeeId, day(-1));
+    const out = await close();
+    expect(out.keptUserIds).toEqual(expect.arrayContaining([wide.id, narrow.id]));
+    for (const id of [wide.id, narrow.id]) {
+      expect(out.closedUserIds).not.toContain(id);
+      expect(await statusOf(id)).toBe('active');
+      expect(await waiting(exec, id)).toBeDefined();
+    }
+    // By hand, an Executive does.
+    await run(exec, suspendUser, { userId: narrow.id });
+    await run(exec, suspendUser, { userId: wide.id });
+    expect(await statusOf(wide.id)).toBe('offboarded');
+  });
+
+  it('leaves the only Executive of two companies whom a count of the widest would let go', async () => {
+    const undo = new Error('rolled back');
+    const left = await createTestExecutive([E, OTHER]);
+    const stays = await createTestExecutive([1, 2]);
+    const record = await onStaff(left.id, 'Only one', E);
+    await leaves(record, day(-1));
+    let kept: unknown;
     await expect(
       asMigrator((m) =>
         m.begin(async (tx) => {
-          await tx`update users set status = 'suspended' where id <> ${last.id} and id in (
+          await tx`update users set status = 'suspended'
+                    where id <> all (${[left.id, stays.id]}::uuid[]) and id in (
                      select r.user_id from user_entity_roles r join roles o on o.id = r.role_id
                       where o.key = 'executive')`;
-          await tx`update users set status = 'active' where id = ${single.id}`;
-          for (const entityId of ALL_ENTITY_IDS) {
-            await tx`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
-                                            created_by)
-                     values (${newId()}, ${entityId}, ${last.id}, 'Last', '2024-04-01', false,
-                             ${day(-1)}, ${hr.id})`;
-          }
-          const as = async (who: Principal) => {
-            await tx`select set_config('app.user_id', ${who.id}, true),
-                            set_config('app.entity_ids', ${`{${who.entityIds.join(',')}}`}, true),
-                            set_config('app.permissions', ${serializeGrants(who.permissions)}, true)`;
-          };
-          await as(workers());
-          const rows = await tx<{ user_id: string; closed: boolean }[]>`
-            select user_id, closed from app.close_left_sign_ins(${E}::smallint, 1000)`;
-          answer = {
-            closedUserIds: rows.filter((r) => r.closed).map((r) => r.user_id),
-            keptUserIds: rows.filter((r) => !r.closed).map((r) => r.user_id),
-          };
-          const told = await tx<{ recipient_id: string }[]>`
-            select n.recipient_id from app.notice_left_sign_ins(${E}::smallint, ${day(-1)}::date,
-                                                                null, 1000) n
-              join employees e on e.id = n.employee_id where e.user_id = ${last.id}`;
-          named = told.map((r) => r.recipient_id);
-          throw rollback;
+          const who = workers();
+          await tx`select set_config('app.user_id', ${who.id}, true),
+                          set_config('app.entity_ids', ${`{${E}}`}, true),
+                          set_config('app.permissions', ${serializeGrants(who.permissions)}, true)`;
+          [kept] = await tx`select closed from app.close_left_sign_ins(${E}::smallint, 1000)
+                             where user_id = ${left.id}`;
+          throw undo;
         }),
       ),
-    ).rejects.toBe(rollback);
-    expect(answer?.keptUserIds).toEqual([last.id]);
-    expect(answer?.closedUserIds).not.toContain(last.id);
-    expect(named).toEqual([single.id]);
+    ).rejects.toBe(undo);
+    expect(kept).toEqual({ closed: false });
+  });
+
+  it('leaves somebody HR put back while the run waited on the lock', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    const held = await heldCommand(hr, reinstateEmployee, {
+      id: p.employeeId,
+      backFrom: day(0),
+      reason: 'marked by mistake',
+    });
+    const met = await meets(held, () => close());
+    expect(met.waited).toBe(true);
+    expect(met.other?.closedUserIds).not.toContain(p.id);
+    expect(await statusOf(p.id)).toBe('active');
+  });
+
+  it('reads the staff record again before each one it closes', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    // Put back by a change that takes no part in the lock, saved while the run waits on its row.
+    let commit!: () => void;
+    const open = new Promise<void>((resolve) => (commit = resolve));
+    let pid!: (n: number) => void;
+    const started = new Promise<number>((resolve) => (pid = resolve));
+    const change = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update employees set active = true, left_on = null where id = ${p.employeeId}`;
+        const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        pid(me?.pid ?? 0);
+        await open;
+      }),
+    );
+    const holder = await started;
+    const run2 = close();
+    await waitUntilOneWaitsOn(holder);
+    commit();
+    await change;
+    expect((await run2).closedUserIds).not.toContain(p.id);
+    expect(await statusOf(p.id)).toBe('active');
   });
 
   it('waits for a change of an Executive under way, and reads the Executives again after it', async () => {
@@ -614,7 +879,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(second.other?.closedUserIds).toContain(q.id);
   });
 
-  it('leaves whoever another company has, or whose other company says nothing, and has the Executives told', async () => {
+  it('closes whoever no staff list has any more, whatever roles remain, and leaves whoever one still has', async () => {
     settings.signInAfterLeaving = 'close';
     const both = [
       { entityId: E, roleKey: 'store_manager' as const },
@@ -632,28 +897,108 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     const out = await close();
     expect(people.map((p) => out.closedUserIds.includes(p.id))).toEqual([
       false,
-      false,
+      true,
       false,
       true,
     ]);
-    for (const p of [elsewhere, unrecorded, lastDayToCome]) {
+    for (const p of [elsewhere, lastDayToCome]) {
       expect(await statusOf(p.id)).toBe('active');
       expect(await waiting(exec, p.id)).toBeDefined();
     }
-    // Told the day after, not on the day itself, when the platform still had its own turn.
-    const told = async (p: Person) => {
-      const batch = await run<NoticeBatchDto>(workers(), notifyEvent, {
-        event: 'hr.employee.left',
-        entityId: E,
-        eventId: newId(),
-        employeeId: p.employeeId,
-      });
+  });
+
+  it('never closes a sign-in for a record it was merely taken off: the Executives judge that', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff();
+    await linked(p.employeeId, null);
+    await leaves(p.employeeId, day(-1));
+    expect((await close()).closedUserIds).not.toContain(p.id);
+    expect(await statusOf(p.id)).toBe('active');
+  });
+
+  it('has the Executives told only of whom a night has had its turn at and left', async () => {
+    settings.signInAfterLeaving = 'close';
+    const told = async (p: { id: string; employeeId: string }, now?: Date) => {
+      const batch = await run<NoticeBatchDto>(
+        workers(),
+        notifyEvent,
+        { event: 'hr.employee.left', entityId: E, eventId: newId(), employeeId: p.employeeId },
+        now,
+      );
       return batch.notices.map((n) => n.userId);
     };
-    expect(await told(unrecorded)).toContain(exec.id);
-    const today = await staff();
-    await leaves(today.employeeId, day(0));
-    expect(await told(today)).toEqual([]);
+    const kept = await staff([{ entityId: E, roleKey: 'executive' }]);
+    // Written down today for a last day gone by: the coming night still has its turn.
+    await leaves(kept.employeeId, day(-4));
+    expect(await told(kept)).toEqual([]);
+    expect(await waiting(exec, kept.id)).toBeUndefined();
+    expect(await told(kept, morning(1))).toContain(exec.id);
+    expect(await waiting(exec, kept.id, morning(1))).toBeDefined();
+  });
+
+  it('makes somebody suspended before they left read Left, at either setting, and opens nothing', async () => {
+    expect(settings.signInAfterLeaving).toBe('tell');
+    const p = await staff();
+    const ahead = await staff();
+    const working = await staff();
+    for (const x of [p, ahead, working]) await run(exec, suspendUser, { userId: x.id });
+    await leaves(p.employeeId, day(0));
+    await leaves(ahead.employeeId, day(2));
+    expect(await statusOf(p.id)).toBe('suspended');
+    const out = await close();
+    expect(out.settledUserIds).toContain(p.id);
+    expect(await statusOf(p.id)).toBe('offboarded');
+    expect(await statusOf(ahead.id)).toBe('suspended');
+    expect(await statusOf(working.id)).toBe('suspended');
+    const rows = await asMigrator(
+      (m) => m`select before_json, after_json from audit_logs
+                where aggregate_id = ${p.id} and command = 'hr.sign_in.close_left'`,
+    );
+    expect(rows).toEqual([
+      {
+        before_json: { status: 'suspended' },
+        after_json: { status: 'offboarded', personLeft: true },
+      },
+    ]);
+    expect((await close()).settledUserIds).not.toContain(p.id);
+    // Nobody reads in the morning that the night closed them: it did not.
+    const morningList = await asPrincipal(exec, (ctx) => listNightClosed(ctx));
+    expect(morningList.map((x) => x.userId)).not.toContain(p.id);
+  });
+
+  it('has the Executives and HR read in the morning whom the night closed, until they are back', async () => {
+    settings.signInAfterLeaving = 'close';
+    const p = await staff(inCompany(E, OTHER));
+    await leaves(p.employeeId, day(-1));
+    await close();
+    const read = async (who: Principal) =>
+      (await asPrincipal(who, (ctx) => listNightClosed(ctx))).filter((x) => x.userId === p.id);
+    const inE = {
+      entityId: E,
+      userId: p.id,
+      name: p.name,
+      employeeId: p.employeeId,
+      backOnStaff: false,
+      stillClosed: true,
+    };
+    expect(await read(hr)).toEqual([inE]);
+    expect(await read(exec)).toEqual([
+      inE,
+      { ...inE, entityId: OTHER, employeeId: null },
+    ]);
+    for (const who of [gm, workers()]) {
+      await expect(read(who)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    // The next night is another morning's.
+    const tomorrow = await asPrincipal(hr, (ctx) => listNightClosed(ctx, morning(1)));
+    expect(tomorrow.filter((x) => x.userId === p.id)).toEqual([]);
+    await takenBack(p.employeeId);
+    expect(await read(hr)).toEqual([{ ...inE, backOnStaff: true }]);
+    expect(await statusOf(p.id)).toBe('offboarded');
+    await run(exec, reactivateUser, { userId: p.id });
+    expect(await read(hr)).toEqual([]);
+    expect(await read(exec)).toEqual([]);
+    expect((await close()).closedUserIds).not.toContain(p.id);
   });
 
   it('is refused to every person and agent, and for a company outside the run', async () => {
@@ -673,5 +1018,219 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
       code: 'forbidden',
     });
     expect(await statusOf(p.id)).toBe('active');
+  });
+});
+
+describe('hr.employee.reinstate: back on the staff list', () => {
+  const back = (who: Principal, id: string, backFrom: string) =>
+    run<EmployeeDto>(who, reinstateEmployee, { id, backFrom, reason: 'marked by mistake' });
+
+  it('puts the same record back, with the day and the reason in the trail', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-5));
+    expect(await waiting(exec, p.id)).toBeDefined();
+    expect(await back(hr, p.employeeId, day(-2))).toMatchObject({
+      id: p.employeeId,
+      active: true,
+      leftOn: null,
+      joinedOn: '2024-04-01',
+      userId: p.id,
+    });
+    expect(await waiting(exec, p.id)).toBeUndefined();
+    const [row] = await asMigrator(
+      (m) => m`select entity_id, before_json, after_json from audit_logs
+                where aggregate_id = ${p.employeeId} and command = 'hr.employee.reinstate'
+                  and outcome = 'ok'`,
+    );
+    expect(row).toMatchObject({
+      entity_id: E,
+      before_json: { active: false, leftOn: day(-5) },
+      after_json: { active: true, leftOn: null, backFrom: day(-2), reason: 'marked by mistake' },
+    });
+    const events = await asOutboxPublisher(
+      (o) => o`select type from outbox_events where aggregate_id = ${p.employeeId} order by id`,
+    );
+    expect(events.map((x) => x.type)).toEqual(['hr.employee.left', 'hr.employee.reinstated']);
+  });
+
+  it('takes a day after the last one and not still to come, save for a last day itself to come', async () => {
+    const p = await staff();
+    await expect(back(hr, p.employeeId, day(0))).rejects.toMatchObject({
+      details: { reason: 'employee_on_staff' },
+    });
+    await leaves(p.employeeId, day(-3));
+    await expect(back(hr, p.employeeId, day(-3))).rejects.toMatchObject({
+      details: { reason: 'employee_back_before_leaving' },
+    });
+    await expect(back(hr, p.employeeId, day(1))).rejects.toMatchObject({
+      details: { reason: 'employee_back_ahead' },
+    });
+    await back(hr, p.employeeId, day(0));
+    await leaves(p.employeeId, day(10));
+    await expect(back(hr, p.employeeId, day(12))).rejects.toMatchObject({
+      details: { reason: 'employee_back_ahead' },
+    });
+    await back(hr, p.employeeId, day(11));
+  });
+
+  it('is no way back for oneself: not their record, nor another one with their sign-in', async () => {
+    const person = await createTestUser([
+      { entityId: E, roleKey: 'hr_admin' },
+      { entityId: OTHER, roleKey: 'hr_admin' },
+    ]);
+    const self = principalFor('hr_admin', [E, OTHER], { id: person.id });
+    const record = await onStaff(person.id, 'HR who left', E);
+    const nobody = await run<EmployeeDto>(hr, createEmployee, {
+      entityId: OTHER,
+      name: 'Nobody yet',
+      joinedOn: '2024-04-01',
+    });
+    await leaves(record, day(-1));
+    const refused = { code: 'forbidden', details: { reason: 'employee_own_return' } };
+    await expect(back(self, record, day(0))).rejects.toMatchObject(refused);
+    await expect(linked(nobody.id, person.id, self)).rejects.toMatchObject(refused);
+    await expect(
+      run(self, createEmployee, {
+        entityId: OTHER,
+        name: 'HR again',
+        joinedOn: '2024-04-01',
+        userId: person.id,
+      }),
+    ).rejects.toMatchObject(refused);
+    expect(await waiting(exec, person.id)).toBeDefined();
+    // Somebody else in HR may.
+    await back(hr, record, day(0));
+    expect(await waiting(exec, person.id)).toBeUndefined();
+  });
+
+  it('is refused to whoever does not keep the staff list, and for another company', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(-1));
+    for (const who of [
+      gm,
+      workers(),
+      principalFor('agent:chief', [E], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
+    ]) {
+      await expect(back(who, p.employeeId, day(0))).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const elsewhere = { ...hr, entityIds: [OTHER] };
+    await expect(back(elsewhere, p.employeeId, day(0))).rejects.toMatchObject({
+      details: { reason: 'employee_missing' },
+    });
+    expect(await waiting(exec, p.id)).toBeDefined();
+  });
+});
+
+describe("what still stands in a person's name", () => {
+  const standing = (who: Principal, userId: string) =>
+    asPrincipal(who, (ctx) => readPersonStanding(ctx, { userId }));
+
+  it('counts it by company, each part only for whoever reads all of it', async () => {
+    const teamId = await createTestTeam(E, `led ${TAG}`);
+    const p = await staff([{ entityId: E, roleKey: 'sales_team_lead', teamId }]);
+    expect(await standing(exec, p.id)).toEqual({
+      openLeads: [],
+      visits: [],
+      leaveToDecide: [],
+      correctionsToDecide: [],
+      claimsToDecide: [],
+      teams: [{ teamId, entityId: E, name: expect.stringContaining(`led ${TAG}`) as string }],
+    });
+    // Another lead who can sign in, and the team is no longer theirs alone.
+    const second = await createTestUser([{ entityId: E, roleKey: 'sales_team_lead', teamId }]);
+    expect((await standing(exec, p.id)).teams).toEqual([]);
+    await asMigrator((m) => m`update users set status = 'invited' where id = ${second.id}`);
+    expect((await standing(exec, p.id)).teams).toHaveLength(1);
+
+    // Somebody who works under them asks for leave.
+    const under = await staff();
+    const [type] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from leave_types where entity_id is null limit 1`,
+    );
+    const typeId = type?.id ?? newId();
+    if (type === undefined) {
+      await asMigrator(
+        (m) => m`insert into leave_types (id, name, days_per_year, carries_forward, is_paid, created_by)
+                 values (${typeId}, ${`Leaving ${TAG}`}, 12, false, true, ${hr.id})`,
+      );
+    }
+    await asMigrator(async (m) => {
+      await m`update employees set manager_id = ${p.employeeId} where id = ${under.employeeId}`;
+      await m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                                          to_date, days, requested_by)
+              values (${newId()}, ${E}, ${under.employeeId}, ${typeId}, ${day(5)}, ${day(5)}, 1,
+                      ${under.id})`;
+    });
+    expect((await standing(exec, p.id)).leaveToDecide).toEqual([{ entityId: E, count: 1 }]);
+    // HR reads what it keeps, and is told of nothing else.
+    expect(await standing(hr, p.id)).toEqual({
+      openLeads: null,
+      visits: null,
+      leaveToDecide: [{ entityId: E, count: 1 }],
+      correctionsToDecide: [],
+      claimsToDecide: null,
+      teams: null,
+    });
+    // An Executive of another company is told of nothing in this one.
+    const elsewhere = await createTestExecutive([OTHER]);
+    expect(await standing(elsewhere, p.id)).toMatchObject({ leaveToDecide: [], teams: [] });
+  });
+
+  it('counts their open leads and the visits still to come, those of their crew included', async () => {
+    const p = await staff([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const caller = principalFor('tele_caller_cc', [E], { id: p.id });
+    await run(caller, createLead, {
+      entityId: E,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: `Lead ${testTag(4)}`, phone: testPhone() },
+      account: { type: 'farm' },
+      site: { type: 'borewell', village: `Village ${testTag(6)}`, pin: '303338' },
+    });
+    const crew = newId();
+    const slots: string[] = [];
+    const slot = async (who: { engineer?: string; crew?: string }, ahead: number, state: string) => {
+      const id = newId();
+      slots.push(id);
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          // Visits of a project that is not there: only whose they are is asked of them.
+          await tx`set local session_replication_role = replica`;
+          await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
+                                               crew_id, starts_at, ends_at, state, proposed_by, created_by)
+                   values (${id}, ${E}, ${newId()}, ${newId()}, ${who.engineer ?? null}, ${who.crew ?? null},
+                           now() + ${ahead}::int * interval '1 day',
+                           now() + ${ahead}::int * interval '1 day' + interval '1 hour',
+                           ${state}, ${exec.id}, ${exec.id})`;
+        }),
+      );
+    };
+    try {
+      await asMigrator(async (m) => {
+        await m`insert into crews (id, entity_id, name, lead_id, created_by)
+                values (${crew}, ${E}, ${`Crew ${inLetters(crew.slice(-6))}`}, ${p.id}, ${exec.id})`;
+        await m`insert into crew_members (crew_id, person_id, entity_id)
+                values (${crew}, ${p.id}, ${E})`;
+      });
+      await slot({ engineer: p.id }, 3, 'proposed');
+      await slot({ crew }, 4, 'proposed');
+      await slot({ engineer: p.id }, -3, 'proposed');
+      await slot({ engineer: p.id }, 5, 'cancelled');
+      const parts = await standing(exec, p.id);
+      expect(parts.openLeads).toEqual([{ entityId: E, count: 1 }]);
+      expect(parts.visits).toEqual([{ entityId: E, count: 2 }]);
+    } finally {
+      await asMigrator(async (m) => {
+        await m`delete from schedule_slots where id = any (${slots}::uuid[])`;
+        await m`delete from crew_members where crew_id = ${crew}`;
+        await m`delete from crews where id = ${crew}`;
+      });
+    }
+  });
+
+  it('is refused to everybody else', async () => {
+    const p = await staff();
+    for (const who of [gm, workers()]) {
+      await expect(standing(who, p.id)).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 });

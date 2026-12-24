@@ -3150,7 +3150,8 @@
       "resetAuthenticator": "Reset authenticator app",
       "liftLock": "Lift sign-in lock",
       "moveLeads": "Move all leads",
-      "phones": "Phones"
+      "phones": "Phones",
+      "inviteAgain": "Send invitation again"
     },
     "rolesField": {
       "legend": "Role and team in each company",
@@ -3205,7 +3206,14 @@
       "title": "Reactivate {name}",
       "intro": "They can sign in again with their own password. If they never set one, send them the invitation again.",
       "submit": "Reactivate",
+      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
+      "doneInvited": "{name} is invited again. Send them the invitation again.",
       "done": "{name} can sign in again."
+    },
+    "inviteAgainDialog": {
+      "title": "Send {name} the invitation again",
+      "intro": "A new email goes to {email} with a link to choose their password. The link works for one day, and an earlier one stops working.",
+      "submit": "Send invitation"
     },
     "resetDialog": {
       "title": "Reset the authenticator app for {name}",
@@ -8567,6 +8575,11 @@
     "openSettings": "Settings",
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
+    "leftLine": "{name} left on {date}.",
+    "leftNoDay": "{name} has left.",
+    "leftTakenOff": "{name} may have left. Their sign-in was taken off a staff record that has ended.",
+    "leftOpen": "They can still sign in.",
+    "leftClosed": "Their sign-in is closed now.",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
     "types": {
@@ -8888,7 +8901,7 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members and suspend them."
+      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members, then suspend them or take away their role."
     },
     "feedback_received": {
       "title": "New feedback",
@@ -11647,6 +11660,7 @@
       "askLeave": "Ask for leave",
       "changeBalance": "Change leave balance",
       "markLeft": "Mark as left",
+      "putBack": "Put back on the staff list",
       "balances": "Leave balance",
       "balancesCaption": "Days of each leave type",
       "noLeaveTypes": "No leave types are set up yet. HR adds them under Leave types.",
@@ -11666,15 +11680,6 @@
         "change": "Change",
         "reason": "Why",
         "actions": "Actions"
-      },
-      "leftForm": {
-        "title": "Mark {name} as left",
-        "intro": "Their record and leave history stay. They can no longer ask for leave.",
-        "leftOn": "Last day on the staff",
-        "dateHelper": "As DD-MM-YYYY.",
-        "leftOnMissing": "Type the day the person left.",
-        "submit": "Mark as left",
-        "saved": "Marked as left."
       },
       "askForm": {
         "title": "Ask for leave for {name}",
@@ -15673,5 +15678,107 @@
       "documents": "In the project's documents: {names}."
     },
     "next": "Record what you can first, or go on without it."
+  },
+  "leaving": {
+    "cancel": "Cancel",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "signIns": {
+      "heading": "Left, and can still sign in",
+      "title": "{name} left on {date}",
+      "titleNoDay": "{name} has left",
+      "takenOffTitle": "{name} may have left",
+      "open": "They still have a role in {where}. Suspend them so that they can't sign in.",
+      "elsewhere": "They still work in another company, so they keep their sign-in. Take away their role in {where}.",
+      "takenOff": "Their sign-in was taken off a staff record that ended on {date}. Suspend them if they no longer work here.",
+      "takenOffNoDay": "Their sign-in was taken off a staff record that has ended. Suspend them if they no longer work here.",
+      "everyCompany": "Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+      "suspend": "Suspend",
+      "suspendLabel": "Suspend {name}",
+      "changeRoles": "Change roles",
+      "changeRolesLabel": "Change roles of {name}",
+      "more": "The first {count} people."
+    },
+    "closed": {
+      "heading": "Sign-ins closed last night",
+      "note": "These people left. If one still works here, put them back.",
+      "left": "Marked as left in {company}. Their sign-in is closed.",
+      "back": "Back on the staff list. Their sign-in is still closed.",
+      "backAsk": "Back on the staff list. Ask an Executive to open their sign-in.",
+      "putBack": "Put back",
+      "putBackLabel": "Put {name} back on the staff list",
+      "open": "Reactivate",
+      "openLabel": "Reactivate {name}"
+    },
+    "suspend": {
+      "title": "Suspend {name}",
+      "intro": "They are signed out on every device and can't sign in until someone reactivates them. Their work stays in their name until you hand it over.",
+      "reason": "Reason",
+      "reasonHelper": "Optional. Kept in the activity log.",
+      "submit": "Suspend",
+      "done": "{name} is suspended."
+    },
+    "reactivate": {
+      "title": "Reactivate {name}",
+      "intro": "They can sign in again with their own password and the roles they have now.",
+      "submit": "Reactivate",
+      "done": "{name} can sign in again.",
+      "doneInvited": "{name} is invited again. Send them the invitation from Team members."
+    },
+    "standing": {
+      "heading": "Still in the name of {name}",
+      "unread": "An Executive sees the rest, such as open leads and teams.",
+      "line": {
+        "openLeads": "{count, plural, one {# open lead} other {# open leads}}",
+        "visits": "{count, plural, one {# visit to come} other {# visits to come}}",
+        "leaveToDecide": "{count, plural, one {# leave request to decide} other {# leave requests to decide}}",
+        "correctionsToDecide": "{count, plural, one {# attendance correction to decide} other {# attendance corrections to decide}}",
+        "claimsToDecide": "{count, plural, one {# expense claim to decide} other {# expense claims to decide}}",
+        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}"
+      },
+      "link": {
+        "openLeads": "Move their leads",
+        "visits": "Open the schedule",
+        "leaveToDecide": "Open leave",
+        "correctionsToDecide": "Open attendance",
+        "claimsToDecide": "Open expenses",
+        "teams": "Open teams"
+      }
+    },
+    "question": {
+      "title": "Mark {name} as left?",
+      "record": "Their record and leave history stay. They can no longer ask for leave.",
+      "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
+      "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
+      "signInClosed": "Their sign-in is closed already.",
+      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or no one is told to close it.",
+      "signInUnread": "Their sign-in could not be checked. If they can sign in, ask an Executive to suspend them.",
+      "linkSignIn": "Link their sign-in",
+      "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
+      "standing": "Still in their name:",
+      "standingLine": "{what}: {where}",
+      "standingUnread": "An Executive sees the rest, such as open leads and teams.",
+      "leftOn": "Last day on the staff",
+      "dateHelper": "As DD-MM-YYYY.",
+      "leftOnMissing": "Type the day the person left.",
+      "submit": "Mark as left",
+      "saved": "{name} is marked as left."
+    },
+    "reinstate": {
+      "title": "Put {name} back on the staff list?",
+      "record": "The same record goes on, with their leave and joining date.",
+      "daysBetween": "The days since they left count as days on the staff list, so check them in attendance and in the salary sheet.",
+      "leaveNotBack": "This leave was cancelled and does not come back: {days}. Ask for it again if they still take it.",
+      "leaveSpan": "{from} to {to}",
+      "signIn": "If their sign-in was closed, an Executive reactivates it on Team members.",
+      "backFrom": "Back on the staff list from",
+      "dateHelper": "As DD-MM-YYYY.",
+      "dateHelperAfter": "As DD-MM-YYYY, after their last day on {date}.",
+      "backFromMissing": "Type the day they are back from.",
+      "reason": "Reason",
+      "reasonHelper": "Kept in the activity log.",
+      "reasonMissing": "Say why they are back on the staff list.",
+      "submit": "Put back",
+      "done": "{name} is back on the staff list."
+    }
   }
 }

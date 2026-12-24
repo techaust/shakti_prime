@@ -60,17 +60,18 @@ try {
     const [body] = await m<{ src: string }[]>`
       select prosrc as src from pg_proc where proname = 'left_staff'`;
     const leftStaff = (body?.src ?? '')
-      .replaceAll('p_entity', '1::smallint')
-      .replaceAll('p_day', `'${DAY}'::date`);
+      .replaceAll('p_day', `'${DAY}'::date`)
+      .replaceAll('p_statuses', `array['active', 'invited']`)
+      .replaceAll('p_user', 'null::uuid');
     print(
-      "app.left_staff(): one company's",
+      'app.left_staff(): everybody',
       await m.unsafe(`explain (analyze, buffers) ${leftStaff}`),
     );
   });
   const rows = await withRequestContext(
     principalFor('executive'),
     {},
-    ({ tx }) => tx.execute(sql`explain (analyze, buffers) ${leftSignInsSql(DAY, 101)}`),
+    ({ tx }) => tx.execute(sql`explain (analyze, buffers) ${leftSignInsSql(DAY, null, 101)}`),
     { readOnly: true },
   );
   print(
