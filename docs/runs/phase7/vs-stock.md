@@ -435,6 +435,19 @@ The other computer journeys of the suite were not run.
 
 **Databases:** I made `vs_dev` and `vs_base` on this slot's own Postgres for the screens and journeys, by changing the address in my own shell only, and dropped them at the end. `postgres` was only migrated before the whole suite ran on it.
 
+### 24-12-2026, the lead's answers to the review
+
+The first finished area sets the measure, so **every finding is mended, the low ones too,** each with a test seen to fail where a test can hold it.
+- **A quantity is what was typed.** No box corrects a number by itself: not to a whole one, not to what is left. What cannot be is refused with its reason.
+- **A Store Manager reads that a dispatch cannot leave yet** and who sees to it ("Accounts sees to it"), never that it is a loan or a payment, and the button is not offered.
+- **While a hub is counted** every sentence on the item and the dispatch is true: what is hidden is said to be hidden, in one place, and no "None on hand" stands under it.
+- **The camera:** `camera=(self)` in the header, with its test; SECURITY says why.
+- **The key of a press:** the test that fails when `run()` makes a new one each time.
+- The overview folds what is zero and opens lists, as the brief says; a figure and its list count the same.
+- **The kit:** the badge may wrap, and nothing else there changes; say who else draws it. The phone's bar at 320 px is `feat/vs-shell-panels`'.
+- *Stock on hand*, the older report, is asked with the way of the new lists, if that is the one change; else say so.
+Then your scores again, with what keeps each from 10.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
