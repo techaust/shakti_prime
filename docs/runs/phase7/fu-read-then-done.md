@@ -43,4 +43,10 @@ Report `early check` with the list and wait for the lead's word on it: the areas
 
 ## Report
 
+### 24-12-2026, seat 9: early check (partial, the reading goes on)
+By reading on `main`, not yet counted and not yet tried. The registry holds 458 commands.
+- **Overwrites:** `sales.dealer_terms.set`, `procurement.po.update`, `procurement.vendor.update`, `procurement.vendor.contact.set`, `procurement.item_vendor.set`, `procurement.reorder_rule.set`, `inventory.hub.update`, `inventory.bin.update`, `catalogue.item.update`, `catalogue.kit.update`, `catalogue.pump_curve.set`, `org.channel.set`, `projects.project.assign`, `projects.crew.save`, `projects.slot.move`, `projects.subsidy.application.update`, `projects.template.publish`, `projects.checklist.publish`, `crm.score_rule.set`, `crm.disposition.set`, `crm.source.set`, `crm.caller_profile.set`, `crm.referral_partner.set`, `messaging.template.register`; given out: `finance.terms.publish`, `hr.employee.update`, `hr.shift.set`, `hr.leave_type.set`, `hr.attendance.site.set`, `hr.holiday.set`, `admin.user.role.set`, the return's lines.
+- **Silent:** `pricing.list.approve`, `pricing.list.archive`, `sales.credit.release`, `sales.order.cancel`, `sales.quote.accept`, `sales.quote.withdraw`, `sales.quote.send`, `procurement.po.cancel`, `procurement.grn.post`, `inventory.count.post`, `inventory.stock.adjust`, `inventory.dispatch.ready`, `inventory.dispatch.cancel`, `hr.incentive.confirm_month`, `hr.salary_sheet.issue`, `hr.incentive.rule.archive`, `admin.user.invite`, `projects.slot.confirm`, `projects.slot.cancel`, `crm.lead.reassign_all`, `crm.opportunity.assign`, `crm.customer.merge`, `messaging.message.send`; given out: `finance.expense.reimburse`, `finance.recon.link`, `finance.milestone.waive`, `pricing.price.set`, `inventory.count.record`, the return's receive and send.
+- **Wrong words:** `procurement.po.send` when the vendor's people were saved again since.
+
 ## Review
