@@ -8,6 +8,7 @@ import {
 import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
+import { NOT_IN_THE_PRODUCT, NOT_THEIRS, SCREEN_WORDS } from '../../e2e/support/search-words';
 import { NAV_ITEMS, type NavItem } from '../nav';
 import { searchReach, staffMenu, visibleActions, visibleNav } from './menu-access';
 import {
@@ -47,6 +48,7 @@ const NOTHING: RecordSearchDto = {
   vendors: [],
   serials: [],
   people: [],
+  staff: [],
 };
 const FOUND: RecordSearchDto = {
   customers: [
@@ -111,6 +113,7 @@ const FOUND: RecordSearchDto = {
     },
   ],
   people: [{ id: id(3), displayName: 'Ramesh Kale', email: 'ramesh.kale@shakti.test' }],
+  staff: [{ id: id(11), entityId: 1, name: 'Kale Ramesh', office: null }],
 };
 
 /** A page's or an action's name, as the shell gives it from the catalogue. */
@@ -181,24 +184,25 @@ describe('the palette search', () => {
     expect(searchReach(TELE_CALLER)).toBe('records');
     expect(searchReach([{ key: 'crm.account.read', scope: 'own' }])).toBe('customers');
     expect(searchReach([{ key: 'admin.users.write', scope: 'all' }])).toBe('records');
+    expect(searchReach([{ key: 'hr.leave.approve', scope: 'team' }])).toBe('records');
     expect(searchReach([{ key: 'projects.read', scope: 'own' }])).toBe('records');
     // H4: serials, for whoever opens a serial's page; vendors for any reader of stock.
     expect(searchReach([{ key: 'inventory.stock.read', scope: 'entity' }])).toBe('records');
     expect(searchReach([{ key: 'inventory.stock.read', scope: 'own' }])).toBe('records');
   });
 
-  it('tells every role what its box finds: only an HR Admin has nothing but pages (F13)', () => {
+  it('tells every role what its box finds: an HR Admin the staff and no customer (F13)', () => {
     const reach = Object.fromEntries(
       STAFF_ROLE_KEYS.map((role) => [role, searchReach(grantsForRole(role))]),
     );
     expect(reach).toEqual({
       ...Object.fromEntries(STAFF_ROLE_KEYS.map((role) => [role, 'customers'])),
-      hr_admin: 'pages',
+      hr_admin: 'records',
     });
   });
 
   it('counts every record found, of every kind', () => {
-    expect(foundCount(FOUND)).toBe(10);
+    expect(foundCount(FOUND)).toBe(11);
     expect(foundCount(NOTHING)).toBe(0);
   });
 });
@@ -217,6 +221,7 @@ describe('a record found opens itself (F12)', () => {
       [`vendor-${id(10)}`]: `/procurement/vendors?vendor=${id(10)}`,
       [`serial-${id(6)}`]: `/inventory/serials/${id(6)}?company=3`,
       [`person-${id(3)}`]: `/admin/users?person=${id(3)}`,
+      [`staff-${id(11)}`]: `/hr/people/${id(11)}`,
     });
   });
 
@@ -233,6 +238,7 @@ describe('a record found opens itself (F12)', () => {
       'vendor',
       'serial',
       'person',
+      'staff',
     ]);
     expect(foundEntries('ramesh kale', FOUND)[0]?.id).toBe(`person-${id(3)}`);
     expect(
@@ -246,6 +252,16 @@ describe('a record found opens itself (F12)', () => {
     expect(first('ss/dc/2026-27/0009')[0]).toBe('dispatch');
     expect(first('42')[0]).toBe('dispatch');
     expect(first('Dispatch 42')[0]).toBe('dispatch');
+  });
+
+  it('a number is the same with other signs, the word before it, or no noughts (P4)', () => {
+    const first = (query: string) => foundEntries(query, FOUND)[0]?.kind;
+    for (const typed of ['SS SO 2026-27 0042', 'ss-so-2026-27-0042', 'SSSO2026270042']) {
+      expect(first(typed), typed).toBe('order');
+    }
+    expect(first('quote 12')).toBe('quote');
+    expect(first('PO 0003')).toBe('purchaseOrder');
+    expect(first('project no 7')).toBe('project');
   });
 });
 
@@ -266,8 +282,23 @@ describe('pageMatch', () => {
 
   it('is no match for letters spread through the name, two letters inside it, or nothing', () => {
     expect(pageMatch('scs', 'Stock counts', [])).toBeUndefined();
+    expect(pageMatch('suresh', 'Refresh rules', ['mahesh'])).toBeUndefined();
     expect(pageMatch('un', 'Stock counts', [])).toBeUndefined();
     expect(pageMatch('  ', 'Stock counts', [])).toBeUndefined();
+  });
+
+  it('reads a hyphen, a stroke and a missing space alike, and one letter wrong (P3)', () => {
+    for (const typed of ['walk-in', 'walk in', 'walkin', 'Walk in customer']) {
+      expect(pageMatch(typed, 'Walk-in customer', []), typed).toBeLessThanOrEqual(NAMED);
+    }
+    expect(pageMatch('call back', 'Calling', ['callback'])).toBe(3);
+    expect(pageMatch('e way bill', 'Dispatch', ['e-way bill'])).toBe(3);
+    for (const typed of ['passward', 'pasword', 'passsword']) {
+      expect(pageMatch(typed, 'Password and devices', []), typed).toBe(8);
+    }
+    expect(pageMatch('salry', 'Incentives', ['salary'])).toBe(8);
+    // Four letters with one wrong are another word.
+    expect(pageMatch('rake', 'Price lists', ['rate'])).toBeUndefined();
   });
 
   it('takes a plural for its singular, and leaves a word that ends in ss', () => {
@@ -313,7 +344,20 @@ describe('paletteSections', () => {
       ['people', [`customer-${id(1)}`, `customer-${id(2)}`]],
     ]);
     const word = shape('password', everything, { found: ram });
-    expect(word.map(([section]) => section)).toEqual(['goto', 'people', 'more']);
+    // A page's own word comes before customers who are only spelt like it, never before one it names.
+    expect(word.map(([section]) => section)).toEqual(['goto', 'more', 'people']);
+    expect(shape('bank', everything, { found: ram }).map(([section]) => section)).toEqual([
+      'more',
+      'people',
+    ]);
+    const named = { ...NOTHING, customers: [{ ...FOUND.customers[0], name: 'Bank Lal' }] };
+    expect(
+      shape('bank', everything, { found: named as RecordSearchDto }).map(([section]) => section),
+    ).toEqual(['people', 'more']);
+    const village = { ...NOTHING, customers: [{ ...FOUND.customers[0], village: 'Bankpura' }] };
+    expect(
+      shape('bank', everything, { found: village as RecordSearchDto }).map(([section]) => section),
+    ).toEqual(['people', 'more']);
   });
 
   it('puts people and dealers before what has a number, unless the number was typed', () => {
@@ -328,6 +372,7 @@ describe('paletteSections', () => {
       `customer-${id(2)}`,
       `vendor-${id(10)}`,
       `person-${id(3)}`,
+      `staff-${id(11)}`,
     ]);
     expect(found('ramesh').map(([section]) => section)).toEqual(['people', 'records']);
     // The whole of a number, the end of one or a piece of it: Enter opens a record that holds it.
@@ -491,6 +536,29 @@ describe('everyday words find the screen (F14)', () => {
   )('"$word" for $role: $screen', ({ word, role, screen }) => {
     const [first] = sections(word, grantsForRole(role), { found: NOTHING });
     expect(first?.entries[0]?.id).toBe(screen);
+  });
+
+  const rows = <T>(table: Partial<Record<StaffRoleKey, T>>, of: (value: T) => string[][]) =>
+    STAFF_ROLE_KEYS.flatMap((role) =>
+      table[role] === undefined ? [] : of(table[role]).map((cells) => [role, ...cells] as const),
+    );
+  const listed = (word: string, role: StaffRoleKey) =>
+    sections(word, grantsForRole(role), { found: NOTHING }).flatMap((s) =>
+      s.entries.map((e) => e.id),
+    );
+
+  it.each(rows(SCREEN_WORDS, (words) => Object.entries(words)))(
+    '%s types "%s" and finds %s among the first three (P2, P3)',
+    (role, word, screen) => {
+      expect(listed(word ?? '', role as StaffRoleKey).slice(0, 3)).toContain(screen);
+    },
+  );
+
+  it.each([
+    ...rows(NOT_THEIRS, (words) => words.map((word) => [word])),
+    ...rows(NOT_IN_THE_PRODUCT, (words) => words.map((word) => [word])),
+  ])('%s types "%s" and is offered no screen', (role, word) => {
+    expect(listed(word ?? '', role as StaffRoleKey)).toEqual([]);
   });
 
   it('belong to a screen or an action, in small letters', () => {

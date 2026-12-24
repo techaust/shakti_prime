@@ -7,9 +7,10 @@
  */
 const WORDS: Readonly<Record<string, string>> = {
   home: 'dashboard, start, today, my work',
-  inbox: 'suggestion, approval, approve, agent message',
+  inbox: 'suggestion, approval, approve, agent message, agent',
   leads: 'enquiry, inquiry, prospect, follow up, follow-up, sales board, pipeline board, crm',
-  calling: 'phone call, call list, cold call, dial, dialler, queue',
+  calling:
+    'phone call, call list, cold call, dial, dialler, queue, callback, missed call, my call, call today, follow up call',
   converting: 'convert, qualified lead, site visit, follow up',
   messages: 'whatsapp chat, chat, reply, conversation, sms',
   customers: 'customer, client, farmer, dealer, contact, phone book, address, party',
@@ -18,9 +19,10 @@ const WORDS: Readonly<Record<string, string>> = {
   orders:
     'sales order, new order, booking, proforma invoice, invoice, bill, sale, credit note, cancel order',
   'dealer-credit': 'credit limit, credit days, dealer limit, outstanding, dealer outstanding, dues',
-  targets: 'sales target, goal, monthly target, achievement',
+  targets: 'sales target, goal, monthly target, achievement, leaderboard, sales report',
   converters: 'lead sharing, assign leads, who gets leads, handover',
-  'leads-new': 'add lead, add customer, new customer, new enquiry, create lead',
+  'leads-new':
+    'add lead, add customer, new customer, new enquiry, create lead, new farmer, add farmer, naya lead, new client',
   'leads-walk-in':
     'counter customer, shop customer, showroom, visitor, new customer at the counter',
   knowledge: 'document, manual, brochure, datasheet, faq, files',
@@ -30,9 +32,9 @@ const WORDS: Readonly<Record<string, string>> = {
   'price-master':
     'prices and items, price list, price master, rate list, rates, dealer price, retail price, mrp',
   catalogue:
-    'prices and items, product, item, kit, model, specification, pump, panel, solar, item master, catalog',
+    'prices and items, product, item, kit, model, specification, pump, panel, solar, item master, catalog, barcode',
   procurement:
-    'purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate',
+    'purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate, reorder, low stock, running low, vendor bill',
   'inventory-home': 'stock report, store, inventory report, warehouse report, godown report',
   'inventory-dispatch':
     'delivery, delivery challan, challan, transport, vehicle, eway bill, e-way bill, shipment, shipping, truck, packing',
@@ -40,12 +42,14 @@ const WORDS: Readonly<Record<string, string>> = {
     'returns and leftovers, return, goods return, sales return, faulty goods, send back',
   'inventory-surplus': 'returns and leftovers, surplus, leftover, scrap, extra material, offcut',
   'inventory-stock':
-    'stock report, inventory, quantity, available, serial number, stock transfer, move stock, material',
+    'stock report, inventory, quantity, available, serial number, stock transfer, move stock, material, low stock, barcode',
   'inventory-hubs': 'warehouse, godown, store location, rack, bin label, location',
-  'inventory-counts': 'physical stock, stock check, stock taking, stocktake, audit, count sheet',
-  projects: 'installation, site, site work, job, rooftop',
+  'inventory-counts':
+    'physical stock, stock check, stock taking, stocktake, audit, count sheet, barcode, scan, scanner',
+  projects:
+    'installation, site, site work, job, rooftop, visit, my visit, today visit, visit today, checklist, quality, material, site location, subsidy paper, late step',
   'projects-schedule':
-    'site visit, engineer visit, calendar, appointment, survey, visit, field engineer',
+    'site visit, engineer visit, calendar, appointment, survey, visit, field engineer, crew, my visit, today visit',
   'projects-documents':
     'papers and approvals, customer paper, customer document, aadhaar, upload, check papers',
   'projects-subsidy':
@@ -54,19 +58,21 @@ const WORDS: Readonly<Record<string, string>> = {
     'papers and approvals, maintenance, maintenance contract, amc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
-    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment',
+    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment, cheque, ledger, customer ledger, late payment',
   'finance-job-costs': 'cost, costing, margin, profit, project cost, budget',
   reports: 'report, stock report, sales report, download, excel, analysis, mis, figures',
   'finance-expenses': 'expense, claim, reimbursement, approve expense, petty cash, travel claim',
   'inventory-warranty': 'warranty, claim, guarantee, repair, replacement, faulty pump, complaint',
-  'hr-people': 'hr, employee, staff, staff list, manager, worker',
+  'hr-people':
+    'hr, employee, staff, staff list, manager, worker, new employee, add employee, new staff, add staff, joining, new joining, resign, resignation, people who left, colleague, user',
   'hr-leave':
-    'leave to decide, hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation',
-  'hr-attendance': 'hr, check in, check out, my days, late, punch, present, absent',
+    'leave to decide, hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation, chutti',
+  'hr-attendance': 'hr, check in, check out, my days, late, punch, present, absent, location',
   'hr-attendance-team': 'hr, who is present, absent, late, staff attendance, check in, punch',
   'hr-incentives': 'commission, bonus, earnings, my incentive, salary',
   'hr-incentive-rules': 'commission, slab, bonus rule',
-  'hr-salary-sheets': 'payroll, pay, wages, salary, ca, chartered accountant',
+  'hr-salary-sheets':
+    'payroll, pay, wages, salary, ca, chartered accountant, payslip, pay slip, salary slip',
   'my-expenses':
     'expense, claim, reimbursement, bill, receipt, petrol, travel, spend, money back, conveyance',
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
@@ -99,10 +105,12 @@ const WORDS: Readonly<Record<string, string>> = {
   'admin-privacy': 'data, consent, erase, delete customer data, grievance, complaint',
   // The palette's own screens, which the menu does not list (`OWN_SCREENS`).
   profile:
-    'my account, change password, new password, forgot password, reset password, security, dark mode, dark theme, light theme, contrast, away, my phone, signed in',
+    'my account, change password, new password, forgot password, reset password, security, dark mode, dark theme, light theme, contrast, away, my phone, signed in, theme, my profile, my number, phone, log out, sign out',
+  help: 'guide, my guide, training, how to, manual, feedback, support, problem',
   'notification-settings': 'notification, alert, sound, reminder, bell, phone alert, mute',
   // The palette's actions (`PALETTE_ACTIONS`).
-  'new-lead': 'new lead, add lead, add customer, new customer, new enquiry, create lead',
+  'new-lead':
+    'new lead, add lead, add customer, new customer, new enquiry, create lead, new farmer, add farmer, naya lead, new client',
   'walk-in': 'counter customer, shop customer, showroom, visitor, new customer at the counter',
   'new-import': 'upload, bulk upload, load excel',
   invite: 'add user, new user, add staff, new staff, new employee, add employee, new login',

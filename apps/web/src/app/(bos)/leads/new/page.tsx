@@ -22,7 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * New lead (CRM-01): a new customer's lead in one of the companies being viewed. In All companies
  * mode the person chooses the company; only companies where their role may add leads are offered.
  * `?company=` starts with that company chosen (the screen-pop opens the form for its call's), and
- * `?call=` (the call's id) gives the call its own fresh form, never one the person was typing in.
+ * `?call=` (the call's id, or one the search box makes for a number typed there) gives the number its
+ * own fresh form, never one the person was typing in.
  */
 export default async function NewLeadPage({
   searchParams,

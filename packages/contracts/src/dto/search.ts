@@ -108,7 +108,12 @@ export type VendorSearchHitDto = z.infer<typeof VendorSearchHitDto>;
 
 /** A person of the staff the search found by name: never a phone, a shift or a manager. */
 export const StaffSearchHitDto = z
-  .object({ id: IdSchema, entityId: EntityIdSchema, name: z.string(), office: z.string().nullable() })
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    name: z.string(),
+    office: z.string().nullable(),
+  })
   .strict();
 export type StaffSearchHitDto = z.infer<typeof StaffSearchHitDto>;
 

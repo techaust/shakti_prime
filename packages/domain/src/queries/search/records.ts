@@ -91,7 +91,8 @@ function queriesOf(ctx: Ctx, input: { q: string; limit: number }): [Kind, SQL][]
     out.push(['vendors', vendorSearchQuery(ctx, input)]);
   }
   if (stock) out.push(['serials', serialSearchQuery(ctx, input)]);
-  if (hasGrant(grants, 'hr.leave.approve', 'team')) out.push(['staff', staffSearchQuery(ctx, input)]);
+  if (hasGrant(grants, 'hr.leave.approve', 'team'))
+    out.push(['staff', staffSearchQuery(ctx, input)]);
   return out;
 }
 

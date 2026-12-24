@@ -54,7 +54,8 @@ export function customerSearchQuery(ctx: Ctx, input: { q: string; limit: number 
                join accounts b on b.id = ac.account_id and b.archived_at is null
               where ${sql.join(
                 starts.map(
-                  (start) => sql`(ph.e164 >= ${start}::text and ph.e164 < ${afterStart(start)}::text)`,
+                  (start) =>
+                    sql`(ph.e164 >= ${start}::text and ph.e164 < ${afterStart(start)}::text)`,
                 ),
                 sql` or `,
               )}

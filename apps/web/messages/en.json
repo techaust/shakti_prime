@@ -1252,7 +1252,7 @@
     "paletteRecords": "Orders, quotes and projects",
     "paletteStart": "Start something",
     "paletteWork": "Where you work",
-    "paletteHint": "Try part of the name, the village or the last digits of the phone number.",
+    "paletteHint": "Try part of the name, the village, or the first or last digits of the phone number.",
     "paletteHintRecords": "Try part of the name or the number.",
     "paletteHintPages": "Try another word for the screen.",
     "paletteEmptyBox": "Type what you are looking for.",
@@ -1631,7 +1631,7 @@
   },
   "profile": {
     "title": "Password and devices",
-    "intro": "Your password and where you are signed in. Light or dark, and stronger contrast, are in the menu under your name.",
+    "intro": "Your password and where you are signed in. Light or dark, stronger contrast and signing out are in the menu under your name.",
     "dialPhone": {
       "heading": "Your phone for calls",
       "intro": "When you call a customer from the screen, this phone rings first. Answer it, and the customer's phone rings next.",
@@ -2565,6 +2565,8 @@
     "customer": "{type, select, dealer {Dealer} other {Customer}}",
     "customerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
     "person": "Team member",
+    "staff": "Staff",
+    "staffIn": "Staff, {office}",
     "quote": "Quote for {name}",
     "order": "Order for {name}",
     "project": "Project",

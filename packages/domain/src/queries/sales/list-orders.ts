@@ -262,6 +262,10 @@ export function orderSearchQuery(ctx: OrderListContext, input: { q: string; limi
         customerReadIn(so.accountId, so.entityId),
       ),
     )
-    .orderBy(sql`lower(${so.soNo}) = lower(${numberText(input.q, 'sales_order')}) desc`, desc(so.createdAt), desc(so.id))
+    .orderBy(
+      sql`lower(${so.soNo}) = lower(${numberText(input.q, 'sales_order')}) desc`,
+      desc(so.createdAt),
+      desc(so.id),
+    )
     .limit(input.limit);
 }

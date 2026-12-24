@@ -72,6 +72,7 @@ const KINDS: readonly Kind[] = [
   'vendors',
   'serials',
   'people',
+  'staff',
 ];
 
 interface Rows {
@@ -86,6 +87,8 @@ interface Rows {
 let owner: string;
 let stranger: string;
 let vendor: string;
+/** One of the staff in each company, managed by OWNER. */
+const staff = new Map<number, string>();
 const teams = new Map<number, string>();
 const rows = new Map<number, Rows>();
 const of = (e: number): Rows => {
@@ -169,6 +172,14 @@ beforeAll(async () => {
       purchaseOrder: newId(),
     };
     rows.set(e, made);
+    const [manager, member] = [newId(), newId()];
+    staff.set(e, member);
+    await asMigrator(async (m) => {
+      await m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+        values (${manager}, ${e}, ${owner}, 'The manager', '2026-04-01', ${owner})`;
+      await m`insert into employees (id, entity_id, name, joined_on, manager_id, created_by)
+        values (${member}, ${e}, ${`${TAG} Sahayak`}, '2026-04-01', ${manager}, ${owner})`;
+    });
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
@@ -198,6 +209,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeEntityMatrixFixture();
+  await asMigrator((m) => m`delete from employees where created_by = ${owner}`);
   // The orders and what hangs on them go, so no other suite's lists and counts meet them.
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -236,9 +248,25 @@ const idsOf = (found: RecordSearchDto) =>
 
 /** What a person finds of their own work in a company, by role (docs/07-security.md §3.2). */
 const OWNER_FINDS: Record<StaffRoleKey, readonly Kind[]> = {
-  executive: ['customers', 'orders', 'projects', 'dispatches', 'purchaseOrders', 'vendors'],
-  general_manager: ['customers', 'orders', 'projects', 'dispatches', 'purchaseOrders', 'vendors'],
-  sales_team_lead: ['customers', 'orders'],
+  executive: [
+    'customers',
+    'orders',
+    'projects',
+    'dispatches',
+    'purchaseOrders',
+    'vendors',
+    'staff',
+  ],
+  general_manager: [
+    'customers',
+    'orders',
+    'projects',
+    'dispatches',
+    'purchaseOrders',
+    'vendors',
+    'staff',
+  ],
+  sales_team_lead: ['customers', 'orders', 'staff'],
   tele_caller_cc: ['customers', 'orders'],
   tele_caller_lc: ['customers', 'orders', 'projects'],
   store_manager: ['customers', 'orders', 'dispatches', 'purchaseOrders', 'vendors'],
@@ -246,7 +274,7 @@ const OWNER_FINDS: Record<StaffRoleKey, readonly Kind[]> = {
   project_manager: ['customers', 'orders', 'projects', 'dispatches', 'purchaseOrders', 'vendors'],
   field_engineer: ['customers', 'orders', 'projects', 'vendors'],
   accounts: ['customers', 'orders', 'projects', 'dispatches', 'purchaseOrders', 'vendors'],
-  hr_admin: [],
+  hr_admin: ['staff'],
 };
 
 /** What a person who owns none of it finds: only what their role reads for the whole company. */
@@ -258,6 +286,8 @@ const STRANGER_FINDS: Record<StaffRoleKey, readonly Kind[]> = {
   store_manager: ['dispatches', 'purchaseOrders', 'vendors'],
   field_engineer: ['vendors'],
 };
+/** A team lead's customers and orders; the staff they manage are asked for apart. */
+const TEAM_FINDS = OWNER_FINDS.sales_team_lead.filter((kind) => kind !== 'staff');
 
 function expected(kinds: readonly Kind[], entityIds: readonly number[]): Record<Kind, string[]> {
   const all: Record<Kind, string[]> = {
@@ -270,6 +300,7 @@ function expected(kinds: readonly Kind[], entityIds: readonly number[]): Record<
     vendors: [vendor],
     serials: [],
     people: [],
+    staff: entityIds.map((e) => staff.get(e) ?? ''),
   };
   return Object.fromEntries(
     KINDS.map((k) => [k, kinds.includes(k) ? all[k].sort() : []]),
@@ -438,7 +469,80 @@ describe('searchRecords: how a record is found', () => {
     expect(await customers(phone.slice(-4))).toContain(made);
     expect(await customers(`+91 ${phone}`)).toEqual([made]);
     expect(await customers(phone.slice(-3))).not.toContain(made);
-    expect(await customers(phone.slice(0, 6))).not.toContain(made);
+    expect(await customers(phone.slice(0, 4))).not.toContain(made);
+    expect(await customers(phone.slice(2, 8))).not.toContain(made);
+  });
+
+  it('a phone as people dial and write it, and by its first digits from five on (P1)', async () => {
+    const phone = testPhoneEnding(DIGITS);
+    const made = await newCustomer({ entityId: 1, name: `Dialled ${testTag(16)}`, phone });
+    const customers = async (q: string, who = manager()) =>
+      (await search(who, q)).customers.map((c) => c.id);
+    const [first, last] = [phone.slice(0, 5), phone.slice(5)];
+    for (const whole of [
+      `0${phone}`,
+      `0 ${first} ${last}`,
+      `0${first}-${last}`,
+      `${first}.${last}`,
+      `0091 ${phone}`,
+      `0091${phone}`,
+      `91 ${phone}`,
+      `+91-${first}-${last}`,
+      `(0) ${first} ${last}`,
+    ]) {
+      expect(await customers(whole), whole).toEqual([made]);
+    }
+    for (const start of [phone.slice(0, 8), `0${phone.slice(0, 9)}`, `+91 ${phone.slice(0, 9)}`]) {
+      expect(await customers(start), start).toContain(made);
+    }
+    // The rows of their role and no other's: a caller who looks after nobody finds nobody.
+    const caller = await createTestPrincipal('tele_caller_cc', [1]);
+    expect(await customers(phone.slice(0, 9), caller)).toEqual([]);
+    expect(await customers(phone.slice(0, 9), as('general_manager', [2]))).toEqual([]);
+    const own = await newCustomer({
+      entityId: 1,
+      name: `Own ${testTag(16)}`,
+      phone: `${phone.slice(0, 9)}${phone.endsWith('1') ? '2' : '1'}`,
+      ownerId: caller.id,
+    });
+    expect(await customers(phone.slice(0, 9), caller)).toEqual([own]);
+    // One customer once, however many of their numbers begin so, and the customer changed last first.
+    expect((await customers(phone.slice(0, 9))).filter((id) => id === made || id === own)).toEqual([
+      own,
+      made,
+    ]);
+  });
+
+  it('the staff by name, for whoever opens HR › Staff, whom they may read alone (P2)', async () => {
+    const name = `Sampat ${testTag(16)}`;
+    const [here, gone, elsewhere] = [newId(), newId(), newId()];
+    await asMigrator(async (m) => {
+      for (const [id, entityId, active] of [
+        [here, 1, true],
+        [gone, 1, false],
+        [elsewhere, 2, true],
+      ] as const) {
+        await m`insert into employees (id, entity_id, name, office, joined_on, active, left_on, created_by)
+          values (${id}, ${entityId}, ${name}, 'Jaipur', '2026-04-01', ${active},
+                  ${active ? null : '2026-06-01'}, ${owner})`;
+      }
+    });
+    const people = async (who: Principal, q = name) =>
+      (await search(who, q)).staff.map((s) => [s.id, s.office]);
+    const near = name.replace('Sampat', 'Sampt');
+    for (const q of [name, near]) {
+      expect(await people(as('general_manager', [1]), q), q).toEqual([[here, 'Jaipur']]);
+      expect(await people(as('hr_admin', [1]), q), q).toEqual([[here, 'Jaipur']]);
+    }
+    expect((await people(as('hr_admin', [1, 2]))).map(([id]) => id).sort()).toEqual(
+      [here, elsewhere].sort(),
+    );
+    // A team lead finds the people they manage; a caller opens no such screen and finds nobody.
+    expect(await people(as('sales_team_lead', [1]))).toEqual([]);
+    expect(await people(as('tele_caller_cc', [1]))).toEqual([]);
+    const [hit] = (await search(as('hr_admin', [1]), name)).staff;
+    expect(Object.keys(hit ?? {}).sort()).toEqual(['entityId', 'id', 'name', 'office']);
+    await asMigrator((m) => m`delete from employees where id in ${m([here, gone, elsewhere])}`);
   });
 
   it('a project by its customer and a misspelling of the name', async () => {
@@ -458,6 +562,73 @@ describe('searchRecords: how a record is found', () => {
       ).toEqual([of(1).dispatch]);
     }
     expect((await search(manager(), no.slice(0, 7))).dispatches).toEqual([]);
+  });
+
+  it('a number whatever its signs, the word before it or its noughts (P4)', async () => {
+    const code = `X${testTag(6)
+      .replaceAll(/[^a-z]/g, 'x')
+      .toUpperCase()}`;
+    const [order, project, purchase, dispatch, challan] = Array.from({ length: 5 }, newId);
+    const serial = String(1000 + Math.floor(Math.random() * 8999));
+    const no = (kind: string) => `${code}/${kind}/2097-98/${serial}`;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        const from = of(1);
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                   place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                   round_off, grand_total, confirmed_at, confirmed_by, created_by)
+          values (${order ?? ''}, 1, ${no('SO')}, '2097-98', ${from.dealer}, 'dealer',
+                  ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, owner_id, created_by)
+          values (${project ?? ''}, 1, ${no('PRJ')}, '2097-98', ${order ?? ''}, ${from.dealer},
+                  'farmer_pumps', 'none', 'standard', ${owner}, ${owner})`;
+        await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id,
+                   from_warehouse_id, state, consignment_value, created_by)
+          select ${dispatch ?? ''}, 1, ${DISPATCH_NO + 50}, 'delivery', ${order ?? ''},
+                 from_warehouse_id, 'ready', 1000, ${owner} from dispatches where id = ${from.dispatch}`;
+        await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+          values (${challan ?? ''}, 1, ${dispatch ?? ''}, ${no('DC')}, '2097-98', ${DISPATCH_NO + 50}, ${owner})`;
+        await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+                   drafted_by, place_of_supply_state_code, created_by)
+          select ${purchase ?? ''}, 1, ${no('PO')}, vendor_id, deliver_to_warehouse_id, 'draft', ${owner},
+                 '08', ${owner} from purchase_orders where id = ${from.purchaseOrder}`;
+      }),
+    );
+    const kinds = [
+      ['orders', 'SO', order, 'order'],
+      ['projects', 'PRJ', project, 'project'],
+      ['dispatches', 'DC', dispatch, 'challan'],
+      ['purchaseOrders', 'PO', purchase, 'PO'],
+    ] as const;
+    const dispatcher = as('inventory_manager', [1]);
+    for (const [kind, letters, id, word] of kinds) {
+      for (const typed of [
+        no(letters),
+        `${code} ${letters} 2097-98 ${serial}`,
+        `${code}-${letters}-2097-98-${serial}`.toLowerCase(),
+        `${code}${letters}209798${serial}`,
+        `${word} ${code}-${letters}-2097-98-${serial}`,
+      ]) {
+        const found = await search(manager(), typed);
+        expect(
+          found[kind].map((h) => h.id),
+          typed,
+        ).toEqual([id]);
+        if (kind === 'projects') continue;
+        // Whoever sends the goods finds an order through a lookup of its own.
+        expect(
+          (await search(dispatcher, typed))[kind].map((h) => h.id),
+          typed,
+        ).toEqual([id]);
+      }
+      expect((await search(manager(), `${word} ${serial}`))[kind].map((h) => h.id)).toContain(id);
+      // The word names one kind: the others hold no such text.
+      const others = await search(manager(), `${word} ${serial}`);
+      for (const [other] of kinds) {
+        if (other !== kind) expect(others[other], `${word}: ${other}`).toEqual([]);
+      }
+    }
   });
 
   it('a vendor by a name spelt differently, and no vendor set aside', async () => {
@@ -608,11 +779,11 @@ describe('searchRecordsAcross: with All companies chosen', () => {
 
   it('a Sales Team Lead of several companies finds their teams’ customers in each', async () => {
     const both = await across(lead([1, 2], [1, 2]), TAG);
-    expect(idsOf(both.found)).toEqual(expected(OWNER_FINDS.sales_team_lead, [1, 2]));
+    expect(idsOf(both.found)).toEqual(expected(TEAM_FINDS, [1, 2]));
     expect(both.scopes).toEqual([[1], [2]]);
     // A company where they lead no team adds nothing, and one they are not in is never read.
     expect(idsOf((await across(lead([1, 2, 3], [2]), TAG)).found)).toEqual(
-      expected(OWNER_FINDS.sales_team_lead, [2]),
+      expected(TEAM_FINDS, [2]),
     );
   });
 
@@ -661,6 +832,7 @@ describe('mergeSearches', () => {
     vendors: [],
     serials: [],
     people: [],
+    staff: [],
   } satisfies RecordSearchDto;
   const customer = (n: number, name: string, entityId: number) => ({
     id: `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`,
@@ -711,10 +883,10 @@ describe('searchRecords: how many reads one search makes', () => {
     });
   }
 
-  it('one for all the kinds, whatever the role, and none for a role that reads none', async () => {
+  it('one for all the kinds, whatever the role', async () => {
     for (const role of STAFF_ROLE_KEYS) {
       // A user administrator's search of team members adds its threshold and its own read.
-      const most = role === 'hr_admin' ? 0 : role === 'executive' ? 2 : 1;
+      const most = role === 'executive' ? 2 : 1;
       expect(await reads(as(role, [1])), role).toBe(most);
     }
   });

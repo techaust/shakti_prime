@@ -13,6 +13,7 @@ import type {
   QuoteSearchHitDto,
   RecordSearchDto,
   SerialSearchHitDto,
+  StaffSearchHitDto,
   VendorSearchHitDto,
 } from '@shakti/contracts';
 import type { Route } from 'next';
@@ -79,15 +80,16 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
 ];
 
 /**
- * The screens everyone signed in has that are not in the menu: the profile menu opens them, and
- * typing finds them.
+ * What everyone signed in has that is not in the menu, and typing finds: the screens of the profile
+ * menu, and the help of the screen they are on, which is a panel and has no address.
  */
 export interface OwnScreen {
-  id: 'profile' | 'notification-settings';
-  href: Route;
-  label: 'profile' | 'notificationSettings';
+  id: 'profile' | 'notification-settings' | 'help';
+  href: Route | undefined;
+  label: 'profile' | 'notificationSettings' | 'helpForScreen';
 }
 export const OWN_SCREENS: readonly OwnScreen[] = [
+  { id: 'help', href: undefined, label: 'helpForScreen' },
   { id: 'profile', href: '/settings/profile', label: 'profile' },
   { id: 'notification-settings', href: '/settings/notifications', label: 'notificationSettings' },
 ];
@@ -120,6 +122,7 @@ export interface PaletteScreen {
 
 /** A record the search found, as the palette lists it. */
 export type FoundEntry = { id: string; href: Route } & (
+  | { kind: 'staff'; hit: StaffSearchHitDto }
   | { kind: 'customer'; hit: CustomerSearchHitDto }
   | { kind: 'quote'; hit: QuoteSearchHitDto }
   | { kind: 'order'; hit: OrderSearchHitDto }
@@ -133,7 +136,7 @@ export type FoundEntry = { id: string; href: Route } & (
 
 export type PageEntry<S extends PaletteScreen = PaletteScreen> =
   | { kind: 'page'; id: string; href: Route; item: S }
-  | { kind: 'own'; id: string; href: Route; screen: OwnScreen }
+  | { kind: 'own'; id: string; href: Route | undefined; screen: OwnScreen }
   | { kind: 'action'; id: string; href: Route; action: PaletteAction };
 
 export type PaletteEntry<S extends PaletteScreen = PaletteScreen> = PageEntry<S> | FoundEntry;
@@ -154,13 +157,42 @@ function singular(word: string): string {
   return word.endsWith('ies') ? `${word.slice(0, -3)}y` : word.replace(/s$/, '');
 }
 
-/** The typed text as the palette compares it: small letters, single spaces, no plural. */
+/** Small letters, with a hyphen or a stroke read as the space people type for it. */
+const lower = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[\s/-]+/g, ' ');
+
+/** The typed text as the palette compares it: `lower()`, no plural. */
 function plain(text: string): string {
-  return text.trim().toLowerCase().split(/\s+/).map(singular).join(' ');
+  return lower(text).split(' ').map(singular).join(' ');
 }
+
+/** A phrase without its spaces: "callback" and "call back" are the same, "walkin" starts "walk in". */
+const joined = (text: string) => text.replaceAll(' ', '');
 
 /** Whether `text` stands in `phrase` at the start of a word. */
 const atWord = (phrase: string, text: string) => ` ${phrase}`.includes(` ${text}`);
+
+/** The least letters of a word that is found with one of them wrong. */
+const MISSPELT_MIN_CHARS = 5;
+
+/** Whether one letter dropped, added or changed makes one word of the other: "salry", "passward". */
+function oneLetterOff(typed: string, word: string): boolean {
+  if (Math.min(typed.length, word.length) < MISSPELT_MIN_CHARS) return false;
+  let from = 0;
+  while (from < typed.length && typed[from] === word[from]) from += 1;
+  const rest = [typed, word].map((w) => w.slice(from)) as [string, string];
+  return (
+    rest[0].slice(1) === rest[1].slice(1) ||
+    rest[0].slice(1) === rest[1] ||
+    rest[0] === rest[1].slice(1)
+  );
+}
+
+/** Letters typed without a space that a name starts with: "walkin". */
+const JOINED_MIN_CHARS = 5;
 
 /** Letters that need not start a word to find a page: fewer would sit in half the menu. */
 const INSIDE_MIN_CHARS = 3;
@@ -169,22 +201,30 @@ const INSIDE_MIN_CHARS = 3;
  * How well a page answers the typed text, the best at 0, or undefined when it does not. Up to
  * `NAMED` the page's name is the text, starts with it, or has a word that does: such a page may
  * come before the records found. Above it the text is one of the page's everyday words
- * (`palette-words.ts`), its words are spread over the name and those, or it stands inside the name.
+ * (`palette-words.ts`), its words are spread over the name and those, it stands inside the name, or
+ * a word of either is spelt almost so.
  */
 export function pageMatch(typed: string, name: string, words: readonly string[]) {
   const text = plain(typed);
   if (text === '') return undefined;
-  const own = name.toLowerCase();
-  if (plain(own) === text) return 0;
+  const own = lower(name);
+  const close = joined(text);
+  if (joined(plain(own)) === close) return 0;
   if (own.startsWith(text)) return 1;
   if (atWord(own, text)) return NAMED;
-  if (words.includes(text)) return 3;
-  if (words.some((w) => w.startsWith(text))) return 4;
-  if (words.some((w) => atWord(w, text))) return 5;
-  const all = [own, ...words].join(' ');
+  const said = words.map(lower);
+  if (close.length >= JOINED_MIN_CHARS && joined(own).startsWith(close)) return NAMED;
+  if (said.some((w) => joined(w) === close)) return SAID;
+  if (said.some((w) => w.startsWith(text))) return 4;
+  if (said.some((w) => atWord(w, text))) return 5;
+  const all = [own, ...said].join(' ');
   if (text.includes(' ') && text.split(' ').every((word) => atWord(all, word))) return 6;
-  return text.length >= INSIDE_MIN_CHARS && own.includes(text) ? 7 : undefined;
+  if (text.length >= INSIDE_MIN_CHARS && own.includes(text)) return 7;
+  return all.split(' ').some((word) => oneLetterOff(text, word)) ? 8 : undefined;
 }
+
+/** The `pageMatch()` of a page one of whose everyday words is the typed text. */
+const SAID = 3;
 
 /** The last `pageMatch()` of a page whose name, or a word of it, starts with the typed text. */
 export const NAMED = 2;
@@ -193,7 +233,8 @@ export const NAMED = 2;
  * What the box holds once something is typed, best first, so the first entry is what Enter opens:
  * the pages and actions whose name, or a word of it, starts with the text; then the records found,
  * people before what has a number unless a number answers better; then the other pages and actions the
- * text finds. Those last wait while the search is on its way, so Enter never opens a page that
+ * text finds. When the text is a page's own everyday word ("rate", "bank") and the records found are
+ * only spelt like it, those pages come first. They wait while the search is on its way, so Enter never opens a page that
  * only touches on the text a moment before the customer it names is there. An action's own page is
  * listed once, as the action. Nothing is listed for an empty text: the shell then shows the
  * person's pinned screens and their actions.
@@ -239,12 +280,16 @@ export function paletteSections<S extends PaletteScreen>(input: {
   ];
   // "Invite" is the action's own word: whichever of the two answers best stands first.
   if (ranked[0]?.entry.kind === 'action' && ranked[0].match <= NAMED) top.reverse();
-  return [
-    ...top,
-    ...(input.found === undefined ? [] : foundSections(input.query, input.found)),
+  const others: PaletteSection<S>[] = [
     { id: 'more', entries: input.searching ? [] : of(false, false) },
     { id: 'moreActions', entries: input.searching ? [] : of(false, true) },
   ];
+  const { sections, sure } =
+    input.found === undefined
+      ? { sections: [], sure: true }
+      : foundSections(input.query, input.found);
+  const said = ranked.some((r) => r.match === SAID);
+  return said && !sure ? [...top, ...others, ...sections] : [...top, ...sections, ...others];
 }
 
 /** The actions as entries of the box, in their own order. */
@@ -255,28 +300,35 @@ export function actionEntries(
 }
 
 /** The kinds of record that are a person or a firm; every other kind goes by its number. */
-const PEOPLE: ReadonlySet<FoundEntry['kind']> = new Set(['customer', 'vendor', 'person']);
+const PEOPLE: ReadonlySet<FoundEntry['kind']> = new Set(['customer', 'vendor', 'person', 'staff']);
 
 /**
  * The records found in their two groups: people first, unless what was typed is a number, or the
- * start of one, and nobody's name.
+ * start of one, and nobody's name. `sure` when a record holds what was typed, and does not only
+ * resemble it.
  */
 function foundSections(
   query: string,
   found: RecordSearchDto,
-): { id: 'people' | 'records'; entries: FoundEntry[] }[] {
+): { sections: { id: 'people' | 'records'; entries: FoundEntry[] }[]; sure: boolean } {
   const rows = foundRows(query, found);
   const group = (id: 'people' | 'records') => {
     const own = rows.filter((r) => PEOPLE.has(r.entry.kind) === (id === 'people'));
     return { id, entries: own.map((r) => r.entry), tier: own[0]?.tier ?? 0 };
   };
   const [people, records] = [group('people'), group('records')];
-  return records.tier > people.tier ? [records, people] : [people, records];
+  const typed = query.trim().toLowerCase();
+  return {
+    sections: records.tier > people.tier ? [records, people] : [people, records],
+    sure:
+      Math.max(records.tier, people.tier) > 0 ||
+      found.customers.some((c) => c.village?.toLowerCase().includes(typed) === true),
+  };
 }
 
 /**
  * The records found, each opening its own page: customers, quotes, orders, projects, dispatches,
- * purchase orders, vendors, serials and team members, each kind in the search's order, with the
+ * purchase orders, vendors, serials, team members and staff, each kind in the search's order, with the
  * records whose name or number is the text first, then those that start with it, those that hold it,
  * and the rest.
  */
@@ -290,33 +342,36 @@ function foundRows(query: string, found: RecordSearchDto): { entry: FoundEntry; 
   const add = (entry: FoundEntry, ...names: (string | null)[]) => {
     rows.push({ entry, tier: Math.max(...names.map((n) => (n === null ? 0 : tierOf(typed, n)))) });
   };
+  const addNumbered = (entry: FoundEntry, ...numbers: (string | null)[]) => {
+    const tiers = numbers.map((n) => (n === null ? 0 : numberTier(typed, n)));
+    rows.push({ entry, tier: Math.max(...tiers) });
+  };
   for (const hit of found.customers) {
     const href = customerHref(hit.id, hit.entityId);
     add({ kind: 'customer', id: `customer-${hit.id}`, href, hit }, hit.name);
   }
   for (const hit of found.quotes) {
     const href = quoteHref(hit.entityId, hit.id);
-    add({ kind: 'quote', id: `quote-${hit.id}`, href, hit }, hit.quoteNo);
+    addNumbered({ kind: 'quote', id: `quote-${hit.id}`, href, hit }, hit.quoteNo);
   }
   for (const hit of found.orders) {
     const href = orderHref(hit.entityId, hit.id);
-    add({ kind: 'order', id: `order-${hit.id}`, href, hit }, hit.soNo);
+    addNumbered({ kind: 'order', id: `order-${hit.id}`, href, hit }, hit.soNo);
   }
   for (const hit of found.projects) {
     const href = projectHref(hit.entityId, hit.id);
-    add({ kind: 'project', id: `project-${hit.id}`, href, hit }, hit.projectNo);
+    addNumbered({ kind: 'project', id: `project-${hit.id}`, href, hit }, hit.projectNo);
   }
   for (const hit of found.dispatches) {
-    add(
+    addNumbered(
       { kind: 'dispatch', id: `dispatch-${hit.id}`, href: dispatchHref(hit.id), hit },
       String(hit.dispatchNo),
-      `dispatch ${String(hit.dispatchNo)}`,
       hit.challanNo,
     );
   }
   for (const hit of found.purchaseOrders) {
     const href = `/procurement/orders/${hit.id}` as Route;
-    add({ kind: 'purchaseOrder', id: `purchase-order-${hit.id}`, href, hit }, hit.poNo);
+    addNumbered({ kind: 'purchaseOrder', id: `purchase-order-${hit.id}`, href, hit }, hit.poNo);
   }
   for (const hit of found.vendors) {
     add({ kind: 'vendor', id: `vendor-${hit.id}`, href: vendorHref(hit.id), hit }, hit.name);
@@ -328,7 +383,34 @@ function foundRows(query: string, found: RecordSearchDto): { entry: FoundEntry; 
   for (const hit of found.people) {
     add({ kind: 'person', id: `person-${hit.id}`, href: personHref(hit.id), hit }, hit.displayName);
   }
+  for (const hit of found.staff) {
+    add({ kind: 'staff', id: `staff-${hit.id}`, href: staffHref(hit.id), hit }, hit.name);
+  }
   return rows.sort((a, b) => b.tier - a.tier);
+}
+
+/** The address of a person of the staff: their own page. */
+export function staffHref(employeeId: string): Route {
+  return `/hr/people/${employeeId}` as Route;
+}
+
+/** What people call a record before its number, as `numberText()` of the search takes it. */
+const RECORD_WORD =
+  /^(?:sales order|purchase order|delivery challan|quotation|quote|order|invoice|bill|project|dispatch|delivery|challan|po|so|q)(?:\s+(?:number|no)\b)?[\s.:#-]+(?=.*\d)/;
+
+/**
+ * `tierOf()` for a number, which is the same number whatever its signs, with the record's word before
+ * it ("quote 0001") and with no noughts ("order 1").
+ */
+function numberTier(typed: string, number: string): number {
+  const bare = (text: string) => text.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
+  const text = bare(typed.replace(RECORD_WORD, ''));
+  if (!/\d/.test(text)) return tierOf(typed, number);
+  const own = bare(number);
+  if (own === text) return 3;
+  const serial = /\d+$/.exec(number)?.[0] ?? '';
+  if (own.startsWith(text) || (/^\d+$/.test(text) && Number(serial) === Number(text))) return 2;
+  return own.includes(text) ? 1 : 0;
 }
 
 /**

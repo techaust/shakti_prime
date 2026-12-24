@@ -10,6 +10,7 @@ import {
 import { NoticeBand } from '@shakti/ui/notice-band';
 import {
   BellRing,
+  CircleQuestionMark,
   Contact,
   FileText,
   FileUp,
@@ -27,6 +28,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { searchPalette, type PaletteAnswer } from '../../actions/search';
+import { dialledPhone, handOverPhone } from '../../calls/new-lead-phone';
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
 import {
@@ -43,6 +45,8 @@ import {
   type PaletteSection,
   type SearchReach,
 } from '../../screens/palette';
+import { openHelp } from '../help/open-help';
+import { leaveIfSignedOut } from '../screens/use-command';
 import { leavePage } from './leave-page';
 import { entryIconId, MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
@@ -56,6 +60,7 @@ const ACTION_ICONS: Record<PaletteAction['id'], typeof UserPlus> = {
 };
 
 const OWN_ICONS: Record<OwnScreen['id'], typeof UserPlus> = {
+  help: CircleQuestionMark,
   profile: KeyRound,
   'notification-settings': BellRing,
 };
@@ -83,6 +88,7 @@ const FOUND_ICONS = {
   project: HardHat,
   vendor: Store,
   person: UserRound,
+  staff: UserRound,
 } as const;
 
 /** The menu screens whose own icon stands for a record of theirs. */
@@ -122,7 +128,8 @@ type Answer = { q: string; answer: PaletteAnswer } | { q: string; failed: true }
  * once two characters are there and typing pauses, and the screens and actions named by the text,
  * the best match first (`paletteSections()`). The box says what it finds for this person. How many
  * matches were found is read out in words; a search that failed is said above the screens that
- * match, with Try again; nothing found offers to add a lead to whoever may.
+ * match, with Try again, and one that finds the sign-in ended goes to sign-in, as the bell does;
+ * nothing found offers to add a lead to whoever may, with the phone number that was typed.
  */
 export function ShellPalette({
   open,
@@ -162,6 +169,7 @@ export function ShellPalette({
       void searchPalette({ q: text }).then(
         (result) => {
           if (!current) return;
+          if (!result.ok) leaveIfSignedOut(result.error);
           setAnswer(result.ok ? { q: text, answer: result.data } : { q: text, failed: true });
         },
         () => {
@@ -200,8 +208,35 @@ export function ShellPalette({
       router.push(href);
     });
   };
+  /** The help of the page the box stands over, once the box has closed and given the focus back. */
+  const showHelp = () => {
+    // Radix gives it back in a timer of its own, so this takes one more (`leavePage()`).
+    setTimeout(() => {
+      setTimeout(() => {
+        openHelp(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      });
+    });
+  };
+  /** The form for a new lead; a phone number typed goes with it, and never in the address. */
+  const addLead = (href: Route) => () => {
+    const phone = dialledPhone(typed);
+    if (phone === undefined) {
+      goTo(href)();
+      return;
+    }
+    leavePage(() => {
+      handOverPhone(phone);
+      // A form of its own, as for a call: a form already open keeps what was typed in it otherwise.
+      router.push(`${href}?call=${crypto.randomUUID()}` as Route);
+    });
+  };
   function toItem(entry: PaletteEntry<ShellNavEntry>): PaletteItem {
-    const item = { id: entry.id, icon: iconOf(entry, iconSprite), onSelect: goTo(entry.href) };
+    const { href } = entry;
+    const item = {
+      id: entry.id,
+      icon: iconOf(entry, iconSprite),
+      onSelect: href === undefined ? showHelp : goTo(href),
+    };
     if (entry.kind === 'page' || entry.kind === 'own' || entry.kind === 'action') {
       return { ...item, label: nameOf(entry) };
     }
@@ -267,7 +302,7 @@ export function ShellPalette({
             <Button
               onClick={() => {
                 onOpenChange(false);
-                goTo(lead.href)();
+                addLead(lead.href)();
               }}
             >
               {t('paletteAddLead')}
