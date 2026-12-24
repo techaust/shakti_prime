@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the brief drafted by seat 5 (lane 544) as part B of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); begun by seat 3 (lane 768), the early check by seat 17 (lane 792), Opus 5.6 at high |
 | State | built, with its journeys; the report of the screens is below |
-| Next step | the review; then the owner's `checks-ok` for the two checks files, and the pictures in the Playwright image |
+| Next step | the whole security suite on a clean database; the review; `fix/fu-read-then-done`'s rows for this area; then the owner's `checks-ok` for the two checks files, and the pictures in the Playwright image |
 
 ## Brief
 This is part B of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-buying <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -306,9 +306,15 @@ On 14675aab1, through the lock:
 
 **Slow to check:** `components/agents/shadow-review-sheet.tsx`, not of this slice, takes about three of the five and a half minutes of the web typecheck, by its type `Awaited<ReturnType<typeof getTranslations>>`.
 
+**Not done: what a person read is what happens** (the lead's note at the end of this file, which came as this report was being pushed). `fix/fu-read-then-done` stood at 3bcc45786: the shared check is on it, its `helper` report is not, and no command of this area takes `seen` yet. So its eleven rows for this area are open, the two high ones first:
+- **A draft saved from an older page puts the older quantities and rates back**, and nobody is told.
+- **Cancelling an order read as approved cancels it although it was sent to the vendor meanwhile.**
+
+Only *Approve* is held to what the page showed (`seenTotal`, `seenUpdatedAt`).
+
 **For whoever integrates**
 - **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendors`, `procurement-vendor-no-rates`, `procurement-compare`, `imports-list`, `imports-kinds`, `imports-upload`, `imports-match`, `imports-identity-left-out`, `imports-check`, `imports-new-items`, `imports-row-counts`, and the shell's where its menu's words changed. `procurement-vendor-sheet-no-rates` and `imports-job` are no longer taken: delete them in the three folders. I looked at each screen myself, light, dark and on a phone, on a database of my own.
-- **Taken in:** `feat/vs-shell` to eea619dff, which holds `main` to b5176ecab (#485). The slice’s migrations are 0472 and 0473.
+- **Taken in:** `feat/vs-shell` to eea619dff, which holds `main` to b5176ecab (#485). Both have moved since (`main` to 7ccf03c51, #486, and `vs-shell` to c89dabd27, its pictures) and are not in. The slice’s migrations are 0472 and 0473.
 - The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
 
 **Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked, and at the end, by calling the wrong script of mine while cleaning up, three test files, the domain's unit tests of imports and two typechecks, several times over; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
