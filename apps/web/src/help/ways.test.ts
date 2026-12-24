@@ -44,9 +44,7 @@ describe('a way that is written out in the help', () => {
 
   it('and so do the sentences that send a person to the settings', () => {
     const lines = Object.values(en.settingsList.lines).map((line) => line.name);
-    const ways = [...JSON.stringify(en).matchAll(/Settings › (?<to>[^",]+)/g)].map(
-      (way) => way.groups?.['to'] ?? '',
-    );
+    const ways = [...JSON.stringify(en).matchAll(/Settings › ([^",]+)/g)].map(([, to = '']) => to);
     expect(ways.length).toBeGreaterThan(2);
     expect(ways.filter((to) => !lines.some((line) => to.startsWith(line)))).toEqual([]);
   });
