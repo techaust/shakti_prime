@@ -54,6 +54,11 @@ test.describe('a company’s own page, as an Executive', () => {
     await page.getByRole('link', { name: /^Add (it|them)$/ }).click();
     const gstin = await hydrated(page.getByLabel('GSTIN', { exact: true }));
     await expect(gstin).toBeFocused();
+    // One mistyped letter is said at the box, and nothing is saved (M3).
+    await gstin.fill('08ABCDE1243F1Z0');
+    await save(page);
+    await expect(page.getByText('Check this GSTIN against the GST certificate.')).toBeVisible();
+    await expect(gstin).toHaveAttribute('aria-invalid', 'true');
     await gstin.fill('08ABCDE1234F1Z0');
     await save(page);
     await expect(page.getByRole('heading', { name: 'RCREF', level: 1, exact: true })).toBeVisible();

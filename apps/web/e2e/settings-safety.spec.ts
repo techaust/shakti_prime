@@ -433,20 +433,26 @@ test.describe('Save always answers, for the Executive', () => {
     await expect(page.getByRole('heading', { name: 'Installed', level: 1 })).toBeVisible();
     const template = await hydrated(page.getByLabel('Template', { exact: true }));
     await expect(template).toHaveValue('');
-    await page.getByLabel('Send this message to customers').uncheck();
+    const sends = page.getByLabel('Send this message to customers');
     const save = page.getByRole('button', { name: 'Save' });
     await save.click();
     const problem = page.getByText(
-      'Choose a template. Nothing was saved, and this message is not sent.',
+      'Choose a template, or switch this message off. Nothing was saved.',
     );
     await expect(problem).toBeVisible();
     await expect(template).toHaveAttribute('aria-invalid', 'true');
     await expect(template).toBeFocused();
     await expectNoAxeViolations(page);
     await snap(page, 'whatsapp-message-error');
-    // Choosing one answers it.
+    // Switching the message off answers it, since one that is off needs no template.
+    await sends.uncheck();
+    await expect(problem).toHaveCount(0);
+    await sends.check();
+    await expect(problem).toBeVisible();
+    // Choosing one answers it too.
     await template.selectOption({ label: 'Order confirmed' });
     await expect(problem).toHaveCount(0);
+    await sends.uncheck();
     await expect(page.getByText('2 changes not saved').filter({ visible: true })).toBeVisible();
     // Save now sends the choice with the tick as it was left. It is stopped on its way, since the
     // other journeys count on this company's messages as the seed left them.

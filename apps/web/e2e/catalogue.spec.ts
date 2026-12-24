@@ -2,6 +2,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   signedInAs,
   showCompany,
   snap,
@@ -10,7 +11,8 @@ import {
 
 // The catalogue and the GST rates are shared by every company, and the seed writes none of them,
 // so these journeys open the screens and the add dialogs and close them again: no journey adds a
-// row another journey's screenshot would show.
+// row another journey's screenshot would show. The one that follows a rate from its entry to its
+// being taken back uses a code of its own, and takes both its rows back before it ends.
 
 test.describe('as an Executive, acting for every company', () => {
   test.use(signedInAs('executive'));
@@ -83,6 +85,48 @@ test.describe('as an Executive, acting for every company', () => {
     await split.getByRole('button', { name: 'Cancel' }).click();
     await question.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(split).toBeHidden();
+  });
+
+  test('a rate typed with its last day is read with it, and taken back', async ({ page }) => {
+    test.skip(projectName() !== 'desktop-light', 'one project adds the rate');
+    await page.goto('/settings/tax');
+    await showCompany(page, 'All companies');
+    const row = page.getByRole('row').filter({ hasText: 'HSN 99887766' });
+    const add = async (rate: string, from: string, last: string) => {
+      await (await hydrated(page.getByRole('button', { name: 'Add a rate' }))).click();
+      const dialog = page.getByRole('dialog', { name: 'Add a GST rate' });
+      await dialog.getByLabel('HSN code', { exact: true }).fill('99887766');
+      await dialog.getByLabel('GST rate in per cent').fill(rate);
+      await dialog.getByLabel('Applies from').fill(from);
+      await dialog.getByLabel('Last day').fill(last);
+      await dialog.getByRole('button', { name: 'Save rate' }).click();
+      return dialog;
+    };
+    const refused = await add('12', '01-04-2027', '31-03-2027');
+    await expect(refused.getByText("The last day can't be before the first day.")).toBeVisible();
+    await refused.getByLabel('Last day').fill('31-03-2028');
+    await refused.getByRole('button', { name: 'Save rate' }).click();
+    await expect(refused).toBeHidden();
+    await expect(row).toContainText('01-04-2027');
+    await expect(row).toContainText('31-03-2028');
+    // A sooner first day than the one to come: the new one ends where that one starts.
+    await expect(await add('5', '01-03-2027', '')).toBeHidden();
+    await expect(row).toHaveCount(2);
+    await expect(row.first()).toContainText('01-03-2027');
+    await expect(row.first()).toContainText('31-03-2027');
+    await expectNoAxeViolations(page);
+    for (const left of [1, 0]) {
+      await row
+        .last()
+        .getByRole('button', { name: /^Take back/ })
+        .click();
+      const question = page.getByRole('dialog', { name: /^Take back GST/ });
+      await expect(question).toContainText(left === 1 ? 'goes on' : 'Nothing else applies');
+      await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+      await question.getByLabel('Why you take it back').fill('Typed for a journey');
+      await question.getByRole('button', { name: 'Take it back' }).click();
+      await expect(row).toHaveCount(left);
+    }
   });
 });
 
