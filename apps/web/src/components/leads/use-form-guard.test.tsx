@@ -78,11 +78,9 @@ describe('a form that asks before it is left', () => {
       askFirst(go);
     });
     // The question's own code comes when it is first needed.
-    await act(() =>
-      vi.waitFor(() => {
-        expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull();
-      }),
-    );
+    const asked = () => document.querySelector('[role="dialog"], [role="alertdialog"]');
+    for (let tries = 0; asked() === null && tries < 200; tries += 1) await wait();
+    expect(asked()).not.toBeNull();
     expect(go).not.toHaveBeenCalled();
 
     await type('name', '');

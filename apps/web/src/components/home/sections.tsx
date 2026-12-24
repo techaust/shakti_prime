@@ -15,7 +15,7 @@ import { Button, CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { TeamQueues } from '../calling/team-queues';
+import { CallersTable } from '../calling/team-queues';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
 import { meterPercent, metricNumber, targetMet } from '../../screens/home';
 import { ordersHref } from '../../screens/order-filter';
@@ -149,7 +149,7 @@ export async function LeadSection({
         ))}
       </HomeBlock>
       <HomeBlock id="home-lead-queues" title={t('queuesHeading')}>
-        <TeamQueues rows={queues} companies={companies} showCompany={showCompany} />
+        <CallersTable people={queues} companies={companies} showCompany={showCompany} />
       </HomeBlock>
     </>
   );

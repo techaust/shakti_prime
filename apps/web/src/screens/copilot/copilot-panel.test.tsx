@@ -62,8 +62,9 @@ const copilot: CopilotState = {
   preselectId: null,
   load: { load: vi.fn(), pending: false, failure: undefined },
   reload: vi.fn(),
-  askedAt: undefined,
-  setAskedAt: vi.fn(),
+  briefComing: false,
+  askBrief: undefined,
+  askFailure: undefined,
 };
 
 /** The panel's buttons as the page first shows them. */

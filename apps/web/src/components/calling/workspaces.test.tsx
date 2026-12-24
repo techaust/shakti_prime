@@ -252,6 +252,8 @@ beforeEach(() => {
   sent.clear();
   atOnce.clear();
   window.localStorage.clear();
+  // jsdom lays nothing out, so it does not scroll either.
+  Element.prototype.scrollIntoView = () => undefined;
   atOnce.set('planCall', () => PLAN);
   atOnce.set('listCallQueue', () => queue);
   atOnce.set('loadLeadPage', ({ opportunityId }) =>

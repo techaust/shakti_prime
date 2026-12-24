@@ -59,9 +59,68 @@ function CallsToday({ row }: { row: TeamQueueDto }) {
 }
 
 /**
+ * Each caller of a team with what they are behind on, the most behind first: on Calling, and on the
+ * team lead's Home. A press on a name opens that person's calls.
+ */
+export function CallersTable({
+  people,
+  companies,
+  showCompany,
+}: {
+  people: readonly TeamQueueDto[];
+  companies: Record<number, string>;
+  showCompany: boolean;
+}) {
+  const t = useTranslations('calling.team');
+  if (people.length === 0) return <EmptyState title={t('emptyTitle')} message={t('empty')} />;
+  return (
+    <>
+      <PlainTable
+        caption={t('caption')}
+        rows={people}
+        rowKey={(row) => `${row.callerId}-${String(row.entityId)}`}
+        columns={[
+          {
+            id: 'caller',
+            header: t('caller'),
+            primary: true,
+            cell: (row) => (
+              <Link
+                href={callerQueueHref(row.callerId, row.entityId)}
+                className="max-md:min-h-control-phone inline-flex min-w-0 flex-col justify-center underline-offset-4 hover:underline"
+              >
+                <span className="font-medium">{row.callerName}</span>
+                {showCompany ? (
+                  <span className="text-text-muted text-body-dense">{companies[row.entityId]}</span>
+                ) : null}
+              </Link>
+            ),
+          },
+          { id: 'behind', header: t('behind'), cell: (row) => <Behind row={row} /> },
+          {
+            id: 'waiting',
+            header: t('toCall'),
+            align: 'end',
+            numeric: true,
+            cell: (row) => formatCount(row.waiting),
+          },
+          {
+            id: 'today',
+            header: t('callsToday'),
+            align: 'end',
+            numeric: true,
+            cell: (row) => <CallsToday row={row} />,
+          },
+        ]}
+      />
+      <p className="text-text-muted text-body-dense">{t('openName')}</p>
+    </>
+  );
+}
+
+/**
  * The team as its lead opens Calling (PRD TEL-01; docs/runs/phase7/vs-leads.md, point 7): the leads
- * nobody has, then each caller with what they are behind on, the most behind first. A press on a
- * name opens that person's calls.
+ * nobody has, then each caller.
  */
 export function TeamQueues({
   team,
@@ -98,53 +157,7 @@ export function TeamQueues({
           }
         />
       )}
-      {team.people.length === 0 ? (
-        <EmptyState title={t('emptyTitle')} message={t('empty')} />
-      ) : (
-        <>
-          <PlainTable
-            caption={t('caption')}
-            rows={team.people}
-            rowKey={(row) => `${row.callerId}-${String(row.entityId)}`}
-            columns={[
-              {
-                id: 'caller',
-                header: t('caller'),
-                primary: true,
-                cell: (row) => (
-                  <Link
-                    href={callerQueueHref(row.callerId, row.entityId)}
-                    className="max-md:min-h-control-phone inline-flex min-w-0 flex-col justify-center underline-offset-4 hover:underline"
-                  >
-                    <span className="font-medium">{row.callerName}</span>
-                    {showCompany ? (
-                      <span className="text-text-muted text-body-dense">
-                        {companies[row.entityId]}
-                      </span>
-                    ) : null}
-                  </Link>
-                ),
-              },
-              { id: 'behind', header: t('behind'), cell: (row) => <Behind row={row} /> },
-              {
-                id: 'waiting',
-                header: t('toCall'),
-                align: 'end',
-                numeric: true,
-                cell: (row) => formatCount(row.waiting),
-              },
-              {
-                id: 'today',
-                header: t('callsToday'),
-                align: 'end',
-                numeric: true,
-                cell: (row) => <CallsToday row={row} />,
-              },
-            ]}
-          />
-          <p className="text-text-muted text-body-dense">{t('openName')}</p>
-        </>
-      )}
+      <CallersTable people={team.people} companies={companies} showCompany={showCompany} />
     </>
   );
 }
