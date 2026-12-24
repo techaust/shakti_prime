@@ -40,3 +40,23 @@ export function factsOf(dispatch: DispatchSheetDto): DispatchFacts {
       .map((line) => ({ lineId: line.id, qty: line.qtyPicked })),
   };
 }
+
+/**
+ * A dispatch's challan: its file, which is the one marked cancelled once the dispatch is, and what
+ * is said beside its number. That is that it is being printed, or, once the dispatch is cancelled,
+ * that it is printed again with that mark and that a driver may hold the first.
+ */
+export function challanOf({ challan, state }: Pick<DispatchSheetDto, 'challan' | 'state'>): {
+  fileId: string | null;
+  note?: 'challanPrinting' | 'cancelledChallanPrinting' | 'challanPrintedBefore';
+} {
+  if (challan === null) return { fileId: null };
+  const { pdfFileId, cancelledPdfFileId } = challan;
+  if (state !== 'cancelled') {
+    return pdfFileId === null ? { fileId: null, note: 'challanPrinting' } : { fileId: pdfFileId };
+  }
+  if (cancelledPdfFileId === null) return { fileId: null, note: 'cancelledChallanPrinting' };
+  return pdfFileId === null
+    ? { fileId: cancelledPdfFileId }
+    : { fileId: cancelledPdfFileId, note: 'challanPrintedBefore' };
+}

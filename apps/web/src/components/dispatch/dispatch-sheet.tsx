@@ -19,7 +19,7 @@ import { orderHref } from '../../screens/orders';
 import { PhotoPlace } from '../files/photo-place';
 import { linesLeft } from './dispatch-band';
 import { DispatchGates } from './dispatch-gates';
-import { dayWords } from './dispatch-words';
+import { challanOf, dayWords } from './dispatch-words';
 
 /** This many serial numbers stand under a line; more are behind their count. */
 const SERIALS_SHOWN = 6;
@@ -194,21 +194,6 @@ export async function Carries({
 }
 
 /**
- * What is said beside the challan's number: that it is being printed, or, once its dispatch is
- * cancelled, that it is printed again with that mark and that a driver may hold the first.
- */
-function challanNoteOf({
-  challan,
-  state,
-}: DispatchSheetDto):
-  'challanPrinting' | 'cancelledChallanPrinting' | 'challanPrintedBefore' | undefined {
-  if (challan === null) return undefined;
-  if (state !== 'cancelled') return challan.pdfFileId === null ? 'challanPrinting' : undefined;
-  if (challan.cancelledPdfFileId === null) return 'cancelledChallanPrinting';
-  return challan.pdfFileId === null ? undefined : 'challanPrintedBefore';
-}
-
-/**
  * A dispatch's facts (docs/03-roadmap-appendix/phase3.md §8.1), rendered on the server: what it
  * carries, what is checked before it leaves, the trip, its e-way bills and packages. A delivery's
  * values are the order's prices with GST, each line's only for whoever reads an order's amounts; a
@@ -236,7 +221,7 @@ export async function DispatchSheet({
   const t = await getTranslations('dispatch');
   const day = await dayWords(now);
   const { challan } = dispatch;
-  const challanNote = challanNoteOf(dispatch);
+  const { note: challanNote } = challanOf(dispatch);
   const order = dispatch.soNo ?? t('orderHidden');
   const goesTo = [dispatch.customerName, ...dispatch.addressLines]
     .filter((part) => part !== null)

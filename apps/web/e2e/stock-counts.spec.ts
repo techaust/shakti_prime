@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   chooseMore,
   dataGrid,
@@ -63,6 +63,34 @@ async function countCable(page: Page, bin: string, qty: string): Promise<void> {
   ).fill(qty);
   await page.getByRole('button', { name: /^Save( and go to the next)?$/ }).click();
   await expect(lineIn(page, 'Counted', bin, cable.name)).toContainText(`You entered ${qty} metres`);
+}
+
+/**
+ * On a phone with the text at double size, a narrow one too: nothing runs off the side of the
+ * screen, no button of the bar at its foot either, which the page's width does not count; and
+ * `name` keeps its room.
+ */
+async function expectRoomForLargeText(page: Page, name?: Locator): Promise<void> {
+  const own = page.viewportSize();
+  if (projectName() !== 'phone' || own === null) return;
+  const text = (size: string) =>
+    page.evaluate((to) => {
+      document.documentElement.style.fontSize = to;
+    }, size);
+  await text('200%');
+  for (const width of [own.width, 400, 320]) {
+    await page.setViewportSize({ width, height: own.height });
+    const beyond = await page.evaluate(() => [
+      ...(document.documentElement.scrollWidth > innerWidth ? ['the page'] : []),
+      ...[...document.querySelectorAll('main :is(button, a, input, select, h1, h2, li)')]
+        .filter((part) => part.getBoundingClientRect().right > innerWidth)
+        .map((part) => part.textContent),
+    ]);
+    expect(beyond, `off a screen of ${String(width)} px`).toEqual([]);
+  }
+  await page.setViewportSize(own);
+  if (name !== undefined) expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+  await text('');
 }
 
 /** Starts a count of the project's whole hub, or of one bin, from the list, which opens it. */
@@ -228,18 +256,7 @@ test.describe('a stock count', () => {
 
       // With the text at double size on a phone the item's name keeps its room beside or under its
       // bin, and nothing runs off the screen.
-      if (projectName() === 'phone') {
-        const name = page.getByRole('heading', { level: 2 }).first();
-        const text = (size: string) =>
-          page.evaluate((to) => {
-            document.documentElement.style.fontSize = to;
-          }, size);
-        await text('200%');
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        expect(wide).toBeLessThanOrEqual(0);
-        expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
-        await text('');
-      }
+      await expectRoomForLargeText(page, page.getByRole('heading', { level: 2 }).first());
 
       // The cable in the first bin: 38 metres on the shelf. Nothing typed is no count.
       await takeUp(page, first, cable.name);
@@ -274,6 +291,8 @@ test.describe('a stock count', () => {
       await expect(lineIn(page, 'Counted', first, pump.name)).toContainText(
         'You found 2 serial numbers',
       );
+      // Nor with everything counted, each line with its button.
+      await expectRoomForLargeText(page);
 
       await expect(page.getByText('Every item is counted.')).toBeVisible();
       await expectBlind(page);
