@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { customerHref, isOneOf } from '../../screens/customers';
+import { useLoadedAhead } from './loaded-ahead';
 
 const loadFacts = () => import('../leads/qualification-card').then((m) => m.QualificationDialog);
 const QualificationDialog = dynamic(loadFacts, { loading: () => null });
@@ -22,6 +23,7 @@ const OPENS_LATER = [loadFacts];
  */
 export function ExitChecks({ lead, onAdded }: { lead: LeadPageDto; onAdded: () => void }) {
   const t = useTranslations('calling.checklist');
+  useLoadedAhead(OPENS_LATER);
   const common = useTranslations('common');
   const fields = useTranslations('pipelineSettings.stageField');
   const [adding, setAdding] = useState<LeadQualificationFact>();

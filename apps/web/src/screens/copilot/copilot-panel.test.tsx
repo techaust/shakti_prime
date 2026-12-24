@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import type { CopilotState } from './copilot-panel';
+import type { CopilotState } from './use-copilot';
 
 vi.mock('../../actions/agents', () => ({
   approveSuggestion: vi.fn(),

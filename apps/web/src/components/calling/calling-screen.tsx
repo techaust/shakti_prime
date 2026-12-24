@@ -6,7 +6,7 @@ import type {
   CallQueueView,
   LeadPageDto,
 } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge } from '@shakti/ui';
+import { Button, EmptyState, Skeleton, StatusBadge } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -26,13 +26,11 @@ import { leadPageHref } from '../../screens/lead-page';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { LeadBand } from '../leads/lead-band';
 import { leadPlace } from '../leads/lead-place';
-import { AboutLead, LastThings } from '../leads/lead-side';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
 import { CallArea } from './call-bar';
 import { callableOf } from './callable-lead';
-import { ExitChecks } from './exit-checks';
 import { LastCallLine } from './last-call-line';
 import { useLoadedAhead } from './loaded-ahead';
 import { ShortTime } from './near-time';
