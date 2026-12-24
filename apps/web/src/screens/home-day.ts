@@ -1,7 +1,5 @@
-import {
-  HOME_LANE_MARKS_MAX,
-  HOME_TEAM_NEXT_MAX,
-  type HomeLaneDto,
+import type {
+  HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
   HomePastDueDto,
@@ -11,6 +9,7 @@ import {
   PipelineStagesDto,
 } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '@shakti/domain';
+import { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values';
 import type { WaitingPerson } from './home-waiting';
 import { IST_OFFSET_MS, istDay } from './ist';
 
@@ -122,7 +121,9 @@ export function callerLanes(
   now: Date,
 ): { lanes: CallerLane[]; more: number } {
   const minute = minutesToday(now.toISOString(), now) ?? 0;
-  const callers: (CallerLane & { rows: number })[] = [];
+  const callers: CallerLane[] = [];
+  /** The rows of marks each takes on the line. */
+  const rowsOf = new Map<CallerLane, number>();
   const add = (lane: HomeLaneDto | undefined, late: WaitingPerson | undefined) => {
     const id = lane?.person?.id ?? late?.id;
     if (id === undefined || id === null) return;
@@ -142,7 +143,7 @@ export function callerLanes(
       next.push(mark);
       end = start + MARK_MINUTES;
     }
-    callers.push({
+    const caller: CallerLane = {
       person: { id, name: lane?.person?.name ?? late?.name ?? '' },
       entityId: lane?.entityId ?? late?.entityIds[0] ?? 0,
       late:
@@ -151,8 +152,9 @@ export function callerLanes(
           : { from, person: late, only: late.count === 1 && late.first === 0 ? first : undefined },
       next,
       more: lane === undefined ? 0 : lane.marks.length + lane.more - lane.late - next.length,
-      rows,
-    });
+    };
+    callers.push(caller);
+    rowsOf.set(caller, rows);
   };
   for (const lane of merged) {
     if (lane.person === null) continue;
@@ -177,9 +179,11 @@ export function callerLanes(
       a.person.name.localeCompare(b.person.name, 'en-IN'),
   );
   let rows = 0;
-  const shown = callers.slice(0, TEAM_LANES).filter((c) => (rows += c.rows) <= TEAM_ROWS);
+  const shown = callers
+    .slice(0, TEAM_LANES)
+    .filter((c) => (rows += rowsOf.get(c) ?? 1) <= TEAM_ROWS);
   return {
-    lanes: shown.map(({ rows: _rows, ...lane }) => lane),
+    lanes: shown,
     more: callers.length - shown.length,
   };
 }

@@ -509,7 +509,20 @@ All nineteen findings of the review and the lead's point about the visits are in
 
 The new read is Home's dearest for a team lead. It runs in its own part of the page and once a company.
 
-@@CHECKS@@
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm lint`, whole | two errors and a warning, all in `screens/home-day.ts`, mended; that folder and Home's parts linted again, clean |
+| `format:check`; `copy-lint` | passed |
+| Typecheck of `web` and `@shakti/domain` | passed |
+| Unit tests | web 3,530 passed, 1 skipped; domain 4,472; contracts 382. After the lint's mend, web's screens and Home's parts again: 730 passed |
+| On Postgres: `home-day`, `reader-parity`, `several-company-reads`; web's `home-day` | 112 passed; 24 passed (the second before the merge) |
+| `pnpm build`; `js-budget` | passed; `/home` 183.6 of 185 kB |
+| Journeys `home`, `inventory-home`, `targets`, `teams`, pictures not compared, after the merge | 60 of 60 in each of desktop-light, phone and desktop-dark |
+| Journeys `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, before the merge | passed in each of the three projects |
+| `check-doc-links.py` | the one known finding, `fu-label-files.md` |
+| `pnpm test:security`, whole | @@SUITE@@ |
 
 **Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, `home-team-changed` (`targets.spec.ts`, whose page is new), and all the pictures of Home the report of `done` names, since the parts and links moved.
 
