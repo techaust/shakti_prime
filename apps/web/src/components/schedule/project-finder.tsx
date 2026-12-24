@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { loadProjectBoard } from '../../actions/project-board';
+import { useSayError } from '../../i18n/use-error-words';
 import { bookVisitHref, type VisitPlace } from '../../screens/schedule';
 import { useProjectName } from '../projects/project-name';
 
@@ -21,7 +22,7 @@ export function ProjectFinder({
   place: VisitPlace | undefined;
 }) {
   const t = useTranslations('schedule.form');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const again = useTranslations('projects.failed')('retry');
   const nameOf = useProjectName();
   const router = useRouter();
@@ -52,7 +53,7 @@ export function ProjectFinder({
             list: t('findProject'),
             waiting: t('searching'),
             nothing: t('findEmpty'),
-            failed: errors('internal'),
+            failed: sayError('internal'),
             again,
             found: (count) => t('foundCount', { count }),
           }}
