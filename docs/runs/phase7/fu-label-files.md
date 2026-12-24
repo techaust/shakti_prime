@@ -283,7 +283,7 @@ The entry above stands as it was written before these runs. The two tests that t
 - **The sheet stored with no row** (both reviews): mend it here. When the record fails, the job deletes what it stored before it fails; and since the process can die between the two, the key is one the hourly sweep can judge by itself: look for the smallest way (the row first, in a state no reader shows; or the sweep listing the labels' own prefix for keys no row names, older than a day) and take the one that needs no new right for `system:workers` beyond the labels' prefix. A PDF of any other kind that is left so is named as a follow-up.
 - **2:** the sentence: "This label sheet was deleted 30 days after it was printed. Print it again from its record."
 - **3:** the documents claim what the database holds and no more.
-- **6:** the 30 days are the lead's ruling, told to the owner on 23-12-2026: say so in the four places. The row is on `docs/status-23-12`.
+- **6:** the 30 days are the lead's ruling, told to the owner on 23-12-2026: say so in the four places. The row is on the branch of the documents of 23-12-2026.
 
 ### 24-12-2026, seat 17 (lane 734): the fixes
 
