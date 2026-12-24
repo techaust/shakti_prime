@@ -127,7 +127,7 @@ describe('the event catalogue', () => {
         // J9: a visit confirmed, told to the customer (`visit_booked`); F5: and to its engineer
         // or crew (`visit_assigned`).
         'projects.visit.booked',
-        // F5: a confirmed visit cancelled, told to its engineer or crew.
+        // F5: a confirmed visit cancelled, told to its engineer or crew and to the customer.
         'projects.visit.cancelled',
         // J11: an installation and a handover kit, told to the customer (`installed`,
         // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
@@ -154,6 +154,10 @@ describe('the event catalogue', () => {
         'sales.commission.accrued',
         // HR1's approved leave written on J5's schedule as time away.
         'hr.leave.approved',
+        // Its cancellation, a changed sign-in, and who goes on visits: the same time away.
+        'hr.leave.changed',
+        'hr.employee.sign_in_changed',
+        'projects.visit_people.changed',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

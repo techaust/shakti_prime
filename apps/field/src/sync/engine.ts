@@ -407,8 +407,10 @@ function spendsOf(record: Record<string, unknown>, fileIds: ReadonlyMap<string, 
       ),
   );
 }
+const CLAIM_CREATE = 'finance.expense.claim.create';
 const CLAIM_UPDATE = 'finance.expense.claim.update';
-const CLAIM_SAVES = ['finance.expense.claim.create', CLAIM_UPDATE];
+const CLAIM_SUBMIT = 'finance.expense.claim.submit';
+const CLAIM_SAVES = [CLAIM_CREATE, CLAIM_UPDATE];
 
 /**
  * The claim a change began from, as the office is told it (`seen`): with another there by then, the
@@ -732,31 +734,43 @@ export function createSyncEngine(
    * A change of a claim replaces its spends whole. One the office changed since the person began
    * theirs is not sent: it waits for their choice, the two side by side, as they last had it. What
    * they have done to it on the phone is one change, and its sending for approval waits behind.
+   * What the office has by one of the person's own changes, whose answer was lost, is no other's.
    */
   async function holdCrossedClaims(): Promise<void> {
-    const saves = await outbox
+    const rows = await outbox
       .query(
         mine,
-        Q.where('name', Q.oneOf(CLAIM_SAVES)),
+        Q.where('name', Q.oneOf([...CLAIM_SAVES, CLAIM_SUBMIT])),
         Q.where('status', Q.oneOf(['pending', 'sent'])),
         Q.sortBy('seq', Q.asc),
       )
       .fetch();
     const byClaim = new Map<string, OutboxModel[]>();
-    for (const row of saves) byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
-    for (const [first, ...later] of byClaim.values()) {
+    for (const row of rows.filter((r) => r.name !== CLAIM_SUBMIT)) {
+      byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
+    }
+    for (const saves of byClaim.values()) {
+      const [first, ...later] = saves;
       // The person's own earlier change is what the office has, or is about to.
-      if (first?.status !== 'pending' || first.server === null) continue;
+      if (first?.status !== 'pending') continue;
       const record = await recordNow(first);
       if (record?.state !== 'draft') continue;
+      const { recordId, server } = first;
+      if (server === null) {
+        // The office has the claim of a first sending whose answer was lost: sent again it changes
+        // nothing there, and only what comes behind it could write over the office's.
+        const behind =
+          later.length > 0 || rows.some((r) => r.name === CLAIM_SUBMIT && r.recordId === recordId);
+        if (first.name !== CLAIM_CREATE || !behind) continue;
+      }
       const last = later.at(-1) ?? first;
-      const photos = await photoTable
-        .query(Q.where('id', Q.oneOf([...new Set([...idsIn(first.server), ...last.photos])])))
-        .fetch();
+      const began = server === null ? [] : [server];
+      const named = [...began.flatMap((r) => idsIn(r)), ...saves.flatMap((r) => r.photos)];
+      const photos = await photoTable.query(Q.where('id', Q.oneOf([...new Set(named)]))).fetch();
       const fileIds = new Map(photos.flatMap((p) => (p.fileId === null ? [] : [[p.id, p.fileId]])));
       const office = spendsOf(record, fileIds);
-      if (office === spendsOf(first.server, fileIds)) continue;
-      if (office === spendsOf(last.input, fileIds)) continue;
+      const own = [...began, ...saves.map((r) => r.input)];
+      if (own.some((version) => spendsOf(version, fileIds) === office)) continue;
       await database.write(() => database.batch(...crossed(first, later, record, ['lines'])));
     }
   }
@@ -774,6 +788,8 @@ export function createSyncEngine(
     const { input, photos: named, clientTime } = later.at(-1) ?? first;
     return [
       first.prepareUpdate((r) => {
+        // The office has the claim: whatever is chosen, it is changed and not made again.
+        r._setRaw('name', CLAIM_UPDATE);
         r._setRaw('status', 'conflict');
         r._setRaw('reason', 'field_newer_on_server');
         r._setRaw('server', JSON.stringify(record));
@@ -786,18 +802,65 @@ export function createSyncEngine(
     ];
   }
 
-  /** The changes of a claim made after one that the office refused, which wait behind it. */
-  const changesAfter = (row: OutboxModel): Promise<OutboxModel[]> =>
+  /** What was done to a claim after a change of it that the office refused, and waits behind it. */
+  const waitingBehind = (row: OutboxModel, names: readonly string[]): Promise<OutboxModel[]> =>
     outbox
       .query(
         mine,
         Q.where('record_id', row.recordId),
-        Q.where('name', Q.oneOf(CLAIM_SAVES)),
+        Q.where('name', Q.oneOf([...names])),
         Q.where('status', 'pending'),
         Q.where('seq', Q.gt(row.seq)),
         Q.sortBy('seq', Q.asc),
       )
       .fetch();
+
+  /** The next place in the order of the outbox; inside a write of the store. */
+  async function nextSeq(): Promise<number> {
+    const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
+    await database.localStorage.set(SEQ_KEY, seq);
+    return seq;
+  }
+
+  /**
+   * A claim sent for approval that is another at the office by then was not sent. The claim as the
+   * person saw it is a version of its own, to choose beside the office's, and its sending waits
+   * behind the choice: the one they keep is sent. Inside a write of the store.
+   */
+  async function crossedSending(
+    row: OutboxModel,
+    record: Record<string, unknown> | null,
+    kept: readonly string[],
+  ): Promise<Model[]> {
+    const { input, recordId, syncCollection, clientTime } = row;
+    const { lines } = input.seen as { lines: unknown[] };
+    const receipts = await photoTable.query(Q.where('id', Q.oneOf(idsIn(lines)))).fetchIds();
+    const seq = await nextSeq();
+    return [
+      row.prepareUpdate((r) => {
+        r._setRaw('name', CLAIM_UPDATE);
+        r._setRaw('input', JSON.stringify({ id: input.id, entityId: input.entityId, lines }));
+        r._setRaw('photos', JSON.stringify(receipts));
+        r._setRaw('status', 'conflict');
+        r._setRaw('reason', 'field_newer_on_server');
+        r._setRaw('server', JSON.stringify(record));
+        r._setRaw('kept', JSON.stringify(kept));
+      }),
+      outbox.prepareCreate((r) => {
+        r._raw.id = uuidv7(now());
+        r._setRaw('seq', seq);
+        r._setRaw('owner', owner);
+        r._setRaw('record_id', recordId);
+        r._setRaw('collection', syncCollection);
+        r._setRaw('name', CLAIM_SUBMIT);
+        r._setRaw('input', JSON.stringify(input));
+        r._setRaw('idempotency_key', randomUUID());
+        r._setRaw('client_time', clientTime);
+        r._setRaw('status', 'pending');
+        r._setRaw('attempts', 0);
+      }),
+    ];
+  }
 
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
@@ -847,12 +910,16 @@ export function createSyncEngine(
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
     await database.write(async () => {
+      // An engine of before a lock may have settled some of them meanwhile: those have left.
+      const here = new Set(
+        await outbox.query(Q.where('id', Q.oneOf(rows.map((r) => r.id)))).fetchIds(),
+      );
       const carried = new Map<string, Model[]>();
       for (const row of rows) carried.set(row.id, await keptUntilSent(row));
       const operations: Model[] = [];
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
-        if (row === undefined) continue;
+        if (row === undefined || !here.has(row.id)) continue;
         if (result.status === 'applied' || result.status === 'replayed') {
           // It stays, as sent, until the pull that brings what the office made of it: on a weak
           // signal that is long after, and what the person did never leaves the page between.
@@ -872,10 +939,18 @@ export function createSyncEngine(
           // Signed out while the answer was on its way: the change stays, its colleagues' names not.
           const signedOut = emptiedSoFar(database) !== emptiedAtStart;
           const server = signedOut ? unnamed(result.server) : result.server;
-          if (CLAIM_SAVES.includes(row.name) && result.reason === 'field_newer_on_server') {
+          if (result.reason === 'field_newer_on_server') {
             // Changed on the website in the moment before this was sent: a choice, as after a pull.
-            operations.push(...crossed(row, await changesAfter(row), server, result.fields ?? []));
-            continue;
+            const kept = result.fields ?? [];
+            if (CLAIM_SAVES.includes(row.name)) {
+              const later = await waitingBehind(row, CLAIM_SAVES);
+              operations.push(...crossed(row, later, server, kept));
+              continue;
+            }
+            if (row.name === CLAIM_SUBMIT && row.input.seen !== undefined) {
+              operations.push(...(await crossedSending(row, server, kept)));
+              continue;
+            }
           }
           operations.push(
             row.prepareUpdate((r) => {
@@ -1066,8 +1141,7 @@ export function createSyncEngine(
               ),
             };
       await database.write(async () => {
-        const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
-        await database.localStorage.set(SEQ_KEY, seq);
+        const seq = await nextSeq();
         await outbox.create((row) => {
           row._raw.id = id;
           row._setRaw('seq', seq);
@@ -1258,6 +1332,19 @@ export function createSyncEngine(
           : input;
       const own = await keptUntilSent(row);
       await database.write(async () => {
+        if (claim && row.status === 'conflict') {
+          // Sent for approval behind it, the claim that goes is the one the person keeps.
+          const seen = claimSeen(choice === 'theirs' ? row.server : input);
+          const sending = await waitingBehind(row, [CLAIM_SUBMIT]);
+          await database.batch(
+            ...sending.map((s) =>
+              s.prepareUpdate((r) => {
+                r._setRaw('input', JSON.stringify({ ...s.input, seen }));
+                r._setRaw('idempotency_key', randomUUID());
+              }),
+            ),
+          );
+        }
         if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
           await database.batch(
             row.prepareDestroyPermanently(),

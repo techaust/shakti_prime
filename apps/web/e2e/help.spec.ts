@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   expect,
   expectNoAxeViolations,
+  openPhoneMenu,
   projectName,
   showCompany,
   signedInAs,
@@ -20,12 +21,12 @@ import { storageStatePath } from './support/users';
 
 /**
  * The help panel, opened with the top bar's Help button, or on a phone, whose top bar has no room
- * for it, with the account menu's "Help for this screen".
+ * for it, with "Help for this screen" in the menu's sheet.
  */
 async function openHelp(page: Page, title: string) {
   if (projectName() === 'phone') {
-    await page.getByRole('button', { name: 'Your account' }).click();
-    await page.getByRole('menuitem', { name: 'Help for this screen' }).click();
+    const menu = await openPhoneMenu(page);
+    await menu.getByRole('button', { name: 'Help for this screen' }).click();
   } else {
     await page.getByRole('button', { name: 'Help', exact: true }).click();
   }
@@ -147,12 +148,12 @@ test.describe('the top bar on a phone', () => {
     test.skip(projectName() !== 'phone', 'the top bar keeps its Help button on md and wider');
   });
 
-  test('fits the screen with every button of an Executive, and Help opens from the account menu', async ({
+  test('fits the screen with every button of an Executive, and Help opens from the menu', async ({
     page,
   }) => {
     await page.goto('/home');
     await showCompany(page, 'All companies');
-    // The company switcher, Search, the bell, Agent Inbox and the account menu: the page is no
+    // The company switcher, Search, Agent Inbox and the bell: the page is no
     // wider than the screen, so nothing scrolls sideways and a dialog opens in its middle.
     await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeHidden();
     const widths = await page.evaluate(() => ({
@@ -261,7 +262,7 @@ test.describe('the role guides in print (ADR 0009), light only', () => {
       const pdf = await tab.pdf({
         format: 'A4',
         printBackground: true,
-        margin: { top: '14mm', right: '15mm', bottom: '16mm', left: '15mm' },
+        margin: { top: '15mm', right: '15mm', bottom: '18mm', left: '15mm' },
       });
       expect({ guide, pages: pages(pdf) }).toEqual({ guide, pages: 1 });
     }

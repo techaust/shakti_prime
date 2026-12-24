@@ -30,8 +30,10 @@ describe('a sentence around a moment is one message (docs/08-design-system.md §
     const t = createTranslator({ locale: 'en', messages: en, namespace: 'converting.order' });
     const at = new Date('2026-10-12T04:30:00Z');
     const html = renderToStaticMarkup(<p>{t.rich('heldSince', momentValues(at))}</p>);
+    // The day is held together, and the time may go under it.
+    const [day = '', time = ''] = momentValues(at).when.split(' ');
     expect(html).toBe(
-      `<p>Held since <time dateTime="2026-10-12T04:30:00.000Z">${momentValues(at).when}</time></p>`,
+      `<p>Held since <time dateTime="2026-10-12T04:30:00.000Z"><span class="whitespace-nowrap">${day}</span> ${time}</time></p>`,
     );
   });
 });

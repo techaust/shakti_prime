@@ -9,7 +9,7 @@ import type { SyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
 import { useSyncStatus } from '../sync/sync-context';
 import type { ClaimWork, Place } from './capture';
-import type { OfficeClaim, WaitingClaim } from './claims';
+import { waitingClaims, type OfficeClaim, type WaitingClaim } from './claims';
 import type { CheckInDraft } from './draft-kinds';
 import { keptDrafts, useDraftsOf } from './drafts';
 
@@ -64,6 +64,7 @@ async function readAll(
   const places = await rows<SyncAttendanceSiteRecord>(SYNC_TABLES.attendanceSites);
   // Before the office's records: a command leaves only once its record is there.
   const waiting = await engine.unseenCommands();
+  const claims = await waitingClaims(engine);
   return {
     read: true,
     companies: companies
@@ -80,9 +81,7 @@ async function readAll(
         radiusM,
       })),
     claims: await rows<SyncExpenseClaimRecord>(SYNC_TABLES.expenseClaims),
-    waitingClaims: waiting
-      .filter((c) => c.name.startsWith('finance.expense.claim.'))
-      .map(({ name, input, photos }) => ({ name, input, photos })),
+    waitingClaims: claims,
     events: await rows<SyncAttendanceEventRecord>(SYNC_TABLES.attendanceEvents),
     waitingCheckIns: waiting.filter((c) => c.name === 'hr.attendance.check_in').map((c) => c.input),
   };

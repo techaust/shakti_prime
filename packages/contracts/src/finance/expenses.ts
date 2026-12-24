@@ -80,6 +80,11 @@ export const ExpenseClaimFacts = z.object({
     .transform((lines) => [...lines].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))),
 });
 
+/** The spends of a claim as its person saw them: every fact of each, or it is another claim. */
+const SeenClaim = z
+  .object({ lines: z.array(SpendFacts.strict()).max(EXPENSE_CLAIM_MAX_LINES) })
+  .strict();
+
 /**
  * `finance.expense.claim.update`: the draft's lines as the person now has them; a line left out
  * is removed. Only a draft changes. `seen` is the claim as they began their change from it: one the
@@ -91,19 +96,20 @@ export const UpdateExpenseClaimInput = z
     id: IdSchema,
     entityId: EntityIdSchema,
     lines: Lines,
-    seen: z
-      .object({ lines: z.array(SpendFacts.strict()).max(EXPENSE_CLAIM_MAX_LINES) })
-      .strict()
-      .optional(),
+    seen: SeenClaim.optional(),
   })
   .strict();
 export type UpdateExpenseClaimInput = z.infer<typeof UpdateExpenseClaimInput>;
 
-/** `finance.expense.claim.submit`: the draft goes for approval, a receipt on every line. */
+/**
+ * `finance.expense.claim.submit`: the draft goes for approval, a receipt on every line, with the
+ * spends the person saw as they sent it (`seen`): with others at the office by then, it is not sent.
+ */
 export const SubmitExpenseClaimInput = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
+    seen: SeenClaim.optional(),
   })
   .strict();
 export type SubmitExpenseClaimInput = z.infer<typeof SubmitExpenseClaimInput>;

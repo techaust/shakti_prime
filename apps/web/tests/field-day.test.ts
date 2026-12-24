@@ -797,6 +797,46 @@ describe('what the phone truly says', () => {
       expect(words(held(engineer.phone, id))).toEqual(['Diesel', 'Tea']);
     });
 
+    it('sent for approval is the one the person saw, whatever the website saved between', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const receipt = () =>
+        uploadFromPhone(engineer.phone.phone, fileDeps(), store, {
+          entityId: E,
+          purpose: 'expense_receipt',
+        });
+      const diesel = { ...spend('Diesel'), receiptFileId: await receipt() };
+      const road = { ...spend('Hotel on the road', '1800.00'), receiptFileId: await receipt() };
+      const id = newId();
+      save(engineer.phone, 'create', id, [diesel, road]);
+      await engineer.phone.push();
+      // The website's page, open since the morning, takes the spend of the road off again.
+      await onWebsite(engineer, id, [diesel]);
+      const submit = (lines: Spend[]) =>
+        engineer.phone.record(
+          'finance.expense.claim.submit',
+          id,
+          { id, entityId: E, seen: { lines } },
+          new Date(),
+        );
+      submit([diesel, road]);
+      const { results } = await engineer.phone.push();
+      expect(said(results)).toEqual(['field_newer_on_server:lines']);
+      expect(results[0]?.status === 'conflict' ? results[0].server : null).toMatchObject({
+        state: 'draft',
+        total: '640.00',
+      });
+      // They keep theirs: it is changed from what the office has, and then sent.
+      await engineer.phone.pull();
+      save(engineer.phone, 'update', id, [diesel, road], held(engineer.phone, id));
+      submit([road, diesel]);
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed', 'replayed']);
+      await engineer.phone.pull();
+      expect(engineer.phone.held.get(`expense_claims:${id}`)).toMatchObject({
+        state: 'submitted',
+        total: '2440.00',
+      });
+    });
+
     it('whose change was answered and lost is not made twice, nor over what came after', async () => {
       const engineer = await person('field_engineer', 'Day Engineer');
       const [diesel, tea, hotel] = [

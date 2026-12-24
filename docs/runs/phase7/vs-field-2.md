@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
 | Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026; the fix round by seat 13, Opus 5.6 at high, 24-12-2026 |
 | State | the review's 13 findings are mended and the checks are green (Report, the fix round) |
-| Next step | the re-check of the fixes |
+| Next step | seat 20 looks at the last mends |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -292,6 +292,46 @@ I looked through the tests this slice added for the same shape, a short number s
 
 **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 
+### 24-12-2026, the lead: the fixes are accepted for their check
+
+A round that ran each new test on the old code first. "For the lead", 1 to 4, go to `fix/fu-field-server`, which stands on this branch. The review begins now with another seat, since the first reviewer has two pieces under way.
+
+### 24-12-2026, the lead: the check, and the last mends
+
+Seventeen scenarios that fail on the old code and pass on the new, and one that the round itself brought: exactly why it is looked at twice. **N1 and N2 now, and what else the check lists as new:** a choice between two versions is part of the claim until the office has it; a later change of the same claim builds on the version chosen, and none is ever sent that the person did not choose. For N2 the phone asks what the office holds when the answer to a first sending was lost, before it changes anything on it. Each with the reviewer's scenario as the test. `report: vs-field-2 last mends`; seat 20 looks at these alone, and then it merges.
+
+### 24-12-2026, seat 13: the last mends (lane 981)
+Opus 5.6 at high, in the cloud worktree `vs-field-2`. N1 to N6 are mended. **Nothing outside `apps/field` and one line of `phase4.md` §7.4 changed, so no suite on Postgres was run.**
+
+| # | The mend | Its test |
+|---|---|---|
+| N1 | A claim of two versions is neither changed nor sent before the choice. Its row in My claims says "Choose which one to keep" and opens Changes to check (`claims.ts` `waitingClaims()`, `handOverClaim()`, `sendClaim()`; `claim-list.tsx`). The phone shows the person's version until then, so whatever comes after stands on it. A spend being typed as the choice comes up stays open and stays typed, and goes on from the version chosen: after the office's, `buildOnTheirs()` adds it to that one. Where a spend of the version given up was changed too, the person is asked again | `day-hands.test.tsx`: "of two versions …" (the reviewer's three ways; the app locked, and closed); "whose second version comes as a spend is typed …". `claim-versions.test.ts` (new): "a claim that waits for a choice", with another change in the outbox already, and changed on the website between the choice and its sending |
+| N2 | A waiting `create` whose claim the office has is compared too: with what it holds, and with the changes behind it (`engine.ts` `holdCrossedClaims()`). The one kept is then a change, never a second `create`. The same holds when only its sending for approval waits behind it: that would have sent a spend the person never saw | `claim-versions.test.ts`: "a claim whose first sending the office answered to nobody" |
+| N3 | The office's claim is the person's own when it equals what they began from or any of the changes that wait | "a change of a claim whose answer was lost" |
+| N4 | The spend is put back only when it was left out for being empty; else its photo goes | `day-hands.test.tsx`: "stays without a spend removed while its photo was still being kept" |
+| N5 | `settle` looks for each row first | "an engine of before a lock" |
+| N6 | A claim whose `create` was refused is made again and not changed; taking the refusal off clears what the draft noted | "a claim whose first sending was refused", changed before and after |
+
+**One more, found by these tests:** a complete spend left open as the app was put away closed by itself for a moment's old reading, back to the claim. Nothing was lost. The page now goes by the draft until the phone has read again (`claimWork()`).
+
+**Seen to fail on `d860ac2e3`:** 19 of the 23 new tests, each at what the office then holds or at the choice that is missing; that of N5 with the store's own error. For that run three names the tests import were given the old behaviour. Four pass there too, and are kept as guards: the office has the claim as it was sent; both changed it after a lost answer; the office's chosen, then a spend; changed again on the website before the sending.
+
+**What the change does to the review's findings:** 1: `known` is still read from the phone, and only a refused `create` makes a claim new again. 2: the readings are in the same order; a claim that waits for a choice is read beside the outbox, in the store's one turn. 3: a draft with nothing unsaved still gives way, but not to a reading older than itself. 4: untouched. 11: the second press still finds the first; a claim that waits for a choice is not said to be sent. 12: a claim sent from the website shows both as before.
+
+**Left, for the lead:** when the website sends the claim for approval while the choice still waits, "mine" can no longer be made: the office refuses it, and Changes to check says so. It was so before.
+
+**Checks,** at `da87c9d30`; after it only this report
+
+| Check | Exit | Result |
+|---|---|---|
+| `day-hands`, `capture-screens`, `conflicts-screen`, each by itself, five times | 0, all fifteen | 24, 24 and 7 passed each time |
+| The field app's whole suite, three times | 0, three times | 702 passed each time |
+| `pnpm typecheck`, all workspaces; `pnpm lint`, the whole repository | 0, 0 | no out-of-memory line in either log |
+| `pnpm format:check`, `pnpm copy-lint` | 0, 0 | |
+| `check-doc-links.py` | 1 | the one line of `fu-label-files.md`, as before |
+
+**The sheet,** at commit `847a6664a` and out of the tree since, 320 and 360 px, at 1, 1.3 and 2 times the text; I opened both, and nothing is cut, off the screen or under 44 px: [the row of a claim of two versions](https://github.com/techaust/shakti_prime/blob/847a6664a7fd88c47b5c42a9fe5d443318f5ba76/docs/14-reviews/2026-12-vs-field-2/last-01-two-versions-sizes.png), [dark and higher contrast](https://github.com/techaust/shakti_prime/blob/847a6664a7fd88c47b5c42a9fe5d443318f5ba76/docs/14-reviews/2026-12-vs-field-2/last-02-looks.png). **Not run:** the app on a phone or an emulator.
+
 ## Review
 
 ### 24-12-2026, seat 10 (lane 851): the review of part two
@@ -412,3 +452,133 @@ I agree with the report's count but for the points where a finding stands: 5 (it
 | Changes to check | 10 | 10 | 10 | 10 | 8 | 8 | 9 | 8 | finding 4 |
 
 **Before the merge:** 1 and 2, each with a test that fails first, and the whole field suite green several times over; 3 and 4 in the same round. 5 to 9 are small and near the same lines. 10 to 13 can follow. Then a re-check of the fixes only.
+
+### 24-12-2026, seat 20 (lane 970): the check of the fixes
+Opus 5.6 at high, seat 20 (lane 970), in the cloud worktree `vs-field-2` (Postgres 54332, new). The diff `2c877ac7b..d860ac2e3`, read whole; after it only this file changed. Another reviewer than the one of the first review, whose descriptions were the recipe.
+
+**Verdict: not yet to the prep. One thing blocks it, N1, and it is new:** the choice between two versions of a claim, which this round built, is not kept when the claim was touched from My claims before the choice was made. The person chooses theirs, and the office gets the other, sent for approval, without a word. The mend is small. Findings 1, 2 and 4 to 13 are mended. Finding 3 is mended as it was described, and one way into it is still open (N2), in the same function as N3. I would mend N1 to N3 together; the rest can follow.
+
+**How it was tried.** I wrote the review's scenarios again, 17 tests with the real app, router, lock, sync and store, and ran the same file on a copy of `2c877ac7b` first. All 17 fail there, each for its finding's own reason, and all 17 pass now. (Two of them had mistakes of mine at first. Two passed on the old code until I made them as the review had: 1d with the app never put away in between, and 3 with the app really killed, so that the store holds what it held at that moment. Those were run again on both.) Then 12 more tests of what the fixes brought, and 14 on Postgres through the real pull and push. All were untracked and are gone.
+
+#### Findings 1 to 13
+
+| # | State | How it was tried |
+|---|---|---|
+| 1 | **Mended,** all four ways | Run. a: the pulls lost after the hand-over, then Lunch. b and c: the photo on its way as an alert opens a job, with two spends and with one. d: the phone full between the two commands, and the office has the first before Tea is added. Each time one claim, every spend with its receipt, submitted. On Postgres: `create`, then `update` and `submit`, as the phone sends them now: ₹820.00, both spends |
+| 2 | **Mended,** both gaps | Run. The pulls lost after the push, and the app killed and opened again: still checked in, no second check-in offered, one at the office. The page looked at without pause from the shutter to the office's record, ten check-ins: "not checked in yet" never (73 times on the old code). A claim stays in My claims, once |
+| 3 | **Mended at both ends; N2 is left** | Run. The app killed with a claim open, a spend added on the website, then Tea: all three stay. Sent from the website: the list has the office's sum, and the draft goes |
+| 4 | **Mended** | Run, choosing mine and choosing theirs, with a second change by the office while the page is open: the new value shows, the choice is asked afresh, and nothing is sent before it is made |
+| 5 | **Mended** | Run, 2 and 48 hours behind and ahead: the office's time to the minute, the page and its hour right, and still checked in once sent. On Postgres the phone's own time is in the audit row alone, and never in the pull |
+| 6 | **Mended** | Run. The visit is named with the reason, not offered and not chosen |
+| 7 | **Mended** | Run: `site_out` with that job and its site |
+| 8 | **Mended** | The builder's two tests, in my run of the suite, and by reading |
+| 9 | **Mended** | Its test, in the twenty runs below, and by reading; not drawn again |
+| 10 | **Mended** | Run on Postgres: tomorrow and 01-12-2099 are refused in both commands, today in India is taken |
+| 11 | **Mended** | Its test, and by reading: the second press finds the submit in the outbox |
+| 12 | **Mended** | Its tests, and by reading. A spend changed here under the same id counts as one the office has: "Put mine in a new claim" leaves the change behind. The page shows both amounts, so it is not unseen |
+| 13 | **Mended** | Read |
+
+**`capture-screens.test.tsx` by itself: 20 of 20 runs passed,** 24 tests each.
+
+#### What is new
+
+| # | Rank | Where | What goes wrong |
+|---|---|---|---|
+| N1 | **High**, run | `sync/engine.ts:1195` (`resolve`), `:722` (`holdCrossedClaims`); `capture/claims.ts:86`, `:201`, `:306` | A choice of "mine" on a claim is written over by a later change of the same claim, and is lost without a word |
+| N2 | Medium, run | `sync/engine.ts:735` | The rest of finding 3: when the answer to a claim's first sending was lost, the next change still writes over what the website added |
+| N3 | Medium, run | `sync/engine.ts:745` | The person's own change is taken for the website's, and they are asked to choose between two versions they made themselves |
+| N4 | Low, run | `screens/expenses-screen.tsx:294-298` | A spend that was removed comes back when its photo ends after the removal |
+| N5 | Low, run | `sync/engine.ts:827` | An engine from before a lock, whose answer comes late, now throws |
+| N6 | Low, run; older than this round | `capture/claims.ts:246` | A claim whose first sending was refused can never be sent, however it is put right |
+
+**N1.** While a claim waits in Changes to check, its commands are not among those My claims reads (`unseenCommands` leaves a conflict out), so the page shows the office's version, open to change and to send, and says nothing of the choice. Whatever is done there goes behind the change that waits. "Mine" then sends the person's version first and the later one straight after it, which was made from the office's. Three ways, each run, each beginning with ₹640 at the office, Tea ₹90 added here with no signal and Toll ₹500 added on the website:
+
+| Before choosing "mine", the person | The office then has |
+|---|---|
+| opens the claim in My claims and presses Send for approval, adding nothing | Diesel and Toll, **submitted**; Tea is gone |
+| adds Parking ₹30 there | Diesel, Toll and Parking; Tea is gone |
+| the same, and the website adds Rope: two choices of one claim, "mine" in both | Diesel, Toll and Parking; Tea is gone |
+
+Nothing is left in To check. The sentence over the choice says "the one you keep is sent", and in the first case the claim is waiting for approval, so the person cannot put it right. This is the harm of finding 1, by a narrower door. **Mend:** a claim that waits for a choice is not changed or sent from My claims: its row says so and opens Changes to check, and `handOverClaim` and `sendClaim` keep nothing for it meanwhile. A test for the first and the second way.
+
+**N2.** The office took the first `create`, and its answer was lost. The website adds Toll; Tea is added here. The outbox holds `create`, then `update`. `holdCrossedClaims` leaves the claim alone, since a `create` carries nothing it began from, and Toll is gone: Diesel and Tea are left. **Mend:** when the office already has the claim of a waiting `create`, compare the office's with what that `create` holds.
+
+**N3.** The answer to a change (Tea) was lost, and Parking is added. The office has Diesel and Tea, by the person's own hand. That is neither what the change began from nor the last one, so the claim stops in To check with "This claim was also changed on the website", which nobody did, and its sending for approval waits behind. The code before this round sent all three. Nothing is lost unless they choose the office's. **Mend:** the office's claim is the person's own when it equals any of the waiting changes, not only the last. N2 and N3 are one change of a few lines in one loop.
+
+**N4.** An alert opens a job while Tea's photo is being kept; the person comes back and removes Tea before the photo ends; Tea is in the claim again, with its receipt. The time is short on a real phone. The old code did not do this. **Mend:** put the spend back only when it was left out because it was empty (`untouched(spend)`).
+
+**N5.** `settle` marks a row as sent where it used to remove it, and the store refuses a change of a row that another engine has already removed. The loop catches it, the other engine has done the work, and nothing was lost or sent twice. **Mend:** look for the row before marking it; it can wait.
+
+**N6.** The claim is open as its first sending is refused (I used a receipt used twice). The person changes it, and takes the refusal off. The draft still says that the office knows the claim, so an `update` goes, and comes back as "no longer on your list". It is the same on the old code. Now that `save` reads the truth from the phone, `claim.known ||` can go, or be cleared when a `create` is refused. A follow-up.
+
+**Read or tried and sound**
+- **What stays on the phone.** A row marked as sent leaves with the first pull that began after it, at a sign-out, and when another person's sync comes. Run: a check-in at the office whose record the phone had not seen, then a second person on the phone, who sees nothing of it and has no count of it; the first comes back and has it once. A pull that fails half-way leaves the row, by reading.
+- **Twice on the page:** no. A check-in and a claim are each listed by their id, whichever of the three places hold them; an answer given twice is `replayed` and settles in the same way.
+- **An app updated over an older store:** rows without what the change began from are sent as before, a check-in draft without the phone's own time goes without it, and there is no change of the store's tables. By reading.
+- **A receipt's row after a sign-out:** `idsInCommands` (`draft-people.ts:42`) does not look at what a change began from. I tried to make a false question of it and could not: once the record has come, the change begins from the office's own ids.
+- **A clock put right with no signal** is still corrected by the old difference until the next sync, so a check-in then is wrong by as much. Every edit has done this from the start, the office marks one that is ahead for review, and `deviceAt` holds the truth. By reading; no change asked.
+
+**The server's side, on Postgres.** Each of the 11 staff roles, through the real push: a second `create` of one id with one more spend is "applied" and changes nothing, as the first review said; the same id from a colleague of the same role is a conflict with no record in the answer, for `create` and for `update`; the same id for a company the person is not in is forbidden. The claim stayed as it was, and no answer held anything of another person's.
+
+**Is the slice safe without the four points "For the lead" until `fix/fu-field-server`?** Yes, for all four.
+1. A job with no site: the visit is named with the reason, and nothing false is recorded.
+2. A check-out of a job the person was taken off: refused, and it says why in To check. The page then still says that they are in at the job. Run: Check in again at the office and check out from there works, so nobody is stuck; the day has no check-out from the job itself.
+3. A second `create` with other lines: in no run did a claim lose a spend by it.
+4. The second or two between the pull and the push: open, and short.
+
+#### Checks
+
+| Check | Exit | Result |
+|---|---|---|
+| The field app's whole suite, once | 0 | 679 passed |
+| Its typecheck; `eslint --max-warnings 0 apps/field` | 0, 0 | |
+| `attendance-expenses`, `expense-approval` (domain) on 54332 | 0 | 61 passed |
+| `field-day`, `attendance-expenses`, `sync` (web) on 54332 | 0 | 54 passed |
+| My 14 on Postgres | 0 | 14 passed |
+
+**Documents:** the changed lines of `phase4.md` §7.4 and §8.5 and of `06-api.md` §3.2 were read as a diff only, not against each line of the code.
+
+**Not run or not checked:** the app on a phone or an emulator, with the real camera and SQLite; any picture (the builder's sheets were not opened, and finding 9 was not drawn); any browser or journey; the full security suite, and the lint and typecheck of `packages/domain`, `packages/contracts` and `apps/web` (the report has them); `EXPLAIN` for the one more column.
+
+**Before the prep:** N1, with N2 and N3 beside it, each with a test that fails first. Then a look at those lines only.
+
+### 24-12-2026, seat 18 (lane 1036): the last look
+Opus 5.6 at high, seat 18, in the cloud worktree `vs-field-2`. The diff `ac94d4ca4..49597bedd` alone, read whole; another reviewer than those of the first review and of the check. Only this file changed.
+
+**Verdict: to the prep. Nothing blocks it.** N1, the one that blocked, is settled: a choice of "mine" was not lost in any order I tried. N2 to N5 are settled, N2 but for one narrow gap. N6 is settled as it was described, and open in the way a person will mostly meet it; that part is older than this slice's fixes, and is a follow-up.
+
+| # | State | How |
+|---|---|---|
+| N1 | **Settled** | Run, and read |
+| N2 | **Settled;** a narrow gap is left (L2) | Run, and read |
+| N3 | **Settled** | Run, and read |
+| N4 | **Settled.** An empty spend cannot be removed while its photo is kept: Cancel and Back wait for it | Run the builder's test with and without the mend; the rest read |
+| N5 | **Settled.** The pull that takes sent rows away twice does not throw either | Run |
+| N6 | **In part** (L1) | Run |
+
+#### How it was tried
+All trials were outside the repository, on a copy of the app at `49597bedd` and one at `d860ac2e3`.
+
+- **The whole app,** real router, lock, sync and store: 19 trials. On the old code 13 fail; on the new one 18 pass, and the one that fails is L1. For N1: send, or add Parking, before "mine"; the same with Rope added on the website; chosen first, mine and theirs, then Parking, then sent, with the app closed after each step and without; the answer to the chosen one lost, with Rope and without; sent for approval here before the choice came up, closed, and the answer lost; sent from the website while the choice waits; a spend being typed as it comes up. For N2: the answer to the first sending lost, both sides add, mine and theirs, closed between and not. For N3: Tea's answer lost, Parking, sent: nothing asked, all three there.
+- **Orders nobody wrote down:** 16 random steps each (add, leave, send, a change or a sending on the website, a lost answer, a lost pull, the app closed, a choice), through the app's own functions, then checked for a spend lost, given up and back, written over unasked, or sent unseen. 2,000 runs, one step after another: 9 end badly, all L3. 700 with steps during a sync: 5 are L3, and one has a website's spend written over, which fits L2 (not traced step by step). The same on the old code: 21 of 300, with N1 and N2 among them.
+- **Each mend taken out,** 14 times, against `claim-versions`, `day-hands` and `conflicts-screen`: 12 fail at the test meant for them. Two do not (L4).
+
+#### What is left, none of it blocking
+
+| # | Rank | Where | What goes wrong |
+|---|---|---|---|
+| L1 | Medium, run; the same on `d860ac2e3` | `capture/claims.ts` `handOverClaim()`, `sendClaim()`, `takeOffClaim()` | A claim whose first sending is refused can be put right only while its page was never left. After Back, or Send for approval, or going to To check, the draft is gone and My claims does not list the claim ("No claims yet"). To check has only its day and total, "This change was not accepted" and Take it off the list; that press loses its spends and receipts. After Send for approval a second refusal follows, for the sending. The office refuses so when, for one, the person was taken off the job of a spend. The builder's test "changed after the refusal is taken off" passes because it never leaves the page, which the app always does. **Mend:** keep a refused `create` as the claim's draft, by its input, until it is put right or taken off |
+| L2 | Low, run | `sync/engine.ts` `holdCrossedClaims()`, `push()` | The rest of N2. The comparison is made once, before the push. Where only the repeated `create` waits, it goes; a spend kept during that round trip goes in the next round of the same push, over what the website added. Point 4 "For the lead" of the check, seen from the phone. **Mend:** the server's check in `fix/fu-field-server`, or end the push after a repeated `create` |
+| L3 | Low, run; the same on `d860ac2e3` | `sync/engine.ts` `resolve()` | Sent for approval, then the choice, then "theirs": the sending waits alone. A spend added on the website before it goes is sent for approval too, and the person did not see it |
+| L4 | Low, run | `capture/claims.ts` `claimWork()` (`later`), `save()` (`from: last…`) | No test fails without either of these two lines, `capture-screens` and `day-journeys` among those I ran. By reading, the first is right and needed: without it an open spend closes for a moment |
+| L5 | Low, run | `screens/expenses-screen.tsx` | A complete spend typed while the choice waited says "On this phone only" after it, until the claim is opened and left or sent. Nothing is lost |
+
+**Read and sound:** a waiting `create` that becomes an `update` holds what the server's `UpdateExpenseClaimInput` takes, the same three fields; both versions show their total and spends before the choice; the two new sentences are plain, and the row still leads to the choice; the line of `phase4.md` §7.4 says what the code does.
+
+#### Checks
+
+| Check | Exit | Result |
+|---|---|---|
+| The field app's whole suite, at `49597bedd` | 0 | 702 passed |
+| Its typecheck; `eslint --max-warnings 0 apps/field`; `prettier --check apps/field`; `pnpm copy-lint` | 0, 0, 0, 0 | |
+| The suite and the typecheck again on `edde6ffa2`, with `main` in it | | running as this is pushed |

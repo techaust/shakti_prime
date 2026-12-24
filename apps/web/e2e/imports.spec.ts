@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  rowOf,
   signedInAs,
   snap,
   test,
@@ -303,6 +304,93 @@ test.describe('as an Executive', () => {
     await expect(
       page.getByText('The vendors this file added were taken off the list.', { exact: false }),
     ).toBeVisible();
+  });
+
+  test('brings the rows back when a vendor in them is added meanwhile, and says which row an undo kept', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    const run = freshMobile().slice(-7);
+    const fresh = `Journey meanwhile ${run}`;
+    const known = `Journey numbered ${run}`;
+    const gstin = `08JRNEY${run.slice(-4)}F1Z${run[0] ?? '0'}`;
+
+    // A colleague's tab: the vendor list, beside the import.
+    const list = await context.newPage();
+    const addVendor = async (name: string, number?: string) => {
+      await list.goto('/procurement/vendors');
+      await (await hydrated(list.getByRole('button', { name: 'Add vendor' }))).click();
+      const form = list.getByRole('dialog', { name: 'Add a vendor' });
+      await form.getByLabel('Vendor name').fill(name);
+      if (number !== undefined) await form.getByLabel('GSTIN').fill(number);
+      await form.getByRole('button', { name: 'Save vendor' }).click();
+      await expect(list.getByRole('dialog', { name })).toBeVisible();
+    };
+    await addVendor(known, gstin);
+
+    await page.goto('/imports/new');
+    await page.getByLabel('Company', { exact: true }).selectOption({ label: 'Shakti Supreme' });
+    await page.getByLabel('What the file holds').selectOption({ label: 'Vendors' });
+    await uploadImport(page, 'vendors.csv', [
+      'Vendor,GSTIN,Town',
+      `${fresh},,Ajmer`,
+      `${known},${gstin},Beawar`,
+    ]);
+    await page.getByRole('button', { name: 'Check the rows' }).click();
+    const add = page.getByRole('button', { name: 'Add 2 vendors' });
+    await expect(add).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('may already be on your list', { exact: false })).toHaveCount(0);
+
+    // The same new vendor is added by hand before the file is: nothing is added without a word.
+    await addVendor(fresh);
+    await add.click();
+    await expect(
+      page.getByRole('alert').filter({
+        hasText:
+          'A vendor who may be in this file came onto your list after the rows were checked.',
+      }),
+    ).toBeVisible({ timeout: 45_000 });
+    await expect(
+      page.getByText('1 row ready to add may already be on your list.', { exact: false }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await add.click();
+    await expect(page.getByRole('heading', { name: 'Vendors added or updated' })).toBeVisible({
+      timeout: 45_000,
+    });
+
+    // The vendor the file updated is changed by hand, so the undo leaves it as it is and says so.
+    await list.goto('/procurement/vendors');
+    await (await hydrated(list.getByLabel('Find a vendor'))).fill(known);
+    await dataGrid(list, 'Vendors')
+      .getByRole('button', { name: `Open ${known}` })
+      .click();
+    const sheet = list.getByRole('dialog', { name: known });
+    await sheet.getByRole('button', { name: 'Edit', exact: true }).click();
+    const edit = list.getByRole('dialog', { name: `Edit ${known}` });
+    await edit.getByLabel('Delivery time in days').fill('9');
+    await edit.getByRole('button', { name: 'Save vendor' }).click();
+    await expect(edit).toBeHidden();
+    await list.close();
+
+    await page.getByRole('button', { name: 'Undo this import' }).click();
+    await page
+      .getByRole('dialog', { name: 'Undo this import?' })
+      .getByRole('button', { name: 'Undo import' })
+      .click();
+    await expect(page.getByRole('heading', { name: 'Import undone' })).toBeVisible({
+      timeout: 45_000,
+    });
+    const grid = dataGrid(page, 'Rows of this file');
+    await expect(rowOf(grid, known).getByText('Kept, because it is in use')).toBeVisible();
+    await expect(rowOf(grid, fresh).getByText('Taken back')).toBeVisible();
+    const counts = page.getByRole('region', { name: 'What happened to each row' });
+    await expect(counts.getByRole('row', { name: /^Added, then taken back/ })).toContainText('1');
+    await expect(counts.getByRole('row', { name: /^Kept, because it is in use/ })).toContainText(
+      '1',
+    );
+    await expectNoAxeViolations(page);
   });
 });
 

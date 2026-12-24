@@ -454,6 +454,16 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
         }
         const lines = stored.record.lines as Record<string, unknown>[];
+        const seen = input.seen as { lines: unknown } | undefined;
+        if (seen !== undefined && spendsOf(lines) !== spendsOf(seen.lines)) {
+          return {
+            ...base,
+            status: 'conflict',
+            reason: 'field_newer_on_server',
+            server: stored.record,
+            fields: ['lines'],
+          };
+        }
         if (lines.length === 0 || lines.some((l) => l.receiptFileId === null)) {
           return {
             ...base,

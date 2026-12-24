@@ -153,6 +153,15 @@ async function fileClaim(
   requestId: string,
 ): Promise<ExpenseClaimDto> {
   const client = clientMeta(request.headers);
+  const lines = input.lines.map((line) => ({
+    id: line.id,
+    category: line.category,
+    spentOn: line.spentOn,
+    amount: line.amount,
+    description: line.description,
+    receiptFileId: line.receiptFileId,
+    projectId: input.projectId,
+  }));
   const draft = await executeCommand(
     principal,
     { entityIds: principal.entityIds, requestId },
@@ -160,15 +169,7 @@ async function fileClaim(
     {
       id: input.id,
       entityId: input.entityId,
-      lines: input.lines.map((line) => ({
-        id: line.id,
-        category: line.category,
-        spentOn: line.spentOn,
-        amount: line.amount,
-        description: line.description,
-        receiptFileId: line.receiptFileId,
-        projectId: input.projectId,
-      })),
+      lines,
     },
     deps.options({ client }, key === undefined ? undefined : stepKey(key, 'create')),
   );
@@ -178,7 +179,8 @@ async function fileClaim(
     principal,
     { entityIds: principal.entityIds, requestId },
     submitExpenseClaim,
-    { id: draft.id, entityId: draft.entityId },
+    // The claim the call is about, and no other: the website may change it between the two steps.
+    { id: draft.id, entityId: draft.entityId, seen: { lines } },
     deps.options({ client }, key === undefined ? undefined : stepKey(key, 'submit')),
   );
 }

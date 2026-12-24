@@ -90,8 +90,9 @@ export const watchEwayBills = defineCommand({
  * `inventory.challan.pdf.attach` (ADR 0009): the render worker attaches the delivery challan's PDF
  * it printed and recorded (`files.document.record`) to its challan. Only the worker principal holds
  * `files.process`, and it reaches the challan only through `app.attach_challan_pdf()`, which takes
- * a ready `challan_pdf` file of the challan's company and a challan with no PDF yet or this one
- * already: a delivery that runs again attaches nothing new.
+ * a ready `challan_pdf` file of the challan's company for each version once: the challan as ready,
+ * and the one marked cancelled for a dispatch that is cancelled alone, kept beside the first. A
+ * delivery that runs again attaches nothing new.
  */
 export const attachChallanPdf = defineCommand({
   name: 'inventory.challan.pdf.attach',
@@ -103,7 +104,8 @@ export const attachChallanPdf = defineCommand({
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const rows = (await ctx.tx.execute(
-      sql`select app.attach_challan_pdf(${input.entityId}::smallint, ${input.challanId}::uuid, ${input.fileId}::uuid) as attached`,
+      sql`select app.attach_challan_pdf(${input.entityId}::smallint, ${input.challanId}::uuid, ${input.fileId}::uuid,
+                                         ${input.version}::int) as attached`,
     )) as unknown as { attached: boolean }[];
     if (rows[0]?.attached !== true) {
       throw new DomainError('conflict', `challan ${input.challanId} takes no PDF ${input.fileId}`, {

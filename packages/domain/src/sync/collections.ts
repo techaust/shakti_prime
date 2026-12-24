@@ -85,7 +85,7 @@ export interface SyncCommandSpec {
    */
   refusals?: readonly string[];
   /**
-   * The field this command replaces whole, and when it may still be: refused because the office's is
+   * The field this command replaces whole or sends as it stands, and when it may still be: refused because the office's is
    * no longer the one the person began from, the command is answered `field_newer_on_server` with
    * the record as it stands, so the phone shows the two side by side.
    */
@@ -538,7 +538,7 @@ const expenseClaims: SyncCollectionSpec = {
   commands: [
     { command: createExpenseClaim, replaces: CLAIM_SPENDS },
     { command: updateExpenseClaim, replaces: CLAIM_SPENDS },
-    { command: submitExpenseClaim },
+    { command: submitExpenseClaim, replaces: CLAIM_SPENDS },
   ],
 };
 

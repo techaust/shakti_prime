@@ -459,6 +459,25 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `visit_cancelled:${input.slotId}`,
         }));
     }
+    case 'projects.visit.cancel_not_told': {
+      // The customer of a cancelled visit was not told on WhatsApp: whoever cancelled it calls
+      // them, or the project's people when the platform did or that person may get no notice, and
+      // nobody when the customer was erased (`app.notice_visit_cancel_people()`); once for the
+      // visits of one act, whichever worker says so.
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_visit_cancel_people(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                                  ${input.cancelledBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'visit_cancel_not_told',
+        subjectType: 'project',
+        subjectId: input.projectId,
+        payload: {},
+        dedupeKey: `visit_cancel_not_told:${input.slotId}`,
+      }));
+    }
     case 'projects.qc.rejected': {
       // F5: the person who submitted the turned-down check, while on its project; once a check.
       const rows = (await ctx.tx.execute(

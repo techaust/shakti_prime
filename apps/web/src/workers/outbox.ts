@@ -33,8 +33,9 @@ export const OUTBOX_RUN_BUDGET_MS = 30_000;
  * journeys), where no minute schedule follows it, so a nudge is the only thing that drains the
  * outbox. On a developer's machine the dev server shares its database with the suites, which
  * leave thousands of events pending; without the loop each later change's events would wait one
- * nudge per hundred ahead of them. Long enough to work through such a backlog, short enough that
- * the action waiting on it answers promptly; a claim that is not full ends it at once.
+ * nudge per hundred ahead of them, and an event a worker writes would wait for the next change.
+ * Long enough to work through such a backlog, short enough that the action waiting on it answers
+ * promptly; a claim that finds nothing ends it at once.
  */
 export const LOCAL_NUDGE_BUDGET_MS = 10_000;
 
@@ -257,11 +258,12 @@ function defaultPublisher(
 
 /**
  * After a command commits with events (`executeCommand`'s `onCommitted`): hosted, QStash is
- * asked to run the publisher at once; locally, with no queue, the run happens in this process
- * and delivers subscribed events to their workers here, claiming again while claims come back
- * full (`LOCAL_NUDGE_BUDGET_MS`), since no schedule follows it, and stopping inside a claim once
- * that budget is spent, so no request carries more than its budget of delivery (one worker's run
- * past it at most). Hosted, the minute schedule
+ * asked to run the publisher at once; locally, with no queue, the runs happen in this process
+ * and deliver subscribed events to their workers here. No schedule follows them, so they go on
+ * until a claim finds nothing: an event a worker writes goes out too, as the minute schedule would
+ * send it. They stop, inside a claim if need be, once `LOCAL_NUDGE_BUDGET_MS` is spent, so no
+ * request carries more than that budget of delivery (one worker's run past it at most), whatever
+ * the workers write or fail. Hosted, the minute schedule
  * catches anything a lost nudge leaves behind.
  */
 export async function nudgeOutbox(): Promise<void> {
@@ -270,5 +272,10 @@ export async function nudgeOutbox(): Promise<void> {
     await nudgeViaQStash(config);
     return;
   }
-  if (!hostedRuntime()) await publishOutbox({ budgetMs: LOCAL_NUDGE_BUDGET_MS });
+  if (hostedRuntime()) return;
+  const end = Date.now() + LOCAL_NUDGE_BUDGET_MS;
+  for (let left = LOCAL_NUDGE_BUDGET_MS; left > 0; left = end - Date.now()) {
+    const { claimed } = await publishOutbox({ budgetMs: left });
+    if (claimed === 0) return;
+  }
 }
