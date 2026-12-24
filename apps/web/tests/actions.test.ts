@@ -375,7 +375,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));
@@ -1038,12 +1038,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     try {
       const invited = ok(await inviteUser(invite, crypto.randomUUID()));
       expect(invited).toMatchObject({ email, status: 'invited' });
-      // The mail says who invited the person and for which company, and only theirs.
+      // The mail says who invited the person, for which company and as what, and only theirs.
       const mail = send.mock.calls[0]?.[0];
       expect(mail?.to).toBe(email);
       expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
       expect(mail?.text).toContain(
-        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
       );
     } finally {
       send.mockRestore();
