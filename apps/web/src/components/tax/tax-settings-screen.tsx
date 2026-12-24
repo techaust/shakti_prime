@@ -159,7 +159,11 @@ export function TaxSettingsScreen({
       }
     >
       {canChange ? null : (
-        <NoticeBand tone="plain" title={t('groupTitle')} detail={canChooseAll ? t('groupNote') : t('groupAsk')} />
+        <NoticeBand
+          tone="plain"
+          title={t('groupTitle')}
+          detail={canChooseAll ? t('groupNote') : t('groupAsk')}
+        />
       )}
       {rates ? (
         <RowsByForce

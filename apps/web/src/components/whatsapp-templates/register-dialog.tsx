@@ -92,8 +92,8 @@ export function ChangeRegistered({
       <h3 id="template-change" ref={heading} tabIndex={-1} className="font-medium">
         {t('changeTitle')}
       </h3>
-      <p className="text-sm">{t('changeIntro', { name: current.name, company })}</p>
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      <p className="text-body">{t('changeIntro', { name: current.name, company })}</p>
+      <dl className="grid gap-x-4 gap-y-2 text-body sm:grid-cols-[auto_1fr]">
         {details.map(([term, detail]) => (
           <div key={term} className="contents">
             <dt className="text-text-muted">{term}</dt>
@@ -349,7 +349,7 @@ export function RegisterDialog({
               </div>
             ))}
             {buttons.length === 0 ? (
-              <p className="text-text-muted text-sm">{t('noButtons')}</p>
+              <p className="text-text-muted text-body">{t('noButtons')}</p>
             ) : null}
             {buttons.length >= MAX_BUTTONS ? null : (
               <Button

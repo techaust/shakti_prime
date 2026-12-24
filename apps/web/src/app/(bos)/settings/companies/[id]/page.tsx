@@ -2,7 +2,7 @@ import type { EntityDto } from '@shakti/contracts';
 import { missingPaperDetails, UPLOAD_LIMITS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { listCompanyBranding } from '../../../../../actions/files';
 import { listEntities, loadCompanyNumbers } from '../../../../../actions/org';
 import { CompanyDetailsForm } from '../../../../../components/companies/company-details-form';
@@ -36,8 +36,8 @@ function brandingLimits() {
 
 /**
  * Settings › Companies, one company: what its papers print and what they lack, its bank account and
- * its numbers; with `?edit=` the form of its details. A company the caller does not work in, or
- * that is not chosen at the top, is not found, as one that does not exist.
+ * its numbers; with `?edit=` the form of its details. A company the caller does not work in is
+ * not found, as one that does not exist; one of theirs that is not being viewed leads to the list.
  */
 export default async function CompanyPage({
   params,
@@ -46,9 +46,11 @@ export default async function CompanyPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal } = await screenAccess(navRequires('settings-companies'));
+  const { principal, access } = await screenAccess(navRequires('settings-companies'));
   const entityId = companyParam((await params).id);
-  if (entityId === undefined || !principal.entityIds.includes(entityId)) notFound();
+  if (entityId === undefined || !access.entities.some((e) => e.entityId === entityId)) notFound();
+  // Another of their companies was chosen at the top while this one was open.
+  if (!principal.entityIds.includes(entityId)) redirect('/settings/companies');
   const edit = detailsToChange((await searchParams).edit);
   const companies = await listEntities();
   if (!companies.ok) {

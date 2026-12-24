@@ -196,7 +196,7 @@ export function CompanyDetailsForm({
         </fieldset>
         <fieldset className="flex flex-col gap-4" aria-describedby="company-contact-intro">
           <legend className="text-h3 mb-2">{t('contactHeading')}</legend>
-          <p id="company-contact-intro" className="text-text-muted text-sm">
+          <p id="company-contact-intro" className="text-text-muted text-body">
             {t('contactIntro')}
           </p>
           <Field

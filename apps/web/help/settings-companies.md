@@ -1,13 +1,14 @@
 # Companies
 
-The companies of the group and the details printed on their quotes and payment links.
+The companies of the group, and what their quotes and other papers still lack.
 
 ## What you can do
 
-- Change a company's name, address, phone, email, website, GSTIN, UPI ID and bank account.
-- Add its logo and letterhead, and print a proof page to check them.
-- Set the numbers each company calls and messages customers from, take one out of use, or bring it back.
-- Turn calling from the screen off for a company while the calling service has a problem.
+- See at once which company cannot print a whole quote, then open it and add what is missing.
+- **Edit details**: a company's name, address, phone, email, website, GSTIN and UPI ID.
+- **Print a proof page** to check how its papers look.
+- Under the three dots: its logo and letterhead, its bank account, and the numbers it calls and messages customers from.
+- Bring back a number taken out of use, or turn calling from the screen off while the calling service has a problem.
 
 ## Good to know
 

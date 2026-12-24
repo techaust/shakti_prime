@@ -98,7 +98,7 @@ export const CLIENT_SCOPES = {
   '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',

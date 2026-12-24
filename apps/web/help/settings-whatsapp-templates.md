@@ -1,16 +1,16 @@
-# WhatsApp templates
+# Message templates
 
-The WhatsApp templates each company has registered, and which template tells customers each update.
+What customers get on WhatsApp by itself in each company, and the templates it is sent with.
 
 ## What you can do
 
-- See each company's templates and whether WhatsApp approved them.
-- Register a template with its name, kind, blanks and buttons, as they are in WhatsApp Manager.
-- Choose the template each update about a quote or an order is sent with.
+- See which messages do not reach customers, and why: no template, or one that waits for WhatsApp or was refused.
+- Open a message to choose its template, or to switch it on or off.
+- **Register a template** with its name, kind, blanks and buttons, as they are in WhatsApp Manager.
 
 ## Good to know
 
 - A message after a day of silence can be sent only with an approved template.
 - Register a template here before you send it for review in WhatsApp Manager, so WhatsApp's answer shows here.
 - Offers wait while WhatsApp rates the company's number Low.
-- An update with no template chosen is not sent on WhatsApp.
+- A message with no approved template is held, not sent.

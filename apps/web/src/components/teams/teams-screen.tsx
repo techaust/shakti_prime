@@ -8,13 +8,11 @@ import {
   EmptyState,
   Sheet,
   SheetContent,
-  StatusBadge,
   toast,
   useFocusTargets,
 } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { AddIcon } from '@shakti/ui/icons';
-import { MoreMenu } from '@shakti/ui/more-menu';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -29,6 +27,7 @@ import { Page } from '../shell/page';
 import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { ArchiveTeamQuestion, NewTeamDialog, RenameTeamDialog } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';
+import { TeamsTable } from './teams-table';
 
 /** The Add button's key among the places focus returns to; team ids are UUIDs. */
 const ADD = 'add';
@@ -129,7 +128,11 @@ export function TeamsScreen({
     >
       {without.length === 0 ? null : (
         <div className="flex flex-col gap-4">
-          <WaitBand tone="you" title={t('without.heading', { count: countPeople(without) })} />
+          <WaitBand
+            tone="you"
+            title={t('without.heading', { count: countPeople(without) })}
+            {...(live.length === 0 ? { detail: t('without.noTeamYet') } : {})}
+          />
           {GAPS.map((gap) => {
             const rows = without.filter((p) => p.gap === gap);
             return rows.length === 0 ? null : (
@@ -144,76 +147,14 @@ export function TeamsScreen({
       {live.length === 0 ? (
         <EmptyState title={t('emptyTitle')} message={t('empty')} />
       ) : (
-        <PlainTable
-          caption={t('captionOf', { company: company.name })}
-          rows={live}
-          rowKey={(team) => team.id}
-          columns={[
-            {
-              id: 'name',
-              header: t('columns.name'),
-              primary: true,
-              cell: (team) => (
-                <button
-                  ref={places.ref(peoplePlace(team.id))}
-                  type="button"
-                  aria-label={t('openPeople', { name: team.name })}
-                  className="max-md:min-h-control-phone max-w-full text-left font-semibold break-words underline-offset-4 hover:underline"
-                  onClick={() => {
-                    setOpen({ kind: 'people', team });
-                  }}
-                >
-                  {team.name}
-                </button>
-              ),
-            },
-            {
-              id: 'leads',
-              header: t('columns.leads'),
-              cell: (team) => <LedBy team={team} />,
-            },
-            {
-              id: 'people',
-              header: t('columns.people'),
-              cell: (team) => (
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {t('peopleCount', { count: team.people })}
-                  {team.leadsLeft === 0 ? null : (
-                    <StatusBadge tone="warning">
-                      {t('leadsLeft', { count: team.leadsLeft })}
-                    </StatusBadge>
-                  )}
-                </span>
-              ),
-            },
-          ]}
-          actions={{
-            label: t('rowLabel'),
-            cell: (team) => (
-              <MoreMenu
-                buttonRef={places.ref(team.id)}
-                label={t('more', { name: team.name })}
-                failed={common('openFailed')}
-                items={[
-                  {
-                    id: 'rename',
-                    label: t('rename'),
-                    onSelect: () => {
-                      setOpen({ kind: 'rename', team });
-                    },
-                  },
-                  {
-                    id: 'archive',
-                    label: t('archive'),
-                    serious: true,
-                    onSelect: () => {
-                      archived.current = false;
-                      setOpen({ kind: 'archive', team });
-                    },
-                  },
-                ]}
-              />
-            ),
+        <TeamsTable
+          company={company}
+          teams={live}
+          places={places}
+          peoplePlace={peoplePlace}
+          onOpen={(kind, team) => {
+            archived.current = false;
+            setOpen({ kind, team });
           }}
         />
       )}
@@ -305,15 +246,6 @@ export function TeamsScreen({
       </Sheet>
     </Page>
   );
-}
-
-/** Who leads a team; one who never signed in is marked, since they lead nobody yet. */
-function LedBy({ team }: { team: TeamRowDto }) {
-  const t = useTranslations('teams');
-  if (team.leads.length === 0) return <span className="text-text-muted">{t('noLead')}</span>;
-  return team.leads
-    .map((lead) => (lead.invited ? t('leadInvited', { name: lead.displayName }) : lead.displayName))
-    .join(', ');
 }
 
 /** How many names a list shows before the rest are asked for. */

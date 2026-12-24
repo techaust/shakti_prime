@@ -52,8 +52,8 @@ export function RolesField({
   const errorCompany = errorRow === undefined ? undefined : chosen[errorRow]?.id;
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="text-text-muted mb-1 text-sm font-medium">{t('legend')}</legend>
-      <p className="text-text-subtle text-xs">{t('helper')}</p>
+      <legend className="text-text-muted mb-1 text-body font-medium">{t('legend')}</legend>
+      <p className="text-text-subtle text-caption">{t('helper')}</p>
       {companies.map((c, index) => {
         const choice: RoleChoice = choices[c.id] ?? { roleKey: '', teamId: '' };
         const change = (part: Partial<RoleChoice>) => {

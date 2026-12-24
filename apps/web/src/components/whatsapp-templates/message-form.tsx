@@ -121,7 +121,12 @@ export function MessageForm({
             <option value="">{t('choose')}</option>
             {templates.map((tpl) => (
               <option key={tpl.id} value={tpl.id}>
-                {tpl.label}
+                {tpl.status === 'approved'
+                  ? tpl.label
+                  : t('notApprovedOption', {
+                      template: tpl.label,
+                      status: values(`whatsappTemplateStatus.${tpl.status}`),
+                    })}
               </option>
             ))}
           </Select>

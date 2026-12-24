@@ -168,7 +168,7 @@ import { LEAD_IMPORT_FIELDS } from '../../screens/import-wizard';
 import { isScopeChoice, permissionMessageKey } from '../../screens/roles';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { useCatalogueText } from '../catalogue/use-spec-text';
-import { useDeviceName } from '../users/sessions-sheet';
+import { useDeviceName } from '../users/device-name';
 import { OUTCOME_TONE } from './outcome';
 
 /** The names the page brings, so that a value reads as words. */

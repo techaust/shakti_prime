@@ -208,7 +208,7 @@ describe('a record found opens itself (F12)', () => {
       [`purchase-order-${id(9)}`]: `/procurement/orders/${id(9)}`,
       [`vendor-${id(10)}`]: `/procurement/vendors?vendor=${id(10)}`,
       [`serial-${id(6)}`]: `/inventory/serials/${id(6)}?company=3`,
-      [`person-${id(3)}`]: `/admin/users?person=${id(3)}`,
+      [`person-${id(3)}`]: `/admin/users/${id(3)}`,
     });
   });
 

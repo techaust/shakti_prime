@@ -6,7 +6,7 @@ How each company's orders are paid: the advance, the balance and when each is du
 
 - Set the payments of each kind of order: how much, and when each falls due.
 - Hold a payment until a customer's loan is sanctioned or paid out.
-- Publish the terms as a new version.
+- Press **Change terms** and publish them as a new version. The earlier ones stay listed.
 
 ## Good to know
 

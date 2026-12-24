@@ -171,7 +171,7 @@ describe('row actions', () => {
         reactivate: false,
         resetAuthenticator: false,
         // A lock on the sign-in screen is lifted from any company they work in.
-        liftLock: true,
+        letIn: false,
       });
     }
   });
@@ -192,7 +192,7 @@ describe('row actions', () => {
     expect(userActions(user({ twoFactorEnabled: false }), 'me').resetAuthenticator).toBe(false);
     expect(userActions(user({ status: 'offboarded' }), 'me')).toMatchObject({
       changeRoles: false,
-      liftLock: false,
+      letIn: false,
     });
   });
 });

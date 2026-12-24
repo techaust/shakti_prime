@@ -121,11 +121,11 @@ export function MoveLeadsForm({
         </Field>
       ) : null}
       {people === undefined && loadFailure === undefined ? (
-        <p className="text-text-muted text-sm" role="status">
+        <p className="text-text-muted text-body" role="status">
           {t('loading')}
         </p>
       ) : people?.length === 0 ? (
-        <p className="text-text-muted text-sm">{t('nobody')}</p>
+        <p className="text-text-muted text-body">{t('nobody')}</p>
       ) : (
         <Field id="move-leads-target" label={t('target')}>
           <Select

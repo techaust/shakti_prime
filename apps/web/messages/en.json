@@ -3224,7 +3224,9 @@
       "noPhones": "No phone is signed in to the field app now.",
       "phonesOut": "Phones signed out",
       "phonesOutCaption": "Phones signed out of the field app"
-    }
+    },
+    "roleIn": "{company}: {role}",
+    "roleInTeam": "{company}: {role}, {team}"
   },
   "activity": {
     "title": "Activity log",
@@ -15533,7 +15535,8 @@
       "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
       "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
       "listOf": "People who need a team",
-      "mayListOf": "People who work without a team"
+      "mayListOf": "People who work without a team",
+      "noTeamYet": "Add a team first, then choose it for each of them."
     },
     "addDialog": {
       "title": "Add a team",
