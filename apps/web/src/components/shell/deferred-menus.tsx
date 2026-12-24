@@ -4,7 +4,6 @@ import type { Theme } from '@shakti/contracts';
 import { DeferredMenu, toast } from '@shakti/ui';
 import { CompanyIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
-import { useTranslations } from 'next-intl';
 import { unstable_rethrow } from 'next/navigation';
 import {
   useRef,
@@ -15,6 +14,8 @@ import {
   type RefObject,
 } from 'react';
 import { signOut } from '../../actions/auth';
+import { useSayError } from '../../i18n/use-error-words';
+import { connectionDropped } from '../screens/settle';
 import { leavePage } from './leave-page';
 import { CompanyTriggerButton, PersonTriggerButton, type CompanyOption } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
@@ -137,7 +138,7 @@ export function DeferredProfileMenu({
   /** Closes the phone's sheet this stands in, when a line of the menu leads elsewhere. */
   onNavigate?: () => void;
 }) {
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const [signingOut, startSignOut] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
   const leave = (forgetTheme: () => void) => {
@@ -154,7 +155,7 @@ export function DeferredProfileMenu({
             forgetTheme();
             throw signedOut;
           }
-          toast.error(errors('internal'));
+          toast.error(sayError(connectionDropped(error) ? 'connection_lost' : 'internal'));
           stayed();
         }
       });

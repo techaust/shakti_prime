@@ -19,7 +19,11 @@ import {
   nextLead,
   outcomeForKey,
   queueGroups,
+  queueInput,
   shortcutFor,
+  withFirstPage,
+  withNextPage,
+  type MemberQueue,
 } from '../../screens/calling';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { leadPageHref } from '../../screens/lead-page';
@@ -99,9 +103,8 @@ export function CallingScreen({
   initialLead,
   companies,
   severalCompanies,
-  callerId,
+  member,
   callerName,
-  entityId,
   back,
 }: {
   initialQueue: CallQueuePageDto;
@@ -110,11 +113,10 @@ export function CallingScreen({
   companies: Record<number, string>;
   /** The reader views more than one, so a lead in the list says whose it is. */
   severalCompanies: boolean;
-  /** A team member whose queue a team lead is viewing; absent for the reader's own. */
-  callerId?: string;
+  /** The team member whose queue a team lead is viewing; absent for the reader's own. */
+  member?: MemberQueue;
+  /** Their name, with their company while several are viewed. */
   callerName?: string;
-  /** The company the page was opened on, kept when the queue is read again. */
-  entityId?: number;
   back?: PageBack;
 }) {
   const t = useTranslations('calling');
@@ -136,17 +138,13 @@ export function CallingScreen({
   const readQueue = useCallback(
     (which: CallQueueView) => {
       loadQueue(
-        () =>
-          listCallQueue({
-            view: which,
-            limit: 50,
-            ...(callerId === undefined ? {} : { callerId }),
-            ...(entityId === undefined ? {} : { entityId }),
-          }),
-        setQueue,
+        () => listCallQueue({ ...queueInput(member), view: which }),
+        (page) => {
+          setQueue((before) => withFirstPage(before, page));
+        },
       );
     },
-    [loadQueue, callerId, entityId],
+    [loadQueue, member],
   );
 
   useEffect(() => {
@@ -237,6 +235,7 @@ export function CallingScreen({
   const chooseView = useCallback(
     (to: CallQueueView) => {
       setView(to);
+      setQueue((page) => ({ ...page, items: [], nextCursor: null }));
       readQueue(to);
     },
     [readQueue],
@@ -275,16 +274,9 @@ export function CallingScreen({
     const cursor = queue.nextCursor;
     if (cursor === null) return;
     moreQuery.load(
-      () =>
-        listCallQueue({
-          view,
-          limit: 50,
-          cursor,
-          ...(callerId === undefined ? {} : { callerId }),
-          ...(entityId === undefined ? {} : { entityId }),
-        }),
+      () => listCallQueue({ ...queueInput(member, cursor), view }),
       (page) => {
-        setQueue((before) => ({ ...page, items: [...before.items, ...page.items] }));
+        setQueue((before) => withNextPage(before, page));
       },
     );
   }
@@ -317,7 +309,7 @@ export function CallingScreen({
       : [];
 
   // One company's list says it in the address it was opened by; a list of several, on each row.
-  const rowsNamed = severalCompanies && entityId === undefined;
+  const rowsNamed = severalCompanies && member?.entityId === undefined;
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <SignalPlace>

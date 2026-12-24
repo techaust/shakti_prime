@@ -66,6 +66,7 @@ const WORDS: Readonly<Record<string, string>> = {
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
   'admin-users':
     'user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account',
+  'admin-teams': 'group, team lead, callers of a team, no team',
   'admin-roles': 'permission, access, right, who can see',
   'admin-activity': 'audit, history, log, who changed, change history',
   'admin-integrations': 'connection, whatsapp status, sync, not working, failed messages',

@@ -17,8 +17,8 @@ import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
-import { MoreView } from '../../../components/design/more-gallery';
 import { FormPreview } from '../../../components/design/form-preview';
+import { MoreView } from '../../../components/design/more-gallery';
 import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
 import { menuIconsHref } from '../../../components/shell/menu-icons';
@@ -89,6 +89,7 @@ export default async function DesignPage({
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
   const shown = view === 'parts' || view === 'more' || view === 'form' ? view : 'tokens';
+  const screens = shellNav(principal.permissions);
   const tabs = (
     <PageTabs label={t('views')}>
       <PageTab current={shown === 'tokens'} asChild>
@@ -118,7 +119,6 @@ export default async function DesignPage({
       </Page>
     );
   }
-  const screens = shellNav(principal.permissions);
   // The print spike's quotation lines and label, rendered by the real templates, with no invented
   // person, phone number or company identifier (docs/08-design-system.md §11.1 rule 3): the customer is a place,
   // and company details the workshop has not supplied read as not recorded. The screen's own font

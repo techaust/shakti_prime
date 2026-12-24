@@ -12,6 +12,8 @@ import {
   type AskSource,
   type AskSourceKind,
   type AskSourceLabelDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -19,6 +21,7 @@ import { z } from 'zod';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import { askMessageDto } from '../../commands/knowledge/ask';
+import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { approvedPlaybook } from './playbook';
 
@@ -147,20 +150,73 @@ export async function readAskConversation(
   ctx: Ctx,
   rawInput: unknown,
 ): Promise<AskConversationDetailDto> {
+  const own = await ownConversation(ctx, rawInput);
+  return AskConversationDetailDto.parse({
+    ...own,
+    sources: await askSourceLabels(ctx, citedIn(own)),
+  });
+}
+
+/**
+ * The same conversation for a whole request: it is the person's own, and the records it cites are
+ * named company by company for a team reader (`askSourceLabelsAcross()`). For everyone else it is
+ * the one read.
+ */
+export async function readAskConversationAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<AskConversationDetailDto> {
+  if (!readsTeamsApart(principal, CITED_READ)) {
+    return read({}, (ctx) => readAskConversation(ctx, rawInput));
+  }
+  const own = await read({}, (ctx) => ownConversation(ctx, rawInput));
+  return AskConversationDetailDto.parse({
+    ...own,
+    sources: await askSourceLabelsAcross(principal, read, citedIn(own)),
+  });
+}
+
+/** The conversation and its messages in order, which only its person reads. */
+async function ownConversation(ctx: Ctx, rawInput: unknown) {
   checkPermission(ctx.principal, 'knowledge.ask', 'team');
   const input = parseQueryInput(ReadAskConversationInput, rawInput, 'knowledge.ask.read');
   const c = schema.askConversations;
   const [row] = await ctx.tx.select().from(c).where(eq(c.id, input.conversationId)).limit(1);
   if (row === undefined) throw missing(input.conversationId);
   const messages = (await messagesOf(ctx, row.id)).reverse().map(askMessageDto);
-  return AskConversationDetailDto.parse({
-    conversation: conversationDto(row),
-    messages,
-    sources: await askSourceLabels(
-      ctx,
-      messages.flatMap((m) => m.cited),
-    ),
-  });
+  return { conversation: conversationDto(row), messages };
+}
+
+const citedIn = (own: { messages: readonly AskMessageDto[] }): AskSource[] =>
+  own.messages.flatMap((m) => m.cited);
+
+/** What the records an answer cites are read under. */
+const CITED_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+
+/**
+ * `askSourceLabels()` for a whole request: a team reader's records are looked for company by company
+ * (`readAcrossCompanies()`), and each takes the words of the first company that knows it.
+ */
+export async function askSourceLabelsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  sources: readonly AskSource[],
+): Promise<AskSourceLabelDto[]> {
+  const [first = [], ...others] = await readAcrossCompanies(
+    principal,
+    CITED_READ,
+    undefined,
+    read,
+    (ctx) => askSourceLabels(ctx, sources),
+  );
+  // Every company answers for the same records in the same order.
+  return first.map((label, n) =>
+    label.label !== null
+      ? label
+      : (others.map((labels) => labels[n]).find((l) => l !== undefined && l.label !== null) ??
+        label),
+  );
 }
 
 /** The ids of `sources` of one kind, each once. */

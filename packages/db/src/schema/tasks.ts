@@ -37,6 +37,8 @@ export const tasks = pgTable(
     teamId: uuid('team_id').references(() => teams.id),
     kind: text('kind').notNull(),
     title: text('title'),
+    /** Why it went to somebody other than the person it is meant for (`app.open_sizing_review()`). */
+    routedReason: text('routed_reason'),
     dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
     state: text('state').notNull().default('open'),
     doneAt: timestamp('done_at', { withTimezone: true }),
@@ -53,6 +55,7 @@ export const tasks = pgTable(
     check('tasks_kind_check', sql`${t.kind} in ('callback', 'follow_up', 'nurture', 'review')`),
     check('tasks_state_check', sql`${t.state} in ('open', 'done', 'cancelled')`),
     check('tasks_done_at_check', sql`(${t.state} <> 'done') = (${t.doneAt} is null)`),
+    check('tasks_routed_reason_check', sql`${t.routedReason} in ('no_team_lead')`),
     check('tasks_title_length_check', sql`char_length(${t.title}) between 1 and 80`),
     index('tasks_assignee_state_due_idx').on(t.assigneeId, t.state, t.dueAt),
     index('tasks_opportunity_idx').on(t.opportunityId, t.entityId, t.accountId),

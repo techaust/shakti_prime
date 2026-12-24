@@ -9,10 +9,10 @@ import {
 import {
   executeQuery,
   loadConvertingBoard as loadConvertingBoardQuery,
-  loadConvertingTeam as loadConvertingTeamQuery,
+  loadConvertingTeamAcross,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn, testNow } from './support';
+import { companyRead, parseInput, requestMeta, signedIn, testNow } from './support';
 
 /**
  * The Lead Converter workspace's board (`/converting`, PRD TEL-03): the converter's open leads with
@@ -44,10 +44,9 @@ export async function loadConvertingTeam(
     const input = parseInput(ConvertingTeamInput, rawInput);
     const { requestId } = await requestMeta();
     const now = await testNow();
-    return loadConvertingTeamQuery(
+    return loadConvertingTeamAcross(
       principal,
-      (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'loadConvertingTeam' }),
+      companyRead(principal, requestId, 'loadConvertingTeam'),
       input,
       now,
     );

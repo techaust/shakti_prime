@@ -30,7 +30,9 @@ export const ConciergeReplyBodySchema = z.string().trim().min(1).max(CONCIERGE_R
 
 /**
  * A reply as the Concierge proposes it: the thread, its customer (the inbox item's subject) and the
- * words. Strict, so a proposal can never name the draft it would be marked with.
+ * words. `readMessageId` is the last of the customer's messages to reach the chat that the
+ * assistant had read, so a later one is known however long it wrote; a reply filed before it was
+ * kept names none. Strict, so a proposal can never name the draft it would be marked with.
  */
 export const ConciergeReplyProposalInput = z
   .object({
@@ -38,6 +40,7 @@ export const ConciergeReplyProposalInput = z
     threadId: IdSchema,
     accountId: IdSchema,
     body: ConciergeReplyBodySchema,
+    readMessageId: IdSchema.optional(),
   })
   .strict();
 export type ConciergeReplyProposalInput = z.input<typeof ConciergeReplyProposalInput>;

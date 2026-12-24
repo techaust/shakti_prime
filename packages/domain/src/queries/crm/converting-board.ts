@@ -16,6 +16,7 @@ import { checkPermission, isAgent } from '../../command/run-command';
 import { nextBestActions } from '../../crm/next-best-action';
 import { atQualified, sizeGap } from '../../sales/ready-to-quote';
 import { SIZED_KIND } from '../../sizing/quote-facts';
+import { checkMember } from '../calls/call-queue';
 import { shownQuoteState } from '../sales/quote-dto';
 import { newestSizesQuery, quoteReadinessOf } from '../sales/quote-readiness';
 import { parseQueryInput } from '../parse-input';
@@ -28,10 +29,10 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * leads the owner looks after, newest change first, at most `CONVERTING_BOARD_LIMIT`, each with the
  * few facts the next-best-action rules read (`nextBestActions`), and the list those rules make.
  * The owner is the caller, or for a team lead (`calls.log` at team scope or wider) a person of
- * their team; RLS decides which of those leads the reader sees. The leads are found first on
- * `opportunities` alone (its owner index), and the facts of that bounded set are read after: the
- * owner's earliest open callback, the newest sizing and quote, whether a quote can be made now, and
- * an order held for credit.
+ * their team, read in one company by a team reader (`checkMember()`); RLS decides which of those
+ * leads the reader sees. The leads are found first on `opportunities` alone (its owner index), and
+ * the facts of that bounded set are read after: the owner's earliest open callback, the newest
+ * sizing and quote, whether a quote can be made now, and an order held for credit.
  * Nothing here reads a supplier rate, an item cost or a margin.
  */
 export async function loadConvertingBoard(
@@ -46,7 +47,7 @@ export async function loadConvertingBoard(
   checkPermission(ctx.principal, 'calls.log', 'own');
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const ownerId = input.ownerId ?? ctx.principal.id;
-  if (ownerId !== ctx.principal.id) checkPermission(ctx.principal, 'calls.log', 'team');
+  checkMember(ctx, ownerId);
   if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
       entityId: input.entityId,

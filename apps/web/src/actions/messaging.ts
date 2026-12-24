@@ -21,7 +21,7 @@ import {
   executeQuery,
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
-  listChats as listChatsQuery,
+  listChatsAcross,
   playVoiceNote,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
@@ -32,6 +32,7 @@ import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
+  companyRead,
   parseInput,
   requestMeta,
   signedIn,
@@ -62,12 +63,7 @@ export async function recheckChats(rawInput: unknown): Promise<ActionResult<Chat
 async function chatPage(principal: Principal, rawInput: unknown): Promise<ChatPageDto> {
   const { requestId } = await requestMeta();
   const now = await testNow();
-  return listChatsQuery(
-    principal,
-    (scope, read) => executeQuery(principal, { ...scope, requestId }, read, { name: 'listChats' }),
-    rawInput,
-    now,
-  );
+  return listChatsAcross(principal, companyRead(principal, requestId, 'listChats'), rawInput, now);
 }
 
 /**

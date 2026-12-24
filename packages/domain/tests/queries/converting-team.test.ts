@@ -18,7 +18,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
-import { loadConvertingTeam } from '../../src/queries/crm/converting-team';
+import { loadConvertingTeamAcross } from '../../src/queries/crm/converting-team';
 
 // Converting as a team lead opens it (docs/runs/phase7/vs-leads.md, read R4): each converter with
 // the counts of their own board, for a lead of one company and of two. Every person and team is
@@ -39,7 +39,7 @@ let plain: Principal;
 let leadOfTwo: Principal;
 
 const load = (who: Principal, input: object = {}) =>
-  loadConvertingTeam(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
+  loadConvertingTeamAcross(who, (scope, fn) => withRequestContext(who, scope, fn), input, NOW);
 
 async function person(
   entityId: number,
@@ -229,7 +229,7 @@ afterAll(async () => {
   await closeDb();
 });
 
-describe('loadConvertingTeam', () => {
+describe('loadConvertingTeamAcross', () => {
   it('counts what each converter’s own board shows, for a lead of two companies', async () => {
     const team = await load(leadOfTwo);
     expect(team.asOf).toBe(NOW.toISOString());

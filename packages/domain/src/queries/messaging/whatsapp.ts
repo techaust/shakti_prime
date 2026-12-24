@@ -2,16 +2,13 @@ import {
   DomainError,
   IdSchema,
   ListAccountThreadsInput,
-  ListWaitingThreadsInput,
   ReadThreadInput,
   ThreadViewDto,
   WaitingThreadDto,
-  WaitingThreadPageDto,
   WhatsAppMediaSummaryDto,
   WhatsAppMessageDto,
   WhatsAppTemplateDto,
   type MessagingRefusal,
-  type WaitingThreadPageDto as WaitingPage,
   type WhatsAppFileKind,
   type WhatsAppFileState,
 } from '@shakti/contracts';
@@ -23,9 +20,9 @@ import { conciergeAnswersChats } from '../../ai/concierge/availability';
 import { hideAmounts } from '../../messaging/hidden-amounts';
 import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
-// The WhatsApp reads (docs/03-roadmap-appendix/phase2.md §6.1): the chats waiting for a reply on
-// `/messages`, a customer's chats on Account 360 and the Converting workspace, one chat with a page
-// of its messages, and Integration Health's counts. Every read runs as the caller under row
+// The WhatsApp reads (docs/03-roadmap-appendix/phase2.md §6.1): a customer's chats on Account 360
+// and on a lead, one chat with a page of its messages, and Integration Health's counts (the lists of
+// `/messages` are in `chats.ts`). Every read runs as the caller under row
 // security: a chat is read under its customer's read rule, its messages and files with it.
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -90,61 +87,6 @@ export function toThread(row: ThreadRow): WaitingThreadDto {
     needsReply: row.needs_reply,
     customerName: row.customer_name,
     windowOpen: row.window_open,
-  });
-}
-
-/**
- * The page of `/messages` as SQL, exported so the plan of the very statement can be explained:
- * chats of the request's companies (or one) waiting for a reply that the caller may answer
- * (`app.whatsapp_send_scope_ok()`), read under the chat's read rule, newest customer message
- * first. Each company is read on its own, in the order of the waiting index
- * `(entity_id, last_inbound_at desc, id desc) where needs_reply`, so each stops after `limit` rows
- * the caller may answer, and the companies' pages are merged.
- */
-export function waitingThreadsSql(
-  ctx: Ctx,
-  limit: number,
-  entityId: number | undefined,
-  after: z.output<typeof Cursor> | undefined,
-): SQL {
-  const companies = entityId === undefined ? ctx.entityIds : [entityId];
-  const keyset =
-    after === undefined
-      ? sql`true`
-      : sql`(t.last_inbound_at, t.id) < (${after.t}::text::timestamptz, ${after.id}::uuid)`;
-  return sql`
-    select w.*
-      from unnest(${entityList(companies)}::int[]) c(entity_id)
-     cross join lateral (
-       select ${THREAD_COLUMNS}
-         from whatsapp_threads t
-        where t.needs_reply
-          and t.entity_id = c.entity_id
-          and ${keyset}
-          and app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id)
-        order by t.last_inbound_at desc, t.id desc
-        limit ${limit}) w
-     order by w.last_inbound_at desc, w.id desc
-     limit ${limit}`;
-}
-
-/** `/messages`: the chats waiting for a reply the caller may answer, keyset. */
-export async function listWaitingThreads(ctx: Ctx, rawInput: unknown): Promise<WaitingPage> {
-  const input = parseQueryInput(ListWaitingThreadsInput, rawInput, 'messaging.waiting');
-  if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
-    throw new DomainError('forbidden', 'entity outside the request scope');
-  }
-  const rows = (await ctx.tx.execute(
-    waitingThreadsSql(ctx, input.limit + 1, input.entityId, cursorOf(input.cursor)),
-  )) as unknown as ThreadRow[];
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  return WaitingThreadPageDto.parse({
-    items: page.map(toThread),
-    nextCursor:
-      rows.length > input.limit && last !== undefined && last.last_text !== null
-        ? encodeCursor({ t: last.last_text, id: last.id })
-        : null,
   });
 }
 

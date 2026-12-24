@@ -14,6 +14,7 @@ import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { KNOWLEDGE_SENSITIVITY_VALUES } from '../../../screens/contract-values';
 import { firstFailure } from '../../../screens/result';
+import { PageErrorSentences } from '../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,13 +51,15 @@ export default async function KnowledgePage() {
   return (
     <Page title={t('title')} description={t('intro')} width="detail">
       {page.ok ? (
-        <KnowledgeScreen
-          initial={page.data}
-          companies={companies}
-          allCompanies={activeEntityId === undefined}
-          waitingStaleSeconds={KNOWLEDGE_WAITING_STALE_SECONDS}
-          {...(canWrite ? { writer: { sensitivities, limit: vaultLimit() } } : {})}
-        />
+        <PageErrorSentences keys={page.data.files.map((f) => f.errorReason)}>
+          <KnowledgeScreen
+            initial={page.data}
+            companies={companies}
+            allCompanies={activeEntityId === undefined}
+            waitingStaleSeconds={KNOWLEDGE_WAITING_STALE_SECONDS}
+            {...(canWrite ? { writer: { sensitivities, limit: vaultLimit() } } : {})}
+          />
+        </PageErrorSentences>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}

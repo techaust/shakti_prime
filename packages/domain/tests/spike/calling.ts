@@ -38,7 +38,7 @@ import { SLOW_CALL_MS } from '../../src/command/timing';
 import { commitLeadBatch } from '../../src/imports/commit-leads';
 import { memoryOutboxSink } from '../../src/outbox/sink';
 import type { Logger } from '../../src/ports/logger';
-import { loadCallingTeam, unownedCountsQuery } from '../../src/queries/calls/calling-team';
+import { loadCallingTeamAcross, unownedCountsQuery } from '../../src/queries/calls/calling-team';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import {
   callQueuePageSql,
@@ -366,8 +366,8 @@ async function main(): Promise<void> {
             ),
             callingTeam: await timeCase(
               principal,
-              'loadCallingTeam',
-              (ctx) => loadCallingTeam(principal, (_, fn) => fn(ctx), { entityId: 1 }, asOf),
+              'loadCallingTeamAcross',
+              (ctx) => loadCallingTeamAcross(principal, (_, fn) => fn(ctx), { entityId: 1 }, asOf),
               (team) => team.people.length,
             ),
           }),

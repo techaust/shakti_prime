@@ -16,14 +16,12 @@ import {
   type ReactNode,
 } from 'react';
 import { FailureMessage } from '../screens/failure';
+import { answerLost } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
 
-/**
- * The answer never came: `settle()` makes such a failure itself, without the reference that every
- * unexpected failure of the server carries.
- */
+/** The answer never came, so nobody knows what became of what was asked. */
 export function neverAnswered(failure: CommandFailure | undefined): boolean {
-  return failure?.error === 'internal' && failure.reference === undefined;
+  return failure !== undefined && answerLost(failure);
 }
 
 interface Signal {

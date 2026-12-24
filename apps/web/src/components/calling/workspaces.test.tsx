@@ -5,6 +5,7 @@ import type {
   CopilotPanelDto,
   InboxItemDto,
   LeadPageDto,
+  LeadSearchHitDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
@@ -350,21 +351,21 @@ async function sendNow(): Promise<void> {
 /** The Call button of the open lead. */
 const callButton = () => button(en.calling.bar.dial);
 
-const companies = { 1: 'Shakti Supreme' };
-const calling = () => (
+const companies = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
+const calling = (severalCompanies = false) => (
   <CallingScreen
     initialQueue={queue}
     initialLead={lead('a')}
     companies={companies}
-    severalCompanies={false}
+    severalCompanies={severalCompanies}
   />
 );
-const converting = () => (
+const converting = (severalCompanies = false) => (
   <ConvertingScreen
     initialBoard={board}
     initialLead={lead('a')}
     companies={companies}
-    severalCompanies={false}
+    severalCompanies={severalCompanies}
   />
 );
 
@@ -580,7 +581,77 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   });
 });
 
+/** Searches for leads, and answers with these. */
+async function search(hits: LeadSearchHitDto[]): Promise<void> {
+  const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+  if (box === null) throw new Error('no search');
+  box.value = 'Dhanna';
+  await act(async () => {
+    box.form?.requestSubmit();
+    await settled();
+  });
+  await last('searchCallLeads').ok(hits);
+}
+
+// One customer of two companies is a lead of each: the call's number, its consent and its outcome
+// go to the company of the one opened, so it is told apart before the call and during it.
+describe.each([
+  { name: 'Calling', screen: calling },
+  { name: 'Converting', screen: converting },
+])('$name, a customer of several companies', ({ screen }) => {
+  const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
+    id: leadId(who),
+    entityId,
+    pipelineKey: 'farmer_pumps',
+    state: 'open',
+    customerName: NAMES.a,
+    village: 'Bagru',
+  });
+  const results = () =>
+    [...host.querySelectorAll(`[aria-label="${en.calling.search.results}"] button`)].map(
+      (b) => b.textContent,
+    );
+  const header = () => host.querySelector('h1')?.closest('header')?.textContent;
+
+  it('names the company on each lead found and on the one that opens', async () => {
+    await mount(screen(true));
+    expect(header()).toContain(companies[1]);
+    await search([hit('b', 1), hit('c', 2)]);
+    expect(results()[0]).toContain(companies[1]);
+    expect(results()[1]).toContain(companies[2]);
+    atOnce.set('loadLeadPage', () => ({ ...lead('c'), customerName: NAMES.a, entityId: 2 }));
+    await click(button(companies[2]));
+    expect(last('loadLeadPage').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
+    expect(header()).toContain(companies[2]);
+    expect(header()).not.toContain(companies[1]);
+  });
+
+  it('names none in the list while one company is viewed', async () => {
+    await mount(screen());
+    await search([hit('b', 1)]);
+    expect(results()[0]).not.toContain(companies[1]);
+  });
+});
+
 describe('Calling, one call after another', () => {
+  it('does not repeat a lead whose place changed between two pages of the queue', async () => {
+    const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
+    await mount(
+      <CallingScreen
+        initialQueue={first}
+        initialLead={null}
+        companies={companies}
+        severalCompanies={false}
+      />,
+    );
+    atOnce.set('listCallQueue', () => ({ ...queue, items: [queueItem('b'), queueItem('c')] }));
+    await click(button(en.calling.queue.more));
+    const shown = [...host.querySelectorAll('li button')].flatMap(
+      (b) => WHO.find((who) => b.textContent.includes(NAMES[who])) ?? [],
+    );
+    expect(shown).toEqual(['a', 'b', 'c']);
+  });
+
   it('opens the next lead at once, and leaves the one being saved off the list', async () => {
     await mount(calling());
     await press('3');

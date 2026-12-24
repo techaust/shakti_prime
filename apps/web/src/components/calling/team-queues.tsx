@@ -66,13 +66,23 @@ export function CallersTable({
   people,
   companies,
   showCompany,
+  inTeam,
 }: {
   people: readonly TeamQueueDto[];
   companies: Record<number, string>;
   showCompany: boolean;
+  /** Without a team a team lead sees nobody, which the empty table says. */
+  inTeam: boolean;
 }) {
   const t = useTranslations('calling.team');
-  if (people.length === 0) return <EmptyState title={t('emptyTitle')} message={t('empty')} />;
+  const common = useTranslations('common');
+  if (people.length === 0) {
+    return inTeam ? (
+      <EmptyState title={t('emptyTitle')} message={t('empty')} />
+    ) : (
+      <EmptyState message={common('notInTeam')} />
+    );
+  }
   return (
     <>
       <PlainTable
@@ -126,10 +136,13 @@ export function TeamQueues({
   team,
   companies,
   showCompany,
+  inTeam,
 }: {
   team: CallingTeamDto;
   companies: Record<number, string>;
   showCompany: boolean;
+  /** Without a team a team lead sees nobody, which the empty table says. */
+  inTeam: boolean;
 }) {
   const t = useTranslations('calling.team');
   const nobody = team.unowned.filter((company) => company.leads > 0);
@@ -157,7 +170,12 @@ export function TeamQueues({
           }
         />
       )}
-      <CallersTable people={team.people} companies={companies} showCompany={showCompany} />
+      <CallersTable
+        people={team.people}
+        companies={companies}
+        showCompany={showCompany}
+        inTeam={inTeam}
+      />
     </>
   );
 }

@@ -34,10 +34,13 @@ export async function CallerSection({
   queue,
   progress,
   companies,
+  inTeam,
 }: {
   queue: readonly CallerHomeDto[];
   progress: readonly MyProgressDto[];
   companies: Record<number, string>;
+  /** Without a team nobody can set the caller a target, which the empty one then says. */
+  inTeam: boolean;
 }) {
   const t = await getTranslations('home.caller');
   const showCompany = queue.length > 1;
@@ -68,7 +71,10 @@ export async function CallerSection({
         {progress.map((p) => (
           <div key={p.entityId} className="flex flex-col gap-2">
             <Company show={progress.length > 1} name={companies[p.entityId]} />
-            <PeriodProgress periods={p.periods} empty={t('targetsEmpty')} />
+            <PeriodProgress
+              periods={p.periods}
+              empty={t(inTeam ? 'targetsEmpty' : 'targetsNoTeam')}
+            />
           </div>
         ))}
       </HomeBlock>
@@ -97,6 +103,7 @@ export async function LeadSection({
 }) {
   const t = await getTranslations('home.lead');
   const p = await getTranslations('home.progress');
+  const common = await getTranslations('common');
   const showCompany = teams.length > 1;
   return (
     <>
@@ -123,7 +130,7 @@ export async function LeadSection({
           </div>
         }
       >
-        {teams.length === 0 ? <EmptyState message={t('noTeam')} /> : null}
+        {teams.length === 0 ? <EmptyState message={common('notInTeam')} /> : null}
         {teams.map((team) => (
           <div key={team.teamId} className="flex flex-col gap-3">
             <Company show={showCompany} name={companies[team.entityId]} />
@@ -149,7 +156,12 @@ export async function LeadSection({
         ))}
       </HomeBlock>
       <HomeBlock id="home-lead-queues" title={t('queuesHeading')}>
-        <CallersTable people={queues} companies={companies} showCompany={showCompany} />
+        <CallersTable
+          people={queues}
+          companies={companies}
+          showCompany={showCompany}
+          inTeam={teams.length > 0}
+        />
       </HomeBlock>
     </>
   );

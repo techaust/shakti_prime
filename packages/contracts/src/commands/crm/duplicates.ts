@@ -220,6 +220,11 @@ export const DuplicateRowDto = z
     createdAt: z.iso.datetime(),
     first: DuplicateSideDto,
     second: DuplicateSideDto,
+    /**
+     * Merging the pair is a General Manager's or an Executive's work for this reader, a team lead
+     * viewing several companies: a customer of it is with another company as well.
+     */
+    mergeByManager: z.boolean(),
   })
   .strict();
 export type DuplicateRowDto = z.infer<typeof DuplicateRowDto>;

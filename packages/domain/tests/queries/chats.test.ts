@@ -17,7 +17,7 @@ import {
   whatsappCustomer,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listChats } from '../../src/queries/messaging/chats';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 
 // The three views of `/messages` (docs/runs/phase7/vs-leads.md, reads R5 and R6), by role and
 // company. Each team is this run's own, so a team's chats are the ones made here; a manager's list
@@ -98,7 +98,7 @@ async function message(
 }
 
 const load = (who: Principal, input: object = {}, now = NOW): Promise<ChatPageDto> =>
-  listChats(who, (scope, fn) => withRequestContext(who, scope, fn), input, now);
+  listChatsAcross(who, (scope, fn) => withRequestContext(who, scope, fn), input, now);
 const names = (page: ChatPageDto) => page.items.map((c) => nameOf(c.id));
 
 /** Every chat of a view, a page of two at a time. */
@@ -177,7 +177,7 @@ const TEAMS = {
   ],
 };
 
-describe('listChats', () => {
+describe('listChatsAcross', () => {
   it.each(['waiting', 'answered', 'all'] as const)(
     'shows a caller their own chats, and a lead both their teams’: %s',
     async (view) => {

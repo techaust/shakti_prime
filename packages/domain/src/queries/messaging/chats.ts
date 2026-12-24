@@ -90,7 +90,7 @@ interface ChatFilter {
  * team lead of several companies is read company by company, each with the team they lead there
  * (`readAcrossCompanies()`).
  */
-export async function listChats(
+export async function listChatsAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},
@@ -99,7 +99,7 @@ export async function listChats(
   const input = parseQueryInput(ListChatsInput, rawInput, 'messaging.chats');
   const parts = await readAcrossCompanies(
     principal,
-    ['messaging.send'],
+    ['messaging.send', 'crm.account.read', 'crm.lead.read'],
     input.entityId,
     read,
     (ctx) => readChats(ctx, input, now),
