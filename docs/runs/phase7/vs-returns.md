@@ -270,4 +270,8 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 - **For the lead:** whether the five reads with no screen go; the safeguard on a receipt's reversal; the small helpers `companyOf` and `read`, which `actions/return-work.ts` repeats from `actions/stock-work.ts`.
 - **For vs-stock, seen in passing:** *Adjust stock* asks for a serial number if *Save* is pressed while a scanned one is still being looked up. A page opened with `?act=` drew its form on the server, which React reports as an error in the browser; claims and returns now open it in the browser alone (`use-in-browser.ts`), and dispatch may have the same.
 
+### 24-12-2026, the lead's answers
+
+The reads with no screen go: nothing is kept for later. The helpers are shared from one place. The days without a vendor's answer are asked of the owner; until then no claim is marked by days. The review follows.
+
 ## Review
