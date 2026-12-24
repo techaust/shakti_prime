@@ -75,7 +75,7 @@ export const fileUploadMachine = defineMachine<
       permission: null,
       permissionByInput: BY_PURPOSE,
       system: true,
-      note: '`files.upload.begin`. A PDF the render worker makes is not an upload: `files.document.record` records it `ready`, a sheet of package labels first `pending`, before its bytes are stored.',
+      note: '`files.upload.begin`. A PDF the render worker makes is not an upload: `files.document.record` records it `pending` before its bytes are stored and `ready` after, as every file the platform makes itself is.',
     },
     {
       from: ['pending'],
