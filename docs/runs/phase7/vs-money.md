@@ -375,27 +375,71 @@ A thorough piece, pictures and all. The shared files you changed are confirmed (
 
 ## Review
 
-### 24-12-2026, seat 5 (lane 876): the review, **still open**
-Reviewed: `git diff 5935aa194..f55cbe65a`, 233 files (5935aa194 is the merge base with `origin/feat/vs-shell`). Being written as it is proved; the ranked table and the verdict come last.
+### 24-12-2026, seat 5 (lane 876): the review
+**Not ready to merge: three high findings, all about a sum that says or does something else than the person reads.** The reads, the rights and the locks are sound.
 
-**Figures against the rows (ran).** My own scripts read each role's answers through `executeQuery()` on the local database and compare them with sums made from the rows by the tables' owner. Added rows: part paid, waived, cancelled, paid, no sum, 1 paisa, days 0, 1, 30, 31, 60, 61, 90, 91 and a day to come, one customer in two companies, a dealer, one customer with orders of three owners, claims at each step for six people, approvals in the last and the first second of a month in India, budgets passed by one paisa.
-- **Payments due:** 561 comparisons (tabs, counts, sums, ages, pages of 7, both orders, three kinds; Executive in two companies, General Manager, Accounts, Sales Lead, Lead Converter), none different. The Lead reads 13 of 29 customers and the Converter 28; no page and no phone number of a hidden customer is given. Tele-caller, Store Manager, Inventory Manager and Project Manager are refused.
-- **Expense claims:** 51 comparisons for seven roles, none different; the tab a claim stands in and the step its page offers agree for each claim; nobody reads a claim they may not.
-- **Job costs:** 45 comparisons over three periods, none different from the rows; two of the figures *say* something that is not so (below).
+Reviewed: `git diff 5935aa194..f55cbe65a`, 233 files. "Ran" means proved with the real commands, the local database or the production build in a browser; "read" means from the code only. Paths without a folder are under `apps/web/src`.
 
-**Findings so far**
-- *Confirmed, ran:* the budgets in the totals of Job costs count jobs whose budget is incomplete (`components/finance/job-totals.tsx:172`, `packages/domain/src/finance/job-cost.ts:187`). With one such job (budget 100.00, material 50,000.00) December says budget 63,720.00 and **53,700.02 over, in red**; the jobs with a full budget are 3,800.02 over. The comment above the code and the tab Over budget both say such a job is compared with nothing.
-- *Confirmed, ran:* "n of m jobs are billed: revenue, margin" gives the margin of all m jobs (`app/(bos)/finance/job-costs/page.tsx:206`). December: -75,798.29, where the billed jobs made 10,849.48.
-- *Confirmed, ran:* **Pay a month pays another sum than the button names.** The input is only the company and the month (`packages/contracts/src/finance/expense-approval.ts:70`). Page of November open: 2 claims, 6,234.75; a colleague pays October meanwhile (5,000.50); the second person presses Pay ₹6,234.75: the run is 1 claim, **1,234.25**, accepted, and the word after it is only "November 2026 paid". Whoever sends 6,234.75 from the bank by the question they answered pays one person twice. The lead's list to be paid makes it matter more: the list taken before and the claims paid must be the same ones.
-- *Confirmed, ran:* **Match applies an amount nobody agreed to.** `LinkVoucherInput` (`packages/contracts/src/finance/reconciliation.ts:65`) carries ids only. A receipt of 700.00 on the page is altered in Tally to 1,400.00, the platform's round queues it again, the old page's Match is accepted and applies 1,400.00: the first payment is marked paid and 400.00 stands on the second. The question named 700.00.
-- *Confirmed, ran:* **the one who loses a claim is told something untrue.** Two decide one claim at the same moment: the loser reads "You can approve claims only for the people you manage. Ask their manager to decide this claim." (`expense_outside_scope`), the General Manager and Accounts too (`commands/finance/expense-approval.ts:147`, the claim is read before the lock is waited for). Nothing is written twice.
+| # | Severity | Where | What is wrong, and what happens | What mends it |
+|---|---|---|---|---|
+| 1 | **High**, ran, also in the browser | `packages/contracts/src/finance/expense-approval.ts:70`; `packages/domain/src/commands/finance/expense-reimburse.ts`; `components/finance/month-payments.tsx` | **Pay a month pays another sum than the button and the question name.** The input is only the company and the month. The question said 6,234.75 for 2 claims; a colleague paid October (5,000.50) while it stood open; the press was accepted, paid 1 claim of 1,234.25 and said "November 2026 paid". It cannot be undone, and whoever sends 6,234.75 from the bank pays one person twice | Send the count and the sum the person was shown; refuse with `concurrent_change` when the run's own differ, inside the transaction. Name the sum in the word after it |
+| 2 | **High**, ran | `packages/contracts/src/finance/reconciliation.ts:65`; `packages/domain/src/commands/finance/reconciliation.ts:712` | **Match applies an amount nobody agreed to.** The input holds ids only. A receipt shown as 700.00 was altered to 1,400.00 (the amount changed by me in the database, the platform's round and the match by the real commands); Match on the old page applied 1,400.00, so the first payment became paid and 400.00 went to the second | Send the record's version (`alter_id`) or amount as shown, and refuse when it moved. An undo already does this with its link |
+| 3 | **High**, ran, seen on the screen | `components/finance/job-totals.tsx` (`Budgets`); `packages/domain/src/finance/job-cost.ts` (`rollupJobCosts`); pinned by `job-cost.test.ts:204` | **The totals of Job costs say "over" in red for work that is not.** Jobs whose budget is incomplete are added to the budget and to what is over it. All jobs: **53,100.02 over**; the five jobs really over are 4,600.02 over together. One job with a budget of 100.00 for some of its items and 50,000.00 of material makes the difference. The Executive and Accounts see it, by business line, engineer and company: they would call a business line or an engineer to account, or hold back buying, for nothing. The line under it, "137 jobs without a full budget", does not say they are counted. The roll-up is older; this slice is the first to print it as "over" | Add budget and variance only of jobs with a full budget, and change the test that pins the old sum |
+| 4 | Medium, ran, seen | `app/(bos)/finance/job-costs/page.tsx:206` | "3 of 151 jobs are billed: 47,500.00 without GST, margin -75,798.29 (-159.58%)": the margin takes off the costs of all 151 jobs; that of the billed ones is a profit. The builder named it; the sentence still tells the owner he lost money on what he billed | The billed jobs' own margin, or no margin in that sentence |
+| 5 | Medium, ran | `packages/domain/src/commands/finance/expense-approval.ts` (`claimForDecision`) | When two decide one claim at the same moment, the loser reads "You can approve claims only for the people you manage. Ask their manager", the General Manager and Accounts too. It is untrue, and is audited as a denied call. From an older page the words are right | When the locked read finds nothing, read the claim again and answer by its new state |
+| 6 | Medium, ran, seen | `messages/en.json`, `tallyWork.match.effect` | The question for a receipt of 13,945.00 on an order owing 27,889.00 says "It pays what is owed on that order." The row behind it says 13,944.00 stays. The brief asks the question to say what is then paid | Use the row's sentence (`leaves`, `paysAll`) in the question |
+| 7 | Medium, ran | `packages/domain/src/queries/finance/tally-work.ts` (`readTallyLastRead`) | "Read from Tally today" takes the latest time over all of a company's books. With one book read now, one not reached for 5 days and one with a problem for 3, it said now. A payment in the silent book is taken for unpaid | The oldest of the books' times, or name the book that is behind |
+| 8 | Low, ran | `app/(bos)/finance/ageing/[accountId]/page.tsx` | A Sales Lead reads "Owes 433.33 to Shakti Supreme" and "Owes in all" of a customer who owes 78,211.10. The narrowing is right, the words are not | "On the orders you see" for a reader who is narrowed |
+| 9 | Low, ran | the claim's page | A claim the General Manager approved a moment ago can be turned down for good by the team lead from the older page, with no word that it had been approved | Send the step the person saw; refuse when it moved |
+| 10 | Low, seen | the same page as 8, lines 264 to 269 | "The reminders have stopped. None has gone for these payments." says two things at once | "No reminder went" when none did |
+| 11 | Low, seen | `components/finance/records-to-match.tsx` | "It owes only ₹0.00, less than this record." | "Nothing is owed on it any more." |
+| 12 | Low, seen | `components/finance/payments-due-list.tsx` | A row without Call does not say why: no number, or a customer who asked not to be called | A muted word in the button's place |
+| 13 | Low, seen | `/tally-checks/[snapshotId]` at 320 px | "24-12-" and "2026 14:40" on two lines, against the brief's point 22. `momentValues` has no `whitespace-nowrap`, as `dayValues` has | One class in `components/date-time.tsx` |
+| 14 | Low, seen | Pay a month, once paid | The header says only the company and "Paid", not the sum | The run's claims and sum under the title |
+| 15 | Low, read | `components/finance/payments-due-download.tsx` | "Download the list" gives every customer who owes, whatever tab or search is chosen | Say so, or pass them on |
+| 16 | Low, read | `docs/03-roadmap-appendix/phase5.md:311` and `:331` | "its screens to follow": they are built | Take the words out |
 
-**Two people on one record (ran, real transactions through the commands):** a claim: approve and approve, approve and turn down, two of Accounts' step and a turn down, 6 rounds each: one decision stands each time, never two. A Tally record: matched to two orders at once (4 rounds): one match, one payment; two records on one order beyond what it owes (3 rounds): the second is refused; undone twice at once: once undone, the money taken back once; undone from an old page after a colleague moved it: refused. A month paid twice: refused. An order named by its number that is cancelled or closed is **not** offered to match (my suspicion was wrong).
+**Bearing on the lead's points for the fix round:** the list downloaded before a month is paid (3) must be the same claims that are then paid, so finding 1 comes first; the search in Tally records (1) is the way to a record that finding 2 refused.
 
-**Tally work, the daily check, month-end stock and the download (ran):** 60 comparisons with the rows for three companies (four counts, each queue's length, the five nearest orders of eight records, the value of a closed month, the file's sums against the list's), none different. The two that differed are the journeys' seed: nine records of company 3 stand as matched with no match behind them, so the tab says Matched 9 over an empty list; the product itself cannot leave a record so.
-- *Confirmed, ran:* **"Read from Tally today at 15:37" with a book that has not been read for five days.** `queries/finance/tally-work.ts:69` takes the latest time over all of a company's books: one book read now, one unreachable for 5 days, one with a problem for 3; the page says now. Whoever matches records takes a payment of the silent book for unpaid.
-- Suspected and **not so:** the month-end value changing between page and button. A movement's day is always the moment it is written, so a closed month takes no more of them.
+**Suspected and not so (ran):** a cancelled or closed order is never offered to match; the month-end value cannot change between page and button, since a movement's day is always the moment it is written; the keyboard keeps its place after a filter.
 
-**Every answer the browser gets (ran, the production build on 3032):** 24 addresses as eleven roles, the page with its payload searched for what the role must not have. Nothing found: a Sales Lead and a Lead Converter never get another team's customer, sum or number; the General Manager gets no job cost, no pay page and no Tally work; tele-caller, Store Manager, Inventory Manager, HR and field engineer get none of the money screens; a person of one company nothing of another. The slice adds no `/api/v1` route. The ageing file is refused to the Lead Converter and holds only the Lead's own customers for the Lead.
+**Figures against the rows (ran):** 717 comparisons with sums made from the rows by the tables' owner; every read agrees.
+- Payments due 561, claims 51, job costs 45, Tally work and month-end stock 60. Part paid, waived, cancelled, credit notes, paise, days 0, 1, 30, 31, 60, 61, 90 and 91, two companies, and both sides of a month's end in Indian time.
+- Two differed, from the journeys' seed: nine records of company 3 stand as matched with no match behind them, so "Matched 9" opens an empty list. The commands cannot leave a record so.
+- The download's sums are the list's, for the Executive, General Manager, Accounts and Sales Lead.
 
-**The screens (ran; the scores and the ranked table come last, this part is still open).** Twenty screens at 1280 light and dark, 400 light and 320 dark, with real roles: no page wider than its window, axe (WCAG 2.2 AA) clean on all 80. Pay a month's fault was made again in the browser: the button and the question said 6,234.75, October was paid by a colleague while the question stood open, the page then said "November 2026 paid" and the list under it 1 claim, 1,234.25.
+**What each role gets (ran):** 24 addresses as eleven roles, page and payload.
+- A Sales Lead and a Lead Converter get no other team's customer, sum or number. The General Manager gets no job cost, Pay a month or Tally work.
+- The tele-caller, Store Manager, Inventory Manager, HR and field engineer get no money screen; the project manager gets only the claims.
+- Nobody gets another company's rows. The ageing file is refused to the Lead Converter. The slice adds no `/api/v1` route.
+- Not run: each server action called by hand with a forged input. The queries and commands behind them were run as each role.
+
+**Two people on one record (ran):** a claim approved twice, approved against turned down, two of Accounts against a turn down, 6 rounds each, run twice; a record matched to two orders at once; two records beyond what an order owes; an undo pressed twice, and from an old page; a month paid twice. Nothing is paid or taken back twice.
+
+**Screens (ran):** twenty at 1280 light and dark, 400 light and 320 dark: no page wider than its window, axe clean on all 80. By keyboard: the focus order, the questions (focus on Not now, held inside, back to the button on Escape), More, search, filters, Load more and the form's errors all work.
+
+| Screen | Computer | Phone | What keeps it from 10 |
+|---|---|---|---|
+| Payments due | 9 | 8 | 12; on a phone the first customer stands below the first screen; the search box cuts its hint |
+| One customer's dues | 8 | 8 | 8, 10 |
+| Expense claims | 8 | 8 | No search (the lead's point 1); 5 |
+| One claim | 8 | 8 | 5, 9; no real receipt was ever seen in the viewer; its buttons take two rows |
+| Pay a month | 6 | 6 | 1, 14; no list before it is paid (the lead's point 3) |
+| To match | 7 | 7 | 2, 6, 7, 11; no search |
+| Matched | 8 | 8 | 7; no search |
+| Find the order | 7 | 7 | 2, 6 |
+| Daily check, one check | 9 | 8 | 13; the sums taken back are not shown, by the borders page |
+| Month-end stock, its form | 9 | 9 | The value's time on a large ledger (the lead's point 2) |
+| Job costs: over budget, all jobs | 7 | 7 | 4; no search |
+| Job costs: by line, engineer, company | 5 | 5 | 3, 4 |
+| One job | 9 | 9 | Long where there are many costs |
+
+Light and dark score the same.
+
+**Merges, tests and documents**
+- Read: the merges leave no stray file, and the branch still merges with `feat/vs-shell` without a conflict (2 commits behind it, 175 behind `main`). No skipped test, fixed wait or lint exception was added.
+- No test or journey changes a sum between page and button, which is how 1 and 2 passed; the match's question is tested only for the words "pays what is owed".
+- The unit tests of the slice's own files and `js-budget`: **still waiting for the heavy lock**.
+- Not checked: the whole security suite and the journeys (the builder's runs stand for them), Lighthouse, `EXPLAIN` again (the figures of the early check are older than the last merges), a receipt from the hosted file store, and the merges line by line.
+
+The database on 54332 holds rows named `R876`, paid months and a recorded month from this review: make it fresh before any picture is taken.
