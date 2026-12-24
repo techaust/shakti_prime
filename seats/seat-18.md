@@ -1,15 +1,7 @@
 seat: 18
 max_agents: 2
-updated: 24-12-2026 08:27 UTC
+updated: 24-12-2026 10:45 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 896
-role: prep
-branch: feat/vs-shell
-run_file: docs/runs/phase7/vs-shell.md
-wait_for: none
-done_when: report: vs-shell pictures
-note: First in line, short: the lead's last note in the run file, 13 pictures and two that do not stand still. Push once, when all are looked at.
 
 lane: 856
 role: build
