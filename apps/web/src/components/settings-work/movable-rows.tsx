@@ -88,41 +88,49 @@ export function MovableRows<T extends { rowId: string; name: string }>({
             <li
               key={row.rowId}
               className={cn(
-                'border-border grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b py-2.5 sm:gap-x-3',
-                beside !== undefined && 'md:grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_auto]',
+                // On a phone a line of its own for the name, then what fits beside the buttons:
+                // with large text they go under it rather than over it.
+                'border-border items-start gap-x-2 gap-y-1 border-b py-2.5 max-md:flex max-md:flex-wrap md:grid md:gap-x-3',
+                beside === undefined
+                  ? 'md:grid-cols-[1.25rem_minmax(0,1fr)_auto]'
+                  : 'md:grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_auto]',
               )}
             >
-              <span
-                aria-hidden
-                className="text-text-muted h-control max-md:h-control-phone flex items-center tabular-nums"
-              >
-                {index + 1}
-              </span>
-              <div className="min-w-0 max-md:col-span-2">{box(row, index)}</div>
+              <div className="max-md:flex max-md:w-full max-md:gap-2 md:contents">
+                <span
+                  aria-hidden
+                  className="text-text-muted h-control max-md:h-control-phone flex w-5 shrink-0 items-center tabular-nums"
+                >
+                  {index + 1}
+                </span>
+                <div className="min-w-0 max-md:flex-1">{box(row, index)}</div>
+              </div>
               {beside === undefined ? null : (
-                <div className="min-w-0 max-md:col-start-2">{beside(row, index)}</div>
+                <div className="min-w-0 max-md:flex-1 max-md:basis-36 max-md:pl-7">
+                  {beside(row, index)}
+                </div>
               )}
               {under === undefined ? null : (
                 <div
                   className={cn(
-                    'min-w-0 max-md:col-start-2 md:col-start-2 md:row-start-2',
+                    'min-w-0 max-md:pl-7 md:col-start-2 md:row-start-2',
                     beside === undefined
-                      ? 'max-md:min-h-control-phone max-md:flex max-md:items-center md:col-span-2'
-                      : 'max-md:row-start-3 max-md:col-span-2 md:col-span-3',
+                      ? 'max-md:min-h-control-phone max-md:flex max-md:flex-1 max-md:basis-36 max-md:items-center md:col-span-2'
+                      : 'empty:hidden max-md:order-last max-md:basis-full md:col-span-3',
                   )}
                 >
                   {under(row, index)}
                 </div>
               )}
               {said === undefined || said === null ? null : (
-                <p className="text-text-subtle text-body-dense col-span-2 col-start-2 row-start-3 min-w-0">
+                <p className="text-text-subtle text-body-dense min-w-0 max-md:order-last max-md:basis-full max-md:pl-7 md:col-span-2 md:col-start-2 md:row-start-3">
                   {said}
                 </p>
               )}
               <div
                 role="group"
                 aria-label={t('rowActions', { name })}
-                className="flex items-center max-md:col-start-3 max-md:row-start-2 md:row-start-1 md:-col-start-2"
+                className="flex items-center max-md:ml-auto md:row-start-1 md:-col-start-2"
               >
                 <Button
                   id={rowPlace(prefix, row.rowId, 'up')}

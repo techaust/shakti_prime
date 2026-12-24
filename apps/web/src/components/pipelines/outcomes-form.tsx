@@ -2,7 +2,7 @@
 
 import type { DispositionDto, DispositionNextAction, Segment } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
-import { AddIcon } from '@shakti/ui/icons';
+import { AddIcon, CloseIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
@@ -186,6 +186,8 @@ export function OutcomesForm({
                     actions={
                       <Button
                         variant="ghost"
+                        size="icon"
+                        title={shared('removeShort')}
                         aria-label={name === '' ? t('removeUnnamed') : t('removeLabel', { name })}
                         onClick={() => {
                           const next = form[i + 1] ?? form[i - 1];
@@ -198,7 +200,7 @@ export function OutcomesForm({
                           });
                         }}
                       >
-                        {t('remove')}
+                        <CloseIcon aria-hidden />
                       </Button>
                     }
                   >

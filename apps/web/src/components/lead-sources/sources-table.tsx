@@ -71,7 +71,10 @@ export function SourcesTable({
             const state = sourceState(s, keys);
             return (
               <span className="flex flex-col items-start gap-0.5">
-                <StatusBadge tone={state === 'connected' ? 'success' : 'warning'}>
+                <StatusBadge
+                  className="h-auto min-h-5 whitespace-normal"
+                  tone={state === 'connected' ? 'success' : 'warning'}
+                >
                   {t(`state.${state}`)}
                 </StatusBadge>
                 {state === 'connected' || state === 'keyOff' ? null : (

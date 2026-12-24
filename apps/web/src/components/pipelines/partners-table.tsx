@@ -41,9 +41,14 @@ export function PartnersTable({
           header: t('codeState'),
           cell: (p) =>
             p.code === null ? (
-              <StatusBadge tone="neutral">{t('codeMissing')}</StatusBadge>
+              <StatusBadge className="h-auto min-h-5 whitespace-normal" tone="neutral">
+                {t('codeMissing')}
+              </StatusBadge>
             ) : (
-              <StatusBadge tone={p.isActive ? 'success' : 'neutral'}>
+              <StatusBadge
+                className="h-auto min-h-5 whitespace-normal"
+                tone={p.isActive ? 'success' : 'neutral'}
+              >
                 {p.isActive ? t('codeAccepted') : t('codeStopped')}
               </StatusBadge>
             ),
