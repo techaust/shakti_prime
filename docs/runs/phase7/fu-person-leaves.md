@@ -122,3 +122,7 @@ Five races and twelve rules, each broken once: this is what the way in deserves.
 **The owner has not answered yet** whether the sign-in closes by itself: `tell` stands. The screens now, on `main` as it is (the frame and, within hours, `feat/vs-kit-rows`). `feat/vs-people-hr` draws the staff list and the person's page anew: put the question, the band of who can still sign in and the list of what stands in their name into parts of their own, so that it only has to place them. Then `report: fu-person-leaves done`.
 
 ## Review
+
+### 24-12-2026, data and rights, seat 17 (lane 967)
+
+Under way. Reviewed commit: `67fde44be`. The whole db security suite on the new empty database: 123 files, 3,978 passed. The trials by data are running.
