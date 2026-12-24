@@ -11744,8 +11744,8 @@
       }
     },
     "send": {
-      "title": "Send the papers to the electricity company",
-      "titlePortal": "Send the papers to the subsidy portal",
+      "title": "Send to the electricity company",
+      "titlePortal": "Enter on the subsidy portal",
       "tab": "Send for approval, {name}",
       "subtitle": "{gate} for {name}",
       "cameBack": "They came back last time: {reason}",
@@ -11788,7 +11788,7 @@
       "manager": "Project manager",
       "nobody": "Nobody yet",
       "find": "Find a person",
-      "findHelper": "By name. Engineers stand first.",
+      "findHelper": "By name, for anyone who is not in the list below.",
       "on": "Who works on it",
       "someone": "Someone",
       "about": "{role}, on {count, plural, =0 {no other project} one {# project} other {# projects}}.",
@@ -13039,7 +13039,8 @@
         "loss": "Loss so far",
         "noShare": "Measured once there is revenue",
         "profitShare": "{share} of the revenue",
-        "lossShare": "{share} of the revenue lost"
+        "lossShare": "{share} of the revenue lost",
+        "largest": "The largest is {kind}, {amount}."
       }
     }
   },
