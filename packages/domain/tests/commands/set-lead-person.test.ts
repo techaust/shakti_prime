@@ -14,11 +14,12 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { addNote } from '../../src/commands/crm/customer';
 import { setLeadPerson } from '../../src/commands/crm/set-lead-person';
 import { listTimeline } from '../../src/queries/crm/customers';
 import { leadPeople } from '../../src/queries/crm/lead-person';
 import { loadCallLead } from '../../src/queries/calls/call-queue';
-import { choose, eraseNow, inHand, itemsOf, placesOf } from './erasure-support';
+import { choose, eraseNow, erasureExecutive, inHand, itemsOf, placesOf } from './erasure-support';
 import {
   arrives,
   auditOf,
@@ -49,7 +50,7 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [ENTITY]);
   colleague = await createTestPrincipal('tele_caller_cc', [ENTITY]);
   elsewhere = await createTestPrincipal('tele_caller_cc', [2]);
-  exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
+  exec = await erasureExecutive();
 });
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 90_000 });
@@ -230,6 +231,10 @@ describe('who asked, said by whoever works the lead', () => {
       nameGiven: given,
     });
     expect(items.filter((i) => i.type === 'note')).toEqual([]);
+    // An ordinary note stays one.
+    await run(caller, addNote, { ...ref(f.lead), accountId: f.account, body: 'Call after noon' });
+    const { items: noted } = await asPrincipal(caller, (ctx) => listTimeline(ctx, ref(f.lead)));
+    expect(noted.filter((i) => i.type === 'note').map((i) => i.body)).toEqual(['Call after noon']);
     await set(f.lead, fresh(given, number()));
     expect((await bar(f.lead)).anotherAsked).toBeNull();
   });

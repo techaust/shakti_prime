@@ -332,9 +332,9 @@ const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set([
   'enquiry_repeated',
   'person_set',
 ]);
-/** A note that belongs to an entry of its own step, by its payload. */
+/** A note that belongs to an entry of its own step, by its payload; never an ordinary one. */
 const isBeside = (payload: AnyPgColumn) =>
-  sql`(${payload} ->> 'nameGiven' = 'true' or ${payload} ->> 'reasonFor' = 'person_set')`;
+  sql`coalesce(${payload} ->> 'nameGiven' = 'true' or ${payload} ->> 'reasonFor' = 'person_set', false)`;
 /** The position after a timeline row: its time as Postgres text (microseconds kept) and id. */
 const TimelineCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;

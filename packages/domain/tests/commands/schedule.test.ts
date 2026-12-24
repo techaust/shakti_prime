@@ -2583,13 +2583,46 @@ describe('a project’s own visits', () => {
           values (${row.account}, ${contact}, 'owner', ${manager.id})`;
       }),
     );
-    const shown = { e164: '+919876540912', name: 'schedule suite contact', askerUnknown: false };
-    expect(await contactOf(manager)).toEqual({ phone: { ...shown, mayCall: true } });
+    const shown = { e164: '+919876540912', name: 'schedule suite contact' };
+    expect(await contactOf(manager)).toEqual({
+      phone: { ...shown, askerUnknown: true, mayCall: true },
+    });
+
+    // The project's lead is asked about: nobody is named on it, then another of the customer's
+    // people, without a number, then with theirs, over which their name stands.
+    const son = nextId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by) values (${son}, 'schedule suite son', ${manager.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          select account_id, ${son}, 'family', ${manager.id} from projects where id = ${project.projectId}`;
+      }),
+    );
+    const names = (who: string | null) =>
+      asMigrator(
+        (m) => m`update opportunities o set contact_id = ${who} from sales_orders so, projects p
+                  where p.id = ${project.projectId} and so.id = p.sales_order_id and o.id = so.opportunity_id`,
+      );
+    await names(son);
+    expect((await contactOf(manager))?.phone).toMatchObject({ ...shown, askerUnknown: false });
+    await asMigrator(
+      (m) => m`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+        values (${nextId()}, ${son}, '+919876540913', true, ${manager.id})`,
+    );
+    expect((await contactOf(manager))?.phone).toMatchObject({
+      e164: '+919876540913',
+      name: 'schedule suite son',
+      askerUnknown: false,
+    });
+    await names(null);
+    expect((await contactOf(manager))?.phone).toMatchObject({ ...shown, askerUnknown: true });
     // On the do-not-disturb list it is shown and never offered for a call.
     await asMigrator(
       (m) => m`update contact_phones set is_dnd = true where contact_id = ${contact}`,
     );
-    expect(await contactOf(manager)).toEqual({ phone: { ...shown, mayCall: false } });
+    expect(await contactOf(manager)).toEqual({
+      phone: { ...shown, askerUnknown: true, mayCall: false },
+    });
 
     // Booking visits without reading customers shows no number.
     const blind: Principal = {

@@ -114,7 +114,20 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
 
     await findLead(page, unanswered);
-    await expect(page.getByText(`Ask for ${unanswered}.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: unanswered })).toBeVisible();
+    // Her son asked, she says: the lead names him from then on, with her as the customer.
+    const son = `Vikas ${unanswered}`;
+    await page.getByRole('button', { name: 'Who asked?' }).click();
+    const who = page.getByRole('dialog', { name: 'Who asked?' });
+    await who.getByLabel('Someone else').check();
+    await who.getByLabel('Their name').fill(son);
+    await who.getByLabel('Mobile number').fill(testPhone());
+    await who.getByLabel('How do you know?').fill('The customer said so on the phone');
+    await expectNoAxeViolations(page);
+    await who.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(`Saved. ${son} asked on this lead.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: son })).toBeVisible();
+    await expect(page.getByText(`Customer: ${unanswered}.`).first()).toBeVisible();
     // The script card names the lead's business line and the customer's call language, with no
     // script until the sales head gives one.
     await expect(
