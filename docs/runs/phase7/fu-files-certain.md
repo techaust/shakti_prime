@@ -57,4 +57,24 @@ Read on `50bb35da5`. A row stands before the bytes in four of the twelve.
 
 The voice worker, the Tally connector and the scripts reach no file store. `apps/web/src/files/store-writes.test.ts` holds the list: it fails today on 1 to 9 and on any new place.
 
+### 24-12-2026, seat 15: early check
+**What was so in the code, point by point (`50bb35da5`)**
+1. True. Only a sheet of package labels had its row before its bytes (`rowFirst`), and a transcript its reservation. The table above names the rest.
+2. True, and worse than noted: `dropUnrecorded()` read the row in one transaction and deleted after it. Both orders of two real runs, and the first of the 120 random ones, ended with a `ready` sheet and no bytes.
+3. True. Every sweep logged and counted a refusal, and the run answered that it went well. Two kinds were never tried again at all: the bytes of an upload the sweep of abandoned uploads refused, and an upload left behind by its checked copy once its event had no delivery left.
+4. True. `s3FileStore()` gave its client no time limit; four of the new tests hang until vitest ends them.
+5. True. The only listing was WhatsApp's own folder (`runWhatsAppMediaRetention`, behind its switch).
+6. The note: true for `hr.regularisation.approve` and `.reject`. `LeaveDecidedDto` itself is not on `main`: it is on `fix/fu-small-ones`; the attendance answer follows its form there and touches none of its files. `app.import_vendors_undo()`: **already mended**, not built again (migration `0463_fu_calls_lists_vendor_archive`, `and not app.request_is_person()`; the exception is gone from `packages/db/tests/security/phase4-sweep.test.ts`, the entry `app.import_vendors_undo`).
+
+**The design**
+- **One place:** `packages/domain/src/files/row-first.ts`. `storeRowFirst()` writes the row `pending`, puts the bytes, and has the row made `ready` by a command that asks the store, while it holds the row, whether exactly those bytes are there (`assertBytesStored()`). `storeBeside()` puts a checked copy or a masked page, only under a key the upload's row answers for (`stored-keys.ts`, one list for erasures, sweeps and refusals).
+- **A deletion holds the row:** `files.file.drop_bytes`, with the store at hand in the command (`RunOptions.fileStore`, as `fieldCipher`). A run whose bytes were dropped meanwhile finds that out under the row's lock and stores them again.
+- **An erasure in between:** a quote's PDF is attached in the transaction that makes it ready, and refused when the customer's erasure mark changed since the quote was read; a recording, a WhatsApp file and a paper's copy take the locks an erasure takes, in its order, and are refused after it.
+- **Refusals:** `files.delete_refused_since`, set where bytes become due or at the first refusal, and cleared when they go. Two days old, it is told on `job.failing` for `files-sweep`, once for each company and kind.
+- **The round:** ten pages of 1,000 keys an hour against the rows of every company, deleting only what is certain; its state is in `retention_runs`.
+
+**Migrations:** `0477_fu_files_certain` (two columns on `retention_runs`, one on `files`, an index) and `0478_fu_files_certain_rls` (the definers, a lock for each key taken by a trigger on `files`, one policy). Eight functions of `main` are redefined from their latest text.
+
+**Red first:** `store-writes.test.ts` (nine places), `print-two-runs.test.ts` (all three), `s3-limits.test.ts` (four of seven without the limit), and the attendance answer.
+
 ## Review
