@@ -183,6 +183,9 @@ test.describe('as an Executive with a new price list', () => {
     await expectNoAxeViolations(page);
     // Its start day is another in each project, so each project has its own day in the picture.
     await expect(page.getByText('First price').filter({ visible: true })).toHaveCount(1);
+    // What stands for a moment only is waited out.
+    await expect(page.getByText('The draft list is ready.', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('Saved', { exact: true }).filter({ visible: true })).toHaveCount(0);
     await snap(page, 'price-list-typed-down');
 
     // What is not saved is not left without a question.

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 776), Opus 5.6 at high |
-| State | the definer, the five screens and the journeys are built (lane 830, 24-12-2026); the full security suite and the journeys wait for a fresh database; the early check was built and approved on 24-12-2026; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md) and moved here whole on 23-12-2026 |
-| Next step | the full suite and the journeys in three projects on a fresh database, then the report. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | the definer, the five screens and the journeys are built (lane 830, 24-12-2026); the full security suite is green; the journeys wait for a fresh database; the early check was built and approved on 24-12-2026; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md) and moved here whole on 23-12-2026 |
+| Next step | the journeys in three projects on a fresh database, then the report. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -272,5 +272,9 @@ Approved, and well stopped at R14.
 1. **Yes: one definer that answers for many dealers at once,** built here, held by a test to `app.dealer_credit_position()` dealer by dealer, over every case that function knows (sales matched by GSTIN, invoices linked to unpaid orders, never synced, synced, on account, over the limit, no terms). `app.dealer_credit_position()` itself stays as it is. `homeCredit()` moves to it too. With it the two indexes only if a plan still asks for them. The line stays: 500 ms at 2,000 dealers in Tally.
 2. **They get the items and kits without prices:** `/catalogue` stays the one page for whoever keeps the catalogue and reads no price, in the new form; whoever reads prices is led to Prices and items, where keeping the catalogue has its place too. No price, and no word that one is hidden.
 3. The later of the two moves its number.
+
+### 24-12-2026, seat 9: the screens (in the cloud, worktree `vs-prices`), in progress
+
+**The full `pnpm test:security`** on the final code (`608b555e9`), on 54332 made fresh for it, with nothing run on it before: 26 minutes, 4 tasks of 4. db 122 files, 3,916 passed; domain 207 files, 3,384 passed; web 79 files, 870 passed and 3 skipped (none of them this slice's). After it only journeys, their seed and this page changed.
 
 ## Review
