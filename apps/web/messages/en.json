@@ -631,8 +631,8 @@
     "leave_outside_scope": "You can decide leave only for the people you manage.",
     "leave_request_decided": "This leave was already decided. Refresh the page to see it.",
     "leave_own_decision": "You cannot decide your own leave. Someone else must approve it.",
-    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back.",
-    "leave_request_transition_not_allowed": "This leave was already decided or taken back. Refresh the page to see it.",
+    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back. HR can take back leave that HR asked for.",
+    "leave_request_transition_not_allowed": "This leave has changed since you opened it. Refresh the page to see how it stands.",
     "employee_own_sign_in": "You cannot change the sign-in on your own staff record. Ask another HR person to change it.",
     "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
     "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
@@ -1043,7 +1043,15 @@
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
-    "not_saved": "This did not go through, so nothing was saved. Please try again."
+    "not_saved": "This did not go through, so nothing was saved. Please try again.",
+    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
+    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
+    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
+    "schedule_conflict_unseen": "Someone on this visit is also away at that time. Check the clashes listed here, then book it again if your reason still holds, or choose another time.",
+    "crew_schedule_conflict_unseen": "Someone you are adding is also away when this crew has a visit. Check the clashes listed here, then save again if your reason still holds, or choose someone else."
   },
   "auth": {
     "signIn": {
@@ -1487,11 +1495,24 @@
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
+      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
       "rank": "Rank",
       "caller": "Caller",
       "queuesHeading": "Queues of your team",
-      "rankBy": "Rank by"
+      "rankBy": "Rank by",
+      "stayNote": "Each person's figures here are for the time they were in this team.",
+      "stay": {
+        "joined": "Joined on {date}",
+        "left": "Left on {date}",
+        "between": "In the team from {from} to {to}",
+        "oneDay": "In the team on {date}",
+        "cameBack": "Came back on {date}"
+      },
+      "noTarget": {
+        "not_set": "No target set",
+        "cannot_sign_in": "Can't sign in now, so no target is shown",
+        "logs_no_calls": "Doesn't log calls now, so no target is shown"
+      }
     },
     "manager": {
       "responseHeading": "First calls",
@@ -3683,11 +3704,12 @@
       "whatsappVoiceNotePlay": "WhatsApp voice note played",
       "whatsappVoiceNoteDelete": "Old WhatsApp voice note removed",
       "mobileSecondFactor": "Authenticator code given again on the field app",
-      "unavailabilityRecordLeave": "Time away recorded for approved leave",
+      "unavailabilityRecordLeave": "Time away updated for leave",
       "teamCreate": "Team added",
       "teamRename": "Team renamed",
       "teamArchive": "Team archived",
-      "itemRestore": "Item sold again"
+      "itemRestore": "Item sold again",
+      "leaveWithdraw": "Approved leave cancelled"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3833,7 +3855,10 @@
       "chiefBriefingRecorded": "Morning briefing ready",
       "teamCreated": "Team added",
       "teamRenamed": "Team renamed",
-      "teamArchived": "Team archived"
+      "teamArchived": "Team archived",
+      "leaveChanged": "Approved leave cancelled or shortened",
+      "staffSignInChanged": "Sign-in changed on a staff record",
+      "visitPeopleChanged": "People who go on visits changed"
     },
     "sheet": {
       "title": "{action}",
@@ -4456,7 +4481,9 @@
       "feature": "Feature",
       "movedCustomers": "Customers moved",
       "movedInboxItems": "Agent Inbox items moved",
-      "heldBackRows": "Rows left out to check again"
+      "heldBackRows": "Rows left out to check again",
+      "onlyApprover": "Approved by the only person who could",
+      "cancelReasonGiven": "A reason was given"
     },
     "values": {
       "percent": "{value}%",
@@ -4700,12 +4727,13 @@
         "requested": "Waiting for approval",
         "approved": "Approved",
         "rejected": "Turned down",
-        "cancelled": "Taken back"
+        "cancelled": "Taken back or cancelled"
       },
       "leaveMovementKind": {
         "grant": "Days given",
         "use": "Days taken",
-        "adjust": "Correction"
+        "adjust": "Correction",
+        "return": "Days given back"
       },
       "weekday": {
         "1": "Monday",
@@ -11330,13 +11358,15 @@
     "movement": {
       "grant": "Days given",
       "use": "Days taken",
-      "adjust": "Correction"
+      "adjust": "Correction",
+      "return": "Days given back"
     },
     "leaveState": {
       "requested": "Waiting",
       "approved": "Approved",
       "rejected": "Turned down",
-      "cancelled": "Taken back"
+      "cancelled": "Taken back",
+      "withdrawn": "Cancelled"
     },
     "people": {
       "title": "People",
@@ -11418,7 +11448,8 @@
         "note": "Note",
         "when": "When",
         "change": "Change",
-        "reason": "Why"
+        "reason": "Why",
+        "actions": "Actions"
       },
       "leftForm": {
         "title": "Mark {name} as left",
@@ -11449,6 +11480,54 @@
       "askForm": {
         "title": "Ask for leave for {name}",
         "intro": "Their approver decides it, as if they had asked themselves. Approved days come off their balance."
+      },
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back the leave from {from}",
+      "cancelLeave": "Cancel leave",
+      "cancelLeaveLabel": "Cancel leave from {from}",
+      "takeBackForm": {
+        "title": "Take back this leave",
+        "intro": "{type} for {name}, {span}, is still waiting for a decision. Taken back, it is no longer asked for. This can't be undone, but the same days can be asked for again.",
+        "submit": "Take back",
+        "saved": "Leave taken back."
+      },
+      "cancelForm": {
+        "title": "Cancel {name}'s leave",
+        "intro": "{type}, {span}: {days}, already approved.",
+        "part": "How much of it",
+        "all": "All of it",
+        "after": "The days after a date",
+        "lastDayKept": "Last day of leave to keep",
+        "lastDayKeptHelper": "As DD-MM-YYYY, from {from} to {to}.",
+        "lastDayMissing": "Type the last day that stays leave, as DD-MM-YYYY.",
+        "reason": "Why",
+        "reasonHelper": "Kept with the leave. {readers, select, both {The person, their manager, the General Manager, HR and the Executive can read it.} person {The person, the General Manager, HR and the Executive can read it.} manager {Their manager, the General Manager, HR and the Executive can read it.} other {The General Manager, HR and the Executive can read it.}}",
+        "reasonMissing": "Say why the leave is cancelled.",
+        "effect": "What happens",
+        "working": "Counting the days.",
+        "chooseDay": "Type the last day to keep to see what is given back.",
+        "tryAgain": "Try again",
+        "cancelledDays": "Cancelled: {from} to {to}.",
+        "cancelledDay": "Cancelled: {day}.",
+        "returned": "Days given back: {days}. The balance of {type} is then {balance}.",
+        "noneReturned": "Only days off are cancelled, so no day is given back. The balance of {type} stays {balance}.",
+        "kept": "Days that stay leave: {days}.",
+        "attendance": "Attendance then goes by the person's own check-ins on the cancelled days.",
+        "absent": {
+          "gone": "A cancelled day that is over, with no check-in, then shows as Absent, on the salary sheet too.",
+          "today": "Today is cancelled: with no check-in by the end of the day, it shows as Absent, on the salary sheet too.",
+          "gone_and_today": "Today and days that are over are cancelled: each one with no check-in then shows as Absent, on the salary sheet too."
+        },
+        "sheets": "The salary sheet is already made for {months} and does not change by itself. Check it afterwards, and make its next version if the figures changed.",
+        "sheetsUnknown": "A salary sheet already made for these days does not change by itself.",
+        "visits": "The days are free for visits again. A visit already moved stays where it is.",
+        "submit": "Cancel leave",
+        "keep": "Keep the leave",
+        "saved": "Leave cancelled. Days given back: {days}.",
+        "savedNone": "Leave cancelled. No day was given back.",
+        "doneTitle": "Leave cancelled",
+        "doneIntro": "Days given back: {days}. The balance of {type} is now {balance}.",
+        "doneSheets": "The salary sheet of these months is already made. Check each month, and make its next version if the figures changed."
       }
     },
     "leave": {
@@ -11477,11 +11556,11 @@
         "leaveType": "Leave type",
         "days": "Days",
         "state": "Status",
-        "decisionNote": "Note from the approver",
         "actions": "Actions",
         "person": "Person",
         "balance": "Their balance",
-        "note": "Their note"
+        "note": "Their note",
+        "ownNote": "Note"
       },
       "form": {
         "company": "Company",
@@ -11508,7 +11587,8 @@
       },
       "takeBackLabel": "Take back the leave from {from}",
       "approveLabel": "Approve {name}'s leave",
-      "rejectLabel": "Turn down {name}'s leave"
+      "rejectLabel": "Turn down {name}'s leave",
+      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
     },
     "shifts": {
       "title": "Shifts",
@@ -11988,7 +12068,8 @@
           "total": "Total"
         }
       }
-    }
+    },
+    "cutShort": "Ended early, it was to {date}. {reason}"
   },
   "holds": {
     "availability": {
@@ -12559,7 +12640,15 @@
         "other": "Other"
       },
       "away": "{person} is away at this time ({kind}).",
-      "awayNoKind": "{person} is away at this time."
+      "awayNoKind": "{person} is away at this time.",
+      "crew": {
+        "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
+        "doubleBooking": "{person} already has a visit when this crew has one.",
+        "doubleBookingProject": "{person} already has a visit for {projectNo} when this crew has one.",
+        "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
+        "away": "{person} is away when this crew has a visit ({kind}).",
+        "awayNoKind": "{person} is away when this crew has a visit."
+      }
     },
     "board": {
       "noEngineers": "No engineers in this company yet. People with the Field Engineer role show here once an administrator adds them.",

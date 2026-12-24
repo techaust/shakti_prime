@@ -221,7 +221,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listLeaveTypes listLeaveTypes',
         'listShifts listShifts',
       ],
-      'apps/web/src/actions/imports.ts': ['listImportJobs listImportJobs'],
+      'apps/web/src/actions/imports.ts': [
+        'getImportReadyFile.kinds listImportKinds',
+        'listImportJobs listImportJobs',
+        'listImportKinds listImportKinds',
+        'readImportTabs readImportTabs',
+      ],
       'apps/web/src/actions/org.ts': ['listEntities listEntities'],
       'apps/web/src/actions/pin-codes.ts': ['lookupPin lookupPin'],
       'apps/web/src/actions/pricing.ts': [
@@ -262,11 +267,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/app/(bos)/hr/shifts/page.tsx': [
         'ShiftsPage.coversGroup requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/imports/new/page.tsx': [
-        'NewImportPage.coversAll requestCoversAllCompanies',
-      ],
-      'apps/web/src/app/(bos)/procurement/vendors/page.tsx': [
-        'VendorsPage.coversGroup requestCoversAllCompanies',
+      'apps/web/src/app/(bos)/procurement/vendors/[id]/page.tsx': [
+        'VendorPage.coversGroup requestCoversAllCompanies',
       ],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.aiSpend readAgentSpend',
@@ -282,6 +284,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Stock, dispatches, returns, purchases and the orders without prices are read with a grant over whole companies, and their row rules let that grant through.',
     calls: {
+      'apps/web/src/actions/buying.ts': [
+        'listPurchaseWork listPurchaseWork',
+        'listVendorWork listVendorWork',
+        'readPurchaseArrivals readPurchaseArrivals',
+        'readPurchaseOrderWorth readPurchaseOrderWorth',
+        'readPurchaseTabs readPurchaseTabs',
+        'readVendorTabs readVendorTabs',
+      ],
       'apps/web/src/actions/dispatch.ts': [
         'listDispatches listDispatches',
         'listLapsingDispatches listLapsingDispatches',
@@ -366,6 +376,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getEmployee getEmployee',
         'getHrChoices getHrChoices',
         'getLeaveScreen getLeaveScreen',
+        'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
       ],
     },

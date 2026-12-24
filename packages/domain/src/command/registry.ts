@@ -385,6 +385,7 @@ import {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from '../commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
 // FN1 proformas and payment milestones.
@@ -457,7 +458,11 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
-import { recordLeaveUnavailability } from '../commands/projects/leave-unavailability';
+import {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from '../commands/projects/leave-unavailability';
 // AG2 the Project Orchestrator.
 import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
 // HP1 in-app help and feedback.
@@ -869,6 +874,7 @@ export const commands = Object.freeze({
   [approveLeave.name]: approveLeave,
   [rejectLeave.name]: rejectLeave,
   [cancelLeave.name]: cancelLeave,
+  [withdrawLeave.name]: withdrawLeave,
   [adjustLeave.name]: adjustLeave,
   // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
   [issueProforma.name]: issueProforma,
@@ -948,6 +954,8 @@ export const commands = Object.freeze({
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
   [recordLeaveUnavailability.name]: recordLeaveUnavailability,
+  [recordPersonLeaveUnavailability.name]: recordPersonLeaveUnavailability,
+  [settleLeaveUnavailability.name]: settleLeaveUnavailability,
   // HP1 in-app help and feedback.
   [submitFeedback.name]: submitFeedback,
   [requestGuide.name]: requestGuide,
