@@ -7,6 +7,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -190,6 +191,7 @@ test.describe('the salary sheet for the CA', () => {
     const versions = dataGrid(page, `The versions made for ${j.label}, newest first`);
     await expect(rowOf(versions, 'Version 1')).toContainText('First version');
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'salary-sheet-versions', {
       element: page.getByRole('region', { name: 'Versions', exact: true }),
       // The day and time it was made, and the month, move with the clock.

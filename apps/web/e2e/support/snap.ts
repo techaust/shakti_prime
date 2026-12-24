@@ -16,14 +16,16 @@ const SNAP_CSS = join(import.meta.dirname, 'snap.css');
  * - the main menu: its entries come from the principal's grants, which the `visibleNav` unit tests
  *   cover (apps/web/src/nav.test.ts, screens/palette.test.ts). In the Linux runs the Executive's menu
  *   showed Converting in some runs and not in others, with no change to its grants, so a picture
- *   of a screen never depends on the menu;
+ *   of a screen never depends on the menu; and with it the bar at a phone's foot and the person's
+ *   button, which differ by role as well;
  * - the top bar's notification bell and Agent Inbox, whose counts (shown, or not shown at none)
- *   move as other journeys file notices and suggestions;
+ *   move as other journeys file notices and suggestions (`snap.css` leaves the counts themselves out);
  * - the bot check's widget.
  */
 function alwaysMasked(page: Page): Locator[] {
   return [
-    page.getByRole('navigation', { name: 'Main menu' }),
+    page.getByRole('navigation', { name: /^Main (menu|screens)$/ }),
+    page.getByRole('button', { name: /^Your account: / }),
     page.locator('header button[aria-haspopup="dialog"]'),
     page.locator('header a[href="/inbox"]'),
     page.locator('div[data-dynamic]'),
@@ -94,7 +96,9 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'TABLE', 'TR'].includes(el.tagName)) continue;
         const display = getComputedStyle(el).display;
         const parent = el.parentElement ? getComputedStyle(el.parentElement).display : '';
-        const textOnlyFlexItem = parent.includes('flex') && el.childElementCount === 0;
+        // A moment holds its day in an element of its own, so that the day never breaks.
+        const textOnlyFlexItem =
+          parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
         if (display.startsWith('inline') || textOnlyFlexItem)
           el.setAttribute('data-snap-fixed', '');
       }
@@ -117,7 +121,14 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
 export async function snap(
   page: Page,
   name: string,
-  options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
+  options: {
+    mask?: Locator[];
+    fullPage?: boolean;
+    element?: Locator;
+    screenHeight?: number;
+    /** For the picture of the menu itself, which every other picture masks. */
+    unmasked?: boolean;
+  } = {},
 ): Promise<void> {
   if (process.platform !== 'linux') return;
   await test.step(`screenshot ${name}`, async () => {
@@ -152,7 +163,13 @@ export async function snap(
     const bar = await page.evaluate(
       () => document.querySelector('header')?.getBoundingClientRect().height ?? 0,
     );
-    const grow = screen !== null && box !== null && box.height > screen.height - bar;
+    // An element pictured on a screen of a height of its own keeps it: the menu is as tall as any
+    // screen, so a grown one made its picture as long as the page behind it.
+    const grow =
+      options.screenHeight === undefined &&
+      screen !== null &&
+      box !== null &&
+      box.height > screen.height - bar;
     if (grow) {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
@@ -164,7 +181,10 @@ export async function snap(
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
-        mask: shownIn(options.element, [...alwaysMasked(page), ...changing]),
+        mask: shownIn(options.element, [
+          ...(options.unmasked === true ? [] : alwaysMasked(page)),
+          ...changing,
+        ]),
         stylePath: SNAP_CSS,
       });
     } finally {
@@ -187,4 +207,15 @@ export async function snap(
       });
     }
   });
+}
+
+/**
+ * Waits until no saved message (a toast) stands on the page. A toast is drawn over everything, at a
+ * phone's top and at a computer's bottom right, so a picture taken within its few seconds holds a
+ * part of it in one run and not in the next. It stays while the pointer is over it, so the pointer
+ * moves off first. In a picture of a dialog this comes before the press that opens it.
+ */
+export async function savedMessagesGone(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }

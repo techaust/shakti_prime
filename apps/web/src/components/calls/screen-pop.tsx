@@ -10,6 +10,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { ringingTicket } from '../../actions/screen-pop';
 import { isTyping, opensOnArrival } from '../../calls/auto-open';
 import { handOverPhone } from '../../calls/new-lead-phone';
+import { leavePage } from '../shell/leave-page';
 import { askRinging, startScreenPop, type PopHost, type Ticket } from '../../calls/pop-transport';
 
 /** What the shell knows of the person and the deployment, for the screen-pop. */
@@ -168,8 +169,8 @@ export function ScreenPop({
       ref={card}
       aria-labelledby={heading}
       // Under the top bar on the right on a wide screen, where nothing of the shell sits and the
-      // toasts (bottom right) never cover it; at the foot on a phone, where the toasts are on top.
-      className="bg-surface border-border-strong shadow-2 fixed inset-x-4 bottom-4 z-40 flex flex-col gap-3 rounded-lg border p-4 md:inset-x-auto md:top-16 md:right-6 md:bottom-auto md:w-96"
+      // toasts (bottom right) never cover it; on a phone above the shell's bar, the toasts being on top.
+      className="bg-surface border-border-strong shadow-2 fixed inset-x-4 bottom-phone-bar z-40 mb-4 flex flex-col gap-3 rounded-lg border p-4 md:inset-x-auto md:top-16 md:right-6 md:bottom-auto md:mb-0 md:w-96"
     >
       <div className="flex items-start gap-3">
         <span
@@ -243,9 +244,11 @@ export function ScreenPop({
           size="sm"
           className="self-start"
           onClick={() => {
-            if (pop.newLeadPhone !== null) handOverPhone(pop.newLeadPhone);
-            router.push(newLeadHref(pop));
-            setShown({ pop, opened: 'newLead' });
+            leavePage(() => {
+              if (pop.newLeadPhone !== null) handOverPhone(pop.newLeadPhone);
+              router.push(newLeadHref(pop));
+              setShown({ pop, opened: 'newLead' });
+            });
           }}
         >
           {t('addAsNewLead')}

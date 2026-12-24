@@ -321,14 +321,20 @@ export const cancelSlot = defineCommand({
       confirmedAt: null,
       confirmedBy: null,
     });
-    // F5: the people on a confirmed visit are told it is off (`visit_cancelled`, ids only).
+    // F5: the people on a confirmed visit are told it is off (`visit_cancelled`), and so is the
+    // customer (the milestone `visit_cancelled`).
     if (row.state === 'confirmed') {
       ctx.emit({
         type: 'projects.visit.cancelled',
         entityId: written.entityId,
         aggregateType: 'schedule_slot',
         aggregateId: written.id,
-        payload: { projectId: written.projectId },
+        payload: {
+          projectId: written.projectId,
+          cancelledBy: ctx.principal.id,
+          // Listed though its time may have come: the customer can have been told a later one.
+          visits: [{ slotId: written.id, startsAt: written.startsAt.toISOString() }],
+        },
       });
     }
     // AG2: a person cancelling a visit the Orchestrator proposed on its own, before anyone

@@ -21,11 +21,11 @@ export type QuoteWhatsAppReadiness =
 /**
  * Whether a quote can go by WhatsApp, read as the caller: the customer's chat in the company on a
  * number of the person the quote's lead names, else the one with the latest message from the
- * customer (a chat the caller reads under the customer's read rule, with a number), its opt-out, a
- * WhatsApp consent of a holder of its number among the customer's contacts, and the company's
- * approved `quote_sent` template. That person's opt-out or missing consent refuses the quote: it goes to nobody else
- * instead. The platform checks each again on the same chat, which the send names, when it queues
- * the message (`app.whatsapp_queue_milestone()`).
+ * customer (a chat the caller reads under the customer's read rule, with a number, on a number the
+ * company uses now), its opt-out, a WhatsApp consent of a holder of its number among the customer's
+ * contacts, and the company's approved `quote_sent` template. That person's opt-out or missing
+ * consent refuses the quote: it goes to nobody else instead. The platform checks each again on the
+ * same chat, which the send names, when it queues the message (`app.whatsapp_queue_milestone()`).
  */
 export async function quoteWhatsAppReadiness(
   ctx: Pick<CommandContext, 'tx'>,
@@ -37,9 +37,11 @@ export async function quoteWhatsAppReadiness(
     select 1 from opportunities o
       join contact_phones n on n.contact_id = o.contact_id
      where o.id = ${quote.opportunityId} and n.e164 = '+' || ${t.waId})`;
+  const ch = schema.entityChannels;
   const [thread] = await ctx.tx
     .select({ id: t.id, waId: t.waId })
     .from(t)
+    .innerJoin(ch, and(eq(ch.id, t.channelId), eq(ch.isActive, true)))
     .where(and(eq(t.entityId, entityId), eq(t.accountId, accountId), isNotNull(t.waId)))
     .orderBy(sql`${theirs} desc`, sql`${t.lastInboundAt} desc nulls last`, desc(t.id))
     .limit(1);
