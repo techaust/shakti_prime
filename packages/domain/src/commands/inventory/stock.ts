@@ -202,24 +202,31 @@ const ADJUSTMENT_REASON = {
   damage: 'damage',
 } as const satisfies Record<string, StockReason>;
 
+type Adjustment = z.output<typeof AdjustStockInput>;
+
 /**
- * Posts an adjustment, held to what its form showed the bin to hold. Only `app.stock_move()` may
- * lock a balance, so what the bin held is worked back from its balance after the movement, while no
- * other movement of it can be written; a refusal takes the adjustment back. Who may not read stock
- * had no such form: what it sent is refused as another page's, and they are told nothing of it.
+ * Who may not read stock had no form that showed any: what they sent is refused as another page's,
+ * before the movement, and they are told nothing of the bin.
  */
-async function postAdjustment(
-  ctx: CommandContext,
-  input: z.output<typeof AdjustStockInput>,
-  lines: readonly StockMoveLine[],
-  audited: Parameters<typeof postStockMoves>[3],
-): ReturnType<typeof postStockMoves> {
+async function refuseUnreadable(ctx: CommandContext, input: Adjustment): Promise<void> {
   const { permissions } = ctx.principal;
   if (input.seen !== undefined && !hasGrant(permissions, 'inventory.stock.read', 'entity')) {
     await assertAsRead(ctx, { seen: {}, now: {}, dto: z.object({}), by: {} });
   }
-  const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
-  if (input.seen === undefined) return moved;
+}
+
+/**
+ * Holds an adjustment to what its form showed the bin to hold. Only `app.stock_move()` may lock a
+ * balance, so what the bin held is worked back from its balance after the movement, while no other
+ * movement of it can be written; a refusal takes the adjustment back.
+ */
+async function assertBinAsRead(
+  ctx: CommandContext,
+  input: Adjustment,
+  audited: readonly { quantity: string }[],
+  moved: StockMovedDto,
+): Promise<void> {
+  if (input.seen === undefined) return;
   const b = schema.stockBalances;
   const [balance] = await ctx.tx
     .select({ onHand: b.qtyOnHand })
@@ -250,7 +257,6 @@ async function postAdjustment(
     dto: BinStockAsRead,
     by: last ?? {},
   });
-  return moved;
 }
 
 /**
@@ -272,6 +278,7 @@ export const adjustStock = defineCommand({
     assertEntityInScope(ctx.entityIds, input.entityId);
     const item = await itemFacts(ctx, input.itemId);
     assertWhat(item, input);
+    await refuseUnreadable(ctx, input);
     const reason = ADJUSTMENT_REASON[input.adjustment];
     const gain = input.adjustment === 'gain';
     const base = {
@@ -283,12 +290,16 @@ export const adjustStock = defineCommand({
     };
     if (input.serialNos === undefined) {
       const qty = input.qty ?? '0';
-      return postAdjustment(
+      const audited = [{ stockReason: reason, quantity: qty, serialNo: null }];
+      const moved = await postStockMoves(
         ctx,
-        input,
+        input.entityId,
         [{ ...base, qty }],
-        [{ stockReason: reason, quantity: qty, serialNo: null }],
+        audited,
+        input.note,
       );
+      await assertBinAsRead(ctx, input, audited, moved);
+      return moved;
     }
     const known = await serialsByNumber(ctx, input.entityId, item.id, input.serialNos);
     const lines: StockMoveLine[] = [];
@@ -314,12 +325,14 @@ export const adjustStock = defineCommand({
       fire(ctx, serial, 'scrap', input.binId);
       lines.push({ ...base, qty: '1', serialId: serial.id });
     }
-    return postAdjustment(
-      ctx,
-      input,
-      lines,
-      input.serialNos.map((serialNo) => ({ stockReason: reason, quantity: '1', serialNo })),
-    );
+    const audited = input.serialNos.map((serialNo) => ({
+      stockReason: reason,
+      quantity: '1',
+      serialNo,
+    }));
+    const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
+    await assertBinAsRead(ctx, input, audited, moved);
+    return moved;
   },
 });
 
