@@ -12,4 +12,4 @@ Search what the business knows, and see the files it learns from.
 
 - You find only what your role may read.
 - A file is used once it has been checked and read.
-- Ask a question in full sentences on [Ask the Business](/ask).
+- Ask a question in full sentences on [Ask](/ask).

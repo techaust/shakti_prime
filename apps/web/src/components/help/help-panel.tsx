@@ -11,6 +11,7 @@ import {
   Skeleton,
   Textarea,
   toast,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
@@ -33,9 +34,12 @@ import { HelpBlocks } from './help-blocks';
 export function HelpPanel({
   open,
   onOpenChange,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Where the focus goes when what opened the panel is gone: the phone's Menu button. */
+  returnFocusTo?: ReturnFocusTo | undefined;
 }) {
   const t = useTranslations('help');
   const pathname = usePathname();
@@ -64,6 +68,7 @@ export function HelpPanel({
       <SheetContent
         side="right"
         closeLabel={t('close')}
+        returnFocusTo={returnFocusTo}
         className="flex w-full max-w-md flex-col gap-5 p-4"
         // HELP_PANEL_ATTRIBUTE: the `?` key closes this panel, and stays out of other dialogs.
         data-help-panel=""

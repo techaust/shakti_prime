@@ -750,7 +750,7 @@
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
     "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
     "content_type_not_json": "This app sent something we can't read. Update the app, then try again.",
-    "session_is_current": "This is the browser you are using. Use Sign out in your profile menu to sign out here.",
+    "session_is_current": "This is the browser you are using. To sign out here, open the menu under your name and choose Sign out.",
     "stock_count_live": "This company already has a stock count under way in this hub. Finish or cancel it before you start another.",
     "stock_count_hub_transit": "Goods in transit can't be counted. Choose a godown or a factory.",
     "stock_count_bin_outside": "That bin isn't part of this count. Choose a bin from the count's list.",
@@ -891,7 +891,7 @@
     "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
     "document_request_nothing_missing": "Every document this step needs is already filed.",
     "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
-    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › Message templates.",
     "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
     "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
     "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
@@ -1067,25 +1067,37 @@
       "intro": "Use 12 characters or more. A short sentence is easy to remember and hard to guess.",
       "password": "New password",
       "confirm": "Type it again",
-      "differ": "The two are not the same. Press the eye to see what you typed.",
       "submit": "Save password",
+      "goSignIn": "Sign in",
+      "askNew": "Get a new link",
+      "differ": "The two are not the same. Press the eye to see what you typed.",
       "savedTitle": "Your password is saved",
       "savedIntro": "Use it with your work email from now on.",
       "savedNote": "You are ready to sign in",
       "savedNext": "If your role needs a second check, the next page sets it up with you.",
-      "goSignIn": "Sign in",
       "expiredTitle": "This link no longer works",
       "expiredIntro": "An invitation link works for one day and a password link for one hour, once each.",
-      "askNew": "Get a new link",
       "back": "Back to sign in",
       "expiredNote": "A new link comes to the same email address, for an invitation too."
     },
     "twoFactor": {
-      "step": "Step {step} of 3",
       "enrolTitle": "Add a second check to your sign-in",
       "enrolIntro": "Your role sees money and staff records, so a password alone is not enough.",
-      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "password": "Your password",
+      "backupTitle": "Use a backup code",
+      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
+      "verify": "Confirm",
+      "verifyTitle": "Enter the code from your phone",
+      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
+      "useBackupCode": "Use a backup code",
+      "useAppCode": "Use the app instead",
+      "backToSignIn": "Back to sign in",
+      "copyKey": "Copy key",
+      "copyCodes": "Copy",
+      "copied": "Copied",
+      "codesFile": "shakti-prime-backup-codes.txt",
+      "step": "Step {step} of 3",
+      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "continue": "Continue",
       "signOut": "Sign out",
       "connectTitle": "Connect your authenticator app",
@@ -1097,42 +1109,27 @@
       "scanLabel": "The square to scan with your authenticator app",
       "typeKey": "Type the key by hand",
       "keyHelp": "In the app, choose to type a key. Use “Shakti Prime” as the name.",
-      "copyKey": "Copy key",
       "stay": "Finish all three steps in one go. If you start again you get a new key, and the entry already in your app stops working.",
       "keepTitle": "Keep your backup codes",
       "keepIntro": "If you lose your phone, one of these signs you in. Each works once.",
       "codesLabel": "Your backup codes",
       "download": "Download",
       "print": "Print",
-      "copyCodes": "Copy",
-      "copied": "Copied",
       "copyFailed": "We couldn't copy it. Please write it down.",
-      "codesFile": "shakti-prime-backup-codes.txt",
       "paperTitle": "Shakti Prime backup codes",
       "kept": "I have kept these codes in a safe place",
       "keptFirst": "Keep the codes first, then tick this box.",
       "enrolCode": "6-digit code the app shows now",
       "finish": "Finish",
       "back": "Back",
-      "verifyTitle": "Enter the code from your phone",
-      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
       "code": "6-digit code",
-      "verify": "Confirm",
-      "backupTitle": "Use a backup code",
-      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
       "backupCode": "Backup code",
       "submitBackup": "Sign in",
-      "useBackupCode": "Use a backup code",
-      "useAppCode": "Use the app instead",
-      "backToSignIn": "Back to sign in",
       "lost": "Lost your phone and your codes? Ask an Executive to reset the app for you."
     },
     "home": {
       "title": "Welcome",
-      "role": "Role: {role}",
-      "companies": "Companies you can see",
-      "allCompanies": "All companies",
-      "signOut": "Sign out"
+      "role": "Role: {role}"
     },
     "changePassword": {
       "title": "Change your password",
@@ -1169,10 +1166,8 @@
     "priceMaster": "Price lists",
     "imports": "Imports",
     "adminUsers": "Team members",
-    "adminTeams": "Teams",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
-    "design": "Design preview",
     "customers": "Customers",
     "adminIntegrations": "Integration health",
     "catalogue": "Catalogue",
@@ -1236,13 +1231,12 @@
     "hrSalarySheets": "Salary sheet for the CA",
     "inventoryReturns": "Returns",
     "inventorySurplus": "Leftover stock",
-    "inventoryHome": "Inventory overview"
+    "inventoryHome": "Inventory overview",
+    "adminTeams": "Teams"
   },
   "shell": {
     "skipToContent": "Skip to main content",
     "mainMenu": "Main menu",
-    "adminHeading": "Admin",
-    "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -1268,7 +1262,7 @@
       "invite": "Invite a person"
     },
     "companyMenu": "Showing {company}. Choose a company",
-    "profileMenu": "Your account",
+    "profileMenu": "Your account:",
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
@@ -1296,7 +1290,101 @@
     "helpForScreen": "Help for this screen",
     "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
     "partRetry": "Try again",
-    "partClose": "Close"
+    "partClose": "Close",
+    "menu": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "pricesAndItems": "Prices and items",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "returnsAndLeftovers": "Returns and leftovers",
+      "stockCounts": "Stock counts",
+      "warrantyClaims": "Warranty claims",
+      "purchaseOrders": "Purchase orders",
+      "vendors": "Vendors",
+      "projects": "Projects",
+      "visitSchedule": "Visit schedule",
+      "papersAndApprovals": "Papers and approvals",
+      "paymentsDue": "Payments due",
+      "dealerCredit": "Dealer credit",
+      "expenseClaims": "Expense claims",
+      "tallyWork": "Tally work",
+      "jobCosts": "Job costs",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave to decide",
+      "staff": "Staff",
+      "incentives": "Incentives",
+      "salarySheets": "Salary sheets",
+      "ask": "Ask",
+      "files": "Files",
+      "playbook": "Playbook",
+      "reports": "Reports",
+      "settings": "Settings",
+      "myWork": "My work"
+    },
+    "menuAreas": {
+      "sales": "Sales",
+      "stock": "Stock",
+      "buying": "Buying",
+      "projects": "Projects",
+      "money": "Money",
+      "people": "People",
+      "knowledge": "Knowledge"
+    },
+    "allWork": "All work",
+    "phoneBarLabel": "Main screens",
+    "phoneBar": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "purchaseOrders": "Buying",
+      "projects": "Projects",
+      "visitSchedule": "Visits",
+      "papersAndApprovals": "Papers",
+      "paymentsDue": "Payments",
+      "expenseClaims": "Claims",
+      "tallyWork": "Tally",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave",
+      "staff": "Staff",
+      "menu": "Menu"
+    },
+    "pageTabs": "Pages of {name}",
+    "talk": "Talk to Shakti",
+    "moreFailed": "The list of actions didn't open. Check your connection and try again.",
+    "person": {
+      "companies": "{role}, {count, plural, one {# company} other {# companies}}",
+      "company": "{role}, {company}",
+      "takingLeads": "Taking new leads",
+      "taking": "On. New leads can come to you.",
+      "notTaking": "Off. No new leads come to you.",
+      "leadsLoading": "Checking if you take new leads",
+      "leadsFailed": "We couldn't check. Press to try again.",
+      "password": "Password and devices",
+      "contrastHint": "For a phone in the sun."
+    },
+    "filters": {
+      "clear": "Clear them",
+      "tooShort": "Type {least} letters or more to search."
+    },
+    "companies": "Companies you can see",
+    "signOut": "Sign out",
+    "allCompanies": "All companies"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -1309,10 +1397,8 @@
       "priceMaster": "See the current price of every item.",
       "imports": "Bring in records from a spreadsheet file.",
       "adminUsers": "Invite staff, change their roles and sign them out.",
-      "adminTeams": "Make the teams, and see who is in each and who still needs one.",
       "adminActivity": "See who changed what, and when.",
       "settingsCompanies": "Change each company's details, logo and letterhead.",
-      "design": "See every colour, text size and control in both themes.",
       "customers": "See a customer's contacts, sites, leads, tasks and history on one page.",
       "adminIntegrations": "See updates waiting to go out, send held-back ones again, and time delivery.",
       "catalogue": "See every item and kit the group sells, with their specifications.",
@@ -1377,7 +1463,8 @@
       "hrSalarySheets": "Each month's days, leave, incentives and claims for the CA.",
       "inventoryReturns": "Take back goods from customers and send faulty goods back to suppliers.",
       "inventorySurplus": "See leftover stock at each hub and use it on the next dispatch.",
-      "inventoryHome": "What waits on the stores today, figure by figure"
+      "inventoryHome": "What waits on the stores today, figure by figure",
+      "adminTeams": "Make the teams, and see who is in each and who still needs one."
     },
     "progress": {
       "period": {
@@ -1642,7 +1729,7 @@
       "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
       "ifNotHow": "Change your password now, and tell your manager today.",
       "find": "To find the box yourself",
-      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then open the menu of your account and choose \"{change}\"."
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1704,11 +1791,11 @@
     "hr_admin": "HR Admin"
   },
   "theme": {
-    "label": "Appearance",
-    "system": "Same as device",
+    "label": "Light or dark",
+    "system": "As the device",
     "light": "Light",
     "dark": "Dark",
-    "highContrast": "Higher contrast",
+    "highContrast": "Stronger contrast",
     "highContrastHint": "Sharper text and stronger outlines, easier to read on a phone in sunlight. Kept on your profile, so it follows you to every device."
   },
   "design": {
@@ -1900,7 +1987,6 @@
     "views": "Views of the design preview",
     "viewTokens": "Colours, sizes and controls",
     "viewParts": "Shared parts",
-    "viewMore": "More shared parts",
     "parts": {
       "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
       "wide": "With the width of a page",
@@ -1927,6 +2013,17 @@
         "dispatch": "Dispatch",
         "papers": "Papers",
         "papersUrgent": "2 need you"
+      },
+      "filters": "Search and filters of a list",
+      "filter": {
+        "label": "Find orders",
+        "search": "Find an order",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "supreme": "Shakti Supreme",
+        "agro": "Agro Solar Hub",
+        "waiting": "Waiting for payment",
+        "mine": "My orders"
       },
       "bands": "What a record waits for, and notices",
       "band": {
@@ -2298,7 +2395,34 @@
       "swapNo": "Keep the item",
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
-    }
+    },
+    "viewForm": "A form",
+    "form": {
+      "title": "Opening hours of a hub",
+      "intro": "A form that is saved as a whole. Nothing you change here is kept.",
+      "state": "Open today",
+      "back": "Shared parts",
+      "name": "Name of the hub",
+      "phone": "Phone number of the hub",
+      "nameStart": "Central hub",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "opens": "Opens at",
+      "breakFrom": "Break from",
+      "breakUntil": "Break until",
+      "closes": "Closes at",
+      "cancel": "Undo changes",
+      "save": "Save changes",
+      "saved": "Your changes are saved until you leave this page."
+    },
+    "viewMore": "More shared parts"
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -7695,7 +7819,7 @@
       "pdfHeading": "Quote document",
       "pdfReady": "The quote document is ready.",
       "pdfWaiting": "The quote document is being prepared. This takes a few seconds.",
-      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again from Integration health, then open this quote again.",
+      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again: in Settings, under “Is everything working?”. Then open this quote again.",
       "open": "Open the document",
       "send": "Send the quote",
       "sendIntro": "Send this quote to the customer on WhatsApp, or record that you gave them its document.",
@@ -9366,7 +9490,7 @@
     "company": "Company",
     "noCompany": "You do not work for any company yet.",
     "sourcesHeading": "Forms and websites",
-    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. A form not connected here is kept aside on Integration health until it is.",
+    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, in Settings under “Is everything working?”, until it is connected.",
     "connect": "Connect a form",
     "noSources": "No forms or websites are connected to this company yet.",
     "provider": {
@@ -9388,7 +9512,7 @@
     "disconnectLabel": "Disconnect {name}",
     "disconnected": "{name} is disconnected.",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "connectTitle": "Connect a form",
     "changeTitle": "Change a form",
@@ -15384,6 +15508,110 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "settingsList": {
+    "title": "Settings",
+    "groups": {
+      "company": "Company",
+      "sales": "Sales",
+      "projects": "Projects",
+      "people": "People",
+      "safety": "Safety",
+      "connections": "Connections"
+    },
+    "lines": {
+      "companies": {
+        "name": "Companies",
+        "about": "Each company's details, logo, letterhead and bank account"
+      },
+      "pricesAndTax": {
+        "name": "Prices and tax",
+        "about": "GST rates and the split for solar"
+      },
+      "messageTemplates": {
+        "name": "Message templates",
+        "about": "What customers get on WhatsApp, and when"
+      },
+      "paymentTerms": {
+        "name": "Payment terms",
+        "about": "The parts an order is paid in"
+      },
+      "lenders": {
+        "name": "Lenders",
+        "about": "Banks and finance companies for customers' loans"
+      },
+      "pipelinesAndStages": {
+        "name": "Pipelines and stages",
+        "about": "The stages a lead goes through, call results and lead scores"
+      },
+      "leadSources": {
+        "name": "Lead sources",
+        "about": "Lead forms and websites that send leads here"
+      },
+      "projectSteps": {
+        "name": "Project steps",
+        "about": "The steps of a new project"
+      },
+      "checklists": {
+        "name": "Checklists",
+        "about": "What is checked at each step"
+      },
+      "papersToCollect": {
+        "name": "Papers to collect",
+        "about": "What a step cannot finish without"
+      },
+      "teamMembers": {
+        "name": "Team members",
+        "about": "Who can sign in, and in which company"
+      },
+      "teams": {
+        "name": "Teams",
+        "about": "Who leads which callers"
+      },
+      "roles": {
+        "name": "Roles",
+        "about": "What each role can see and do"
+      },
+      "shiftsLeaveAndHolidays": {
+        "name": "Shifts, leave and holidays",
+        "about": "Working hours, kinds of leave and days off"
+      },
+      "offices": {
+        "name": "Offices",
+        "about": "Where people check in"
+      },
+      "incentiveRules": {
+        "name": "Incentive rules",
+        "about": "What each role earns against its target"
+      },
+      "privacyCases": {
+        "name": "Privacy cases",
+        "about": "What customers ask about their own records"
+      },
+      "activityLog": {
+        "name": "Activity log",
+        "about": "Who changed what, and when"
+      },
+      "isEverythingWorking": {
+        "name": "Is everything working?",
+        "about": "WhatsApp, calls, lead forms and Tally"
+      },
+      "tally": {
+        "name": "Tally",
+        "about": "The office computers that read Tally"
+      },
+      "bringInAFile": {
+        "name": "Bring in a file",
+        "about": "Leads, customers, vendors, items and stock from a file"
+      },
+      "assistants": {
+        "name": "Assistants",
+        "about": "What each assistant may do, and its cost"
+      }
+    }
+  },
+  "formPage": {
+    "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   },
   "publicPages": {
     "skip": "Skip to the page",

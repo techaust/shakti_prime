@@ -88,7 +88,7 @@ function Asked({
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       <DialogHeader className="pr-0">
-        <DialogTitle className="break-words">{title}</DialogTitle>
+        <DialogTitle className="text-question break-words">{title}</DialogTitle>
         <DialogDescription className="break-words">{detail}</DialogDescription>
       </DialogHeader>
       {changed === undefined ? null : <ChangedFacts {...changed} />}

@@ -26,13 +26,11 @@ export default async function TeamsPage() {
   const viewed = access.entities
     .filter((e) => principal.entityIds.includes(e.entityId))
     .map((e) => ({ id: e.entityId, name: e.entityName }));
-  return (
+  return teams.ok ? (
+    <TeamsScreen initial={teams.data} companies={viewed} companyNames={companyNames(access)} />
+  ) : (
     <Page title={t('title')} description={t('intro')}>
-      {teams.ok ? (
-        <TeamsScreen initial={teams.data} companies={viewed} companyNames={companyNames(access)} />
-      ) : (
-        <FailureMessage failure={firstFailure(teams)} />
-      )}
+      <FailureMessage failure={firstFailure(teams)} />
     </Page>
   );
 }

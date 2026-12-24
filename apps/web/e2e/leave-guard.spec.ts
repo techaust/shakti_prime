@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test';
 import { browserHistory } from './support/browser-history';
-import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  openPhoneMenu,
+  signedInAs,
+  test,
+} from './support/fixtures';
 
 // Leaving a page with changes nobody has saved (docs/runs/phase7/fu-settings-safety.md, the review
 // of 23-12-2026): every way out inside the app asks, however often Back is pressed, with no signal
@@ -17,13 +24,34 @@ function question(page: Page) {
   return page.getByRole('dialog', { name: 'Leave without saving?' });
 }
 
+const onPhone = () => test.info().project.name === 'phone';
+
+/**
+ * Goes from one setting to another inside the app: by the list beside it on a screen wide enough
+ * for one, or on a phone by the way back to all of them, where each name has its line of
+ * explanation after it.
+ */
+async function goToSetting(page: Page, name: string) {
+  if (!onPhone()) await page.setViewportSize({ width: 1536, height: 800 });
+  const main = page.getByRole('main');
+  if (onPhone()) {
+    await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  }
+  const setting = main.getByRole('link', onPhone() ? { name: `${name} ` } : { name, exact: true });
+  await (await hydrated(setting)).click();
+}
+
+/** The page a person came to Roles from: Team members, or on a phone all the settings. */
+function beforeRoles(page: Page) {
+  const name = onPhone() ? 'Settings' : 'Team members';
+  return page.getByRole('heading', { name, level: 1 });
+}
+
 /** Opens a role from the Roles page, reached from Team members, all inside the app. */
 async function openRole(page: Page) {
   await page.goto('/admin/users');
-  if (test.info().project.name === 'phone') {
-    await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
-  }
-  await (await hydrated(page.getByRole('link', { name: 'Roles', exact: true }))).click();
+  await goToSetting(page, 'Roles');
   await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
   return hydrated(page.getByLabel('See leads'));
 }
@@ -62,7 +90,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(question(page)).toHaveCount(0);
     expect(await history.pages()).toEqual({ ...before, at: before.at - 1 });
     await history.back();
-    await expect(page.getByRole('heading', { name: 'Team members', level: 1 })).toBeVisible();
+    await expect(beforeRoles(page)).toBeVisible();
   });
 
   test('Back after Escape asks again', async ({ page }) => {
@@ -103,7 +131,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(leads).toHaveValue(chosen);
     // Leave goes both pages back, as the person asked.
     await question(page).getByRole('button', { name: 'Leave' }).click();
-    await expect(page.getByRole('heading', { name: 'Team members', level: 1 })).toBeVisible();
+    await expect(beforeRoles(page)).toBeVisible();
   });
 
   test('a role put back as it was is left in one press, and so is one read again', async ({
@@ -214,8 +242,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     test.skip(test.info().project.name !== 'phone', 'the menu is a sheet on a phone only');
     const leads = await openRole(page);
     const chosen = await change(page);
-    await page.getByRole('button', { name: 'Open menu' }).click();
-    const menu = page.getByRole('dialog', { name: 'Main menu' });
+    const menu = await openPhoneMenu(page);
     await menu.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(question(page)).toBeVisible();
     await expect(menu).toHaveCount(0);
@@ -225,7 +252,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await expect(leads).toHaveValue(chosen);
     // The link went with the menu, so the keyboard's place is at the start of the page's content.
     await expect(page.locator('body')).not.toBeFocused();
-    await page.getByRole('button', { name: 'Open menu' }).click();
+    await openPhoneMenu(page);
     await menu.getByRole('link', { name: 'Home', exact: true }).click();
     await question(page).getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/home$/);
@@ -238,10 +265,7 @@ test.describe('leaving call outcomes and score rules not saved, for the Executiv
   for (const part of ['Call outcomes', 'Lead score'] as const) {
     test(`${part} ask before a link, Back or a reload loses them`, async ({ page }) => {
       await page.goto('/admin/users');
-      if (test.info().project.name === 'phone') {
-        await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
-      }
-      await (await hydrated(page.getByRole('link', { name: 'Pipelines', exact: true }))).click();
+      await goToSetting(page, 'Pipelines and stages');
       const region = page.getByRole('region', { name: part });
       const box =
         part === 'Call outcomes'
@@ -285,13 +309,11 @@ test.describe('leaving call outcomes and score rules not saved, for the Executiv
       page.on('request', (request) => {
         if (request.headers()['next-action'] !== undefined) saves.push(request.url());
       });
-      if (test.info().project.name === 'phone') {
-        await page.getByRole('button', { name: 'Open menu' }).click();
-      }
-      await page.getByRole('link', { name: 'Roles', exact: true }).click();
+      const next = onPhone() ? 'Settings' : 'Roles';
+      await page.getByRole('main').getByRole('link', { name: next, exact: true }).click();
       await expect(question(page)).toHaveCount(1);
       await question(page).getByRole('button', { name: 'Leave' }).click();
-      await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: next, level: 1 })).toBeVisible();
       expect(saves).toEqual([]);
       expect(asked).toBe(1);
     });
