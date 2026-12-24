@@ -439,6 +439,65 @@ Exactly the shape it needs: facts through the reader's own DTO, so nobody learns
 
 What the commands built so far took from the old recipe is brought along in the same round. Seat 15 looks at the mends alone, then the helper merges by itself, and the areas take it from `main`.
 
+### 24-12-2026, seat 9: the mends of the helper
+
+H1, M1 to M5 and L1 to L7 are mended, each with the reviewer's case as its test, and `AGENTS.md` §5 follows with both helpers named. **Ready for seat 15's look. Fresh database needed** for a full `pnpm test:security`, which I leave to GitHub. The commands of the high rows are not on this branch; they wait on the session's own branch.
+
+#### What changed
+
+| | The mend | Where |
+|---|---|---|
+| H1 | `useAsRead()` takes the words of the facts. `seen` takes the value now only of a fact the notice shows; one it can only name keeps the page's own, so that press is refused again and again, and the notice says "Open this page again to read what is new, then decide." with a button that does it | `use-as-read.ts`, `changed-facts.tsx`, `en.json` |
+| M1 | `seen` and the notice come from one record. It stands until the page is read again or the press passes, also when a later press fails for another reason, whose sentence then stands beside it (`otherFailure`). The recipe has a question's own words made from `seen`; `/design` shows it | `use-as-read.ts` |
+| M2 | `lastChangeOf([row, ...lines])` gives the newest of the rows; a row that nobody has changed since is its maker's. `{}` where a row keeps no such columns, or can be removed without a trace | `as-read.ts` |
+| M3 | Before it compares, the helper sends its own answer through the DTO once more: one that does not mean the same is `internal`, at the command's first call. The comment puts the letter on in the query and in `now` | `as-read.ts` |
+| M4 | A `Set`, a `Map` or an object of a class is `internal`. A `seen` with no fact, or without one that this caller now reads, is refused with `conflict` | `as-read.ts` |
+| M5 | Outside production the runner fails a command that was sent `seen` and answered without checking it; a command it runs inside does not free it | `run-command.ts`, `context.ts` |
+| L1 | A `seen` that does not fit is `conflict` and its sentence, "Refresh the page and try again." | `as-read.ts` |
+| L2 | A name that is no fact, a value that is not JSON and a time that is none are `internal` at the first call, before anything is compared | `as-read.ts` |
+| L3, L4 | "you", and "What you read" | `en.json` |
+| L5, L7 | In the recipe, steps 2 and 3 | `AGENTS.md` |
+| L6 | A refused row keeps nothing of `seen`; the recipe names people's own words too | `redact.ts` |
+
+#### The tests
+- **Unit:** the helper 56, the hook 13, the runner, the redaction, the kit and `use-command`, whose hand-over of `asRead` nothing had held.
+- **On Postgres:** `tests/commands/as-read.test.ts`, 15 passed. New: a price of a list changed alone names its changer and time and not the list's; a first price names its maker; a command that says nothing of its audit input keeps nothing of `seen` in a refused row.
+- **Faults put in one at a time and taken out:** 30, and 30 caught: 2 in `result.ts`, 1 in `use-command.ts`, 7 in the hook, 5 in the kit, 2 in the contract, 10 in the helper, 2 in the runner, 1 in the redaction. Two of the kit's (the notice does not take the focus; it is not made anew at a second refusal) are held by the journeys, each on a build of its own. The reviewer's twelve are among them, by my reading of which twelve he meant, since the review names only the files.
+- **A journey of its own** on `/design`: a question that can only name what changed is refused twice, is read out twice, and its button opens the page again. It found one fault of mine: at 320 px with text at 200 % the button's words did not fit. Mended with the kit's `roomForButtons`.
+
+#### What a caller has to change
+**`feat/vs-prices`**, which has six rows on the helper at 3d0ad48d4:
+1. The words go into the hook: `useAsRead(opened, failure, { <fact>: { label, show } })`. `changed` is then the notice itself and no function; `const told = changed({ … })` becomes `changed`. Six places: `curve-form.tsx`, `item-form.tsx` (`useItemFacts()` as the third argument), `kit-form.tsx`, `credit-forms.tsx`, and the two questions of `sheet-actions.tsx`.
+2. Where the failure's own sentence is shown only while there is no notice (`told === undefined ? failure : undefined`), take `otherFailure`: the notice now stays when a later press fails for another reason, and that sentence belongs beside it.
+3. `assertDraftAsRead()` returns before it checks for a person who may not read prices. A press that sends `seen` then fails outside production (M5). Give such a person `z.object({})` as the DTO, which refuses with "Refresh the page", or send no `seen`.
+4. `by` can stay in all six: a kit's lines, a curve and an approval already name the row that changed.
+5. Words: "What you read" in place of "When you opened it", and "you". Its journey of `/design` takes this branch's.
+6. `seen` that lacks a fact is now a `conflict`, not `validation_failed`. No DTO of its six has an optional fact or a transform that is not the same twice, by reading.
+
+**`feat/vs-buying`** (`procurement.grn.post`): nothing in the command, by reading. Its screen reads `asRead` itself: H1 holds there too, by hand. **`fix/fu-field-server`** (`finance.expense.claim.update`): the check stands behind `!sameSpends(…)`, so a press with the same spends fails outside production; call `assertAsRead()` always, or `ctx.heldToPage()` where the spends are the same. **`fix/fu-erase-own`** (`privacy.request.erase`): it takes `seen` and compares in its own way; one line, `ctx.heldToPage?.()`, after that comparison, or the runner fails it. The two last will be red at their join without it.
+
+#### What my commands of the high rows need, when I take them up again
+They are not on this branch, so nothing of the old recipe could be brought along here.
+- `sales.credit.release` and `inventory.stock.adjust`: the check stands behind the permission to read the facts, so a `seen` from a person without it fails outside production. It has to run always, with a DTO of nothing for them.
+- `inventory.dispatch.ready`: `by` is the newest pick; to look at whether a pick can be put back without a row, and `{}` if so.
+- `procurement.po.update`, `procurement.po.cancel`, `inventory.count.post`, `sales.order.cancel`, `org.entity.update`, `projects.slot.confirm`: by reading, the row they name is the row that changed, and every fact is there. Their tests on two connections say the rest, run on this helper.
+- The list test already asks what M5 cannot see, that a command on no list is decided on.
+
+#### Decided without the brief
+1. The button loads the page anew (`window.location.reload()`), which is right for every page; a form that can do it and keep what was typed gives its own way as the hook's fourth argument. No form does yet, so a reason half written in a question is lost by it.
+2. A fact the notice has no words for counts as one it can only name.
+3. A fact of the DTO that `seen` lacks is refused also when the DTO has it as optional by mistake.
+4. In production M5 writes and says nothing, as `STRICT_AUDIT_FIELDS`.
+5. L6 leaves out the key `seen` whole, not "removed". The database's own function for old rows is unchanged: no row before this helper has one.
+
+#### Checks
+Each through the lock, on the code of this push.
+- Green: `pnpm typecheck`; `pnpm lint`; `pnpm format:check`; `pnpm copy-lint`; `pnpm build`; `js-budget`, 139 pages within their limits, none raised; the unit tests (contracts 391, domain 4,526, db 249, kit 256, web 3,502 with 1 skipped, and the rest).
+- In the first run of the unit tests one failed on its time limit under load, `serial-pattern.test.ts` of the contracts (106 ms for 50); alone and in the second whole run it passed.
+- `/design`: the eight journeys of its questions in the three projects, 24 passed, with the keyboard and axe. I looked at both notices at 1280, 400 and 320 px, light and dark. No journey seed was run: one person was made on 54331 to sign in with, by a script that is not kept.
+- Not run: `pnpm test:security` whole, any other journey, the Linux pictures. `design-more.png` needs new ones (it did before; the shelf has one more button).
+- No skill was loaded: the brief names none.
+
 ## Review
 
 ### Review, the helper (seat 15, lane 977)
