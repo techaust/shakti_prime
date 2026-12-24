@@ -284,7 +284,7 @@ describe('a month of a company', () => {
     expect(running).not.toContain('Make the sheet');
     actions.checkSalarySheetMonth.mockReturnValue(refused());
     const failed = await month();
-    expect(failed).toContain('The month's figures did not load');
+    expect(failed).toContain("The month's figures did not load");
     expect(failed).toContain('Versions');
     expect(failed).not.toContain('Make the sheet');
     actions.checkSalarySheetMonth.mockReturnValue(ok(check()));
