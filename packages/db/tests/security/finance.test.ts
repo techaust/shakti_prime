@@ -163,6 +163,7 @@ afterAll(async () => {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const orders = tx`select id from sales_orders where price_list_id = ${LIST}`;
+      await tx`delete from customer_loans where sales_order_id in (${orders})`;
       await tx`delete from payment_milestones where sales_order_id in (${orders})`;
       await tx`delete from proforma_lines where proforma_id in
                  (select id from proformas where sales_order_id in (${orders}))`;
@@ -312,6 +313,7 @@ describe('app.proforma_for_print(): what a proforma asks for now, and when it wa
           dueDays: null,
           dueOn: '2098-04-01',
           state: 'part_paid',
+          waitsForLoan: null,
         },
         {
           label: 'Balance',
@@ -321,6 +323,7 @@ describe('app.proforma_for_print(): what a proforma asks for now, and when it wa
           dueDays: null,
           dueOn: null,
           state: 'pending',
+          waitsForLoan: null,
         },
       ]);
       expect(proforma?.cancelledAt, pool).toBeNull();
@@ -335,6 +338,34 @@ describe('app.proforma_for_print(): what a proforma asks for now, and when it wa
       );
       expect(JSON.stringify(proforma), pool).not.toMatch(/phone|email|cost|margin|reason/i);
     }
+  });
+
+  it('says which payment waits for the customer’s loan, until the loan gets there', async () => {
+    const { id, orderId } = await asked();
+    await asMigrator(
+      (m) => m`update payment_milestones set loan_gate = 'disbursed'
+                where sales_order_id = ${orderId} and seq = 2`,
+    );
+    const waits = async (pool: SweepPool) =>
+      (await printed(workers(), pool, id))?.milestones.map((m) => m.waitsForLoan);
+    const loan = newId();
+    await asMigrator(
+      (m) => m`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name,
+                                           amount, created_by)
+        select ${loan}, ${E}, account_id, id, 'Proforma print lender', 500.00, ${accounts.id}
+          from sales_orders where id = ${orderId}`,
+    );
+    for (const pool of SWEEP_POOLS) expect(await waits(pool), pool).toEqual([null, 'disbursed']);
+    await asMigrator(
+      (m) => m`update customer_loans set state = 'sanctioned', sanctioned_amount = 500.00,
+                      sanctioned_at = now() where id = ${loan}`,
+    );
+    for (const pool of SWEEP_POOLS) expect(await waits(pool), pool).toEqual([null, 'disbursed']);
+    await asMigrator(
+      (m) => m`update customer_loans set state = 'disbursed', disbursed_at = now()
+                where id = ${loan}`,
+    );
+    for (const pool of SWEEP_POOLS) expect(await waits(pool), pool).toEqual([null, null]);
   });
 
   it('says when a cancelled proforma was cancelled, never why or by whom', async () => {

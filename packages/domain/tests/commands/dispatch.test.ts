@@ -998,6 +998,25 @@ describe('inventory.dispatch.cancel', () => {
       reason: 'Customer asked to wait',
     });
     expect(out.state).toBe('cancelled');
+    // Its challan was numbered, so the cancel asks for it again, marked: no other event names it.
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${made.dispatchId}`,
+    );
+    expect(await eventsOf(challan?.id ?? '')).toEqual([]);
+    expect((await eventsOf(made.dispatchId)).map((e) => [e.type, e.payload_json.version])).toEqual([
+      ['print.document.requested', 1],
+      ['inventory.dispatch.cancelled', undefined],
+      ['print.document.requested', 2],
+    ]);
+    expect(
+      (await eventsOf(made.dispatchId))
+        .filter((e) => e.type === 'print.document.requested')
+        .map((e) => [e.payload_json.documentType, e.payload_json.documentId]),
+    ).toEqual([
+      ['delivery_challan', challan?.id],
+      ['delivery_challan', challan?.id],
+    ]);
     expect(await balanceOf(E, s.binA, item)).toEqual(before.item);
     expect(await balanceOf(E, s.binA, pump)).toEqual(before.pump);
     expect(await balanceOf(E, s.dispatch, item)).toEqual({ onHand: '0.000', reserved: '0.000' });
@@ -1039,6 +1058,10 @@ describe('inventory.dispatch.cancel', () => {
       dispatchId: made.dispatchId,
       reason: 'Order cancelled',
     });
+    // Cancelled while it was picked, before any challan: nothing is printed.
+    expect((await eventsOf(made.dispatchId)).map((e) => e.type)).toEqual([
+      'inventory.dispatch.cancelled',
+    ]);
     const held = await reservationsOf(orderId);
     expect(held.map((r) => [r.state, r.releaseKind])).toEqual([['released', 'order_cancelled']]);
     expect(await balanceOf(E, s.binA, item)).toEqual({ onHand: '2.000', reserved: '0.000' });
@@ -1676,7 +1699,7 @@ describe('the delivery challan’s print', () => {
         values (${pdf}, ${E}, 'challan_pdf', 'test', ${`test/${pdf}`}, 'challan.pdf', 'application/pdf',
                 1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
     );
-    const attach = { entityId: E, challanId: challan?.id ?? '', fileId: pdf };
+    const attach = { entityId: E, challanId: challan?.id ?? '', fileId: pdf, version: 1 };
     expect(await run(workers(), attachChallanPdf, attach)).toEqual({
       challanId: challan?.id,
       pdfFileId: pdf,
@@ -1689,6 +1712,63 @@ describe('the delivery challan’s print', () => {
     await expect(
       run(workers(), attachChallanPdf, { ...attach, entityId: 3 }),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('keeps both files of a dispatch cancelled after its challan was printed, the marked one once', async () => {
+    const { dispatchId } = await readyDispatchOf('1000.00');
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${dispatchId}`,
+    );
+    const challanId = challan?.id ?? '';
+    const pdf = async () => {
+      const id = newId();
+      await asMigrator(
+        (
+          m,
+        ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                    status, created_by)
+          values (${id}, ${E}, 'challan_pdf', 'test', ${`test/${id}`}, 'challan.pdf', 'application/pdf',
+                  1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
+      );
+      return id;
+    };
+    const attach = (fileId: string, version: number) =>
+      run(workers(), attachChallanPdf, { entityId: E, challanId, fileId, version });
+    const load = () => asPrincipal(workers(), (ctx) => loadChallanForPrint(ctx, challanId));
+    const sheet = () =>
+      asPrincipal(manager, (ctx) => readDispatchSheet(ctx, { entityId: E, dispatchId }));
+    const [first, marked, third] = [await pdf(), await pdf(), await pdf()];
+    await attach(first, 1);
+    // A live dispatch has no marked challan.
+    await expect(attach(marked, 2)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await load()).toMatchObject({ state: 'ready', cancelledAt: null });
+    expect((await sheet()).challan).toMatchObject({ pdfFileId: first, cancelledPdfFileId: null });
+
+    await run(manager, cancelDispatch, {
+      entityId: E,
+      dispatchId,
+      reason: 'Customer asked to wait',
+    });
+    const printed = await load();
+    const [stored] = await asMigrator(
+      (m) => m<{ at: Date }[]>`
+        select state_changed_at as at from dispatches where id = ${dispatchId}`,
+    );
+    expect(printed.state).toBe('cancelled');
+    expect(new Date(printed.cancelledAt ?? '')).toEqual(stored?.at);
+    // The goods it listed are still listed; why it was cancelled is never in the answer.
+    expect(printed.lines).toHaveLength(1);
+    expect(JSON.stringify(printed)).not.toContain('Customer asked to wait');
+
+    expect(await attach(marked, 2)).toMatchObject({ pdfFileId: marked });
+    expect(await attach(marked, 2)).toMatchObject({ pdfFileId: marked });
+    await expect(attach(third, 2)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(attach(third, 1)).rejects.toMatchObject({ code: 'conflict' });
+    expect((await sheet()).challan).toMatchObject({
+      pdfFileId: first,
+      cancelledPdfFileId: marked,
+    });
   });
 });
 
