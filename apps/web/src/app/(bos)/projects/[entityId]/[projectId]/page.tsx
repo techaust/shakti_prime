@@ -349,7 +349,11 @@ async function ProjectTabs({
                 })}
             asChild
           >
-            <Link href={projectHref(ids.entityId, ids.projectId, { tab: key, from })}>
+            {/* On a phone the tabs stand under the visit: the page stays where it was pressed. */}
+            <Link
+              href={projectHref(ids.entityId, ids.projectId, { tab: key, from })}
+              scroll={false}
+            >
               {t(key)}
             </Link>
           </PageTab>

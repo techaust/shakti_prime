@@ -1,6 +1,7 @@
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   snap,
