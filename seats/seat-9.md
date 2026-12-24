@@ -1,15 +1,15 @@
 seat: 9
 max_agents: 2
-updated: 24-12-2026 23:51 UTC
+updated: 24-12-2026 23:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1061
+lane: 1080
 role: fix
-branch: feat/vs-leads
-run_file: docs/runs/phase7/vs-leads.md
+branch: feat/vs-visits
+run_file: docs/runs/phase7/vs-visits.md
 wait_for: none
-done_when: report: vs-leads ready
-note: Moved here from seat 11, whose account waits for its limit: start now from what is pushed (main is taken in, N1 and N2 are mended; the checks on the merged code are what is left). Start now: your slice may merge. N1 and N2 of the check, then main taken in and everything made ready for the pull request, as the lead's word at the end of the run file says.
+done_when: report: vs-visits fixes
+note: Start now. Seat 10's review of the visits and the lead's ruling on each finding stand in the run file: do them all. You wrote the first part of `seen` for the other forms, which H2 and H3 need; seat 7 built the slice and its report says how it is laid out.
 
 lane: 1071
 role: review

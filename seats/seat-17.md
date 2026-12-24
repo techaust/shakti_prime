@@ -1,7 +1,15 @@
 seat: 17
 max_agents: 2
-updated: 24-12-2026 23:53 UTC
+updated: 24-12-2026 23:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1081
+role: review
+branch: fix/fu-as-read-a
+run_file: docs/runs/phase7/fu-read-then-done.md
+wait_for: none
+done_when: review: fu-as-read-a done
+note: Moved here from seat 15, whose account waits for its limit; start as soon as a place is free. You know the helper best. Each command by its own row: two people, two connections, the change still open; a person without the rates; is the sentence true and the record as the second person left it; and does any caller that is no screen (a worker, the field app, an assistant) now get refused that should not.
 
 lane: 1065
 role: review
