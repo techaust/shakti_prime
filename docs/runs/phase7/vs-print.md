@@ -5,7 +5,7 @@
 | Branch | `feat/vs-print` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), the review's fixes on seat 15 (lane 853), Opus 5.6 at high |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), the review's fixes on seat 15 (lane 853), the last three on seat 11 (lane 941), Opus 5.6 at high |
 | State | part A built, reviewed and its six findings fixed, with migrations and pictures ready; the screen of point 9 waits for `vs-shell` |
 | Next step | the lead checks the fixes, takes `main` in and merges; the screen of point 9 once `vs-shell` is on `main` |
 
@@ -407,6 +407,17 @@ The six findings of the review, as the lead answered them, then `main` (#478, an
 - Nothing was printed on real paper, and no code was scanned with a phone.
 - No `EXPLAIN`: there is no new list or search.
 - `vs-projects` also holds migrations 0461 and 0462: whichever merges second moves its own.
+
+### The last three, 24-12-2026, seat 11 (lane 941), in the cloud
+
+Findings A, B and C of the check of the fixes. In progress: the checks are still running.
+
+| | What changed | Its test, seen to fail without the change |
+|---|---|---|
+| A | `cancelDispatch()` reads the challan again after its definer has answered, and asks for version 2 when there is one. The trail's state before the cancel comes from the same read, so it says `ready` | `dispatch.test.ts`, the two transactions held side by side: only version 1 was asked for |
+| B | `app.attach_proforma_pdf()` takes the version and answers `attached`, `superseded` or `refused`. A first print that ends after the cancel is left out, and its job ends well | `proforma-render.test.ts`, 4 orders of events: 4 failed on the old code and definer |
+| B, the kit | `app.attach_handover_kit()` compares the order of asking, not when a print ended | `handover-kit-render.test.ts`: the older kit replaced the newer one |
+| C | The heading is "Our UPI ID" when nothing is due and no bank account is recorded | `templates.test.ts` |
 
 ### 24-12-2026, the lead's answers to the five questions
 
