@@ -96,7 +96,9 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
         if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'TABLE', 'TR'].includes(el.tagName)) continue;
         const display = getComputedStyle(el).display;
         const parent = el.parentElement ? getComputedStyle(el.parentElement).display : '';
-        const textOnlyFlexItem = parent.includes('flex') && el.childElementCount === 0;
+        // A moment holds its day in an element of its own, so that the day never breaks.
+        const textOnlyFlexItem =
+          parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
         if (display.startsWith('inline') || textOnlyFlexItem)
           el.setAttribute('data-snap-fixed', '');
       }

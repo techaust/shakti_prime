@@ -904,6 +904,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
+      'app.visit_cancel_check(smallint,uuid,uuid)',
+      // What the customer was told of cancelled visits, read before the visit worker writes to them.
+      'app.visit_messages_told(smallint,uuid,uuid[])',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).
