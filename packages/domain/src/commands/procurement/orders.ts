@@ -415,7 +415,7 @@ export const sendPurchaseOrder = defineCommand({
         .from(c)
         .where(and(eq(c.id, input.vendorContactId), eq(c.vendorId, row.vendorId)))
         .limit(1);
-      // A save of the vendor's people writes them all anew, so the one the page listed is gone.
+      // Taken off the vendor's people since the page listed them, or given another address.
       if (!contact) {
         throw new DomainError('conflict', 'the vendor’s people were changed meanwhile', {
           reason: 'purchase_order_contact_gone',

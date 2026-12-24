@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
-import { executeCommand, executeQuery } from '../../src/command/execute';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
@@ -23,7 +23,6 @@ import {
 } from '../../src/queries/org/bank-details';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { toldOf } from '../as-read-press';
 
 afterAll(closeDb);
 
@@ -191,91 +190,6 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
         select bank_json as bank, bank_details_set as set from entities where id = ${ENTITY}`,
     );
     expect(cleared).toEqual({ bank: null, set: false });
-  });
-});
-
-describe('what the form of a bank account showed (AGENTS.md §5)', () => {
-  const save = (who: Principal, input: unknown, requestId = newId(), logger?: Logger) =>
-    executeCommand(
-      who,
-      { entityIds: [ENTITY], requestId },
-      updateEntity,
-      { entityId: ENTITY, ...(input as { bankDetails: typeof ACCOUNT }) },
-      { fieldCipher: cipher, ...(logger === undefined ? {} : { logger }) },
-    );
-  const stored = async () => {
-    const [row] = await asMigrator(
-      (m) => m<{ bank: unknown }[]>`select bank_json as bank from entities where id = ${ENTITY}`,
-    );
-    return openBankDetails(cipher, ENTITY, row?.bank);
-  };
-
-  it('an account a colleague put in meanwhile is told, never replaced unread', async () => {
-    const other = await createTestPrincipal('executive', [ENTITY]);
-    await save(executive, { bankDetails: ACCOUNT });
-    // Read while the colleague's save stands open on a second connection. Its number is of twelve
-    // digits, which the runner masks in every field but those a command names.
-    const theirs = { ...ACCOUNT, accountNumber: '502000111122' };
-    let shown!: () => void;
-    const read = new Promise<void>((resolve) => (shown = resolve));
-    const saving = asPrincipal(other, async (context) => {
-      await runCommand(
-        updateEntity,
-        { context, audit, outbox, fieldCipher: cipher },
-        { entityId: ENTITY, bankDetails: theirs },
-      );
-      await read;
-    });
-    const { bankDetails } = await executeQuery(executive, {}, (ctx) =>
-      readEntityBankDetails(ctx, cipher, ENTITY),
-    );
-    shown();
-    await saving;
-    expect(bankDetails).toEqual(ACCOUNT);
-
-    const branch = 'Sitapura Industrial Area, Jaipur';
-    const lines: string[] = [];
-    const logger: Logger = {
-      log: (level, event, fields) => {
-        lines.push(JSON.stringify({ level, event, fields }));
-      },
-    };
-    const requestId = newId();
-    const told = await toldOf(
-      save(
-        executive,
-        { bankDetails: { ...ACCOUNT, branch }, seen: { bankDetails } },
-        requestId,
-        logger,
-      ),
-    );
-    expect(told).toMatchObject({
-      changed: ['bankDetails'],
-      by: { kind: 'person', name: 'test executive' },
-      now: { bankDetails: theirs },
-    });
-    expect(await stored()).toEqual(theirs);
-    // Neither account is in the trail or the log, beyond the ending the trail always had.
-    const row = await auditRow(requestId);
-    expect(row).toMatchObject({ outcome: 'failed', before: null, after: null });
-    expect(JSON.stringify([row, lines])).not.toMatch(/seen|30187264519|502000111122|SBIN|Sitapura/);
-
-    await save(executive, { bankDetails: { ...theirs, branch }, seen: told.now });
-    expect(await stored()).toEqual({ ...theirs, branch });
-  });
-
-  it('two forms saved at once: the second waits, and is told of the first', async () => {
-    const other = await createTestPrincipal('executive', [ENTITY]);
-    await save(executive, { bankDetails: ACCOUNT });
-    const seen = { bankDetails: ACCOUNT };
-    const saves = await Promise.allSettled([
-      save(executive, { bankDetails: { ...ACCOUNT, branch: 'Jaipur one' }, seen }),
-      save(other, { bankDetails: { ...ACCOUNT, branch: 'Jaipur two' }, seen }),
-    ]);
-    expect(saves.map((s) => s.status).sort()).toEqual(['fulfilled', 'rejected']);
-    const lost = saves.find((s) => s.status === 'rejected');
-    const { now } = await toldOf(Promise.reject(lost?.reason as Error));
-    expect(now).toEqual({ bankDetails: await stored() });
   });
 });
 

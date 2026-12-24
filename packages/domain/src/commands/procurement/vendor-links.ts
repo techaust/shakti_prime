@@ -47,10 +47,17 @@ export const setVendorContacts = defineCommand({
     await ctx.tx
       .delete(schema.vendorContacts)
       .where(eq(schema.vendorContacts.vendorId, input.vendorId));
+    // Who stays under the same name and address keeps the id, so an order's page that lists them can
+    // still send to them; under another address they are somebody new to it.
+    const left = [...before];
+    const keptId = (name: string, email: string | null) => {
+      const at = left.findIndex((c) => c.name === name && c.email === email);
+      return at === -1 ? undefined : left.splice(at, 1)[0]?.id;
+    };
     if (input.contacts.length > 0) {
       await ctx.tx.insert(schema.vendorContacts).values(
         input.contacts.map((c, index) => ({
-          id: newId(),
+          id: keptId(c.name, c.email ?? null) ?? newId(),
           vendorId: input.vendorId,
           name: c.name,
           role: c.role ?? null,

@@ -304,6 +304,17 @@ describe('procurement.vendor.contact.set', () => {
       [1, 'Meena Joshi', '+919829044556', null],
       [2, 'Ravi Sharma', null, 'ravi@example.com'],
     ]);
+    // Ravi keeps his id with his address, so an order's page that listed him can still send to him.
+    const [meena, ravi] = out.contacts;
+    const again = await run<typeof out>(manager, setVendorContacts, {
+      vendorId: v.id,
+      contacts: [
+        { name: 'Ravi Sharma', phone: '+919829011223', email: 'ravi@example.com' },
+        { name: 'Meena Joshi', role: 'Sales', email: 'meena@example.com' },
+      ],
+    });
+    expect(again.contacts[0]?.id).toBe(ravi?.id);
+    expect(again.contacts[1]?.id).not.toBe(meena?.id);
     const [row] = recorded.records;
     expect(row?.before).toEqual({ vendorContacts: ['Ravi Sharma'] });
     expect(row?.after).toEqual({ vendorContacts: ['Meena Joshi (Sales)', 'Ravi Sharma'] });

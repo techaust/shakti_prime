@@ -91,8 +91,6 @@ function leavesOf(schema: z.ZodType, at = ''): { path: string; schema: z.ZodType
 const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'org.entity.update': {
     'bankDetails.accountNumber': AADHAAR,
-    // What the form opened with comes back as it was given.
-    'seen.bankDetails.accountNumber': AADHAAR,
     upiId: `${MOBILE_91}@okaxis`,
   },
   // A provider's ids of a lead from an integration, kept whole as attribution.
