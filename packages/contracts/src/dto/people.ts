@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StaffRoleKeySchema } from '../roles';
+import { TeamGapSchema } from './team';
 import { UserDto } from './user';
 
 /**
@@ -19,11 +20,21 @@ export type PeopleView = z.infer<typeof PeopleViewSchema>;
  * - `leaves_open_leads`: suspended or gone, and still the owner of this many open leads in the
  *   companies being viewed.
  * - `never_signed_in`: invited at `since`, and has not signed in yet.
+ * - `needs_team`: at this company their role wants a team and they have none, for the reason Admin ›
+ *   Teams lists them: they see only their own work, or no target can be set for them. Somebody who
+ *   may do without a team needs none. One entry a company.
  */
 export const PersonNeedSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('sign_in_refused'), at: z.iso.datetime() }).strict(),
   z.object({ kind: z.literal('leaves_open_leads'), leads: z.number().int().min(1) }).strict(),
   z.object({ kind: z.literal('never_signed_in'), since: z.iso.datetime() }).strict(),
+  z
+    .object({
+      kind: z.literal('needs_team'),
+      entityId: EntityIdSchema,
+      gap: TeamGapSchema.exclude(['may_do_without']),
+    })
+    .strict(),
 ]);
 export type PersonNeed = z.infer<typeof PersonNeedSchema>;
 

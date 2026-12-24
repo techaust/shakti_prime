@@ -12,6 +12,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestTeam,
   createTestUser,
   principalFor,
   testPhone,
@@ -26,6 +27,7 @@ import { clearSignInLock } from '../../src/commands/admin/clear-sign-in-lock';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countUsers, listUsers, readUser } from '../../src/queries/admin/list-users';
+import { teamsScreen } from '../../src/queries/admin/teams';
 import { listEntities } from '../../src/queries/org/list-entities';
 import { missingPaperDetails } from '../../src/queries/org/missing-paper-details';
 import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
@@ -60,11 +62,17 @@ const read = (userId: string, as: Principal = executive()) =>
   asPrincipal(as, (ctx) => readUser(ctx, { userId }));
 const needsOf = async (userId: string, as?: Principal) => (await read(userId, as)).needs;
 
+/** The team of each company, so that a caller made here needs none. */
+const teamOf = new Map<number, string>();
+
+const inATeam = (entityId: number) => ({
+  entityId,
+  roleKey: 'tele_caller_cc' as const,
+  teamId: teamOf.get(entityId) ?? '',
+});
+
 const person = (name: string, entityIds: number[], options: { status?: string } = {}) =>
-  createTestUser(
-    entityIds.map((entityId) => ({ entityId, roleKey: 'tele_caller_cc' as const })),
-    { name: `${tag} ${name}`, ...options },
-  );
+  createTestUser(entityIds.map(inATeam), { name: `${tag} ${name}`, ...options });
 
 /** An open lead of the person's own in one company, made while they still work. */
 async function leadOf(user: TestUser, entityId: number): Promise<string> {
@@ -113,6 +121,7 @@ let gone: TestUser;
 let goneOwner: TestUser;
 
 beforeAll(async () => {
+  for (const entityId of [1, 2]) teamOf.set(entityId, await createTestTeam(entityId, tag));
   working = await person('a working', [1]);
   inBoth = await createTestUser(
     [
@@ -320,15 +329,83 @@ describe('invited and never signed in', () => {
   });
 });
 
+describe('without a team', () => {
+  // Names of their own, so that the lists above keep theirs.
+  const alike = tag.replace('people', 'no-team');
+  const alone = (name: string, roles: Parameters<typeof createTestUser>[0], status = 'active') =>
+    createTestUser(roles, { name: `${alike} ${name}`, status });
+  const none = (entityId: number, gap: 'sees_own_work' | 'no_target') => ({
+    kind: 'needs_team',
+    entityId,
+    gap,
+  });
+  /** The people Admin › Teams lists at its head, by the same request. */
+  const onTeams = async (userId: string, as: Principal = executive()) =>
+    (await asPrincipal(as, (ctx) => teamsScreen(ctx))).withoutTeam
+      .filter((row) => row.userId === userId && row.gap !== 'may_do_without')
+      .map((row) => none(row.entityId, row.gap as 'no_target'));
+
+  it('names the one company of two where a person needs a team, and why', async () => {
+    const lead = await alone('lead', [
+      { entityId: 1, roleKey: 'sales_team_lead', teamId: teamOf.get(1) ?? '' },
+      { entityId: 2, roleKey: 'sales_team_lead' },
+    ]);
+    const caller = await alone('caller', [
+      { entityId: 1, roleKey: 'tele_caller_cc' },
+      { entityId: 2, roleKey: 'tele_caller_cc', teamId: teamOf.get(2) ?? '' },
+    ]);
+    expect(await needsOf(lead.id)).toEqual([none(2, 'sees_own_work')]);
+    expect(await needsOf(caller.id)).toEqual([none(1, 'no_target')]);
+    for (const { id } of [lead, caller]) expect(await needsOf(id)).toEqual(await onTeams(id));
+    // A gap at a company that is not viewed is not told, and does not make the person need anyone.
+    expect(await needsOf(lead.id, executive([1]))).toEqual([]);
+    const q = alike;
+    expect((await list({ q, view: 'needs_you' })).items.map((p) => p.id)).toEqual([
+      caller.id,
+      lead.id,
+    ]);
+    expect(await count({ q })).toMatchObject({ needsYou: 2, working: 2 });
+    expect(await count({ q }, executive([1]))).toMatchObject({ needsYou: 1, working: 2 });
+  });
+
+  it('names each company where somebody at work in both has no team', async () => {
+    const both = await alone('neither', [
+      { entityId: 1, roleKey: 'tele_caller_cc' },
+      { entityId: 2, roleKey: 'sales_team_lead' },
+    ]);
+    expect(await needsOf(both.id)).toEqual([none(1, 'no_target'), none(2, 'sees_own_work')]);
+    expect((await onTeams(both.id)).toSorted((a, b) => a.entityId - b.entityId)).toEqual(
+      await needsOf(both.id),
+    );
+  });
+
+  it('asks nothing for who may do without, for any other role, or for the suspended and gone', async () => {
+    const store = await alone('store', [{ entityId: 1, roleKey: 'store_manager' }]);
+    const accounts = await alone('accounts', [{ entityId: 1, roleKey: 'accounts' }]);
+    const stopped = await alone(
+      'stopped',
+      [{ entityId: 1, roleKey: 'tele_caller_cc' }],
+      'suspended',
+    );
+    const left = await alone('left', [{ entityId: 1, roleKey: 'tele_caller_cc' }], 'offboarded');
+    for (const { id } of [store, accounts, stopped, left]) expect(await needsOf(id)).toEqual([]);
+  });
+
+  it('asks for the team of someone invited beside the first sign-in', async () => {
+    const soon = await alone('soon', [{ entityId: 1, roleKey: 'tele_caller_cc' }], 'invited');
+    expect((await needsOf(soon.id)).map((n) => n.kind)).toEqual(['never_signed_in', 'needs_team']);
+  });
+});
+
 describe('refused by the sign-in lock', () => {
   let n = 0;
   const locked = (entityIds: number[] = [1], options = {}) => {
     n += 1;
     // Out of the way of the views above, which read by the tag.
-    return createTestUser(
-      entityIds.map((entityId) => ({ entityId, roleKey: 'tele_caller_cc' as const })),
-      { name: `aa-refused-${testTag(8)} ${String(n)}`, ...options },
-    );
+    return createTestUser(entityIds.map(inATeam), {
+      name: `aa-refused-${testTag(8)} ${String(n)}`,
+      ...options,
+    });
   };
   const refusedAt = (at: Date) => [{ kind: 'sign_in_refused', at: at.toISOString() }];
 

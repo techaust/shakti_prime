@@ -3,6 +3,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, gt, gte, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
 import { LOCKOUT_MAX_WAIT_SECONDS } from '../../auth/lockout';
 import { openLeadsByPerson } from '../crm/open-leads';
+import { peopleWithoutTeam } from './teams';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -48,6 +49,15 @@ export async function personNeeds(
     ctx,
     people.filter((p) => !maySignIn(p)).map((p) => p.id),
   );
+  const gaps = new Map<string, PersonNeed[]>();
+  const alone = await peopleWithoutTeam(
+    ctx,
+    people.filter(maySignIn).map((p) => p.id),
+  );
+  for (const { userId, entityId, gap } of alone) {
+    if (gap === 'may_do_without') continue;
+    gaps.set(userId, [...(gaps.get(userId) ?? []), { kind: 'needs_team', entityId, gap }]);
+  }
   return new Map(
     people.flatMap((p) => {
       const needs: PersonNeed[] = [];
@@ -58,6 +68,7 @@ export async function personNeeds(
       if (p.status === 'invited' && p.lastLoginAt === null) {
         needs.push({ kind: 'never_signed_in', since: p.createdAt.toISOString() });
       }
+      needs.push(...(gaps.get(p.id) ?? []));
       return needs.length === 0 ? [] : [[p.id, needs] as const];
     }),
   );

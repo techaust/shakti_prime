@@ -123,6 +123,50 @@ const leftOnItsTeam = and(
        and uer.team_id = ${schema.opportunities.teamId})`,
 );
 
+/** Someone at work whose role wants a team in this company, and who has none there. */
+interface WithoutTeam {
+  userId: string;
+  displayName: string;
+  entityId: number;
+  roleKey: StaffRoleKey;
+  gap: TeamGap;
+}
+
+/**
+ * Who works without the team their role wants, a row for each company of the request, by company
+ * and name: the one answer for Admin › Teams and for what a person needs in Admin › People.
+ * Somebody suspended or gone needs none. `userIds` narrows it to these people.
+ */
+export async function peopleWithoutTeam(
+  ctx: AdminContext,
+  userIds?: readonly string[],
+): Promise<WithoutTeam[]> {
+  const gaps = await gapsByRole(ctx);
+  if (gaps.size === 0 || userIds?.length === 0) return [];
+  const uer = schema.userEntityRoles;
+  const u = schema.users;
+  const r = schema.roles;
+  const rows = await ctx.tx
+    .select({ userId: u.id, displayName: u.name, entityId: uer.entityId, roleKey: r.key })
+    .from(uer)
+    .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
+    .innerJoin(r, eq(r.id, uer.roleId))
+    .where(
+      and(
+        isNull(uer.teamId),
+        inArray(uer.entityId, [...ctx.entityIds]),
+        inArray(r.key, [...gaps.keys()]),
+        userIds === undefined ? undefined : inArray(u.id, [...userIds]),
+      ),
+    )
+    .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
+  return rows.flatMap((row) => {
+    const roleKey = StaffRoleKeySchema.parse(row.roleKey);
+    const gap = gaps.get(roleKey);
+    return gap === undefined ? [] : [{ ...row, roleKey, gap }];
+  });
+}
+
 /**
  * Admin › Teams (`admin.users.write` at group scope): the teams of the request's companies in one
  * query, each with who leads it and how many are in it; the open leads left on a team by people who
@@ -163,32 +207,7 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     .groupBy(o.teamId);
   const left = new Map(leftRows.map((row) => [row.teamId, row.openLeads]));
 
-  const gaps = await gapsByRole(ctx);
-  const without =
-    gaps.size === 0
-      ? []
-      : await ctx.tx
-          .select({
-            userId: u.id,
-            displayName: u.name,
-            entityId: uer.entityId,
-            roleKey: r.key,
-          })
-          .from(uer)
-          .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
-          .innerJoin(r, eq(r.id, uer.roleId))
-          .where(
-            and(
-              isNull(uer.teamId),
-              inArray(uer.entityId, entities),
-              inArray(r.key, [...gaps.keys()]),
-            ),
-          )
-          .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
-  const withGap = without.map((row) => ({
-    ...row,
-    gap: gaps.get(StaffRoleKeySchema.parse(row.roleKey)),
-  }));
+  const withGap = await peopleWithoutTeam(ctx);
   return TeamsScreenDto.parse({
     teams: teams.map((row) => ({
       ...row,
