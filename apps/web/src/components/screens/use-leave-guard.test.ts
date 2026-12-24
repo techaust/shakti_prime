@@ -45,6 +45,12 @@ describe('useLeaveGuard with no signal', () => {
     const leave = vi.fn();
     // Nothing was pressed yet, so nothing is said.
     expect(toast.error).not.toHaveBeenCalled();
+    // A piece of code that did not come is asked for afresh each time, as the browser does.
+    let asked = 0;
+    toast.error.mockImplementationOnce(() => {
+      asked = signal.asked;
+      vi.resetModules();
+    });
     await page.act(() => {
       page.current().ask(leave);
     });
@@ -53,6 +59,9 @@ describe('useLeaveGuard with no signal', () => {
     });
     expect(leave).not.toHaveBeenCalled();
     expect(page.current().question).toBeNull();
+    // The press is over: the question is asked for again at the next one, not before.
+    await new Promise((settled) => setTimeout(settled, 20));
+    expect(signal.asked).toBe(asked);
     signal.there = true;
     vi.resetModules();
     await page.act(() => {
