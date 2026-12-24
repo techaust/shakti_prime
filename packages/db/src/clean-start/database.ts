@@ -1,6 +1,7 @@
 import postgres from 'postgres';
 import { connectionOptions } from '../connection';
 import { madeUpDataOnly, readDatabaseMarks } from '../database-marks';
+import { differingTables, type TableContents } from './contents';
 import type { NamedCopy } from './copy';
 import { APP_SCHEMAS, madeByMigrations, migrationTexts, strangersIn } from './known';
 import { CleanStartRefused, refuse } from './refusal';
@@ -18,10 +19,6 @@ const KINDS = [
 export interface DatabaseCount {
   kinds: { name: string; rows: number; last?: { by: string; at: Date } }[];
   total: number;
-  /** The newest record anywhere, no later than now. */
-  newest: Date | undefined;
-  /** Every table with its number of rows and its newest record: two alike mean nothing was written. */
-  tables: string[];
 }
 
 /** Where the database stands: marked and full, or emptied by a run that never ended. */
@@ -79,16 +76,13 @@ interface Table {
   name: string;
   plain: string;
   leaf: boolean;
-  dated: boolean;
 }
 
 /** Every table of the app's schemas but an extension's own, as the backup counts them. */
 async function tablesIn(tx: postgres.ISql): Promise<Table[]> {
   return tx<Table[]>`
     select format('%I.%I', n.nspname, c.relname) as name, n.nspname || '.' || c.relname as plain,
-           c.relkind = 'r' as leaf,
-           exists (select 1 from pg_attribute a where a.attrelid = c.oid and not a.attisdropped
-                      and a.attname = 'created_at' and a.atttypid = 'timestamptz'::regtype) as dated
+           c.relkind = 'r' as leaf
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = any (${[...APP_SCHEMAS]}) and c.relkind in ('r', 'p')
        and not exists (select 1 from pg_depend d
@@ -106,15 +100,10 @@ export async function countIn(tx: postgres.ISql): Promise<DatabaseCount> {
   if (lacking.length > 0) refuse('not-the-app', lacking.join(', '));
 
   // One statement, so every table is read at the same moment. The names come from the catalogue.
-  const rows = await tx.unsafe<{ plain: string; n: string; newest: Date | null }[]>(
+  const rows = await tx.unsafe<{ plain: string; n: string }[]>(
     tables
       .filter((t) => t.leaf)
-      .map(
-        (t) =>
-          `select ${literal(t.plain)} as plain, count(*)::text as n, ${
-            t.dated ? 'max(created_at) filter (where created_at <= now())' : 'null::timestamptz'
-          } as newest from ${t.name}`,
-      )
+      .map((t) => `select ${literal(t.plain)} as plain, count(*)::text as n from ${t.name}`)
       .join(' union all '),
   );
   const count = new Map(rows.map((r) => [r.plain, Number(r.n)]));
@@ -130,13 +119,19 @@ export async function countIn(tx: postgres.ISql): Promise<DatabaseCount> {
       ...(last === undefined ? {} : { last: { by: last.by ?? 'nobody named', at: last.at } }),
     });
   }
-  const newest = Math.max(0, ...rows.map((r) => r.newest?.getTime() ?? 0));
-  return {
-    kinds,
-    total: rows.reduce((sum, r) => sum + Number(r.n), 0),
-    newest: newest === 0 ? undefined : new Date(newest),
-    tables: rows.map((r) => `${r.plain} ${r.n} ${r.newest?.toISOString() ?? ''}`).sort(),
-  };
+  return { kinds, total: rows.reduce((sum, r) => sum + Number(r.n), 0) };
+}
+
+/** Refuses unless the copy holds every row there is, in every table, just as it stands now. */
+export async function assertCopied(
+  tx: postgres.ISql,
+  contents: ReadonlyMap<string, TableContents>,
+): Promise<void> {
+  const tables = (await tablesIn(tx)).filter((t) => t.leaf);
+  const differing = await differingTables(tx, tables, contents);
+  if (differing.length === 0) return;
+  const more = differing.length > 5 ? ` and ${String(differing.length - 5)} more` : '';
+  refuse('written-since-copy', `in ${differing.slice(0, 5).join(', ')}${more}`);
 }
 
 /** The customers, leads, orders, payments, files and people there are; a missing table holds none. */
@@ -356,6 +351,10 @@ export class CleanStartDatabase {
       await assertNoStrangers(tx, logins);
       await assertRights(tx, logins);
     });
+  }
+
+  assertCopied(contents: ReadonlyMap<string, TableContents>): Promise<void> {
+    return this.transaction((tx) => assertCopied(tx, contents));
   }
 
   count(): Promise<DatabaseCount> {
