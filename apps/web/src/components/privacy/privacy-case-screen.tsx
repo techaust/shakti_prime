@@ -10,7 +10,7 @@ import { openFile } from '../../actions/files';
 import { exportPrivacyRequest, startPrivacyRequest } from '../../actions/privacy';
 import { PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
-import { PRIVACY_STATE_TONE, privacyListHref } from '../../screens/privacy';
+import { PRIVACY_STATE_TONE, PRIVACY_WAITS_TONE, privacyListHref } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -156,6 +156,11 @@ export function PrivacyCaseScreen({
             {text.state(request.state)}
           </StatusBadge>
           {request.overdue ? <StatusBadge tone="danger">{t('overdue')}</StatusBadge> : null}
+          {request.waits === null ? null : (
+            <StatusBadge tone={PRIVACY_WAITS_TONE[request.waits]}>
+              {t(`waits.${request.waits}`)}
+            </StatusBadge>
+          )}
           <span>{t('case.receivedBy', { date: formatDate(request.receivedOn), company })}</span>
         </span>
       }

@@ -101,7 +101,11 @@ export function ErasureSection({
     <Frame settled={`${erasedAt}:${String(erasure.waiting.length)}`}>
       <p className="text-sm">{t('erasure.done', { at: formatDateTime(erasedAt) })}</p>
       {erasure.waiting.length === 0 ? null : (
-        <WaitBand tone="others" title={t('erasure.waitTitle')} detail={t('erasure.waitDetail')} />
+        <WaitBand
+          tone={request.waits === 'ready' ? 'you' : 'others'}
+          title={request.waits === 'ready' ? t('erasure.readyTitle') : t('erasure.waitTitle')}
+          detail={request.waits === 'ready' ? t('erasure.readyDetail') : t('erasure.waitDetail')}
+        />
       )}
       {waits}
       {erasure.waiting.length === 0 || !canWrite || !inHand ? null : before === undefined ? (

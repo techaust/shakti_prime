@@ -1334,6 +1334,8 @@ export function privacyJourneyOf(project: ProjectName) {
     // One with an order under way, which her erasure waits for.
     orderFarm: `Journey order farm ${tag}`,
     orderPerson: `Journey order person ${tag}`,
+    // One whose order was cancelled since, so that the case can be finished.
+    readyFarm: `Journey ready farm ${tag}`,
   };
 }
 
