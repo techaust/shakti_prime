@@ -206,6 +206,7 @@ export function MatchStep({
     {
       id: 'field',
       header: t('columns.field'),
+      phonePlace: 'own',
       cell: (column) =>
         column.identity ? (
           <span className="flex items-center gap-2">

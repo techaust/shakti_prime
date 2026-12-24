@@ -112,6 +112,7 @@ export async function VendorOrders({
     {
       id: 'standing',
       header: work('columns.standing'),
+      phoneLabel: null,
       cell: (row) => {
         const standing = standings.get(row.id);
         return standing === undefined ? null : (

@@ -202,6 +202,8 @@ export async function PurchaseList({
     {
       id: 'standing',
       header: past ? t('columns.standing') : t('columns.waitsFor'),
+      phoneLabel: null,
+      phonePlace: 'own',
       cell: (row) => {
         const standing = standings.get(row.id);
         const total = worth?.get(row.id)?.totals?.grandTotal;
