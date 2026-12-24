@@ -2,6 +2,7 @@ import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
+  clearTeamChanges,
   closeDb,
   homeDayClock,
   removeHomeDay,
@@ -424,6 +425,7 @@ describe('a figure shows the number its list holds', () => {
     } finally {
       await asMigrator(async (m) => {
         await m`delete from user_entity_roles where user_id = ${callerId}`;
+        await m.begin((tx) => clearTeamChanges(tx, tx`user_id = ${callerId}`));
         await m`delete from users where id = ${callerId}`;
       });
     }
