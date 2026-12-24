@@ -213,6 +213,52 @@ Six files of `packages/domain/tests/commands` write rows out with their random i
 
 **The same fault, by reading, in files the lead did not name** (left alone): `procurement.test.ts:407`, `:451`; `documents.test.ts:143`; `salary-sheets.test.ts:419`; `privacy-coverage.test.ts:376`; `attendance-review.test.ts:516`; `queries/warranty.test.ts:98`; `queries/no-order-amounts.test.ts:167`. `packages/domain/tests/security/ask-cost.test.ts:72` has a `withoutIds` of its own from `main`, for text only; it works, and can take the shared one when that file is next changed.
 
+### 24-12-2026, seat 12 (lane 888, cloud): the tests the reviews asked for
+
+Tests only (`3ceb0b713`): no migration, function text or product code changed.
+
+**The nudge.** The claim's stand-in in `apps/web/src/workers/outbox.test.ts` throws on its 51st claim; the longest right run makes 7. Each break was made in `outbox.ts` alone and put back at once:
+
+| Taken out | Named cases that fail | Ended after |
+|---|---|---|
+| the time bound | the two of "stops at its budget when a worker …", "gives each pass only what is left of the budget" | 3 s |
+| the end on an empty claim | "with no queue, delivers the event a worker wrote …", "claims once when nothing waits", "ends when a worker fails …" | 4 s |
+| the hosted return | "on a hosted site without a queue, delivers nothing …" | 4 s |
+
+**The answer's six conditions.** Each was taken out of the function alone on the slot's database, and `documents.test.ts` (67 cases) and `field-jobs.test.ts` (19) were run whole. After each the migration's text was put back; hash (`1f31cdc5…`), owner and grants as before.
+
+| Condition | Case | Seen to fail |
+|---|---|---|
+| a paper's company | `documents`: "counts a filed paper only where it belongs", "in the company it was given to, not in another that shares the customer" | yes, that case alone |
+| its requirement | `documents`: "not when a paper of the right kind is filed under another requirement", and "… under no requirement" | yes, both, and the next row's case, whose bill then counts as the bill |
+| its accepted kind | `documents`: "not when the requirement does not accept a paper of its kind" | yes, that case alone |
+| the `site_photos` key | `field-jobs`: "meets the site photos alone with a tagged photo: the other papers stay missing" | yes, that case alone |
+| the photo's removed file | `field-jobs`: "stops counting a site photo whose file was deleted" | yes, that case alone |
+| the photo's company | none can be written | no: with it out, all 86 pass |
+
+*The photo's company:* `survey_photos_project_fk` holds (`project_id`, `entity_id`) to the project's own row, and the right to ask has already held that project to the company asked. A photo of one company on another's project, its survey and file both of the photo's company, was refused by that constraint (tried as the table owner, rolled back).
+
+In `field-jobs.test.ts` two older cases now share one helper for what a survey still misses; what they assert is unchanged.
+
+**Seat 1's review (lane 882)** came onto this branch while the lane ran, and is taken in.
+- Its first finding is the nudge's, done above.
+- Its second, the extra save in `handover.spec.ts:82` to `:85`, is left for the lead: the brief says not to touch that file. `feat/vs-shell`'s save is on `main` (`bf1d302c1`), so it can go now, with a run of that journey.
+- Its third asks for no change.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| typecheck of `web`, `@shakti/db`, `@shakti/domain` | passed |
+| eslint on `apps/web/src/workers`, `packages/db/tests/security`, `packages/domain/tests/commands` | clean |
+| `outbox.test.ts` | 20 passed |
+| `documents.test.ts`, first on the fresh database | 67 passed |
+| `field-jobs.test.ts`, after it | 19 passed |
+| `@shakti/db` security suite, whole, after those and the probes | running |
+| `format:check` | one file fails, not of this lane: below |
+
+**For the lead: `format:check` fails on the merge line.** `apps/web/src/app/(bos)/imports/[entityId]/[jobId]/page.tsx:94` is one line too long, from the merge `383f010c4` of `fix/fu-stock-lists` into `fix/fu-calls-lists`. The tip of `fix/fu-calls-lists` (`49d0be684`) has the same line, so its own CI would stop there too. The three files of this lane are formatted. Prettier's own rewrite of that line mends it; it is product code, so it was not changed here.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 882, cloud): the independent review
