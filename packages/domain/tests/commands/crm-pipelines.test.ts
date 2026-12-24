@@ -9,7 +9,6 @@ import {
   principalFor,
   stageId,
   testPhone,
-  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,13 +28,14 @@ import {
 import { setDispositions } from '../../src/commands/crm/set-dispositions';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
+import { pipelineMaker, stagesOf } from '../fixtures/pipelines';
 
 // Pipelines and call outcomes are shared set-up the other suites read, so every test works on
 // pipelines and outcome scopes it makes itself and removes afterwards; the seed tests change the
 // seeded rows and put them back.
 
-const RUN = testTag(8);
-const made = { pipelines: [] as string[] };
+const pipelines = pipelineMaker();
+const testPipeline = pipelines.make;
 
 let exec: Principal;
 let execOne: Principal;
@@ -57,11 +57,8 @@ afterAll(async () => {
   await asMigrator(async (m) => {
     await m`delete from call_dispositions where created_by = any(${[exec.id, execOne.id, execTwo.id, execThree.id]}::uuid[])`;
     await m`update call_dispositions set archived_at = null where entity_id is null and segment is null and created_by is null`;
-    const ids = made.pipelines;
-    await m`delete from opportunities where pipeline_id = any(${ids}::uuid[])`;
-    await m`delete from pipeline_stages where pipeline_id = any(${ids}::uuid[])`;
-    await m`delete from pipelines where id = any(${ids}::uuid[])`;
   });
+  await pipelines.clean();
   await closeDb();
 });
 
@@ -75,52 +72,6 @@ function refusal(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => undefined,
     (e: unknown) => e,
-  );
-}
-
-/** A pipeline of this run with the six standard stages; `entityId` null for a group pipeline. */
-async function testPipeline(entityId: number | null = null): Promise<{
-  id: string;
-  key: string;
-  stages: Record<'new' | 'contacted' | 'qualified' | 'quoted' | 'won' | 'lost', string>;
-}> {
-  const id = newId();
-  const key = `c3-${RUN}-${made.pipelines.length.toString()}`;
-  made.pipelines.push(id);
-  const keys = ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost'] as const;
-  const stages = Object.fromEntries(keys.map((k) => [k, newId()])) as Record<
-    (typeof keys)[number],
-    string
-  >;
-  await asMigrator(async (m) => {
-    await m`insert into pipelines (id, entity_id, key, name, segment)
-            values (${id}, ${entityId}, ${key}, 'Test pipeline', 'farmer_pumps')`;
-    for (const [i, k] of keys.entries()) {
-      const kind = k === 'won' || k === 'lost' ? k : 'open';
-      await m`insert into pipeline_stages (id, pipeline_id, entity_id, key, name, position, kind)
-              values (${stages[k]}, ${id}, ${entityId}, ${k}, ${k.charAt(0).toUpperCase() + k.slice(1)},
-                      ${i + 1}, ${kind})`;
-    }
-  });
-  return { id, key, stages };
-}
-
-async function stagesOf(pipelineId: string) {
-  return asMigrator(
-    (m) => m<
-      {
-        id: string;
-        key: string;
-        name: string;
-        position: number;
-        kind: string;
-        archived: boolean;
-        rules: unknown;
-      }[]
-    >`
-      select id, key, name, position, kind, archived_at is not null as archived,
-             stage_exit_rules_json as rules
-        from pipeline_stages where pipeline_id = ${pipelineId} order by position`,
   );
 }
 

@@ -115,6 +115,75 @@ export type StageSettingsListDto = z.infer<typeof StageSettingsListDto>;
 export const ArchiveStageInput = z.object({ stageId: IdSchema }).strict();
 export type ArchiveStageInput = z.infer<typeof ArchiveStageInput>;
 
+/** Rows of a pipeline's form at most: its live stages, the new ones and the ones being removed. */
+export const PIPELINE_FORM_ROWS_MAX = 60;
+
+/**
+ * One stage of a pipeline's form: kept (or new, with no id yet) as the person left it, or marked as
+ * removed, which changes nothing else of it.
+ */
+export const SavedStageInput = z.discriminatedUnion('removed', [
+  z
+    .object({
+      removed: z.literal(false),
+      id: IdSchema.nullable(),
+      name: Name,
+      /** The details a lead must have before it leaves the stage; none for Won and Lost. */
+      requiredFields: RequiredFields,
+    })
+    .strict(),
+  z.object({ removed: z.literal(true), id: IdSchema }).strict(),
+]);
+export type SavedStageInput = z.infer<typeof SavedStageInput>;
+
+/** What a pipeline's form showed when it was opened, as `PipelineSettingsViewDto` gave it. */
+const OpenedPipeline = z
+  .object({
+    name: z.string().max(200),
+    lockHours: z.number().int(),
+    firstContactSlaMinutes: z.number().int().nullable(),
+    stages: z
+      .array(
+        z
+          .object({
+            id: IdSchema,
+            name: z.string().max(200),
+            requiredFields: z.array(StageExitFieldSchema).max(20),
+          })
+          .strict(),
+      )
+      .max(PIPELINE_FORM_ROWS_MAX),
+  })
+  .strict();
+
+/**
+ * `crm.pipeline.save`: a pipeline and all its stages as the person left the form, saved at once.
+ * `stages` holds every stage of `opened` once, in the order of the form: the open stages, the new
+ * and the removed ones among them, then Won and Lost. `opened` is what the person was looking at,
+ * so a pipeline somebody else changed meanwhile is refused and never overwritten.
+ */
+export const SavePipelineInput = z
+  .object({
+    pipelineId: IdSchema,
+    opened: OpenedPipeline,
+    name: Name,
+    lockHours: LockHoursSchema,
+    firstContactSlaMinutes: FirstContactSlaSchema.nullable(),
+    stages: z
+      .array(SavedStageInput)
+      .min(1)
+      .max(PIPELINE_FORM_ROWS_MAX)
+      .refine(
+        (v) => {
+          const ids = v.flatMap((s) => (s.id === null ? [] : [s.id]));
+          return new Set(ids).size === ids.length;
+        },
+        { error: 'each stage once' },
+      ),
+  })
+  .strict();
+export type SavePipelineInput = z.infer<typeof SavePipelineInput>;
+
 // --- Call outcomes ----------------------------------------------------------------------------
 
 /** A scope of set-up rows: the group (`entityId` null) or one company, one segment or all. */
