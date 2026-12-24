@@ -277,7 +277,7 @@ export async function listOrderView(
   });
 }
 
-type RowWithoutPrices = {
+interface RowWithoutPrices {
   id: string;
   entityId: number;
   soNo: string;
@@ -287,7 +287,7 @@ type RowWithoutPrices = {
   since: Date | string | null;
   createdAt: Date | string;
   sortValue: string;
-};
+}
 
 /** The filters of the two definers below, in their order after the view. */
 const filtersWithoutPrices = (input: Filter, accounts: readonly string[] | null) => sql`
@@ -347,10 +347,15 @@ export async function listOrderViewWithoutPrices(
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return OrderViewPageWithoutPricesDto.parse({
-    items: page.map(({ sortValue: _place, since, createdAt, ...row }) => ({
-      ...row,
-      since: since === null ? null : new Date(since).toISOString(),
-      createdAt: new Date(createdAt).toISOString(),
+    items: page.map((row) => ({
+      id: row.id,
+      entityId: row.entityId,
+      soNo: row.soNo,
+      state: row.state,
+      customerName: row.customerName,
+      wait: row.wait,
+      since: row.since === null ? null : new Date(row.since).toISOString(),
+      createdAt: new Date(row.createdAt).toISOString(),
     })),
     nextCursor:
       rows.length > input.limit && last !== undefined
