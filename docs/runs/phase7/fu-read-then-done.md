@@ -339,4 +339,10 @@ Four that look unsafe and are not: `crm.lead.reassign_all` says *every open lead
 2. `procurement.po.update` leaves no trace of a changed quantity or rate. I put it with `feat/vs-buying`; it is a fault of its own.
 3. Assumption: a command that only sets one value, where the last word stays, is a row marked low when the older value was on the page, and safe when the press names the whole effect (a switch, a target).
 
+### 24-12-2026, the lead: rows for the list
+
+- `crm.opportunity.stage.move`: a page read before the lead moved on sends it back without a word (review 2 of `feat/vs-leads`, D7).
+- `projects.project.assign`, `projects.subsidy.application.update` and the gate's answer: given out to `feat/vs-projects`.
+- `crm.disposition.set`, `crm.score_rule.set`, `projects.template.publish`, `projects.checklist.publish`, `documents.requirement.set`: given out to `feat/vs-settings-work`.
+
 ## Review
