@@ -508,6 +508,10 @@ What the page says is what is stored, or it says that it does not know. S1 to S9
 
 This and the data's findings make one round: `report: vs-sales fixes`. Seat 1 looks at the screens again, seat 20 at the data.
 
+### 25-12-2026, the lead: the comma is mended in the kit
+
+S4 and S7 (a comma typed as a point, "1,000" as a number) are one fault of the kit's `typedNumber()`, found in Stock as well. `feat/vs-stock` mends `packages/ui/src/number-value.ts` for the whole product: a comma counts only where it groups thousands, any other is refused in words. Do not mend that file here: build the builder's lines on it (what was typed stays in the box, is judged as typed, and nothing is rounded at the press), and take the file from `feat/vs-stock` once `report: vs-stock ready` stands there.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
