@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { PriceSheetDto, PriceSheetRowDto } from '@shakti/contracts';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
@@ -238,6 +239,46 @@ it('reads out a run of saved prices once', async () => {
   }, 3000);
 });
 
+it('keeps the counts of the search shown when a price typed under another is answered', async () => {
+  let show: (page: { counts: PriceSheetDto['counts']; asked: { q?: string } }) => void = () => {};
+  function Page() {
+    const [page, setPage] = useState<{ counts: PriceSheetDto['counts']; asked: { q?: string } }>({
+      counts: { not_priced: 1, changed: 0, all: 1 },
+      asked: { q: 'pump 1' },
+    });
+    useEffect(() => {
+      show = setPage;
+    }, []);
+    return (
+      <TypedPricesHolder priceListId={LIST} {...page}>
+        <SheetTabs priceListId={LIST} open="not_priced" params={{}} />
+        <PriceSheet first={sheet(rows)} input={{ priceListId: LIST }} typing listName="Retail" />
+      </TypedPricesHolder>
+    );
+  }
+  const tabs = () => document.querySelector('nav')?.textContent;
+  const counted = (not_priced: number, changed: number, all: number) =>
+    ({ ok: true, data: sheet([rows[0]], { not_priced, changed, all }) }) as const;
+  await unmount();
+  await mount(<Page />);
+  await type(1, '10');
+  await press('Enter');
+  await save.answer(0, saved('10.00'));
+  // The search is taken away while its row is read again.
+  await acted(() => {
+    show({ counts: { not_priced: 96, changed: 19, all: 119 }, asked: {} });
+  });
+  expect(tabs()).toBe('Not priced 96Changed 19All 119');
+  await read.answer(0, counted(0, 1, 1));
+  expect(tabs()).toBe('Not priced 96Changed 19All 119');
+  expect(read.action.mock.calls.map(([asked]) => (asked as { q?: string }).q)).toEqual([
+    'pump 1',
+    undefined,
+  ]);
+  await read.answer(1, counted(95, 20, 119));
+  expect(tabs()).toBe('Not priced 95Changed 20All 119');
+});
+
 /**
  * A server that keeps what it is sent, by its key as the real one does, and may lose the way: the
  * price is stored and its answer never comes, or nothing comes at all.
@@ -328,6 +369,19 @@ describe('against what the database holds', () => {
     await settled();
     expect(inDatabase(2)).toBe('888.00');
     expect([box(2).value, failed(2), asksBeforeLeaving()]).toEqual(['888', false, false]);
+  });
+
+  it('asks before leaving while it finds out what a lost price became', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(2, '888');
+    actions.readPriceSheet = read.action;
+    await acted(() => {
+      box(2).focus();
+    });
+    await press('Escape');
+    expect(read.action).toHaveBeenCalledOnce();
+    expect([rowOf(2)?.includes(words.checking), asksBeforeLeaving()]).toEqual([true, true]);
   });
 
   it('never says Saved over another price: 901 lost, 902, then 901 again', async () => {
@@ -481,6 +535,29 @@ describe('against what the database holds', () => {
       await save.answer(0, saved('10.00'));
       await settled();
       expect(question()).not.toBeNull();
+    });
+
+    it('looks once more as the question is answered, and approves over nothing unsaved', async () => {
+      const sent = vi.fn(() => Promise.resolve({ ok: true, data: {} }));
+      actions.approvePriceList = sent;
+      await approve();
+      await settled();
+      const confirm = () => {
+        const last = question()?.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (!last) throw new Error('nothing is asked');
+        return click(last);
+      };
+      await type(1, 'forty');
+      await confirm();
+      await settled();
+      expect(sent).not.toHaveBeenCalled();
+      expect(question()).toBeNull();
+      await enter(1, '40');
+      await approve();
+      await settled();
+      await confirm();
+      await settled();
+      expect(sent).toHaveBeenCalledOnce();
     });
   });
 });

@@ -12,12 +12,25 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as PriceReaders from '../../src/queries/pricing/price-readers';
 import { listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
 import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
 import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
+
+/** Whether the queries' own check is left out, to see what the database refuses by itself. */
+const own = vi.hoisted(() => ({ check: true }));
+vi.mock('../../src/queries/pricing/price-readers', async (original) => {
+  const all = await original<typeof PriceReaders>();
+  return {
+    ...all,
+    checkPriceReader: (...asked: Parameters<typeof all.checkPriceReader>) => {
+      if (own.check) all.checkPriceReader(...asked);
+    },
+  };
+});
 
 // Prices and items: what every tier asks for an item, on whose list, and a list typed down. The
 // catalogue is shared, so this file's rows carry a tag in their name and each read searches for it;
@@ -396,6 +409,17 @@ describe('a price list typed down', () => {
     expect(rows(one)).toEqual([['pump', '900.00', '899.95', '-0.05']]);
     expect(one.nextCursor).toBeNull();
     expect(one.counts).toEqual({ not_priced: 3, changed: 3, all: 7 });
+    // Typed under another search than the page shows by now: found all the same, and only counted.
+    for (const other of [{ q: `${tag} cable` }, { category: 'cable' }, { category: 'kit' }]) {
+      const alone = await sheet(exec, lists.aOwnDraft, {
+        view: 'all',
+        rowId: items.pump,
+        ...other,
+      });
+      expect(rows(alone)).toEqual([['pump', '900.00', '899.95', '-0.05']]);
+      const { counts } = await sheet(exec, lists.aOwnDraft, { view: 'all', ...other });
+      expect(alone.counts).toEqual(counts);
+    }
   });
 
   it('is not found for a list of a company outside the request', async () => {
@@ -567,6 +591,24 @@ describe('who reads the prices', () => {
           ctx.tx.execute(sql`select * from app.price_lists_in_force(1::smallint, '2026-11-20')`),
         ),
       ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+  });
+
+  it('is refused in every read by the database alone, were the query to forget its check', async () => {
+    const stock = await createTestPrincipal('inventory_manager', [E]);
+    const granted: Principal = {
+      ...stock,
+      permissions: [...stock.permissions, { key: 'pricing.read', scope: 'entity' }],
+    };
+    own.check = false;
+    try {
+      for (const [name, read] of Object.entries(READS)) {
+        await expect(asPrincipal(granted, read), name).rejects.toMatchObject({
+          cause: { code: '42501' },
+        });
+      }
+    } finally {
+      own.check = true;
     }
   });
 

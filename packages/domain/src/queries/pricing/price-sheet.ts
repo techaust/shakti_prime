@@ -86,14 +86,19 @@ const VIEW_WHERE: Record<PriceSheetView, SQL> = {
   all: sql`true`,
 };
 
-/** One page of the sheet, one row more than it holds. The change is worked out here, in paise. */
+/**
+ * One page of the sheet, one row more than it holds. The change is worked out here, in paise. A row
+ * asked for alone is found whatever the search: it was typed under another.
+ */
 export function priceSheetQuery(input: Filter, lists: Lists): SQL {
+  const searched =
+    input.rowId === undefined ? input : { ...input, q: undefined, category: undefined };
   const order = byName();
   const after = afterCursor(order, input.cursor);
   return sql`
     select s.kind, s.id, s.sku, s.name, s.unit, s.today::text as today, s.price::text as price,
            (s.price - s.today)::numeric(14, 2)::text as change, ${sortText(order)} as "sortValue"
-      from ${sheetRows(input, lists)}
+      from ${sheetRows(searched, lists)}
      where ${VIEW_WHERE[input.view]}
        ${input.rowId === undefined ? sql`` : sql`and s.id = ${input.rowId}::uuid`} ${after === undefined ? sql`` : sql`and ${after}`}
      order by ${sql.join(orderTerms(order), sql`, `)}

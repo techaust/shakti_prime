@@ -10,6 +10,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
+import { approvePriceList, createPriceList } from '../../src/commands/pricing/price-lists';
 import { setPrice } from '../../src/commands/pricing/set-price';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -38,6 +39,9 @@ const ids = {
 };
 /** A tier of this run's own: only one approved list a tier and company may stand on a day. */
 const tier = { id: newId(), code: `cq_${tag.toLowerCase()}` };
+/** Another, for the lists the commands make, and the items typed on them. */
+const draftTier = { id: newId(), code: `cd_${tag.toLowerCase()}` };
+const slips = { typed: newId(), undone: newId(), left: newId(), added: newId() };
 const PUMP_SPECS = {
   hp: 5,
   kw: 3.7,
@@ -68,7 +72,12 @@ beforeAll(async () => {
         (${ids.kitArchived}, ${`Q-${tag}-KZ`}, ${`${tag} old kit`}, now(), false)`;
       await tx`insert into kit_components (id, kit_id, item_id, qty) values
         (${newId()}, ${ids.kit}, ${ids.pumpA}, 1.000), (${newId()}, ${ids.kit}, ${ids.cable}, 30.500)`;
-      await tx`insert into price_tiers (id, code, name) values (${tier.id}, ${tier.code}, ${`Tier ${tag}`})`;
+      await tx`insert into price_tiers (id, code, name) values (${tier.id}, ${tier.code}, ${`Tier ${tag}`}),
+        (${draftTier.id}, ${draftTier.code}, ${`Draft tier ${tag}`})`;
+      for (const [name, id] of Object.entries(slips)) {
+        await tx`insert into items (id, sku, name, category, hsn, unit, specs_json) values
+          (${id}, ${`QD-${tag}-${name}`}, ${`Slip ${tag} ${name}`}, 'cable', '8544', 'metre', '{}')`;
+      }
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, effective_to, approved_by, approved_at) values
         (${ids.sharedList}, ${tier.id}, null, 1, '2026-04-01', '2099-01-01', ${exec.id}, now()),
         (${ids.nextList}, ${tier.id}, null, 2, '2099-01-01', '2099-06-01', ${exec.id}, now()),
@@ -102,10 +111,11 @@ beforeAll(async () => {
 afterAll(async () => {
   await asMigrator(
     (m) =>
-      m`update price_lists set archived_at = now() where tier_id = ${tier.id} and archived_at is null`,
+      m`update price_lists set archived_at = now() where tier_id in (${tier.id}, ${draftTier.id}) and archived_at is null`,
   );
   await asMigrator(
-    (m) => m`update price_tiers set is_active = false, archived_at = now() where id = ${tier.id}`,
+    (m) =>
+      m`update price_tiers set is_active = false, archived_at = now() where id in (${tier.id}, ${draftTier.id})`,
   );
 });
 
@@ -254,6 +264,85 @@ describe('listKitPrices and listPriceChanges (Price Master)', () => {
     expect(items.map((c) => [c.version, c.newPrice, c.countsFrom])).toEqual([
       [2, '20.00', '2099-01-01'],
       [1, '10.00', today],
+    ]);
+  });
+});
+
+describe('listPriceChanges of what was tried on a draft', () => {
+  const later = (days: number) => istCalendarDate(new Date(Date.now() + days * 86_400_000));
+  const create = (effectiveFrom: string) =>
+    asPrincipal(exec, (context) =>
+      runCommand(
+        createPriceList,
+        { context, audit, outbox },
+        { tierCode: draftTier.code, effectiveFrom },
+      ),
+    );
+  const approve = (priceListId: string) =>
+    asPrincipal(exec, (context) =>
+      runCommand(approvePriceList, { context, audit, outbox }, { priceListId }),
+    );
+  const type = (priceListId: string, itemId: string, price: string) =>
+    asPrincipal(exec, (context) =>
+      runCommand(setPrice, { context, audit, outbox }, { priceListId, itemId, price }),
+    );
+  const changesOf = async (itemId: string) =>
+    (await asPrincipal(reader(), (ctx) => listPriceChanges(ctx, { itemId }))).items.map((c) => [
+      c.version,
+      c.oldPrice,
+      c.newPrice,
+      c.countsFrom,
+    ]);
+
+  it('says the price a list started with once, never the slips before it', async () => {
+    const today = istCalendarDate(new Date());
+    // In use, and changed while it counts: both changes stand.
+    const first = await create(today);
+    await type(first.id, slips.typed, '100.00');
+    await type(first.id, slips.undone, '50.00');
+    await type(first.id, slips.left, '70.00');
+    await approve(first.id);
+    // The next one: a slip and its mend, one typed and typed back, one only copied, one new.
+    const next = await create(later(30));
+    await type(next.id, slips.typed, '100200300.00');
+    await type(next.id, slips.typed, '120.00');
+    await type(next.id, slips.undone, '5000.00');
+    await type(next.id, slips.undone, '50.00');
+    await type(next.id, slips.added, '9.00');
+    await type(next.id, slips.added, '90.00');
+    await approve(next.id);
+    const [a, b] = [first.version, next.version];
+    expect(await changesOf(slips.typed)).toEqual([
+      [b, '100.00', '120.00', later(30)],
+      [a, null, '100.00', today],
+    ]);
+    expect(await changesOf(slips.undone)).toEqual([[a, null, '50.00', today]]);
+    expect(await changesOf(slips.left)).toEqual([[a, null, '70.00', today]]);
+    expect(await changesOf(slips.added)).toEqual([[b, null, '90.00', later(30)]]);
+
+    // Approved and waiting for its day: a change of it is still the one price it starts with.
+    await type(next.id, slips.typed, '125.00');
+    // On the list in use each change counted from its own day.
+    await type(first.id, slips.typed, '101.00');
+    await type(first.id, slips.typed, '102.00');
+    expect(await changesOf(slips.typed)).toEqual([
+      [a, '101.00', '102.00', today],
+      [a, '100.00', '101.00', today],
+      [b, '100.00', '125.00', later(30)],
+      [a, null, '100.00', today],
+    ]);
+    // A page at a time, the same rows.
+    const one = await asPrincipal(reader(), (ctx) =>
+      listPriceChanges(ctx, { itemId: slips.typed, limit: 2 }),
+    );
+    const rest = await asPrincipal(reader(), (ctx) =>
+      listPriceChanges(ctx, { itemId: slips.typed, cursor: one.nextCursor ?? undefined }),
+    );
+    expect([...one.items, ...rest.items].map((c) => c.newPrice)).toEqual([
+      '102.00',
+      '101.00',
+      '125.00',
+      '100.00',
     ]);
   });
 });

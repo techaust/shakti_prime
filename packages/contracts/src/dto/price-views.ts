@@ -168,7 +168,10 @@ export const ReadPriceSheetInput = z
     view: PriceSheetViewSchema.default('not_priced'),
     q: SearchSchema.optional(),
     category: z.union([ItemCategorySchema, z.literal('kit')]).optional(),
-    /** One item or kit alone, as it stands after its price was typed; the counts stay whole. */
+    /**
+     * One item or kit alone, as it stands after its price was typed, whatever the search and the
+     * category, which the counts keep to.
+     */
     rowId: IdSchema.optional(),
     cursor: CursorSchema.optional(),
     limit: PageSizeSchema,

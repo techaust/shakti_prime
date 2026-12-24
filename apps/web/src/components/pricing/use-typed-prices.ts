@@ -29,6 +29,9 @@ export interface NoLongerDraft {
   approvedAt: string | null;
 }
 
+type Asked = Pick<ReadPriceSheetInput, 'q' | 'category'>;
+const sameSearch = (a: Asked, b: Asked) => a.q === b.q && a.category === b.category;
+
 const SAVED_SHOWN_MS = 4000;
 /** How long the saving rests before the run of saved prices is read out once. */
 const RUN_ENDS_MS = 1200;
@@ -57,7 +60,7 @@ export function useTypedPrices({
   priceListId: string;
   counts: PriceSheetCountsDto | null;
   /** What the counts were read for: the search and the kind. */
-  asked: Pick<ReadPriceSheetInput, 'q' | 'category'>;
+  asked: Asked;
   /** The list was approved or withdrawn meanwhile: the page is out of date. */
   onNoLongerDraft: () => void;
 }) {
@@ -85,6 +88,11 @@ export function useTypedPrices({
   const onTheWay = useRef(new Map<string, Promise<void>>());
   /** The boxes as they are now, which an answer that comes later asks; only `change()` writes it. */
   const latest = useRef(boxes);
+  /** The search the page shows now, which may be another than when a price was sent. */
+  const search = useRef(asked);
+  useEffect(() => {
+    search.current = asked;
+  }, [asked]);
   const here = useRef(true);
   const ended = useRef(false);
   useEffect(() => {
@@ -120,9 +128,15 @@ export function useTypedPrices({
   /** Reads one row as the database holds it, with the counts, and whether the list is a draft yet. */
   const readRow = useCallback(
     async (id: string) => {
-      const answer = await settle(() =>
-        readPriceSheet({ priceListId, ...asked, view: 'all', rowId: id, limit: 1 }),
-      );
+      const read = (within: Asked) =>
+        settle(() => readPriceSheet({ priceListId, ...within, view: 'all', rowId: id, limit: 1 }));
+      let within = search.current;
+      let answer = await read(within);
+      // The counts are of a search the page has left: they are asked again for the one it shows.
+      while (answer.ok && !sameSearch(within, search.current)) {
+        within = search.current;
+        answer = await read(within);
+      }
       if (!answer.ok) return answer;
       const { list, approvedByName, counts: now, items }: PriceSheetDto = answer.data;
       const [fresh] = items;
@@ -135,7 +149,7 @@ export function useTypedPrices({
       }
       return { ok: true as const, price: fresh?.price };
     },
-    [asked, onNoLongerDraft, priceListId],
+    [onNoLongerDraft, priceListId],
   );
 
   /** Sends one price and says what came of it, once that is known. */
