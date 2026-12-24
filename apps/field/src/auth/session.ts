@@ -868,16 +868,19 @@ export function createSession(
     },
 
     async choosePin(pin: string): Promise<void> {
+      if (leaving) return;
       await store.savePin(pin);
       await opened();
     },
 
     /** The PIN typed; answers the tries left after a wrong one, or none when it opened. */
     async unlockWithPin(pin: string): Promise<{ triesLeft: number } | undefined> {
+      // Being signed out or emptied, which takes the PIN away: it neither opens nor counts.
+      if (leaving) return undefined;
       const at = signIn;
       const matches = await store.pinMatches(pin);
       const tries = matches ? 0 : (await store.pinTries()) + 1;
-      // Signed out or emptied as it was read: there is no PIN any more, right or wrong.
+      // The same, begun as it was read.
       if (signIn !== at) return undefined;
       if (matches) {
         await store.savePinTries(0);

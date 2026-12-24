@@ -248,6 +248,8 @@ export function createTokenStore() {
      * (`alertTokenOf`).
      */
     async clear(): Promise<void> {
+      // After what is on its way in: a PIN being typed as the office ends the sign-in.
+      await Promise.allSettled([...writing]);
       await Promise.all([
         remove(KEYS.refreshToken),
         remove(KEYS.refreshTokenEnds),

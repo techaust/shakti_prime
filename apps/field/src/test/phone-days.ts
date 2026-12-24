@@ -112,6 +112,8 @@ interface SignedIn {
   /** Whether the office waits for it to empty itself, and whether it ever ordered that. */
   toEmpty: boolean;
   ordered: boolean;
+  /** The phone was told: the order can be taken back no more. */
+  told: boolean;
   live: string;
   previous: string | undefined;
   rotatedAt: number;
@@ -185,7 +187,7 @@ function createOffice(
       row.ordered = true;
     },
     withdraw: () => {
-      if (row !== undefined) row.toEmpty = false;
+      if (row?.told === false) row.toEmpty = false;
     },
     everOrdered: (phone: string) => rows.get(phone)?.ordered === true,
     toEmpty: () => row?.toEmpty === true,
@@ -203,15 +205,21 @@ function createOffice(
       if (row === undefined) return { ok: true, data: { ended: false, empty: false } };
       const own = signInOf(token) === row.number;
       if (own && emptied !== undefined) row.toEmpty = false;
+      row.told ||= row.toEmpty;
       return { ok: true, data: { ended: own && row.ended, empty: row.toEmpty } };
     },
     signIn(phone: string): ApiResult<MobileTokenResponse> {
-      if (rows.get(phone)?.toEmpty === true) return { ok: false, reason: 'phone_to_empty' };
+      const before = rows.get(phone);
+      if (before?.toEmpty === true) {
+        before.told = true;
+        return { ok: false, reason: 'phone_to_empty' };
+      }
       const number = (signIns += 1);
       row = {
         number,
         toEmpty: false,
         ordered: false,
+        told: false,
         live: `refresh-${String(number)}-0`,
         previous: undefined,
         rotatedAt: 0,
