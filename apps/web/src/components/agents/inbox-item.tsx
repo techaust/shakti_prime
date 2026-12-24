@@ -29,6 +29,7 @@ import { BesideHead, roomForBar } from '../assistants/beside-head';
 import { DateTime, momentValues } from '../date-time';
 import { ErrorFact, FailureMessage, useFieldFailure } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
+import { useAssistantName } from './assistant-name';
 import { useInboxWords } from './inbox-words';
 import { WroteAgain } from './wrote-again';
 
@@ -88,11 +89,12 @@ export function InboxItem({
 }) {
   const t = useTranslations('agentInbox');
   const words = useInboxWords();
+  const assistant = useAssistantName();
   const kind = kindOf(groupOf(item));
   const yourself = actYourself(item);
   const quote = suggestedQuote(item);
   const record = recordOf(item);
-  const agent = words.agent(item);
+  const agent = assistant(item.agent);
   const lesser = lesserDecision(item);
   const own = quote ? { href: builderOf(item), name: 'openQuote' as const } : record;
   return (

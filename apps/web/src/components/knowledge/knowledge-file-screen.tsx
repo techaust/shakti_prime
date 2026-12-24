@@ -6,7 +6,7 @@ import type {
   KnowledgeFileTextDto,
   RulesFromFileDto,
 } from '@shakti/contracts';
-import { Button, StatusBadge, toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { ChangeIcon, CloseIcon, DownloadIcon, LookIcon, TryAgainIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
@@ -14,7 +14,6 @@ import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -25,7 +24,7 @@ import {
   reindexKnowledgeFile,
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
-import { filesHref, ruleHref } from '../../screens/knowledge';
+import { filesHref } from '../../screens/knowledge';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -38,7 +37,10 @@ import { CORRECT_FORM } from './parts';
 // Only who may change the vault corrects a recording, and seldom.
 const CorrectWords = dynamic(() => import('./correct-words').then((m) => m.CorrectWords));
 const RecordingPlayer = dynamic(() => import('./recording-player').then((m) => m.RecordingPlayer));
-const FileStanding = dynamic(() => import('./file-standing').then((m) => m.FileStanding));
+const loadStanding = () => import('./file-standing');
+const FileStanding = dynamic(() => loadStanding().then((m) => m.FileStanding));
+const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
+const RulesOfFile = dynamic(() => import('./rules-of-file').then((m) => m.RulesOfFile));
 
 /** How often the file is read again while it is being transcribed and read. */
 const REFRESH_MS = 4_000;
@@ -215,15 +217,7 @@ export function KnowledgeFileScreen({
       {...(file.state === 'indexed'
         ? {}
         : {
-            badge: (
-              <StatusBadge
-                tone={
-                  file.state === 'failed' ? 'danger' : file.state === 'waiting' ? 'info' : 'neutral'
-                }
-              >
-                {t(`state.${file.state}`)}
-              </StatusBadge>
-            ),
+            badge: <FileBadge state={file.state} />,
           })}
       {...(correcting
         ? {
@@ -365,39 +359,4 @@ export function KnowledgeFileScreen({
           ]),
     ];
   }
-}
-
-/** The rules a file gave, each opening in the Playbook. */
-function RulesOfFile({ rules }: { rules: RulesFromFileDto }) {
-  const t = useTranslations('knowledge.file.rules');
-  const playbook = useTranslations('playbook');
-  return (
-    <div className="flex flex-col gap-3">
-      {rules.rules.length === 0 ? (
-        <p className="text-text-muted">{t('none')}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {rules.rules.map((rule) => (
-            <li key={rule.id} className="flex flex-col gap-0.5">
-              <Link
-                href={ruleHref(rule.id)}
-                className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start break-words underline-offset-4 hover:underline"
-              >
-                {rule.title}
-              </Link>
-              <span className="text-text-muted text-body-dense">
-                {playbook(`state.${rule.state}`)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {rules.more ? (
-        <p className="text-text-muted">{t('more', { count: rules.rules.length })}</p>
-      ) : null}
-      <Button asChild variant="secondary" size="sm" className="self-start">
-        <Link href="/knowledge/playbook">{t('openPlaybook')}</Link>
-      </Button>
-    </div>
-  );
 }

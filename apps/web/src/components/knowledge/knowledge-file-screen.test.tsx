@@ -109,6 +109,7 @@ beforeAll(() =>
   Promise.all([
     import('./marked'),
     import('./file-standing'),
+    import('./rules-of-file'),
     import('./recording-player'),
     import('./correct-words'),
     import('@shakti/ui/notice-band'),

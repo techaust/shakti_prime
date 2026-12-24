@@ -80,9 +80,9 @@ const sent = (action: { mock: { calls: unknown[][] } }) =>
 beforeAll(() =>
   Promise.all([
     import('./inbox-item'),
+    import('./inbox-notes'),
     import('./inbox-question'),
     import('@shakti/ui/held-notice'),
-    import('@shakti/ui/notice-band'),
   ]),
 );
 beforeEach(() => {

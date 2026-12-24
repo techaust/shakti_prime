@@ -122,7 +122,9 @@ const lastButton = (name: string) =>
   there([...document.querySelectorAll('button')].filter((b) => b.textContent === name).at(-1));
 
 // The parts that load when they are used are there at once.
-beforeAll(() => Promise.all([import('./rule-pane'), import('@shakti/ui/notice-band')]));
+beforeAll(() =>
+  Promise.all([import('./rule-pane'), import('./rule-question'), import('@shakti/ui/notice-band')]),
+);
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   for (const action of Object.values(actions)) action.mockReset();

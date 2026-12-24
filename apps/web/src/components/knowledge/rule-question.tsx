@@ -1,0 +1,91 @@
+'use client';
+
+import type { PlaybookDirectiveDto } from '@shakti/contracts';
+import { Question } from '@shakti/ui/question';
+import { useTranslations } from 'next-intl';
+import { FailureMessage } from '../screens/failure';
+import type { CommandFailure } from '../screens/use-command';
+import type { RuleAct } from './rule-pane';
+
+/** The most letters a reason holds (`PlaybookNoteSchema`). */
+const NOTE_MAX = 300;
+
+/** What is being asked, about the rule it was asked for. */
+export type AskedOfRule = Exclude<RuleAct, { kind: 'edit' }> & { rule: PlaybookDirectiveDto };
+
+/** The question before a rule is approved or retired, or a clash settled; the last two say why. */
+export function RuleQuestion({
+  asked,
+  pending,
+  failure,
+  onAnswer,
+  onClose,
+}: {
+  asked: AskedOfRule;
+  pending: boolean;
+  /** Why the last try was refused. */
+  failure: CommandFailure | undefined;
+  onAnswer: (note: string) => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations('playbook');
+  const { title } = asked.rule;
+  const why = (label: string, missingText: string) => ({
+    label,
+    required: true,
+    maxLength: NOTE_MAX,
+    missingText,
+  });
+  const words = () => {
+    if (asked.kind === 'approve') {
+      return {
+        title: t('approve.title'),
+        detail: t('approve.detail', { title }),
+        confirmLabel: t('approve.approveButton'),
+        keepLabel: t('approve.notYet'),
+      };
+    }
+    if (asked.kind === 'retire') {
+      const draft = asked.rule.state === 'draft';
+      return {
+        title: t('retire.title'),
+        detail: t(draft ? 'retire.draftDetail' : 'retire.detail', { title }),
+        confirmLabel: t('retire.openButton'),
+        keepLabel: t('retire.keepIt'),
+        serious: true,
+        reason: why(t(draft ? 'retire.whyDraft' : 'retire.why'), t('retire.whyMissing')),
+      };
+    }
+    const both = asked.resolution === 'not_a_conflict';
+    return {
+      title: t(both ? 'bothHold.title' : 'retireOther.title'),
+      detail: t(both ? 'bothHold.detail' : 'retireOther.detail', { title: asked.otherTitle }),
+      confirmLabel: t(both ? 'bothHold.confirm' : 'retireOther.confirm'),
+      keepLabel: t(both ? 'bothHold.keepIt' : 'retireOther.keepIt'),
+      serious: !both,
+      reason: why(
+        t(both ? 'bothHold.why' : 'retireOther.why'),
+        t(both ? 'bothHold.whyMissing' : 'retire.whyMissing'),
+      ),
+    };
+  };
+  return (
+    <Question
+      {...words()}
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      failed={t('questionFailed')}
+      // Opened from More, whose item has gone by then: the rule itself takes the focus.
+      returnFocusTo={() => [
+        [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find(
+          (section) => section.getAttribute('aria-label') === title,
+        ),
+      ]}
+      pending={pending}
+      error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
+      onConfirm={onAnswer}
+    />
+  );
+}

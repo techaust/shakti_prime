@@ -2,13 +2,7 @@
 
 import type { InboxItemDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import {
-  AGENT_ROLES,
-  agentNameKey,
-  SEGMENTS,
-  TASK_KINDS,
-  TEMPLATE_OCCASION_VALUES,
-} from '../../screens/contract-values';
+import { SEGMENTS, TASK_KINDS, TEMPLATE_OCCASION_VALUES } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
 import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
 import { groupOf, kindOf } from '../../screens/inbox';
@@ -18,7 +12,6 @@ type Summary = InboxItemDto['summary'][number];
 /** What the inbox says of an item, from its facts: the list, the item and its question use these. */
 export function useInboxWords() {
   const t = useTranslations('agentInbox');
-  const names = useTranslations('agents.names');
   const occasions = useTranslations('agents.inbox.occasion');
   const segments = useTranslations('activity.values.segment');
   const tasks = useTranslations('customers.tasks.kind');
@@ -130,11 +123,6 @@ export function useInboxWords() {
         case 'other':
           return null;
       }
-    },
-    /** The assistant's plain name, or none for one this screen does not know. */
-    agent: (item: Pick<InboxItemDto, 'agent'>): string | null => {
-      const agent = AGENT_ROLES.find((a) => a === item.agent);
-      return agent === undefined ? null : names(agentNameKey(agent));
     },
   };
 }

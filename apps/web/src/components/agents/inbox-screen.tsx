@@ -1,7 +1,7 @@
 'use client';
 
 import type { InboxItemDto, InboxPageDto, InboxWaitingDto } from '@shakti/contracts';
-import { Button, EmptyState, toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
@@ -48,7 +48,7 @@ import {
   type InboxPress,
 } from '../../screens/inbox';
 import { DateTime } from '../date-time';
-import { ErrorFact, FailureMessage } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
@@ -70,7 +70,10 @@ const loadNotice = () => import('@shakti/ui/held-notice');
 const ListFilters = dynamic(() => import('../shell/list-filters').then((m) => m.ListFilters));
 const InboxItem = dynamic(() => loadItem().then((m) => m.InboxItem));
 const HeldNotice = dynamic(() => loadNotice().then((m) => m.HeldNotice));
-const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
+const loadNotes = () => import('./inbox-notes');
+const Refused = dynamic(() => loadNotes().then((m) => m.Refused));
+const Gone = dynamic(() => loadNotes().then((m) => m.Gone));
+const Nothing = dynamic(() => loadNotes().then((m) => m.Nothing));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 
 /** The question a deciding key asks loads when a key first asks it. */
@@ -420,26 +423,14 @@ export function InboxScreen({
         ) : null}
       </div>
       {refused.map(([id, refusal]) => (
-        <NoticeBand
+        <Refused
           key={id}
-          tone="failed"
-          title={t('refused.title', { what: whatOf(list.known[id]) })}
-          detail={
-            <>
-              <ErrorFact reason={refusal.failure.error} />
-              {left.includes(id) ? null : ` ${t('refused.kept')}`}
-            </>
-          }
-          action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                open(id, chosenId === null ? 'push' : 'replace');
-              }}
-            >
-              {t('refused.open')}
-            </Button>
-          }
+          what={whatOf(list.known[id])}
+          reason={refusal.failure.error}
+          gone={left.includes(id)}
+          onOpen={() => {
+            open(id, chosenId === null ? 'push' : 'replace');
+          }}
         />
       ))}
       {inOrder.length === 0 && chosen === undefined && chosenId === null ? (
@@ -694,41 +685,6 @@ function Row({
       )}
       {refused ? <span className="text-danger font-medium">{t('notSent')}</span> : null}
     </>
-  );
-}
-
-/** The address names an item that is not in this person's inbox. */
-function Gone() {
-  const t = useTranslations('agentInbox.list');
-  return (
-    <NoticeBand
-      tone="plain"
-      title={t('gone')}
-      action={
-        <Link
-          href={inboxHref({ view: 'decided' })}
-          className="text-accent-text underline-offset-4 hover:underline"
-        >
-          {t('seeDecided')}
-        </Link>
-      }
-    />
-  );
-}
-
-function Nothing({ filtered, waits }: { filtered: boolean; waits: boolean }) {
-  const t = useTranslations('agentInbox.empty');
-  const other = filtered || waits;
-  return (
-    <EmptyState
-      title={t(other ? 'ofKind' : 'title')}
-      message={t(other ? 'ofKindMessage' : 'message')}
-      action={
-        <Button asChild variant="secondary">
-          <Link href={other ? inboxHref() : '/'}>{t(other ? 'showAll' : 'home')}</Link>
-        </Button>
-      }
-    />
   );
 }
 

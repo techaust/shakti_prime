@@ -196,6 +196,7 @@ export const CLIENT_SCOPES = {
     'companies',
     // J3: Settings › Document requirements.
     'documents',
+    'fields',
     'files',
     'finance',
     'leadSources',

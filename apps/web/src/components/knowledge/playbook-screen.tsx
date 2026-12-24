@@ -11,7 +11,6 @@ import { Button, toast } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
-import { Question, type QuestionProps } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -39,11 +38,13 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
+import type { AskedOfRule } from './rule-question';
 
 // The list comes first. The open rule is fetched once it stands, before one is chosen; the rest
 // loads when it is first shown.
 const loadRule = () => import('./rule-pane');
 const RulePane = dynamic(() => loadRule().then((m) => m.RulePane));
+const RuleQuestion = dynamic(() => import('./rule-question').then((m) => m.RuleQuestion));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
 const DirectiveFormDialog = dynamic(() =>
@@ -55,12 +56,6 @@ const RECHECK_MS = 3_000;
 
 /** How long the screen reads a waiting rule again before it says why the check is waiting. */
 const RECHECK_FOR_MS = 60_000;
-
-/** The most letters a reason holds (`PlaybookNoteSchema`). */
-const NOTE_MAX = 300;
-
-/** What is being asked, about the rule it was asked for. */
-type Asked = Exclude<RuleAct, { kind: 'edit' }> & { rule: PlaybookDirectiveDto };
 
 /**
  * `/knowledge/playbook` (docs/03-roadmap-appendix/phase2.md §5.4): the rules of one state beside
@@ -123,7 +118,7 @@ export function PlaybookScreen({
     d.id === rule?.id ? rule : d,
   );
 
-  const [asked, setAsked] = useState<Asked>();
+  const [asked, setAsked] = useState<AskedOfRule>();
   const [editing, setEditing] = useState<PlaybookDirectiveDto>();
   const approve = useCommand(approveDirective, rule?.id);
   const retire = useCommand(retireDirective, rule?.id);
@@ -173,6 +168,28 @@ export function PlaybookScreen({
     if (rule === undefined) return;
     if (what.kind === 'edit') setEditing(rule);
     else setAsked({ ...what, rule });
+  }
+
+  /** What was asked, answered: one command, which the question waits for. */
+  function answer(what: AskedOfRule, note: string) {
+    const { rule: about } = what;
+    const ref = { entityId: entityOf(about), directiveId: about.id };
+    if (what.kind === 'approve') {
+      approve.run(ref, () => {
+        moved(about.id, t('approve.done'));
+      });
+    } else if (what.kind === 'retire') {
+      retire.run({ ...ref, reason: note }, () => {
+        moved(about.id, t('retire.done'));
+      });
+    } else {
+      const { checkId, resolution } = what;
+      settle.run({ entityId: ref.entityId, checkId, resolution, note }, () => {
+        setAsked(undefined);
+        toast(t(resolution === 'not_a_conflict' ? 'bothHold.done' : 'retireOther.done'));
+        router.refresh();
+      });
+    }
   }
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -316,7 +333,21 @@ export function PlaybookScreen({
           ]}
         />
       )}
-      {asked === undefined ? null : <Question {...questionOf(asked)} />}
+      {asked === undefined ? null : (
+        <RuleQuestion
+          asked={asked}
+          pending={approve.pending || retire.pending || settle.pending}
+          failure={
+            { approve: approve.failure, retire: retire.failure, settle: settle.failure }[asked.kind]
+          }
+          onAnswer={(note) => {
+            answer(asked, note);
+          }}
+          onClose={() => {
+            setAsked(undefined);
+          }}
+        />
+      )}
       {editing === undefined ? null : (
         <DirectiveFormDialog
           directive={editing}
@@ -333,99 +364,7 @@ export function PlaybookScreen({
       )}
     </div>
   );
-
-  function questionOf(what: Asked): QuestionProps {
-    const base = {
-      open: true,
-      onOpenChange: (open: boolean) => {
-        if (!open) setAsked(undefined);
-      },
-      failed: t('questionFailed'),
-      // Opened from More, whose item has gone by then: the rule itself takes the focus.
-      returnFocusTo: () => [
-        [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find(
-          (section) => section.getAttribute('aria-label') === what.rule.title,
-        ) ?? null,
-      ],
-    };
-    const { rule: about } = what;
-    const ref = { entityId: entityOf(about), directiveId: about.id };
-    const why = (label: string, missingText: string) => ({
-      label,
-      required: true,
-      maxLength: NOTE_MAX,
-      missingText,
-    });
-    if (what.kind === 'approve') {
-      return {
-        ...base,
-        title: t('approve.title'),
-        detail: t('approve.detail', { title: about.title }),
-        confirmLabel: t('approve.approveButton'),
-        keepLabel: t('approve.notYet'),
-        pending: approve.pending,
-        error: refusal(approve.failure),
-        onConfirm: () => {
-          approve.run(ref, () => {
-            moved(about.id, t('approve.done'));
-          });
-        },
-      };
-    }
-    if (what.kind === 'retire') {
-      const draft = about.state === 'draft';
-      return {
-        ...base,
-        title: t('retire.title'),
-        detail: t(draft ? 'retire.draftDetail' : 'retire.detail', { title: about.title }),
-        confirmLabel: t('retire.openButton'),
-        keepLabel: t('retire.keepIt'),
-        serious: true,
-        reason: why(t(draft ? 'retire.whyDraft' : 'retire.why'), t('retire.whyMissing')),
-        pending: retire.pending,
-        error: refusal(retire.failure),
-        onConfirm: (reason) => {
-          retire.run({ ...ref, reason }, () => {
-            moved(about.id, t('retire.done'));
-          });
-        },
-      };
-    }
-    const both = what.resolution === 'not_a_conflict';
-    return {
-      ...base,
-      title: t(both ? 'bothHold.title' : 'retireOther.title'),
-      detail: t(both ? 'bothHold.detail' : 'retireOther.detail', { title: what.otherTitle }),
-      confirmLabel: t(both ? 'bothHold.confirm' : 'retireOther.confirm'),
-      keepLabel: t(both ? 'bothHold.keepIt' : 'retireOther.keepIt'),
-      serious: !both,
-      reason: why(
-        t(both ? 'bothHold.why' : 'retireOther.why'),
-        t(both ? 'bothHold.whyMissing' : 'retire.whyMissing'),
-      ),
-      pending: settle.pending,
-      error: refusal(settle.failure),
-      onConfirm: (note) => {
-        settle.run(
-          {
-            entityId: ref.entityId,
-            checkId: what.checkId,
-            resolution: what.resolution,
-            note,
-          },
-          () => {
-            setAsked(undefined);
-            toast(t(both ? 'bothHold.done' : 'retireOther.done'));
-            router.refresh();
-          },
-        );
-      },
-    };
-  }
 }
 
 /** Which list a look reads, to know whether the pages below the first still belong to it. */
 const listed = (look: PlaybookLook): string => JSON.stringify(rulesOf(look));
-
-const refusal = (failure: Parameters<typeof FailureMessage>[0]['failure']) =>
-  failure === undefined ? undefined : <FailureMessage failure={failure} />;

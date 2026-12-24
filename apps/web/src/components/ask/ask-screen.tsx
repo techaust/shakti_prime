@@ -8,7 +8,7 @@ import type {
   AskMessageDto,
   AskSourceLabelDto,
 } from '@shakti/contracts';
-import { Button, cn, Field, Textarea } from '@shakti/ui';
+import { Button, cn } from '@shakti/ui';
 import { AddIcon, AskIcon, DoneIcon, ICON_SIZE, OpenIcon } from '@shakti/ui/icons';
 import { Question as Ask } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
@@ -29,7 +29,8 @@ import { ErrorFact, FailureMessage } from '../screens/failure';
 import { signInAfter, useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
-import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
+import { AskBox } from './ask-box';
+import { askQuestion, type AskAnswer } from './ask-question';
 
 /** An answer with its figures and sources: with a conversation, or as soon as the page stands. */
 const loadTurn = () => import('./ask-turn');
@@ -467,43 +468,15 @@ export function AskScreen({
               </ul>
             </div>
           )}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void ask(question);
-            }}
-            className="max-w-form flex flex-col gap-3"
-          >
-            <FailureMessage failure={failure} />
-            <Field
-              id="ask-question"
-              label={t(started ? 'composer.more' : 'composer.label')}
-              {...(asking === undefined ? {} : { helper: t('composer.next') })}
-              actions={
-                <Button type="submit" disabled={asking !== undefined || question.trim() === ''}>
-                  {t('composer.askButton')}
-                </Button>
-              }
-            >
-              <Textarea
-                ref={box}
-                rows={2}
-                className="block"
-                maxLength={QUESTION_MAX}
-                value={question}
-                onChange={(event) => {
-                  setQuestion(event.target.value);
-                }}
-                onKeyDown={(event) => {
-                  // Enter asks, as in a chat; Shift and Enter begin a new line.
-                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing)
-                    return;
-                  event.preventDefault();
-                  void ask(question);
-                }}
-              />
-            </Field>
-          </form>
+          <AskBox
+            ref={box}
+            label={t(started ? 'composer.more' : 'composer.label')}
+            question={question}
+            onQuestion={setQuestion}
+            asking={asking !== undefined}
+            failure={failure}
+            onAsk={() => void ask(question)}
+          />
         </section>
         <EarlierQuestions
           className={earlier ? '' : 'max-lg:hidden'}
