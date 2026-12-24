@@ -5,9 +5,9 @@
 | Branch | `feat/vs-leads` on GitHub, from `main` with `feat/vs-shared` and `fix/fu-voice-fallbacks` taken in |
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, all Opus 5.6 at high, 23-12-2026 |
-| State | done (Report, "Done, 24-12-2026, seat 8"): the screens built, looked at beside the drawing and scored; the journeys and the security suite run on empty databases. One unit test waits for a line of `ci.yml`, one test of `main` fails by chance. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the review; the lead's answers to the two questions of 24-12-2026; the owner's `checks-ok` for `js-budget.json`; then the prep with the Linux baselines |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), all Opus 5.6 at high, 23 and 24-12-2026 |
+| State | fixed (Report, "Fixes, 24-12-2026, seat 11"): both reviews' findings and the lead's answers are in, with the checks run again. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | the same reviewer's second look; the owner's `checks-ok` for `js-budget.json` and `ci.yml`; then the prep with the index's number and the Linux baselines, and the name of who asked beside each number once `fix/fu-lead-asker` is on `main` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -443,12 +443,13 @@ All fourteen findings of the first review, the two from outside, and D1, D2, D4,
 **For others**
 - **The shell:** with letters twice their size, the count on the bell runs 3 to 9 px off a phone's side, on every page; it is all that is left of finding 10's sideways move.
 - **vs-customers and vs-projects:** the two `tel:` links above; each takes its line out of `dial-links.test.ts`.
+- **The join:** `fix/fu-lead-asker` is not on `main` yet, so nothing of it is here: the name of the person who asked beside every number and Call, on the list, the lead's page, the call bar and the window of a call, and `PERSON_TO_ASK_FOR` in `leadCustomer()` (`lead-parts.ts`).
 - **A follow-up:** `crm.task.reschedule` still moves a call back to any hour.
 - **The prep:** the migration was made again under the same number (D4), so a database that has the first index needs it dropped or needs to be fresh. Of the pictures, `lead-size` and `converting-board` change by the boxes of Size (two or three beside each other by the panel's own width); `leads-list`, where the number is a button now, should look the same. The rest were not touched on purpose. The report before this one made none, so all of the slice's are still to be made.
 
 **Checks**
 
-The code of the screens was last changed by `89af05fca`, that of the domain by `728c4bb80`'s parents; the commits after change tests, documents and nothing else.
+The code of the screens was last changed by `89af05fca`, that of the domain and the database by `c1229cf08`; the commits after them change tests and documents.
 
 | Check | On | Result |
 |---|---|---|
