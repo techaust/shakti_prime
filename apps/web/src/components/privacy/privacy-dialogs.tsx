@@ -478,9 +478,7 @@ function Choices({
   if (chosen === undefined) return null;
   return (
     <>
-      {chosen.erase.length === 0 ? null : (
-        <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>
-      )}
+      {chosen.erase.length === 0 ? null : <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>}
       {chosen.keep.length === 0 ? null : (
         <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
       )}

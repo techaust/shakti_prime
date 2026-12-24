@@ -7,7 +7,7 @@ import { CaseFacts } from '../../../../../components/privacy/case-facts';
 import {
   ErasureAfter,
   ErasureBefore,
-  ErasureSince,
+  ErasureWaits,
 } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -73,11 +73,7 @@ export default async function PrivacyCasePage({
       request={data}
       facts={<CaseFacts request={data} />}
       before={before}
-      since={
-        data.erasure !== null && before !== undefined ? (
-          <ErasureSince request={data} before={before} companies={companies} />
-        ) : null
-      }
+      waits={<ErasureWaits request={data} before={before} companies={companies} />}
       told={
         data.erasure !== null ? (
           <ErasureAfter request={data} />

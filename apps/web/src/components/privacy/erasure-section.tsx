@@ -32,7 +32,7 @@ export interface EraseQuestion {
 export function ErasureSection({
   request,
   before,
-  since,
+  waits,
   told,
   companies,
   canWrite,
@@ -41,8 +41,8 @@ export function ErasureSection({
   request: PrivacyRequestDto;
   /** Undefined when it could not be read: nothing is erased unseen. */
   before: PrivacyItemsDto | undefined;
-  /** Once an order waited for has closed, what was written since: `ErasureSince`. */
-  since: ReactNode;
+  /** What waits for which order, and what was written since: `ErasureWaits`. */
+  waits: ReactNode;
   /** What the case only tells, drawn on the server: `ErasureBefore` or `ErasureAfter`. */
   told: ReactNode;
   companies: Readonly<Record<number, string>>;
@@ -101,19 +101,13 @@ export function ErasureSection({
     <Frame settled={`${erasedAt}:${String(erasure.waiting.length)}`}>
       <p className="text-sm">{t('erasure.done', { at: formatDateTime(erasedAt) })}</p>
       {erasure.waiting.length === 0 ? null : (
-        <WaitBand
-          tone="others"
-          title={t('erasure.waitTitle')}
-          detail={t('erasure.waitDetail')}
-        />
+        <WaitBand tone="others" title={t('erasure.waitTitle')} detail={t('erasure.waitDetail')} />
       )}
+      {waits}
       {erasure.waiting.length === 0 || !canWrite || !inHand ? null : before === undefined ? (
         <NoticeBand tone="failed" title={t('erasure.choicesFailed')} />
       ) : (
-        <>
-          {since}
-          {choices(before, true)}
-        </>
+        choices(before, true)
       )}
       {told}
     </Frame>

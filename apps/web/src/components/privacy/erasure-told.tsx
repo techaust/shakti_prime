@@ -175,27 +175,56 @@ export function ErasureBefore({
 }
 
 /**
- * Once an order the erasure waited for has closed: what was written since and is shown to be the
- * person's, and who else is on the customer when some of it is asked about.
+ * What waits for which order and, once one of them has closed, what was written since and is
+ * shown to be the person's, and who else is on the customer when some of it is asked about.
  */
-export function ErasureSince({
+export function ErasureWaits({
   request,
   before,
   companies,
 }: {
   request: PrivacyRequestDto;
-  before: PrivacyItemsDto;
+  /** Undefined for a viewer who erases nothing, and when it could not be read. */
+  before: PrivacyItemsDto | undefined;
   companies: Readonly<Record<number, string>>;
 }) {
+  const t = useTranslations('privacy');
+  const waiting = request.erasure?.waiting ?? [];
+  if (waiting.length === 0) return null;
   return (
     <>
-      {before.items.length === 0 ? null : <Others names={before.others} />}
-      <Own request={request} before={before} companies={companies} />
+      <ul
+        aria-label={t('erasure.waitListLabel')}
+        className="flex list-disc flex-col gap-1 ps-6 text-sm"
+      >
+        {waiting.map((w) => (
+          <li key={`${w.record}:${w.orderId}`}>
+            {t.rich('erasure.waitLine', {
+              record: t(`waiting.${w.record}`, { count: w.count }),
+              order: () => (
+                <OrderNo
+                  order={{
+                    id: w.orderId,
+                    no: w.orderNo,
+                    entityId: request.waitingOrders.includes(w.orderId) ? request.entityId : null,
+                  }}
+                />
+              ),
+            })}
+          </li>
+        ))}
+      </ul>
+      {before === undefined ? null : (
+        <>
+          {before.items.length === 0 ? null : <Others names={before.others} />}
+          <Own request={request} before={before} companies={companies} />
+        </>
+      )}
     </>
   );
 }
 
-/** Once erased: what waits for which order, what went, and what was kept with why. */
+/** Once erased: what went, and what was kept with why. */
 export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
   const t = useTranslations('privacy');
   const text = usePrivacyText();
@@ -204,29 +233,6 @@ export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
   const erased = PRIVACY_ERASED_RECORDS.filter((r) => (erasure.erased[r] ?? 0) > 0);
   return (
     <>
-      {erasure.waiting.length === 0 ? null : (
-        <ul
-          aria-label={t('erasure.waitListLabel')}
-          className="flex list-disc flex-col gap-1 ps-6 text-sm"
-        >
-          {erasure.waiting.map((w) => (
-            <li key={`${w.record}:${w.orderId}`}>
-              {t.rich('erasure.waitLine', {
-                record: t(`waiting.${w.record}`, { count: w.count }),
-                order: () => (
-                  <OrderNo
-                    order={{
-                      id: w.orderId,
-                      no: w.orderNo,
-                      entityId: request.waitingOrders.includes(w.orderId) ? request.entityId : null,
-                    }}
-                  />
-                ),
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
       <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
       {erased.length > 0 ? (
         <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
