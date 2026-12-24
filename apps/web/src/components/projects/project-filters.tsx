@@ -29,6 +29,17 @@ export function ProjectFilters({
   const by = useTranslations('projects.filterBy');
   const { placeName } = useWaitingWords();
   const label = t('findLabel');
+  const ofCompany: ListFilter[] =
+    companies === undefined
+      ? []
+      : [
+          {
+            param: 'company',
+            label: by('company'),
+            all: by('anyCompany'),
+            options: Object.entries(companies).map(([value, name]) => ({ value, label: name })),
+          },
+        ];
   if (view === 'contracts') {
     return (
       <ListFilters
@@ -43,6 +54,7 @@ export function ProjectFilters({
               label: t(`handover.cmc.states.${state}`),
             })),
           },
+          ...ofCompany,
         ]}
       />
     );
@@ -83,14 +95,7 @@ export function ProjectFilters({
       options: people.map((person) => ({ value: person.id, label: person.name })),
     });
   }
-  if (companies !== undefined) {
-    filters.push({
-      param: 'company',
-      label: by('company'),
-      all: by('anyCompany'),
-      options: Object.entries(companies).map(([value, name]) => ({ value, label: name })),
-    });
-  }
+  filters.push(...ofCompany);
   return (
     <ListFilters
       label={label}

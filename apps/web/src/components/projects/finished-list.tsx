@@ -9,6 +9,7 @@ import { PROJECT_ORDER_CANCELLED_REASON } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { PROJECT_STATE_TONE, projectHref } from '../../screens/projects';
 import { LoadMore } from './load-more';
+import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName } from './project-name';
 import { useMoreRows } from './use-more-rows';
 
@@ -31,36 +32,39 @@ export function FinishedList({
       ? { ok: true, data: { rows: page.data.items, cursor: page.data.nextCursor } }
       : page;
   });
+  const named = (row: FinishedProjectDto) => (
+    <ProjectName
+      project={row}
+      href={projectHref(row.entityId, row.id, { from: 'finished' })}
+      company={companies?.[row.entityId]}
+    />
+  );
+  const result = (row: FinishedProjectDto) => (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      <StatusBadge tone={PROJECT_STATE_TONE[row.state]}>
+        {t(`finishedView.${row.state}`)}
+      </StatusBadge>
+      {row.cancelReason === null ? null : (
+        <span className="text-text-muted text-body-dense line-clamp-2">
+          {row.cancelReason === PROJECT_ORDER_CANCELLED_REASON
+            ? t('finishedView.withOrder')
+            : row.cancelReason}
+        </span>
+      )}
+    </span>
+  );
+  const ended = (row: FinishedProjectDto) => <span data-dynamic>{formatDate(row.endedAt)}</span>;
   const columns: PlainTableColumn<FinishedProjectDto>[] = [
     {
       id: 'customer',
       header: t('list.columns.customer'),
       primary: true,
-      cell: (row) => (
-        <ProjectName
-          project={row}
-          href={projectHref(row.entityId, row.id, { from: 'finished' })}
-          company={companies?.[row.entityId]}
-        />
-      ),
+      cell: named,
     },
     {
       id: 'result',
       header: t('list.columns.result'),
-      cell: (row) => (
-        <span className="flex min-w-0 flex-col items-start gap-1">
-          <StatusBadge tone={PROJECT_STATE_TONE[row.state]}>
-            {t(`finishedView.${row.state}`)}
-          </StatusBadge>
-          {row.cancelReason === null ? null : (
-            <span className="text-text-muted text-body-dense line-clamp-2">
-              {row.cancelReason === PROJECT_ORDER_CANCELLED_REASON
-                ? t('finishedView.withOrder')
-                : row.cancelReason}
-            </span>
-          )}
-        </span>
-      ),
+      cell: result,
     },
     {
       id: 'manager',
@@ -71,17 +75,26 @@ export function FinishedList({
       id: 'ended',
       header: t('list.columns.ended'),
       numeric: true,
-      cell: (row) => <span data-dynamic>{formatDate(row.endedAt)}</span>,
+      cell: ended,
     },
   ];
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <PlainTable
-        caption={t('list.caption.finished')}
-        columns={columns}
-        rows={list.rows}
-        rowKey={(row) => row.id}
-      />
+      <div className="max-md:hidden">
+        <PlainTable
+          caption={t('list.caption.finished')}
+          columns={columns}
+          rows={list.rows}
+          rowKey={(row) => row.id}
+        />
+      </div>
+      <PhoneRows label={t('list.caption.finished')}>
+        {list.rows.map((row) => (
+          <PhoneRow key={row.id} name={named(row)} side={ended(row)}>
+            {result(row)}
+          </PhoneRow>
+        ))}
+      </PhoneRows>
       <LoadMore list={list} />
     </div>
   );

@@ -10,6 +10,7 @@ import { CMC_STATE_TONE, cmcRenewable } from '../../screens/handover';
 import { daysBetween } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { LoadMore } from './load-more';
+import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName, useProjectName } from './project-name';
 import { RenewContract } from './renew-contract';
 import { useMoreRows } from './use-more-rows';
@@ -46,45 +47,58 @@ export function ContractsList({
     customerName: line.customerName === '' ? null : line.customerName,
     village: line.village,
   });
+  const titled = (line: CmcRegisterLineDto) => (
+    <ProjectName
+      project={named(line)}
+      href={projectHref(line.entityId, line.projectId, { tab: 'handover', from: 'contracts' })}
+      company={companies?.[line.entityId]}
+    />
+  );
+  const state = (line: CmcRegisterLineDto) => (
+    <StatusBadge tone={CMC_STATE_TONE[line.state]}>
+      {words(`handover.cmc.states.${line.state}`)}
+    </StatusBadge>
+  );
+  const ends = (line: CmcRegisterLineDto) => {
+    const days = daysBetween(today, line.endsOn);
+    return (
+      <span data-dynamic>
+        {formatDate(line.endsOn)}
+        {line.state === 'renewed' ? null : (
+          <span className="text-text-muted text-body-dense block">
+            {days < 0 ? t('endedAgo', { count: -days }) : t('endsIn', { count: days })}
+          </span>
+        )}
+      </span>
+    );
+  };
+  const renew = (line: CmcRegisterLineDto) =>
+    canRenew && cmcRenewable(line.state) ? (
+      <RenewContract
+        size="sm"
+        variant="secondary"
+        contract={line}
+        name={nameOf(named(line))}
+        label={t('renewFor', { name: nameOf(named(line)) })}
+      />
+    ) : null;
   const columns: PlainTableColumn<CmcRegisterLineDto>[] = [
     {
       id: 'customer',
       header: t('columns.customer'),
       primary: true,
-      cell: (line) => (
-        <ProjectName
-          project={named(line)}
-          href={projectHref(line.entityId, line.projectId, { tab: 'handover', from: 'contracts' })}
-          company={companies?.[line.entityId]}
-        />
-      ),
+      cell: titled,
     },
     {
       id: 'state',
       header: t('columns.state'),
-      cell: (line) => (
-        <StatusBadge tone={CMC_STATE_TONE[line.state]}>
-          {words(`handover.cmc.states.${line.state}`)}
-        </StatusBadge>
-      ),
+      cell: state,
     },
     {
       id: 'ends',
       header: t('columns.ends'),
       numeric: true,
-      cell: (line) => {
-        const days = daysBetween(today, line.endsOn);
-        return (
-          <span data-dynamic>
-            {formatDate(line.endsOn)}
-            {line.state === 'renewed' ? null : (
-              <span className="text-text-muted text-body-dense block">
-                {days < 0 ? t('endedAgo', { count: -days }) : t('endsIn', { count: days })}
-              </span>
-            )}
-          </span>
-        );
-      },
+      cell: ends,
     },
     {
       id: 'reminder',
@@ -100,29 +114,22 @@ export function ContractsList({
   ];
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <PlainTable
-        caption={words('list.caption.contracts')}
-        columns={columns}
-        rows={list.rows}
-        rowKey={(line) => line.id}
-        {...(canRenew
-          ? {
-              actions: {
-                label: words('list.columns.action'),
-                cell: (line: CmcRegisterLineDto) =>
-                  cmcRenewable(line.state) ? (
-                    <RenewContract
-                      size="sm"
-                      variant="secondary"
-                      contract={line}
-                      name={nameOf(named(line))}
-                      label={t('renewFor', { name: nameOf(named(line)) })}
-                    />
-                  ) : null,
-              },
-            }
-          : {})}
-      />
+      <div className="max-md:hidden">
+        <PlainTable
+          caption={words('list.caption.contracts')}
+          columns={columns}
+          rows={list.rows}
+          rowKey={(line) => line.id}
+          {...(canRenew ? { actions: { label: words('list.columns.action'), cell: renew } } : {})}
+        />
+      </div>
+      <PhoneRows label={words('list.caption.contracts')}>
+        {list.rows.map((line) => (
+          <PhoneRow key={line.id} name={titled(line)} side={state(line)} action={renew(line)}>
+            {ends(line)}
+          </PhoneRow>
+        ))}
+      </PhoneRows>
       <LoadMore list={list} />
     </div>
   );
