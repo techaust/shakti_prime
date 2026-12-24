@@ -120,7 +120,14 @@ export function ContractsList({
           columns={columns}
           rows={list.rows}
           rowKey={(line) => line.id}
-          {...(canRenew ? { actions: { label: words('list.columns.action'), cell: renew } } : {})}
+          {...(canRenew
+            ? {
+                actions: {
+                  label: words('list.columns.action'),
+                  cell: (line) => <span className="inline-block min-w-20">{renew(line)}</span>,
+                },
+              }
+            : {})}
         />
       </div>
       <PhoneRows label={words('list.caption.contracts')}>

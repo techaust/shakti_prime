@@ -78,11 +78,13 @@ export function BoardList({
       header: t('columns.customer'),
       primary: true,
       cell: (row) => (
-        <ProjectName
-          project={row}
-          href={projectHref(row.entityId, row.id, { from: view })}
-          company={companies?.[row.entityId]}
-        />
+        <div className="min-w-36">
+          <ProjectName
+            project={row}
+            href={projectHref(row.entityId, row.id, { from: view })}
+            company={companies?.[row.entityId]}
+          />
+        </div>
       ),
     },
     {
@@ -141,7 +143,11 @@ export function BoardList({
           rowKey={(row) => row.id}
           actions={{
             label: t('columns.action'),
-            cell: (row) => <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
+            cell: (row) => (
+              <span className="inline-block min-w-38">
+                <RowAction row={row} name={nameOf(row)} from={view} words={words} />
+              </span>
+            ),
           }}
         />
       </div>
