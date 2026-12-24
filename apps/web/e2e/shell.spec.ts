@@ -209,7 +209,13 @@ test.describe('the search box, as an Executive', () => {
     expect(wrong).toEqual([]);
     const { says } = await readBox(page);
     const chosen = palette.getByRole('option', { selected: true });
-    expect(says.replace(/\s+/g, '')).toBe((await chosen.innerText()).replace(/\s+/g, ''));
+    // "Open" at the end of its line is for the eye alone.
+    const words = await chosen.evaluate((item) =>
+      [...item.children]
+        .map((part) => (part.ariaHidden === 'true' ? '' : part.textContent))
+        .join(''),
+    );
+    expect(says.replace(/\s+/g, '')).toBe(words.replace(/\s+/g, ''));
   });
 
   test('the choice stays in view while the arrow keys move it', async ({ page }) => {

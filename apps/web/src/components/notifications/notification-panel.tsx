@@ -9,6 +9,7 @@ import {
   SheetTitle,
   Skeleton,
   toast,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { DoneIcon, NotificationsIcon, SettingsIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
@@ -41,6 +42,7 @@ export function NotificationPanel({
   onOpenChange,
   onUnreadChange,
   companies,
+  returnFocusTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -48,6 +50,8 @@ export function NotificationPanel({
   onUnreadChange: (change: (count: number) => number) => void;
   /** The person's companies, whose names a notice says. */
   companies: readonly CompanyOption[];
+  /** The bell: the panel has no trigger of its own to give the focus back to. */
+  returnFocusTo: ReturnFocusTo;
 }) {
   const t = useTranslations('notifications');
   const shell = useTranslations('shell');
@@ -73,6 +77,17 @@ export function NotificationPanel({
     onOpenChange(false);
   };
 
+  /** Changes notices of the page as the server has them now. */
+  function change(ids: readonly string[], to: (notice: NoticeView) => NoticeView) {
+    setPage(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((n) => (ids.includes(n.id) ? to(n) : n)),
+        },
+    );
+  }
+
   /** Marks notices read here. The button that did it is gone, so the next notice takes the focus. */
   function markedRead(ids: readonly string[]) {
     const now = new Date().toISOString();
@@ -80,15 +95,7 @@ export function NotificationPanel({
       const at = fresh.findIndex((n) => ids.includes(n.id));
       setFocusOn((fresh[at + 1] ?? fresh[at - 1] ?? fresh[at])?.id);
     }
-    setPage(
-      (current) =>
-        current && {
-          ...current,
-          items: current.items.map((n) =>
-            ids.includes(n.id) && n.readAt === null ? { ...n, readAt: now } : n,
-          ),
-        },
-    );
+    change(ids, (n) => (n.readAt === null ? { ...n, readAt: now } : n));
   }
   useEffect(() => {
     if (focusOn === undefined) return;
@@ -123,6 +130,9 @@ export function NotificationPanel({
           markedRead([notice.id]);
           onUnreadChange((count) => Math.max(0, count - 1));
         }}
+        onAnswered={() => {
+          change([notice.id], (n) => ({ ...n, alertOpen: false }));
+        }}
       />
     ));
 
@@ -131,6 +141,7 @@ export function NotificationPanel({
       <SheetContent
         side="right"
         closeLabel={t('close')}
+        returnFocusTo={returnFocusTo}
         className="flex w-full max-w-105 flex-col gap-3 px-5 py-3.5 max-md:max-w-none max-md:border-0 max-md:px-4 md:rounded-l-xl"
       >
         <div className="flex min-h-8 flex-wrap items-center gap-x-2 pr-9 max-md:min-h-11 max-md:pr-11">

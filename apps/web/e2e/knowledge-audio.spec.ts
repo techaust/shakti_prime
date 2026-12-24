@@ -178,12 +178,8 @@ test.describe('as a tele-caller of the snapshot company', () => {
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
     await expect(page.getByRole('link', { name: SNAPSHOT_RECORDING.title })).toHaveCount(0);
     await page.goto(`/knowledge/files/${seededUsers().recordings.snapshot}`);
-    // The not-found screen, as for any address the caller may not read.
-    await expect(
-      page
-        .getByRole('heading', { name: 'We couldn’t find this screen' })
-        .or(page.getByRole('heading', { name: "We couldn't find this screen" })),
-    ).toBeVisible();
+    // The same words as for a file that is gone.
+    await expect(page.getByRole('heading', { name: "We couldn't find this file" })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to the home screen' })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_RECORDING.title, level: 1 }),

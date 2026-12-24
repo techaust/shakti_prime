@@ -71,6 +71,10 @@ test.describe('the help panel', () => {
     await snap(page, 'help-panel', { element: help });
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
+    // The focus is back on what opened the help.
+    await expect(
+      page.getByRole('button', { name: projectName() === 'phone' ? 'Menu' : 'Help', exact: true }),
+    ).toBeFocused();
 
     // The ? key opens the help of the screen the person is on now.
     await page.goto('/leads');
@@ -89,7 +93,9 @@ test.describe('the help panel', () => {
     const panel = await openHelp(page, 'Home');
     // Her own part of Home, and nothing about another role (F35).
     await expect(panel.getByText('Your calls due today', { exact: false })).toBeVisible();
-    await expect(panel.getByText(/team's targets|Executive|accounts/)).toHaveCount(0);
+    await expect(panel.getByText(/team's targets|Dealers' orders|The margin on jobs/)).toHaveCount(
+      0,
+    );
     // The guide's file is printed by the render worker (in the app when no queue is set up), then
     // opened at its signed address; the address is fetched here, since a browser without a PDF
     // viewer saves a PDF rather than showing it.

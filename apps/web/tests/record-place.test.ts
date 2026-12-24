@@ -190,10 +190,9 @@ describe('findRecordElsewhere', () => {
     expect(await ask(`/customers/${customer}`)).toEqual(missingCustomer);
     // A role there that does not open the page, though row security would show the row.
     signIn({ 1: 'executive', 2: 'accounts' }, 1);
-    expect(await ask(`/inventory/counts/${order}/review`)).toMatchObject({
-      found: false,
-      title: "We couldn't find this stock count",
-    });
+    expect(await ask(`/inventory/counts/${order}/review`)).toBeNull();
+    // A part of a record's page may be all that is missing, so no record is named.
+    expect(await ask(`/orders/2/${order}`, 'tab=loan')).toBeNull();
     // One company, or all of them, has the same words.
     signIn({ 1: 'executive' }, 1);
     expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);

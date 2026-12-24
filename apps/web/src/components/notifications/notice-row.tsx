@@ -24,7 +24,7 @@ import {
 } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import { markNoticesRead, type NoticeView } from '../../actions/notifications';
 import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
@@ -77,6 +77,7 @@ export function NoticeRow({
   company,
   onOpen,
   onRead,
+  onAnswered,
 }: {
   notice: NoticeView;
   /** The name of the notice's company. */
@@ -84,11 +85,12 @@ export function NoticeRow({
   /** The notice's screen is opened; the centre closes. */
   onOpen: () => void;
   onRead: () => void;
+  /** The late step is answered. The centre keeps it: the row is made anew as it becomes read. */
+  onAnswered: () => void;
 }) {
   const t = useTranslations('notifications');
   const mark = useCommand(markNoticesRead);
   const answer = useCommand(dismissLateStep);
-  const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
   const unread = notice.readAt === null;
   const Icon = ICONS[notice.type];
   const { who, number } = useAbout(notice);
@@ -102,7 +104,7 @@ export function NoticeRow({
   function late(reason: SlaDismissReason) {
     if (answer.pending) return;
     answer.run({ entityId: notice.entityId, alertId: notice.subjectId, reason }, () => {
-      setAlertOpen(false);
+      onAnswered();
       toast.success(t(reason === 'in_hand' ? 'lateInHandDone' : 'lateNotLateDone'));
       read();
     });
@@ -162,7 +164,7 @@ export function NoticeRow({
           <DateTime value={notice.createdAt} />
           {company === undefined ? null : `, ${company}`}
         </p>
-        {notice.type === 'project_step_late' && alertOpen ? (
+        {notice.type === 'project_step_late' && notice.alertOpen === true ? (
           <div role="group" aria-label={t('lateQuestion')} className="flex flex-col gap-2 pt-1">
             <p>{t('lateQuestion')}</p>
             <div className="flex flex-wrap gap-2">

@@ -19,8 +19,6 @@ import { PROJECT_JOURNEY, PROJECTS, SNAPSHOT_COMPANY } from './support/users';
 // customer of its own, has no project: the Project Manager starts one from the order page and
 // finds it on Account 360. No name or number here is client data.
 
-const NOT_FOUND = /^We couldn[’']t find this screen$/;
-
 function projectHref(id: string): string {
   return `/projects/${String(PROJECT_JOURNEY.entityId)}/${id}`;
 }
@@ -204,7 +202,9 @@ test.describe('as the Field Engineer', () => {
 
     // A project they are not on is not there for them.
     await page.goto(projectHref(PROJECT_JOURNEY.ids.managed[project]));
-    await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: "We couldn't find this project" }),
+    ).toBeVisible();
   });
 });
 

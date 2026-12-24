@@ -40,8 +40,8 @@ export function HelpPanel({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Where the focus goes when what opened the panel is gone: the phone's Menu button. */
-  returnFocusTo?: ReturnFocusTo | undefined;
+  /** Where the focus goes as it closes: the panel has no trigger of its own. */
+  returnFocusTo: ReturnFocusTo;
 }) {
   const t = useTranslations('help');
   const pathname = usePathname();

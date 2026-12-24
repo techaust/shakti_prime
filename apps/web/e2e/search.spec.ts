@@ -81,10 +81,15 @@ test.describe('what is found, as an Executive', () => {
       .first();
     await expect(hit).toContainText('Dealer');
     await expect(hit.locator('b').first()).toHaveText(typed);
-    // Its orders come below it, by their number, with whose they are.
-    await expect(
-      box.getByRole('group', { name: 'Orders, quotes and projects' }).getByRole('option').first(),
-    ).toContainText(SNAPSHOT_DEALER);
+    await expectNoAxeViolations(page);
+    // What has a number stands in a group of its own, with whose it is.
+    await box.getByRole('combobox').fill('/SO/');
+    const order = box
+      .getByRole('group', { name: 'Orders, quotes and projects' })
+      .getByRole('option')
+      .first();
+    await expect(order).toContainText('Order for ');
+    await expect(order.locator('b').first()).toHaveText('/SO/');
     await expectNoAxeViolations(page);
   });
 
@@ -130,7 +135,8 @@ test.describe('what is found, as an Executive', () => {
     const box = await openSearch(page);
     for (const size of ['100%', '200%']) {
       await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
-      expect(await box.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 640 });
+      // Once it has finished opening.
+      await expect.poll(() => box.boundingBox()).toEqual({ x: 0, y: 0, width: 320, height: 640 });
       expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth), size).toBe(0);
       const close = await box.getByRole('button', { name: 'Close' }).boundingBox();
       expect((close?.x ?? 0) + (close?.width ?? 999), size).toBeLessThanOrEqual(320);
