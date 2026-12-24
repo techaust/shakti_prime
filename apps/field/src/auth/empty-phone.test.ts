@@ -98,6 +98,20 @@ function office({ ended = true, ordered = true } = {}) {
   return { row, check, api: fakeApi({ check: jest.fn(check) }) };
 }
 
+/** A call held back until `go()`. */
+function held() {
+  let go: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  return {
+    until,
+    go: () => {
+      go();
+    },
+  };
+}
+
 interface Parts {
   inside?: StoreInside;
   files?: { empty(): Promise<boolean> };
@@ -245,24 +259,24 @@ describe('a phone the office ordered emptied', () => {
   it('leaves nothing of a PIN typed as the office signs the locked phone out', async () => {
     const { row, api } = office({ ordered: false, ended: false });
     const { session } = await fullPhone(api);
-    const signingOut = Promise.withResolvers<undefined>();
-    const pinRead = Promise.withResolvers<undefined>();
+    const signingOut = held();
+    const pinRead = held();
     secure.setItemAsync.mockImplementation(async (key: string, value: string) => {
-      if (key === 'shakti.owed_sign_out') await signingOut.promise;
+      if (key === 'shakti.owed_sign_out') await signingOut.until;
       return native.setItemAsync(key, value);
     });
     secure.getItemAsync.mockImplementation(async (key: string) => {
       const value = values.get(key) ?? null;
-      if (key === 'shakti.pin') await pinRead.promise;
+      if (key === 'shakti.pin') await pinRead.until;
       return value;
     });
     row.ended = true;
     const asking = session.checkWithOffice();
     await new Promise((resolve) => setTimeout(resolve, 10));
     const typed = session.unlockWithPin(PIN);
-    signingOut.resolve(undefined);
+    signingOut.go();
     await asking;
-    pinRead.resolve(undefined);
+    pinRead.go();
     expect(await typed).toBeUndefined();
     phoneAsItIs();
     expect(session.getState()).toMatchObject({ status: 'signedOut' });
@@ -272,10 +286,10 @@ describe('a phone the office ordered emptied', () => {
   it('takes a late word that the sign-in had ended for the one it was asked of', async () => {
     const { row, api, check } = office({ ordered: false });
     const { session } = await fullPhone(api);
-    const late = Promise.withResolvers<undefined>();
+    const late = held();
     api.check.mockImplementationOnce(async (from: string, phone: string) => {
       const answer = await check(from, phone);
-      await late.promise;
+      await late.until;
       return answer;
     });
     const asking = session.checkWithOffice();
@@ -286,7 +300,7 @@ describe('a phone the office ordered emptied', () => {
     api.signIn.mockImplementation(() => ok(tokenPair(5)));
     expect(await session.signIn(EMAIL, PHRASE)).toEqual({ ok: true });
     await session.choosePin(PIN);
-    late.resolve(undefined);
+    late.go();
     expect(await asking).toEqual({ kind: 'done' });
     expect(session.getState()).toMatchObject({ status: 'ready' });
     // The office is asked again, of the sign-in the phone holds now.
@@ -621,19 +635,6 @@ describe('work under way as the phone empties itself', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(await leftOn(database)).toEqual([]);
   };
-  /** A call held back until `go()`. */
-  function held() {
-    let go: () => void = () => undefined;
-    const until = new Promise<void>((resolve) => {
-      go = resolve;
-    });
-    return {
-      until,
-      go: () => {
-        go();
-      },
-    };
-  }
 
   it('takes no change, photo, signature or typed form made afterwards', async () => {
     const { database, engine, change, projectId, stepId, empty } = await working();
