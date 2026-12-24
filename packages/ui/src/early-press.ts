@@ -83,8 +83,6 @@ function earlyPress(): void {
       if (isTick(box)) box.checked = now === true;
       else box.value = String(now);
     }
-    // Typed on meanwhile, which the page heard.
-    if (held() !== now) return;
     box._valueTracker?.setValue(String(sent));
     // A bare `click` tells React of a tick, and does not change it as a press would.
     for (const type of [...(isTick(box) ? ['click'] : []), 'input', 'change'])

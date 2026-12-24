@@ -206,13 +206,6 @@ describe('a form pressed before the page is ready', () => {
 
   it('is not pressed again when the person pressed as the page became ready', async () => {
     const saved = vi.fn();
-    draw(
-      <>
-        <Lead onSave={saved} />
-      </>,
-    );
-    typeAll();
-    save().click();
     /** The person presses again in the moment React has taken over. */
     function PressNow() {
       useEffect(() => {
@@ -222,13 +215,26 @@ describe('a form pressed before the page is ready', () => {
       }, []);
       return null;
     }
-    await ready(
+    // A form that does not look whether it is being saved already.
+    const screen = (moment: ReactNode) => (
       <>
-        <Lead onSave={saved} />
-        <PressNow />
-      </>,
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(new FormData(event.currentTarget).get('title'));
+          }}
+        >
+          <Input name="title" />
+          <Button type="submit">Save</Button>
+        </form>
+        {moment}
+      </>
     );
-    expect(saved).toHaveBeenCalledTimes(1);
+    draw(screen(null));
+    type('title', 'Rate contract');
+    save().click();
+    await ready(screen(<PressNow />));
+    expect(saved.mock.calls).toEqual([['Rate contract']]);
   });
 
   it('keeps and counts what was typed when nothing was pressed', async () => {
