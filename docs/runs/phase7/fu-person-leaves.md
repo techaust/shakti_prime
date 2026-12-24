@@ -111,4 +111,14 @@ The commands, the notice, the count of Executives and the reads, with their test
 
 **What no journey has proved.** No screen is built and no journey was run. Unproved in a browser: HR's question, the list on Home and Team members, the notice's line and where it leads, the changed sentences of *Reactivate* and of a person who has left, *Reactivate* on Left, and the way back through *Send the invitation again*, which is proved through the commands and the real sign-in only. The nightly closing has run only in tests, since the setting is `tell`; the notice's push was not sent to a real phone.
 
+### 24-12-2026, the lead: the early check is approved; the screens are open
+
+Five races and twelve rules, each broken once: this is what the way in deserves. **Answers:**
+
+1. **Several companies:** whoever is on no live staff list any more has left, whatever roles they still hold elsewhere: the closing takes them. Somebody whose record still runs on one list stays, and the Executives are told which roles remain where. Somebody never on a staff list (an adviser, an owner) is never closed by it.
+2. **Yes, a way back:** HR may put a person back on the staff list who was marked as left by mistake or who returns (`hr.employee.reinstate`: the same record, a day from when, its reason in the trail; leave and incentives of the days between are untouched, and what the leaving cancelled is named and not brought back by itself). Without it a slip of the hand locks somebody out every night. By the recipe of `add-command`.
+3. **A company nobody holds:** the developer's way is enough; write it into INCIDENTS with the exact step, and let the archive's question of taking a company back say who must hold it first.
+
+**The owner has not answered yet** whether the sign-in closes by itself: `tell` stands. The screens now, on `main` as it is (the frame and, within hours, `feat/vs-kit-rows`). `feat/vs-people-hr` draws the staff list and the person's page anew: put the question, the band of who can still sign in and the list of what stands in their name into parts of their own, so that it only has to place them. Then `report: fu-person-leaves done`.
+
 ## Review
