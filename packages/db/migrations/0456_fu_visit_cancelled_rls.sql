@@ -35,8 +35,9 @@ revoke execute on function app.whatsapp_milestone_template(smallint, text)
 
 --    The customer's chat in the company: `p_thread` when it is theirs, else the one with the latest
 --    message, unless its number stopped messages (`opted_out`) or no person with that number at the
---    customer agreed to WhatsApp (`no_consent`). `queued` when a message may go. `p_lock` holds the
---    chat for the message about to be queued.
+--    customer agreed to WhatsApp (`no_consent`). A chat on a number the company no longer uses is
+--    none: nothing can be sent on it. `queued` when a message may go. `p_lock` holds the chat for
+--    the message about to be queued.
 create or replace function app.whatsapp_customer_chat(p_entity smallint, p_account uuid, p_thread uuid,
                                                       p_lock boolean)
   returns table (outcome text, thread_id uuid)
@@ -47,12 +48,14 @@ begin
   if p_lock then
     select * into v_thread from public.whatsapp_threads t
      where t.entity_id = p_entity and t.account_id = p_account and t.wa_id is not null
+       and exists (select 1 from public.entity_channels ec where ec.id = t.channel_id and ec.is_active)
      order by (t.id = p_thread) desc, t.last_inbound_at desc nulls last, t.id desc
      limit 1
        for update;
   else
     select * into v_thread from public.whatsapp_threads t
      where t.entity_id = p_entity and t.account_id = p_account and t.wa_id is not null
+       and exists (select 1 from public.entity_channels ec where ec.id = t.channel_id and ec.is_active)
      order by (t.id = p_thread) desc, t.last_inbound_at desc nulls last, t.id desc
      limit 1;
   end if;
@@ -90,6 +93,71 @@ revoke execute on function app.visit_time_taken(uuid, uuid, timestamptz)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
+--    What the customer was last really told of each visit named: the start and the chat of its last
+--    booking or reminder that WhatsApp took and has not reported as undelivered since, whatever
+--    became of the visit after. No start while no such message went. `answer_waited`: WhatsApp has
+--    one of the visit's messages and its answer is not recorded yet; after two minutes it never
+--    will be, and the chat shows that message as not sent (`threadMessagesSql()`). The one place
+--    that says it: the words of a cancellation, its clock, its chat and its repeats all ask here.
+create or replace function app.visits_told(p_project uuid, p_visits uuid[])
+  returns table (visit_id uuid, told_at timestamptz, thread_id uuid, sent_at timestamptz,
+                 answer_waited boolean)
+  language sql stable set search_path = '' as $$
+  select v.id, t.told_at, t.thread_id, t.sent_at,
+         exists (select 1 from public.whatsapp_milestone_sends s
+                   join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
+                  where s.milestone in ('visit_booked', 'visit_reminder') and s.subject_kind = 'project'
+                    and s.subject_id = p_project and s.occasion like v.id::text || '@%'
+                    and m.status = 'queued'
+                    and m.send_attempted_at > pg_catalog.now() - interval '2 minutes')
+    from pg_catalog.unnest(p_visits) v(id)
+    left join lateral (
+      select s.visit_times[1] as told_at, s.thread_id, m.send_attempted_at as sent_at
+        from public.whatsapp_milestone_sends s
+        join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
+       where s.milestone in ('visit_booked', 'visit_reminder') and s.subject_kind = 'project'
+         and s.subject_id = p_project and s.occasion like v.id::text || '@%'
+         and s.visit_times is not null and m.status in ('sent', 'delivered', 'read')
+       order by m.send_attempted_at desc, s.id desc
+       limit 1) t on true
+$$;
+--> statement-breakpoint
+revoke execute on function app.visits_told(uuid, uuid[])
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+--    Whether every one of these times is spoken of by a cancellation on the chat already: one that
+--    waits, or that went and was not followed by a booking or a reminder for that time. A second
+--    visit cancelled for the same time says nothing new.
+create or replace function app.visit_times_called_off(p_project uuid, p_thread uuid,
+                                                       p_times timestamptz[])
+  returns boolean
+  language sql stable set search_path = '' as $$
+  with said as (
+    select s.milestone, s.visit_times, m.status, m.send_attempted_at as sent_at
+      from public.whatsapp_milestone_sends s
+      join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
+     where s.milestone in ('visit_booked', 'visit_reminder', 'visit_cancelled')
+       and s.subject_kind = 'project' and s.subject_id = p_project and s.thread_id = p_thread
+       and (m.status in ('sent', 'delivered', 'read')
+            or (m.status = 'queued'
+                and (m.send_attempted_at is null
+                     or m.send_attempted_at > pg_catalog.now() - interval '2 minutes'))))
+  select not exists (
+    select 1 from pg_catalog.unnest(p_times) t(at)
+     where not exists (
+       select 1 from said c
+        where c.milestone = 'visit_cancelled' and t.at = any (c.visit_times)
+          and (c.status = 'queued'
+               or not exists (select 1 from said b
+                               where b.milestone <> 'visit_cancelled' and b.status <> 'queued'
+                                 and t.at = any (b.visit_times) and b.sent_at > c.sent_at))))
+$$;
+--> statement-breakpoint
+revoke execute on function app.visit_times_called_off(uuid, uuid, timestamptz[])
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
 --    What asking again answers: `already`, but a cancelled visit's held message answers `held` each
 --    time, so a delivery that stopped before the office was told tells it when it comes again.
 create or replace function app.whatsapp_milestone_repeat(p_milestone text, p_subject_kind text,
@@ -108,9 +176,13 @@ revoke execute on function app.whatsapp_milestone_repeat(text, text, uuid, text)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
--- 3. The milestone queued once, by those rules, and `visit_cancelled`: due for the visit cancelled
---    while it was still to come, at the time the message says, whatever became of its project,
---    unless somebody comes at that time after all. Every other line and its grants stay.
+-- 3. The milestone queued once, by those rules, and `visit_cancelled`: due for a cancelled visit
+--    whose message names the time the customer was told, or the visit's own while they were told
+--    none, with no time named that has come, whatever became of its project, unless somebody comes
+--    at such a time after all. `p_visit_times`: every time a cancellation speaks of. The record of a
+--    visit's message keeps the times it names. Every other line stays.
+drop function if exists app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz, text);
+--> statement-breakpoint
 create or replace function app.whatsapp_queue_milestone(
   p_entity smallint,
   p_milestone text,
@@ -121,7 +193,8 @@ create or replace function app.whatsapp_queue_milestone(
   p_requested_by uuid default null,
   p_slot uuid default null,
   p_visit_at timestamptz default null,
-  p_visit_who text default null
+  p_visit_who text default null,
+  p_visit_times timestamptz[] default null
 ) returns table (outcome text, message_id uuid, thread_id uuid)
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -134,6 +207,8 @@ declare
   v_starts timestamptz;
   v_who text;
   v_occasion text := '';
+  v_times timestamptz[];
+  v_told timestamptz;
   v_reach text;
   v_thread uuid;
   v_send uuid := app.uuid_v7();
@@ -202,6 +277,13 @@ begin
     v_occasion := case when p_milestone = 'visit_booked'
                        then app.visit_booked_occasion(p_subject_id, p_slot, v_starts, v_who)
                        else app.visit_milestone_occasion(p_milestone, p_slot, v_starts) end;
+    if p_milestone = 'visit_cancelled' then
+      v_times := array(select distinct t from pg_catalog.unnest(p_visit_times) t order by t);
+      select coalesce(t.told_at, v_starts) into v_told
+        from app.visits_told(p_subject_id, array[p_slot]) t;
+    else
+      v_times := array[v_starts];
+    end if;
   else
     raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
   end if;
@@ -226,9 +308,11 @@ begin
                  <> (pg_catalog.now() at time zone 'Asia/Kolkata')::date + 1))
      or (p_milestone = 'visit_cancelled'
          and (p_subject_kind <> 'project' or p_slot is null
-              or v_state <> 'cancelled' or v_starts <= pg_catalog.now()
-              or p_visit_at is null or v_starts <> p_visit_at
-              or app.visit_time_taken(p_subject_id, p_slot, v_starts)))
+              or v_state <> 'cancelled' or v_times[1] is null
+              or v_times[1] <= pg_catalog.now()
+              or (v_told > pg_catalog.now() and v_told <> all (v_times))
+              or exists (select 1 from pg_catalog.unnest(v_times) t
+                          where app.visit_time_taken(p_subject_id, p_slot, t))))
      or (p_milestone = 'installed'
          and (p_subject_kind <> 'project' or p_slot is not null
               or v_project_state = 'cancelled' or v_state is distinct from 'installed'))
@@ -272,10 +356,16 @@ begin
     return query select v_reach, null::uuid, v_thread;
     return;
   end if;
+  -- Asked with the chat held, so of two visits cancelled for one time only the first is told.
+  if p_milestone = 'visit_cancelled'
+     and app.visit_times_called_off(p_subject_id, v_thread, v_times) then
+    return query select 'already'::text, null::uuid, null::uuid;
+    return;
+  end if;
   insert into public.whatsapp_milestone_sends (id, entity_id, milestone, subject_kind, subject_id,
-                                               occasion, thread_id, message_id, outcome,
+                                               occasion, visit_times, thread_id, message_id, outcome,
                                                requested_by, created_by)
-  values (v_send, p_entity, p_milestone, p_subject_kind, p_subject_id, v_occasion, v_thread,
+  values (v_send, p_entity, p_milestone, p_subject_kind, p_subject_id, v_occasion, v_times, v_thread,
           v_message, 'queued', p_requested_by, v_actor)
   on conflict on constraint whatsapp_milestone_sends_subject_unique do nothing
   returning id into v_recorded;
@@ -293,9 +383,48 @@ begin
 end
 $$;
 --> statement-breakpoint
+revoke execute on function app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz, text, timestamptz[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.whatsapp_queue_milestone(smallint, text, text, uuid, uuid, jsonb, uuid, uuid, timestamptz, text, timestamptz[]) to app_user;
+--> statement-breakpoint
+
+--    app.visit_messages_told(company, project, visits): the same for the visit worker, before it
+--    writes a cancellation's words, and the times the act's own cancellation names once it is
+--    queued (`called_off`), kept with the last visit of the act. No row for a project that is not
+--    the company's, nor for a visit that is not the project's. The latest told first.
+create or replace function app.visit_messages_told(p_entity smallint, p_project uuid, p_visits uuid[])
+  returns table (visit_id uuid, told_at timestamptz, thread_id uuid, answer_waited boolean,
+                 called_off timestamptz[])
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return query
+    select t.visit_id, t.told_at, t.thread_id, t.answer_waited,
+           (select s.visit_times from public.whatsapp_milestone_sends s
+             where s.milestone = 'visit_cancelled' and s.subject_kind = 'project'
+               and s.subject_id = p_project and s.occasion like t.visit_id::text || '@%'
+               and s.outcome = 'queued'
+             limit 1)
+      from app.visits_told(p_project, array(select v.id from public.schedule_slots v
+                                             where v.id = any (p_visits) and v.project_id = p_project
+                                               and v.entity_id = p_entity)) t
+     order by t.sent_at desc nulls last, t.visit_id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.visit_messages_told(smallint, uuid, uuid[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.visit_messages_told(smallint, uuid, uuid[]) to app_user, app_reader;
+--> statement-breakpoint
 
 -- 4. What the messaging worker reads of a message as it sends it, with the visit a visit's
---    milestone is about, as it stands now, so a message no longer true is not sent.
+--    milestone is about, as it stands now, and the first time the message names, so a message no
+--    longer true, or one that comes too late, is not sent.
 drop function if exists app.whatsapp_send_extras(uuid);
 --> statement-breakpoint
 create or replace function app.whatsapp_send_extras(p_message uuid)
@@ -314,7 +443,8 @@ create or replace function app.whatsapp_send_extras(p_message uuid)
     visit_state text,
     visit_starts_at timestamptz,
     visit_with text,
-    visit_replaced boolean
+    visit_replaced boolean,
+    visit_first_time timestamptz
   )
   language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -324,7 +454,9 @@ begin
   return query
     select s.milestone, s.subject_kind, s.subject_id, wt.purpose, f.bucket, f.key, f.name, f.status,
            s.requested_by, wt.header, v.id, v.state, v.starts_at, coalesce(e.display_name, c.name),
-           app.visit_time_taken(v.project_id, v.id, v.starts_at)
+           exists (select 1 from pg_catalog.unnest(s.visit_times) t
+                    where app.visit_time_taken(v.project_id, v.id, t)),
+           s.visit_times[1]
       from public.whatsapp_messages m
       left join public.whatsapp_milestone_sends s
         on s.message_id = m.id and s.entity_id = m.entity_id
@@ -348,15 +480,22 @@ revoke execute on function app.whatsapp_send_extras(uuid) from public, readonly_
 grant execute on function app.whatsapp_send_extras(uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 5. app.visit_cancel_check(company, project): whether the customer of a project's cancelled visit
---    would be told on WhatsApp now, for the person about to cancel one: `queued`, or why not
---    (`not_mapped`, `held`, `no_chat`, `opted_out`, `no_consent`), and nothing else of the customer.
---    For a person who schedules the company's visits or runs its projects; null for a project
---    outside the request's companies.
-create or replace function app.visit_cancel_check(p_entity smallint, p_project uuid) returns text
+-- 5. app.visit_cancel_check(company, project, visit): whether the customer of a project's cancelled
+--    visit would be told on WhatsApp now, for the person about to cancel it, or to end the project
+--    with its confirmed visits still to come (no visit named): `queued`, or why not (`not_due`: the
+--    time they were told has passed; `not_mapped`, `held`, `no_chat`, `opted_out`, `no_consent`),
+--    and nothing else of the customer. It asks of the chat the queue would send on. For a person
+--    who schedules the company's visits or runs its projects; null for a project outside the
+--    request's companies.
+create or replace function app.visit_cancel_check(p_entity smallint, p_project uuid,
+                                                   p_visit uuid default null)
+  returns text
   language plpgsql stable security definer set search_path = '' as $$
 declare
   v_account uuid;
+  v_visits uuid[];
+  v_thread uuid;
+  v_ahead boolean;
   v_template public.whatsapp_templates;
   v_outcome text;
 begin
@@ -373,6 +512,23 @@ begin
   if v_account is null then
     return null;
   end if;
+  v_visits := array(select s.id from public.schedule_slots s
+                     where s.project_id = p_project and s.entity_id = p_entity
+                       and s.state = 'confirmed'
+                       and case when p_visit is null then s.starts_at > pg_catalog.now()
+                                else s.id = p_visit end);
+  with visit as (
+    select t.thread_id, t.sent_at, coalesce(t.told_at, s.starts_at) > pg_catalog.now() as ahead
+      from app.visits_told(p_project, v_visits) t
+      join public.schedule_slots s on s.id = t.visit_id)
+  select coalesce(pg_catalog.bool_or(v.ahead), true),
+         (select l.thread_id from visit l where l.ahead and l.thread_id is not null
+           order by l.sent_at desc limit 1)
+    into v_ahead, v_thread
+    from visit v;
+  if not v_ahead then
+    return 'not_due';
+  end if;
   select * into v_template from app.whatsapp_milestone_template(p_entity, 'visit_cancelled');
   if v_template.id is null then
     return 'not_mapped';
@@ -380,11 +536,45 @@ begin
   if v_template.status <> 'approved' then
     return 'held';
   end if;
-  select r.outcome into v_outcome from app.whatsapp_customer_chat(p_entity, v_account, null, false) r;
+  select r.outcome into v_outcome
+    from app.whatsapp_customer_chat(p_entity, v_account, v_thread, false) r;
   return v_outcome;
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.visit_cancel_check(smallint, uuid) from public, readonly_reporter;
+revoke execute on function app.visit_cancel_check(smallint, uuid, uuid) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.visit_cancel_check(smallint, uuid) to app_user, app_reader;
+grant execute on function app.visit_cancel_check(smallint, uuid, uuid) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 6. app.notice_visit_cancel_people(company, project, who): who calls the customer of a cancelled
+--    visit that WhatsApp did not tell: whoever cancelled, while they may get a notice of the
+--    company, else the project's people; nobody when the customer was erased and nobody of theirs is
+--    left to call.
+create or replace function app.notice_visit_cancel_people(p_entity smallint, p_project uuid, p_who uuid)
+  returns table (user_id uuid)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.require_notice_sender(p_entity);
+  if not exists (
+       select 1 from public.projects p
+         join public.accounts a on a.id = p.account_id
+        where p.id = p_project and p.entity_id = p_entity
+          and not (a.anonymised_at is not null
+                   or (a.erasure_reached_at is not null
+                       and not exists (select 1 from public.account_contacts ac
+                                         join public.contact_phones cp on cp.contact_id = ac.contact_id
+                                        where ac.account_id = a.id)))) then
+    return;
+  end if;
+  if p_who is not null and app.notice_recipient_ok(p_who, p_entity) then
+    return query select p_who;
+  else
+    return query select n.user_id from app.notice_project_people(p_entity, p_project) n;
+  end if;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.notice_visit_cancel_people(smallint, uuid, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.notice_visit_cancel_people(smallint, uuid, uuid) to app_user;

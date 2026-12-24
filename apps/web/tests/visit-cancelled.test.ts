@@ -34,7 +34,6 @@ import {
   memoryFileStore,
   memoryKeyValue,
   moveSlot,
-  readMilestoneSubject,
   recordInboundWhatsApp,
   recordQuality,
   recordWhatsAppOptOut,
@@ -615,18 +614,8 @@ describe('when the customer cannot be told, a person is', () => {
 
   it('also after a stop between the held record and the notice, but not after a queued one', async () => {
     /** The first half of a delivery that stopped: the milestone alone. */
-    const firstHalf = async (project: Project, visit: Visit) => {
-      const subject = await executeQuery(workers(), { entityIds: [E], requestId: newId() }, (ctx) =>
-        readMilestoneSubject(ctx, {
-          entityId: E,
-          milestone: 'visit_cancelled',
-          subjectKind: 'project',
-          subjectId: project.projectId,
-          threadId: null,
-          slotId: visit.id,
-        }),
-      );
-      return run<{ outcome: string }>(workers(), sendWhatsAppMilestone, {
+    const firstHalf = (project: Project, visit: Visit) =>
+      run<{ outcome: string }>(workers(), sendWhatsAppMilestone, {
         entityId: E,
         milestone: 'visit_cancelled',
         subjectKind: 'project',
@@ -634,10 +623,8 @@ describe('when the customer cannot be told, a person is', () => {
         values: [visitTimeWords(visit.startsAt)],
         requestedBy: manager.id,
         slotId: visit.id,
-        visitAt: visit.startsAt.toISOString(),
-        visitWho: subject?.visit?.who ?? null,
+        visitTimes: [visit.startsAt.toISOString()],
       });
-    };
     const queued = await projectOf(await customer());
     const queuedVisit = await visitOf(queued, 3 * DAY_MS);
     await cancelByHand(queuedVisit);
@@ -773,31 +760,28 @@ describe('the day named is the one the customer was told', () => {
     expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
   });
 
-  it.each(['refused', 'failed', 'held'] as const)(
-    'when the move’s message was %s',
-    async (how) => {
-      const project = await projectOf(await customer());
-      const visit = await toldVisit(project, 3 * DAY_MS);
-      if (how === 'held') {
-        await mapTo('visit_booked', await template('fvc_paused', ['Engineer', 'Time'], false));
-      }
-      await moveVisit(visit, daysLater(visit.startsAt, 1));
-      const moved = await tellAgain(project, visit);
-      if (how === 'failed') {
-        expect(await sender(undefined, { refuses: true }).send(moved)).toMatchObject({
-          status: 'failed',
-        });
-      } else if (how === 'refused') {
-        await asMigrator(
-          (m) => m`update whatsapp_messages set status = 'refused', refusal = 'output_filter'
+  it.each(['refused', 'failed', 'held'] as const)('when the move’s message was %s', async (how) => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    if (how === 'held') {
+      await mapTo('visit_booked', await template('fvc_paused', ['Engineer', 'Time'], false));
+    }
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    const moved = await tellAgain(project, visit);
+    if (how === 'failed') {
+      expect(await sender(undefined, { refuses: true }).send(moved)).toMatchObject({
+        status: 'failed',
+      });
+    } else if (how === 'refused') {
+      await asMigrator(
+        (m) => m`update whatsapp_messages set status = 'refused', refusal = 'output_filter'
                     where id = ${moved ?? ''}`,
-        );
-      }
-      await cancelByHand(visit);
-      await deliver(await eventsOf([visit]));
-      expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
-    },
-  );
+      );
+    }
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+  });
 
   it('and the new day once the move’s message was sent', async () => {
     const project = await projectOf(await customer());
@@ -1203,15 +1187,12 @@ describe('the chat the booking went to', () => {
       threadId: (await messagesOf(project)).at(-1)?.thread_id,
       at: new Date().toISOString(),
     });
-    const { answer } = await executeQuery(
-      manager,
-      { entityIds: [E], requestId: newId() },
-      (ctx) =>
-        visitCancelCheck(ctx, {
-          entityId: E,
-          projectId: project.projectId,
-          slotId: second.id,
-        }),
+    const { answer } = await executeQuery(manager, { entityIds: [E], requestId: newId() }, (ctx) =>
+      visitCancelCheck(ctx, {
+        entityId: E,
+        projectId: project.projectId,
+        slotId: second.id,
+      }),
     );
     await cancelByHand(second);
     await deliver(await eventsOf([second]));

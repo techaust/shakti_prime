@@ -6,7 +6,7 @@ import { maskIdentityNumbers } from '../privacy/identity-numbers';
 import {
   cancelledVisitWords,
   pickVisitOffers,
-  visitMessageStands,
+  visitMessageRefusal,
   visitMilestoneValues,
   visitTimeWords,
   type MessagedVisit,
@@ -98,6 +98,14 @@ describe('the days of the visits one act cancelled', () => {
     );
   });
 
+  it('name one time once, though two visits were to start then', () => {
+    const [one, two] = days as [Date, Date, Date];
+    expect(cancelledVisitWords([one, new Date(one)])).toBe(first);
+    expect(cancelledVisitWords([one, two, new Date(one), new Date(two)])).toBe(
+      `${first} and ${second}`,
+    );
+  });
+
   it('go through the output filter and the masking of long numbers as they are, on any day', () => {
     const rules = { ...DEFAULT_SEND_RULES, companyNumbers: [] };
     for (let i = 0; i < 1_500; i += 1) {
@@ -111,43 +119,55 @@ describe('the days of the visits one act cancelled', () => {
   });
 });
 
-describe('whether a visit’s waiting message still says what is so', () => {
+describe('why a visit’s waiting message may no longer go', () => {
   const visit: MessagedVisit = {
     slotId: A,
     state: 'confirmed',
     startsAt: new Date('2026-12-03T05:00:00Z'),
     with: 'Field Engineer One',
     replaced: false,
+    firstTime: new Date('2026-12-03T05:00:00Z'),
   };
+  const before = new Date('2026-12-03T04:59:59Z');
   const values = visitMilestoneValues(visit);
 
   it.each(['visit_booked', 'visit_reminder'])('%s: confirmed, same time, same person', (name) => {
-    expect(visitMessageStands(name, values, visit)).toBe(true);
+    const why = (over: Partial<MessagedVisit> = {}, now = before) =>
+      visitMessageRefusal(name, values, { ...visit, ...over }, now);
+    expect(why()).toBeNull();
     for (const state of ['proposed', 'cancelled', 'done']) {
-      expect(visitMessageStands(name, values, { ...visit, state })).toBe(false);
+      expect(why({ state })).toBe('visit_changed');
     }
-    const later = new Date('2026-12-03T06:00:00Z');
-    expect(visitMessageStands(name, values, { ...visit, startsAt: later })).toBe(false);
-    expect(visitMessageStands(name, values, { ...visit, with: 'Field Engineer Two' })).toBe(false);
-    expect(visitMessageStands(name, values, null)).toBe(false);
+    expect(why({ startsAt: new Date('2026-12-03T06:00:00Z') })).toBe('visit_changed');
+    expect(why({ with: 'Field Engineer Two' })).toBe('visit_changed');
+    expect(visitMessageRefusal(name, values, null, before)).toBe('visit_changed');
+    expect(why({}, visit.startsAt)).toBe('visit_time_passed');
   });
 
-  it('visit_cancelled: unless somebody comes at that time after all', () => {
-    const cancelled = { ...visit, state: 'cancelled' };
-    expect(visitMessageStands('visit_cancelled', ['any day'], cancelled)).toBe(true);
-    expect(
-      visitMessageStands('visit_cancelled', ['any day'], { ...cancelled, replaced: true }),
-    ).toBe(false);
+  it('visit_cancelled: somebody comes at a time it names after all, or the first has come', () => {
+    // Told the 2nd of a visit that has moved to the 3rd: the time told is what counts.
+    const cancelled = {
+      ...visit,
+      state: 'cancelled',
+      firstTime: new Date('2026-12-02T05:00:00Z'),
+    };
+    const why = (now: string, over: Partial<MessagedVisit> = {}) =>
+      visitMessageRefusal('visit_cancelled', ['any day'], { ...cancelled, ...over }, new Date(now));
+    expect(why('2026-12-02T04:59:59Z')).toBeNull();
+    expect(why('2026-12-02T05:00:00Z')).toBe('visit_time_passed');
+    expect(why('2026-12-01T05:00:00Z', { replaced: true })).toBe('visit_changed');
+    expect(why('2026-12-02T05:00:00Z', { replaced: true })).toBe('visit_changed');
   });
 
   it('reads the stored values with their long numbers masked', () => {
     const crew = { ...visit, with: 'Crew 234567890124' };
     const stored = visitMilestoneValues(crew).map((v) => maskIdentityNumbers(v).text);
-    expect(visitMessageStands('visit_booked', stored, crew)).toBe(true);
+    expect(visitMessageRefusal('visit_booked', stored, crew, before)).toBeNull();
   });
 
   it('leaves every other milestone alone', () => {
-    expect(visitMessageStands('quote_sent', ['any'], null)).toBe(true);
-    expect(visitMessageStands('installed', ['any'], null)).toBe(true);
+    const late = new Date('2027-12-03T05:00:00Z');
+    expect(visitMessageRefusal('quote_sent', ['any'], null, late)).toBeNull();
+    expect(visitMessageRefusal('installed', ['any'], null, late)).toBeNull();
   });
 });

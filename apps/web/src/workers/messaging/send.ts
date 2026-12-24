@@ -1,9 +1,7 @@
 import {
   DomainError,
-  type MessagingRefusal,
   type MessagingSendJob,
   type MessagingSendResult,
-  type NotifyEventInput,
   type Principal,
 } from '@shakti/contracts';
 import {
@@ -16,13 +14,12 @@ import {
   executeQuery,
   budgetFor,
   noteHeld,
-  notifyEvent,
   qualityIsLow,
   quoteButtonTokens,
   readSendExtras,
   readSendFacts,
   recordWhatsAppSend,
-  visitMessageStands,
+  visitMessageRefusal,
   type FileStore,
   type KeyValue,
   type Logger,
@@ -33,7 +30,7 @@ import { isUpiLink, upiQrUrl } from '../../finance/upi-qr';
 import { ProviderError } from '../../integrations/http';
 import type { TemplateMessage, WhatsAppClient } from '../../integrations/whatsapp/client';
 import { logger as appLogger } from '../../log';
-import { deliverNoticeBatch } from '../notify/deliver-notices';
+import { tellNotReached, type NotReachedWhy } from './not-reached';
 
 export interface SendDeps {
   /** `system:workers` scoped to the job's company. */
@@ -140,59 +137,19 @@ async function withHeaderDocument(
 type Outcome = Exclude<MessagingSendResult, { outcome: 'duplicate' }>;
 
 /**
- * The notice for a milestone's message refused (the window, the template, the number's STOP, the
- * messaging limit, the filter) or held (a marketing template while the number is rated Low or the
- * limit is near), which nothing sends later: a quote's sender is told that it did not reach the
- * customer (`whatsapp_quote_not_sent`, once a quote), and whoever cancelled a visit, or the
- * project's people when the platform did, that the customer was not told (`visit_cancel_not_told`,
- * once for the visits of one act). Undefined for any other message, a quote no person sent, and a
- * cancellation refused because somebody comes at that time after all.
+ * Tells whoever the message was for a person's act that it did not reach the customer
+ * (`notReachedNotice()`), after the refusal, the hold or the failure is recorded: a failure here is
+ * logged and the record stands, since a delivery again would find the message settled and skip it.
  */
-function notReachedNotice(
+async function tellOffice(
   job: MessagingSendJob,
   extras: SendExtras | null,
-  refusal: MessagingRefusal | null,
-): NotifyEventInput | undefined {
-  const milestone = extras?.milestone;
-  if (milestone == null || refusal === 'visit_changed') return undefined;
-  const base = { entityId: job.entityId, eventId: job.eventId };
-  if (milestone.name === 'quote_sent' && milestone.requestedBy !== null) {
-    return {
-      ...base,
-      event: 'sales.quote.sent',
-      quoteId: milestone.subjectId,
-      sentBy: milestone.requestedBy,
-    };
-  }
-  if (milestone.name === 'visit_cancelled' && extras?.visit != null) {
-    return {
-      ...base,
-      event: 'projects.visit.cancel_not_told',
-      projectId: milestone.subjectId,
-      slotId: extras.visit.slotId,
-      cancelledBy: milestone.requestedBy,
-    };
-  }
-  return undefined;
-}
-
-/**
- * Writes and pushes that notice, after the refusal or the hold is recorded: a failure here is
- * logged and the record stands, since a delivery again would find the message refused and skip it.
- */
-async function tellNotReached(
-  job: MessagingSendJob,
-  extras: SendExtras | null,
-  refusal: MessagingRefusal | null,
+  why: NotReachedWhy,
   deps: SendDeps,
   log: Logger,
 ): Promise<void> {
-  const notice = notReachedNotice(job, extras, refusal);
-  if (notice === undefined) return;
-  const scope = { entityIds: [job.entityId], requestId: deps.requestId };
   try {
-    const batch = await executeCommand(deps.principal, scope, notifyEvent, notice);
-    await deliverNoticeBatch(deps.principal, batch, { requestId: deps.requestId });
+    await tellNotReached(deps.principal, deps.requestId, job, extras, why);
   } catch (error) {
     log.log('error', 'messaging.refusal_notice_failed', {
       requestId: deps.requestId,
@@ -205,12 +162,13 @@ async function tellNotReached(
 /**
  * Checks and sends one queued WhatsApp message (docs/06-api.md §6, design phase2 §6.1) as
  * `system:workers` of its company: the facts through `app.whatsapp_send_facts()`, a visit's message
- * against the visit as it stands (`visitMessageStands()`), the portfolio's budget and the quality of the company's number from the key-value store, then `decideSend` in the
- * design's order. A refusal is recorded
- * on the message (`messaging.message.record_send`) and is final; a thread over its rate limit
+ * against the visit as it stands and the clock (`visitMessageRefusal()`), the portfolio's budget and
+ * the quality of the company's number from the key-value store, then `decideSend` in the design's
+ * order. A refusal is recorded on the message (`messaging.message.record_send`) and is final; a thread over its rate limit
  * throws `rate_limited`, so the queue delivers the message again later; a marketing template over
- * the hold share, or of a company whose number is rated Low, stays queued (`held`, with why), its chat says so,
- * and the sender of a quote, or whoever cancelled a visit, is told. A message that may go is taken once
+ * the hold share, or of a company whose number is rated Low, stays queued (`held`, with why) and its
+ * chat says so. The person whose act brought a message that was refused or held is told
+ * (`notReachedNotice()`). A message that may go is taken once
  * (`messaging.message.claim`) and handed to Meta once: a timeout or an error from Meta records it
  * `failed` and it is never sent again, since a timeout does not prove Meta did not deliver it. The
  * claim checks the opt-out again, so a STOP recorded meanwhile is still a refusal.
@@ -238,13 +196,14 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       : await executeQuery(deps.principal, scope, (ctx) => readSendExtras(ctx, job.messageId), {
           name: 'messaging.send.extras',
         });
-  const visitChanged =
-    extras?.milestone != null &&
-    !visitMessageStands(extras.milestone.name, facts.templateParams, extras.visit);
   const now = deps.now();
+  const visitRefusal =
+    extras?.milestone == null
+      ? null
+      : visitMessageRefusal(extras.milestone.name, facts.templateParams, extras.visit, now);
   const budget = await budgetFor(deps.keyValue, facts.waId, now);
   const qualityLow = await qualityIsLow(deps.keyValue, facts.whatsappNumber);
-  const decision = decideSend(facts, { ...budget, qualityLow, visitChanged }, now, {
+  const decision = decideSend(facts, { ...budget, qualityLow, visitRefusal }, now, {
     ...DEFAULT_SEND_RULES,
     companyNumbers: facts.companyNumbers,
   });
@@ -263,7 +222,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       messageId: job.messageId,
       refusal: decision.refusal,
     });
-    await tellNotReached(job, extras, decision.refusal, deps, log);
+    await tellOffice(job, extras, decision.refusal, deps, log);
     return { eventId: job.eventId, outcome: 'done', status: 'refused', refusal: decision.refusal };
   }
   if (decision.kind === 'wait') {
@@ -277,7 +236,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       held: decision.until,
     });
     // Nothing sends it later, so what is held did not reach its customer.
-    await tellNotReached(job, extras, null, deps, log);
+    await tellOffice(job, extras, null, deps, log);
     return { eventId: job.eventId, outcome: 'done', status: 'held', held: decision.until };
   }
 
@@ -305,7 +264,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       !again.confirmation
     ) {
       await record({ status: 'refused', refusal: 'opted_out' });
-      await tellNotReached(job, extras, 'opted_out', deps, log);
+      await tellOffice(job, extras, 'opted_out', deps, log);
       return { eventId: job.eventId, outcome: 'done', status: 'refused', refusal: 'opted_out' };
     }
     return done('skipped');
@@ -331,6 +290,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       messageId: job.messageId,
       failure: error instanceof ProviderError ? error.failure : 'unknown',
     });
+    await tellOffice(job, extras, 'failed', deps, log);
     return done('failed');
   }
   // Recorded outside the send's catch: Meta accepted the message, so a failure here is never

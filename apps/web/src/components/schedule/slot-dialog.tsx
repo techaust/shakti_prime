@@ -233,7 +233,7 @@ export function SlotDialog({
           </dl>
           <ConflictList conflicts={conflicts ?? slot.conflicts} nameOf={nameOf} />
           {asking === 'cancel' && slot.state === 'confirmed' && !started ? (
-            <CustomerToldLine entityId={entityId} projectId={slot.projectId} />
+            <CustomerToldLine entityId={entityId} projectId={slot.projectId} slotId={slot.id} />
           ) : null}
           {asksText ? (
             <Field

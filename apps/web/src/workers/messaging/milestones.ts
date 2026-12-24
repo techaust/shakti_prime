@@ -1,4 +1,5 @@
 import {
+  DomainError,
   idTime,
   VisitCancelledPayload,
   type DeliveredEvent,
@@ -7,10 +8,12 @@ import {
 } from '@shakti/contracts';
 import {
   cancelledVisitWords,
+  distinctTimes,
   executeCommand,
   executeQuery,
   notifyEvent,
   readMilestoneSubject,
+  readVisitsTold,
   sendWhatsAppMilestone,
   visitMilestoneValues,
   type Logger,
@@ -185,12 +188,18 @@ export async function handleVisitBooked(
 
 /**
  * `projects.visit.cancelled`, a confirmed visit a person or the end of its project cancelled: the
- * customer is told once of every visit of that act still to come, which its last event lists, as
- * the `visit_cancelled` milestone of the last of them. A visit whose time has come is not told,
- * nor one somebody else comes for at that time after all (`not_due`). When the customer cannot be
- * told, whoever cancelled is, or the project's people when the platform did, once
- * (`visit_cancel_not_told`), so somebody calls them; the milestone keeps who it was, so a refusal
- * by the messaging worker later tells them too (`send.ts`).
+ * customer is told once of every visit of that act, which its last event lists, as the
+ * `visit_cancelled` milestone of the last of them, on the chat its booking went to. The time that
+ * counts is the one the customer was last really told (`readVisitsTold()`), so a move that never
+ * reached them is not spoken of, nor its new day; a visit they were told nothing of on WhatsApp is
+ * named by its own time, since the office often gives it by phone. Nothing is said of a time that
+ * has come, nor of one somebody else comes for after all (`not_due`), nor twice of one time
+ * (`already`).
+ *
+ * When the customer cannot be told, or a visit's time came before they were, whoever cancelled is
+ * told to call them, or the project's people, once (`visit_cancel_not_told`); the milestone keeps
+ * who it was, so a message that does not reach the customer later tells them too
+ * (`not-reached.ts`). A visit cancelled after its time had come tells nobody but its crew.
  */
 export async function handleVisitCancelled(
   event: DeliveredEvent,
@@ -199,44 +208,66 @@ export async function handleVisitCancelled(
 ): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'none_to_come'> {
   // Without the version every stored payload carries.
   const { projectId, cancelledBy, visits } = VisitCancelledPayload.strip().parse(event.payload);
-  const toCome = visits.filter((visit) => new Date(visit.startsAt) > ctx.now);
-  const last = toCome.at(-1);
+  // The act's visit that its message and its notice are kept with, however often this runs.
+  const last = visits.at(-1);
   if (last === undefined) return 'none_to_come';
   const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
-  const subject = await executeQuery(
+  const known = await executeQuery(
     ctx.principal,
     scope,
     (tx) =>
-      readMilestoneSubject(tx, {
+      readVisitsTold(tx, {
         entityId: event.entityId,
-        milestone: 'visit_cancelled',
-        subjectKind: 'project',
-        subjectId: projectId,
-        threadId: null,
-        slotId: last.slotId,
+        projectId,
+        slotIds: visits.map((visit) => visit.slotId),
       }),
-    { name: 'messaging.milestone.subject' },
+    { name: 'messaging.visits_told' },
   );
-  if (subject?.visit == null) return 'not_found';
-  const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
-    entityId: event.entityId,
-    milestone: 'visit_cancelled',
-    subjectKind: 'project',
-    subjectId: projectId,
-    threadId: null,
-    values: [cancelledVisitWords(toCome.map((visit) => new Date(visit.startsAt)))],
-    requestedBy: cancelledBy,
-    slotId: last.slotId,
-    visitAt: last.startsAt,
-    visitWho: subject.visit.who,
+  if (known.visits.length !== visits.length) return 'not_found';
+  if (known.answerWaited) {
+    throw new DomainError('conflict', 'WhatsApp has not answered for a message of the visit yet', {
+      reason: 'event_in_progress',
+    });
+  }
+  const cancelledAt = idTime(event.id);
+  const calledOff = new Set(known.calledOff.map((at) => at.getTime()));
+  const told = known.visits.map((visit) => {
+    const own = new Date(visits.find((v) => v.slotId === visit.slotId)?.startsAt ?? 0);
+    const at = visit.toldAt ?? own;
+    const ahead = at > ctx.now;
+    return {
+      at,
+      threadId: visit.threadId,
+      ahead,
+      missed: !ahead && own > cancelledAt && !calledOff.has(at.getTime()),
+    };
   });
-  log.log('info', 'messaging.milestone', {
-    requestId: ctx.requestId,
-    milestone: 'visit_cancelled',
-    subjectId: projectId,
-    outcome: sent.outcome,
-  });
-  if (NOT_TOLD.includes(sent.outcome)) {
+  const toCome = told.filter((visit) => visit.ahead);
+
+  let outcome: WhatsAppMilestoneOutcome | 'none_to_come' = 'none_to_come';
+  if (toCome.length > 0) {
+    const times = distinctTimes(toCome.map((visit) => visit.at));
+    const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
+      entityId: event.entityId,
+      milestone: 'visit_cancelled',
+      subjectKind: 'project',
+      subjectId: projectId,
+      // The chat last spoken to of them; the customer's latest while none was.
+      threadId: toCome.find((visit) => visit.threadId !== null)?.threadId ?? null,
+      values: [cancelledVisitWords(times)],
+      requestedBy: cancelledBy,
+      slotId: last.slotId,
+      visitTimes: times.map((at) => at.toISOString()),
+    });
+    outcome = sent.outcome;
+    log.log('info', 'messaging.milestone', {
+      requestId: ctx.requestId,
+      milestone: 'visit_cancelled',
+      subjectId: projectId,
+      outcome,
+    });
+  }
+  if (told.some((visit) => visit.missed) || (NOT_TOLD as readonly string[]).includes(outcome)) {
     const batch = await executeCommand(ctx.principal, scope, notifyEvent, {
       event: 'projects.visit.cancel_not_told',
       entityId: event.entityId,
@@ -247,7 +278,7 @@ export async function handleVisitCancelled(
     });
     await deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId });
   }
-  return sent.outcome;
+  return outcome;
 }
 
 /** `sales.order.confirmed`: the `order_confirmed` milestone on the customer's chat. */

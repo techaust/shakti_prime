@@ -8282,7 +8282,8 @@
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
         "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
-        "visit_changed": "The visit had changed before this was sent."
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -10844,6 +10845,7 @@
     "customerTold": {
       "reading": "Checking whether the customer can be told on WhatsApp.",
       "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
       "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
       "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
       "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",

@@ -23,17 +23,26 @@ export function CustomerToldSentence({ told }: { told: CustomerTold }) {
  * is read outside `useQuery()`, whose transition keeps every other one of the page pending until
  * the slowest has its answer. A reader hears the answer when it comes.
  */
-export function CustomerToldLine({ entityId, projectId }: { entityId: number; projectId: string }) {
+export function CustomerToldLine({
+  entityId,
+  projectId,
+  slotId = null,
+}: {
+  entityId: number;
+  projectId: string;
+  /** The visit about to be cancelled; none when the project ends with its visits. */
+  slotId?: string | null;
+}) {
   const [told, setTold] = useState<CustomerTold>('reading');
   useEffect(() => {
     let gone = false;
-    void settle(() => visitCancelCheck({ entityId, projectId })).then((result) => {
+    void settle(() => visitCancelCheck({ entityId, projectId, slotId })).then((result) => {
       if (!gone) setTold(result.ok ? result.data.answer : 'unknown');
     });
     return () => {
       gone = true;
     };
-  }, [entityId, projectId]);
+  }, [entityId, projectId, slotId]);
   return (
     <p role="status" className="text-sm">
       <CustomerToldSentence told={told} />

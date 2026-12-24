@@ -245,8 +245,7 @@ const ask = (project: Project, visit: Visit, more: Record<string, unknown> = {})
   values: ['Thursday 03-12-2026, 10:30 am'],
   requestedBy: manager.id,
   slotId: visit.id,
-  visitAt: visit.startsAt.toISOString(),
-  visitWho: `e:${engineer.id}`,
+  visitTimes: [visit.startsAt.toISOString()],
   ...more,
 });
 const queue = (project: Project, visit: Visit, more: Record<string, unknown> = {}) =>
@@ -269,7 +268,7 @@ const sendsOf = (project: Project) =>
   );
 
 describe('the event of a cancelled visit names its act', () => {
-  it('by hand: the person and the one visit, none when its time has come', async () => {
+  it('by hand: the person and the one visit, also when its time has come', async () => {
     const project = await projectOf((await customer()).accountId);
     const visit = await visitOf(project, 3 * DAY_MS);
     const past = await visitOf(project, -DAY_MS);
@@ -277,7 +276,8 @@ describe('the event of a cancelled visit names its act', () => {
     for (const v of [visit, past, proposed]) await run(manager, cancelSlot, byHand(v));
     expect(await payloadsOf([visit, past, proposed])).toEqual([
       { visit: visit.id, cancelledBy: manager.id, visits: listed([visit]) },
-      { visit: past.id, cancelledBy: manager.id, visits: [] },
+      // The customer may have been told a later time, which only the visit worker knows.
+      { visit: past.id, cancelledBy: manager.id, visits: listed([past]) },
     ]);
   });
 
@@ -318,7 +318,7 @@ describe('the milestone visit_cancelled', () => {
     expect(await queue(project, visit)).toMatchObject({ outcome: 'not_due' });
     await run(manager, cancelSlot, byHand(visit));
     const at = new Date(visit.startsAt.getTime() + 3_600_000).toISOString();
-    expect(await queue(project, visit, { visitAt: at })).toMatchObject({ outcome: 'not_due' });
+    expect(await queue(project, visit, { visitTimes: [at] })).toMatchObject({ outcome: 'not_due' });
     const past = await visitOf(project, -DAY_MS);
     await run(manager, cancelSlot, byHand(past));
     expect(await queue(project, past)).toMatchObject({ outcome: 'not_due' });

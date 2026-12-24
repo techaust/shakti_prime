@@ -165,8 +165,9 @@ export type ThreadVisitOffersDto = z.infer<typeof ThreadVisitOffersDto>;
 /**
  * What `projects.visit.cancelled` carries: who cancelled the confirmed visit (null for the
  * platform, whose project ended with its order) and, on the last event of the act, every confirmed
- * visit still to come it cancelled, by start, so the customer is told once of them all. The other
- * events of the act have none, nor has a visit cancelled once its time had come.
+ * visit it cancelled, by start, so the customer is told once of them all. The other events of the
+ * act have none. The start is the visit's own; the time the customer was told can be another one,
+ * so whether it has come is the visit worker's to say.
  */
 export const VisitCancelledPayload = z
   .object({
@@ -177,13 +178,24 @@ export const VisitCancelledPayload = z
   .strict();
 export type VisitCancelledPayload = z.infer<typeof VisitCancelledPayload>;
 
+/** The project whose confirmed visit is about to be cancelled, or all of them with its end. */
+export const VisitCancelCheckInput = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    slotId: IdSchema.nullable().default(null),
+  })
+  .strict();
+export type VisitCancelCheckInput = z.input<typeof VisitCancelCheckInput>;
+
 /**
  * Whether the customer would be told on WhatsApp of a project's confirmed visit cancelled now, as
  * the queue would answer (`app.visit_cancel_check()`): `queued`, or why not, and nothing else of
- * them. What the question before a cancel says.
+ * them. What the question before a cancel says. `not_due`: the time they were told has passed.
  */
 export const VisitCancelAnswerSchema = WhatsAppMilestoneOutcomeSchema.extract([
   'queued',
+  'not_due',
   'not_mapped',
   'held',
   'no_chat',
