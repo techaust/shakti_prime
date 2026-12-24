@@ -345,20 +345,9 @@ Read before anything was changed: every commit between the early check and `d709
 | Journeys | `quotes`, `orders` and twelve other specs changed, as `wip` commits | **none was run**; the order held, confirmed and each of its views have no picture; the store's view of an order; a list that fails and comes back |
 | The frame | an earlier `vs-shell` (`739783873`) | `bfd94f74e`: `useSayError()` and `useErrorWords()`, the leave guard's new form, the smaller room for scripts |
 
-### 24-12-2026, seat 18, lane 856: checks so far
-- `pnpm test:security` on the fresh database: `@shakti/db` 122 files, 3,918 tests passed. `@shakti/domain` 212 of 213 files, 3,495 of 3,496 tests passed; the one failure was `several-company-reads.test.ts`, whose list still named the old reads of quotes and orders. The list is mended and that file passes (10). The `web` suite did not start, since the run stops at a failure; it waits for the lock now.
-- `pnpm build` compiled; its script weights, the journeys and the pictures come next.
-- Added meanwhile: `sales-start.spec.ts` (a quote by keyboard alone, a refusal in words, no signal, a quote that ran out, the Store Manager's order) with its fixtures, and `quotes/pages.test.tsx` (a list that could not be read). None of the journeys has run yet.
-
 ### 24-12-2026, the owner: mark 15 is yes
 
 Whoever may make a dealer's order (`sales.order.create`) sees that dealer's credit limit and what they owe before making it, for that dealer and on that page; nothing else of the money area opens to them. SECURITY says so, and a test by role holds it.
-
-### 24-12-2026, seat 18, lane 856: where it stands at 09:30 UTC
-- `vs-shell` is taken in; the two migrations stand at 0461 and 0462.
-- The whole security suite passed on it, before any journey used it (33 minutes, 4 tasks of 4): db 122 files, 3,918 tests; domain 215 files, 3,507 tests; web 80 files, 914 passed and 3 skipped. Every page is inside its script limit, and no limit was raised.
-- The journeys of `quotes`, `orders` and `sales-start` in the three projects, a rehearsal on the database the suites had used: 70 passed, 6 failed, all six over the suites' own rows in the lists of the snapshot company. The run that counts follows on a fresh database.
-- Mended since the first look: an order's Payments view opened as an error; a link inside a sentence had no underline; on a phone the lists and the items are short rows with the amount at the right.
 
 ### 24-12-2026, seat 18, lane 856: the screens and the journeys of part 1 (in the cloud, worktree `vs-sales`)
 Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
