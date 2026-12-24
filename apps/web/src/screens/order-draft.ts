@@ -2,7 +2,7 @@
 // §7.2): the lines, the rate each box shows and what it sends, and what is still missing. No amount
 // and no tax is worked out here; the server does both when the draft is saved.
 import type { ItemUnit, PurchaseOrderLineInput, VendorQuoteDto } from '@shakti/contracts';
-import { quantityFromTyped } from './inventory';
+import { quantityFromTyped } from './typed-quantity';
 import { rateFromTyped } from './typed-rate';
 
 /** A line as the form keeps it. */
