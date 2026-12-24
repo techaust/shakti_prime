@@ -117,7 +117,7 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     );
     const phone = (await profile.locator('a[href^="tel:"]').first().getAttribute('href')) ?? '';
     await profile.close();
-    await expect(page.getByText(WROTE_AGAIN)).toHaveCount(0);
+    await expect(card.getByText(WROTE_AGAIN)).toHaveCount(0);
     await edit.click();
     await proposed.fill(CONCIERGE_JOURNEY.edited);
     // The region stands, empty, for a screen reader to watch before its words come.
@@ -147,7 +147,7 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await question.getByRole('button', { name: 'Cancel' }).click();
     await card.getByRole('link', { name: 'Open the chat' }).click();
     await expect(
-      page.getByRole('region', { name: 'WhatsApp' }).getByText(CONCIERGE_JOURNEY.again),
+      page.getByRole('list', { name: 'Messages in this chat' }).getByText(CONCIERGE_JOURNEY.again),
     ).toBeVisible();
 
     const { chat, reply, words } = await openDraft(page, 'discard');

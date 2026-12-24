@@ -540,9 +540,19 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     expect(await chats(stranger)).toEqual([]);
     const gm = await manager();
     const { read, scopes } = reading(gm);
-    const all = await listChatsAcross(gm, read, { view: 'waiting', limit: 50 });
-    expect(all.items.map((t) => t.id)).toContain(f.thread);
-    expect(scopes).toEqual([undefined]);
+    // The longest wait comes first, so the chats of the tests before stand ahead of this one: the
+    // pages are read to the end, each once for both companies.
+    const seen: string[] = [];
+    let pages = 0;
+    let cursor: string | undefined;
+    do {
+      const page = await listChatsAcross(gm, read, { view: 'waiting', limit: 50, cursor });
+      seen.push(...page.items.map((t) => t.id));
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+    } while (cursor !== undefined);
+    expect(seen).toContain(f.thread);
+    expect(scopes).toEqual(Array.from({ length: pages }, () => undefined));
   });
 
   it('each caller’s queue is counted in its company', async () => {
