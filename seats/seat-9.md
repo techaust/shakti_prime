@@ -1,6 +1,6 @@
 seat: 9
 max_agents: 2
-updated: 24-12-2026 11:38 UTC
+updated: 24-12-2026 13:02 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 894
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-read-then-done.md
 wait_for: none
 done_when: report: fu-read-then-done helper
 note: A superb list. The lead's answers stand at the end of the report: the helper first, short and soon, since six areas wait for it.
+
+lane: 961
+role: fix
+branch: feat/vs-prices
+run_file: docs/runs/phase7/vs-prices.md
+wait_for: none
+done_when: report: vs-prices last
+note: After the helper, which six areas wait for. The check found it good; the last mends and the wiring of what a person read. The lead's word stands at the end of the reports.

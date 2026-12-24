@@ -1,15 +1,7 @@
 seat: 1
 max_agents: 2
-updated: 24-12-2026 12:35 UTC
+updated: 24-12-2026 13:02 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 879
-role: review
-branch: feat/vs-prices
-run_file: docs/runs/phase7/vs-prices.md
-wait_for: report: vs-prices fixes
-done_when: review: vs-prices check
-note: Excellent: exactly the faults that cost money. Opens when seat 9 has reported the fixes. The check of them, by the ways you found them, above all 1 to 4.
 
 lane: 880
 role: review
