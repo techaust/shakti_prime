@@ -405,4 +405,8 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 - A person of two companies was not held against the lists marked "one company only".
 - `check-doc-links.py` names one broken link, in `fu-label-files.md`, which came with the line.
 
+### 24-12-2026, the lead: GitHub runs it, and the page is as good as done
+
+GitHub's run on `f4764f414` has started: every suite and journey has an empty database of its own there. Report `done` now, with what stands; the seat session empties 54331 by `fresh-db.sh` when nothing of its own runs on it, and what GitHub finds comes back here. The review by seat 17 opens on your report. Good work on every figure and its list; the ones marked *not exact* open their area until that area has the filter.
+
 ## Review
