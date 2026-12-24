@@ -32,7 +32,7 @@ import {
 
 const PHONE = '98000 00191';
 /** The part of the page that says how the call goes. */
-const area = (page: Page) => page.getByRole('region', { name: 'The call' });
+const area = (page: Page) => page.getByRole('region', { name: 'The call', exact: true });
 /** Call, in the page's header. */
 const callButton = (page: Page) => page.getByRole('button', { name: /^Call( D)?$/ });
 /** How far the placed call is, with its time. */

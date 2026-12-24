@@ -95,20 +95,23 @@ export function SignalPlace({ children }: { children: ReactNode }) {
   return (
     <SignalContext value={signal}>
       {online && parts.size === 0 ? null : (
-        <NoticeBand
-          tone="failed"
-          title={t('title')}
-          detail={t('detail')}
-          {...(online && missing
-            ? {
-                action: (
-                  <Button variant="secondary" onClick={again}>
-                    {t('retry')}
-                  </Button>
-                ),
-              }
-            : {})}
-        />
+        // In sight wherever on the page the person is: a press that got no answer is said here alone.
+        <div className="top-topbar sticky z-20">
+          <NoticeBand
+            tone="failed"
+            title={t('title')}
+            detail={t('detail')}
+            {...(online && missing
+              ? {
+                  action: (
+                    <Button variant="secondary" onClick={again}>
+                      {t('retry')}
+                    </Button>
+                  ),
+                }
+              : {})}
+          />
+        </div>
       )}
       {children}
     </SignalContext>

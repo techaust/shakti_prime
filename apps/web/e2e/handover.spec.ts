@@ -53,7 +53,7 @@ async function qualify(page: Page, name: string, company = 1): Promise<void> {
   await page.goto(`/leads/board?company=${String(company)}&pipeline=farmer_pumps`);
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Move to…' }).click();
-  const dialog = page.getByRole('dialog', { name: `Move ${name}` });
+  const dialog = page.getByRole('alertdialog', { name: `Move ${name}` });
   await dialog.getByLabel('Stage').selectOption({ label: 'Qualified' });
   await dialog.getByRole('button', { name: 'Move lead' }).click();
   await expect(page.getByText(`${name} moved to Qualified.`)).toBeVisible({ timeout: 30_000 });

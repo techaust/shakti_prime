@@ -55,10 +55,10 @@ test.describe('calling as a tele-caller', () => {
     const lead = await addLead(page, 'Mohan Lal Saini');
     await page.goto('/calling');
     await openLead(page, lead);
-    const area = page.getByRole('region', { name: 'The call' });
+    const area = page.getByRole('region', { name: 'The call', exact: true });
     await expect(area.getByText('This customer cannot be called now')).toBeVisible();
     await expect(area.getByText(HOURS)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Call/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Call( D)?$/ })).toHaveCount(0);
     await page.keyboard.press('d');
     await expect(page.getByText('Number to dial')).toHaveCount(0);
 
@@ -190,12 +190,16 @@ test.describe('calling as a tele-caller', () => {
     await expectOpen(page, undone);
     await expect(heldLine(page, undone)).toHaveCount(0);
     expect(sends.outcomes()).toEqual([]);
-    await expect(page.getByText('Nobody has been in touch yet.')).toBeVisible();
+    const contact = page.getByRole('list', { name: 'Last contact' });
+    await expect(contact.getByText('Lead added')).toBeVisible();
+    await expect(contact.getByText('Not reachable')).toHaveCount(0);
 
     // The person goes to another screen before the ten seconds are over: the call is saved.
     await openLead(page, left);
     await page.keyboard.press('3');
     await expect(heldLine(page, left)).toBeVisible();
+    // A send that waits on the journey's own route is dropped with the page; the browser's is not.
+    await page.unrouteAll();
     await page.goto('/leads');
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     await expect(async () => {
@@ -367,7 +371,10 @@ test.describe('calling as a sales team lead', () => {
     await table.getByRole('link', { name: 'Neha Saini' }).click();
     await expect(page.getByRole('link', { name: 'Calling team' })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /^Neha Saini: .*calls? to make$/, level: 2 }),
+      page.getByRole('heading', {
+        name: /^Neha Saini in Shakti Supreme: .*calls? to make$/,
+        level: 2,
+      }),
     ).toHaveCount(1);
     await expectNoAxeViolations(page);
     await page.getByRole('link', { name: 'Calling team' }).click();

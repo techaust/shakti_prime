@@ -664,6 +664,20 @@ describe('Calling, one call after another', () => {
     expect(row('a')).not.toBe(host);
   });
 
+  it('leaves the keyboard in the search of a caller who types there as the next lead opens', async () => {
+    await mount(calling());
+    await press('3');
+    expect(heading()).toContain(NAMES.b);
+    expect(document.activeElement?.closest('h1')).not.toBeNull();
+    holdLeads();
+    await press('n');
+    const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+    box?.focus();
+    await last('loadLeadPage').ok(lead('c'));
+    expect(heading()).toContain(NAMES.c);
+    expect(document.activeElement).toBe(box);
+  });
+
   it('works without the keys once they are turned off, and keeps that in the browser', async () => {
     await mount(calling());
     const tick = host.querySelector<HTMLElement>('input[type="checkbox"]');

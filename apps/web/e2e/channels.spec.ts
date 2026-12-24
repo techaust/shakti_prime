@@ -177,23 +177,24 @@ test.describe('company numbers as an Executive', () => {
 test.describe('the call plan as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('says a call goes out as a sales call on the 140-series number, and why', async ({
+  test('says in one line that a sales call may be made, and why it is one', async ({
     page,
     context,
   }) => {
     await setClocks(context, callingHours('inside'));
     const lead = await addLead(page, 'Kamla Devi Jat');
     await openInWorkspace(page, lead);
-    const plan = page.getByRole('region', { name: 'How this call would go out' });
+    const area = page.getByRole('region', { name: 'The call', exact: true });
+    // The line stands only once every rule is met: the hours, the do-not-disturb list and the
+    // company's 140-series number, which a missing or wrong one would name here instead.
     await expect(
-      plan.getByText('A sales call: the customer has not agreed to service calls.'),
+      area.getByText(
+        'You may call until 9 PM. A sales call: the customer has not agreed to service calls.',
+      ),
     ).toBeVisible();
-    await expect(
-      plan.getByText("It goes out on the company's 140-series number +91 14000 00101."),
-    ).toBeVisible();
-    await expect(plan.getByText('Every calling rule is met.')).toBeVisible();
-    // The number was looked up on the do-not-disturb list as the plan was made.
-    await expect(plan.getByText(/^Do-not-disturb list checked on /)).toBeVisible();
+    await expect(area.getByText(/The company has no number|is not in the 140 series/)).toHaveCount(
+      0,
+    );
     await expectNoAxeViolations(page);
   });
 
@@ -201,10 +202,10 @@ test.describe('the call plan as a tele-caller', () => {
     await setClocks(context, callingHours('outside'));
     const lead = await addLead(page, 'Bhanwar Lal Gurjar');
     await openInWorkspace(page, lead);
-    const plan = page.getByRole('region', { name: 'How this call would go out' });
-    await expect(plan.getByText('This call breaks these rules:')).toBeVisible();
+    const area = page.getByRole('region', { name: 'The call', exact: true });
+    await expect(area.getByText('This customer cannot be called now')).toBeVisible();
     await expect(
-      plan.getByText('It is outside calling hours. Calls can be made from 9 AM to 9 PM.'),
+      area.getByText('It is outside calling hours. Calls can be made from 9 AM to 9 PM.'),
     ).toBeVisible();
     await expectNoAxeViolations(page);
   });

@@ -83,7 +83,7 @@ test.describe('converting as a Lead Converter', () => {
     await expectNoAxeViolations(page);
 
     // All holds the three leads, all at Qualified.
-    await page.getByRole('radio', { name: 'All 3' }).check();
+    await page.getByText('All 3', { exact: true }).click();
     await expect(group(page, 'Qualified 3')).toHaveCount(3);
     await expectNoAxeViolations(page);
     // J takes the keyboard to a lead of the list and Enter opens it.
@@ -129,7 +129,7 @@ test.describe('converting as a Lead Converter', () => {
     await expect(page.getByText('Sizing saved.').first()).toBeVisible();
     // The list follows: the size is no longer asked for, and the lead is ready for its quote.
     await unfoldList(page);
-    await page.getByRole('radio', { name: /^To do/ }).check();
+    await page.getByText(/^To do \d+$/).click();
     await expect(group(page, 'Needs a size first')).toHaveCount(0);
     await expect(group(page, 'Ready for a quote')).toHaveText(new RegExp(`${name('work')}.*kWp`));
 
@@ -171,7 +171,7 @@ test.describe('converting as a Lead Converter', () => {
     await page.goto('/converting');
     await openLead(page, name('work'));
     await expect(page.getByText(HOURS)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Call/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Call( D)?$/ })).toHaveCount(0);
     await page.keyboard.press('d');
     await expect(page.getByText('Number to dial', { exact: true })).toHaveCount(0);
 
@@ -242,7 +242,10 @@ test.describe('converting as a Sales Team Lead', () => {
     await table.getByRole('link', { name: 'Kishan Verma' }).click();
     await expect(page.getByRole('link', { name: 'Converting team' })).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /^Kishan Verma: .*things? to do$/i, level: 2 }),
+      page.getByRole('heading', {
+        name: /^Kishan Verma in Shakti Supreme: .*things? to do$/i,
+        level: 2,
+      }),
     ).toHaveCount(1);
     await expectNoAxeViolations(page);
   });
@@ -259,7 +262,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
   test.describe.configure({ mode: 'default' });
 
   const PHONE = '98000 00192';
-  const area = (page: Page) => page.getByRole('region', { name: 'The call' });
+  const area = (page: Page) => page.getByRole('region', { name: 'The call', exact: true });
   const callButton = (page: Page) => page.getByRole('button', { name: /^Call( D)?$/ });
   /** How far the placed call is, with its time. */
   const status = (page: Page) =>
@@ -417,7 +420,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     await unfoldList(page);
-    await page.getByRole('radio', { name: /^All/ }).check();
+    await page.getByText(/^All \d+$/).click();
     sends.holdOtherLeads();
     await row(first).click();
     await sends.held();

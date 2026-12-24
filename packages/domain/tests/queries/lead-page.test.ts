@@ -370,6 +370,8 @@ describe('what the page says of a lead', () => {
       nextCall: { kind: 'callback' },
       waitsFor: { kind: 'call_set', at: called.nextCall?.dueAt },
     });
+    // The tasks and the stage the call wrote would push earlier calls out of the few rows.
+    expect(called.recentActivity.map((a) => a.type)).toEqual(['call_logged', 'lead_created']);
     expect(retry.effect).toEqual({ kind: 'calls_again', at: called.nextCall?.dueAt });
 
     const wrote = ist('2030-03-05T12:00:00');

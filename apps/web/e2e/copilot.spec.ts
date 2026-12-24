@@ -222,7 +222,10 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
     await expect(copilot.getByRole('button', { name: /^Approve/ })).toBeEnabled();
     await page.keyboard.press('a');
     await expect.poll(() => sends.decisions().length).toBeGreaterThan(0);
-    await expect(copilot.getByRole('alert')).toBeVisible();
+    // The answer never came: the page says it, in sight of the suggestion, and says it once.
+    const said = page.getByRole('alert').filter({ hasText: 'There is no signal' });
+    await expect(said).toHaveCount(1);
+    await expect(said).toBeInViewport();
     expect(sends.decisions()).toHaveLength(1);
     await expectNoAxeViolations(page);
   });

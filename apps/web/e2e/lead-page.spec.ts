@@ -41,7 +41,7 @@ test.describe('a lead’s page as the caller who has it', () => {
     // From Calling, Message opens the lead at its messages.
     await page.goto('/calling');
     await openLead(page, LEAD.name);
-    await page.getByRole('link', { name: 'Message' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Message', exact: true }).click();
     await expect(page).toHaveURL(/\/leads\/\d+\/[0-9a-f-]+\?tab=messages$/);
     await expect(leadHeading(page, LEAD.name)).toBeVisible();
     await isOpen(page, 'Messages');
@@ -128,9 +128,9 @@ test.describe('a lead’s page as the converter who has it', () => {
     // The question opens from More, and the focus comes back to it.
     await more(page, name).click();
     await page.getByRole('menuitem', { name: 'Set a call back' }).click();
-    const question = page.getByRole('dialog');
+    const question = page.getByRole('alertdialog');
     await expect(question).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
     await expect(more(page, name)).toBeFocused();

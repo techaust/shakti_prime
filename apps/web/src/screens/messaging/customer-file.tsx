@@ -117,7 +117,7 @@ export function CustomerFile({
         <span>{label}</span>
         <Button
           size="sm"
-          variant="link"
+          variant="secondary"
           pending={pending}
           onClick={() => {
             open({ download: save });
