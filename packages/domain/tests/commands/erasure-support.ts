@@ -152,9 +152,12 @@ export interface Customer {
   personName: string;
 }
 
-/** A customer with one person, a phone, a site and a lead, each value found nowhere else. */
+/**
+ * A customer with one person, a phone, a site and a lead, each value found nowhere else. One with
+ * no GSTIN on it (`gstin: false`) raises no question about itself when several people share it.
+ */
 export async function customer(
-  options: { personName?: string; phone?: string; entityId?: number } = {},
+  options: { personName?: string; phone?: string; entityId?: number; gstin?: false } = {},
 ): Promise<Customer> {
   const mark = testTag(10);
   const c: Customer = {
@@ -165,13 +168,14 @@ export async function customer(
     lead: newId(),
     site: newId(),
     name: `Farm ${mark}`,
-    personName: options.personName ?? `Person ${mark}`,
+    // No part of it stands in the customer’s name: that alone raises a question.
+    personName: options.personName ?? `Person ${testTag(10)}`,
   };
   const entityId = options.entityId ?? 1;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, gstin, created_by)
-        values (${c.account}, 'farm', ${c.name}, ${c.gstin}, ${exec.id})`;
+        values (${c.account}, 'farm', ${c.name}, ${options.gstin === false ? null : c.gstin}, ${exec.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by)
         values (${newId()}, ${c.account}, ${entityId}, ${exec.id})`;
       await tx`insert into contacts (id, name, created_by) values (${c.person}, ${c.personName}, ${exec.id})`;

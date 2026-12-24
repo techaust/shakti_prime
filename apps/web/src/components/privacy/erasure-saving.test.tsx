@@ -62,6 +62,8 @@ async function shown(items: readonly PrivacyItemDto[] = [NOTE]): Promise<Chosen[
       entityId={1}
       items={items}
       companies={{}}
+      others={false}
+      left={false}
       onErase={(chosen) => {
         asked.push(chosen);
       }}
@@ -246,7 +248,15 @@ describe('the last question', () => {
         request={REQUEST}
         question={{
           chosen: { erase: [], keep: [{ kind: 'note', count: 1 }] },
-          page: null,
+          page: {
+            items: [],
+            own: [],
+            theirs: null,
+            people: 1,
+            others: [],
+            orders: [],
+            version: 'v1',
+          },
           seen: SEEN,
           left: false,
           button: null,

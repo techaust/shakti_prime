@@ -35,6 +35,7 @@ import { customerHref, isOneOf as oneOf } from '../../screens/customers';
 import { formatDate, formatDateTime, formatPhone, formatRupees } from '../../screens/format';
 import { dealerOrderHref, ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { QUOTE_STATE_TONE, quoteBuilderHref, quoteHref } from '../../screens/quotes';
+import { ErasureWaitsLine } from '../privacy/erasure-waits-line';
 import { Page } from '../shell/page';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
@@ -200,6 +201,7 @@ export function AccountScreen({
       }
     >
       <FailureMessage failure={refresh.failure} />
+      {view.erasureWaits ? <ErasureWaitsLine /> : null}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Detail label={t('account.company')}>{companies[view.entityId] ?? ''}</Detail>
         <Detail label={t('account.gstin')}>{view.account.gstin ?? t('notRecorded')}</Detail>

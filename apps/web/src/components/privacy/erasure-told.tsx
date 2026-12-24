@@ -49,6 +49,85 @@ function Theirs({
   );
 }
 
+/** The other people of the person's customers, by name. */
+function Others({ names }: { names: readonly string[] }) {
+  const t = useTranslations('privacy');
+  const format = useFormatter();
+  if (names.length === 0) return null;
+  return (
+    <p className="text-sm break-words">
+      {t('erasure.others', {
+        names: format.list([
+          ...names.slice(0, SHOWN_PEOPLE),
+          ...(names.length > SHOWN_PEOPLE
+            ? [t('erasure.othersMore', { count: names.length - SHOWN_PEOPLE })]
+            : []),
+        ]),
+      })}
+    </p>
+  );
+}
+
+/** What goes without being asked about, by kind, with a way to look at each. */
+function Own({
+  request,
+  before: { own, theirs },
+  companies,
+}: {
+  request: PrivacyRequestDto;
+  before: PrivacyItemsDto;
+  companies: Readonly<Record<number, string>>;
+}) {
+  const t = useTranslations('privacy');
+  const format = useFormatter();
+  const total = own.reduce((n, o) => n + o.count, 0);
+  if (own.length === 0) return null;
+  const list = format.list(own.map((o) => t(`items.${o.kind}`, { count: o.count })));
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm">
+        {t(request.erasedAt === null ? 'erasure.theirs' : 'erasure.theirsSince', { list })}{' '}
+        <Link
+          href={privacyCaseHref(request.entityId, request.id, theirs === null)}
+          scroll={false}
+          prefetch={false}
+          className="text-accent-text underline"
+        >
+          {theirs === null ? t('erasure.theirsShow') : t('erasure.theirsHide')}
+        </Link>
+      </p>
+      {theirs === null ? null : (
+        <section aria-label={t('erasure.theirsLabel')} className="min-w-0">
+          {privacyItemGroups(theirs).map((g) => (
+            <Fold
+              key={g.kind}
+              open
+              title={t(`choices.kinds.${g.kind}`)}
+              count={formatCount(own.find((o) => o.kind === g.kind)?.count ?? g.items.length)}
+            >
+              <ul className="flex flex-col">
+                {g.items.map((item) => (
+                  <Theirs
+                    key={privacyItemKey(item)}
+                    item={item}
+                    entityId={request.entityId}
+                    companies={companies}
+                  />
+                ))}
+              </ul>
+            </Fold>
+          ))}
+          {theirs.length < total ? (
+            <p className="text-text-muted text-sm">
+              {t('erasure.theirsMore', { shown: theirs.length, total })}
+            </p>
+          ) : null}
+        </section>
+      )}
+    </div>
+  );
+}
+
 /**
  * What the Executive knows before they erase (fu-erase-own, point 4): the other people of the
  * customer, what goes without being asked about, by kind, with a way to look at each, and the
@@ -64,9 +143,7 @@ export function ErasureBefore({
   companies: Readonly<Record<number, string>>;
 }) {
   const t = useTranslations('privacy');
-  const format = useFormatter();
-  const { others, own, people, orders, theirs } = before;
-  const total = own.reduce((n, o) => n + o.count, 0);
+  const { others, people, orders } = before;
   if (request.subject.kind === 'employee') {
     return <p className="text-sm">{t('erasure.staffKept')}</p>;
   }
@@ -90,69 +167,64 @@ export function ErasureBefore({
           })}
         />
       )}
-      {others.length === 0 ? null : (
-        <p className="text-sm break-words">
-          {t('erasure.others', {
-            names: format.list([
-              ...others.slice(0, SHOWN_PEOPLE),
-              ...(others.length > SHOWN_PEOPLE
-                ? [t('erasure.othersMore', { count: others.length - SHOWN_PEOPLE })]
-                : []),
-            ]),
-          })}
-        </p>
-      )}
+      <Others names={others} />
       {people > 1 ? <p className="text-sm">{t('erasure.typedTwice', { count: people })}</p> : null}
-      {own.length === 0 ? null : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm">
-            {t('erasure.theirs', {
-              list: format.list(own.map((o) => t(`items.${o.kind}`, { count: o.count }))),
-            })}{' '}
-            <Link
-              href={privacyCaseHref(request.entityId, request.id, theirs === null)}
-              scroll={false}
-              prefetch={false}
-              className="text-accent-text underline"
-            >
-              {theirs === null ? t('erasure.theirsShow') : t('erasure.theirsHide')}
-            </Link>
-          </p>
-          {theirs === null ? null : (
-            <section aria-label={t('erasure.theirsLabel')} className="min-w-0">
-              {privacyItemGroups(theirs).map((g) => (
-                <Fold
-                  key={g.kind}
-                  open
-                  title={t(`choices.kinds.${g.kind}`)}
-                  count={formatCount(own.find((o) => o.kind === g.kind)?.count ?? g.items.length)}
-                >
-                  <ul className="flex flex-col">
-                    {g.items.map((item) => (
-                      <Theirs
-                        key={privacyItemKey(item)}
-                        item={item}
-                        entityId={request.entityId}
-                        companies={companies}
-                      />
-                    ))}
-                  </ul>
-                </Fold>
-              ))}
-              {theirs.length < total ? (
-                <p className="text-text-muted text-sm">
-                  {t('erasure.theirsMore', { shown: theirs.length, total })}
-                </p>
-              ) : null}
-            </section>
-          )}
-        </div>
+      <Own request={request} before={before} companies={companies} />
+    </>
+  );
+}
+
+/**
+ * What waits for which order and, once one of them has closed, what was written since and is
+ * shown to be the person's, and who else is on the customer when some of it is asked about.
+ */
+export function ErasureWaits({
+  request,
+  before,
+  companies,
+}: {
+  request: PrivacyRequestDto;
+  /** Undefined for a viewer who erases nothing, and when it could not be read. */
+  before: PrivacyItemsDto | undefined;
+  companies: Readonly<Record<number, string>>;
+}) {
+  const t = useTranslations('privacy');
+  const waiting = request.erasure?.waiting ?? [];
+  if (waiting.length === 0) return null;
+  return (
+    <>
+      <ul
+        aria-label={t('erasure.waitListLabel')}
+        className="flex list-disc flex-col gap-1 ps-6 text-sm"
+      >
+        {waiting.map((w) => (
+          <li key={`${w.record}:${w.orderId}`}>
+            {t.rich('erasure.waitLine', {
+              record: t(`waiting.${w.record}`, { count: w.count }),
+              order: () => (
+                <OrderNo
+                  order={{
+                    id: w.orderId,
+                    no: w.orderNo,
+                    entityId: request.waitingOrders.includes(w.orderId) ? request.entityId : null,
+                  }}
+                />
+              ),
+            })}
+          </li>
+        ))}
+      </ul>
+      {before === undefined ? null : (
+        <>
+          {before.items.length === 0 ? null : <Others names={before.others} />}
+          <Own request={request} before={before} companies={companies} />
+        </>
       )}
     </>
   );
 }
 
-/** Once erased: what waits for which order, what went, and what was kept with why. */
+/** Once erased: what went, and what was kept with why. */
 export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
   const t = useTranslations('privacy');
   const text = usePrivacyText();
@@ -161,29 +233,6 @@ export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
   const erased = PRIVACY_ERASED_RECORDS.filter((r) => (erasure.erased[r] ?? 0) > 0);
   return (
     <>
-      {erasure.waiting.length === 0 ? null : (
-        <ul
-          aria-label={t('erasure.waitListLabel')}
-          className="flex list-disc flex-col gap-1 ps-6 text-sm"
-        >
-          {erasure.waiting.map((w) => (
-            <li key={`${w.record}:${w.orderId}`}>
-              {t.rich('erasure.waitLine', {
-                record: t(`waiting.${w.record}`, { count: w.count }),
-                order: () => (
-                  <OrderNo
-                    order={{
-                      id: w.orderId,
-                      no: w.orderNo,
-                      entityId: request.waitingOrders.includes(w.orderId) ? request.entityId : null,
-                    }}
-                  />
-                ),
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
       <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
       {erased.length > 0 ? (
         <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">

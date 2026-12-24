@@ -1,7 +1,6 @@
 'use client';
 
 import type { PrivacyItemsDto, PrivacyRequestDto, PrivacySeen } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
@@ -16,11 +15,11 @@ const ErasureChoices = dynamic(() => import('./erasure-choices').then((m) => m.E
 /** What the last question before an erasure says of the choices made; none when none was asked. */
 export interface EraseQuestion {
   chosen: Chosen | undefined;
-  /** What the case told before the erasure; none for what waited for an order. */
-  page: PrivacyItemsDto | null;
+  /** What the case told before the question. */
+  page: PrivacyItemsDto;
   /** What the page showed, which the command compares with what is so when it erases. */
-  seen: PrivacySeen | null;
-  /** Erasing what waited for an order, after the rest was erased. */
+  seen: PrivacySeen;
+  /** Erasing what waited for an order, and what was written since, after the rest was erased. */
   left: boolean;
   button: HTMLButtonElement | null;
 }
@@ -33,6 +32,7 @@ export interface EraseQuestion {
 export function ErasureSection({
   request,
   before,
+  waits,
   told,
   companies,
   canWrite,
@@ -41,6 +41,8 @@ export function ErasureSection({
   request: PrivacyRequestDto;
   /** Undefined when it could not be read: nothing is erased unseen. */
   before: PrivacyItemsDto | undefined;
+  /** What waits for which order, and what was written since: `ErasureWaits`. */
+  waits: ReactNode;
   /** What the case only tells, drawn on the server: `ErasureBefore` or `ErasureAfter`. */
   told: ReactNode;
   companies: Readonly<Record<number, string>>;
@@ -48,9 +50,27 @@ export function ErasureSection({
   onErase: (question: EraseQuestion) => void;
 }) {
   const t = useTranslations('privacy');
-  const leftButton = useRef<HTMLButtonElement>(null);
   const inHand = request.state === 'in_progress';
   const { erasure, erasedAt } = request;
+  const choices = (page: PrivacyItemsDto, left: boolean) => (
+    <ErasureChoices
+      requestId={request.id}
+      entityId={request.entityId}
+      items={page.items}
+      companies={companies}
+      others={page.others.length > 0}
+      left={left}
+      onErase={(chosen, made, button) => {
+        onErase({
+          chosen: page.items.length === 0 ? undefined : chosen,
+          page,
+          seen: { version: page.version, choices: made },
+          left,
+          button,
+        });
+      }}
+    />
+  );
 
   if (erasure === null || erasedAt === null) {
     return (
@@ -65,21 +85,7 @@ export function ErasureSection({
             ) : (
               <>
                 {told}
-                <ErasureChoices
-                  requestId={request.id}
-                  entityId={request.entityId}
-                  items={before.items}
-                  companies={companies}
-                  onErase={(chosen, choices, button) => {
-                    onErase({
-                      chosen: before.items.length === 0 ? undefined : chosen,
-                      page: before,
-                      seen: { version: before.version, choices },
-                      left: false,
-                      button,
-                    });
-                  }}
-                />
+                {choices(before, false)}
               </>
             )}
             {canWrite && inHand ? (
@@ -95,30 +101,13 @@ export function ErasureSection({
     <Frame settled={`${erasedAt}:${String(erasure.waiting.length)}`}>
       <p className="text-sm">{t('erasure.done', { at: formatDateTime(erasedAt) })}</p>
       {erasure.waiting.length === 0 ? null : (
-        <WaitBand
-          tone="others"
-          title={t('erasure.waitTitle')}
-          detail={t('erasure.waitDetail')}
-          action={
-            canWrite && inHand ? (
-              <Button
-                ref={leftButton}
-                variant="secondary"
-                onClick={() => {
-                  onErase({
-                    chosen: undefined,
-                    page: null,
-                    seen: null,
-                    left: true,
-                    button: leftButton.current,
-                  });
-                }}
-              >
-                {t('erasure.eraseLeft')}
-              </Button>
-            ) : undefined
-          }
-        />
+        <WaitBand tone="others" title={t('erasure.waitTitle')} detail={t('erasure.waitDetail')} />
+      )}
+      {waits}
+      {erasure.waiting.length === 0 || !canWrite || !inHand ? null : before === undefined ? (
+        <NoticeBand tone="failed" title={t('erasure.choicesFailed')} />
+      ) : (
+        choices(before, true)
       )}
       {told}
     </Frame>

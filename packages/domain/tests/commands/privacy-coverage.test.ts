@@ -324,7 +324,10 @@ async function copyOf(subject: {
   const records = await asPrincipal(workers, ({ tx }) =>
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
-  return records ?? {};
+  // Whether something was left out is no part of the copy: the note in it says so.
+  const { leftOut, ...parts } = records ?? {};
+  expect(['boolean', 'undefined']).toContain(typeof leftOut);
+  return parts;
 }
 
 /** The parts the register lists for a side. */

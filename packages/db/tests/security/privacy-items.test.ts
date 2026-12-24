@@ -128,12 +128,12 @@ const choice = (id: string, kind: string, record: string, chosen = 'keep', entit
         ${entity}::smallint, ${id}::uuid, ${kind}, array[${record}::uuid], ${chosen}) c`;
 const eraseAll = (id: string, entity = 1) =>
   sql`select app.erase_privacy_subject(${entity}::smallint, ${id}::uuid) as answer`;
-const eraseLeft = (id: string, entity = 1) =>
-  sql`select app.erase_privacy_left(${entity}::smallint, ${id}::uuid) as answer`;
+
+const waits = (on = account) => sql`select app.customer_erasure_waits(${on}::uuid) as waits`;
 
 describe('the definers', () => {
   it('refuse who may not run them, and a company outside the request', async () => {
-    for (const query of [items(erasure), choice(erasure, 'note', note), eraseLeft(erasure)]) {
+    for (const query of [items(erasure), choice(erasure, 'note', note), eraseAll(erasure)]) {
       for (const [who, principal] of refused) {
         expect((await failure(as(principal, query))).code, who).toBe('42501');
       }
@@ -142,7 +142,7 @@ describe('the definers', () => {
     for (const query of [
       items(erasure, 2),
       choice(erasure, 'note', note, 'keep', 2),
-      eraseLeft(erasure, 2),
+      eraseAll(erasure, 2),
     ]) {
       expect((await failure(as(exec, query))).code).toBe('42501');
     }
@@ -159,15 +159,19 @@ describe('the definers', () => {
                              'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_items',
                              'privacy_whose_number', 'privacy_call_holds', 'privacy_customer_audit',
                              'privacy_name_by_who_stays',
-                             'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance',
-                             'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
+                             'erase_privacy_subject', 'erase_privacy_projects', 'erase_privacy_finance',
+                             'privacy_words_apart', 'privacy_name_pattern', 'privacy_whose_then',
+                             'privacy_ids', 'privacy_item_said', 'privacy_case_reach',
+                             'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
          order by 1, 2`,
     );
     expect(rows.map((r) => `${r.name} ${r.role}`)).toEqual([
       'choose_privacy_items app_user',
-      'erase_privacy_left app_user',
+      'customer_erasure_waits app_reader',
+      'customer_erasure_waits app_user',
+      'erase_privacy_subject app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
       'privacy_lead_has_several app_reader',
@@ -228,7 +232,7 @@ describe('the definers', () => {
         ),
       ).toMatchObject({ constraint: 'privacy_item_not_asked' });
     }
-    expect((await failure(as(exec, eraseLeft(erasure)))).code).toBe('23514');
+    expect((await failure(as(exec, eraseAll(erasure)))).code).toBe('23514');
   });
 });
 
@@ -260,9 +264,23 @@ describe('a request something of waits for an order', () => {
       constraint: 'privacy_erasure_choices_missing',
     });
     const both = await createTestPrincipal('executive', [1, 2]);
+    // Whoever opens the customer, in any company of its own, is told that it waits, and no one else.
+    const readers = refused.filter(([who]) => who !== 'the workers').map(([, p]) => p);
+    const told = async () =>
+      (await Promise.all(readers.map((p) => as(p, waits())))).flat().map((r) => r.waits);
+    expect(await told()).toEqual([false, false, false]);
     expect(await as(both, choice(erasure, 'note', noteElsewhere))).toEqual([{ left: 0 }]);
     const [done] = await as(exec, eraseAll(erasure));
     expect(JSON.stringify(done?.answer)).toContain(order);
+    expect(await told()).toEqual([true, true, true]);
+    for (const [who, on] of [
+      [await createTestPrincipal('hr_admin', [1]), account],
+      [await createTestPrincipal('executive', [3]), account],
+      [exec, newId()],
+    ] as const) {
+      expect((await failure(as(who, waits(on)))).code).toBe('42501');
+    }
+    expect((await failure(withoutContext(waits()))).code).toBe('42501');
     for (const [state, column] of [
       ['answered', 'answer'],
       ['refused', 'refused_reason'],
@@ -288,7 +306,7 @@ describe('a request something of waits for an order', () => {
     // The order still under way: nothing to erase yet, and nothing changes.
     const before = await as(exec, sql`select address from customer_sites where id = ${site}::uuid`);
     expect(before).toEqual([{ address: `${tag} road` }]);
-    expect(await failure(as(exec, eraseLeft(erasure)))).toMatchObject({
+    expect(await failure(as(exec, eraseAll(erasure)))).toMatchObject({
       constraint: 'privacy_orders_under_way',
     });
     expect(
@@ -299,7 +317,7 @@ describe('a request something of waits for an order', () => {
       (m) =>
         m`update sales_orders set state = 'cancelled', cancel_reason = 'Not wanted' where id = ${order}`,
     );
-    await as(exec, eraseLeft(erasure));
+    await as(exec, eraseAll(erasure));
     expect(
       await failure(
         asMigrator(
@@ -308,6 +326,7 @@ describe('a request something of waits for an order', () => {
         ),
       ),
     ).toMatchObject({ constraint: 'privacy_erased_not_refused' });
+    expect(await told()).toEqual([false, false, false]);
   });
 });
 

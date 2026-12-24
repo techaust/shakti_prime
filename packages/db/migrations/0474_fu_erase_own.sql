@@ -5,6 +5,7 @@ CREATE TABLE "privacy_request_items" (
 	"kind" text NOT NULL,
 	"record_id" uuid NOT NULL,
 	"choice" text,
+	"said" text,
 	"order_id" uuid,
 	"done_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

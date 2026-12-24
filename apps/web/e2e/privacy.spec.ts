@@ -314,6 +314,19 @@ test.describe('as the Executive, privacy cases', () => {
     await again.getByRole('button', { name: 'Cancel' }).click();
     await expect(left).toBeFocused();
 
+    // The customer's page says that they are to be erased, and a note is written all the same.
+    await waits.getByRole('link').first().click();
+    await page.getByRole('link', { name: j.orderFarm }).click();
+    await expect(page.getByText('Someone here asked us to erase their records')).toBeVisible();
+    const history = page.getByRole('region', { name: 'History' });
+    await (await hydrated(history.getByRole('button', { name: 'Add note' }))).click();
+    const note = page.getByRole('dialog');
+    await note.getByLabel('Note', { exact: true }).fill('Rang to ask when the order comes');
+    await note.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(history.getByText('Rang to ask when the order comes')).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.goto(address);
     await waits.getByRole('link').first().click();
     await (await hydrated(page.getByRole('button', { name: 'Cancel the order' }))).click();
     const cancel = page.getByRole('dialog', { name: 'Cancel this order' });
@@ -321,8 +334,14 @@ test.describe('as the Executive, privacy cases', () => {
     await cancel.getByRole('button', { name: 'Cancel the order' }).click();
     await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
 
+    // What was written meanwhile goes with the rest, and the last question says so.
     await page.goto(address);
+    await expect(page.getByText('Written since then, and theirs as well: 1 note.')).toBeVisible();
+    await expectNoAxeViolations(page);
     await (await hydrated(left)).click();
+    await expect(
+      again.getByText('Written since then, and theirs, so erased too: 1 note.'),
+    ).toBeVisible();
     await again.getByLabel("I understand the records can't be brought back.").check();
     await again.getByRole('button', { name: 'Erase records' }).click();
     await expect(page.getByText('Some records wait for an open order')).toHaveCount(0);

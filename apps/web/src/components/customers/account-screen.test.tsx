@@ -12,7 +12,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 const ID = '01990000-0000-7000-8000-00000000d101';
 
-function page(readsLeads: boolean, loan: Partial<AccountLoanRowDto> = {}): string {
+function page(
+  readsLeads: boolean,
+  loan: Partial<AccountLoanRowDto> = {},
+  erasureWaits = false,
+): string {
   const view = {
     account: {
       id: ID,
@@ -29,6 +33,7 @@ function page(readsLeads: boolean, loan: Partial<AccountLoanRowDto> = {}): strin
     ownerName: null,
     canEdit: false,
     readsLeads,
+    erasureWaits,
     quotes: [],
     orders: [],
     ordersWithoutPrices: [],
@@ -78,6 +83,13 @@ describe('a customer’s page', () => {
     expect(html).toContain(words.leads.empty);
     expect(html).toContain(words.quotes.empty);
     expect(html).toContain(words.account.readOnly);
+  });
+
+  it('says that nothing new is written about a person whose erasure waits for an order', () => {
+    const { title, detail } = en.privacy.customerWaits;
+    expect(page(true)).not.toContain(title);
+    expect(page(true, {}, true)).toContain(title);
+    expect(page(false, {}, true)).toContain(detail);
   });
 
   it('says a loan’s lender and state, and its amount only when it is given', () => {

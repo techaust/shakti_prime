@@ -455,7 +455,7 @@ const ErasureAnswer = z
     kept: z.array(z.unknown()),
     waiting: z.array(z.unknown()),
     files: z.array(z.object({ id: z.uuid(), entityId: z.number().int().min(1) }).strict()),
-    /** What the erasure went by; none for the staff, nor for what was left of one done before. */
+    /** What the erasure went by; none for the staff. */
     seen: PrivacySeenSchema.optional(),
   })
   .strict();
@@ -499,7 +499,7 @@ export const choosePrivacyItem = defineCommand({
       });
     }
     assertInProgress(row);
-    if (row.erasedAt !== null) {
+    if (row.erasedAt !== null && !row.waiting) {
       throw new DomainError('conflict', 'already erased', { reason: 'privacy_already_erased' });
     }
     // Written, then taken back when one of them is not the caller's to open: whose each record of
@@ -552,7 +552,8 @@ export const choosePrivacyItem = defineCommand({
  * person. On a customer others share it takes what is shown to be the person's own, and is refused while a
  * record nothing shows whose it is has no choice (`privacy.request.item.choose`). What an order
  * under way stands on waits, and keeps the request in hand: once the order is cancelled, or is one
- * the law keeps, the same command erases or keeps it (`app.erase_privacy_left()`).
+ * the law keeps, the same command looks at everything of the person again. It erases or keeps what
+ * waited, and what was written since, which it asks about like the rest.
  */
 export const erasePrivacyRequest = defineCommand({
   name: 'privacy.request.erase',
@@ -580,9 +581,7 @@ export const erasePrivacyRequest = defineCommand({
       throw new DomainError('conflict', 'already erased', { reason: 'privacy_already_erased' });
     }
     const rows = (await ctx.tx.execute(
-      row.erasedAt === null
-        ? sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`
-        : sql`select app.erase_privacy_left(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
+      sql`select app.erase_privacy_subject(${input.entityId}::smallint, ${input.requestId}::uuid) as erasure`,
     )) as unknown as { erasure: unknown }[];
     const answered = ErasureAnswer.parse(rows[0]?.erasure);
     // Told by the definer under its locks: a choice changed, or a record came or went, since the

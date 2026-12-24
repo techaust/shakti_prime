@@ -19,6 +19,7 @@ import {
   exportPrivacyRequest,
   refusePrivacyRequest,
 } from '../../src/commands/privacy/requests';
+import { loadAccount360 } from '../../src/queries/crm/customers';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
 import { getPrivacyRequest, leadHasSeveralPeople } from '../../src/queries/privacy/privacy';
 import {
@@ -135,7 +136,7 @@ async function note(account: string, body: string, leadId: string | null = null)
   return id;
 }
 
-async function task(account: string, title: string, leadId: string): Promise<string> {
+async function task(account: string, title: string, leadId: string | null): Promise<string> {
   const id = newId();
   await asMigrator(
     (
@@ -459,6 +460,8 @@ describe('two people typed on one customer', () => {
     const items = await itemsOf(requestId);
     expect(lines(items)).toEqual(
       [
+        // Its GSTIN may be the asker's, whatever the customer is called.
+        `customer:${f.first.account}`,
         `lead:${f.theirLead}`,
         `note:${f.free.note}`,
         `task:${f.free.task}`,
@@ -518,7 +521,15 @@ describe('two people typed on one customer', () => {
     expect(await rowsOf('activities', 'id', f.free.note)).toHaveLength(1);
     expect(await rowsOf('documents', 'id', f.free.paper.id)).toHaveLength(1);
     expect(await gone([f.free.paper.file, f.free.upload, f.free.call.file])).toEqual([]);
-    for (const record of ['leads', 'notes', 'tasks', 'documents', 'uploads', 'calls'] as const) {
+    for (const record of [
+      'customer',
+      'leads',
+      'notes',
+      'tasks',
+      'documents',
+      'uploads',
+      'calls',
+    ] as const) {
       expect(answer.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
     }
     expect(answer.kept).toContainEqual({
@@ -615,7 +626,7 @@ describe('two people typed on one customer', () => {
 describe('the last question before an erasure', () => {
   /** Two notes to choose about, each with a choice, and what the question then shows. */
   async function asked() {
-    const first = await customer();
+    const first = await customer({ gstin: false });
     await addPerson(first.account);
     const notes = [
       await note(first.account, 'Gate is on the left'),
@@ -724,7 +735,7 @@ describe('an erasure asked for by lead', () => {
 
     const first = await customer();
     const other = await addPerson(first.account);
-    await erase(contact(other.person));
+    await erase(contact(other.person), 'keep');
     await erase(lead1(first.lead));
     expect(await placesOf([...valuesOf(first), ...theirValues(other)])).toEqual([]);
   });
@@ -752,7 +763,7 @@ describe('a family on one phone', () => {
     ['with no lead', false],
     ['on the lead made with the asker', true],
   ])('is asked about a chat and a call %s, and what is kept is the other’s', async (_, onLead) => {
-    const first = await customer();
+    const first = await customer({ gstin: false });
     const asks = await someone(first);
     const stays = await addPerson(first.account, { phone: asks.phone });
     const shared = await chat(
@@ -1268,7 +1279,7 @@ describe('what the other person or the law needs is left', () => {
   it.each(['chat', 'call'] as const)(
     'an enquiry made with the asker that somebody else’s %s is on, which is asked about',
     async (kind) => {
-      const first = await customer();
+      const first = await customer({ gstin: false });
       const stays = await addPerson(first.account);
       if (kind === 'chat') await chat(first.account, stays, 'Her message', first.lead);
       else await call(first.lead, stays.phoneId, 'Her call');
@@ -1282,7 +1293,7 @@ describe('what the other person or the law needs is left', () => {
 
   it('the rows that name somebody whose longer name holds the asker’s', async () => {
     const mark = testTag(10);
-    const first = await customer({ personName: `Ram ${mark}` });
+    const first = await customer({ personName: `Ram ${mark}`, gstin: false });
     const stays = await addPerson(first.account, { name: `Ram ${mark} Kumar` });
     const theirs = await trail(first.account, { name: stays.name });
     const free = await note(first.account, `${stays.name} pays for this`);
@@ -1557,7 +1568,7 @@ describe('at the same time', () => {
 
 describe('a join while a request is open', () => {
   it('leaves each choice with its record, and asks about what is new', async () => {
-    const [ours, theirs] = [await customer(), await customer()];
+    const [ours, theirs] = [await customer({ gstin: false }), await customer()];
     await addPerson(ours.account);
     const chosen = await note(ours.account, `Gate is on the left ${testTag(10)}`);
     const hers = await note(theirs.account, 'Has two fields');
@@ -1585,7 +1596,7 @@ describe('a join while a request is open', () => {
   it('calls a customer that is joined away by its own people, never another customer’s', async () => {
     const mark = testTag(10);
     // The oldest of the asker's customers, with someone who has nothing to do with the other two.
-    const elsewhere = await customer();
+    const elsewhere = await customer({ gstin: false });
     const ours = await customer({ personName: `Ramesh ${mark}` });
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -1657,7 +1668,7 @@ describe('the choice', () => {
     );
 
   it('is made by who may erase and open the record, about a record the request asks about', async () => {
-    const first = await customer();
+    const first = await customer({ gstin: false });
     await addPerson(first.account);
     const free = await note(first.account, 'Gate is on the left');
     const requestId = await inHand('erasure', contact(first.person));
@@ -1701,7 +1712,7 @@ describe('the choice', () => {
   });
 
   it('about a record of a company the caller is not in is told by its kind and day only', async () => {
-    const first = await customer();
+    const first = await customer({ gstin: false });
     await addPerson(first.account);
     const away = newId();
     await asMigrator((m) =>
@@ -1726,7 +1737,7 @@ describe('the choice', () => {
   });
 
   it('about a file only its uploader can see is still made by who handles the request', async () => {
-    const first = await customer();
+    const first = await customer({ gstin: false });
     await addPerson(first.account);
     const teleCaller = await createTestPrincipal('tele_caller_cc', [1]);
     const upload = await file('customer_document', 'scan.pdf', first.account, teleCaller.id);
@@ -1990,5 +2001,449 @@ describe('another person’s copy', () => {
     expect((copy.customers ?? []).map((c) => c.name)).toEqual([stays.name]);
     expect(copy.leads).toHaveLength(1);
     expect(copy.sites).toHaveLength(1);
+  });
+});
+
+/** An enquiry passed to a colleague with these words. */
+async function passed(leadId: string, words: string): Promise<string> {
+  const id = newId();
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, segment, note, created_by)
+      values (${id}, 1, 'routed_work', ${exec.id}, 'opportunity', ${leadId}, 'farmer_pumps', ${words}, ${exec.id})`,
+  );
+  return id;
+}
+
+// The first review's findings, each against what the case says and what the database shows.
+describe('what is written while an order is waited for', () => {
+  it('goes with the rest when the customer is the asker’s alone, and is counted', async () => {
+    const own = await customer();
+    const so = await order(own.account, own.lead, own.site);
+    const answer = await erase(contact(own.person));
+    const mark = testTag(10);
+    await note(own.account, `${own.personName} on ${own.phone} ${mark}`);
+    await siteOf(own.account, `Second well ${mark}`);
+    const filed = await paper(own.account, `${mark}.pdf`, '2468');
+    const upload = await file('customer_document', `${mark} scan.pdf`, own.account);
+    const again = await lead(own.account);
+    await task(own.account, `Deliver ${mark}`, again);
+    // Nothing to do on the case yet: the order is still open.
+    expect(await itemsOf(answer.id)).toEqual([]);
+    expect(await reasonOf(eraseNow(answer.id))).toBe('privacy_orders_under_way');
+    await setOrder(so.id, 'cancelled');
+    const page = await pageOf(answer.id);
+    expect(page.items).toEqual([]);
+    expect(page.own).toEqual(
+      expect.arrayContaining(
+        ['lead', 'site', 'note', 'task', 'document', 'upload'].map((kind) => ({ kind, count: 1 })),
+      ),
+    );
+    const { erasure } = await eraseNow(answer.id);
+    expect(await placesOf([...valuesOf(own), mark])).toEqual([]);
+    expect((await gone([filed.file, upload])).length).toBe(2);
+    expect(await rowsOf('identity_documents', 'document_id', filed.id)).toEqual([]);
+    // What went before and what went now, each once.
+    expect(erasure.erased).toMatchObject({
+      people: 1,
+      phones: 1,
+      customers: 1,
+      leads: 2,
+      sites: 2,
+      notes: 1,
+      documents: 1,
+      files: 4,
+    });
+  });
+
+  it('is asked about on a customer others share, but what is shown to be somebody’s', async () => {
+    const first = await customer({ gstin: false });
+    const asks = await someone(first);
+    const stays = await addPerson(first.account);
+    const so = await order(first.account, first.lead, first.site);
+    const before = await note(first.account, `Gate is on the left ${testTag(10)}`);
+    const answer = await erase(contact(asks.person), 'keep');
+    const told = answer.kept.find((k) => k.record === 'notes');
+    expect(told).toEqual({ record: 'notes', count: 1, reason: 'may_be_others' });
+
+    const mark = testTag(10);
+    const free = await note(first.account, `${asks.name} wants it soon ${mark}`);
+    const filed = await paper(first.account, 'card.pdf', '8642');
+    const mine = await note(first.account, `About the order ${mark}`, first.lead);
+    const hers = await chat(first.account, stays, 'Her message');
+    expect(await itemsOf(answer.id)).toEqual([]);
+    await setOrder(so.id, 'cancelled');
+    // Not what was asked about before, nor what is hers by her number; the asker's own enquiry
+    // makes its note theirs.
+    const items = await itemsOf(answer.id);
+    expect(lines(items)).toEqual([`document:${filed.id}`, `note:${free}`]);
+    expect((await pageOf(answer.id)).own).toEqual([{ kind: 'note', count: 1 }]);
+    expect(await reasonOf(eraseNow(answer.id))).toBe('privacy_erasure_choices_missing');
+    expect(await rowsOf('activities', 'id', mine)).toHaveLength(1);
+    for (const item of items)
+      await choose(answer.id, item, item.kind === 'note' ? 'erase' : 'keep');
+    // Something more since the question was read is asked about as well.
+    const seen = await seenNow(answer.id);
+    const later = await note(first.account, 'Wants a visit on Monday');
+    expect(await reasonOf(eraseSeen(answer.id, seen))).toBe('privacy_erasure_choices_missing');
+    for (const item of await itemsOf(answer.id))
+      if (item.recordId === later) await choose(answer.id, item, 'keep');
+    expect(await reasonOf(eraseSeen(answer.id, seen))).toBe('privacy_erasure_changed');
+
+    const { erasure } = await eraseNow(answer.id);
+    expect(await placesOf([mark])).toEqual([]);
+    expect(await rowsOf('activities', 'id', before)).toHaveLength(1);
+    expect(await rowsOf('activities', 'id', later)).toHaveLength(1);
+    expect(await gone([filed.file, hers.file])).toEqual([]);
+    expect(erasure.waiting).toEqual([]);
+    expect(erasure.kept).toContainEqual({ record: 'notes', count: 2, reason: 'may_be_others' });
+    expect(erasure.kept).toContainEqual({ record: 'documents', count: 1, reason: 'may_be_others' });
+    expect(erasure.kept.filter((k) => k.record === 'shared_customer')).toHaveLength(1);
+  });
+
+  it('is asked about when somebody was added to a customer that was theirs alone', async () => {
+    const own = await customer();
+    const so = await order(own.account, own.lead, own.site);
+    const answer = await erase(contact(own.person));
+    const added = await addPerson(own.account);
+    const free = await note(own.account, 'Wants it by Monday');
+    await setOrder(so.id, 'cancelled');
+    const items = await itemsOf(answer.id);
+    expect(lines(items)).toEqual([`note:${free}`]);
+    for (const item of items) await choose(answer.id, item, 'keep');
+    const { erasure } = await eraseNow(answer.id);
+    expect(await rowsOf('activities', 'id', free)).toHaveLength(1);
+    expect(await accounts(own.account)).toMatchObject([
+      { name: added.name, gstin: null, anonymised: false },
+    ]);
+    expect(await placesOf(valuesOf(own))).toEqual([]);
+    expect(erasure.kept).toContainEqual({ record: 'notes', count: 1, reason: 'may_be_others' });
+  });
+
+  it('is asked about once, though a second order is waited for after the first', async () => {
+    const [stays, own] = [await customer(), await customer()];
+    const [one, two] = [
+      await order(own.account, own.lead, null),
+      await order(own.account, await lead(own.account), own.site),
+    ];
+    await join(stays.account, own.account);
+    const answer = await erase(contact(own.person), 'keep');
+    const free = await note(stays.account, 'Wants it by Monday');
+    await setOrder(one.id, 'cancelled');
+    for (const item of await itemsOf(answer.id)) await choose(answer.id, item, 'keep');
+    expect((await eraseNow(answer.id)).erasure.waiting.length).toBeGreaterThan(0);
+    await setOrder(two.id, 'cancelled');
+    expect(await itemsOf(answer.id)).toEqual([]);
+    const { erasure } = await eraseNow(answer.id);
+    expect(erasure.waiting).toEqual([]);
+    expect(await rowsOf('activities', 'id', free)).toHaveLength(1);
+    expect(erasure.kept).toContainEqual({ record: 'notes', count: 1, reason: 'may_be_others' });
+  });
+});
+
+describe('the customer’s page while an order is waited for', () => {
+  it.each([
+    ['their own', false],
+    ['somebody else’s that theirs was joined into', true],
+  ])('says so on %s, and on no other', async (_, joined) => {
+    const [stays, own, apart] = [await customer(), await customer(), await customer()];
+    const so = await order(own.account, own.lead, own.site);
+    if (joined) await join(stays.account, own.account);
+    const on = joined ? stays.account : own.account;
+    const says = async (accountId: string) =>
+      (await asPrincipal(exec, (ctx) => loadAccount360(ctx, { accountId, entityId: ENTITY })))
+        .erasureWaits;
+    expect(await says(on)).toBe(false);
+    const answer = await erase(contact(own.person), 'keep');
+    expect(await says(on)).toBe(true);
+    expect(await says(apart.account)).toBe(false);
+    await setOrder(so.id, 'cancelled');
+    // Not only until the order closes: until the case has been gone through again.
+    expect(await says(on)).toBe(true);
+    await eraseNow(answer.id);
+    if (joined) expect(await says(on)).toBe(false);
+  });
+});
+
+describe('a paper of the asker’s that the law keeps', () => {
+  it.each([
+    ['on their own customer', false],
+    ['on their customer, joined into another’s', true],
+  ])('is told as kept, %s', async (_, joined) => {
+    const [stays, own] = [await customer(), await customer()];
+    await claimOf(own.account);
+    const filed = await paper(own.account, 'card.pdf', '8642');
+    if (joined) await join(stays.account, own.account);
+    const answer = await erase(contact(own.person));
+    expect(await gone([filed.file])).toEqual([]);
+    expect(await rowsOf('identity_documents', 'document_id', filed.id)).toHaveLength(1);
+    expect(answer.kept).toContainEqual({ record: 'documents', count: 1, reason: 'tax_records' });
+  });
+});
+
+describe('a choice about a record that changed since', () => {
+  /** Asked about, chosen to go, then changed: there is no choice about it any more. */
+  async function changed(requestId: string, id: string, change: () => Promise<unknown>) {
+    const choiceOf = async () => (await itemsOf(requestId)).find((i) => i.recordId === id)?.choice;
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
+    expect(await choiceOf()).toBe('erase');
+    const seen = await seenNow(requestId);
+    await change();
+    expect(await choiceOf()).toBeNull();
+    expect(await reasonOf(eraseSeen(requestId, seen))).toBe('privacy_erasure_choices_missing');
+  }
+
+  it('is asked for again: a family’s chat, a place, a task and the customer’s name', async () => {
+    const first = await customer({ personName: `Ramesh ${testTag(10)}` });
+    const asks = await someone(first);
+    const stays = await addPerson(first.account, { phone: asks.phone });
+    const shared = await chat(first.account, asks, 'Please send the price');
+    const site = await siteOf(first.account, 'By the temple');
+    const theirLead = await lead(first.account);
+    const called = await task(first.account, 'Call back', theirLead);
+    const requestId = await inHand('erasure', contact(asks.person));
+    await changed(requestId, shared.id, () =>
+      asMigrator(async (m) => {
+        await m`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
+                                               provider_message_id, body_masked)
+          values (${newId()}, 1, ${shared.id}, 'inbound', 'text', ${`wamid.${newId()}`}, 'My new address')`;
+        await m`update whatsapp_threads set last_inbound_at = now() where id = ${shared.id}`;
+      }),
+    );
+    await changed(requestId, site, () =>
+      asMigrator((m) => m`update customer_sites set address = 'Her new house' where id = ${site}`),
+    );
+    await changed(requestId, called, () =>
+      asMigrator((m) => m`update tasks set title = 'Call Sunita' where id = ${called}`),
+    );
+    await changed(requestId, first.account, () =>
+      asMigrator((m) => m`update accounts set name = 'Krishi Farm' where id = ${first.account}`),
+    );
+    await changed(requestId, theirLead, () =>
+      asMigrator(
+        (
+          m,
+        ) => m`insert into lead_qualifications (opportunity_id, entity_id, discom_consumer_no, updated_by)
+          values (${theirLead}, 1, 'K-1200-77', ${exec.id})`,
+      ),
+    );
+    expect(await rowsOf('contact_phones', 'contact_id', stays.person)).toHaveLength(1);
+  });
+
+  it('stands when only its day of work changed', async () => {
+    const f = await family();
+    const requestId = await inHand('erasure', contact(f.asks.person));
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'keep');
+    await asMigrator(async (m) => {
+      await m`update tasks set due_at = now() + interval '1 day', updated_by = ${exec.id} where id = ${f.free.task}`;
+      await m`update opportunities set updated_by = ${exec.id} where id = ${f.theirLead}`;
+    });
+    expect((await itemsOf(requestId)).filter((i) => i.choice === null)).toEqual([]);
+    await eraseNow(requestId);
+  });
+});
+
+describe('a customer’s name and GSTIN', () => {
+  it('is asked about for its GSTIN, and for one part of the asker’s name', async () => {
+    const mark = testTag(10);
+    const first = await customer({ personName: `Ramesh ${mark}` });
+    const farm = `Ramesh Krishi Farm ${testTag(6)}`;
+    await asMigrator((m) => m`update accounts set name = ${farm} where id = ${first.account}`);
+    const stays = await addPerson(first.account);
+    const held = await trail(first.account, { name: farm });
+    const requestId = await inHand('erasure', contact(first.person));
+    const items = await itemsOf(requestId);
+    expect(items).toMatchObject([{ kind: 'customer', recordId: first.account, namesAsker: true }]);
+    // Its GSTIN alone is enough, and so is the name alone.
+    await asMigrator((m) => m`update accounts set gstin = null where id = ${first.account}`);
+    expect(lines(await itemsOf(requestId))).toEqual([`customer:${first.account}`]);
+    await asMigrator(
+      (m) =>
+        m`update accounts set name = 'Krishi Farm', gstin = ${first.gstin} where id = ${first.account}`,
+    );
+    expect(await itemsOf(requestId)).toMatchObject([{ kind: 'customer', namesAsker: false }]);
+    await asMigrator((m) => m`update accounts set gstin = null where id = ${first.account}`);
+    expect(await itemsOf(requestId)).toEqual([]);
+    await asMigrator(
+      (m) =>
+        m`update accounts set name = ${farm}, gstin = ${first.gstin} where id = ${first.account}`,
+    );
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
+    await eraseNow(requestId);
+    expect(await accounts(first.account)).toMatchObject([{ name: stays.name, gstin: null }]);
+    expect(await placesOf([farm, first.gstin])).toEqual([]);
+    expect(await rowsOf('audit_logs', 'id', held)).toHaveLength(1);
+  });
+
+  it('is not asked about when the customer was somebody else’s before the asker’s was joined in', async () => {
+    const [stays, own] = [await customer(), await customer()];
+    await join(stays.account, own.account);
+    expect(await itemsOf(await inHand('erasure', contact(own.person)))).toEqual([]);
+  });
+});
+
+describe('one part of a name', () => {
+  /** Two people of one surname, and an enquiry shown to be each one's. */
+  async function two() {
+    const [family, his, hers] = [testTag(8), `Ram${testTag(6)}`, `Sun${testTag(6)}`];
+    const [stays, own] = [
+      await customer({ personName: `${hers} ${family}` }),
+      await customer({ personName: `${his} ${family}` }),
+    ];
+    await join(stays.account, own.account);
+    return { stays, own, family, his, hers };
+  }
+
+  it('raises the question where one of them alone bears it, and never settles it', async () => {
+    const f = await two();
+    const [aboutHim, aboutHer] = [
+      await note(f.stays.account, `${f.his} will pay`, f.stays.lead),
+      await note(f.stays.account, `Give the keys to ${f.hers}ji`, f.own.lead),
+    ];
+    // The surname is both of theirs, and a name inside a longer word is not a name.
+    await note(f.stays.account, `The ${f.family} house`, f.stays.lead);
+    await note(f.stays.account, `At ${f.his}pura`, f.stays.lead);
+    const free = await note(f.stays.account, `${f.his} came by`);
+    const items = await itemsOf(await inHand('erasure', contact(f.own.person)));
+    expect(lines(items)).toEqual([`note:${aboutHim}`, `note:${aboutHer}`, `note:${free}`].sort());
+    expect(items.find((i) => i.recordId === aboutHim)?.namesAsker).toBe(true);
+    expect(items.find((i) => i.recordId === aboutHer)?.namesAsker).toBe(false);
+  });
+
+  it('of three letters raises none', async () => {
+    const [stays, own] = [await customer(), await customer({ personName: `Ram ${testTag(8)}` })];
+    await join(stays.account, own.account);
+    await note(stays.account, 'Ram will pay', stays.lead);
+    expect(await itemsOf(await inHand('erasure', contact(own.person)))).toEqual([]);
+  });
+
+  it('blanks no row that holds it alone', async () => {
+    const f = await two();
+    const row = await trail(f.stays.account, { note: `${f.his} will pay` });
+    const before = await rowsOf('audit_logs', 'id', row);
+    await erase(contact(f.own.person), 'keep');
+    expect(await rowsOf('audit_logs', 'id', row)).toEqual(before);
+  });
+});
+
+describe('a short name', () => {
+  it('empties the rows that hold it as a word, and none that holds it inside one', async () => {
+    const ali = await customer({ personName: 'Ali' });
+    const ravi = await customer({ personName: 'Ravi' });
+    await addPerson(ali.account);
+    await addPerson(ravi.account);
+    const kept = [
+      await trail(ali.account, { address: 'Vaishali Nagar' }),
+      await trail(ali.account, { body: 'Quality report' }),
+      await trail(ravi.account, { body: 'Yatra visit' }),
+    ];
+    const taken = [
+      await trail(ali.account, { person: 'Ali' }),
+      await trail(ali.account, { body: 'Send it to\nAli, at once' }),
+      await trail(ravi.account, { body: 'Ask Raviji first' }),
+    ];
+    const job = newId();
+    const sheet = await file('import', 'leads.csv');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, created_by)
+          values (${job}, 1, 'accounts', ${sheet}, 'csv', '[]'::jsonb, ${exec.id})`;
+        for (const [n, village] of ['Vaishali Nagar', 'Ali'].entries())
+          await tx`insert into import_rows (job_id, entity_id, row_no, raw_json, state, created_type, created_id, created_by)
+            values (${job}, 1, ${n + 1}, ${tx.json({ village })}, 'committed', 'account_link', ${ali.account}, ${exec.id})`;
+      }),
+    );
+    const read = (ids: string[]) => Promise.all(ids.map((id) => rowsOf('audit_logs', 'id', id)));
+    const [before, was] = [await read(kept), await read(taken)];
+    await erase(contact(ali.person), 'keep');
+    await erase(contact(ravi.person), 'keep');
+    expect(await read(kept)).toEqual(before);
+    for (const [i, row] of (await read(taken)).entries()) expect(row).not.toEqual(was[i]);
+    const rows = await asMigrator(
+      (m) => m<{ raw: unknown }[]>`
+        select raw_json as raw from import_rows where job_id = ${job} order by row_no`,
+    );
+    expect(rows.map((x) => x.raw)).toEqual([{ village: 'Vaishali Nagar' }, {}]);
+  });
+});
+
+describe('what the answer counts', () => {
+  it('each kind the case asked about, when it is erased', async () => {
+    const f = await family();
+    const words = await passed(f.first.lead, `Speak slowly ${f.mark}`);
+    const answer = await erase(contact(f.asks.person), 'erase');
+    expect(await rowsOf('inbox_items', 'id', words)).toMatchObject([{ row: { note: null } }]);
+    expect(answer.erased).toMatchObject({
+      tasks: 2,
+      chats: 1,
+      calls: 2,
+      enquiry_notes: 1,
+      notes: 2,
+    });
+  });
+
+  it('a claim that may be theirs, when it names them', async () => {
+    const first = await customer();
+    await addPerson(first.account);
+    const [names, plain] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      for (const [id, fault] of [
+        [names, `${first.personName} says no water flows`],
+        [plain, 'No water flow'],
+      ] as const)
+        await m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
+          values (${id}, 1, ${`JE/${id}`}, ${first.account}, ${fault}, 'raised', ${exec.id})`;
+    });
+    const answer = await erase(contact(first.person), 'keep');
+    expect(answer.kept.filter((k) => k.record === 'warranty_claims')).toEqual([
+      { record: 'warranty_claims', count: 1, reason: 'may_be_others' },
+    ]);
+  });
+
+  it('a person once, though they have two cases', async () => {
+    const own = await customer();
+    const [one, two] = [
+      await inHand('erasure', contact(own.person)),
+      await inHand('erasure', contact(own.person)),
+    ];
+    expect((await eraseNow(one)).erasure.erased).toMatchObject({
+      people: 1,
+      customers: 1,
+      leads: 1,
+    });
+    expect((await eraseNow(two)).erasure.erased).toMatchObject({
+      people: 0,
+      customers: 0,
+      leads: 0,
+      sites: 0,
+    });
+  });
+});
+
+describe('a copy that leaves something out', () => {
+  it('says so, and one that holds everything does not', async () => {
+    const [first, alone] = [await customer(), await customer()];
+    await addPerson(first.account);
+    await note(first.account, 'Gate is on the left');
+    expect((await copyOf(contact(first.person))).leftOut).toBe(true);
+    expect((await copyOf(contact(alone.person))).leftOut).toBe(false);
+  });
+
+  it.each([
+    ['on the enquiry they had', true],
+    ['on their customer, before it was joined', false],
+  ])('holds no note and no task of a person erased before, %s', async (_, onLead) => {
+    const [stays, asked] = [await customer(), await customer()];
+    const words = testTag(10);
+    const leadId = onLead ? asked.lead : null;
+    await note(asked.account, `Kept for the other ${words} ${stays.personName}`, leadId);
+    await task(asked.account, `Kept as well ${words} ${stays.personName}`, leadId);
+    await join(stays.account, asked.account);
+    await erase(contact(asked.person), 'keep');
+    expect((await placesOf([words])).length).toBeGreaterThan(1);
+    const copy = await copyOf(contact(stays.person));
+    expect(JSON.stringify(copy)).not.toContain(words);
+    expect(copy.leftOut).toBe(true);
   });
 });

@@ -677,7 +677,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     // fu-erase-own: what an erasure request asked about or waits for, by id.
     table: 'privacy_request_items',
-    holds: 'the choices made on an erasure request and what waits for an order: ids and codes only',
+    holds:
+      'the choices made on an erasure request and what waits for an order: ids, codes and, until the erasure, a digest of what was chosen about',
   },
   {
     table: 'privacy_requests',

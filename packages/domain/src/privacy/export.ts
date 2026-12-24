@@ -318,7 +318,10 @@ export const PrivacyExportRecordsSchema = z.partialRecord(
   PrivacyExportSectionSchema,
   z.array(z.record(z.string(), z.unknown())),
 );
-export type PrivacyExportRecords = z.infer<typeof PrivacyExportRecordsSchema>;
+export type PrivacyExportRecords = z.infer<typeof PrivacyExportRecordsSchema> & {
+  /** Something that may be the person's was left out, since it may be another's: the note says so. */
+  leftOut?: boolean;
+};
 
 /** The words the archive is written in, from the message catalogue (the web layer gives them). */
 export interface PrivacyExportCopy {
@@ -330,7 +333,7 @@ export interface PrivacyExportCopy {
   no: string;
   /** The note's file name, and its text, given the rows of each part written. */
   noteName: string;
-  note(counts: PrivacyExportCounts): string;
+  note(counts: PrivacyExportCounts, leftOut: boolean): string;
 }
 
 const STAR = '*';
@@ -457,6 +460,6 @@ export function buildPrivacyExport(
       data: Buffer.from(`${BOM}${exportCsv(section, sectionRows, copy)}`, 'utf8'),
     });
   }
-  const note = { name: copy.noteName, data: Buffer.from(copy.note(counts), 'utf8') };
+  const note = { name: copy.noteName, data: Buffer.from(copy.note(counts, records.leftOut === true), 'utf8') };
   return { bytes: zipArchive([note, ...files, ...attachments]), counts, rows };
 }
