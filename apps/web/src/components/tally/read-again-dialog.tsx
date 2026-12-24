@@ -65,7 +65,10 @@ export function ReadAgainDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} {...(returnFocusTo === undefined ? {} : { returnFocusTo })}>
+      <DialogContent
+        closeLabel={common('close')}
+        {...(returnFocusTo === undefined ? {} : { returnFocusTo })}
+      >
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title', { tally: tallyCompany })}</DialogTitle>

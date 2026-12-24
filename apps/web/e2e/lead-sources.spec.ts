@@ -5,7 +5,7 @@ import { snap } from './support/snap';
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
 // Executive connects a company's website and matches its questions on Settings › Lead sources,
 // makes a website key (shown once) and turns it off; a tele-caller records a lead's details on the
-// qualification card from the leads board; Integration health lists the leads from other systems
+// qualification card from the leads board; the connections' details list the leads from other systems
 // that nobody owns. Company 4's sources and keys are this journey's alone.
 
 /** A mobile number no earlier run used, typed the way a caller types it. */
@@ -148,10 +148,10 @@ test.describe('lead sources as an Executive', () => {
     });
   });
 
-  test('lists the leads from other systems that nobody owns on Integration health', async ({
+  test('lists the leads from other systems that nobody owns, among the connections’ details', async ({
     page,
   }) => {
-    await page.goto('/admin/integrations');
+    await page.goto('/admin/integrations/details');
     await expect(page.getByRole('heading', { name: 'Leads nobody has yet' })).toBeVisible();
     await expectNoAxeViolations(page);
   });

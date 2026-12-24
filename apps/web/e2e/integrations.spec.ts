@@ -15,16 +15,20 @@ const UPKEEP = 'Scheduled upkeep tasks and their last run';
 const MESSAGES = 'Messages from other systems in the last 24 hours, by system';
 const FAILED_MESSAGES = 'Messages from other systems that failed, newest first';
 
+/** Everything the one answer stands on, for whoever repairs a connection. */
+const DETAILS = '/admin/integrations/details';
+const HEADING = 'Connections in detail';
+
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
   // The snapshot company holds one fixed update held back (setup/seed.ts) and nothing else, so
   // the screenshot shows the same rows every run; the last round and the check are masked.
-  test('integration health shows the counts, the held-back updates and the delivery speed', async ({
+  test('the details of the connections show the counts, the held-back updates and the delivery speed', async ({
     page,
   }) => {
-    await page.goto('/admin/integrations');
-    await expect(page.getByRole('heading', { name: 'Integration health', level: 1 })).toBeVisible();
+    await page.goto(DETAILS);
+    await expect(page.getByRole('heading', { name: HEADING, level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
 
     const waiting = dataGrid(page, WAITING);
@@ -61,7 +65,7 @@ test.describe('as an Executive', () => {
   });
 
   test('Send again puts a held-back update back in the queue', async ({ page }) => {
-    await page.goto('/admin/integrations');
+    await page.goto(DETAILS);
     await showCompany(page, SEND_AGAIN_COMPANY.name);
     const held = dataGrid(page, HELD);
     const sendAgain = held.getByRole('button', { name: 'Send again' });
@@ -79,7 +83,7 @@ test.describe('messages from other systems, as an Executive', () => {
   test.use(signedInAs('executive'));
 
   test('Process again handles a failed message once more', async ({ page }) => {
-    await page.goto('/admin/integrations');
+    await page.goto(DETAILS);
     const failed = dataGrid(page, FAILED_MESSAGES);
     const again = failed.getByRole('button', { name: 'Process again' });
     const note = page
@@ -111,13 +115,15 @@ test.describe('messages from other systems, as an Executive', () => {
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('Integration health is not a screen the role may open', async ({ page }) => {
-    await page.goto('/admin/integrations');
-    await expect(
-      page
-        .getByRole('heading', { name: 'We couldn’t find this screen' })
-        .or(page.getByRole('heading', { name: "We couldn't find this screen" })),
-    ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Integration health' })).toHaveCount(0);
+  test('neither the answer nor its details is a screen the role may open', async ({ page }) => {
+    for (const address of ['/admin/integrations', DETAILS]) {
+      await page.goto(address);
+      await expect(
+        page
+          .getByRole('heading', { name: 'We couldn’t find this screen' })
+          .or(page.getByRole('heading', { name: "We couldn't find this screen" })),
+      ).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Is everything working?' })).toHaveCount(0);
+    }
   });
 });

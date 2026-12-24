@@ -29,7 +29,7 @@ const REGISTER = `/admin/privacy?company=${String(PRIVACY_JOURNEY.entityId)}`;
 /** Logs a case about the person found by name, and opens its page. */
 async function logCase(page: Page, kind: string, person: string, asked: string): Promise<void> {
   await page.goto(REGISTER);
-  await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Privacy cases', level: 1 })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Log a case' }))).click();
   const dialog = page.getByRole('dialog', { name: 'Log a privacy case' });
   await dialog.getByLabel('They ask to').selectOption({ label: kind });
@@ -53,6 +53,7 @@ test.describe('as the Executive, privacy cases', () => {
     const j = privacyJourneyOf(projectName());
     const asked = `Sent a letter asking for everything we hold, ${String(Date.now()).slice(-6)}`;
     await logCase(page, 'See their records', j.person, asked);
+    await expect(page.getByText('Waits for someone to start work on it')).toBeVisible();
     await expect(page.getByText('Start work on this case to prepare a copy.')).toBeVisible();
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByText('In progress', { exact: true })).toBeVisible();
@@ -66,6 +67,7 @@ test.describe('as the Executive, privacy cases', () => {
       await page.getByRole('button', { name: 'Check again' }).click();
       await expect(downloadCopy).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+    await expect(page.getByText('The copy is ready to send')).toBeVisible();
     await expect(page.getByText(/^People: 1 record$/)).toBeVisible();
     await expectNoAxeViolations(page);
     // Masked: each date (when it came, the day it is due, until when the copy downloads) and the
@@ -179,13 +181,16 @@ test.describe('as the Executive, privacy cases', () => {
     await told.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('button', { name: 'Mark the Board as told' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Add step' }).click();
+    await page.getByRole('button', { name: 'More for this incident' }).click();
+    await page.getByRole('menuitem', { name: 'Add step' }).click();
     const step = page.getByRole('dialog', { name: 'Add a step' });
     await step.getByLabel('What was done').fill('Asked the dealer to delete the list');
     await step.getByRole('button', { name: 'Add step' }).click();
     await expect(page.getByText('Asked the dealer to delete the list')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Close incident' }).click();
+    // The people affected are still to be told, so the close stands under More.
+    await page.getByRole('button', { name: 'More for this incident' }).click();
+    await page.getByRole('menuitem', { name: 'Close incident' }).click();
     const close = page.getByRole('dialog', { name: 'Close this incident' });
     await close.getByLabel('What was done').fill('The dealer confirmed the list is deleted');
     await close.getByRole('button', { name: 'Close incident' }).click();
@@ -204,9 +209,7 @@ test.describe('as the Executive, privacy cases', () => {
     // A company with no officer named: the register says so, and offers to add one.
     await page.goto(`/admin/privacy?company=${String(noOfficerCompany.entityId)}`);
     await expect(
-      page.getByRole('status').filter({
-        hasText: `${noOfficerCompany.name} has not named its grievance officer yet`,
-      }),
+      page.getByText(`${noOfficerCompany.name} has not named its grievance officer yet`),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add grievance officer' })).toBeVisible();
 
@@ -251,11 +254,13 @@ test.describe('as the General Manager, privacy cases', () => {
 
   test('reads the register and a case, and changes neither', async ({ page }) => {
     await page.goto(REGISTER);
-    await expect(page.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
-    await page
-      .getByRole('link', { name: 'All', exact: false })
-      .filter({ hasText: /^All \(/ })
-      .click();
+    await expect(page.getByRole('heading', { name: 'Privacy cases', level: 1 })).toBeVisible();
+    const views = page.getByRole('navigation', { name: 'Which cases' });
+    await views.getByRole('link', { name: /^All \d+$/ }).click();
+    await expect(views.getByRole('link', { name: /^All \d+$/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const grid = dataGrid(page, 'Privacy cases');
     await expect(grid).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);

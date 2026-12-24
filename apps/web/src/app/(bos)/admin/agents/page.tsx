@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { agentSettings, agentSpendSummary } from '../../../../actions/agents';
-import { StartAllAssistants, StopAllAssistants } from '../../../../components/agents/assistant-asks';
+import {
+  StartAllAssistants,
+  StopAllAssistants,
+} from '../../../../components/agents/assistant-asks';
 import { AssistantsOverview } from '../../../../components/agents/assistants-overview';
 import { FailedRead } from '../../../../components/integrations/failed-read';
 import { Page } from '../../../../components/shell/page';
@@ -51,9 +54,7 @@ export default async function AssistantsPage({
   return (
     <Page
       title={t('title')}
-      description={
-        company === undefined ? t('introGroup') : t('introCompany', { company })
-      }
+      description={company === undefined ? t('introGroup') : t('introCompany', { company })}
       secondary={
         mayStop && settings.data.allEnabled ? (
           <StopAllAssistants entityId={settings.data.entityId} company={company} />

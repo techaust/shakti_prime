@@ -2,6 +2,7 @@ import { AGENT_TRACES } from './agent-traces-fixtures';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   rowOf,
   showCompany,
   signedInAs,
@@ -9,6 +10,7 @@ import {
   tableOrCards,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/more';
 
 // G6 the traces an Executive reads (docs/runs/phase6/g6-phase6-exit.md point 10). The seed records
 // one run of the Sizing & Quote agent in the snapshot company through the agent runtime, with a
@@ -16,7 +18,7 @@ import {
 // the list filtered to that agent and ending shows the seed's run alone. The Executive finds it
 // from Admin › Agents and reads what the agent gave the AI, its phone number masked, and what the
 // AI answered. A General Manager, who holds the agent switches but not the audit trail with the
-// autonomy, sees no link and cannot open either address.
+// autonomy, sees no link and cannot open any of the addresses.
 
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 
@@ -26,46 +28,41 @@ test.describe('the agents’ runs, as an Executive', () => {
   test('finds the refused run and reads its masked question and the answer', async ({ page }) => {
     await page.goto('/admin/agents');
     await showCompany(page, AGENT_TRACES.company.name);
-    await page.getByRole('link', { name: 'Runs', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Assistant runs', level: 1 })).toBeVisible();
+    await pickMore(page, 'More for the assistants', 'What they did');
     await expect(
-      page.getByText(
-        `Each time an assistant worked for ${AGENT_TRACES.company.name} in the last 30 days`,
-      ),
+      page.getByRole('heading', { name: 'What the assistants did', level: 1 }),
     ).toBeVisible();
+    // The list opens at the company chosen at the top, and each choice applies at once.
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue(
+      String(AGENT_TRACES.company.entityId),
+    );
+    await page.getByLabel('Assistant', { exact: true }).selectOption({ label: 'Draft quotes' });
+    await expect(page).toHaveURL(/agent=/);
     await page
-      .getByRole('navigation', { name: 'Assistant' })
-      .getByRole('link', { name: 'Draft quotes', exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Assistant' })
-        .getByRole('link', { name: 'Draft quotes', exact: true }),
-    ).toHaveAttribute('aria-current', 'true');
-    await page
-      .getByRole('navigation', { name: 'How it ended' })
-      .getByRole('link', { name: 'Refused by the checks', exact: true })
-      .click();
-    await expect(
-      page
-        .getByRole('navigation', { name: 'How it ended' })
-        .getByRole('link', { name: 'Refused by the checks', exact: true }),
-    ).toHaveAttribute('aria-current', 'true');
-    const runs = tableOrCards(page, 'Assistant runs, newest first');
+      .getByLabel('How it ended', { exact: true })
+      .selectOption({ label: 'Refused by the checks' });
+    await expect(page).toHaveURL(/outcome=filtered/);
+    const runs = tableOrCards(page, 'What was done, newest first');
     const run = rowOf(runs, 'It gave a quantity outside what the sizing allows');
     await expect(run).toHaveCount(1);
     await expect(run).toContainText('Make a draft quote from a sizing');
-    await expect(page.getByText('Read only')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'agent-runs', { element: page.locator('main') });
 
-    await run.getByRole('link', { name: 'Read', exact: true }).click();
+    await run.getByRole('link').click();
     await expect(
-      page.getByRole('heading', { name: 'What the assistant read and wrote', level: 1 }),
+      page.getByRole('heading', { name: 'What the assistant did', level: 1 }),
     ).toBeVisible();
-    const run1 = page.getByRole('region', { name: 'The run' });
-    await expect(run1).toContainText('Draft quotes');
-    await expect(run1).toContainText('Refused by the checks');
+    // Why it ended as it did, in one sentence, over what it was for.
+    await expect(
+      page.getByText(
+        'The checks refused it, and nothing was done. It gave a quantity outside what the sizing allows.',
+      ),
+    ).toBeVisible();
+    await expect(page.locator('main')).toContainText('Draft quotes');
+    // The texts themselves are folded until someone needs them.
+    await expect(page.getByText('Question 1')).toBeHidden();
+    await (await hydrated(page.getByText('The full text', { exact: true }))).click();
     const calls = page.getByRole('list', { name: 'What the AI was asked, in order' });
     await expect(calls.getByRole('listitem')).toHaveCount(1);
     await expect(calls).toContainText('Question 1');
@@ -80,19 +77,20 @@ test.describe('the agents’ runs, as an Executive', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'agent-run-trace', { element: page.locator('main') });
 
-    await page.getByRole('link', { name: 'Back to the runs' }).click();
-    await expect(page.getByRole('heading', { name: 'Assistant runs', level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: 'What it did', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Draft quotes', level: 1 })).toBeVisible();
   });
 });
 
 test.describe('the agents’ runs, as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('shows no link to the runs and refuses both addresses', async ({ page }) => {
+  test('shows no link to the runs and refuses their addresses', async ({ page }) => {
     await page.goto('/admin/agents');
     await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Runs', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More for the assistants' })).toHaveCount(0);
     for (const address of [
+      '/admin/agents/draft-quotes?view=runs',
       '/admin/agents/runs',
       '/admin/agents/runs/01a6c0de-0000-7000-8000-0000000001ff?company=1',
     ]) {

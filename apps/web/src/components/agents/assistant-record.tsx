@@ -39,7 +39,10 @@ import { FailedRead } from '../integrations/failed-read';
 import { ConciergeList, CopilotList, ShadowList } from './record-lists';
 import { HandoffCounts } from './handoff-counts';
 
-type Kinds = readonly { reason: AgentProposalFiguresDto['filtered'][number]['reason']; runs: number }[];
+type Kinds = readonly {
+  reason: AgentProposalFiguresDto['filtered'][number]['reason'];
+  runs: number;
+}[];
 
 /** One kind of work, counted the same way whichever report it comes from. */
 interface KindRow {
@@ -402,9 +405,7 @@ async function Weeks({ weeks }: { weeks: AgentWeeksDto }) {
         caption={t('caption')}
         summary={t('summary', { share: percent(weeks.minUneditedShare) })}
         steps={weeks.weeks.map((w) => formatDate(w.week).slice(0, 5))}
-        lines={
-          drawn.length === 0 ? [one] : two === undefined ? [one, goal] : [one, two, goal]
-        }
+        lines={drawn.length === 0 ? [one] : two === undefined ? [one, goal] : [one, two, goal]}
         tickText={(value) => `${String(Math.round(value))}%`}
         stepLabel={t('step')}
         tableLabel={t('table')}
@@ -442,7 +443,12 @@ async function Details({
       numeric: true,
     }));
   /** The parts of a count that are not nothing, in words; a dash when none is. */
-  const parts = (of: readonly (readonly ['waiting' | 'approved' | 'rejected' | 'executed' | 'same' | 'edited' | 'different' | 'open', number])[]) => {
+  const parts = (
+    of: readonly (readonly [
+      'waiting' | 'approved' | 'rejected' | 'executed' | 'same' | 'edited' | 'different' | 'open',
+      number,
+    ])[],
+  ) => {
     const said = of.filter(([, count]) => count > 0);
     return said.length === 0 ? (
       <span className="text-text-muted">{t('none')}</span>
@@ -563,9 +569,7 @@ async function Details({
       )}
       <Section
         title={t('else.title')}
-        {...(report.compared
-          ? { note: t('else.count', { count: different }) }
-          : {})}
+        {...(report.compared ? { note: t('else.count', { count: different }) } : {})}
         {...(sample === undefined
           ? {}
           : {
@@ -579,7 +583,7 @@ async function Details({
         {report.triage === undefined ? null : <ShadowList initial={report.triage} />}
         {report.concierge === undefined ? null : <ConciergeList initial={report.concierge} />}
         {report.copilot === undefined ? null : <CopilotList initial={report.copilot} />}
-        {report.triage ?? report.concierge ?? report.copilot ? null : (
+        {(report.triage ?? report.concierge ?? report.copilot) ? null : (
           <p className="text-text-muted">{t('else.sample')}</p>
         )}
       </Section>

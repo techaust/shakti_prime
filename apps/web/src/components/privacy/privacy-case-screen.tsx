@@ -201,14 +201,10 @@ export function PrivacyCaseScreen({
               })}
             </p>
           ) : exported.fileId === null ? (
-            <p role="status">
-              {t('copy.preparing', { at: formatDateTime(exported.requestedAt) })}
-            </p>
+            <p role="status">{t('copy.preparing', { at: formatDateTime(exported.requestedAt) })}</p>
           ) : (
             <>
-              <p>
-                {t('copy.ready', { until: formatDateTime(exported.expiresAt ?? '') })}
-              </p>
+              <p>{t('copy.ready', { until: formatDateTime(exported.expiresAt ?? '') })}</p>
               <ul className="flex list-disc flex-col gap-1 ps-6">
                 {PRIVACY_EXPORT_SECTIONS.filter((s) => (exported.counts?.[s] ?? 0) > 0).map((s) => (
                   <li key={s}>
@@ -291,9 +287,7 @@ export function PrivacyCaseScreen({
             </>
           ) : (
             <>
-              <p>
-                {t('erasure.done', { at: formatDateTime(request.erasedAt) })}
-              </p>
+              <p>{t('erasure.done', { at: formatDateTime(request.erasedAt) })}</p>
               <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
               {PRIVACY_ERASED_RECORDS.some((r) => (request.erasure?.erased[r] ?? 0) > 0) ? (
                 <ul className="flex list-disc flex-col gap-1 ps-6">

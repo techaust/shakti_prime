@@ -76,7 +76,6 @@ test.describe('as the Executive, the report library', () => {
     await (
       await hydrated(page.getByLabel('What happened'))
     ).selectOption({ label: 'Report downloaded' });
-    await page.getByRole('button', { name: 'Show', exact: true }).click();
     const log = dataGrid(page, 'Activity log');
     const view = log.getByRole('button', { name: /Report downloaded/ }).first();
     await expect(view).toBeVisible({ timeout: 30_000 });

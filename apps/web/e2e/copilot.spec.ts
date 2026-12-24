@@ -8,11 +8,11 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
-  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { openRecord } from './support/assistants';
 import { heldSends } from './support/held-sends';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor, QUOTE_JOURNEY_COMPANY, type ProjectName } from './support/users';
@@ -243,12 +243,7 @@ test.describe('the Co-pilot report as an Executive', () => {
   test.use(signedInAs('executive'));
 
   test('shows the summaries callers did not see, beside what they saved', async ({ page }) => {
-    await page.goto('/admin/agents');
-    await showCompany(page, 'Shakti Supreme');
-    await page.getByRole('link', { name: 'Call notes report' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'What Call notes suggested', level: 1 }),
-    ).toBeVisible();
+    await openRecord(page, 'Shakti Supreme', 'Call notes');
     await expect(page.getByRole('heading', { name: 'How often callers agreed' })).toBeVisible();
     // The seed's summaries written under Needs approval were seen by the callers: left out.
     await expect(

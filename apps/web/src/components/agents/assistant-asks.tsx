@@ -92,7 +92,11 @@ export function AssistantMore({
   const t = useTranslations('systems.assistants');
   const names = useTranslations('agents.names');
   const name = names(agentNameKey(agent));
-  const at = { agent: name, where: company === undefined ? 'group' : 'company', company: company ?? '' };
+  const at = {
+    agent: name,
+    where: company === undefined ? 'group' : 'company',
+    company: company ?? '',
+  };
   const items: AskItem[] = [
     ...links,
     ...(stop

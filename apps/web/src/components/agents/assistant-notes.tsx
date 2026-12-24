@@ -36,9 +36,7 @@ export async function AssistantNotes({
     return (
       <WaitBand
         tone="you"
-        title={
-          company === undefined ? t('stoppedByAll') : t('stoppedByAllAt', { company })
-        }
+        title={company === undefined ? t('stoppedByAll') : t('stoppedByAllAt', { company })}
         detail={t('stoppedByAllDetail')}
         action={
           <Link
@@ -55,12 +53,20 @@ export async function AssistantNotes({
     return (
       <WaitBand
         tone="you"
-        title={company === undefined ? t('stoppedHere', { agent }) : t('stoppedHereAt', { agent, company })}
+        title={
+          company === undefined
+            ? t('stoppedHere', { agent })
+            : t('stoppedHereAt', { agent, company })
+        }
         detail={t('stoppedHereDetail')}
         {...(mayStop
           ? {
               action: (
-                <StartAssistant agent={setting.agent} entityId={settings.entityId} company={company} />
+                <StartAssistant
+                  agent={setting.agent}
+                  entityId={settings.entityId}
+                  company={company}
+                />
               ),
             }
           : { who: page(canChooseAll ? 'chooseAll' : 'askExecutive') })}

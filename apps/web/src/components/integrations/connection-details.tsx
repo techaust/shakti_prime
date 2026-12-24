@@ -105,13 +105,13 @@ export function ConnectionDetails({
           {initial.unread.includes('publisher_run')
             ? t('partUnread')
             : run === null
-            ? t('lastRun.none')
-            : t('lastRun.summary', {
-                at: formatDateTime(run.at),
-                sent: formatCount(run.published + run.skipped),
-                failed: formatCount(run.failed),
-                held: formatCount(run.deadLettered),
-              })}
+              ? t('lastRun.none')
+              : t('lastRun.summary', {
+                  at: formatDateTime(run.at),
+                  sent: formatCount(run.published + run.skipped),
+                  failed: formatCount(run.failed),
+                  held: formatCount(run.deadLettered),
+                })}
         </p>
       </section>
       <DeliverySpeed

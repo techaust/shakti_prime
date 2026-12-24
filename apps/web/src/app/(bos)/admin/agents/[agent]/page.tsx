@@ -81,7 +81,8 @@ export default async function AssistantPage({ params, searchParams }: Props) {
   const whole = asked === undefined || several ? await agentSettings() : undefined;
   const coversGroup = whole?.ok === true && whole.data.coversGroup;
   const first = activeEntityId ?? principal.entityIds[0];
-  const company = asked ?? (view === 'settings' && (coversGroup || !several) ? activeEntityId : first);
+  const company =
+    asked ?? (view === 'settings' && (coversGroup || !several) ? activeEntityId : first);
   const settings =
     company === undefined || (whole !== undefined && company === activeEntityId)
       ? (whole ?? (await agentSettings()))

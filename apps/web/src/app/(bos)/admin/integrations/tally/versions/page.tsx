@@ -7,11 +7,7 @@ import { Page } from '../../../../../../components/shell/page';
 import { ReleaseList } from '../../../../../../components/tally/release-list';
 import { TallyReleases } from '../../../../../../components/tally/tally-releases';
 import { navRequires } from '../../../../../../nav';
-import {
-  canChooseAllCompanies,
-  screenAccess,
-  screenTitle,
-} from '../../../../../../screens/access';
+import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../../../screens/access';
 import { firstFailure } from '../../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';

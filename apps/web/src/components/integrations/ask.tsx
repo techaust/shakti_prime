@@ -125,7 +125,10 @@ export type AskedBy = Pick<QuestionProps, 'open' | 'onOpenChange' | 'returnFocus
 
 /** What More offers: a page to open, or an act, which hands over its question. */
 export type AskItem = Pick<MoreItem, 'id' | 'label' | 'icon' | 'serious' | 'unavailableBecause'> &
-  ({ href: string; question?: undefined } | { question: (by: AskedBy) => ReactNode; href?: undefined });
+  (
+    | { href: string; question?: undefined }
+    | { question: (by: AskedBy) => ReactNode; href?: undefined }
+  );
 
 /** More, for a page's header, a card or a row: each act asks its question, over the closed menu. */
 export function AskMore({ label, items }: { label: string; items: readonly AskItem[] }) {

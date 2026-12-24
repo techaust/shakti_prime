@@ -6,11 +6,7 @@ import { FailedRead } from '../../../../../../components/integrations/failed-rea
 import { Page } from '../../../../../../components/shell/page';
 import { ComputerSetup } from '../../../../../../components/tally/computer-setup';
 import { navRequires } from '../../../../../../nav';
-import {
-  canChooseAllCompanies,
-  screenAccess,
-  screenTitle,
-} from '../../../../../../screens/access';
+import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../../../screens/access';
 import { firstFailure } from '../../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -54,7 +50,5 @@ export default async function ComputerSetupPage({
   );
   // Stopped meanwhile, or an address from elsewhere: the page of the computers says how it stands.
   if (found === undefined) redirect('/admin/integrations/tally');
-  return (
-    <ComputerSetup computer={{ id: found.connector.id, name: found.connector.name }} />
-  );
+  return <ComputerSetup computer={{ id: found.connector.id, name: found.connector.name }} />;
 }

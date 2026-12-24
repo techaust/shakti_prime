@@ -88,7 +88,10 @@ export function standingOf(setting: AgentSettingDto): AssistantStanding {
 /** What people decided on an assistant's suggestions in the rule's window, all kinds together. */
 export function decisionsOf(setting: AgentSettingDto): { decided: number; unedited: number } {
   return setting.actionTypes.reduce(
-    (sum, type) => ({ decided: sum.decided + type.decided, unedited: sum.unedited + type.unedited }),
+    (sum, type) => ({
+      decided: sum.decided + type.decided,
+      unedited: sum.unedited + type.unedited,
+    }),
     { decided: 0, unedited: 0 },
   );
 }

@@ -14,7 +14,7 @@ import { screenReads } from './support/reads';
 // 23-12-2026): Add never replaces a requirement, and a company's list that is still being read, or
 // whose read failed, shows and saves nothing of the company before it. A strong action and the loss
 // of unsaved changes ask first, Save always answers, and a screen opens at the company chosen at
-// the top. The Tally connector's and a website key's questions are in tally.spec.ts and
+// the top. An office computer's and a website key's questions are in tally.spec.ts and
 // lead-sources.spec.ts, an incident's buttons in privacy.spec.ts.
 
 const LOADING = 'Loading the list';
@@ -316,11 +316,17 @@ test.describe('who can change what every company shares', () => {
   test.describe('as a General Manager of one company', () => {
     test.use(signedInAs('gm'));
 
-    test('Agents names who changes the settings of the whole group', async ({ page }) => {
+    test('Assistants names the company its settings are for, and who changes them', async ({
+      page,
+    }) => {
       await page.goto('/admin/agents');
-      const level = page.getByText('These settings apply to Shakti Supreme only.');
-      await expect(level).toContainText('A person who works in every company');
-      await expect(level).not.toContainText('Choose All companies');
+      await expect(
+        page.getByText('What you see here is for Shakti Supreme only.', { exact: false }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Only an Executive changes what an assistant may do', { exact: false }),
+      ).toBeVisible();
+      await expect(page.getByText('choose All companies', { exact: false })).toHaveCount(0);
     });
   });
 
@@ -337,39 +343,52 @@ test.describe('who can change what every company shares', () => {
       await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
     });
 
-    test('Tally connector says who looks after it, and offers no change to it', async ({
+    test('Tally says who looks after its computers, and offers no change to them', async ({
       page,
     }) => {
       await page.goto('/admin/integrations/tally');
-      const note = page.getByRole('note');
-      await expect(note).toContainText('Ask an Executive who works in every company');
-      await expect(note).not.toContainText('choose All companies');
-      await expect(page.getByRole('heading', { name: 'Connectors', exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Publish version' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Tally', level: 1 })).toBeVisible();
+      await expect(
+        page.getByText('Ask an Executive who works in every company', { exact: false }),
+      ).toBeVisible();
+      await expect(page.getByText('choose All companies', { exact: false })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Set up a computer' })).toHaveCount(0);
       await expectNoAxeViolations(page);
+      // Its pages say the same to whoever opens their address, and offer nothing.
+      for (const address of ['new', 'versions']) {
+        await page.goto(`/admin/integrations/tally/${address}`);
+        await expect(
+          page.getByText('Ask an Executive who works in every company', { exact: false }),
+        ).toBeVisible();
+        await expect(page.getByRole('textbox')).toHaveCount(0);
+      }
     });
   });
 
   test.describe('as an Executive of every company, narrowed to one', () => {
     test.use(signedInAs('executive'));
 
-    test('Tax rates and Tally connector say to choose All companies first', async ({ page }) => {
+    test('Tax rates and Tally say to choose All companies first', async ({ page }) => {
       await page.goto('/settings/tax');
       await showCompany(page, 'RCREF');
       await expect(page.getByRole('note')).toContainText('choose All companies');
 
       await page.goto('/admin/integrations/tally');
-      await expect(page.getByRole('note')).toContainText('choose All companies');
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Publish version' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Make a new key' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Turn off/ })).toHaveCount(0);
+      const note = page.getByText('choose All companies at the top', { exact: false });
+      const setUp = page.getByRole('link', { name: 'Set up a computer' });
+      await expect(note).toBeVisible();
+      await expect(setUp).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^More for (?!Tally$)[^,]+$/ })).toHaveCount(0);
+      await (await hydrated(page.getByRole('button', { name: 'More for Tally' }))).click();
+      await expect(page.getByRole('menuitem', { name: 'See the versions' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'Add a new version' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
 
       await showCompany(page, 'All companies');
-      await expect(page.getByRole('note')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Set up connector' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Publish version' })).toBeVisible();
+      await expect(note).toHaveCount(0);
+      await expect(setUp).toBeVisible();
+      await (await hydrated(page.getByRole('button', { name: 'More for Tally' }))).click();
+      await expect(page.getByRole('menuitem', { name: 'Add a new version' })).toBeVisible();
     });
   });
 });
@@ -651,23 +670,14 @@ test.describe('the company on the page, for the Executive', () => {
     await expect(row.getByText('Switched off')).toBeVisible();
   });
 
-  test('Agent runs shows its company, and another can be chosen', async ({ page }) => {
+  test('What the assistants did shows its company, and another can be chosen', async ({ page }) => {
     await page.goto('/admin/agents/runs');
-    const companies = page.getByRole('navigation', { name: 'Company' });
-    await expect(companies.getByRole('link')).toHaveCount(4);
-    await expect(companies.getByRole('link', { name: 'Shakti Supreme' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    await companies.getByRole('link', { name: 'RCREF' }).click();
-    await expect(companies.getByRole('link', { name: 'RCREF' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    const box = await hydrated(page.getByLabel('Company', { exact: true }));
+    await expect(box.getByRole('option')).toHaveCount(4);
+    await expect(box).toHaveValue('1');
+    await box.selectOption({ label: 'RCREF' });
     await expect(page).toHaveURL(/company=4/);
-    await expect(
-      page.getByText('Each time an agent worked for RCREF', { exact: false }),
-    ).toBeVisible();
+    await expect(box).toHaveValue('4');
     await expectNoAxeViolations(page);
   });
 });

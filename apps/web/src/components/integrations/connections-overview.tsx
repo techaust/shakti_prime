@@ -33,8 +33,14 @@ const STATE_TONE = {
 const LEADS_TO = {
   source_unfinished: { href: '/settings/lead-sources', label: 'connect' },
   deliveries_stuck: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
-  number_quality_low: { href: '/admin/integrations/details#integrations-whatsapp', label: 'details' },
-  budget_nearly_full: { href: '/admin/integrations/details#integrations-whatsapp', label: 'details' },
+  number_quality_low: {
+    href: '/admin/integrations/details#integrations-whatsapp',
+    label: 'details',
+  },
+  budget_nearly_full: {
+    href: '/admin/integrations/details#integrations-whatsapp',
+    label: 'details',
+  },
   messages_failed: { href: '/messages', label: 'messages' },
   computer_silent: { href: '/admin/integrations/tally', label: 'computer' },
   computer_never_heard: { href: '/admin/integrations/tally', label: 'computer' },

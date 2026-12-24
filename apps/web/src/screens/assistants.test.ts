@@ -58,9 +58,9 @@ describe('the address of an assistant', () => {
     expect(assistantHref('agent:copilot', { company: 2 })).toBe(
       '/admin/agents/call-notes?company=2',
     );
-    expect(
-      assistantHref('agent:sizing', { view: 'record', company: 1, from: '2026-10-01' }),
-    ).toBe('/admin/agents/draft-quotes?company=1&view=record&from=2026-10-01');
+    expect(assistantHref('agent:sizing', { view: 'record', company: 1, from: '2026-10-01' })).toBe(
+      '/admin/agents/draft-quotes?company=1&view=record&from=2026-10-01',
+    );
     expect(assistantView('record')).toBe('record');
     expect(assistantView(['runs', 'record'])).toBe('settings');
     expect(assistantView('nothing')).toBe('settings');

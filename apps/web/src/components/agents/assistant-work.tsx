@@ -61,12 +61,14 @@ export function WorkList({
             key={kind.actionType}
             name={kindName(kind.actionType)}
             detail={
-              kind.shadowOnly ? t('practisesOnlyDetail') : <Decided kind={kind} settings={settings} />
+              kind.shadowOnly ? (
+                t('practisesOnlyDetail')
+              ) : (
+                <Decided kind={kind} settings={settings} />
+              )
             }
             below={
-              settings.entityId !== null &&
-              kind.meetsRule &&
-              levelOf(kind) !== 'automatic' ? (
+              settings.entityId !== null && kind.meetsRule && levelOf(kind) !== 'automatic' ? (
                 <Earned
                   setting={setting}
                   kind={kind}

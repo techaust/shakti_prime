@@ -89,11 +89,11 @@ export function WhatsAppHealth({
         {unread
           ? parts('partUnread')
           : budget.limitReported
-          ? t('budget', { used: formatCount(budget.used), limit: formatCount(budget.limit) })
-          : t('budgetStarting', {
-              used: formatCount(budget.used),
-              limit: formatCount(budget.limit),
-            })}
+            ? t('budget', { used: formatCount(budget.used), limit: formatCount(budget.limit) })
+            : t('budgetStarting', {
+                used: formatCount(budget.used),
+                limit: formatCount(budget.limit),
+              })}
       </p>
       {numbers.length === 0 ? (
         <EmptyState message={t('noNumbers')} />

@@ -272,7 +272,6 @@ test.describe('the Inventory home', () => {
       await (
         await hydrated(page.getByLabel('What happened'))
       ).selectOption({ label: 'Stock report downloaded' });
-      await page.getByRole('button', { name: 'Show', exact: true }).click();
       const view = dataGrid(page, 'Activity log')
         .getByRole('button', { name: /Stock report downloaded/ })
         .first();

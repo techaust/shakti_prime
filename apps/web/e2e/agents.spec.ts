@@ -1,6 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -18,13 +17,14 @@ import {
   SNAPSHOT_COMPANY,
   SNAPSHOT_SUGGESTIONS,
 } from './support/users';
+import { ASSISTANTS, assistantRow, openAssistant } from './support/assistants';
 
-// The Agent Inbox and Admin › Agents (docs/03-roadmap-appendix/phase1.md §7.1). The seed's stand-in agent
+// The Agent Inbox and Settings › Assistants (docs/03-roadmap-appendix/phase1.md §7.1; stopping them
+// and choosing what they may do is in `assistants.spec.ts`). The seed's stand-in agent
 // (setup/stand-in-agent.ts) files suggestions through the real runtime; here a person approves,
 // edits or rejects them, and the command runs as that person.
 
 const INBOX = 'Suggestions waiting for a decision';
-const AGENTS = 'Assistants and their settings';
 
 /** The card of one suggestion, by the note it carries. */
 function suggestion(page: Page, note: string) {
@@ -188,74 +188,34 @@ test.describe('as the snapshot caller', () => {
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('the agents screen shows each agent with its switch, autonomy and limit', async ({
+  test('the assistants page shows what each may do and spent, with the way to its own page', async ({
     page,
   }) => {
-    await page.goto('/admin/agents');
+    await page.goto(ASSISTANTS);
     await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    const grid = dataGrid(page, AGENTS);
-    await expect(grid.getByText('Call notes', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(`What you see here is for ${SNAPSHOT_COMPANY.name} only.`, { exact: false }),
+    ).toBeVisible();
+    await expect(assistantRow(page, 'Call notes')).toBeVisible();
     // The journeys' server runs the stand-in AI service (`AI_TRANSPORT=fake`), so the screen does
     // not say the service is missing.
     await expect(
-      page.getByText('The AI service is not connected yet, so assistants make no calls.', {
-        exact: false,
-      }),
+      page.getByText('The AI service is not connected yet', { exact: false }),
     ).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'What Call notes may do' })).toBeVisible();
-    // On a wide screen each action's autonomy box shows the whole of its chosen setting, the
-    // longest being "As set for the agent for the group: …".
-    if (projectName() !== 'phone') {
-      const boxes = await page
-        .getByRole('combobox', { name: /^What .+ may do on its own for / })
-        .all();
-      expect(boxes.length).toBeGreaterThan(0);
-      for (const box of boxes) expect(await cutShort(box)).toBe(false);
-    }
     // One company's voice spend leaves out talks across several, and says so.
     await expect(
       page.getByText('Talks across several companies are counted only under All companies.'),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'admin-agents');
-  });
 
-  test('a stopped agent’s suggestion cannot be approved until it may run again', async ({
-    page,
-  }) => {
-    // The switch reaches every project's run, so one project alone works it.
-    test.skip(projectName() !== KILL_SWITCH.project, 'one project works the kill switch');
-    await page.goto('/admin/agents');
-    await showCompany(page, KILL_SWITCH.company.name);
-    const grid = dataGrid(page, AGENTS);
-    await grid.getByRole('button', { name: 'Stop Call notes' }).click();
-    await expect(page.getByText('Call notes is stopped.')).toBeVisible();
-    await expect(grid.getByRole('button', { name: 'Let it run: Call notes' })).toBeVisible();
-
-    try {
-      await page.goto('/inbox');
-      const card = suggestion(page, KILL_SWITCH.title);
-      await card.getByRole('button', { name: 'Approve' }).click();
-      await expect(
-        page.getByText('This assistant is stopped, so its suggestions cannot be approved now.', {
-          exact: false,
-        }),
-      ).toBeVisible();
-      await expect(card).toHaveCount(1);
-    } finally {
-      await page.goto('/admin/agents');
-      await showCompany(page, KILL_SWITCH.company.name);
-      await dataGrid(page, AGENTS).getByRole('button', { name: 'Let it run: Call notes' }).click();
-      await expect(page.getByText('Call notes may run again.')).toBeVisible();
-    }
-
-    // Running again, the same suggestion goes through, as the Executive.
-    await page.goto('/inbox');
-    const card = suggestion(page, KILL_SWITCH.title);
-    await card.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
-    await expect(card).toHaveCount(0);
+    // On a wide screen each kind of work's box shows the whole of its chosen setting.
+    await openAssistant(page, SNAPSHOT_COMPANY.name, 'Call notes');
+    if (projectName() === 'phone') return;
+    const boxes = await page.getByRole('combobox', { name: /^What Call notes may do/ }).all();
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const box of boxes) expect(await cutShort(box)).toBe(false);
   });
 
   test('Talk to Shakti is stopped for everyone and started again', async ({ page, context }) => {
@@ -266,6 +226,10 @@ test.describe('as an Executive', () => {
     const voice = page.getByRole('region', { name: 'Talk to Shakti' });
     await expect(voice.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
     await (await hydrated(voice.getByRole('button', { name: 'Stop new talks' }))).click();
+    await page
+      .getByRole('dialog', { name: 'Stop new talks?' })
+      .getByRole('button', { name: 'Stop new talks' })
+      .click();
     await expect(voice.getByText('New talks are stopped for everyone.')).toBeVisible();
     const stopped = await context.newPage();
     try {
@@ -288,14 +252,14 @@ test.describe('as an Executive', () => {
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('a GM sees the switches but not the autonomy or the limits', async ({ page }) => {
+  test('a GM sees the stops but not the autonomy or the limits', async ({ page }) => {
     await page.goto('/admin/agents');
     await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
     await expect(
-      page.getByText('Only an Executive changes autonomy and spending limits.'),
+      page.getByText('Only an Executive changes what an assistant may do and what it may spend.'),
     ).toBeVisible();
-    await expect(page.getByRole('combobox', { name: /^What .+ may do on its own/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop Call notes' })).toBeVisible();
+    // Stopping them all, or one on its own page, is theirs; the choices there are read only.
+    await expect(page.getByRole('button', { name: 'Stop all at Shakti Supreme' })).toBeVisible();
     // What talks cost is theirs to read; the group's stop switch is the Executive's.
     const voice = page.getByRole('region', { name: 'Talk to Shakti' });
     await expect(voice.getByText(/^Spent today: /)).toBeVisible();
@@ -303,13 +267,19 @@ test.describe('as a General Manager', () => {
       voice.getByText('Only an Executive stops talks or lets them start again.'),
     ).toBeVisible();
     await expect(voice.getByRole('button')).toHaveCount(0);
+    await assistantRow(page, 'Call notes').getByRole('link', { name: 'Call notes' }).click();
+    await expect(page.getByRole('heading', { name: 'Call notes', level: 1 })).toBeVisible();
+    await expect(page.getByRole('combobox')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await (await hydrated(page.getByRole('button', { name: 'More for Call notes' }))).click();
+    await expect(page.getByRole('menuitem', { name: 'Stop this assistant' })).toBeVisible();
   });
 });
 
 test.describe('as an accountant', () => {
   test.use(signedInAs('accounts'));
 
-  test('the agents screen is not one the role may open', async ({ page }) => {
+  test('the assistants page is not one the role may open', async ({ page }) => {
     await page.goto('/admin/agents');
     await expect(
       page

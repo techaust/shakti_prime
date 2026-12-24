@@ -8120,13 +8120,13 @@
         "account": "Open the customer",
         "project": "Open the project"
       },
-      "whyRefused": "The checks stopped it, and nothing was done. {reason}.",
+      "whyRefused": "The checks refused it, and nothing was done. {reason}.",
       "why": {
         "proposed": "It made a suggestion, which went to the Inbox for a person.",
         "shadowed": "It wrote down what it would do. It practises here, so nothing was done.",
         "acted": "It did the work on its own, and told the person it was for.",
         "nothing_to_do": "It found nothing to do.",
-        "filtered": "The checks stopped it, and nothing was done.",
+        "filtered": "The checks refused it, and nothing was done.",
         "switched_off": "It was stopped at that time, so it did nothing.",
         "cap_reached": "Its daily limit was spent, so it did nothing.",
         "unavailable": "The AI service did not answer, so it did nothing.",
@@ -15621,7 +15621,7 @@
         "suggested": "Suggested",
         "answers": "People decided",
         "beside": "Beside the team’s own work",
-        "refused": "Stopped by the checks",
+        "refused": "Refused by the checks",
         "reason": "{reason}: {count, number}"
       },
       "parts": {
@@ -15635,8 +15635,8 @@
         "open": "{count, plural, one {# not known yet} other {# not known yet}}"
       },
       "refused": {
-        "title": "Stopped by the checks",
-        "none": "The checks stopped nothing in this period."
+        "title": "Refused by the checks",
+        "none": "The checks refused nothing in this period."
       },
       "callers": {
         "same": "The same",

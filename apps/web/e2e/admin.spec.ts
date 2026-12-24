@@ -65,9 +65,11 @@ test.describe('as an Executive', () => {
     await page.goto('/admin/activity');
     await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
-    await page.getByLabel('What happened').selectOption({ label: 'Lead added' });
+    await (await hydrated(page.getByLabel('What happened'))).selectOption({ label: 'Lead added' });
     await page.getByLabel('Person', { exact: true }).selectOption({ label: 'Geeta Kumari' });
-    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    // Each choice applies at once, and the address keeps them for the way back.
+    await expect(page).toHaveURL(/action=crm\.lead\.create/);
+    await expect(page).toHaveURL(/person=/);
     const grid = dataGrid(page, 'Activity log');
     await expect(grid.getByText('Lead added')).toHaveCount(SNAPSHOT_LEADS.length, {
       timeout: 30_000,
