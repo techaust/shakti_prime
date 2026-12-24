@@ -97,6 +97,8 @@ export const ImportDedupeDto = z
     site: z.enum(['added', 'same', 'too_many', 'kept']).optional(),
     /** A vendors row whose GSTIN is a vendor's already: the vendor whose details it changes. */
     updates: IdSchema.optional(),
+    /** That vendor was entered after the file was brought in, so the person is asked to look. */
+    enteredSince: z.literal(true).optional(),
     /** A vendors row with no GSTIN: the vendors with its name, archived ones too. */
     vendors: z.array(IdSchema).min(1).max(5).optional(),
     /** A vendors row with no GSTIN: the first other row of the file that adds a vendor of its name. */

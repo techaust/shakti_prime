@@ -107,6 +107,8 @@ export const PurchaseWorkRowDto = z
     poNo: z.string(),
     vendorId: IdSchema,
     vendorName: z.string(),
+    /** Nothing more can be ordered from it: a draft to it can only be cancelled. */
+    vendorArchived: z.boolean(),
     hubId: IdSchema,
     hubName: z.string(),
     state: PurchaseOrderStateSchema,

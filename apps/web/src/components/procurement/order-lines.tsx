@@ -86,8 +86,9 @@ export function OrderItems({
 }
 
 /**
- * How many of each item, in the unit it is bought in, and the rate for whoever enters one, with the
- * vendor's quote under its box.
+ * How many of each item, in the unit it is bought in, and the rate for whoever enters one. The box
+ * starts empty: what is typed is what is saved, and the vendor's quote, said under it, is taken by a
+ * press of its own.
  */
 function OrderLines({
   lines,
@@ -108,6 +109,7 @@ function OrderLines({
     <ul className="divide-border border-border flex flex-col divide-y border-b">
       {lines.map((line) => {
         const quote = canRate ? quoteOf(line.itemId) : undefined;
+        const rate = shownRate(line);
         return (
           <li
             key={line.itemId}
@@ -150,28 +152,47 @@ function OrderLines({
                 label={t('rate')}
                 error={wrongIn(lineBox('rate', line.itemId))}
                 helper={
-                  quote === undefined
-                    ? shownRate(line, quote) === '' && quotesRead
-                      ? t('noQuote')
-                      : undefined
-                    : t.rich('quoteIs', {
+                  quote === undefined ? (
+                    rate === '' && quotesRead ? (
+                      t('noQuote')
+                    ) : undefined
+                  ) : (
+                    <>
+                      {t.rich(line.taken?.id === quote.id ? 'quoteTaken' : 'quoteIs', {
                         rate: formatRupees(quote.rate),
                         until: formatDate(quote.validUntil),
                         date: (day) => <span className="md:whitespace-nowrap">{day}</span>,
-                      })
+                      })}
+                    </>
+                  )
                 }
                 actions={<span className="text-text-muted">{each(line.unit)}</span>}
               >
                 <Input
                   inputMode="decimal"
                   autoComplete="off"
-                  value={shownRate(line, quote)}
+                  value={rate}
                   onChange={(event) => {
-                    onChange(line.itemId, { typedRate: event.target.value });
+                    onChange(line.itemId, { typedRate: event.target.value, taken: undefined });
                   }}
                 />
               </Field>
             ) : null}
+            {quote === undefined || line.taken?.id === quote.id ? null : (
+              <div className="sm:col-start-3">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-label={t('takeQuoteFor', { item: line.name })}
+                  onClick={() => {
+                    onChange(line.itemId, { typedRate: undefined, taken: quote });
+                    document.getElementById(lineBox('rate', line.itemId))?.focus();
+                  }}
+                >
+                  {t('takeQuote')}
+                </Button>
+              </div>
+            )}
           </li>
         );
       })}

@@ -89,7 +89,7 @@ export default async function PurchaseOrderPage({
   };
   // What keeps the person from approving arrives only for a reader of rates.
   const holds = hasRates(order) ? order.approvalHolds : undefined;
-  const allowed = orderActions(order.state, powers, order.approvedAt, holds);
+  const allowed = orderActions(order.state, powers, order.approvedAt, holds, order.vendorArchived);
   // The vendor's people with an email address, for Send by email.
   const vendor = allowed.send ? await getVendor({ vendorId: order.vendorId }) : undefined;
   const emails = vendor?.ok

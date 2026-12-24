@@ -713,7 +713,8 @@ export type RowFinding =
   | { kind: 'linked'; name: string | undefined; site?: FoldedSite }
   | { kind: 'customer'; name: string | undefined; matchedBy: ImportDedupeMatch }
   | { kind: 'vendor'; vendor: VendorNamesakeDto | undefined }
-  | { kind: 'sameNameRow'; rowNo: number };
+  | { kind: 'sameNameRow'; rowNo: number }
+  | { kind: 'updates'; vendor: VendorNamesakeDto | undefined; since: boolean };
 
 /** What became of a repeated or linked customers row's site (`ImportDedupeDto.site`). */
 export type FoldedSite = NonNullable<NonNullable<ImportRowDto['dedupe']>['site']>;
@@ -722,7 +723,7 @@ export type FoldedSite = NonNullable<NonNullable<ImportRowDto['dedupe']>['site']
  * A row's findings: what is wrong with it, then the customer a customers row is added to, then
  * who it may already be (the customer it is added to is not suggested again): a customer, or, for a
  * vendors row with no GSTIN, the vendors and the other row of its name. A record the person may not
- * see has no name here. Once a row is added or taken back there is nothing left to decide, so who it
+ * see has no name here. A vendors row whose GSTIN is on the list says which vendor it changes. Once a row is added or taken back there is nothing left to decide, so who it
  * may be is said no more.
  */
 export function rowFindings(
@@ -764,6 +765,10 @@ export function rowFindings(
         name: customers[match.accountId],
         matchedBy: match.matchedBy,
       });
+    }
+    const { updates, enteredSince = false } = row.dedupe;
+    if (updates !== undefined && row.errors.length === 0) {
+      findings.push({ kind: 'updates', vendor: vendors[updates], since: enteredSince });
     }
     for (const id of row.dedupe.vendors ?? []) {
       findings.push({ kind: 'vendor', vendor: vendors[id] });

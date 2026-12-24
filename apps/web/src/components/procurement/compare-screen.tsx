@@ -15,6 +15,14 @@ import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { dayValues } from './day';
 
+/** A phone's order of an item's quotes: the lowest rate first, those that have ended last. */
+export const quotesFirst = (cells: readonly CompareCellDto[]): CompareCellDto[] =>
+  cells.toSorted(
+    (a, b) =>
+      Number(a.status === 'expired') - Number(b.status === 'expired') ||
+      Number(a.rate) - Number(b.rate),
+  );
+
 /**
  * Procurement › Compare (INV-04): for one company, the items of a category down and the vendors
  * with a quote across. Each cell shows the valid rate, the minimum order and the delivery time,
@@ -147,15 +155,13 @@ export function CompareScreen({
                   </span>
                 </>
               ),
-              fields: result.vendors.map((v) => {
-                const cell = row.cells.find((c) => c.vendorId === v.id);
-                return {
-                  id: v.id,
-                  label: v.name,
-                  value:
-                    cell === undefined ? (
-                      t('noQuote')
-                    ) : (
+              fields: [
+                ...quotesFirst(row.cells).map((cell) => {
+                  const vendor = result.vendors.find((v) => v.id === cell.vendorId)?.name ?? '';
+                  return {
+                    id: cell.vendorId,
+                    label: vendor,
+                    value: (
                       <Cell
                         cell={cell}
                         unit={row.unit}
@@ -164,11 +170,21 @@ export function CompareScreen({
                           doc.open(fileId);
                         }}
                         itemName={row.itemName}
-                        vendorName={v.name}
+                        vendorName={vendor}
                       />
                     ),
-                };
-              }),
+                  };
+                }),
+                ...(row.cells.length === result.vendors.length
+                  ? []
+                  : [
+                      {
+                        id: 'none',
+                        label: t('noQuote'),
+                        value: t('noQuoteOf', { count: result.vendors.length - row.cells.length }),
+                      },
+                    ]),
+              ],
             }))}
           />
           <div

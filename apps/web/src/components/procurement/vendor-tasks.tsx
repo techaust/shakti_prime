@@ -22,6 +22,7 @@ import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import type { QuoteCompany } from './quote-form';
+import type { OpenOrders } from './vendor-questions';
 
 // The forms and the questions are fetched when the first one is opened, so the page carries none.
 const VendorFormDialog = dynamic(() => import('./vendor-form').then((m) => m.VendorFormDialog));
@@ -67,6 +68,7 @@ export function VendorTasks({
   items,
   quoteCompanies,
   uploadLimit,
+  openOrders,
   children,
 }: {
   vendor: VendorDto;
@@ -75,6 +77,7 @@ export function VendorTasks({
   /** The companies a quote may be recorded for; none for whoever records none. */
   quoteCompanies: readonly QuoteCompany[];
   uploadLimit: { contentTypes: readonly string[]; maxBytes: number };
+  openOrders: OpenOrders;
   children: ReactNode;
 }) {
   const t = useTranslations('procurement.vendorPage');
@@ -147,7 +150,9 @@ export function VendorTasks({
           uploadLimit={uploadLimit}
         />
       ) : null}
-      {task?.do === 'archive' ? <ArchiveQuestion {...opened} vendor={vendor} /> : null}
+      {task?.do === 'archive' ? (
+        <ArchiveQuestion {...opened} vendor={vendor} openOrders={openOrders} />
+      ) : null}
       {task?.do === 'keepArchived' ? <ArchiveQuestion {...opened} vendor={vendor} undone /> : null}
       {task?.do === 'withdraw' ? <WithdrawQuestion {...opened} quote={task.quote} /> : null}
     </TasksContext>

@@ -1,7 +1,7 @@
 import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
 import { ReadAgainLater } from '../../../../../../components/procurement/read-again-later';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
@@ -24,7 +24,10 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-/** A draft purchase order changed by a person who writes orders in its company. */
+/**
+ * A draft purchase order changed by a person who writes orders in its company; an old link to one that
+ * can no longer be changed leads to the order.
+ */
 export default async function EditPurchaseOrderPage({
   params,
 }: {
@@ -56,7 +59,9 @@ export default async function EditPurchaseOrderPage({
   const order = result.data;
   const entity = access.entities.find((e) => e.entityId === order.entityId);
   const grants = entity?.grants ?? [];
-  if (order.state !== 'draft' || !hasGrant(grants, 'procurement.po.write', 'entity')) notFound();
+  if (!hasGrant(grants, 'procurement.po.write', 'entity')) notFound();
+  // Approved by now, or to a vendor who was archived: the order's page says where it stands.
+  if (order.state !== 'draft' || order.vendorArchived) redirect(purchaseHref(id));
   const [t, hubs, sheet] = await Promise.all([
     getTranslations('procurement.orderForm'),
     orderFormHubs(),

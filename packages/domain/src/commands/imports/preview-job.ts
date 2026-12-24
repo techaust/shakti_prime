@@ -438,7 +438,8 @@ function previewPinCodes(rows: readonly FileRow[], mapping: PinCodeImportMapping
  * U1: a vendor list. Each row is checked; a GSTIN listed twice is skipped after its first row, and
  * a GSTIN of an archived vendor is refused, since an import changes no archived vendor, unless the
  * rollback of an earlier import archived it, which this import then brings back. A GSTIN already
- * in the master updates that vendor when the rows are added, which the row names. A row with no GSTIN is one new vendor
+ * in the master updates that vendor when the rows are added, which the row names; one entered since
+ * the file was brought in is pointed out. A row with no GSTIN is one new vendor
  * whatever its name, so the vendors, archived ones too, and the other row of the file that share
  * its name are suggested, as an import of customers suggests a namesake: the person decides, and the row
  * stays ready.
@@ -447,6 +448,8 @@ async function previewVendors(
   tx: RequestTx,
   rows: readonly FileRow[],
   mapping: VendorImportMapping,
+  /** When the file was brought in. */
+  since: Date,
 ): Promise<RowFinding[]> {
   const checks = rows.map((row) => ({ rowNo: row.rowNo, check: checkVendorRow(row.raw, mapping) }));
   const known = await vendorsByGstin(
@@ -485,7 +488,12 @@ async function previewVendors(
         earlier !== undefined
           ? { inFileRowNo: earlier, existing: [] }
           : vendor !== undefined
-            ? { inFileRowNo: null, existing: [], updates: vendor.id }
+            ? {
+                inFileRowNo: null,
+                existing: [],
+                updates: vendor.id,
+                ...(new Date(vendor.createdAt) > since ? { enteredSince: true as const } : {}),
+              }
             : null,
     };
   });
@@ -515,7 +523,10 @@ function isSuggested(finding: RowFinding): boolean {
   const dedupe = finding.dedupe_json;
   if (dedupe === null) return false;
   return (
-    dedupe.existing.length > 0 || dedupe.vendors !== undefined || dedupe.sameNameRowNo !== undefined
+    dedupe.existing.length > 0 ||
+    dedupe.vendors !== undefined ||
+    dedupe.sameNameRowNo !== undefined ||
+    dedupe.enteredSince === true
   );
 }
 
@@ -669,7 +680,7 @@ export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Prom
       : kind === 'accounts'
         ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), entityId)
         : kind === 'vendors'
-          ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping))
+          ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping), job.createdAt)
           : kind === 'pin_codes'
             ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
             : kind === 'items'
@@ -782,8 +793,7 @@ export function addsPeopleOrVendors(kind: ImplementedImportKind): boolean {
 /**
  * The ready rows, all of a job's or those given, that may be a customer or vendor nobody was shown:
  * the same look-up the check makes, by phone, by name and village, by a vendor's name and by its
- * GSTIN, against
- * what the check kept on each row. So a customer or vendor who came since the check is seen before
+ * GSTIN, against what the check kept on each row. So a customer or vendor who came since the check is seen before
  * a second one is added: when adding starts, and again as each batch goes in. What the job has
  * added itself is no news, nor is one more of a name whose row shows as many as it can. The other
  * kinds match nothing by name.

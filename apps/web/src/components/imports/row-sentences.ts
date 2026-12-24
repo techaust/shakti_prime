@@ -54,6 +54,21 @@ export function useRowSentences(kind: ImplementedImportKind): {
           : t(f.vendor.archived ? 'check.finding.vendorArchived' : 'check.finding.vendor', {
               vendor: namesakeWords(f.vendor, (gstin) => t('check.finding.vendorGstin', { gstin })),
             });
+      case 'updates':
+        return f.vendor === undefined
+          ? t('check.finding.updatesHidden')
+          : t(
+              f.vendor.archived
+                ? 'check.finding.updatesArchived'
+                : f.since
+                  ? 'check.finding.updatesSince'
+                  : 'check.finding.updates',
+              {
+                vendor: namesakeWords(f.vendor, (gstin) =>
+                  t('check.finding.vendorGstin', { gstin }),
+                ),
+              },
+            );
       case 'sameNameRow':
         return t('check.finding.sameNameRow', { row: formatCount(f.rowNo) });
     }

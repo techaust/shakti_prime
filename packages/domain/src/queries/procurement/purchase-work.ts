@@ -172,6 +172,7 @@ interface WorkFacts extends PlacedRow {
   vendorName: string;
   hubId: string;
   hubName: string;
+  vendorArchived: boolean;
   state: PurchaseOrderState;
   source: PurchaseWorkRowDto['source'];
   unopened: boolean;
@@ -215,6 +216,7 @@ function rowOf(row: WorkFacts): PurchaseWorkRowDto {
     poNo: row.poNo,
     vendorId: row.vendorId,
     vendorName: row.vendorName,
+    vendorArchived: row.vendorArchived,
     hubId: row.hubId,
     hubName: row.hubName,
     state: row.state,
@@ -304,7 +306,7 @@ export async function listPurchaseWork(
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (${placesQuery(input, view, companies, day, after)})
     select p.id, p.entity_id as "entityId", p.po_no as "poNo", p.vendor_id as "vendorId",
-           v.name as "vendorName", p.deliver_to_warehouse_id as "hubId", w.name as "hubName",
+           v.name as "vendorName", not v.is_active as "vendorArchived", p.deliver_to_warehouse_id as "hubId", w.name as "hubName",
            p.state, p.source, ${reorderAlert} as unopened, p.expected_at::text as "expectedAt",
            ${overdueOn(day)} as overdue, coalesce(${day}::date - p.expected_at, 0) as "daysLate",
            l.name as "firstItem", coalesce(l.lines, 0)::int as lines, c.name as "personName",

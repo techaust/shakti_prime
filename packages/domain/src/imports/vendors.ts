@@ -138,6 +138,7 @@ export interface KnownVendor {
    * GSTIN brings it back, where one a person archived is refused.
    */
   archivedByRollback: boolean;
+  createdAt: Date | string;
 }
 
 /** The vendors of the master with these GSTINs, by GSTIN. */
@@ -147,7 +148,7 @@ export async function vendorsByGstin(
 ): Promise<Map<string, KnownVendor>> {
   if (gstins.length === 0) return new Map();
   const rows = (await tx.execute(sql`
-    select v.gstin, v.id, v.is_active as "isActive",
+    select v.gstin, v.id, v.is_active as "isActive", v.created_at as "createdAt",
            (not v.is_active and v.archived_by_import is not null) as "archivedByRollback"
       from vendors v
      where v.gstin in (select jsonb_array_elements_text(${JSON.stringify([...new Set(gstins)])}::jsonb))`)) as unknown as (KnownVendor & {

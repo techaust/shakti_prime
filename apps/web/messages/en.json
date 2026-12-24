@@ -661,10 +661,10 @@
     "milestone_amounts_exceed_total": "The fixed amounts in the payment terms add up to more than this order's total. Ask an Executive to change the payment terms for this kind of order.",
     "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it.",
     "purchase_order_missing": "This purchase order could not be found. It may belong to another company.",
-    "purchase_order_vendor_inactive": "This vendor is archived. Choose an active vendor for the purchase order.",
+    "purchase_order_vendor_inactive": "This vendor is archived, so nothing more can be ordered from it. Cancel the draft, and write a new order to another vendor.",
     "purchase_order_hub_unusable": "Goods cannot be delivered to this hub. Choose a godown or factory that is in use.",
     "purchase_order_item_unusable": "One of the items cannot be bought into stock. Check that it is active and kept in stock.",
-    "po_quote_missing": "This vendor has no current quote for one of the items. Type the rate, or record the vendor’s quote first.",
+    "po_quote_missing": "A quote you took is no longer in force. Take the new one or type the rate, then save again.",
     "procurement_rate_required": "Only people who may see supplier rates can enter a rate. Leave the rate empty for one of them to fill in.",
     "purchase_order_contact_email_missing": "This person has no email address. Choose another person at the vendor, or mark the order sent by hand.",
     "purchase_order_not_draft": "Only a draft purchase order can be changed.",
@@ -1192,7 +1192,7 @@
     "ask": "Ask the Business",
     "settingsWhatsAppTemplates": "WhatsApp templates",
     "voice": "Talk to Shakti",
-    "procurement": "Procurement",
+    "procurement": "Buying",
     "inventoryStock": "Stock",
     "inventoryHubs": "Hubs and bins",
     "inventoryValuation": "Stock valuation",
@@ -5805,10 +5805,14 @@
         "vendorHidden": "Same name as a vendor you can't see. Ask your manager before adding.",
         "sameNameRow": "Same name as row {row}, and no GSTIN here. This row adds a vendor of its own. If both rows are the same vendor, take one out of your file and start the import again.",
         "vendorGstin": "GSTIN {gstin}",
-        "vendorArchived": "Same name as an archived vendor: {vendor}. This row adds a new vendor. If it is the same vendor, take this row out of your file and start the import again, so the vendor stays archived."
+        "vendorArchived": "Same name as an archived vendor: {vendor}. This row adds a new vendor. If it is the same vendor, take this row out of your file and start the import again, so the vendor stays archived.",
+        "updates": "Changes this vendor on your list: {vendor}.",
+        "updatesHidden": "Changes a vendor on your list.",
+        "updatesArchived": "Brings this vendor back to your list and changes it: {vendor}.",
+        "updatesSince": "Somebody entered this vendor since you brought in the file: {vendor}. This row changes what they entered. To keep theirs, take the row out of your file and start the import again."
       },
       "stays": "What this row changed stays as it is.",
-      "kept": "In use since, so it stays as it is.",
+      "kept": "Used or changed since, so it is kept.",
       "sentBack": {
         "title": "Nothing was added yet",
         "customer": "A customer who may be in this file came onto your list after the rows were checked. Look at the rows again before you add them.",
@@ -5864,7 +5868,7 @@
         "undone": "Taken back",
         "undoneNote": "are off the list again",
         "kept": "Kept",
-        "keptNote": "in use since",
+        "keptNote": "used or changed since",
         "stayed": "Changed and kept",
         "stayedNote": "were on the list before"
       },
@@ -5873,7 +5877,7 @@
       "repeated": "Repeated in the file",
       "rows": "The rows of the file",
       "rolledBackTitle": "This import is taken back",
-      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back, except any in use since. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay, and is counted as taken back. The vendors it updated have their earlier details back, except any changed or archived since, which are counted as kept.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
+      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back, except any in use since. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. One that somebody has written in since is archived with what they wrote, and is counted as kept. The vendors it updated have their earlier details back, except any changed or archived since, which are counted as kept. The people somebody added since stay.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
       "discardedTitle": "This import is thrown away",
       "discardedIntro": "Nothing was added from this file, so no list changed. The details in its rows are cleared, and the uploaded copy of the file is deleted soon after. Your own file stays on your computer.",
       "another": "New import",
@@ -5883,7 +5887,7 @@
     },
     "rollbackDialog": {
       "title": "Undo this import?",
-      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added, unless it is in use since.} other {This takes back the {shown} leads this file added, except any in use since.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
+      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added, unless it is in use since.} other {This takes back the {shown} leads this file added, except any in use since.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item, or that somebody has written in since, is archived instead. The vendors it updated get their earlier details back, except any changed or archived since, and keep the people somebody added. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
       "submit": "Undo the import",
       "keep": "Keep what was added",
       "done": "{kind, select, leads {The leads from {file} were taken back, except any in use since.} accounts {The customers from {file} were taken back, except any in use since.} installed_base {The serials from {file} were taken back, except any with a claim since.} items {The items from {file} were taken out of sale, except any in a kit.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
@@ -10027,7 +10031,8 @@
       "openDocumentFor": "Open quote for {item} from {vendor}",
       "loadMore": "Load more items",
       "days": "{count, plural, =0 {Delivered the same day} one {Delivered in # day} other {Delivered in # days}}",
-      "failed": "The quotes could not be loaded"
+      "failed": "The quotes could not be loaded",
+      "noQuoteOf": "{count, plural, one {# other vendor} other {# other vendors}}"
     },
     "orderPdf": {
       "preparing": "The PDF of this purchase order is being prepared. This page tries again in a few seconds."
@@ -10118,12 +10123,16 @@
       "vendorItems": "Items this vendor supplies",
       "itemsFound": "{count, plural, one {# item} other {# items}}",
       "noItem": "This vendor supplies no item of that name or code. Check the spelling.",
-      "quoteIs": "The quote is {rate}, valid until <date>{until}</date>.",
+      "quoteIs": "The vendor quotes {rate}, valid until <date>{until}</date>.",
       "noQuote": "There is no quote for this item. The order needs its rate before it is approved.",
       "qtyMissing": "Enter how many to order.",
       "sumsLater": "The amounts, GST and total are shown when you save.",
       "vendorKeep": "Keep this vendor",
-      "chooseCompany": "Choose a company"
+      "chooseCompany": "Choose a company",
+      "quoteTaken": "Taken from the vendor’s quote, valid until <date>{until}</date>.",
+      "takeQuote": "Take the quote",
+      "takeQuoteFor": "Take the vendor’s quote for {item}",
+      "quoteGone": "The quote you took is no longer in force. Take the new one, or type the rate."
     },
     "receive": {
       "title": "Receive goods",
@@ -10169,7 +10178,32 @@
       "askIn": "Into stock: {what}.",
       "askDue": "Still to come: {what}.",
       "askAll": "Nothing is still to come on this order.",
-      "countsWrong": "Shown when every count is right"
+      "countsWrong": "Shown when every count is right",
+      "allIn": "All of it is in already. Clear this count, unless more came than was ordered.",
+      "held": "Held for checking",
+      "nothingSold": "Nothing",
+      "heldNote": "These are held back and cannot be sold. If only some are damaged, save the good ones first, then receive the damaged ones into this bin.",
+      "askHeld": "Held for checking: {what}.",
+      "askTwice": "Already in since you began to count: {what}. Go on only if yours are other goods.",
+      "submitOthers": "Save, they are others",
+      "moved": {
+        "title": "Somebody received goods while you were counting",
+        "savedBy": "{name} saved {number} on {when}.",
+        "saved": "{number} was saved on {when}.",
+        "takenBackBy": "{name} took {number} back on {when}.",
+        "takenBack": "{number} was taken back on {when}.",
+        "next": "Nothing of yours is saved yet. Check each count below, so that no goods are counted twice.",
+        "nothingWaits": "Your count was not saved. Open the order to see where it stands.",
+        "was": "When you began",
+        "now": "In now",
+        "openOrder": "Open the order",
+        "ended": {
+          "received": "All the goods of this order have come in",
+          "closed": "This order was closed",
+          "cancelled": "This order was cancelled",
+          "changed": "This order takes no goods now"
+        }
+      }
     },
     "receipts": {
       "reverseTitle": "Reverse receipt {number}?",
@@ -10228,6 +10262,10 @@
       "submit": "Keep archived",
       "keep": "Not now",
       "done": "{name} stays archived."
+    },
+    "openWithVendor": {
+      "some": "{count, plural, one {# order is still open with it: {numbers}. It goes on if it is approved or sent; a draft can only be cancelled.} other {# orders are still open with it: {numbers}. Those approved or sent go on; a draft can only be cancelled.}}",
+      "many": "More than {count} orders are still open with it, {numbers} among them. Those approved or sent go on; a draft can only be cancelled."
     }
   },
   "inventory": {
@@ -11207,7 +11245,7 @@
       "kind": "Kind of charge",
       "contractor": "Contractor",
       "chooseContractor": "Choose a contractor",
-      "noContractors": "No contractor is listed yet. Add one in Procurement as a vendor of the kind Contractor.",
+      "noContractors": "No contractor is listed yet. Add one under Buying, among the vendors, as a contractor.",
       "quantity": "Quantity",
       "quantityHelper": "Days, hours or metres, or 1 for a lump sum. Up to three decimals.",
       "rate": "Rate in rupees",
@@ -15515,7 +15553,8 @@
       "tabs": {
         "attention": "Needs attention",
         "due": "Due in",
-        "received": "Received"
+        "received": "Received",
+        "open": "All open"
       },
       "filters": {
         "label": "Find purchase orders",
@@ -15602,10 +15641,17 @@
         "notFoundNote": "Check the spelling, or search for the vendor, an item or the order’s number.",
         "elsewhere": "It is in {tab}.",
         "openTab": "Open that list",
-        "showAll": "Show them all"
+        "showAll": "Show them all",
+        "open": {
+          "title": "Nothing is open",
+          "note": "Orders that have not come in whole are listed here."
+        }
       },
       "dueOn": "Due {date}",
-      "totalOf": "{amount} with GST"
+      "totalOf": "{amount} with GST",
+      "vendorArchived": "Vendor archived",
+      "onlyCancel": "Nothing more can be ordered from it",
+      "open": "Open"
     },
     "loadingList": "Loading the list",
     "loadingRecord": "Loading the page",
@@ -15661,15 +15707,21 @@
         "due": "Due on {date}",
         "receiveNote": "Count the goods when they come, and scan each serial number.",
         "receive": "Receive the goods",
-        "receiveWho": "The store receives the goods",
+        "receiveWho": "The Inventory Manager receives the goods",
         "restOne": "{qty} of {item} still to come",
         "rest": "{count, plural, one {# item has} other {# items have}} more to come",
         "restNote": "What came in so far is in stock.",
         "restNoteClose": "What came in so far is in stock. If the rest will not come, close the order under More.",
         "receiveRest": "Receive the rest",
-        "received": "All the goods are in stock",
+        "received": "All the goods came in",
         "closed": "This order is closed",
-        "cancelled": "This order is cancelled"
+        "cancelled": "This order is cancelled",
+        "vendorArchived": "This vendor is archived",
+        "vendorArchivedNote": "Nothing more can be ordered from {vendor}. Cancel this draft, and write a new order to another vendor.",
+        "vendorArchivedWho": "Somebody who drafts orders cancels it",
+        "cancelOrder": "Cancel the order",
+        "lateCall": "Call the vendor and ask when they come.",
+        "sentOn": "It was sent on {date}."
       },
       "lines": {
         "title": "Items",
@@ -15707,7 +15759,11 @@
         "bin": "Bin",
         "qty": "Quantity",
         "serialCount": "{count} serial numbers",
-        "earlier": "{count, plural, one {# earlier receipt} other {# earlier receipts}}"
+        "earlier": "{count, plural, one {# earlier receipt} other {# earlier receipts}}",
+        "takenBackBy": "{name} took it back on {when}.",
+        "takenBack": "It was taken back on {when}.",
+        "why": "Reason: {reason}",
+        "held": "{bin}, held for checking"
       },
       "delivery": {
         "title": "Delivery",

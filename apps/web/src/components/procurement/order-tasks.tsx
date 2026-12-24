@@ -277,7 +277,7 @@ export function OrderTaskButton({
   task,
   children,
 }: {
-  task: 'approve' | 'sent' | 'email';
+  task: 'approve' | 'sent' | 'email' | 'cancel';
   children: ReactNode;
 }) {
   const { open, asking } = use(TasksContext);

@@ -71,7 +71,8 @@ export interface OrderActions {
 }
 
 /**
- * The actions the order sheet offers: each also checked again by its command. Approve is offered
+ * The actions the order sheet offers: each also checked again by its command. A draft to an archived
+ * vendor can only be cancelled. Approve is offered
  * only when `holds` (the approval's own refusals) was answered and names nothing; it is undefined
  * for a reader of the order without its rates, who could be told no total.
  */
@@ -80,11 +81,12 @@ export function orderActions(
   powers: OrderPowers,
   approvedAt: string | null = null,
   holds?: readonly PurchaseOrderApprovalHold[],
+  vendorArchived = false,
 ): OrderActions {
   return {
     pdf: purchaseOrderPrints(state, approvedAt) && powers.readsRates,
-    edit: state === 'draft' && powers.canWrite,
-    approve: state === 'draft' && powers.canApprove && holds?.length === 0,
+    edit: state === 'draft' && powers.canWrite && !vendorArchived,
+    approve: state === 'draft' && !vendorArchived && powers.canApprove && holds?.length === 0,
     send: state === 'approved' && powers.canWrite,
     receive: (state === 'sent' || state === 'partially_received') && powers.canReceive,
     cancel: (state === 'draft' || state === 'approved' || state === 'sent') && powers.canWrite,

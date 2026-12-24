@@ -187,6 +187,15 @@ async function Arrival({ receipt, entityId }: { receipt: ArrivalDto; entityId: n
           {invoice}
         </p>
       </div>
+      {receipt.reversal === null ? null : (
+        <p className="text-text-muted break-words">
+          {t(receipt.reversal.byName === null ? 'takenBack' : 'takenBackBy', {
+            name: receipt.reversal.byName ?? '',
+            when: formatDateTime(receipt.reversal.at),
+          })}{' '}
+          {t('why', { reason: receipt.reversal.reason })}
+        </p>
+      )}
       <PlainTable
         caption={t('caption', { number: receipt.grnNo })}
         rows={receipt.lines}
@@ -215,7 +224,11 @@ async function Arrival({ receipt, entityId }: { receipt: ArrivalDto; entityId: n
               </span>
             ),
           },
-          { id: 'bin', header: t('bin'), cell: (line) => line.binCode },
+          {
+            id: 'bin',
+            header: t('bin'),
+            cell: (line) => (line.held ? t('held', { bin: line.binCode }) : line.binCode),
+          },
           {
             id: 'qty',
             header: t('qty'),
@@ -359,15 +372,20 @@ export function OrderSheet({
   children?: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
-      <div className="flex min-w-0 flex-col gap-8">
-        <OrderLines order={order} />
-        {arrivals === undefined ? null : <Arrivals arrivals={arrivals} entityId={order.entityId} />}
-        {children}
-      </div>
-      <div className="flex min-w-0 flex-col gap-8">
-        <Delivery order={order} />
-        {arrivals === undefined ? null : <WhoToCall order={order} person={arrivals.person} />}
+    // By the page's own width in the reader's text size, so that large text has the whole of it.
+    <div className="@container min-w-0">
+      <div className="grid min-w-0 gap-x-9 gap-y-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-8">
+          <OrderLines order={order} />
+          {arrivals === undefined ? null : (
+            <Arrivals arrivals={arrivals} entityId={order.entityId} />
+          )}
+          {children}
+        </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <Delivery order={order} />
+          {arrivals === undefined ? null : <WhoToCall order={order} person={arrivals.person} />}
+        </div>
       </div>
     </div>
   );

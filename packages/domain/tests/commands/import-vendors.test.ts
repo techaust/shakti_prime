@@ -689,13 +689,31 @@ describe('the vendors import kind', () => {
         listImportRows(ctx, { ...ref, limit: 50 }),
       );
       expect(page.rows.map((r) => r.dedupe)).toEqual([
-        { inFileRowNo: null, existing: [], updates: theirs.id },
+        { inFileRowNo: null, existing: [], updates: theirs.id, enteredSince: true },
         null,
       ]);
       expect(page.vendors[theirs.id]).toMatchObject({ name: `Hand made ${tag}`, city: 'Pali' });
+      // The page opens on that row alone.
+      const looked = await asPrincipal(executive, (ctx) =>
+        listImportRows(ctx, { ...ref, suggested: true, limit: 50 }),
+      );
+      expect(looked.rows.map((r) => r.raw.Supplier)).toEqual([`Theirs ${tag}`]);
       // Shown who it is, the person adds the rows, and the vendor is changed as the row says.
       expect(await addedJob(ref)).toMatchObject({ state: 'committed', committedRows: 2 });
       expect(await nameNow()).toBe(`Theirs ${tag}`);
+    });
+
+    it('says of a vendor on the list before the file that the row changes it, and asks nothing', async () => {
+      const gstin = fresh();
+      const known = await run(executive, createVendor, { name: `Before ${tag}`, gstin });
+      const ref = await checkedJob(
+        ['Supplier,GSTIN,City', `After ${tag},${gstin},Kota`].join('\n'),
+      );
+      const { rows } = await asPrincipal(executive, (ctx) =>
+        listImportRows(ctx, { ...ref, limit: 50 }),
+      );
+      expect(rows[0]?.dedupe).toEqual({ inFileRowNo: null, existing: [], updates: known.id });
+      expect(await addedJob(ref)).toMatchObject({ state: 'committed', committedRows: 1 });
     });
 
     it('holds it back too when they enter it while the rows go in', async () => {

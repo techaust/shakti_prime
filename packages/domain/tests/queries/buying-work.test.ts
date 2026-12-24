@@ -952,6 +952,21 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
     expect(names(await open(one(manager, [2])))).toEqual(['twoWay', 'two']);
   });
 
+  it('says of a draft that its vendor is archived', async () => {
+    const who = one(manager, [1]);
+    const read = async () =>
+      (await work(who, { view: 'attention' })).items.find((r) => r.id === po.approveOld?.id);
+    expect(await read()).toMatchObject({ vendorArchived: false });
+    const archived = (yes: boolean) =>
+      asMigrator((m) => m`update vendors set is_active = ${!yes} where id = ${vendor}`);
+    await archived(true);
+    try {
+      expect(await read()).toMatchObject({ vendorArchived: true, waitsFor: 'approval' });
+    } finally {
+      await archived(false);
+    }
+  });
+
   it('holds every order of a vendor that has not ended at one address, its drafts too', async () => {
     const who = one(manager, [1]);
     const all = await work(who, { ...PURCHASE_WORK_ADDRESSES.open, vendorId: vendor });

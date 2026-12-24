@@ -16,6 +16,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -29,7 +30,7 @@ import {
   lineBox,
   lineProblems,
   linesToSend,
-  quoteFor,
+  quotesFor,
   type DraftLine,
 } from '../../screens/order-draft';
 import { purchaseHref } from '../../screens/buying-links';
@@ -78,8 +79,8 @@ const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.
 /**
  * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the vendor
  * by search, the hub the goods go to, the day they are expected, and the items the vendor supplies
- * with their quantities in the unit they are bought in. A person who reads supplier rates finds the
- * vendor's quote in the rate's box and may type over it; anyone else sees no box and no word of it.
+ * with their quantities in the unit they are bought in. A person who reads supplier rates types each
+ * rate or takes the vendor's quote; anyone else sees no box and no word of it.
  * The amounts and the tax are worked out on the server when the draft is saved, never here.
  *
  * Nothing is chosen for the person: with several companies or several hubs, each starts empty. What
@@ -154,7 +155,7 @@ export function OrderForm({
   useEffect(takeFocus);
 
   const canRate = companies?.find((c) => c.id === companyId)?.canRate ?? canRateHere;
-  const quoteOf = (itemId: string) => quoteFor(quotesOf(sheet), itemId, companyId);
+  const quotesOfLine = (itemId: string) => quotesFor(quotesOf(sheet), itemId, companyId);
   // A page that came without the vendor's items could not read them; the person may try again.
   const unread =
     sheet !== undefined || reading.pending
@@ -189,7 +190,7 @@ export function OrderForm({
       ? [{ box: 'order-expected', says: t('expectedWrong') }]
       : []),
     ...lines.flatMap((line) => {
-      const wrong = lineProblems(line, canRate);
+      const wrong = lineProblems(line, canRate, quotesOfLine(line.itemId));
       return [
         ...(wrong.qty === undefined
           ? []
@@ -215,6 +216,16 @@ export function OrderForm({
       },
     );
   };
+  // A quote that was taken has ended or gone since: its line says so once the quotes are read again.
+  const quoteGone =
+    command.failure?.error === 'po_quote_missing' ? command.failure.attempt : undefined;
+  const readQuotesAgain = useEffectEvent(() => {
+    setChecked(true);
+    if (vendor !== undefined) readVendor(vendor);
+  });
+  useEffect(() => {
+    if (quoteGone !== undefined) readQuotesAgain();
+  }, [quoteGone]);
   const chooseVendor = (chosen: { id: string; name: string }) => {
     setVendor(chosen);
     next.current = 'order-change-vendor';
@@ -255,7 +266,7 @@ export function OrderForm({
       deliverToWarehouseId: hubId,
       expectedAt: expected.iso ?? null,
       notes: notes.trim() === '' ? null : notes.trim(),
-      lines: linesToSend(lines, quoteOf, canRate),
+      lines: linesToSend(lines, canRate),
     };
     const done = (ref: PurchaseOrderRefDto) => {
       setSaved(true);
@@ -356,7 +367,7 @@ export function OrderForm({
                 }}
                 lines={lines}
                 canRate={canRate}
-                quoteOf={quoteOf}
+                quoteOf={(itemId) => quotesOfLine(itemId)[0]}
                 wrongIn={wrongIn}
                 onAdd={(item) => {
                   setLines((now) => [...now, lineOf(item)]);

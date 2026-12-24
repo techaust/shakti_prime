@@ -2,36 +2,52 @@
 
 import type { GoodsReceiptRefDto, ItemUnit, ReceiveGoodsDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
+import { ChangedFacts, type ChangedFactsProps } from '@shakti/ui/changed-facts';
 import { Facts } from '@shakti/ui/facts';
 import { PhotoIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
-import { postGoodsReceipt } from '../../actions/purchase-orders';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { getReceiveGoods, postGoodsReceipt } from '../../actions/purchase-orders';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { purchaseHref } from '../../screens/buying-links';
+import { formatDateTime } from '../../screens/format';
 import { outstanding, plainQty } from '../../screens/purchase-orders';
 import { quantityWords } from '../../screens/quantity-words';
 import {
+  movedOn,
   readReceipt,
   serialsMissing,
   type LineEntry,
   type LineProblem,
+  type MovedOn,
 } from '../../screens/receive-goods';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFailureWords } from './failure-words';
+import { FailureMessage } from '../screens/failure';
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
 const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
 
 const FORM = 'receive-form';
 const boxId = (box: LineProblem['box'], lineId: string) => `receive-${box}-${lineId}`;
+
+/** The refusals that say the order is not as the page shows it. */
+const NOT_AS_SHOWN: ReadonlySet<string> = new Set([
+  'changed_since_read',
+  'purchase_order_not_open',
+  'purchase_order_transition_not_allowed',
+]);
+
+/** How an order that waits for nothing any more has ended. */
+const endedAs = (state: string) =>
+  state === 'received' || state === 'cancelled' || state === 'closed' ? state : 'changed';
 
 /** Quantities added up unit by unit, since pieces and metres make no sum: "32 pieces, 100 metres". */
 function byUnit(lines: readonly { qty: string; unit: ItemUnit }[]): [ItemUnit, string][] {
@@ -46,10 +62,14 @@ function byUnit(lines: readonly { qty: string; unit: ItemUnit }[]): [ItemUnit, s
  * hub's receiving bin unless another is chosen), and every serial of a tracked item scanned with a
  * handheld scanner or the camera, or typed. No count is filled in, so nobody saves goods that did not
  * come. While a serial is missing the main button scans it and the line says how many are left; then
- * it saves, after a question that repeats what goes into stock and what is still to come. No rate is
- * on this screen: the receipt takes the order's rate on the server.
+ * it saves, after a question that repeats what goes into stock, what is held for checking and what is
+ * still to come. No rate is on this screen: the receipt takes the order's rate on the server.
+ *
+ * When somebody else has received goods of the order since the person began to count, nothing is
+ * saved: the page says of each line what is in now, who saved it and when, keeps what was typed, and
+ * asks again before it counts goods that may be in already.
  */
-export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
+export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   const t = useTranslations('procurement.receive');
   const units = useTranslations('procurement.units');
   const qtyWords = quantityWords(useTranslations('procurement.qty'));
@@ -58,14 +78,30 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   const failureWords = useFailureWords();
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
+  const again = useQuery<ReceiveGoodsDto>();
+  // The order as the person has it before them: read again once somebody else received goods of it.
+  const [data, setData] = useState(opened);
+  const [moved, setMoved] = useState<MovedOn & { attempt: number }>();
   const { order, bins } = data;
-  const open = order.lines.filter((l) => outstanding(l.qty, l.qtyReceived) !== '0');
+  const waits = order.state === 'sent' || order.state === 'partially_received';
   const receivingBin = bins.find((b) => b.kind === 'receiving')?.id ?? bins[0]?.id ?? '';
   const [entries, setEntries] = useState<Record<string, LineEntry>>(() =>
     Object.fromEntries(
-      open.map((l) => [l.id, { qty: '', binId: receivingBin, serials: [], certificate: [] }]),
+      order.lines.map((l) => [
+        l.id,
+        { qty: '', binId: receivingBin, serials: [], certificate: [] },
+      ]),
     ),
   );
+  /** A line somebody began to count stays on the page, also when all of it is in by now. */
+  const begun = (id: string) => {
+    const entry = entries[id];
+    return (
+      entry !== undefined &&
+      (entry.qty.trim() !== '' || entry.serials.length + entry.certificate.length > 0)
+    );
+  };
+  const open = order.lines.filter((l) => outstanding(l.qty, l.qtyReceived) !== '0' || begun(l.id));
   const [invoiceNo, setInvoiceNo] = useState('');
   const [invoiceDate, setInvoiceDate] = useState<{ iso?: string | undefined; text: string }>({
     text: '',
@@ -91,15 +127,10 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   const dateWrong = invoiceDate.text !== '' && invoiceDate.iso === undefined;
   const started = open.filter((l) => {
     const entry = entries[l.id];
-    return (
-      entry !== undefined &&
-      (entry.qty.trim() !== '' ||
-        entry.binId !== receivingBin ||
-        entry.serials.length + entry.certificate.length > 0)
-    );
+    return begun(l.id) || (entry !== undefined && entry.binId !== receivingBin);
   }).length;
   const changes = started + Number(invoiceNo.trim() !== '') + Number(invoiceDate.text !== '');
-  const guard = useLeaveGuard(changes > 0 && !saved);
+  const guard = useLeaveGuard(changes > 0 && !saved && waits);
 
   function setEntry(lineId: string, change: Partial<LineEntry>) {
     setEntries((now) => {
@@ -107,6 +138,24 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
       return entry === undefined ? now : { ...now, [lineId]: { ...entry, ...change } };
     });
   }
+
+  const refusal = post.failure;
+  const notAsShown = refusal !== undefined && NOT_AS_SHOWN.has(refusal.error);
+  const readAgain = useEffectEvent((attempt: number) => {
+    again.load(
+      () => getReceiveGoods({ purchaseOrderId: order.id }),
+      (now) => {
+        setMoved({ ...movedOn(data, now), attempt });
+        setData(now);
+        setChecked(true);
+        setAsking(false);
+      },
+    );
+  });
+  const attempt = notAsShown ? refusal.attempt : undefined;
+  useEffect(() => {
+    if (attempt !== undefined) readAgain(attempt);
+  }, [attempt]);
 
   /** The next line that waits for a serial: its camera on a phone, its box for a handheld scanner. */
   const scan = () => {
@@ -122,7 +171,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   };
   const ask = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (post.pending || saved) return;
+    if (post.pending || again.pending || saved) return;
     const [first] = read.problems;
     if (first === undefined && !dateWrong) {
       setAsking(true);
@@ -140,6 +189,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     post.run(
       {
         purchaseOrderId: order.id,
+        seen: { received: data.received },
         vendorInvoiceNo: invoiceNo.trim() === '' ? null : invoiceNo.trim(),
         vendorInvoiceDate: invoiceDate.iso ?? null,
         lines: read.lines,
@@ -157,7 +207,8 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     const found = read.problems.find((p) => p.id === lineId && p.box === box);
     if (found === undefined) return undefined;
     // A count over the order's, or more serials than units, is wrong the moment it stands there.
-    if (!checked && found.key !== 'over' && found.key !== 'serialsOver') return undefined;
+    const atOnce = found.key === 'over' || found.key === 'allIn' || found.key === 'serialsOver';
+    if (!checked && !atOnce) return undefined;
     if (found.key === 'over') return t('over', { over: found.over });
     if (found.key === 'serialsShort' || found.key === 'serialsOver') {
       return t(found.key, { count: found.count });
@@ -165,12 +216,20 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     return t(found.key);
   };
   const lineOf = (id: string) => open.find((l) => l.id === id);
-  const came = byUnit(
-    read.lines.flatMap(({ poLineId, qty }) => {
-      const line = lineOf(poLineId);
-      return line === undefined ? [] : [{ qty, unit: line.purchaseUnit }];
-    }),
-  ).map(([unit, qty]) => qtyWords(qty, unit));
+  const heldBin = (id: string | null) => bins.find((b) => b.id === id)?.kind === 'quarantine';
+  const counted = (held: boolean) =>
+    byUnit(
+      read.lines.flatMap(({ poLineId, qty, binId }) => {
+        const line = lineOf(poLineId);
+        return line === undefined || heldBin(binId) !== held
+          ? []
+          : [{ qty, unit: line.purchaseUnit }];
+      }),
+    )
+      .map(([unit, qty]) => qtyWords(qty, unit))
+      .join(', ');
+  const came = counted(false);
+  const held = counted(true);
   const due = read.short.map((s) =>
     t('dueItem', { qty: qtyWords(s.short, lineOf(s.id)?.purchaseUnit ?? 'nos'), item: s.item }),
   );
@@ -178,8 +237,9 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     {
       id: 'in',
       label: t('intoStock'),
-      value: came.length === 0 ? t('nothingYet') : came.join(', '),
+      value: came !== '' ? came : t(held === '' ? 'nothingYet' : 'nothingSold'),
     },
+    ...(held === '' ? [] : [{ id: 'held', label: t('held'), value: held }]),
     {
       id: 'due',
       label: t('stillToCome'),
@@ -191,20 +251,77 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
     },
   ];
 
+  // What the count being saved may count twice: a line of it that somebody else received meanwhile.
+  const twice = (moved?.lines ?? []).flatMap((line) =>
+    read.lines.some((l) => l.poLineId === line.id) && Number(line.now) > Number(line.was)
+      ? [
+          t('dueItem', {
+            item: line.item,
+            qty: qtyWords(line.now, lineOf(line.id)?.purchaseUnit ?? 'nos'),
+          }),
+        ]
+      : [],
+  );
+  const notice: ChangedFactsProps | undefined =
+    moved === undefined
+      ? undefined
+      : {
+          attempt: moved.attempt,
+          title: t(waits ? 'moved.title' : `moved.ended.${endedAs(order.state)}`),
+          detail: (
+            <>
+              {moved.receipts.map(({ id, grnNo, reversed, byName, at }) => (
+                <span key={id} className="block">
+                  {t(
+                    reversed
+                      ? byName === null
+                        ? 'moved.takenBack'
+                        : 'moved.takenBackBy'
+                      : byName === null
+                        ? 'moved.saved'
+                        : 'moved.savedBy',
+                    { name: byName ?? '', number: grnNo, when: formatDateTime(at) },
+                  )}
+                </span>
+              ))}
+              <span className="block">{t(waits ? 'moved.next' : 'moved.nothingWaits')}</span>
+            </>
+          ),
+          wasLabel: t('moved.was'),
+          nowLabel: t('moved.now'),
+          facts: moved.lines.map(({ id, item, was, now }) => {
+            const unit = order.lines.find((l) => l.id === id)?.purchaseUnit ?? 'nos';
+            return {
+              id,
+              label: item,
+              values: { was: qtyWords(was, unit), now: qtyWords(now, unit) },
+            };
+          }),
+        };
+
   return (
     <FormPage
       title={t('title')}
       description={t('intro', { hub: order.hubName })}
       back={{ href: purchaseHref(order.id), label: `${order.poNo}, ${order.vendorName}` }}
-      changes={saved ? 0 : changes}
+      changes={saved || !waits ? 0 : changes}
       save={
-        toScan > 0 ? (
+        !waits ? (
+          <Button asChild>
+            <Link href={purchaseHref(order.id)}>{t('moved.openOrder')}</Link>
+          </Button>
+        ) : toScan > 0 ? (
           <Button ref={mainButton} onClick={scan}>
             <PhotoIcon aria-hidden />
             {t('scan')}
           </Button>
         ) : (
-          <Button ref={mainButton} type="submit" form={FORM} pending={post.pending || saved}>
+          <Button
+            ref={mainButton}
+            type="submit"
+            form={FORM}
+            pending={post.pending || again.pending || saved}
+          >
             {t('submit')}
           </Button>
         )
@@ -240,7 +357,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
             />
           </Field>
         </div>
-        <ul className="border-border divide-border flex flex-col divide-y border-y">
+        <ul className="border-border divide-border @container flex flex-col divide-y border-y">
           {open.map((line) => {
             const entry = entries[line.id];
             if (entry === undefined) return null;
@@ -251,7 +368,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
             return (
               <li
                 key={line.id}
-                className="grid grid-cols-1 gap-x-6 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+                className="grid grid-cols-1 gap-x-6 gap-y-3 py-5 @lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
               >
                 <div className="flex min-w-0 flex-col gap-2">
                   <div>
@@ -262,7 +379,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                         : t('ordered', { ordered: toCome })}
                     </p>
                   </div>
-                  <div className="max-w-full self-start">
+                  <div className="max-w-full min-w-0 @lg:self-start">
                     <Select
                       aria-label={t('bin', { item: line.itemName })}
                       value={entry.binId}
@@ -277,6 +394,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
                       ))}
                     </Select>
                   </div>
+                  {heldBin(entry.binId) ? <p className="text-text-muted">{t('heldNote')}</p> : null}
                 </div>
                 <div className="flex min-w-0 flex-col gap-3">
                   <Field
@@ -343,6 +461,8 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
             );
           })}
         </ul>
+        {notice === undefined ? null : <ChangedFacts {...notice} />}
+        {again.failure === undefined ? null : <FailureMessage failure={again.failure} />}
         <div className="border-border rounded-lg border p-4">
           <Facts
             items={
@@ -363,16 +483,22 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
         title={t('askTitle')}
         detail={
           <>
-            <span className="block">{t('askIn', { what: came.join(', ') })}</span>
+            {twice.length === 0 ? null : (
+              <span className="text-text mb-2 block font-medium">
+                {t('askTwice', { what: twice.join(', ') })}
+              </span>
+            )}
+            {came === '' ? null : <span className="block">{t('askIn', { what: came })}</span>}
+            {held === '' ? null : <span className="block">{t('askHeld', { what: held })}</span>}
             <span className="block">
               {due.length === 0 ? t('askAll') : t('askDue', { what: due.join(', ') })}
             </span>
           </>
         }
-        confirmLabel={t('submit')}
+        confirmLabel={t(twice.length === 0 ? 'submit' : 'submitOthers')}
         keepLabel={t('keepCounting')}
-        pending={post.pending || saved}
-        error={failureWords(post.failure)}
+        pending={post.pending || again.pending || saved}
+        error={notAsShown ? undefined : failureWords(refusal)}
         failed={common('openFailed')}
         returnFocusTo={() => [mainButton.current]}
         onConfirm={save}

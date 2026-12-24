@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { PurchaseTab } from '../../screens/buying-list';
+import type { PurchaseView } from '../../screens/buying-list';
 import { formatDate, formatRupees } from '../../screens/format';
 import { purchaseHref } from '../../screens/buying-links';
 
@@ -54,6 +54,14 @@ export async function standingOf(
       };
     case 'reorder':
     case 'approval': {
+      if (row.vendorArchived) {
+        return {
+          tone: 'danger',
+          badge: t('vendorArchived'),
+          detail: t('onlyCancel'),
+          ...(rights.writes ? { action: { href: purchaseHref(row.id), label: t('open') } } : {}),
+        };
+      }
       const drafted = row.waitsFor === 'reorder';
       if (worth?.totals === null) {
         return {
@@ -154,7 +162,7 @@ export async function PurchaseList({
   worth,
 }: {
   rows: readonly PurchaseWorkRowDto[];
-  tab: PurchaseTab;
+  tab: PurchaseView;
   /** What the reader does in a company. */
   rightsOf: (entityId: number) => PurchaseRights;
   /** The companies' names, while the list covers several. */

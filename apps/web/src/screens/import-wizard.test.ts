@@ -423,6 +423,26 @@ describe('the rows of the check step', () => {
     ]);
   });
 
+  it('names the vendor a row changes by its GSTIN, and one entered since the file came', () => {
+    const known = { id: newId(), name: 'Balaji Pipes', gstin: '08AAAAA0000A1Z5', city: null };
+    const vendors = { [known.id]: { ...known, archived: false } };
+    const row = (over: object, errors: [] | [{ field: 'city'; code: 'required' }] = []) =>
+      rowFindings(
+        {
+          state: 'valid',
+          errors,
+          dedupe: { inFileRowNo: null, existing: [], updates: known.id, ...over },
+        },
+        {},
+        vendors,
+      );
+    const vendor = vendors[known.id];
+    expect(row({})).toEqual([{ kind: 'updates', vendor, since: false }]);
+    expect(row({ enteredSince: true })).toEqual([{ kind: 'updates', vendor, since: true }]);
+    // A row that is wrong changes nothing.
+    expect(row({}, [{ field: 'city', code: 'required' }])).toHaveLength(1);
+  });
+
   it('lists what is wrong, then who the row may already be', () => {
     const accountId = newId();
     const unseen = newId();

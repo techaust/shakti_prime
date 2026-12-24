@@ -27,6 +27,18 @@ describe('orderActions: Approve', () => {
   });
 });
 
+describe('orderActions: a vendor nothing more can be ordered from', () => {
+  it('leaves a draft to be cancelled only, and an order that was approved as it was', () => {
+    const draft = orderActions('draft', ALL, null, [], true);
+    expect(draft).toMatchObject({ approve: false, edit: false, cancel: true });
+    const at = '2026-12-23T06:00:00.000Z';
+    expect(orderActions('approved', ALL, at, [], true)).toEqual(
+      orderActions('approved', ALL, at, []),
+    );
+    expect(orderActions('sent', ALL, at, [], true).receive).toBe(true);
+  });
+});
+
 describe('approvalNotes', () => {
   it('says who can approve a draft its own drafter may not', () => {
     expect(approvalNotes('draft', ALL, ['po_self_approval'])).toEqual(['needsOther']);

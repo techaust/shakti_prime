@@ -2,7 +2,7 @@
 // (docs/03-roadmap-appendix/phase3.md §7.2): which lines go on the receipt, what is short of the
 // order, and the first thing to put right. The command checks all of it again.
 
-import type { PurchaseOrderLineDto } from '@shakti/contracts';
+import type { PurchaseOrderLineDto, ReceiveGoodsDto } from '@shakti/contracts';
 import { compareQty, outstanding, plainQty, unitsToScan } from './purchase-orders';
 
 /** One line as the person fills it; the count starts empty, so only what was counted is saved. */
@@ -34,7 +34,7 @@ export interface ShortLine {
 
 /** What has to be put right in a line, and the box it is wrong in. */
 export type LineProblem =
-  | { box: 'qty'; key: 'nothing' | 'countMissing' | 'qtyWrong' | 'wholeUnits' }
+  | { box: 'qty'; key: 'nothing' | 'countMissing' | 'qtyWrong' | 'wholeUnits' | 'allIn' }
   | { box: 'qty'; key: 'over'; over: string }
   | { box: 'serials'; key: 'serialsShort' | 'serialsOver'; count: number };
 
@@ -46,9 +46,12 @@ export interface ReadReceipt {
   problems: (LineProblem & { id: string })[];
 }
 
+/** A typed count as it is sent: people group the thousands of a long one, "1,000". */
+const countOf = (typed: string): string => typed.trim().replaceAll(',', '');
+
 /** The serials a line still has to be given for its count: below zero when it has too many. */
 export function serialsMissing(line: PurchaseOrderLineDto, entry: LineEntry): number {
-  const count = line.isSerialTracked ? unitsToScan(entry.qty, line.unitFactor) : undefined;
+  const count = line.isSerialTracked ? unitsToScan(countOf(entry.qty), line.unitFactor) : undefined;
   return count === undefined ? 0 : count - entry.serials.length;
 }
 
@@ -57,13 +60,16 @@ function problemOf(
   entry: LineEntry,
   gap: ReturnType<typeof compareQty>,
 ): LineProblem | undefined {
-  const typed = entry.qty.trim();
+  const typed = countOf(entry.qty);
   if (typed === '') {
     return entry.serials.length + entry.certificate.length > 0
       ? { box: 'qty', key: 'countMissing' }
       : undefined;
   }
   if (gap === undefined) return { box: 'qty', key: 'qtyWrong' };
+  if (outstanding(line.qty, line.qtyReceived) === '0' && Number(typed) > 0) {
+    return { box: 'qty', key: 'allIn' };
+  }
   if (gap.kind === 'over') return { box: 'qty', key: 'over', over: gap.by };
   if (!line.isSerialTracked) return undefined;
   if (Number(typed) === 0) {
@@ -95,7 +101,7 @@ export function readReceipt(
   for (const line of open) {
     const entry = entries[line.id];
     if (entry === undefined) continue;
-    const typed = entry.qty.trim();
+    const typed = countOf(entry.qty);
     const expected = outstanding(line.qty, line.qtyReceived);
     const gap = compareQty(typed === '' ? '0' : typed, expected);
     const problem = problemOf(line, entry, gap);
@@ -121,4 +127,45 @@ export function readReceipt(
     read.problems.push({ id: first.id, box: 'qty', key: 'nothing' });
   }
   return read;
+}
+
+/** A line of which more, or less, is in than when the person began to count. */
+export interface MovedLine {
+  id: string;
+  item: string;
+  was: string;
+  now: string;
+}
+
+/** What somebody else saved, or took back, since the person began to count. */
+export interface MovedOn {
+  lines: MovedLine[];
+  /** By whom and when, the newest first, with the receipt's number. */
+  receipts: { id: string; grnNo: string; reversed: boolean; byName: string | null; at: string }[];
+}
+
+/** Compares the order as the person began to count with the order as it is now. */
+export function movedOn(
+  before: Pick<ReceiveGoodsDto, 'order' | 'receipts'>,
+  now: Pick<ReceiveGoodsDto, 'order' | 'receipts'>,
+): MovedOn {
+  const was = new Map(before.order.lines.map((line) => [line.id, plainQty(line.qtyReceived)]));
+  const stood = new Map(before.receipts.map((receipt) => [receipt.id, receipt.state]));
+  return {
+    lines: now.order.lines.flatMap((line) => {
+      const old = was.get(line.id) ?? '0';
+      const is = plainQty(line.qtyReceived);
+      return old === is ? [] : [{ id: line.id, item: line.itemName, was: old, now: is }];
+    }),
+    receipts: now.receipts
+      .filter((receipt) => stood.get(receipt.id) !== receipt.state)
+      .map(({ id, grnNo, state, byName, at }) => ({
+        id,
+        grnNo,
+        reversed: state === 'reversed',
+        byName,
+        at,
+      }))
+      .toSorted((a, b) => (a.at < b.at ? 1 : -1)),
+  };
 }

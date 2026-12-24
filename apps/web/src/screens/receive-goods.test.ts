@@ -1,7 +1,7 @@
 import type { PurchaseOrderLineDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { compareQty } from './purchase-orders';
-import { readReceipt, serialsMissing, type LineEntry } from './receive-goods';
+import { movedOn, readReceipt, serialsMissing, type LineEntry } from './receive-goods';
 
 const cable = {
   id: 'cable',
@@ -70,6 +70,31 @@ describe('readReceipt', () => {
     });
   });
 
+  it('takes a count with its thousands grouped, and sends it plain', () => {
+    const drum = { ...cable, qty: '1500.000', qtyReceived: '0.000' };
+    expect(readReceipt([drum], { cable: entry({ qty: '1,000' }) })).toEqual({
+      lines: [{ poLineId: 'cable', qty: '1000', binId: 'bin' }],
+      short: [{ id: 'cable', item: 'Solar cable', came: '1000', expected: '1500', short: '500' }],
+      problems: [],
+    });
+    const many = { ...pump, qty: '1200.000' };
+    expect(serialsMissing(many, entry({ qty: '1,000', serials: ['A'] }))).toBe(999);
+    expect(readReceipt([cable], { cable: entry({ qty: '1.0.0' }) }).problems).toEqual([
+      { id: 'cable', box: 'qty', key: 'qtyWrong' },
+    ]);
+  });
+
+  it('says of a line somebody else received whole that it is in already', () => {
+    const whole = { ...cable, qtyReceived: '100.000' };
+    expect(readReceipt([whole], { cable: entry({ qty: '60' }) })).toMatchObject({
+      lines: [],
+      problems: [{ id: 'cable', box: 'qty', key: 'allIn' }],
+    });
+    expect(readReceipt([whole, pump], { cable: entry(), pump: entry() }).problems).toEqual([
+      { id: 'cable', box: 'qty', key: 'nothing' },
+    ]);
+  });
+
   it('asks for the count of a line whose serials were scanned, and never drops them', () => {
     const lines = { cable: entry({ qty: '60' }), pump: entry({ serials: ['A'] }) };
     expect(readReceipt([cable, pump], lines).problems).toEqual([
@@ -118,5 +143,38 @@ describe('serialsMissing', () => {
     expect(serialsMissing({ ...pump, unitFactor: '10.000' }, entry({ qty: '2' }))).toBe(20);
     expect(serialsMissing(pump, entry())).toBe(0);
     expect(serialsMissing(cable, entry({ qty: '60' }))).toBe(0);
+  });
+});
+
+describe('movedOn', () => {
+  const receipt = (id: string, state: 'posted' | 'reversed', at: string) => ({
+    id,
+    grnNo: `GRN-${id}`,
+    state,
+    byName: 'Mahendra',
+    at,
+    lines: [],
+  });
+  const order = (qtyReceived: string) => ({ lines: [{ ...cable, qtyReceived }, pump] }) as never;
+
+  it('says what is in now, line by line, and who saved it or took it back since', () => {
+    const before = {
+      order: order('40.000'),
+      receipts: [receipt('1', 'posted', '2026-12-24T05:00:00.000Z')],
+    };
+    expect(movedOn(before, before)).toEqual({ lines: [], receipts: [] });
+    const now = {
+      order: order('60.000'),
+      receipts: [
+        receipt('1', 'reversed', '2026-12-24T06:00:00.000Z'),
+        receipt('2', 'posted', '2026-12-24T07:00:00.000Z'),
+      ],
+    };
+    const moved = movedOn(before, now);
+    expect(moved.lines).toEqual([{ id: 'cable', item: 'Solar cable', was: '40', now: '60' }]);
+    expect(moved.receipts.map((r) => [r.grnNo, r.reversed])).toEqual([
+      ['GRN-2', false],
+      ['GRN-1', true],
+    ]);
   });
 });
