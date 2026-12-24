@@ -21,6 +21,7 @@ import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
 import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
+import { VisitCancelledPayload } from '../projects/visits';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -362,6 +363,42 @@ const eventCatalogue = {
         toDate: CalendarDateSchema,
       })
       .strict(),
+  },
+  // HR cancelled approved leave, whole or after a last day kept: the schedule follows it.
+  'hr.leave.changed': {
+    meaning:
+      'HR cancelled approved leave, all of it or its last days: the request and the person on the staff.',
+    emittedBy: ['hr.leave.withdraw'],
+    subscribed: true,
+    payload: z.object({ leaveRequestId: IdSchema, employeeId: IdSchema }).strict(),
+  },
+  // A sign-in linked late, corrected or taken away: the person's leave moves on the schedule.
+  'hr.employee.sign_in_changed': {
+    meaning: "The sign-in on a person's staff record was linked, changed or taken away.",
+    emittedBy: ['hr.employee.update'],
+    subscribed: true,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
+  // The schedule holds the leave only of people who go on visits.
+  'projects.visit_people.changed': {
+    meaning:
+      "A person's role in a company, a crew they are in, or the visits given to them changed, or a visit of theirs moved, so their leave may have to come on the schedule or go off it.",
+    emittedBy: [
+      'admin.user.role.set',
+      'projects.crew.save',
+      'projects.slot.propose',
+      'projects.slot.move',
+      'projects.slot.cancel',
+      'projects.slot.done',
+      'projects.visit.book',
+      'projects.project.complete',
+      'projects.project.cancel',
+      'projects.project.cancel_for_order',
+      'projects.subsidy.credit',
+      'projects.subsidy.cancel',
+    ],
+    subscribed: true,
+    payload: z.object({ personId: IdSchema }).strict(),
   },
   // H2 reservations and availability
   'inventory.reservation.filled': {
@@ -1411,10 +1448,11 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
   },
-  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
+  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`)
+  // and, with the other visits of the same act, to the customer (the milestone `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications.",
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others.",
     emittedBy: [
       'projects.slot.cancel',
       'projects.project.complete',
@@ -1424,7 +1462,7 @@ const eventCatalogue = {
       'projects.subsidy.cancel',
     ],
     subscribed: true,
-    payload: z.object({ projectId: IdSchema }).strict(),
+    payload: VisitCancelledPayload,
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.

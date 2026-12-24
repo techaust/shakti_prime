@@ -186,6 +186,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',
@@ -706,6 +707,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.sizing.record': {
     entityId: 1,
@@ -910,6 +912,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'hr.leave.approve': { id: newId() },
   'hr.leave.reject': { id: newId() },
   'hr.leave.cancel': { id: newId() },
+  'hr.leave.withdraw': {
+    id: newId(),
+    lastDayKept: null,
+    seenToDate: '2031-03-03',
+    reason: 'Plans changed',
+  },
   'hr.leave.adjust': {
     employeeId: newId(),
     leaveTypeId: newId(),
@@ -1385,6 +1393,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   },
   // Approved leave written on the visit schedule, the platform's alone.
   'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
+  'projects.unavailability.record_person_leave': { entityId: 1, employeeId: newId() },
+  'projects.unavailability.settle_leave': { entityId: 1 },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.

@@ -76,10 +76,37 @@ export function surveyAnswersOf(kind: SurveyKind) {
   return kind === 'pump' ? PumpSurveyAnswers.strict() : RooftopSurveyAnswers.strict();
 }
 
+type Emptied<Shape extends z.ZodRawShape> = {
+  [Field in keyof Shape]: z.ZodOptional<z.ZodNullable<Shape[Field]>>;
+};
+
+/** An edit's answers: each field as answered, or null where the person emptied it. */
+function editsOf<Shape extends z.ZodRawShape>(answers: z.ZodObject<Shape>) {
+  const shape = Object.fromEntries(
+    Object.entries(answers.shape).map(([field, answer]) => [
+      field,
+      z.nullable(answer as z.ZodType).optional(),
+    ]),
+  );
+  return z.object(shape as unknown as Emptied<Shape>).strict();
+}
+const PumpSurveyEdits = editsOf(PumpSizingInputs.extend({ remarks: Remarks }));
+const RooftopSurveyEdits = editsOf(RooftopSizingInputs.extend({ remarks: Remarks }));
+
+/** What an edit of a survey of either kind carries; the command checks it against the kind. */
+export const SurveyEditsSchema = z.union([PumpSurveyEdits, RooftopSurveyEdits]);
+export type SurveyEdits = z.infer<typeof SurveyEditsSchema>;
+
+/** The strict edits schema of a kind. */
+export function surveyEditsOf(kind: SurveyKind) {
+  return kind === 'pump' ? PumpSurveyEdits : RooftopSurveyEdits;
+}
+
 /**
  * `projects.survey.save`: the survey of a project started on its client id, or edited while it is
  * open. `editedAt` names each field the person changed, with when (on the office's clock as the
- * phone last measured it); only those change. A field someone else changed later on the server
+ * phone last measured it); only those change, and one named with null is emptied. An app that sends
+ * no null empties nothing. A field someone else changed later on the server
  * stays, and is named in the answer's `newerOnServer`.
  */
 export const SaveSurveyInput = z
@@ -87,7 +114,7 @@ export const SaveSurveyInput = z
     entityId: EntityIdSchema,
     projectId: IdSchema,
     surveyId: IdSchema,
-    answers: SurveyAnswersSchema,
+    answers: SurveyEditsSchema,
     editedAt: z.partialRecord(SurveyFieldSchema, z.iso.datetime()),
   })
   .strict()

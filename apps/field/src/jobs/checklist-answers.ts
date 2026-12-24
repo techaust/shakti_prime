@@ -1,4 +1,4 @@
-import type { ChecklistDraft } from '../capture/draft-kinds';
+import { numberOf, type ChecklistDraft } from '../capture/draft-kinds';
 import { t } from '../i18n';
 import type { ChecklistAnswer } from './job-actions';
 import type { checklistOf, JobRecords } from './job-records';
@@ -18,12 +18,6 @@ export const NOTHING_ANSWERED: ChecklistDraft = { answers: {}, typed: {} };
 const untouched = (draft: ChecklistDraft): boolean => draft.at === undefined && holdsNothing(draft);
 export const holdsNothing = (draft: ChecklistDraft): boolean =>
   Object.keys(draft.answers).length === 0 && Object.keys(draft.typed).length === 0;
-
-/** A typed number, a comma read as a point; undefined for anything else. */
-function numberOf(typed: string): number | undefined {
-  const value = Number(typed.trim().replace(',', '.'));
-  return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
-}
 
 /** The bounds of a number, in words: under its box, and in what is wrong with it. */
 export function boundsOf(item: ChecklistItem, of: 'hint' | 'wrong' = 'hint'): string | undefined {

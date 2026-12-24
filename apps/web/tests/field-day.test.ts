@@ -190,9 +190,15 @@ describe("a person's own check-ins", () => {
       occurredAt: new Date(at).toISOString(),
       attendanceSiteId: null,
       projectId: null,
+      siteId: null,
     });
     const record = recordOf(changes, site);
-    expect(record).toMatchObject({ type: 'site_in', projectId: job.id });
+    // The site of that job by its id, which a check-out from there names; never where it is.
+    expect(record).toMatchObject({
+      type: 'site_in',
+      projectId: job.id,
+      siteId: expect.any(String),
+    });
     expect(Object.keys(record ?? {}).sort()).toEqual(
       Object.keys(SyncAttendanceEventRecord.shape).sort(),
     );

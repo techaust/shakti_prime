@@ -15,6 +15,9 @@ export default function ConflictsRoute() {
       onChecklist={(projectId, stepKey) => {
         openWork(router, projectId, { kind: 'checklist', stepKey });
       }}
+      onClaim={(claim) => {
+        router.navigate({ pathname: '/expenses', params: { claim } });
+      }}
     />
   );
 }

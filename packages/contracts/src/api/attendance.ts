@@ -17,7 +17,10 @@ export const CheckInRequest = z
     id: IdSchema,
     entityId: EntityIdSchema,
     type: AttendanceEventTypeSchema,
+    /** When it was made; the field app gives the office's time, as it last measured it. */
     at: z.iso.datetime(),
+    /** The same moment by the phone's own clock, kept beside it in the audit trail; optional. */
+    phoneAt: z.iso.datetime().optional(),
     geo: GeoPointSchema.optional(),
     /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,

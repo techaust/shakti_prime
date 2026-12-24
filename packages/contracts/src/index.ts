@@ -143,6 +143,7 @@ export * from './commands/imports/purge';
 export * from './dto/import';
 export * from './dto/file';
 export * from './commands/files/uploads';
+export * from './commands/files/unnamed';
 export * from './api/error';
 export * from './api/health';
 export * from './api/workers';

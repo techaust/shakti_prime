@@ -64,8 +64,12 @@ export function startSyncLoop(
       outcome = { kind: 'offline' };
     }
     deps.onOutcome?.(outcome);
-    // A sync already running reschedules nothing: it will.
-    if (outcome.kind === 'busy') return;
+    // Another sync is running: this loop's own sets the time of the next when it ends, over this
+    // one; one begun elsewhere (Send now, an alert) sets none.
+    if (outcome.kind === 'busy') {
+      schedule(OFFLINE_RETRY_MS);
+      return;
+    }
     if (outcome.kind === 'refused') {
       if (deps.endsSession(outcome.reason)) {
         // The person signs in again or updates the app first; nothing more is tried until then.

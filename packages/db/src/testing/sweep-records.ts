@@ -104,6 +104,13 @@ export const SWEEP_RECORDS = {
   video: at(0x66),
   /** A sheet of package labels past its days, its bytes still to delete. */
   labelSheet: at(0x67),
+  /** Leave on the visit schedule of a person who goes on no visits, for the daily run to take off. */
+  settledAway: at(0x68),
+  /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
+  awayUnderWay: at(0x69),
+  /** A site photo no record names, long since taken, and one the sweep refused for it. */
+  unnamedPhoto: at(0x6a),
+  droppedPhoto: at(0x6b),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -163,6 +170,13 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.thread}, 1, ${matrixId(1, 0x49)}, '919720010001', ${R.account}, ${owner})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
         values (${R.outboundMessage}, 1, ${R.thread}, 'outbound', 'text', 'matrix message', 'queued', ${owner})`;
+
+      await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
+          leave_request_id, created_by)
+        values (${R.settledAway}, 1, ${owner}, '2098-02-01T18:30:00Z', '2098-02-02T18:30:00Z', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner}),
+          (${R.awayUnderWay}, 1, ${owner}, now() - interval '30 hours', now() + interval '30 hours', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner})`;
 
       // ---- the orders: each confirmed as it is written, so no trigger plans or budgets it
       const orders = [
@@ -346,6 +360,8 @@ export async function addSweepRecords(): Promise<void> {
         [R.vendorsFile, 'import', 'text/csv', 'ready', null],
         [R.retiredFile, 'print_proof', 'application/pdf', 'rejected', 'file_replaced'],
         [R.voiceNoteFile, 'whatsapp_media', 'audio/ogg', 'ready', null],
+        [R.unnamedPhoto, 'survey_photo', 'image/jpeg', 'ready', null],
+        [R.droppedPhoto, 'survey_photo', 'image/jpeg', 'rejected', 'file_unused'],
       ] as const;
       for (const [id, purpose, type, status, reason] of files) {
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,

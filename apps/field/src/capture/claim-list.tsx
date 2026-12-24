@@ -39,7 +39,6 @@ export function StandingLabel({ standing }: { standing: ClaimStanding }) {
   );
 }
 
-/** A claim the person can still change. */
 /** Whether the person can still change it: the others are only read. */
 export const isOpen = (standing: ClaimStanding) => standing === 'onPhone' || standing === 'draft';
 
@@ -148,36 +147,40 @@ function Row({
       : row.reason === null
         ? t('expenses.askWhy')
         : t('expenses.turnedDownWhy', { reason: row.reason });
-  const words = [day, spends, total, t(STANDINGS[row.standing].key), why]
+  const crossed = row.crossed ? t('expenses.typedAfter') : undefined;
+  const opens = isOpen(row.standing) || row.crossed;
+  const words = [day, spends, total, t(STANDINGS[row.standing].key), why, crossed]
     .filter((v) => v !== undefined)
     .join(', ');
   const inside: ReactNode = (
     <>
       <View className="flex-1 gap-1">
         <View className={stacked ? 'gap-1' : 'flex-row items-start justify-between gap-3'}>
-          <View className="shrink">
-            <Text className="text-body-phone font-medium text-text">{day}</Text>
-            <Text className="text-body-phone text-text-muted">{spends}</Text>
-          </View>
-          <View className={`gap-1 ${stacked ? 'items-start' : 'shrink-0 items-end'}`}>
-            <Text
-              className="text-body-phone font-semibold text-text"
-              style={{ fontVariant: ['tabular-nums'] }}
-            >
-              {total}
-            </Text>
-            <StandingLabel standing={row.standing} />
-          </View>
+          <Text className="shrink text-body-phone font-medium text-text">{day}</Text>
+          <Text
+            className="shrink-0 text-body-phone font-semibold text-text"
+            style={{ fontVariant: ['tabular-nums'] }}
+          >
+            {total}
+          </Text>
+        </View>
+        <Text className="text-body-phone text-text-muted">{spends}</Text>
+        {/* On a line of its own: beside the day, a long one left no room for it. */}
+        <View className="items-start">
+          <StandingLabel standing={row.standing} />
         </View>
         {why === undefined ? null : <Text className="text-body-phone text-text">{why}</Text>}
+        {crossed === undefined ? null : (
+          <Text className="text-body-phone text-text">{crossed}</Text>
+        )}
       </View>
       {/* The room of the arrow stays, so that the amounts stand under one another. */}
       <View className="w-4">
-        {isOpen(row.standing) ? <Icon name="open" color="text-subtle" size={16} /> : null}
+        {opens ? <Icon name="open" color="text-subtle" size={16} /> : null}
       </View>
     </>
   );
-  return isOpen(row.standing) ? (
+  return opens ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={words}

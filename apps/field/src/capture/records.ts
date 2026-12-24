@@ -8,8 +8,10 @@ import { useEffect, useState } from 'react';
 import type { SyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
 import { useSyncStatus } from '../sync/sync-context';
-import type { Place } from './capture';
+import type { ClaimWork, Place } from './capture';
 import type { OfficeClaim, WaitingClaim } from './claims';
+import type { CheckInDraft } from './draft-kinds';
+import { keptDrafts, useDraftsOf } from './drafts';
 
 /** What the capture screens read of the phone's store, read again after each sync. */
 export interface CaptureRecords {
@@ -19,12 +21,17 @@ export interface CaptureRecords {
   companies: { entityId: number; name: string }[];
   /** The offices and hubs in use, by company. */
   places: (Place & { entityId: number })[];
-  /** The person's claims as the office last sent them, and their claim commands not sent yet. */
+  /**
+   * The person's claims as the office last sent them; their claim commands that the office does not
+   * have, or whose record the phone does not yet; and what is typed of them, as this was read.
+   */
   claims: OfficeClaim[];
   waitingClaims: WaitingClaim[];
-  /** The person's check-ins of today and yesterday at the office, and those not sent yet. */
+  claimDrafts: ClaimWork[];
+  /** The person's check-ins of today and yesterday, held in the same three places. */
   events: (SyncAttendanceEventRecord & { id: string })[];
   waitingCheckIns: Record<string, unknown>[];
+  checkInDrafts: CheckInDraft[];
 }
 
 const EMPTY: CaptureRecords = {
@@ -33,11 +40,15 @@ const EMPTY: CaptureRecords = {
   places: [],
   claims: [],
   waitingClaims: [],
+  claimDrafts: [],
   events: [],
   waitingCheckIns: [],
+  checkInDrafts: [],
 };
 
-async function readAll(engine: SyncEngine): Promise<CaptureRecords> {
+async function readAll(
+  engine: SyncEngine,
+): Promise<Omit<CaptureRecords, 'claimDrafts' | 'checkInDrafts'>> {
   const db = engine.database;
   const rows = async <T>(table: string, ...clauses: Q.Clause[]): Promise<(T & { id: string })[]> =>
     (
@@ -51,7 +62,8 @@ async function readAll(engine: SyncEngine): Promise<CaptureRecords> {
     Q.where('kind', 'company'),
   );
   const places = await rows<SyncAttendanceSiteRecord>(SYNC_TABLES.attendanceSites);
-  const waiting = await engine.waitingCommands();
+  // Before the office's records: a command leaves only once its record is there.
+  const waiting = await engine.unseenCommands();
   return {
     read: true,
     companies: companies
@@ -70,13 +82,33 @@ async function readAll(engine: SyncEngine): Promise<CaptureRecords> {
     claims: await rows<SyncExpenseClaimRecord>(SYNC_TABLES.expenseClaims),
     waitingClaims: waiting
       .filter((c) => c.name.startsWith('finance.expense.claim.'))
-      .map(({ name, input, photos }) => ({ name, input, photos })),
+      .map(({ name, input, photos, status }) => ({ name, input, photos, sent: status === 'sent' })),
     events: await rows<SyncAttendanceEventRecord>(SYNC_TABLES.attendanceEvents),
     waitingCheckIns: waiting.filter((c) => c.name === 'hr.attendance.check_in').map((c) => c.input),
   };
 }
 
-/** The records, read on the screen's first show and again after each sync or change of the outbox. */
+/**
+ * The person's work goes from a draft to the outbox to the office's record, and leaves each place
+ * only once it is in the next. Read in that order, nothing is missed on its way from one to another.
+ */
+async function readInOrder(engine: SyncEngine): Promise<CaptureRecords> {
+  const drafts = await keptDrafts(engine);
+  const of = (form: string) =>
+    drafts.filter((d) => d.kind.startsWith(`${form}:`)).map((d) => d.value);
+  // In the store's own turn: never a row halfway through being written.
+  const records = await engine.database.read(() => readAll(engine));
+  return {
+    ...records,
+    claimDrafts: of('claim') as ClaimWork[],
+    checkInDrafts: of('check-in') as CheckInDraft[],
+  };
+}
+
+/**
+ * The records, read on the screen's first show and again after each sync, change of the outbox, or
+ * draft that comes or goes; until the new reading is there, the last one stands whole.
+ */
 export function useCaptureRecords(engine: SyncEngine): CaptureRecords {
   const { lastSyncedAt } = useSyncStatus(engine);
   const [records, setRecords] = useState<CaptureRecords>(EMPTY);
@@ -91,17 +123,18 @@ export function useCaptureRecords(engine: SyncEngine): CaptureRecords {
       watched.unsubscribe();
     };
   }, [engine]);
+  const claims = useDraftsOf(engine, 'claim').values as ClaimWork[];
+  const checkIns = useDraftsOf(engine, 'check-in').values as CheckInDraft[];
+  // Which there are, not what is in them: a letter typed reads nothing again.
+  const drafts = [...claims.map((c) => c.claim?.id), ...checkIns.map((c) => c.id)].join();
   useEffect(() => {
     let live = true;
-    // In the store's own turn: never a row halfway through being written.
-    void engine.database
-      .read(() => readAll(engine))
-      .then((read) => {
-        if (live) setRecords(read);
-      });
+    void readInOrder(engine).then((read) => {
+      if (live) setRecords(read);
+    });
     return () => {
       live = false;
     };
-  }, [engine, lastSyncedAt, changes]);
+  }, [engine, lastSyncedAt, changes, drafts]);
   return records;
 }

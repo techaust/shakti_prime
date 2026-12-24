@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { giveUpClaimChange, openRefusedClaim, refusedClaim } from '../capture/claims';
+import { useCaptureRecords } from '../capture/records';
 import {
   Actions,
   Body,
@@ -23,10 +25,20 @@ import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
 
 const shownWords = (value: Shown) => ('key' in value ? t(value.key) : value.text);
 
+const isClaim = ({ name }: OutboxModel) => name.startsWith('finance.expense.claim.');
+
 type Side = 'mine' | 'theirs';
-/** The sides chosen, by the field of the change. */
-type Choices = Readonly<Record<string, Side | undefined>>;
+/** The sides chosen, by the field of the change, each against the office's answer it was made over. */
+type Choices = Readonly<Record<string, { side: Side; over: string } | undefined>>;
 const NONE: Choices = {};
+
+/** What the office has, and since when: a choice is of this one, and of no later one. */
+const officeSays = (row: ConflictRow) => JSON.stringify([shownWords(row.office), row.officeAt]);
+/** The side chosen for an answer, unless the office changed it since: then it is asked afresh. */
+const sideOf = (row: ConflictRow, choices: Choices | undefined): Side | undefined => {
+  const choice = choices?.[row.field];
+  return choice?.over === officeSays(row) ? choice.side : undefined;
+};
 
 /** The answers of an edit the person has to choose between. */
 const askedOf = (item: OutboxModel): ConflictRow[] => {
@@ -44,16 +56,19 @@ export function ConflictsScreen({
   onToday = () => undefined,
   onKept = () => undefined,
   onChecklist = () => undefined,
+  onClaim = () => undefined,
   now = () => new Date(),
 }: {
   onToday?: () => void;
   onKept?: () => void;
   onChecklist?: (projectId: string, stepKey: string) => void;
+  onClaim?: (claimId: string) => void;
   now?: () => Date;
 }) {
   const engine = useSyncEngine();
   const status = useSyncStatus();
   const records = useJobRecords(engine);
+  const own = useCaptureRecords(engine);
   const [items, setItems] = useState<readonly OutboxModel[] | undefined>(undefined);
   const [chosen, setChosen] = useState<Readonly<Record<string, Choices | undefined>>>({});
   const [pending, setPending] = useState<string | undefined>(undefined);
@@ -68,7 +83,7 @@ export function ConflictsScreen({
     };
   }, [engine, status]);
 
-  if (items === undefined || !records.read) {
+  if (items === undefined || !records.read || !own.read) {
     return (
       <Page title={t('conflicts.title')}>
         <Bones label={t('today.reading')} />
@@ -94,6 +109,7 @@ export function ConflictsScreen({
     );
   }
 
+  const claims = { office: own.claims, waiting: own.waitingClaims };
   const act = (id: string, work: () => Promise<void>) => {
     setPending(id);
     setFailed(false);
@@ -107,15 +123,20 @@ export function ConflictsScreen({
   };
   const asking = items.filter((item) => askedOf(item).length > 0);
   const complete = asking.every((item) =>
-    askedOf(item).every(({ field }) => chosen[item.id]?.[field] !== undefined),
+    askedOf(item).every((row) => sideOf(row, chosen[item.id]) !== undefined),
   );
   const send = () => {
     act('all', async () => {
       for (const item of asking) {
-        const mine = askedOf(item)
-          .map(({ field }) => field)
-          .filter((field) => chosen[item.id]?.[field] === 'mine');
-        await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        const sides = askedOf(item).map(
+          (row) => [row.field, sideOf(row, chosen[item.id])] as const,
+        );
+        // The office changed one as the button was pressed: the page asks again.
+        if (sides.some(([, side]) => side === undefined)) continue;
+        const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
+        // The office's claim kept, the receipts of the other that nothing names leave the phone.
+        if (mine.length === 0 && isClaim(item)) await giveUpClaimChange(engine, item);
+        else await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
       }
@@ -152,12 +173,25 @@ export function ConflictsScreen({
           now={now()}
           chosen={chosen[item.id] ?? NONE}
           pending={pending === item.id}
-          onChoose={(field, side) => {
-            setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [field]: side } }));
+          onChoose={(row, side) => {
+            const choice = { side, over: officeSays(row) };
+            setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [row.field]: choice } }));
           }}
           onTakeOff={() => {
-            act(item.id, () => engine.resolve(item.id, 'theirs'));
+            act(item.id, () =>
+              isClaim(item) ? giveUpClaimChange(engine, item) : engine.resolve(item.id, 'theirs'),
+            );
           }}
+          onOpenClaim={
+            refusedClaim(item, claims) === undefined
+              ? undefined
+              : () => {
+                  act(item.id, async () => {
+                    const id = await openRefusedClaim(engine, item, claims);
+                    if (id !== undefined) onClaim(id);
+                  });
+                }
+          }
           onChecklist={onChecklist}
         />
       ))}
@@ -174,6 +208,7 @@ function ToCheck({
   pending,
   onChoose,
   onTakeOff,
+  onOpenClaim,
   onChecklist,
 }: {
   item: OutboxModel;
@@ -181,14 +216,18 @@ function ToCheck({
   now: Date;
   chosen: Choices;
   pending: boolean;
-  onChoose: (field: string, side: Side) => void;
+  onChoose: (row: ConflictRow, side: Side) => void;
   onTakeOff: () => void;
+  /** Opens a refused claim again as the person had it; none where nothing of it can change. */
+  onOpenClaim: (() => void) | undefined;
   onChecklist: (projectId: string, stepKey: string) => void;
 }) {
   const view = describeConflict(item);
   // A claim is its day and its total: its place says it all.
-  const claim = item.name.startsWith('finance.expense.claim.');
-  const title = [claim ? undefined : changeSubject(item, records), changePlace(item, records)]
+  const title = [
+    isClaim(item) ? undefined : changeSubject(item, records),
+    changePlace(item, records),
+  ]
     .filter((part) => part !== undefined)
     .join(', ');
   const asked = askedOf(item);
@@ -205,17 +244,17 @@ function ToCheck({
                   ? t('conflicts.yours')
                   : t('conflicts.yoursAt', { when: saidWhen(row.mineAt, now) })
               }
-              selected={chosen[row.field] === 'mine'}
+              selected={sideOf(row, chosen) === 'mine'}
               onPress={() => {
-                onChoose(row.field, 'mine');
+                onChoose(row, 'mine');
               }}
             />
             <Choice
               label={shownWords(row.office)}
               detail={officeWords(row, now)}
-              selected={chosen[row.field] === 'theirs'}
+              selected={sideOf(row, chosen) === 'theirs'}
               onPress={() => {
-                onChoose(row.field, 'theirs');
+                onChoose(row, 'theirs');
               }}
             />
           </ChoiceGroup>
@@ -268,21 +307,32 @@ function ToCheck({
         </Facts>
       ))}
       <Actions
-        {...(step === undefined
-          ? {}
-          : {
+        {...(onOpenClaim !== undefined
+          ? {
               main: (
                 <Button
                   variant="secondary"
-                  label={t(
-                    sentBack(records, step) ? 'conflicts.correct' : 'conflicts.openChecklist',
-                  )}
-                  onPress={() => {
-                    onChecklist(step.project.id, step.key);
-                  }}
+                  label={t('conflicts.openClaim')}
+                  pending={pending}
+                  onPress={onOpenClaim}
                 />
               ),
-            })}
+            }
+          : step === undefined
+            ? {}
+            : {
+                main: (
+                  <Button
+                    variant="secondary"
+                    label={t(
+                      sentBack(records, step) ? 'conflicts.correct' : 'conflicts.openChecklist',
+                    )}
+                    onPress={() => {
+                      onChecklist(step.project.id, step.key);
+                    }}
+                  />
+                ),
+              })}
         other={
           <Button
             variant="secondary"

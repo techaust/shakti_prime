@@ -95,6 +95,12 @@ export const files = pgTable(
       'files_package_label_never_replaced_check',
       sql`${t.purpose} <> 'package_label_sheet' or (${t.scanResult} ->> 'rejectReason') is distinct from 'file_replaced'`,
     ),
+    // Only a photo or signature a person took for a record is ever dropped because no record names it
+    // (`app.unused_files_retire()`), so the sweep of those can be offered no other file.
+    check(
+      'files_unused_purpose_check',
+      sql`(${t.scanResult} ->> 'rejectReason') is distinct from 'file_unused' or ${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt')`,
+    ),
     check('files_bytes_pending_check', sql`not ${t.bytesPending} or ${t.deletedAt} is not null`),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
     // F3: a place and time only on a field photo; a position whole and on the globe, an accuracy
@@ -139,6 +145,19 @@ export const files = pgTable(
     index('files_package_label_kept_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.purpose} = 'package_label_sheet' and ${t.deletedAt} is null`),
+    // The pass over the photos and signatures no record names: a company's checked ones in the order
+    // they came, so a pass goes on from where the last one stopped (`app.unused_files_retire()`).
+    index('files_field_ready_idx')
+      .on(t.entityId, t.createdAt, t.id)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} = 'ready' and ${t.deletedAt} is null`,
+      ),
+    // And those it dropped whose bytes are not yet recorded deleted.
+    index('files_unused_kept_idx')
+      .on(t.entityId, t.createdAt)
+      .where(
+        sql`${t.status} = 'rejected' and ${t.deletedAt} is null and ${t.scanResult} ->> 'rejectReason' = 'file_unused'`,
+      ),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)

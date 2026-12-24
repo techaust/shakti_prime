@@ -1,5 +1,5 @@
 {
-  "id": "69df6c38-12a4-4e71-bd5f-30564074827f",
+  "id": "20e4e493-9680-4a99-b0ff-348e5710c563",
   "prevId": "b53ae0d8-7b95-4bd6-9c4d-375471928d45",
   "version": "7",
   "dialect": "postgresql",
@@ -20727,42 +20727,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "empty_asked_at": {
-          "name": "empty_asked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "empty_asked_by": {
-          "name": "empty_asked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "empty_told_at": {
-          "name": "empty_told_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_at": {
-          "name": "emptied_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_changes": {
-          "name": "emptied_changes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emptied_photos": {
-          "name": "emptied_photos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -20810,37 +20774,6 @@
           "method": "btree",
           "with": {}
         },
-        "mobile_devices_empty_asked_by_idx": {
-          "name": "mobile_devices_empty_asked_by_idx",
-          "columns": [
-            {
-              "expression": "empty_asked_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"mobile_devices\".\"empty_asked_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mobile_devices_device_idx": {
-          "name": "mobile_devices_device_idx",
-          "columns": [
-            {
-              "expression": "device_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "mobile_devices_push_token_idx": {
           "name": "mobile_devices_push_token_idx",
           "columns": [
@@ -20878,19 +20811,6 @@
           "tableTo": "principals",
           "columnsFrom": [
             "revoked_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mobile_devices_empty_asked_by_principals_id_fk": {
-          "name": "mobile_devices_empty_asked_by_principals_id_fk",
-          "tableFrom": "mobile_devices",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "empty_asked_by"
           ],
           "columnsTo": [
             "id"
@@ -20966,18 +20886,6 @@
         "mobile_devices_revoked_pair_check": {
           "name": "mobile_devices_revoked_pair_check",
           "value": "(\"mobile_devices\".\"revoked_at\" is null) = (\"mobile_devices\".\"revoked_reason\" is null)"
-        },
-        "mobile_devices_empty_asked_check": {
-          "name": "mobile_devices_empty_asked_check",
-          "value": "(\"mobile_devices\".\"empty_asked_at\" is null) = (\"mobile_devices\".\"empty_asked_by\" is null)\n          and (\"mobile_devices\".\"empty_asked_at\" is null or \"mobile_devices\".\"revoked_at\" is not null)"
-        },
-        "mobile_devices_empty_told_check": {
-          "name": "mobile_devices_empty_told_check",
-          "value": "(\"mobile_devices\".\"empty_told_at\" is null or \"mobile_devices\".\"empty_asked_at\" is not null)\n          and (\"mobile_devices\".\"emptied_at\" is null or \"mobile_devices\".\"empty_told_at\" is not null)"
-        },
-        "mobile_devices_emptied_check": {
-          "name": "mobile_devices_emptied_check",
-          "value": "(\"mobile_devices\".\"emptied_at\" is null) = (\"mobile_devices\".\"emptied_changes\" is null)\n          and (\"mobile_devices\".\"emptied_at\" is null) = (\"mobile_devices\".\"emptied_photos\" is null)\n          and (\"mobile_devices\".\"emptied_changes\" is null or \"mobile_devices\".\"emptied_changes\" >= 0)\n          and (\"mobile_devices\".\"emptied_photos\" is null or \"mobile_devices\".\"emptied_photos\" >= 0)"
         }
       },
       "isRLSEnabled": false

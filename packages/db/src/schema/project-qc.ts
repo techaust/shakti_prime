@@ -115,6 +115,8 @@ export const qcInspections = pgTable(
     // The project page's QC tab, newest first.
     index('qc_inspections_project_idx').on(t.projectId, t.submittedAt, t.id),
     index('qc_inspections_checklist_idx').on(t.checklistId),
+    // Whether a check names a photo (`app.files_named()`): the array has no foreign key.
+    index('qc_inspections_photos_idx').using('gin', t.photoFileIds),
     check('qc_inspections_state_check', sql`${t.state} in ('submitted', 'signed_off', 'rejected')`),
     check('qc_inspections_answers_check', sql`jsonb_typeof(${t.answersJson}) = 'array'`),
     check(

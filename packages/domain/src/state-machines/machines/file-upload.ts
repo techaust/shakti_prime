@@ -149,7 +149,7 @@ export const fileUploadMachine = defineMachine<
       scope: 'entity',
       system: true,
       effects: [{ key: 'delete', description: 'delete the stored bytes under the key' }],
-      note: '`files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full, and a role’s earlier guide once a changed one is (`file_replaced`).',
+      note: '`files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full, and a role’s earlier guide once a changed one is (`file_replaced`). `files.unused.retire`: a photo or signature taken for a record that no record names 60 days after it came (`file_unused`), its bytes deleted by a later run.',
     },
   ],
 });

@@ -22,9 +22,11 @@ import {
   sumOf,
   toBePaidBack,
   typedDay,
+  type ClaimWork,
   type DraftClaim,
 } from './capture';
 import { recordCheckIn } from './check-in';
+import { changeClaim, handOverClaim, sendClaim } from './claims';
 
 // F4 on the phone (docs/03-roadmap-appendix/phase4.md §8.5, PRD FLD-01 and HR-01): a check-in and
 // an expense claim made with no signal are kept on the phone with their photos, wait in the outbox
@@ -353,5 +355,57 @@ describe('FLD-01: a check-in and a claim made offline', () => {
     await engine.syncOnce();
     expect(office.effects).toEqual([]);
     expect(engine.getStatus().waiting).toBe(2);
+  });
+});
+
+describe('a claim sent for approval', () => {
+  const claimOf = async (engine: SyncEngine): Promise<ClaimWork> => {
+    const receipt = await keepReceipt(engine, {
+      entityId: ENTITY,
+      photo: photo('bill'),
+      at: new Date(engine.now()).toISOString(),
+    });
+    const line = {
+      id: engine.newRecordId(),
+      category: 'fuel' as const,
+      spentOn: '27-11-2026',
+      amount: '410',
+      description: 'Diesel for the visit',
+      receiptFileId: receipt,
+      projectId: null,
+    };
+    return {
+      claim: { id: engine.newRecordId(), entityId: ENTITY, known: false, lines: [line] },
+      saved: null,
+      localPhotos: [receipt],
+    };
+  };
+
+  it('goes once, however often it is pressed in one instant', async () => {
+    const engine = phone(fakeOffice());
+    const work = await claimOf(engine);
+    changeClaim(engine, work, (now) => now);
+    await Promise.all([sendClaim(engine, work), sendClaim(engine, work), sendClaim(engine, work)]);
+    expect((await engine.waitingCommands()).map((c) => c.name)).toEqual([
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+    ]);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+  });
+
+  it('is not sent with a day still to come', async () => {
+    const engine = phone(fakeOffice());
+    const work = await claimOf(engine);
+    const [line] = work.claim?.lines ?? [];
+    if (work.claim === null || line === undefined) throw new Error('no claim');
+    const late = { ...line, spentOn: '01-12-2099' };
+    expect(lineGaps(late)).toEqual([]);
+    expect(lineGaps(late, '2026-11-28')).toEqual(['day']);
+    expect(lineGaps({ ...line, spentOn: '28-11-2026' }, '2026-11-28')).toEqual([]);
+    const wrong = { ...work, claim: { ...work.claim, lines: [late] } };
+    changeClaim(engine, wrong, (now) => now);
+    await expect(sendClaim(engine, wrong)).rejects.toThrow('not ready');
+    await handOverClaim(engine, work.claim.id, { left: true });
+    expect(await engine.waitingCommands()).toEqual([]);
   });
 });

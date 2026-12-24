@@ -49,6 +49,8 @@ interface Drafts {
   change: (of: Form, update: (now: unknown) => unknown) => void;
   /** Whether what is typed is in memory only: the phone refused the last write. */
   unkept: () => boolean;
+  /** Ends once what was changed until now is written; whether the phone kept it. */
+  written: () => Promise<boolean>;
   /** Looks for drafts of jobs that left the person's work, or came back to it. */
   sweep: () => Promise<void>;
   /** Stops trying again, as closing the app does. */
@@ -70,11 +72,15 @@ function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> 
   });
 }
 
-/** The person's commands not sent yet, oldest first. */
+/** The person's commands not sent yet, or whose record the phone has yet to see, oldest first. */
 async function waitingOf(database: Database, owner: string) {
   const rows = await database
     .get<OutboxModel>(SYNC_TABLES.outbox)
-    .query(Q.where('owner', owner), Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+    .query(
+      Q.where('owner', owner),
+      Q.where('status', Q.oneOf(['pending', 'sent'])),
+      Q.sortBy('seq', Q.asc),
+    )
     .fetch();
   return rows.map((r) => ({ name: r.name, input: r.input }));
 }
@@ -85,6 +91,7 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   const listeners = new Set<() => void>();
   let ready = false;
   let writing = false;
+  let last = Promise.resolve();
   let changed = false;
   let forgotten = false;
   /** Whether the person is on the list of who has drafts here (`draft-people.ts`). */
@@ -110,9 +117,12 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   };
 
   /** One write at a time, and a last one for what changed meanwhile (a signature being drawn). */
-  const keep = async () => {
+  const keep = (): Promise<void> => {
     changed = true;
-    if (writing) return;
+    if (!writing) last = write();
+    return last;
+  };
+  const write = async () => {
     writing = true;
     stopRetry();
     try {
@@ -198,6 +208,11 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       void keep();
     },
     unkept: () => unkept,
+    async written() {
+      await loaded;
+      await last;
+      return !unkept;
+    },
     async sweep() {
       await loaded;
       await sweep();
@@ -264,6 +279,11 @@ export function changeDraft<T>(
   update: (now: T | undefined) => T | undefined,
 ): void {
   draftsOf(engine).change(of, (now) => update(now as T | undefined));
+}
+
+/** Whether the phone has written every change made to the person's drafts until now. */
+export function draftsWritten(engine: Store): Promise<boolean> {
+  return draftsOf(engine).written();
 }
 
 /**

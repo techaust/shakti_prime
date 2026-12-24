@@ -19,6 +19,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     commands: [
       'catalogue.item.archive',
       'catalogue.item.create',
+      'catalogue.item.restore',
       'catalogue.item.update',
       'catalogue.kit.archive',
       'catalogue.kit.create',
@@ -217,6 +218,8 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'crm.lead.ingest',
       'crm.phone.dnd_record',
       'files.file.reject',
+      'files.printed_keys.record',
+      'files.unused.retire',
       'imports.file.record_deleted',
       'imports.job.mask_identity',
       'imports.job.purge',

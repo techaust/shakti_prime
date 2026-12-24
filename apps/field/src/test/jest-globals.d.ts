@@ -10,7 +10,7 @@ declare global {
   // vs-field's tests: the same case for each row of a table.
   type Each<R> = <const T extends unknown[]>(
     rows: T[],
-  ) => (name: string, body: (...row: T) => R) => void;
+  ) => (name: string, body: (...row: T) => R, timeout?: number) => void;
   namespace describe {
     const each: Each<void>;
   }
@@ -76,6 +76,7 @@ declare global {
     function requireActual(moduleName: string): unknown;
     function spyOn(object: object, method: string): Mock;
     function clearAllMocks(): void;
+    function resetModules(): void;
     function useFakeTimers(): void;
     function useRealTimers(): void;
     function advanceTimersByTimeAsync(ms: number): Promise<void>;

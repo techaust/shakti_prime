@@ -68,8 +68,8 @@ export async function keepFieldPhoto(
 }
 
 /**
- * The survey's answers the person changed (`edited`), merged at the office field by field
- * (`projects.survey.save`). A first save starts the survey under the id the phone gives it.
+ * The survey's answers the person changed (`edited`), null where they emptied one, merged at the
+ * office field by field (`projects.survey.save`). A first save starts the survey under the id the phone gives it.
  */
 export function saveSurveyAnswers(
   engine: SyncEngine,
@@ -272,7 +272,8 @@ export async function recordSignature(
     strokes: readonly Stroke[];
     pad: { width: number; height: number };
     signerName: string;
-    position: Position | undefined;
+    /** Asked for at the press, the signature is kept at once and has its place when it comes. */
+    position: PhotoPlace;
     at: string;
   },
 ): Promise<void> {

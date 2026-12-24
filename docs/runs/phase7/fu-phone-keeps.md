@@ -1,0 +1,76 @@
+# The phone loses nothing, and the office keeps no file nobody names
+
+| | |
+|---|---|
+| Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
+| Tier | A: points 6 and 7 delete files. Without them it is B |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
+| State | briefed |
+| Next step | the build lane: take `main` in first |
+
+## Brief
+**Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
+
+Lines are `main`'s at `fc61968fd`, unless a branch is named. **fu-phone-empty changes `sync/engine.ts` and `capture/drafts.ts` too:** never run both at once. Whichever comes second starts from the other.
+
+1. **A check-in selfie and a signature are kept at the press.** After Check in the phone looks for its place, twice 15 seconds at most, before anything is kept (`screens/check-in-screen.tsx:86`). The selfie is only in memory (`:63`), so an app closed meanwhile loses the check-in. The signature waits the same way (`jobs/signature-screen.tsx:187`), though its drawing is in a draft.
+   - The selfie becomes a draft at the shutter. The check-in and the signature are recorded at the press, with the time of the press; the place is added when it comes, or stays empty. This is how fu-field-jobs keeps a job's photo.
+   - What is recorded goes to the office with its place, or once the search is over. An app opened again after a closing sends it without one.
+   - The selfie's draft goes with the person's records, as every draft does (`forgetDrafts()`).
+2. **A refused claim opens again.** Its draft leaves the phone when it is sent, and the only button on its refusal is OK, which deletes it (`screens/conflicts-screen.tsx:97`). The lines are gone. *Open the claim again* puts the lines, amounts and receipts back as the claim being filled, and names what was refused. If another claim is being filled, it asks first and loses neither. The two sentences that say to make the claim again change with it.
+3. **Receipts of a claim left without saving go.** `leave()` (`screens/expenses-screen.tsx:92`) clears the draft and leaves the photos, which still go to the office. Drop those not sent yet (`engine.removePhoto()`); point 6 takes the others. Not for a claim the office already has.
+4. **Survey remarks can be emptied.** `survey-screen.tsx:116` leaves an empty answer out, and `projects.survey.save` cannot be told of one (`commands/projects/survey.ts:61`; the contract's remarks need one letter). An emptied field is sent as emptied and merges by its time like any other. An older app that does not send it loses nothing.
+5. **A checklist number takes a decimal comma.** `jobs/checklist-screen.tsx:122` reads it with `Number()`, so "1,5" is refused as missing. Use the survey's `numberOf()` (`capture/draft-kinds.ts:43`) in both, and try the claim's amounts too.
+6. **The office drops field photos no record names.** "Remove this photo" acts on the phone only, so one already sent stays at the office; the sweep takes only uploads never finished (`commands/files/sweep-uploads.ts:31`).
+   - A finished file of the app's purposes that no record names, 60 days after it came, is retired and deleted as fu-files-guides' replaced papers are, with one audit row a file. The 60 days are a named default (the lead confirms it): a phone can be weeks without a signal, and its record must still find its photo.
+   - The records that name a file are found in the schema, by purpose, with a test that fails when a new column appears.
+   - A record that arrives after its photo was dropped is refused with a sentence that says to take the photo again, and the phone keeps the rest.
+   - A legal hold stops it, as it stops every other deletion of files.
+7. **Printed papers whose record failed are found.** The worker stores a PDF before it records it (`workers/pdf/render-job.ts:246` on `fix/fu-files-guides`); if every try to record it fails, the bytes stay under a key no row names. The same hourly job lists the keys of the printed purposes, a page at a time, and deletes one older than a day that no file row names. It never deletes a key that has a row, whatever its state. fu-label-files (question 5) left this open.
+8. **A changed clock does not lose the place** (only if it is small). A phone whose clock was changed by more than 30 seconds since its last sync finds no place until it syncs (`capture/position.ts:44`). It fails on the safe side: "No place was sent". Compare the fix with the time the phone has counted since the reading was asked for, which no change of clock moves.
+
+**Early check:** points 4, 6 and 7 on the server, with their tests. Then `report: fu-phone-keeps early check`, and stop.
+
+### Tests, each seen to fail on the old code first
+- The app closed at each step between the shutter and the end of the search, for a check-in and a signature: one record, the time of the press, never two. `session-random.test.ts` gets both.
+- A claim refused for each reason, opened again, corrected and sent; with another claim being filled; twice.
+- A claim left before, during and after its receipt's upload.
+- Remarks emptied on the phone while the office changed them, in both orders; an older app's save.
+- "1,5", "1.5", "1,5,0", a blank and a number outside its limits.
+- The sweeps: each purpose with and without a record, one day before and after the limit, a legal hold, two companies, a store that refuses, a run that stops half way, a record that arrives late. `EXPLAIN (ANALYZE)` at volume.
+
+### Files owned
+`apps/field/src/`: `screens/check-in-screen.tsx`, `expenses-screen.tsx`, `conflicts-screen.tsx`; `jobs/signature-screen.tsx`, `survey-screen.tsx`, `checklist-screen.tsx`, `job-actions.ts`; `capture/`; `sync/describe.ts`, and `sync/engine.ts` for these points; their tests. Server: `packages/contracts/src/projects/surveys.ts`, `packages/domain/src/commands/projects/survey.ts`, the sweep's command, query and worker beside `workers/files/sweep-retired.ts`, its line in the schedules, one migration; the lines of SECURITY and DATABASE on what is kept.
+
+### Do not touch
+Sign-in, sign-out, the lock and the emptying of a phone (`auth/`; fu-phone-signout, fu-phone-empty); how photos are sent (`uploads/uploader.ts`); package label sheets (fu-label-files); `render-job.ts` itself; WhatsApp media; the look of the app (`vs-field`).
+
+### Review checklist
+- No path deletes a file that a record names, or one whose record can still come within the limit.
+- An app closed at any moment leaves one record or an open draft, never neither.
+- A selfie stays on the phone no longer than the rule for drafts allows, and no other person sees it.
+- An older app goes on working with the new server.
+- The sentences are true: nothing says a photo is gone from the office before it is.
+
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: <slug> <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: <slug> blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+## Report
+
+**24-12-2026, 13:50 UTC (19:20 IST), seat 13 is alive (lane 963).** The usage limit stopped both agents from about 13:25 to 13:40 UTC, and a lock left behind by a killed run held every check from 09:42 to 11:12; nothing was lost.
+- **871, `vs-field-2` fixes:** all 13 are built and pushed (`e85555a67`), and the field suite passes, 679 tests. The last full security suite has one red test, in `field-day.test.ts`, which is being looked at. It waits for that and for its report.
+- **838, `fu-phone-keeps`:** the server's points and the phone's are written and pushed (`aeb810080`), with a type error and a lint error left to mend. It waits for 871, whose branch it takes in: one agent does both.
+- **895, `vs-customers`:** every screen is written and has been opened once (`55aa4bbbf`); 3 of 3,193 web unit tests are red and lint is running. It waits for the machine, then come the journeys and the pictures.
+
+## Review

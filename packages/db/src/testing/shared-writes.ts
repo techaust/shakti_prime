@@ -185,6 +185,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
   ingest_lead_write: { rule: 'platform', reason: CUSTOMER },
+  printed_keys_record: { rule: 'platform', reason: RETENTION },
   purge_import_rows: { rule: 'platform', reason: RETENTION },
   record_import_files_deleted: { rule: 'platform', reason: RETENTION },
   record_import_identity_check: { rule: 'platform', reason: RETENTION },
@@ -201,6 +202,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   tally_connector_alerted: { rule: 'platform', reason: TALLY },
   tally_heartbeat_write: { rule: 'platform', reason: "The connector's own row." },
   tally_update_report_write: { rule: 'platform', reason: "The connector's own update." },
+  unused_files_retire: { rule: 'platform', reason: RETENTION },
   webhook_claim: { rule: 'platform', reason: 'A delivery belongs to no company when claimed.' },
   webhook_mark: { rule: 'platform', reason: 'The outcome of a delivery the worker holds.' },
   webhook_purge: { rule: 'platform', reason: RETENTION },
@@ -259,6 +261,10 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
     writes: ['privacy_incidents'],
     reason:
       'A lost phone that says it is empty puts that time, and nothing else, on the incidents recorded for it, in every company that recorded one.',
+  },
+  record_team_change: {
+    writes: ['team_membership_changes'],
+    reason: "The team of the role just saved or taken away, in the role's own company.",
   },
   subsidy_gates_history: {
     writes: ['subsidy_gate_events'],

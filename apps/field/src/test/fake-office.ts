@@ -345,6 +345,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
             occurredAt: input.at,
             attendanceSiteId: null,
             projectId: input.projectId ?? null,
+            siteId: input.siteId ?? null,
           });
           effect();
         }
@@ -465,8 +466,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
             kept.push(field);
             continue;
           }
-          if (sent[field] !== answers[field]) fieldStamps.set(field, { at: clock, by });
-          answers[field] = sent[field];
+          // Null is an answer the person emptied: it leaves the answers, and its time is kept.
+          const value = sent[field] ?? undefined;
+          if (value !== answers[field]) fieldStamps.set(field, { at: clock, by });
+          answers[field] = value;
         }
         stamps.set(id, fieldStamps);
         const record = {
@@ -474,7 +477,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           projectId: input.projectId,
           kind: 'pump',
           state: 'open',
-          answers,
+          answers: Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)),
           answeredAt: Object.fromEntries(
             [...fieldStamps].map(([f, st]) => [f, new Date(st.at).toISOString()]),
           ),

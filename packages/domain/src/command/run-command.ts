@@ -263,10 +263,12 @@ export const RUNNER_REASONS = [
 
 /**
  * Constraints any command may meet, with their catalogue reason: a write to a customer the
- * retention job has anonymised (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9).
+ * retention job has anonymised (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9), and a record
+ * whose photo the files sweep dropped a moment before (`app.refuse_unused_file()`).
  */
 export const SHARED_CONSTRAINT_REASONS: Readonly<Record<string, string>> = {
   customer_anonymised: 'customer_anonymised',
+  file_unused: 'file_unused',
 };
 
 /** A PostgreSQL SQLSTATE: five digits or capitals. Driver codes such as ECONNREFUSED are not. */

@@ -187,6 +187,13 @@ export type UpdateItemInput = z.input<typeof UpdateItemInput>;
 export const ArchiveItemInput = z.object({ itemId: IdSchema }).strict();
 export type ArchiveItemInput = z.infer<typeof ArchiveItemInput>;
 
+/**
+ * `catalogue.item.restore`: an item the undo of an items file took out of sale is sold again. Only
+ * an import that finds its code again runs it, for that row.
+ */
+export const RestoreItemInput = z.object({ itemId: IdSchema }).strict();
+export type RestoreItemInput = z.infer<typeof RestoreItemInput>;
+
 const KitComponents = z
   .array(z.object({ itemId: IdSchema, qty: QuantitySchema }).strict())
   .min(1)

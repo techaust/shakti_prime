@@ -190,7 +190,11 @@ export class PhotoModel extends Model {
   }
 }
 
-export type OutboxStatus = 'pending' | 'conflict' | 'rejected';
+/**
+ * Waiting to be sent; for the person's choice; refused; or `sent`: the office has it, and it stands
+ * for the office's own record of it until a pull has brought that.
+ */
+export type OutboxStatus = 'pending' | 'conflict' | 'rejected' | 'sent';
 
 /** A command made offline, waiting to be sent or for the person's choice. */
 export class OutboxModel extends Model {
@@ -229,7 +233,10 @@ export class OutboxModel extends Model {
     const value = this._getRaw('reason');
     return typeof value === 'string' && value !== '' ? value : null;
   }
-  /** The record as the server holds it, sent with a conflict; null when it is gone. */
+  /**
+   * The record as the server holds it, sent with a conflict; null when it is gone. On a change of a
+   * claim not sent yet, what the office's claim held when the person began it (`NewCommand.from`).
+   */
   get server(): Record<string, unknown> | null {
     const value = this._getRaw('server');
     return typeof value === 'string' && value !== ''

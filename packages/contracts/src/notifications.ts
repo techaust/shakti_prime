@@ -39,6 +39,10 @@ const Count = z.number().int().min(0);
  * - `whatsapp_quote_not_sent`: a quote you marked sent on WhatsApp did not go to the customer (no
  *   chat, no consent, the number stopped messages, or the company's template not approved), so
  *   it is for you to share another way (§7.1).
+ * - `visit_cancel_not_told`: a confirmed visit was cancelled and its customer was not told on
+ *   WhatsApp (no chat, no consent, a STOP, the company's template not approved, the message not
+ *   taken or not delivered by WhatsApp, or too late), so whoever cancelled it calls them; the
+ *   project's people when the platform did, or whoever did may get no notice.
  * - `missed_call`: a customer gave your lead a missed call, and a callback is due for you
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
@@ -126,6 +130,8 @@ export const NOTICE_TYPES = [
   'visit_cancelled',
   'qc_rejected',
   'material_dispatched',
+  // A visit cancelled whose customer WhatsApp could not tell.
+  'visit_cancel_not_told',
   // fu-phone-empty: a lost phone is being emptied, for the register of privacy incidents.
   'phone_being_emptied',
 ] as const;
@@ -693,6 +699,20 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       slotId: IdSchema,
       projectId: IdSchema,
+    })
+    .strict(),
+  // A visit cancelled whose customer was not told on WhatsApp: whoever cancelled it is told, or
+  // the project's people when the platform did or that person may get no notice, once for the act's
+  // visits (`slotId` is the last of them); nobody once the customer was erased. The milestone,
+  // messaging and webhook workers ask for it themselves, naming their event or the message.
+  z
+    .object({
+      event: z.literal('projects.visit.cancel_not_told'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+      slotId: IdSchema,
+      cancelledBy: IdSchema.nullable(),
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.

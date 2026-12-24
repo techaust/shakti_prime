@@ -172,24 +172,22 @@ function JobSignature({
     // pad to be accepted again.
     const signatureId = draft.value.signatureId ?? engine.newRecordId();
     change((now) => ({ ...now, signatureId }));
-    void place
-      .here()
-      .then((position) =>
-        recordSignature(engine, files, {
-          entityId: project.entityId,
-          projectId,
-          signatureId,
-          handoverStepId: handover.id,
-          strokes,
-          pad,
-          signerName: name,
-          position,
-          at,
-        }),
-      )
+    // The place of the press, however long the phone looks for it: the signature is kept before.
+    const here = place.here();
+    void recordSignature(engine, files, {
+      entityId: project.entityId,
+      projectId,
+      signatureId,
+      handoverStepId: handover.id,
+      strokes,
+      pad,
+      signerName: name,
+      position: () => here,
+      at,
+    })
       .then(
         () => {
-          // What was drawn or typed again while the phone found its place stays.
+          // What was drawn or typed again while it was being kept stays.
           change((now) => (now.strokes === strokes && now.name === name ? undefined : now));
           setAgain(false);
           setFull(false);
