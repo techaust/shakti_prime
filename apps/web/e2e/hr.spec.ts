@@ -648,7 +648,7 @@ test.describe('as HR, somebody new on the staff', () => {
     await under.selectOption({ label: manager });
     // Leaving asks first, and keeps what was chosen.
     await page.getByRole('link', { name: 'Cancel' }).click();
-    const leaving = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    const leaving = page.getByRole('dialog', { name: 'Leave without saving?' });
     await leaving.getByRole('button', { name: 'Keep editing' }).click();
     await page.getByRole('button', { name: 'Save the details' }).click();
     await expect(page.getByText('Details saved.')).toBeVisible();
