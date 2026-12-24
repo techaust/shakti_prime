@@ -354,6 +354,31 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 **Questions for the lead:** seat 3's four stand, and this seat adds one.
 5. A proforma with nothing due still shows the bank account and the UPI ID, so that a customer may pay early. Is that wanted, or should the box show them only when something is asked for?
 
+### Fixes, 24-12-2026, seat 15 (lane 853), in the cloud
+
+The six findings of the review, as the lead answered them, then `main` (#478, and #483 once it had merged).
+
+| # | What changed | Its test, seen to fail without the change |
+|---|---|---|
+| 1 | Every page of a cancelled proforma, challan and purchase order says "Cancelled on" and the day in India, over the foot in red. The day of a challan and an order is their `state_changed_at`, answered by both definers only while the state is `cancelled`; the reason is in neither answer of a challan, and on no paper. Version 1 of an order, as approved, stays unmarked | `paper`, `templates`, `challan-template` and `purchase-order-template` tests: 4 failed with the foot's words taken out, 1 with the order's alone. `print-pdf.spec.ts` reads every page of a proforma of 40 lines, an order of 60 and a challan of 40: failed |
+| 2 | A dispatch cancelled after its challan was numbered asks for the challan again as version 2. `delivery_challans.cancelled_pdf_file_id` holds the marked file beside the first, `app.attach_challan_pdf()` takes the version, and lets version 2 in for a cancelled dispatch alone, once. The dispatch sheet opens the marked one, says that it is being prepared until then, and says that an earlier one was printed | The cancel asking for version 1 again: 1 failed. The definer without "only when cancelled", then without "once": 1 failed each. The worker without its two refusals: 1 failed each |
+| 3 | A payment the customer's loan holds back is not asked for: the box says "Nothing to pay now" and what the payment waits for, with no amount and no code to pay. The payments' table still lists it, with "once the loan is paid out" | `proforma-ask.test.ts`: 1 failed. The definer never saying it: 1 failed |
+| 4 | One line under the payments, "The rest of the total is not asked for.", when a payment was waived; not on a cancelled proforma | `documents.test.ts`: 1 failed |
+| 5 | On a cancelled order the vendor and the place of supply keep a least width | `print.spec.ts`, with a long address between them, counting lines at 180 mm: failed |
+| 6 | The fixture's challans have line values from the tax engine, and their total is their sum | `figures.test.ts`: 10 failed with the old total |
+
+**The migrations** are `0461_vs_print_cancelled_challan` (made from the schema) and `0462_vs_print_papers`. For the hours when `main` ended at 0454 the numbers jumped while the journal's places did not, which the journal test and `renumber-migrations.mjs` both take; since #483 there is no gap. No later migration of `main` redefines one of the five functions. `pnpm db:generate` reports no changes.
+
+**Taking `main` in** needed hands in three places: `en.json` (both sides' words of the count sheet), `docs/08-design-system.md` (this slice's row of print templates, `main`'s landing page) and `stock-count-template.ts`: the sentence `main` prints for a serial found in another bin, and the one beside the net value, now stand in this slice's sheet, and `main`'s tests of them pass.
+
+**Decided here**
+1. Two columns, so neither file replaces the other and an event delivered twice changes nothing.
+2. A dispatch cancelled before its challan was printed prints the marked one only, so the screen never speaks of an earlier one that nobody has.
+3. A challan cancelled before it had a number prints nothing.
+4. The marked challan's file has the same name as the first, as the order's has.
+5. The test's record of the figures before the slice (`figures-before.json`) was read again for the five challans, from the old template at `6595a94ca`, because their fixture's values changed. The other papers' records are untouched.
+6. `render-job.ts`, the dispatch sheet's page and `dispatch-actions.tsx` are outside the files this slice owns; finding 2 needs them.
+
 ### 24-12-2026, the lead's answers to the five questions
 
 1. The first stands: a paper that was sent is never printed again with other figures. 2. Read: it stays as it is. 3 and 4. Yes, the day: "Cancelled on 24-12-2026", on the challan and on the purchase order, from what the record already holds; it goes with the fixes of the review. No reason on either, since the driver and the vendor read them. 5. Wanted: the bank account and the UPI ID stand on every proforma, under words that ask for nothing when nothing is due.
