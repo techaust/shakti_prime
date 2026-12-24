@@ -81,6 +81,7 @@ export {
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
   SALES_ORDER_STATES,
+  DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
   TARGET_METRICS,
   TARGET_PERIODS,
@@ -167,6 +168,8 @@ export {
   ITEM_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
+  PRICE_SHEET_VIEWS,
+  PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
 // Settings for calling, scoring, stages and commission.

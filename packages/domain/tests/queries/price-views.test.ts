@@ -275,6 +275,17 @@ describe('the items with every tier’s price', () => {
     expect(caller.page.stockShown).toBe('none');
     expect(caller.stock.pump).toBeNull();
     expect(caller.prices).toEqual(counts.prices);
+    // The item's own page says the same of it as its row does.
+    const alone = async (who: Principal, itemId: string, entityId?: number) => {
+      const page = await asPrincipal(who, (ctx) =>
+        readPricesOnLists(ctx, { itemId, ...(entityId === undefined ? {} : { entityId }) }, NOW),
+      );
+      return [page.stockShown, page.stock?.status ?? null, page.stock?.free ?? null];
+    };
+    expect(await alone(exec, items.pump, E)).toEqual(['counts', 'covered', '3.000']);
+    expect(await alone(quoter, items.half, E)).toEqual(['status', 'partly_covered', null]);
+    expect(await alone(exec, items.service, E)).toEqual(['counts', null, null]);
+    expect(await alone(exec, items.pump)).toEqual(['none', null, null]);
   });
 });
 
@@ -370,6 +381,13 @@ describe('a price list typed down', () => {
         expect(seen.size, view).toBe(counts?.[view]);
       }
     }
+  });
+
+  it('gives one item alone with the counts of the whole search, as after a price is typed', async () => {
+    const one = await sheet(exec, lists.aOwnDraft, { view: 'all', rowId: items.pump });
+    expect(rows(one)).toEqual([['pump', '900.00', '899.95', '-0.05']]);
+    expect(one.nextCursor).toBeNull();
+    expect(one.counts).toEqual({ not_priced: 3, changed: 3, all: 7 });
   });
 
   it('is not found for a list of a company outside the request', async () => {

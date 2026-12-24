@@ -83,12 +83,14 @@ export const PricedKitRowDto = z
   .strict();
 export type PricedKitRowDto = z.infer<typeof PricedKitRowDto>;
 
+/** Which stock a page shows: how many are free, only whether there is, or none. */
+const StockShownSchema = z.enum(['counts', 'status', 'none']);
+
 const pageFacts = {
   tiers: z.array(TierListDto),
   /** With every company: the companies in which a list of their own is used instead. */
   ownListEntityIds: z.array(EntityIdSchema),
-  /** Which stock the page shows: how many are free, only whether there is, or none. */
-  stockShown: z.enum(['counts', 'status', 'none']),
+  stockShown: StockShownSchema,
 };
 export const PricedItemPageDto = pageOf(PricedItemRowDto).extend(pageFacts).strict();
 export type PricedItemPageDto = z.infer<typeof PricedItemPageDto>;
@@ -164,6 +166,8 @@ export const ReadPriceSheetInput = z
     view: PriceSheetViewSchema.default('not_priced'),
     q: SearchSchema.optional(),
     category: z.union([ItemCategorySchema, z.literal('kit')]).optional(),
+    /** One item or kit alone, as it stands after its price was typed; the counts stay whole. */
+    rowId: IdSchema.optional(),
     cursor: CursorSchema.optional(),
     limit: PageSizeSchema,
   })
@@ -196,6 +200,9 @@ export const PricesOnListsDto = z
     lists: z.array(PriceListDto.extend({ price: MoneySchema.nullable() }).strict()),
     /** With every company: the companies in which a list of their own is used instead. */
     ownListEntityIds: z.array(EntityIdSchema),
+    /** What one of it finds in the company's stock, by `stockShown`; null as on a row of the list. */
+    stock: OneInStockDto.nullable(),
+    stockShown: StockShownSchema,
   })
   .strict();
 export type PricesOnListsDto = z.infer<typeof PricesOnListsDto>;

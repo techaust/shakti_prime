@@ -11,6 +11,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { parseQueryInput } from '../parse-input';
 import { toPriceListDto, type PriceListFacts } from './list-state';
+import { stockOf, stockShown } from './priced-items';
 import { checkPriceReader, ownListCompanies, requireCompany, tierLists } from './price-readers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -114,7 +115,8 @@ export function pricesOnListsQuery(
 /**
  * One item or kit on its own page: each tier's price today and whose list it is, and its price on
  * every list that may still change, so a price waiting on a draft or a list to come shows its day,
- * and Set a price can choose among them. Selling prices only.
+ * and Set a price can choose among them; and whether one of it is there, as its row on the list
+ * says. Selling prices only.
  */
 export async function readPricesOnLists(
   ctx: Ctx,
@@ -143,7 +145,12 @@ export async function readPricesOnLists(
   )) as unknown as (ListRow & { price: string | null })[];
   // A list in use may still change, so today's prices are among the rows.
   const priceOn = new Map(rows.map((row) => [row.id, row.price]));
+  const id = input.itemId ?? input.kitId ?? '';
+  const shown = stockShown(ctx, input.entityId);
+  const stock = await stockOf(ctx, input.entityId, shown, isItem ? 'itemId' : 'kitId', [id]);
   return PricesOnListsDto.parse({
+    stock: stock(id),
+    stockShown: shown,
     today: tiers.map((tier) => ({ ...tier, price: priceOn.get(tier.priceListId ?? '') ?? null })),
     lists: rows.map((row) => ({ ...listDto(row, today), price: row.price })),
     ownListEntityIds: input.entityId === undefined ? await ownListCompanies(ctx, today) : [],

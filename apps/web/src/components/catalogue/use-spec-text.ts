@@ -1,5 +1,3 @@
-'use client';
-
 import type { ItemCategory, ItemUnit } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { oneOf, wordsOf } from '../../screens/words';

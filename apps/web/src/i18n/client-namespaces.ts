@@ -68,7 +68,7 @@ export const CLIENT_SCOPES = {
     'qualification',
     'sizing',
   ],
-  '/catalogue': ['catalogue', 'common'],
+  '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes.
   '/procurement': ['common', 'files', 'procurement', 'scan'],
   // H1 stock ledger
@@ -151,7 +151,7 @@ export const CLIENT_SCOPES = {
     'projects',
     'quotes',
   ],
-  '/price-master': ['catalogue', 'common', 'priceMaster'],
+  '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.

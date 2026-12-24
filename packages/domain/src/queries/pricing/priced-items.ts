@@ -159,7 +159,10 @@ async function pricesOf(
  * Whether the page shows stock: a company's only, how many are free for a reader of stock, and
  * whether there is any for a person who may quote (question 4 (a) of docs/03-roadmap-appendix/phase3.md).
  */
-function stockShown(ctx: Ctx, entityId: number | undefined): PricedItemPageDto['stockShown'] {
+export function stockShown(
+  ctx: Ctx,
+  entityId: number | undefined,
+): PricedItemPageDto['stockShown'] {
   if (entityId === undefined) return 'none';
   if (readsStockCounts(ctx.principal)) return 'counts';
   return hasGrant(ctx.principal.permissions, 'sales.quote.create', 'own') ? 'status' : 'none';
@@ -171,7 +174,7 @@ function stockShown(ctx: Ctx, entityId: number | undefined): PricedItemPageDto['
  * covered though one of each could be made: a kit is made whole, so partly covered means that at
  * least one can be.
  */
-async function stockOf(
+export async function stockOf(
   ctx: Ctx,
   entityId: number | undefined,
   shown: PricedItemPageDto['stockShown'],

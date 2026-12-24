@@ -94,7 +94,8 @@ export function priceSheetQuery(input: Filter, lists: Lists): SQL {
     select s.kind, s.id, s.sku, s.name, s.unit, s.today::text as today, s.price::text as price,
            (s.price - s.today)::numeric(14, 2)::text as change, ${sortText(order)} as "sortValue"
       from ${sheetRows(input, lists)}
-     where ${VIEW_WHERE[input.view]} ${after === undefined ? sql`` : sql`and ${after}`}
+     where ${VIEW_WHERE[input.view]}
+       ${input.rowId === undefined ? sql`` : sql`and s.id = ${input.rowId}::uuid`} ${after === undefined ? sql`` : sql`and ${after}`}
      order by ${sql.join(orderTerms(order), sql`, `)}
      limit ${input.limit + 1}`;
 }

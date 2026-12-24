@@ -5,11 +5,14 @@ import {
   ArchivePriceListInput,
   CreatePriceListInput,
   SetPriceInput,
-  type KitPricePageDto,
   type PriceChangePageDto,
+  type PricedItemPageDto,
+  type PricedKitPageDto,
   type PriceListDto,
   type PriceListItemDto,
-  type PricePageDto,
+  type PriceListOverviewDto,
+  type PriceSheetDto,
+  type PricesOnListsDto,
   type UnpricedCountDto,
 } from '@shakti/contracts';
 import {
@@ -19,10 +22,12 @@ import {
   createPriceList as createPriceListCommand,
   executeCommand,
   executeQuery,
-  listKitPrices as listKitPricesQuery,
   listPriceChanges as listPriceChangesQuery,
-  listPriceLists as listPriceListsQuery,
-  listPrices as listPricesQuery,
+  listPricedItems as listPricedItemsQuery,
+  listPricedKits as listPricedKitsQuery,
+  readPriceLists as readPriceListsQuery,
+  readPriceSheet as readPriceSheetQuery,
+  readPricesOnLists as readPricesOnListsQuery,
   requestCoversAllCompanies,
   setPrice as setPriceCommand,
 } from '@shakti/domain';
@@ -48,25 +53,77 @@ export async function setPrice(
   });
 }
 
-/** Price Master: the price lists the caller can read. */
-export async function listPriceLists(): Promise<ActionResult<PriceListDto[]>> {
-  return toResult('listPriceLists', async () => {
+/** Prices and items: the items with every tier's price in use, a page at a time. */
+export async function listPricedItems(rawInput: unknown): Promise<ActionResult<PricedItemPageDto>> {
+  return toResult('listPricedItems', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listPriceListsQuery(context), {
-      name: 'listPriceLists',
-    });
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listPricedItemsQuery(context, rawInput),
+      { name: 'listPricedItems' },
+    );
   });
 }
 
-/** Price Master: the items of one list with their selling price, a page at a time. */
-export async function listPrices(rawInput: unknown): Promise<ActionResult<PricePageDto>> {
-  return toResult('listPrices', async () => {
+/** Prices and items › Kits: the kits with every tier's price in use, a page at a time. */
+export async function listPricedKits(rawInput: unknown): Promise<ActionResult<PricedKitPageDto>> {
+  return toResult('listPricedKits', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listPricesQuery(context, rawInput), {
-      name: 'listPrices',
-    });
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listPricedKitsQuery(context, rawInput),
+      { name: 'listPricedKits' },
+    );
+  });
+}
+
+/** Prices and items › Price lists: each list with how many items and kits it leaves out. */
+export async function readPriceLists(
+  rawInput: unknown,
+): Promise<ActionResult<PriceListOverviewDto>> {
+  return toResult('readPriceLists', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readPriceListsQuery(context, rawInput),
+      { name: 'readPriceLists' },
+    );
+  });
+}
+
+/** One price list typed down, held against the prices of today, a page at a time. */
+export async function readPriceSheet(rawInput: unknown): Promise<ActionResult<PriceSheetDto>> {
+  return toResult('readPriceSheet', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readPriceSheetQuery(context, rawInput),
+      { name: 'readPriceSheet' },
+    );
+  });
+}
+
+/** One item's or kit's price today, and on every list that may still change. */
+export async function readPricesOnLists(
+  rawInput: unknown,
+): Promise<ActionResult<PricesOnListsDto>> {
+  return toResult('readPricesOnLists', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => readPricesOnListsQuery(context, rawInput),
+      { name: 'readPricesOnLists' },
+    );
   });
 }
 
@@ -104,20 +161,6 @@ export async function approvePriceList(
       approvePriceListCommand,
       input,
       commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/** Price Master › Kits: the kits of one list with their selling price, a page at a time. */
-export async function listKitPrices(rawInput: unknown): Promise<ActionResult<KitPricePageDto>> {
-  return toResult('listKitPrices', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => listKitPricesQuery(context, rawInput),
-      { name: 'listKitPrices' },
     );
   });
 }

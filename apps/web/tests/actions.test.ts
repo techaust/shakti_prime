@@ -113,7 +113,7 @@ const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
-const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
+const { readPriceLists, readPriceSheet, setPrice } = await import('../src/actions/pricing');
 const {
   clearSignInLock,
   getRoleGrants,
@@ -1137,25 +1137,34 @@ describe('command and query actions answer a result, never a thrown error (revie
 
   it('read price lists and prices, and keep price changes to an Executive', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    const lists = ok(await listPriceLists());
+    const { lists } = ok(await readPriceLists({}));
     const list = lists[0];
     if (list !== undefined) {
-      const page = ok(await listPrices({ priceListId: list.id, limit: 2 }));
+      const page = ok(
+        await readPriceSheet({ priceListId: list.id, view: 'all', category: 'pump', limit: 2 }),
+      );
       expect(page.items.length).toBeLessThanOrEqual(2);
       for (const row of page.items) expect(row).not.toHaveProperty('cost');
       if (page.nextCursor !== null) {
-        const next = ok(await listPrices({ priceListId: list.id, cursor: page.nextCursor }));
-        const seen = new Set(page.items.map((r) => r.itemId));
-        for (const row of next.items) expect(seen.has(row.itemId)).toBe(false);
+        const next = ok(
+          await readPriceSheet({
+            priceListId: list.id,
+            view: 'all',
+            category: 'pump',
+            cursor: page.nextCursor,
+          }),
+        );
+        const seen = new Set(page.items.map((r) => r.id));
+        for (const row of next.items) expect(seen.has(row.id)).toBe(false);
       }
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.itemId, price: '100.00' }),
+          setPrice({ priceListId: list.id, itemId: item.id, price: '100.00' }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }
-    await expect(listPrices({ priceListId: 'nope' })).resolves.toMatchObject({
+    await expect(readPriceSheet({ priceListId: 'nope' })).resolves.toMatchObject({
       ok: false,
       error: 'validation_failed',
     });
