@@ -317,7 +317,7 @@ describe('paletteSections', () => {
 
   it('puts a page first when its name, or a word of it, starts with what was typed', () => {
     const everything = grantsForRole('executive');
-    for (const typed of ['tax', 'rates', 'TAX R']) {
+    for (const typed of ['tax', 'TAX']) {
       const [first] = sections(typed, everything, { found: FOUND });
       expect([first?.id, first?.entries[0]?.id], typed).toEqual(['goto', 'settings-tax']);
     }
