@@ -118,7 +118,9 @@ export async function ReportFigures({
       : '';
   const comparison = ({ kind, moved }: ReportFigure, first: boolean): FigureComparison => {
     if (earlier.state !== 'read') return { text: t(`compare.${earlier.state}`), sense: 'same' };
-    if (nothingBefore) return { text: t('compare.nothing'), sense: 'same' };
+    if (nothingBefore) {
+      return { text: t(first ? 'compare.nothing' : 'compare.nothingShort'), sense: 'same' };
+    }
     if (moved === null) return { text: t('compare.noFigure'), sense: 'same' };
     if (moved.went === 'same') {
       return { text: first ? t('compare.firstSame', { than }) : t('compare.same'), sense: 'same' };
@@ -161,9 +163,12 @@ export async function ReportFigures({
 /** A report whose answer has come, or why it has not: its choices stay above it either way. */
 export async function ReportOf<T>({
   answer,
+  title,
   children,
 }: {
   answer: ActionResult<T>;
+  /** What did not open, for a page that is no report. */
+  title?: string;
   children: (report: T) => ReactNode;
 }) {
   if (answer.ok) return children(answer.data);
@@ -173,7 +178,7 @@ export async function ReportOf<T>({
   const reason = answer.error;
   return (
     <ReportFailed
-      title={t('title')}
+      title={title ?? t('title')}
       // What the person can mend is said as it is; anything else is ours.
       detail={reason === 'internal' ? t('detail') : errors(reason)}
       reference={

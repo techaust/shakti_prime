@@ -85,6 +85,7 @@ export async function QuotesReport({
       <WithEarlier earlier={earlier}>
         {(days) => {
           const then = days.state === 'read' ? days.data.totals : null;
+          const nothing = then?.quotes === 0;
           const counted = (id: 'quotes' | 'accepted' | 'orders', label: string) => ({
             id,
             label,
@@ -98,7 +99,7 @@ export async function QuotesReport({
                 period={period}
                 of="quotes"
                 earlier={days}
-                nothingBefore={then?.quotes === 0}
+                nothingBefore={nothing}
                 figures={[
                   counted('quotes', t('figures.quotes')),
                   counted('accepted', t('figures.accepted')),
@@ -115,7 +116,7 @@ export async function QuotesReport({
               {totals.quotes === 0 ? null : (
                 <BarChart
                   caption={t('chart.quotesTitle')}
-                  summary={t('chart.leadsSummary')}
+                  summary={t(nothing ? 'chart.quotesAlone' : 'chart.besideSummary')}
                   nameLabel={t('chart.name')}
                   valueLabel={t('chart.number')}
                   emptyText={t('chart.empty')}
@@ -124,7 +125,9 @@ export async function QuotesReport({
                     name: t(`chart.${name}`),
                     value: totals[id],
                     text: formatCount(totals[id]),
-                    ...beforeOf(days, then?.[id], (n) => t('chart.before', { n: formatCount(n) })),
+                    ...beforeOf(days, nothing ? null : then?.[id], (n) =>
+                      t('chart.before', { n: formatCount(n) }),
+                    ),
                   }))}
                 />
               )}

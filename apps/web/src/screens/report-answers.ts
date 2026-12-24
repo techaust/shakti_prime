@@ -159,12 +159,11 @@ export function stepsAnswer(
           }),
     ];
   }
-  const [slowest, another] = most(
-    rows.filter((row) => row.medianDays !== null),
-    (row) => row.medianDays ?? 0,
-  );
+  const timed = rows.filter((row) => row.medianDays !== null);
+  if (timed.length === 0) return [said('noStepDone', { ...counted('projects', projects) })];
+  const [slowest, another] = most(timed, (row) => row.medianDays ?? 0);
   if (slowest === undefined) {
-    return [said('noStepDone', { ...counted('projects', projects) })];
+    return [said('projectsStarted', { ...counted('projects', projects) }), said('stepsQuick')];
   }
   if (another !== undefined) return [said('projectsStarted', { ...counted('projects', projects) })];
   return [

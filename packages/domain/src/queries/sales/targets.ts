@@ -350,7 +350,10 @@ interface HistoryRow extends Record<string, unknown> {
   value: string;
   set_at: Date | string;
   set_by_name: string | null;
-  /** The value it replaced; null for none. */
+}
+
+/** A target as it was set, with the value it replaced; null for none. */
+interface ChangeRow extends HistoryRow {
   was: string | null;
 }
 
@@ -382,7 +385,7 @@ export function targetHistorySql(entityId: number, limit: number) {
      limit ${limit}`;
 }
 
-const toDto = (r: Omit<HistoryRow, 'was'>) => ({
+const toDto = (r: HistoryRow) => ({
   id: r.id,
   entityId: r.entity_id,
   scope: r.scope,
@@ -593,7 +596,7 @@ export async function targetsGrid(
     begun ? actualsOf(ctx, entityId, period, startsOn, callers) : null,
     begun && period !== 'day' ? companyPeriodGone(ctx, entityId, startsOn, endsOn, now) : null,
     ctx.tx.execute(targetHistorySql(entityId, input.historyLimit)) as unknown as Promise<
-      HistoryRow[]
+      ChangeRow[]
     >,
   ]);
   /** What a row did: a person's own figure, or a team's callers together. */

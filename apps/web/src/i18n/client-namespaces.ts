@@ -198,7 +198,8 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['targets'],
+  // The question before targets typed and not saved are left.
+  '/targets': ['common', 'targets', 'unsaved'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;

@@ -106,7 +106,8 @@ export async function DeliveryReport({
           );
         }}
       </WithEarlier>
-      {totals.delivered === 0 ? null : (
+      {/* Nothing delivered yet, or everything within the day: no length to draw. */}
+      {(totals.p90Days ?? 0) === 0 ? null : (
         <BarChart
           caption={t('chart.deliveryTitle')}
           summary={t('chart.daysSummary')}

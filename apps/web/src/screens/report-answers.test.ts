@@ -23,7 +23,9 @@ import {
 const t = createTranslator({ locale: 'en', messages: en, namespace: 'reportPages.say' });
 /** The sentences as a person reads them, with what stands out between stars. */
 const read = (answer: readonly Said[]) =>
-  answer.map(({ say, values }) => t.markup(say, { ...values, b: (words) => `*${words}*` })).join(' ');
+  answer
+    .map(({ say, values }) => t.markup(say, { ...values, b: (words) => `*${words}*` }))
+    .join(' ');
 
 const lead = (
   key: string | null,
@@ -159,7 +161,22 @@ describe('the other answers', () => {
         }),
       ),
     ).toBe(
-      'Half of the delivered orders took *3.5 days or less*, and 9 in 10 took up to 11 days. 2 orders are still open, the oldest for 20 days.',
+      'Orders usually took *3.5 days*, and 9 in 10 took no longer than 11 days. 2 orders are still open, the oldest for 20 days.',
+    );
+    // Deliveries on the day itself round to nought days.
+    expect(
+      read(
+        deliveryAnswer({
+          orders: 2,
+          delivered: 1,
+          open: 1,
+          medianDays: 0,
+          p90Days: 0,
+          oldestOpenDays: 0,
+        }),
+      ),
+    ).toBe(
+      'Orders usually took *less than a day*, and 9 in 10 took no longer than a day. 1 order is still open, for less than a day.',
     );
   });
 
@@ -204,6 +221,9 @@ describe('the other answers', () => {
     expect(cycle({ rows: [step('Survey', 3), step('Load', 3)] })).toBe(
       '26 projects started in these days.',
     );
+    expect(cycle({ projects: 2, rows: [step('Survey', 0), step('Load', 0)] })).toBe(
+      '2 projects started in these days. Every step done so far usually took less than a day.',
+    );
     expect(cycle({ projects: 1, rows: [step('Survey', null)] })).toBe(
       '1 project started, and no step of it is done yet.',
     );
@@ -239,10 +259,7 @@ describe('the other answers', () => {
     );
     expect(
       read(
-        standingAnswer(
-          'loans',
-          loansStanding([{ state: 'rejected', loans: 1, oldestDays: 2 }]),
-        ),
+        standingAnswer('loans', loansStanding([{ state: 'rejected', loans: 1, oldestDays: 2 }])),
       ),
     ).toBe('1 loan was applied for, and it no longer waits for the lender.');
     expect(read(standingAnswer('applications', subsidiesStanding([])))).toBe(

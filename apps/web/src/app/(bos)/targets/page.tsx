@@ -1,16 +1,20 @@
-import { Button } from '@shakti/ui';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { targetsScreen } from '../../../actions/targets';
-import { FailureMessage } from '../../../components/screens/failure';
+import { targetsGrid } from '../../../actions/targets';
+import { ReportOf } from '../../../components/reports/report-parts';
 import { Page } from '../../../components/shell/page';
-import { TargetsScreen } from '../../../components/targets/targets-screen';
+import { ChangedLately } from '../../../components/targets/changed-lately';
+import { TargetChoices } from '../../../components/targets/target-choices';
+import { TargetsGrid } from '../../../components/targets/targets-grid';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { TARGET_PERIODS } from '../../../screens/contract-values';
 import { companyParam } from '../../../screens/customers';
-import { firstFailure } from '../../../screens/result';
+import type { Query } from '../../../screens/report-choices';
+import { targetsAddress, targetsAsked, type TargetsChosen } from '../../../screens/target-address';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,16 +23,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Targets (docs/03-roadmap-appendix/phase1.md §9, PRD TEL-06): where a team lead, the General
- * Manager or an Executive sets the calls, qualified leads, orders and kW a caller or a team is
- * held to, and reads what is set and what was set before. The company is the one being viewed, or
- * the one chosen with `?company=` among the request's companies.
+ * Targets (docs/runs/phase7/vs-insight.md point 9, PRD TEL-06): the calls, qualified leads, orders
+ * and kW each caller and team of one company is held to, as one grid. The address chooses the
+ * company, how long a target runs, and this period or the next. A team lead sees and sets their own
+ * team's; the General Manager and an Executive the company's.
  */
-export default async function TargetsPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function TargetsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const { principal, access, activeEntityId } = await screenAccess(navRequires('targets'));
   const query = await searchParams;
   const asked = companyParam(query.company);
@@ -37,38 +37,44 @@ export default async function TargetsPage({
   if (entityId === undefined) notFound();
   const t = await getTranslations('targets');
   const names = companyNames(access);
-  const screen = await targetsScreen({ entityId });
+  const { period, which } = targetsAsked(query);
+  const several = principal.entityIds.length > 1;
+  const chosen: TargetsChosen = { company: several ? String(entityId) : '', period, which };
+  const companies = several
+    ? principal.entityIds.map((id) => ({ value: String(id), label: names[id] ?? String(id) }))
+    : [];
+  const tabs = (
+    <PageTabs label={t('lengths.label')}>
+      {TARGET_PERIODS.map((length) => (
+        <PageTab key={length} current={length === period} asChild>
+          <Link href={targetsAddress({ ...chosen, period: length })} scroll={false}>
+            {t(`lengths.${length}`)}
+          </Link>
+        </PageTab>
+      ))}
+    </PageTabs>
+  );
+  const answer = await targetsGrid({ entityId, period, which });
+  if (!answer.ok) {
+    return (
+      <Page title={t('title')} description={names[entityId] ?? ''} tabs={tabs}>
+        <TargetChoices chosen={chosen} companies={companies} />
+        <ReportOf answer={answer} title={t('failed')}>
+          {() => null}
+        </ReportOf>
+      </Page>
+    );
+  }
   return (
-    <Page
-      width="detail"
-      title={t('title')}
-      actions={
-        principal.entityIds.length > 1 ? (
-          <nav aria-label={t('companyLabel')} className="flex flex-wrap items-center gap-1">
-            {principal.entityIds.map((id) => (
-              <Button key={id} asChild variant={id === entityId ? 'secondary' : 'ghost'}>
-                <Link
-                  href={`/targets?company=${String(id)}`}
-                  aria-current={id === entityId ? 'page' : undefined}
-                >
-                  {names[id] ?? String(id)}
-                </Link>
-              </Button>
-            ))}
-          </nav>
-        ) : undefined
-      }
-      description={
-        principal.entityIds.length > 1
-          ? t('introCompany', { company: names[entityId] ?? '' })
-          : t('intro')
-      }
-    >
-      {screen.ok ? (
-        <TargetsScreen key={entityId} data={screen.data} />
-      ) : (
-        <FailureMessage failure={firstFailure(screen)} />
-      )}
-    </Page>
+    <TargetsGrid
+      // Another company or period is another grid, with nothing typed in it.
+      key={`${String(entityId)}/${period}/${answer.data.startsOn}`}
+      data={answer.data}
+      chosen={chosen}
+      companies={companies}
+      company={names[entityId] ?? ''}
+      tabs={tabs}
+      changedLately={<ChangedLately history={answer.data.history} />}
+    />
   );
 }

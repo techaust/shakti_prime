@@ -119,9 +119,9 @@ export function ReportChoices(props: ReportChoicesProps) {
               },
             );
           }}
-          className="h-auto min-h-control-phone w-full justify-between gap-3 py-1.5 text-left whitespace-normal"
+          className="w-full justify-between gap-3 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone max-md:py-2"
         >
-          <span className="min-w-0 break-words">{line.join(', ')}</span>
+          <span className="min-w-0 grow break-words">{line.join(', ')}</span>
           <OpenDownIcon aria-hidden className="shrink-0" />
         </Button>
         {/* Beside the closed line too, since a sent link may open with it. */}

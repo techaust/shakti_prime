@@ -77,7 +77,7 @@ export async function StepsReport({
       header: t('table.columns.usualBefore'),
       align: 'end',
       numeric: true,
-      cell: (row) => (then === null ? '–' : plain(then.get(row.key) ?? null)),
+      cell: (row) => then?.get(row.key)?.toLocaleString('en-IN') ?? '–',
     },
     {
       id: 'slow',
@@ -133,7 +133,7 @@ export async function StepsReport({
           />
         )}
       </WithEarlier>
-      {timed.length === 0 ? null : (
+      {timed.every((row) => row.p90Days === 0) ? null : (
         <BarChart
           caption={t('chart.daysTitle')}
           summary={t('chart.daysSummary')}

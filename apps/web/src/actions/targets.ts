@@ -2,11 +2,11 @@
 
 import {
   SetTargetInput,
-  TargetsScreenInput,
+  TargetsGridInput,
   TeamProgressInput,
   type MyProgressDto,
   type TargetDto,
-  type TargetsScreenDto,
+  type TargetsGridDto,
   type TeamProgressDto,
 } from '@shakti/contracts';
 import {
@@ -14,7 +14,7 @@ import {
   executeQuery,
   myProgress as myProgressQuery,
   setTarget as setTargetCommand,
-  targetsScreen as targetsScreenQuery,
+  targetsGrid as targetsGridQuery,
   teamProgress as teamProgressQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -47,16 +47,16 @@ export async function setTarget(
 }
 
 /** What the Targets page of one company shows. */
-export async function targetsScreen(rawInput: unknown): Promise<ActionResult<TargetsScreenDto>> {
-  return toResult('targetsScreen', async () => {
+export async function targetsGrid(rawInput: unknown): Promise<ActionResult<TargetsGridDto>> {
+  return toResult('targetsGrid', async () => {
     const principal = await signedIn();
-    const input = parseInput(TargetsScreenInput, rawInput);
+    const input = parseInput(TargetsGridInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => targetsScreenQuery(context, input),
-      { name: 'targetsScreen' },
+      (context) => targetsGridQuery(context, input),
+      { name: 'targetsGrid' },
     );
   });
 }

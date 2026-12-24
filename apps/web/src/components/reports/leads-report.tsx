@@ -103,13 +103,14 @@ export async function LeadsReport({
       <WithEarlier earlier={earlier}>
         {(days) => {
           const then = days.state === 'read' ? days.data.totals : null;
+          const nothing = then?.leads === 0;
           return (
             <>
               <ReportFigures
                 period={period}
                 of="leads"
                 earlier={days}
-                nothingBefore={then?.leads === 0}
+                nothingBefore={nothing}
                 figures={[
                   {
                     id: 'leads',
@@ -148,7 +149,7 @@ export async function LeadsReport({
               {totals.leads === 0 ? null : (
                 <BarChart
                   caption={t('chart.leadsTitle')}
-                  summary={t('chart.leadsSummary')}
+                  summary={t(nothing ? 'chart.leadsAlone' : 'chart.besideSummary')}
                   nameLabel={t('chart.name')}
                   valueLabel={t('chart.number')}
                   emptyText={t('chart.empty')}
@@ -157,7 +158,7 @@ export async function LeadsReport({
                     name: t(`chart.${stage}`),
                     value: totals[stage],
                     text: formatCount(totals[stage]),
-                    ...beforeOf(days, then?.[stage], (n) =>
+                    ...beforeOf(days, nothing ? null : then?.[stage], (n) =>
                       t('chart.before', { n: formatCount(n) }),
                     ),
                   }))}

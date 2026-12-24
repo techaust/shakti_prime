@@ -14,6 +14,7 @@ import {
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
   REPORT_PERIODS as CONTRACT_REPORT_PERIODS,
+  TARGET_VALUE_MAX as CONTRACT_TARGET_VALUE_MAX,
   PROJECT_CYCLE_KINDS as CONTRACT_PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   // H4 the Inventory home and stock reports
@@ -392,6 +393,7 @@ import {
   SALES_ORDER_STATES,
   TARGET_METRICS,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
   QUOTE_ACCEPTED_VIA,
@@ -611,6 +613,7 @@ describe('the contract values copied for the browser', () => {
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
     expect(TARGET_METRICS).toEqual(TargetMetricSchema.options);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
+    expect(TARGET_VALUE_MAX).toBe(CONTRACT_TARGET_VALUE_MAX);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
     expect(SUBSIDY_SCHEMES).toEqual(SubsidySchemeSchema.options);
