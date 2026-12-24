@@ -174,7 +174,7 @@ describe('crm.score_rule.set', () => {
     for (const l of leads) expect((await scoreOf(l.id))?.score).toBe(50);
 
     const recorded = memoryAuditSink();
-    const set = await asPrincipal(execOne, (context) =>
+    const set = await asPrincipal(execOne, async (context) =>
       runCommand(
         setScoreRules,
         { context, audit: recorded, outbox },
@@ -252,7 +252,7 @@ describe('crm.score_rule.set', () => {
       }),
     )) as { rules: { id: string }[] };
     const recorded = memoryAuditSink();
-    const again = await asPrincipal(execOne, (context) =>
+    const again = await asPrincipal(execOne, async (context) =>
       runCommand(
         setScoreRules,
         { context, audit: recorded, outbox },

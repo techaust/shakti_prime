@@ -12,9 +12,8 @@ export function useQueueWords() {
   const t = useTranslations('pipelineSettings.queue');
   const side = (which: 'leaves' | 'joins', { stages, leads }: QueueMove) => {
     const names = namesOf(stages);
-    return leads === null
-      ? t(`${which}Unknown`, { stages: names })
-      : t(which, { stages: names, count: leads });
+    if (leads !== null) return t(which, { stages: names, count: leads });
+    return t(which === 'leaves' ? 'leavesUnknown' : 'joinsUnknown', { stages: names });
   };
   return ({ leaves, joins, newLeads }: QueueChange): string[] => [
     ...(leaves === undefined ? [] : [side('leaves', leaves)]),

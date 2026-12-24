@@ -28,6 +28,15 @@ const held = {
   makeKey: heldAction<ActionResult<unknown>>(),
   sources: heldAction<ActionResult<unknown>>(),
 };
+// jsdom lays nothing out, so it has nothing to observe or to scroll.
+Element.prototype.scrollIntoView = () => undefined;
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
 vi.mock('../../actions/crm-settings', () => ({
   setDispositions: (...sent: unknown[]) => held.outcomes.action(...sent),
 }));

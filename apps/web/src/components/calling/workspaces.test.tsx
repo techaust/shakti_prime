@@ -646,6 +646,12 @@ describe.each(screens)('$name, call results changed meanwhile', ({ start }) => {
     });
     await press('3');
     const dialog = () => document.querySelector('[role="dialog"]');
+    // Its code is fetched when it is first asked.
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(dialog()).not.toBeNull();
+      });
+    });
     const form = dialog()?.querySelector('form');
     if (form == null) throw new Error('no question for the reason');
     await act(async () => {

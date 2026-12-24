@@ -49,13 +49,17 @@ beforeAll(async () => {
 const mine = () => [me.id, other.id, third.id];
 
 async function clean(): Promise<void> {
-  await asMigrator(async (m) => {
-    await m`delete from call_dispositions where created_by = any(${mine()}::uuid[])`;
-    await m`delete from lead_score_rules where created_by = any(${mine()}::uuid[])`;
-    await m`delete from project_flow_templates where published_by = any(${mine()}::uuid[])`;
-    await m`delete from checklists where published_by = any(${mine()}::uuid[])`;
-    await m`delete from document_requirements where created_by = any(${mine()}::uuid[])`;
-  });
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      // The published versions are append-only for everybody else.
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from call_dispositions where created_by = any(${mine()}::uuid[])`;
+      await tx`delete from lead_score_rules where created_by = any(${mine()}::uuid[])`;
+      await tx`delete from project_flow_templates where published_by = any(${mine()}::uuid[])`;
+      await tx`delete from checklists where published_by = any(${mine()}::uuid[])`;
+      await tx`delete from document_requirements where created_by = any(${mine()}::uuid[])`;
+    }),
+  );
 }
 beforeEach(clean);
 afterAll(async () => {
@@ -193,7 +197,7 @@ describe('crm.disposition.set', () => {
 });
 
 describe('crm.score_rule.set', () => {
-  const old = (points: number) => ({ factor: 'age_days', match: { min: 9000 }, points });
+  const old = (points: number) => ({ factor: 'age_days', match: { minDays: 3600 }, points });
   const dealers = { factor: 'segment', match: { segments: ['dealer_wholesale'] }, points: 5 };
   const save = (who: Principal, opened: readonly string[], rules: unknown[]) =>
     run<ScoreRuleListDto>(who, setScoreRules, { ...SCOPE, opened, rules });

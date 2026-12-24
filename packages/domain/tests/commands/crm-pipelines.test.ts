@@ -732,7 +732,7 @@ describe('crm.disposition.set', () => {
     ]);
 
     const recorded = memoryAuditSink();
-    const second = await asPrincipal(execOne, (context) =>
+    const second = await asPrincipal(execOne, async (context) =>
       runCommand(
         setDispositions,
         { context, audit: recorded, outbox },

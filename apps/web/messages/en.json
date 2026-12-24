@@ -5852,9 +5852,6 @@
       "village": "Village",
       "owner": "Looked after by",
       "openLeads": "Open leads",
-      "openLeadsOf": "Open leads of {company}",
-      "leadsOf": "The open leads shown are those of {company}.",
-      "yourCompanies": "the companies you work in",
       "company": "Company"
     },
     "account": {
@@ -7114,6 +7111,9 @@
     "needs": "Needed before a lead moves on",
     "needsNothing": "Nothing",
     "openLeads": "Open leads",
+    "openLeadsOf": "Open leads of {company}",
+    "leadsOf": "The open leads shown are those of {company}.",
+    "yourCompanies": "the companies you work in",
     "noOpenLeads": "None: this stage closes the lead",
     "times": "Times and name",
     "slaFact": "A new lead is called within",

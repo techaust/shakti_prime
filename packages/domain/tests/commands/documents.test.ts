@@ -14,12 +14,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../../src/commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../../src/commands/documents/documents';
+import { setDocumentRequirement } from '../../src/commands/documents/requirements';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCustomerDocuments, missingDocuments } from '../../src/queries/documents/documents';
 
@@ -532,10 +528,7 @@ describe('documents.requirement.set and the completeness check', () => {
   /** The person's second try: other kinds, optional. */
   const again = { ...added, acceptedKinds: ['bank_proof'], mandatory: false };
   /** A change of what a form showed. */
-  const change = (
-    shown: { mandatory: boolean; acceptedKinds: string[]; active: boolean },
-    to: Partial<typeof added>,
-  ) => {
+  const change = (shown: Omit<typeof added, 'mode'>, to: Partial<typeof added>) => {
     const { mandatory, acceptedKinds, active } = shown;
     const opened = { mandatory, acceptedKinds, active };
     return { ...shown, ...to, mode: 'change', opened };
