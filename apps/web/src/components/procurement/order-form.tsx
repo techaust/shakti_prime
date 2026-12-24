@@ -117,9 +117,9 @@ export function OrderForm({
   const t = useTranslations('procurement.orderForm');
   const common = useTranslations('common');
   const router = useRouter();
-  const create = useCommand(createPurchaseOrder);
-  const update = useCommand(updatePurchaseOrder);
-  const command = draft === undefined ? create : update;
+  const command = useCommand<PurchaseOrderRefDto>(
+    draft === undefined ? createPurchaseOrder : updatePurchaseOrder,
+  );
   const reading = useQuery<VendorSheet>();
 
   const wantedLine = (from: VendorSheet | undefined): DraftLine[] => {
@@ -257,22 +257,24 @@ export function OrderForm({
       notes: notes.trim() === '' ? null : notes.trim(),
       lines: linesToSend(lines, canRate),
     };
-    const done = (ref: PurchaseOrderRefDto) => {
-      setSaved(true);
-      toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
-      router.push(purchaseHref(ref.id));
-    };
-    // A quote that was taken has ended or gone since: read again, so that its line says so.
-    const onFailed = ({ error }: { error: string }) => {
-      if (error !== 'po_quote_missing' || vendor === undefined) return;
-      setChecked(true);
-      readVendor(vendor);
-    };
-    if (draft === undefined) {
-      create.run({ entityId: companyId, vendorId: vendor?.id, ...order }, done, { onFailed });
-    } else {
-      update.run({ purchaseOrderId: draft.id, ...order }, done, { onFailed });
-    }
+    command.run(
+      draft === undefined
+        ? { entityId: companyId, vendorId: vendor?.id, ...order }
+        : { purchaseOrderId: draft.id, ...order },
+      (ref) => {
+        setSaved(true);
+        toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
+        router.push(purchaseHref(ref.id));
+      },
+      {
+        // A quote that was taken has ended or gone since: read again, so that its line says so.
+        onFailed: ({ error }) => {
+          if (error !== 'po_quote_missing' || vendor === undefined) return;
+          setChecked(true);
+          readVendor(vendor);
+        },
+      },
+    );
   };
 
   return (

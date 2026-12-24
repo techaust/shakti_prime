@@ -27,7 +27,6 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFailureWords } from './failure-words';
-import { FailureMessage } from '../screens/failure';
 import type { ReceiveMoved } from './receive-moved';
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
@@ -140,7 +139,6 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   const refusal = post.failure;
   const notAsShown = refusal !== undefined && NOT_AS_SHOWN.has(refusal.error);
   const readAgain = (attempt: number) => {
-    setAsking(false);
     // What says it is fetched with it, since goods are seldom received by two people at once.
     again.load(
       async () => {
@@ -155,9 +153,13 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         setMoved({ on: part.movedOn(opened, now), attempt, Notice: part.ReceiveMoved });
         setData(now);
         setChecked(true);
+        setAsking(false);
       },
     );
   };
+
+  // One that is not as shown is told by what is different now, unless that could not be read.
+  const reading = again.pending ? undefined : notAsShown ? again.failure : refusal;
 
   /** The next line that waits for a serial: its camera on a phone, its box for a handheld scanner. */
   const scan = () => {
@@ -434,7 +436,6 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         {moved === undefined ? null : (
           <moved.Notice moved={moved.on} order={order} waits={waits} attempt={moved.attempt} />
         )}
-        {again.failure === undefined ? null : <FailureMessage failure={again.failure} />}
         <div className="border-border rounded-lg border p-4">
           <Facts
             items={
@@ -470,7 +471,7 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         confirmLabel={t(twice.length === 0 ? 'submit' : 'submitOthers')}
         keepLabel={t('keepCounting')}
         pending={post.pending || again.pending || saved}
-        error={notAsShown ? undefined : failureWords(refusal)}
+        error={failureWords(reading)}
         failed={common('openFailed')}
         returnFocusTo={() => [mainButton.current]}
         onConfirm={save}

@@ -245,18 +245,16 @@ describe('ReceiveScreen', () => {
     });
   });
 
-  it('says so when the order could not be read again, and keeps the count', async () => {
+  it('says so in its question when the order could not be read again', async () => {
     server.post.mockResolvedValueOnce(changedSinceRead);
-    server.read.mockRejectedValue(new Error('no signal'));
+    server.read.mockRejectedValue(new TypeError('Failed to fetch'));
     show(goods('40.000'));
     set(box('receive-qty-cable'), '30');
     await press(words.submit);
     await question();
     await press(words.submit);
-    await closed();
     await vi.waitFor(async () => {
-      await act(() => Promise.resolve());
-      expect(host.querySelector('[role="alert"]')?.textContent).toContain('connection');
+      expect(await question()).toContain(en.errors.connection_lost);
     });
     expect(box('receive-qty-cable').value).toBe('30');
   });
