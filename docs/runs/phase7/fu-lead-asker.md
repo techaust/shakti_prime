@@ -314,6 +314,18 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 - The queue's order, the opt-out mark and the rule that one person's withdrawn consent stops calls to the customer are unchanged.
 - The language a lead is handed over by, the payment reminder, the papers asked for and the visit's number stay the customer's, as the brief says.
 
+### 24-12-2026, the lead: the review of data and rights, and the fix round
+
+Father, son and one phone, tried to the end: this is what the review is for. All five findings are mended here.
+
+1. **The erasure's text:** this slice stands on `fix/fu-erase-own` as it is when its fixes are reported, never on a copy taken earlier. Take that branch in last, write both functions afresh from its text plus this slice's lines, and show the difference of each body in the report. This slice merges after it.
+2. **Somebody else's words on a lead.** When the name given is not the lead's person's and nobody can be named, the row says so: asked by somebody else, not known who. Such a row, its words and its papers are left out of the lead person's copy and are not the lead person's at an erasure; at the erasure of anybody on that number or that customer the office is shown them and decides, as for every unclear record. The lead's page says "Another person asked on this number", with the name given while it is kept.
+3. **One lead, one person told.** `app.whatsapp_customer_chat()` takes the lead: a chat on a number of that lead's person comes first, then the order as `main` has it. Every message of an order, a dispatch, a visit and a handover goes by it, with one test for each kind.
+4. **A join undone:** what a person who is no longer on the customer asked again on that lead is treated as shared: left out of the copy, asked about at the erasure.
+5. **The walk-in's audit row** keeps neither name nor number, as `crm.lead.ingest` does. The rows written before are found by the erasure where the lead or the customer they made names them, else they go with the audit's own months; say which.
+
+Seat 4's review of the people's side is still being written: its findings of medium and more come into this round when they stand here. `report: fu-lead-asker fixes`.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
