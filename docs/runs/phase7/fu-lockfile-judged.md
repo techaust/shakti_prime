@@ -356,7 +356,7 @@ Also changed: the sentence in a summary now says "an entry that is more than a p
 | 2 | **A narrower one:** where an approved alias stands for a package whose name starts with a digit (`7tool`), its value was read as a version, so a peer it brings was not found. pnpm took it, and the look called it ordinary | One rule tells an alias from a version by its `@` (`target`). Three cases |
 | 3 | A failure of `jq` while two lockfiles are compared stopped the whole look, so no other pull request was judged. It merged nothing | That pull request is left to the next look and the others go on. One case |
 | 4 | The case for seat 3's 2 passed with the fix taken out: a pull request whose lockfile is `main`'s own changes no lockfile, so the judging of the push never ran | The case now holds another checks file that needs the label, asks that the push was judged, and has a third part: what the owner approved and the push dropped takes the label off |
-| 5 | "is read from its blob" had no limit of its own, though it does as much work as the one beside it | 60 seconds, as the two others |
+| 5 | "is read from its blob" had no limit of its own, though it does as much work as the one beside it | 60 seconds, as the two others; also for the case of 4, which now does three looks |
 
 Tried and sound: a peer named by a number in another spelling (`0x3e8`, `1e3`, `1000.0`: pnpm keeps the text as it stands), a dependency with no specifier or that the `package.json` does not have (pnpm refuses it), `packageManagerDependencies` in the main document (listed; pnpm passes it over), brackets that name what is no peer. The sizes are far from a limit: `LOCK_KEYS` is about 11 KB and an argument may be 128, and both lockfiles go in as input.
 
@@ -374,7 +374,7 @@ Tried and sound: a peer named by a number in another spelling (`0x3e8`, `1e3`, `
 | Seat 4's 4 | 343 to 347 | a version with no entry 3; an alias with none 1 |
 | Seat 4's 5, seat 3's 1 | 216 to 222, 243 to 265, 583 | no text of lines 8; under any field 2; its first line anywhere 2; its lines less far in 1; values that start with a letter or digit only 8; an `engines` name with no dash 1; the wrong line named 4 |
 | Seat 3's 2 | 696 to 701 | the label goes at such a merge 1; it stays at any clean merge 2; the merge itself not looked at 1 |
-| Seat 3's 3 | the tests, 3048, 3060 and 3233 | a limit, which no case can show |
+| Seat 3's 3 | the tests, 3017, 3048, 3060 and 3233 | a limit, which no case can show |
 | Seat 3's 4 | 926 to 934 | deleted 2; new 3; from `main` 1 |
 | Seat 3's 5 | 384, 547 | nothing said 81; new for gone 9, and after the label 2 |
 | Seat 3's 6, seat 4's 1 and 4 | SECURITY §8 | words |
@@ -402,13 +402,21 @@ Tried and sound: a peer named by a number in another spelling (`0x3e8`, `1e3`, `
 
 Two of the 71 needed a second try: the fault for seat 3's 2 (finding 4 above), and one of my own that did not do what it said. After the last change of that one case, only its three faults and the run with none were repeated.
 
-**Tests:** 521 in `merge-workflows.test.ts` (461 after the first round, 359 on `main`). The cases take 116 seconds here one after another. The slowest is the repository's own lockfile with 3.0 seconds, then 1.5 and 1.1.
+**Tests:** 521 in `merge-workflows.test.ts` (461 after the first round, 359 on `main`). The cases take 116 to 131 seconds here one after another. The slowest is the repository's own lockfile with 3.0 to 3.4 seconds, then the case of three looks with 2.1; both have limits of their own.
 
 **Checks**, on `main` at `4ca005c5c` and this branch
 
 | Check | Result |
 |---|---|
-@@CHECKS@@
+| `vitest run src/merge-workflows.test.ts` | 521 passed, on the last change of the file |
+| `pnpm --filter web exec vitest run` | 303 files; 2,951 passed, 1 skipped (none of this slice's) |
+| `pnpm typecheck` | 12 of 12 tasks, 11 from the cache; `web` once more after the last change |
+| `node tools/lint/run.mjs --format json` (the whole repository) | exit 0; 7 of 7 parts complete, 3,963 files, 0 errors, 0 warnings, the error log empty |
+| ESLint on the test file | clean, on the last change of the file |
+| `pnpm format:check` | clean |
+| `check-doc-links.py` | one path, in `docs/runs/phase7/fu-label-files.md`, which came with `main` and is not this slice's |
+
+The runs over all of `web` and the whole repository are from before the last change, a time limit on one case of the test file; that file was then tested, typechecked and linted again.
 
 **Not run:** the workflow on GitHub; jq 1.8.1, the runner's (1.7 here; a group that matched nothing now counts alike as null and as empty text, the one place where a version could matter that I know of), which the pull request's first CI run shows; the real registries, `npm.jsr.io` and pnpm's own binary at an older version (seat 4's trials, not repeated: only the guard's half is tested); installs that run scripts; Windows; actionlint and shellcheck, which the repository does not have. Seat 10's 98 lockfiles, 100,000 random ones and hostile files were not repeated after seat 15's fixes, which change what is done with the names and not how a line is read. The security suite and the journeys are not touched by this slice, nor are `copy-lint`, `db:docs` and `machines:docs`: nothing they cover changed. No live run was started and no label touched.
 
