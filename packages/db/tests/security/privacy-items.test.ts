@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -6,6 +6,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   stageId,
   testPhone,
@@ -343,10 +344,14 @@ describe('a request something of waits for an order', () => {
     ])
       expect((await failure(as(exec, move))).code).toBe('42501');
     expect(await stands()).toEqual([due]);
+    const staff = async (roleKey: RoleKey, entityId = 1) =>
+      (await createTestUser([{ entityId, roleKey }])).id;
+    const holder = await staff('executive');
+    const others = [await staff('executive', 2), await staff('general_manager')];
     const people = await mine();
     expect(people).toHaveLength(1);
-    expect(people[0]?.user_ids).toContain(exec.id);
-    for (const [why, who] of refused) expect(people[0]?.user_ids, why).not.toContain(who.id);
+    expect(people[0]?.user_ids).toContain(holder);
+    for (const id of others) expect(people[0]?.user_ids).not.toContain(id);
     expect(await stands()).toEqual([{ due: '2099-01-31', ready: true }]);
     expect(await mine()).toEqual([]);
     // Not even the owner of the table moves it again, or back.
