@@ -77,10 +77,11 @@ export const whatsappMilestoneSends = pgTable(
     outcome: text('outcome').notNull(),
     /**
      * Which time of the subject the milestone was for, when a subject has one more than once (J9):
-     * a visit's confirmation names the visit and its confirmed start, its reminder the visit and
-     * its day in India, its cancellation the last visit of the act, its start and the
-     * chat it was asked for, since each chat told of the visit is told. Empty for a quote's or an order's
-     * milestone, which goes once.
+     * a visit's confirmation names the visit, its confirmed start and who comes, its reminder the
+     * visit and its day in India, its cancellation the last visit of the act and its start; a move
+     * and a cancellation end with the chat they were asked for, since each chat told of the visit is
+     * told, and one made anew has a number of its own. Empty for a quote's or an order's milestone,
+     * which goes once.
      */
     occasion: text('occasion').notNull().default(''),
     /**

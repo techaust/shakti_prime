@@ -1,8 +1,15 @@
-import type { WhatsAppMilestone } from '@shakti/contracts';
+import { newId, type WhatsAppMilestone } from '@shakti/contracts';
 import { asMigrator, createTestUser, onFormerNumber } from '@shakti/db/testing';
-import { moveSlot, recordWhatsAppOptOut, visitTimeWords } from '@shakti/domain';
+import {
+  executeQuery,
+  listNotices,
+  moveSlot,
+  recordWhatsAppOptOut,
+  visitTimeWords,
+} from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import { sweepWaitingMessages } from '../src/workers/messaging/sweep-waiting';
+import { pushMessageOf } from '../src/workers/notify/deliver-notices';
 import {
   bookings,
   cancelByHand,
@@ -165,6 +172,7 @@ describe('a silence is taken up again when the other visit leaves the time', () 
     const project = await projectOf(await customer());
     const { first, other } = await silenced(project);
     const third = await visitOf(project, first.startsAt);
+    expect(await question(project, other)).toBe('time_taken');
     await cancelByHand(other);
     await deliver(await eventsOf([other]));
     expect(await cancellations(project)).toEqual([]);
@@ -472,7 +480,7 @@ describe('a message a worker took and never answered for', () => {
                   where id = ${id ?? ''}`;
       }),
     );
-  const sweep = () => sweepWaitingMessages({ requestId: crypto.randomUUID() });
+  const sweep = () => sweepWaitingMessages({ requestId: newId() });
 
   it('is settled by the hourly sweep after an hour, and the office calls, once', async () => {
     const project = await projectOf(await customer());
@@ -512,6 +520,29 @@ describe('a message a worker took and never answered for', () => {
 });
 
 describe('the notice', () => {
+  /** What the centre and an alert say of the project's notice to whoever cancelled. */
+  async function seen(project: Project) {
+    const page = await executeQuery(manager, { entityIds: [E], requestId: newId() }, (ctx) =>
+      listNotices(ctx, { limit: 50 }),
+    );
+    const mine = page.items.filter(
+      (n) => n.subjectId === project.projectId && n.type === 'visit_cancel_not_told',
+    );
+    return mine.map(({ id, type, entityId, subjectId, othersTold }) => ({
+      othersTold,
+      alert: pushMessageOf({
+        id,
+        type,
+        entityId,
+        subjectId,
+        userId: manager.id,
+        payload: othersTold === null ? {} : { othersTold },
+        push: 'none',
+        targets: [],
+      }).body,
+    }));
+  }
+
   const people = async (project: Project) =>
     (
       await asMigrator(
@@ -531,6 +562,9 @@ describe('the notice', () => {
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]), 2);
     expect(await people(project)).toEqual([{ othersTold: 1 }]);
+    expect(await seen(project)).toEqual([
+      { othersTold: 1, alert: expect.stringContaining('at least one more person') as string },
+    ]);
 
     const alone = await customer();
     const second = await projectOf(alone);
@@ -539,6 +573,9 @@ describe('the notice', () => {
     await deliver(await eventsOf([other]));
     await sender(undefined, { refuses: true }).send((await cancellations(second))[0]?.id);
     expect(await people(second)).toEqual([{}]);
+    expect(await seen(second)).toEqual([
+      { othersTold: null, alert: expect.not.stringContaining('one more person') as string },
+    ]);
   });
 });
 
