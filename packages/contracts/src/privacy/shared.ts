@@ -605,6 +605,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     unclear: { asked: 'task' },
     links: ['account_id', 'opportunity_id'],
     holds: ['title'],
+    codes: ['routed_reason'],
   },
   {
     table: 'visit_offers',

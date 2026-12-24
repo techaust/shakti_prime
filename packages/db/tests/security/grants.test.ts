@@ -86,6 +86,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     tasks: { i: true, u: false },
     // A number comes off a contact through crm.contact.update, which keeps one (ADR 0008).
     contact_phones: { i: true, u: true, d: true },
+    // What a person is to a customer may change, never which person or which customer: a lead names
+    // one of its own customer's people (lead-person.test.ts).
+    account_contacts: { i: true, u: false },
     // A tag is only archived; a tag on a lead is put on or taken off (DATABASE §6.2).
     tags: { i: true, u: false },
     opportunity_tags: { i: true, u: false, d: true },
