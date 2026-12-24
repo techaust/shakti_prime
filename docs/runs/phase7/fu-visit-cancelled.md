@@ -384,15 +384,85 @@ Nothing of the brief is open but the questions above and the pictures.
 
 ## Review
 
-### 24-12-2026, seat 11 (lane 884): in progress
-Findings confirmed so far with a throwaway test through the real commands and workers on 54332, WhatsApp stood in for. The full entry replaces this one.
+### 24-12-2026, seat 11 (lane 884)
+Read at `e2fbd6788` against `main` at `c02a70fa5` (#481) and `feat/vs-shell`. Every row marked *confirmed* was shown by running the real commands, event workers and messaging worker on 54332, with WhatsApp stood in for, in a test that is thrown away.
 
-| Severity | Finding |
-|---|---|
-| medium | **The wrong day.** A visit the customer was told of is moved, and cancelled before the new time reached them (the move's message still waits, or the booking template is paused). They hear only that nobody comes on the new day, and go on expecting the old one |
-| medium | A cancellation that waits past the visit's time is still sent |
-| medium | The company's number is out of use: the question says "The customer is told on WhatsApp.", the message never goes, and nobody is told to call |
-| medium | WhatsApp refuses the send at once (`failed`): nobody is told to call, though the help says that a notification comes |
-| low | Two visits at one time: the project's end names the same day twice in one message; cancelled by hand before the worker ran, the customer gets two identical messages |
-| low | Whoever cancelled has left the company before the event is handled: nobody is told to call |
-| low | An erased customer: somebody is told to call a customer whose number is gone |
+**No critical or high finding. Four medium ones say something untrue to a customer or to the office, so I would fix M1 to M4 in this slice: each is small.**
+
+| | Severity | Finding | Failure | Fix |
+|---|---|---|---|---|
+| M1 | medium, confirmed three ways | **The wrong day.** `handleVisitCancelled()` (`apps/web/src/workers/messaging/milestones.ts`) names the visit's last start, not the one the customer was told | Told Saturday; the visit is moved to Sunday; it is cancelled before Sunday reached the customer. They get "Our team will not come on Sunday" and wait at home on Saturday. It happens when the move and the cancel come close together, when the move's message is still waiting (point 4 then refuses it as `visit_changed`), and with no hurry at all when the booking template is paused or its message was refused or failed | Read the start of the last `visit_booked` or `visit_reminder` that was really sent for the visit (`whatsapp_milestone_sends`, its message's status). When it is another one and still ahead, name it too |
+| M2 | medium, confirmed | **Sent after the visit's time.** `visitMessageStands()` (`packages/domain/src/projects/visits.ts:120`) does not look at the clock. The handler and the queue do; the last step does not | The message waits (WhatsApp down, the chat over its hourly limit, a dead letter sent again) and reaches the customer hours after the visit's time: "Our team will not come on Thursday, 2:47 pm" at 7:47 pm | Pass the time in and refuse when the visit's start has come. It mends a late booking message as well |
+| M3 | medium, confirmed | **The company's WhatsApp number is out of use.** `app.whatsapp_customer_chat()` does not look at the chat's channel, so the question answers `queued`, "The customer is told on WhatsApp." The messaging worker then throws "WhatsApp is not set up here" at each try, the message stays queued, and nobody is told to call | Not only an archived number: `org.entity_channel.set` archives the old number when a company changes it, and older chats stay with the old one. Every customer who last wrote to it is promised a message that never goes | In the shared function, a chat whose channel is not in use is no chat to send on. That changes every milestone's outcome from a stuck message to `no_chat`; if that is too wide here, do it for `visit_cancelled` alone, as `whatsapp_milestone_repeat()` does |
+| M4 | medium, confirmed | **WhatsApp refuses the send at once.** `send.ts` records `failed` and tells nobody | The brief leaves out a failure *reported after* sending; this one is known in our own worker. The help (`projects-schedule.md`) promises "If it later turns out that the customer was not told, you get a notification to call them", and so does the question's unread sentence | Call `tellNotReached()` there for `visit_cancelled`, quotes left as they are. A failure reported later by WhatsApp still tells nobody: say so in the help, or tell them there too |
+| L1 | low, confirmed | **One time twice.** Two confirmed visits of a project may start together (an engineer and a crew) | The project ends: "Saturday 26-12-2026, 12:47 pm and Saturday 26-12-2026, 12:47 pm". Both cancelled by hand before the worker ran: two messages, word for word the same. The same when a visit is booked again for its time and cancelled again while the first message waits | Take equal starts once in `cancelledVisitWords()` (one line). For the second, answer `already` when a `visit_cancelled` of the project and that start is queued or sent since the last booking |
+| L2 | low, confirmed | **Another person of the same customer.** The message goes to the chat with the latest message, not to the one the booking went to (`threadId: null`) | The farmer got the booking; his son wrote from his own number since. The son is told that nobody comes; the farmer is not. The reminder has the same rule today | Name the thread of the visit's sent booking; the function already prefers a named one |
+| L3 | low, confirmed | **Nobody is told when whoever cancelled has gone.** `app.write_notices()` leaves out a person with no role in the company or a switched-off account, and the notice has no other receiver | Someone cancels and leaves that day; the customer has no chat: no message and no notice | Fall back to `app.notice_project_people()` when `cancelledBy` may not get notices |
+| L4 | low, confirmed | **An erased customer.** Their chat has no number, which reads as `no_chat` before the queue and `opted_out` after it | The office is told to call a customer whose name and number are gone | No notice when the customer was erased. Rare: note it, or leave it |
+| L5 | low, read | **A refusal recorded, then a stop** before the notice (`send.ts`): a second delivery finds the message refused and skips it | Nobody is told. The code says so, and quotes are the same | Leave, or tell first and record after, since the notice has its own key |
+| L6 | low, read | **The client's pack** (`exit-gate-actions.md`, J5 and J9) asks for the template *approved*, not *chosen*. S3's row says "chosen in Settings › **WhatsApp templates**" | An approved template that nobody chose sends nothing (`not_mapped`) | Add "and chosen, for each company" to the row |
+| L7 | low, read | **DATABASE** line 154 gives `app.visit_cancel_check()` the migration 0454 (the dealers' orders); it is in 0456 | A reader opens the wrong file | One number, with the prep's renumbering |
+
+#### Each way a visit ends
+Counted per customer, after each event was delivered twice and every waiting message was put through the messaging worker.
+
+| The way | The customer gets | The office gets (beside each crew's own notice, once) |
+|---|---|---|
+| **Cancel visit**, one visit | 1 message, its day | nothing |
+| **Cancel visit**, two visits one after another | 2 messages, a day each | nothing |
+| Two people press at once | 1 message; the second press is refused | nothing |
+| **Cancel visit** beside **Cancel project** | 2 messages, about different visits | nothing |
+| Project cancelled: 5 confirmed, 1 proposed | 1 message: three days "and 2 more" | nothing |
+| Project completed | 1 message | nothing |
+| Order cancelled | 1 message | nothing; with no chat, 1 notice to the project's owner |
+| Subsidy received, subsidy cancelled | not run: the same function (`cancelVisitsToCome()`) | |
+| Moved | the booking again with the new time; no cancellation | nothing |
+| Moved, then cancelled before the move reached them | 1 message with **the wrong day** (M1) | nothing |
+| Project held | nothing; the visit stands | nothing |
+| A proposed visit; a visit whose time has come | nothing | nothing |
+| Leave, and an assistant | cannot cancel a visit: leave writes only time away, and the command is for people only | |
+| The customer joined to another, before the cancel or while the message waits | 1 message, on their own number | nothing |
+| No chat, never agreed, STOP, template not chosen or not approved | nothing | 1 notice, to whoever cancelled or the project's people |
+| STOP, or the template paused, while it waits | nothing | 1 notice |
+| Number out of use; WhatsApp refuses the send | nothing | **nothing** (M3, M4) |
+| Booked again for the same time before it went | the booking alone | nothing |
+| Booked again for another time before it went | both, both true | nothing |
+| Whoever cancelled has left | nothing (no chat) | **nothing** (L3) |
+
+**A stop between the queue and the send:** the message and its job are written in one transaction, so the job comes again and the message goes once (the claim). A stop between a held record and its notice is tried again and told once (the slice's own test).
+
+#### Wrong day, at the edge of the day
+Visits at 18:29 and 18:30 UTC on 27-12-2026 read "Sunday 27-12-2026, 11:59 pm and Monday 28-12-2026, 12:00 am". The words are India's time throughout; the comparisons are of instants.
+
+#### At 23:30
+- **No written rule forbids it.** PRD TEL-04, SECURITY §7 and `dial-policy.ts` set 9 AM to 9 PM for **calls**. PRD NFR-06 says only "WhatsApp policy", and quiet hours (RPT-04) are a staff member's own, for push. No decision speaks of the hours of a WhatsApp message, and the lead answered "the message goes at once".
+- **Nothing stops it:** with the worker's clock at 23:30 IST the message was sent.
+- **What does meet a rule is the other half.** At 23:30 the question and the notice say "Please call them.", and calls to customers are allowed only from 9 AM to 9 PM. It reads the same for a customer who refused calls, of whom other screens say "Do not call them."
+
+#### The migrations
+- 0455 and 0456: `main` has files of both numbers (`fu_teams`, to 0458) and `feat/vs-shell` goes to 0460. The prep moves them after the last one, with DATABASE's numbers.
+- `app.whatsapp_queue_milestone()` compared with 0380 and `app.whatsapp_send_extras()` with 0296: the latest text of each on `main`, on `feat/vs-shell` and on every other branch on GitHub. Only this slice's lines differ. The five checks lose no value and gain one each.
+- A trial merge with `main` conflicts only in generated files (`docs/data`, the two snapshots, the journal); with `feat/vs-shell`, in `en.json` too.
+- The new functions: an empty `search_path`; the internal ones closed to every login role; `app.visit_cancel_check()` refuses an agent and anyone without the right, and answers null outside the request's companies.
+
+#### The words, as a farmer reads them
+> Your site visit is cancelled. Our team will not come on Thursday 03-12-2026, 10:30 am. If you have a question, reply here or call us on ...
+
+- Plain, and right for one visit. The template is English, as every template is (ADR 0014); the repository holds its name and its one blank, and the client or the owner writes it in WhatsApp Manager.
+- For several, the comma inside each day and between the days runs together: "Saturday 26-12-2026, 12:46 pm, Sunday 27-12-2026, 12:46 pm, Monday 28-12-2026, 12:46 pm and 2 more". "at" in place of the inner comma would part them, for this message alone; the booking message uses the same words. A choice for the lead.
+- "and 2 more" leaves two days unnamed. The message says to ask, so it is no finding.
+- Before the first message can go, for each company: its number, the template registered in Settings, approved by Meta, and chosen. The pack says all but the last (L6).
+
+#### Questions
+| For | Question | Recommendation |
+|---|---|---|
+| The owner | A visit cancelled late in the evening tells the customer at that hour, and tells our people to call when WhatsApp cannot. Is a message at night right, and may they call at night? | The message at once. Add "between 9 am and 9 pm" to the sentences that say to call |
+| The owner | May the office call about the customer's own visit when they asked not to be called? | As the builder asked; the calling rules refuse it today |
+
+#### Sound
+- One act, one message: the event twice, two workers at once, two people at once.
+- STOP, consent, approval and the wrong company: the slice's 22 web tests, the 114 tests of the four domain files it touches, and the sweep and the grants list (491) passed here.
+- The tests assert what they name; none is skipped or weakened. No agent's file is touched. The notice holds no name, number or reason.
+
+#### Not checked
+The browser look is still to come (the lock is held by the other builder); until it is written here, nothing below the words of `en.json` was seen on a screen by this seat.
