@@ -307,23 +307,28 @@ describe('a customer and the ones joined into it go together', () => {
   });
 
   it('nor does a card of two leads, one of them put away since; one on the screens holds', async () => {
-    const [one, other] = [await customer(), await customer()];
-    const [low, high] = [one.lead, other.lead].sort();
-    await asMigrator(
-      (m) => m`insert into duplicate_candidates (id, entity_id, kind, opportunity_id,
-                                                 other_opportunity_id, reason, confidence, created_by)
-               values (${newId()}, 1, 'lead', ${low ?? ''}, ${high ?? ''}, 'phone', 90, ${exec.id})`,
-    );
-    await age(one.account, other.account);
-    expect(await clean(one.lead)).toEqual([]);
-    expect(await clean(other.lead)).toEqual([]);
-    await asMigrator(
-      (m) => m`update opportunities set archived_at = now() where id = ${other.lead}`,
-    );
-    await age(other.account);
-    // The card is on no screen now: neither the live lead nor the one put away is held by it.
-    expect(await clean(one.lead)).toEqual([one.lead]);
-    expect(await clean(other.lead)).toEqual([other.lead]);
+    const pair = async () => {
+      const [live, away] = [await customer(), await customer()];
+      const [low, high] = [live.lead, away.lead].sort();
+      await asMigrator(
+        (m) => m`insert into duplicate_candidates (id, entity_id, kind, opportunity_id,
+                                                   other_opportunity_id, reason, confidence, created_by)
+                 values (${newId()}, 1, 'lead', ${low ?? ''}, ${high ?? ''}, 'phone', 90, ${exec.id})`,
+      );
+      await age(live.account, away.account);
+      expect(await clean(live.lead)).toEqual([]);
+      expect(await clean(away.lead)).toEqual([]);
+      await asMigrator(
+        (m) => m`update opportunities set archived_at = now() where id = ${away.lead}`,
+      );
+      await age(away.account);
+      return { live, away };
+    };
+    // The card is on no screen now: neither the live lead nor the one put away is held by it. Two
+    // pairs, since the first of a pair to go is put away itself.
+    const [first, second] = [await pair(), await pair()];
+    expect(await clean(first.live.lead)).toEqual([first.live.lead]);
+    expect(await clean(second.away.lead)).toEqual([second.away.lead]);
   });
 
   it('when the join was undone and made again, and one alone after an undo', async () => {
