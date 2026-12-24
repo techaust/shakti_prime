@@ -17,7 +17,9 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  onFormerNumber,
   principalFor,
+  secondChat,
   testPhone,
   tierId,
   whatsappChannel,
@@ -116,6 +118,7 @@ async function databaseRefusal(
 
 interface CustomerProject {
   entityId: number;
+  owner: Principal;
   accountId: string;
   contactId: string;
   projectId: string;
@@ -164,6 +167,7 @@ async function customerProject(
   );
   return {
     entityId,
+    owner: c.owner,
     accountId: c.accountId,
     contactId: c.contactId,
     projectId,
@@ -396,6 +400,68 @@ describe('documents.request.create', () => {
     expect(await ask(await customerProject({ consent: false }))).toBe(
       'document_request_no_consent',
     );
+  });
+
+  it('asks on the chat whose number is in use, by the same rules there, or refuses', async () => {
+    const reasonOf = (c: CustomerProject) =>
+      refusal(
+        run(manager, requestDocuments, { entityId: E, projectId: c.projectId, stepKey: 'survey' }),
+      ).then((r) => r.reason);
+    // The customer wrote last on a number the company has put out of use since.
+    const former = async () => {
+      const c = await customerProject();
+      await onFormerNumber(c.threadId ?? '');
+      return c;
+    };
+    expect(await reasonOf(await former())).toBe('document_request_no_chat');
+    const REFUSED = [
+      [{ consent: false }, 'document_request_no_consent'],
+      [{ optedOut: true }, 'document_request_opted_out'],
+    ] as const;
+    for (const [options, reason] of REFUSED) {
+      const c = await former();
+      await secondChat(c, { from: 'relative', daysAgo: 9, ...options });
+      expect(await reasonOf(c)).toBe(reason);
+    }
+    const c = await former();
+    const now = await secondChat(c, { from: 'same', daysAgo: 9 });
+    await askSurvey(c);
+    const [asked] = await asMigrator(
+      (m) => m<{ thread_id: string; send_outcome: string }[]>`
+        select thread_id, send_outcome from document_requests where project_id = ${c.projectId}`,
+    );
+    expect(asked).toEqual({ thread_id: now.threadId, send_outcome: 'queued' });
+  });
+
+  it('goes to nobody when the number is put out of use before it is delivered', async () => {
+    const c = await customerProject();
+    const request = await run<DocumentRequestDto>(manager, requestDocuments, {
+      entityId: E,
+      projectId: c.projectId,
+      stepKey: 'survey',
+    });
+    await onFormerNumber(c.threadId ?? '');
+    expect(
+      await run(workers(), deliverDocumentRequest, {
+        entityId: E,
+        requestId: request.id,
+        documents: WORDS,
+      }),
+    ).toEqual({ outcome: 'no_chat', messageId: null });
+  });
+
+  it('goes on needing a consent given by now, which other messages do not', async () => {
+    const c = await customerProject({ consent: false });
+    const ask = () =>
+      run(manager, requestDocuments, { entityId: E, projectId: c.projectId, stepKey: 'survey' });
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at, created_by)
+        values (${newId()}, ${c.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in', 'v1',
+                now() + interval '1 day', ${c.owner.id})`,
+    );
+    expect(await refusal(ask())).toMatchObject({ reason: 'document_request_no_consent' });
   });
 
   it('refuses a company with no approved template for asking', async () => {

@@ -122,3 +122,41 @@ export async function whatsappCustomer(
     opportunityId,
   };
 }
+
+/**
+ * A second chat of the customer's company, on the number in use, last written on `daysAgo` days
+ * ago: from the same number, or from a relative's, who agreed to WhatsApp unless told.
+ */
+export async function secondChat(
+  c: Pick<WhatsAppCustomerFixture, 'entityId' | 'accountId' | 'waId' | 'owner'>,
+  options: { from: 'same' | 'relative'; daysAgo: number; consent?: boolean; optedOut?: boolean },
+): Promise<{ threadId: string; waId: string }> {
+  const { channelId } = await whatsappChannel(c.entityId);
+  const threadId = newId();
+  const e164 = options.from === 'same' ? `+${c.waId}` : `+91${testPhone()}`;
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      if (options.from === 'relative') {
+        const contactId = newId();
+        await tx`insert into contacts (id, name, created_by)
+          values (${contactId}, 'whatsapp contact', ${c.owner.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+          values (${newId()}, ${contactId}, ${e164}, true, ${c.owner.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${c.accountId}, ${contactId}, 'family', ${c.owner.id})`;
+        if (options.consent !== false) {
+          await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                         given_at, created_by)
+            values (${newId()}, ${contactId}, 'whatsapp', 'service', 'whatsapp_opt_in', 'second-chat',
+                    now() - interval '1 day', ${c.owner.id})`;
+        }
+      }
+      await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                             last_inbound_at, opted_out_at, created_by)
+        values (${threadId}, ${c.entityId}, ${channelId}, ${e164.slice(1)}, ${c.accountId},
+                now() - make_interval(days => ${options.daysAgo}),
+                ${options.optedOut === true ? tx`now()` : null}, ${c.owner.id})`;
+    }),
+  );
+  return { threadId, waId: e164.slice(1) };
+}

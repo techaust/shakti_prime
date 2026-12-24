@@ -3333,6 +3333,13 @@
       "when": 1798116998074,
       "tag": "0475_fu_told_whatsapp_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1798118714795,
+      "tag": "0476_fu_told_whatsapp_locks",
+      "breakpoints": true
     }
   ]
 }

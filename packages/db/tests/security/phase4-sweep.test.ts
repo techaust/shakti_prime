@@ -1157,9 +1157,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[],uuid[],boolean)':
     { of: 'S3, J9, J11, fu-told-whatsapp', control: { by: 'system:workers' } },
-  'app.whatsapp_waiting_out_of_use(smallint,uuid,integer)': {
-    of: 'fu-told-whatsapp, the hourly sweep of messages on a number out of use',
+  'app.whatsapp_claim_send(uuid)': {
+    of: 'fu-told-whatsapp, the visits a message is about held as it is taken',
     control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.sendableMessage) }),
   },
   'app.whatsapp_send_extras(uuid)': {
     of: 'S3, and the visit a message is about (fu-visit-cancelled)',

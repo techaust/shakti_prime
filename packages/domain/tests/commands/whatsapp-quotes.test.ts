@@ -1089,6 +1089,7 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
       templatePurpose: 'acceptance_code',
       file: null,
       templateHeader: 'none',
+      miscalled: null,
     });
     const expired = await answer({ kind: 'quote_expired', quoteNo: quote.quoteNo });
     expect(await messageRow(expired.messageId ?? '')).toMatchObject({
@@ -1321,6 +1322,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         status: 'ready',
       },
       templateHeader: 'document',
+      miscalled: null,
     });
   });
 });

@@ -17,9 +17,11 @@ import {
   createTestPrincipal,
   createTestTeam,
   dueMilestone,
+  onFormerNumber,
   paymentDueTemplate,
   principalFor,
   reminderCustomer,
+  secondChat,
   tierId,
   type ReminderCustomer,
 } from '@shakti/db/testing';
@@ -379,6 +381,32 @@ describe('finance.reminder.send: what is not reminded', () => {
     expect((await send(noChat.milestoneId, DAY)).outcome).toBe('no_chat');
     for (const made of [optedOut, noConsent, noChat]) {
       expect(await remindersOf(made.milestoneId)).toEqual([]);
+      expect(await messagesOn(made.customer.threadId)).toEqual([]);
+    }
+  });
+
+  it('goes on the chat whose number is in use, by the same rules there, and on none without one', async () => {
+    // The customer wrote last on a number the company has put out of use since.
+    const alone = await customerWithDue(DAY);
+    await onFormerNumber(alone.customer.threadId);
+    expect(await send(alone.milestoneId, DAY)).toMatchObject({
+      outcome: 'no_chat',
+      messageId: null,
+    });
+    expect(await remindersOf(alone.milestoneId)).toEqual([]);
+    const RULES = [
+      [{ from: 'same', daysAgo: 9 }, 'queued'],
+      [{ from: 'relative', daysAgo: 9 }, 'queued'],
+      // Whoever holds that chat decides, never the consent or the silence of the other one's.
+      [{ from: 'relative', daysAgo: 9, consent: false }, 'no_consent'],
+      [{ from: 'relative', daysAgo: 9, optedOut: true }, 'opted_out'],
+    ] as const;
+    for (const [options, outcome] of RULES) {
+      const made = await customerWithDue(DAY);
+      await onFormerNumber(made.customer.threadId);
+      const now = await secondChat(made.customer, options);
+      expect((await send(made.milestoneId, DAY)).outcome).toBe(outcome);
+      expect(await messagesOn(now.threadId)).toHaveLength(outcome === 'queued' ? 1 : 0);
       expect(await messagesOn(made.customer.threadId)).toEqual([]);
     }
   });

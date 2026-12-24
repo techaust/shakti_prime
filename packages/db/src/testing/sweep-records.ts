@@ -9,6 +9,7 @@ import { tierId } from '../../seeds/price-tiers';
 import { roleId } from '../../seeds/roles';
 import { asMigrator } from './index';
 import { matrixId, PHASE5_RECORDS } from './phase5';
+import { whatsappChannel } from './whatsapp-fixture';
 
 /** Today in India, which the definers count days by. */
 const TODAY = "(now() at time zone 'Asia/Kolkata')::date";
@@ -106,6 +107,9 @@ export const SWEEP_RECORDS = {
   settledAway: at(0x68),
   /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
   awayUnderWay: at(0x69),
+  /** A message that may be sent, on the number the company uses; the chat above is on one it left. */
+  sendableChat: at(0x6a),
+  sendableMessage: at(0x6b),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -122,6 +126,7 @@ export async function addSweepRecords(): Promise<void> {
   /** The fixture's customer of company 1, who is a referral partner too. */
   const partner = PHASE5_RECORDS.account;
   const agent = 'agent:orchestrator';
+  const inUse = await whatsappChannel(1);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       // ---- the person, their phone, their customer and its chat
@@ -159,6 +164,10 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.thread}, 1, ${matrixId(1, 0x49)}, '919720010001', ${R.account}, ${owner})`;
       await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
         values (${R.outboundMessage}, 1, ${R.thread}, 'outbound', 'text', 'matrix message', 'queued', ${owner})`;
+      await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, created_by)
+        values (${R.sendableChat}, 1, ${inUse.channelId}, '919720010002', ${owner})`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, status, sent_by)
+        values (${R.sendableMessage}, 1, ${R.sendableChat}, 'outbound', 'text', 'matrix message', 'queued', ${owner})`;
 
       await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
           leave_request_id, created_by)

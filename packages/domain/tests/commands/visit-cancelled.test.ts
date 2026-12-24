@@ -14,6 +14,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  onFormerNumber,
   principalFor,
   testTag,
   tierId,
@@ -32,13 +33,20 @@ import {
   sendWhatsAppMilestone,
   setWhatsAppMilestone,
 } from '../../src/commands/messaging/milestones';
-import { recordInboundWhatsApp, recordWhatsAppOptOut } from '../../src/commands/messaging/platform';
+import {
+  claimWhatsAppMessage,
+  recordInboundWhatsApp,
+  recordWhatsAppOptOut,
+  recordWhatsAppSend,
+} from '../../src/commands/messaging/platform';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
+import { archiveEntityChannel, restoreEntityChannel } from '../../src/commands/org/channels';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { cancelForOrder } from '../../src/commands/projects/cancel-for-order';
 import { cancelProject } from '../../src/commands/projects/move-project';
 import { cancelSlot } from '../../src/commands/projects/schedule-slots';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { waitingOutOfUse } from '../../src/queries/messaging/whatsapp';
 import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets } from '../held-command';
 
@@ -371,6 +379,46 @@ describe('the milestone visit_cancelled', () => {
     expect(await queue(project, visit)).toMatchObject({ outcome: 'queued' });
   });
 
+  it('names only visits of the act that are cancelled, each at the time that is so', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    const other = await visitOf(project, 5 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const both = {
+      visitIds: [visit.id, other.id],
+      visitTimes: [visit.startsAt.toISOString(), other.startsAt.toISOString()],
+    };
+    expect(await queue(project, visit, both)).toMatchObject({ outcome: 'not_due' });
+    await run(manager, cancelSlot, byHand(other));
+    expect(
+      await queue(project, visit, { ...both, visitTimes: [visit.startsAt.toISOString()] }),
+    ).toMatchObject({ outcome: 'not_due' });
+    const elsewhere = await visitOf(await projectOf((await customer()).accountId), 6 * DAY_MS);
+    expect(await queue(project, visit, { visitIds: [visit.id, elsewhere.id] })).toMatchObject({
+      outcome: 'not_due',
+    });
+    expect(await queue(project, visit, both)).toMatchObject({ outcome: 'queued' });
+  });
+
+  it('for one person alone, never goes to another in their place', async () => {
+    const c = await customer();
+    const stranger = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const theirs = { threadId: stranger.threadId, thisPersonOnly: true };
+    expect(await queue(project, visit, theirs)).toEqual({
+      outcome: 'no_chat',
+      messageId: null,
+      threadId: null,
+    });
+    expect(await sendsOf(project)).toEqual([]);
+    // Such an ask names the person, and only a cancellation takes one.
+    await expect(queue(project, visit, { thisPersonOnly: true })).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+  });
+
   it('held answers held each time, and stays held', async () => {
     await mapTo(await template('fvcd_waiting', false));
     const project = await projectOf((await customer()).accountId);
@@ -481,6 +529,30 @@ describe('the check before a visit is cancelled', () => {
   });
 });
 
+describe('the messages that wait on a number out of use', () => {
+  it('are read by the platform alone, for a company of its request', async () => {
+    const c = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const { messageId } = await queue(project, visit);
+    const read = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) => waitingOutOfUse(ctx, { entityId, afterId: null, limit: 500 }));
+    expect(await read(workers())).not.toContain(messageId);
+    await onFormerNumber(c.threadId ?? '');
+    expect(await read(workers())).toContain(messageId);
+    expect(await read(workers([OTHER]), OTHER)).not.toContain(messageId);
+    const agent = principalFor('agent:concierge', [E], {
+      id: AGENT_PRINCIPAL_IDS['agent:concierge'],
+      kind: 'agent',
+    });
+    for (const refused of [exec, manager, agent]) {
+      await expect(read(refused)).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    await expect(read(workers([OTHER]), E)).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
+
 describe('the notice that a customer was not told', () => {
   const input = (project: Project, visit: Visit, cancelledBy: string | null) => ({
     event: 'projects.visit.cancel_not_told',
@@ -526,6 +598,66 @@ describe('the notice that a customer was not told', () => {
 });
 
 describe('two things at the same moment', () => {
+  const claim = (messageId: string | null) => ({ entityId: E, messageId });
+
+  it('a message about to be taken waits for the number being put out of use, and is not', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const { messageId } = await queue(project, visit);
+    const number = { entityId: E, channelId: channel.channelId };
+    const met = await meets(await heldCommand(exec, archiveEntityChannel, number), () =>
+      run<{ claimed: boolean }>(workers(), claimWhatsAppMessage, claim(messageId)),
+    );
+    expect(met).toMatchObject({ waited: true, other: { claimed: false } });
+    // The refusal meets the number coming back, and is not recorded.
+    const back = await meets(await heldCommand(exec, restoreEntityChannel, number), () =>
+      run<{ changed: boolean }>(workers(), recordWhatsAppSend, {
+        ...claim(messageId),
+        status: 'refused',
+        refusal: 'number_out_of_use',
+      }),
+    );
+    expect(back).toMatchObject({ waited: true, other: { changed: false, status: 'queued' } });
+    expect(await run(workers(), claimWhatsAppMessage, claim(messageId))).toMatchObject({
+      claimed: true,
+    });
+  });
+
+  it('a waiting message is not refused once a second cancellation relies on it', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const first = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(first));
+    const { messageId } = await queue(project, first);
+    const second = await visitOf(project, first.startsAt);
+    const refuse = () =>
+      run<{ changed: boolean }>(workers(), recordWhatsAppSend, {
+        ...claim(messageId),
+        status: 'refused',
+        refusal: 'visit_changed',
+      });
+    expect(await run(workers(), claimWhatsAppMessage, claim(messageId))).toMatchObject({
+      claimed: false,
+    });
+    await run(manager, cancelSlot, byHand(second));
+    const met = await meets(
+      await heldCommand<WhatsAppMilestoneSent>(
+        workers(),
+        sendWhatsAppMilestone,
+        ask(project, second),
+      ),
+      refuse,
+    );
+    expect(met).toMatchObject({
+      waited: true,
+      held: { outcome: 'already' },
+      other: { changed: false },
+    });
+    expect(await run(workers(), claimWhatsAppMessage, claim(messageId))).toMatchObject({
+      claimed: true,
+    });
+  });
+
   it('a visit cancelled by hand as its project ends is in one act alone', async () => {
     // By hand first: the end waits, and names only the other visit.
     const one = await projectOf((await customer()).accountId);

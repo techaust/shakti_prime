@@ -778,7 +778,10 @@ describe('POST /api/v1/workers/files/sweep', () => {
       companies: number;
       abandoned: number;
       retired: { companies: number; deleted: number; failures: number };
+      outOfUse: { companies: number; refused: number; failures: number };
     };
+    expect(answer.outOfUse.companies).toBeGreaterThanOrEqual(1);
+    expect(answer.outOfUse.failures).toBe(0);
     expect(answer.abandoned).toBeGreaterThanOrEqual(1);
     expect(answer.retired.companies).toBeGreaterThanOrEqual(1);
     expect(await fileOf(stale.fileId)).toMatchObject({ status: 'rejected' });

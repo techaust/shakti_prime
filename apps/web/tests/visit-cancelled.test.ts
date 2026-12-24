@@ -52,6 +52,7 @@ import type { TemplateMessage, WhatsAppClient } from '../src/integrations/whatsa
 import { EVENT_WORKERS, type EventHandlerContext } from '../src/workers/events/registry';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
+import { refuseOutOfUse } from '../src/workers/messaging/sweep-out-of-use';
 import { whatsappHandler } from '../src/workers/webhooks/whatsapp';
 
 // A customer hears that their visit is cancelled (docs/runs/phase7/fu-visit-cancelled.md), on real
@@ -1070,6 +1071,29 @@ describe('a chat on a number the company no longer uses', () => {
     expect(await messagesOf(project)).toEqual([]);
     expect(await notTold(project)).toEqual([]);
   });
+
+  it.each(['the worker', 'the hourly sweep'])(
+    'out of use while the message waits: %s refuses it, and the office is told once',
+    async (who) => {
+      const c = await customer();
+      const project = await projectOf(c);
+      const visit = await visitOf(project, 3 * DAY_MS);
+      await cancelByHand(visit);
+      await deliver(await eventsOf([visit]));
+      const [message] = await cancellations(project);
+      await onFormerNumber(c.threadId ?? '');
+      const worker = sender();
+      for (let i = 0; i < 2; i += 1) {
+        if (who === 'the worker') await worker.send(message?.id);
+        else await refuseOutOfUse({ requestId: newId() });
+      }
+      expect(await cancellations(project)).toMatchObject([
+        { status: 'refused', refusal: 'number_out_of_use' },
+      ]);
+      expect(worker.sent).toEqual([]);
+      expect(await notTold(project)).toEqual([manager.id]);
+    },
+  );
 
   it('gives way to the customer’s chat on the number in use', async () => {
     const c = await customer();
