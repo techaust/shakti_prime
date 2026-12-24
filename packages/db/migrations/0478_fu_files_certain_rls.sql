@@ -37,7 +37,7 @@ $$;
 --> statement-breakpoint
 
 -- 2. One lock for each key of the store. Whoever writes a file's row takes it, whichever way the row
---    comes, and so does the round of stored files while it deletes bytes no row names (10): a row
+--    comes, and so does the round of stored files while it deletes bytes no row names (13): a row
 --    written meanwhile waits until those bytes are gone, and its writer then stores its own; bytes
 --    whose row came first are left.
 create or replace function app.lock_stored_key(p_bucket text, p_key text) returns void
@@ -608,7 +608,7 @@ grant execute on function app.expire_privacy_exports(smallint, uuid[]) to app_us
 
 -- 11. app.files_refused(bucket): how many files of each company and kind the store has refused to
 --     delete for two days, for the notice of the hourly files sweep: codes and counts, never a
---     file's name or key; and those with no row that the last whole round of stored files (12) could
+--     file's name or key; and those with no row that the last whole round of stored files (13) could
 --     not delete. A file an erasure deleted is of the kind `erased`. The worker's alone,
 --     across the companies (`files.process:all`).
 create or replace function app.files_refused(p_bucket text)
@@ -647,22 +647,64 @@ revoke execute on function app.files_refused(text) from public, readonly_reporte
 grant execute on function app.files_refused(text) to app_user;
 --> statement-breakpoint
 
--- 12. The round of stored files: the store's keys held against the rows.
+-- 12. Is a legal hold on for the company? The flag `files.legal_hold` (`admin.flag.set`), on for the
+--     company or for the whole group: unlike every other flag, a company's own row that is off never
+--     lifts the group's. Off where the flag was never set. The round of stored files deletes nothing
+--     under one.
+create or replace function app.files_held(p_entity smallint) returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.feature_flags f
+                  where f.key = 'files.legal_hold' and f.enabled
+                    and (f.entity_id is null or f.entity_id = p_entity))
+$$;
+--> statement-breakpoint
+revoke execute on function app.files_held(smallint) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+
+-- 13. The round of stored files: the store's keys held against the rows.
 --     a. app.stored_keys_standing(bucket, keys): of each key asked for, whether a row holds it:
 --        - `recorded`: the row that names it, or the row of its id while that is still being made or
---          checked (any copy beside it), or whose own sweep has still to delete it (a replaced file, an
---          erased one);
+--          checked (any copy beside it), or whose own sweep has still to delete it (a replaced file, one
+--          no record used, an erased one);
 --        - `unrecorded`: no row, or one that says its bytes are gone (deleted, refused) or that a
 --          checked copy took their place;
 --        - `unknown`: not a key the app makes, or one whose row stands in another store. Left alone.
+--        The form is the one app.stored_key_form() knows for the kind: a printed paper is a PDF and
+--        nothing else, and only what goes through the checks has a checked copy or masked pages.
 --        One answer for each key, or none at all: it refuses to run where row security would hide a
 --        row from it, since a row not seen is a file deleted.
+create or replace function app.stored_key_form(p_purpose text, p_ending text) returns boolean
+  language sql immutable set search_path = '' as $$
+  select case
+    when p_purpose in ('quote_pdf', 'print_proof', 'label_sheet', 'package_label_sheet',
+                       'purchase_order_pdf', 'proforma_pdf', 'role_guide', 'challan_pdf',
+                       'handover_kit_pdf', 'discom_pack_pdf') then p_ending = '.pdf'
+    when p_purpose = 'privacy_export' then p_ending = '.zip'
+    when p_purpose = 'salary_sheet' then p_ending = '.xlsx'
+    when p_purpose = 'call_transcript' then p_ending = '.txt'
+    when p_purpose = 'call_recording' then p_ending in ('.mp3', '.wav')
+    when p_purpose = 'import' then p_ending in ('.csv', '.xlsx')
+    when p_purpose = 'signature' then p_ending in ('.png', '-checked.png')
+    when p_purpose in ('entity_logo', 'letterhead', 'qc_photo', 'survey_photo', 'arrival_photo',
+                       'attendance_selfie') then p_ending ~ '^(-checked)?[.](jpg|png|webp)$'
+    when p_purpose in ('signed_quote', 'consent_evidence', 'vendor_quote', 'expense_receipt')
+      then p_ending ~ '^(-checked)?[.](jpg|png|webp|pdf)$'
+    when p_purpose = 'customer_document'
+      then p_ending ~ '^((-checked)?[.](jpg|png|webp|pdf)|-checked/p[0-9]{4}[.](jpg|json))$'
+    when p_purpose = 'knowledge'
+      then p_ending ~ '^((-checked)?[.](jpg|png|webp|pdf|docx|xlsx|wav)|-checked/p[0-9]{4}[.](jpg|json))$'
+    when p_purpose = 'whatsapp_media'
+      then p_ending ~ '^((-checked)?[.](jpg|png|webp|pdf|aac|amr|mp3|m4a|ogg|mp4|3gp)|-checked/p[0-9]{4}[.](jpg|json))$'
+    else false
+  end
+$$;
+--> statement-breakpoint
+revoke execute on function app.stored_key_form(text, text) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
 create or replace function app.stored_keys_standing(p_bucket text, p_keys text[])
   returns table (key text, standing text)
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
-declare
-  v_purposes text;
 begin
   if app.user_id() is null or not app.has_perm('files.process:entity') then
     raise exception 'files.process is required' using errcode = '42501';
@@ -673,18 +715,14 @@ begin
   if coalesce(pg_catalog.cardinality(p_keys), 0) > 1000 then
     raise exception 'at most 1,000 keys at a time' using errcode = '22023';
   end if;
-  -- The kinds of file there are, as the table itself holds them.
-  select pg_catalog.pg_get_constraintdef(c.oid) into strict v_purposes
-    from pg_catalog.pg_constraint c
-   where c.conrelid = 'public.files'::regclass and c.conname = 'files_purpose_check';
   return query
     with asked as materialized (
       select k.key, pg_catalog.regexp_match(
-               k.key, '^([0-9]{1,4})/([a-z_]{1,40})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:(?:-checked)?[.][a-z0-9]{2,5}|-checked/p[0-9]{4}[.](?:jpg|json))$') as m
+               k.key, '^([0-9]{1,4})/([a-z_]{1,40})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})([-.][-a-z0-9./]{1,40})$') as m
         from pg_catalog.unnest(coalesce(p_keys, '{}'::text[])) as k(key)
     ), formed as materialized (
       select a.key, (a.m)[3]::uuid as id,
-             coalesce(pg_catalog.strpos(v_purposes, pg_catalog.quote_literal((a.m)[2])) > 0
+             coalesce(app.stored_key_form((a.m)[2], (a.m)[4])
                       and exists (select 1 from public.entities e where e.id = (a.m)[1]::int), false) as known
         from asked a
     )
@@ -696,7 +734,7 @@ begin
                              and (r.bytes_pending
                                   or (r.deleted_at is null
                                       and (r.status <> 'rejected'
-                                           or r.scan_result ->> 'rejectReason' = 'file_replaced')))) then 'recorded'
+                                           or r.scan_result ->> 'rejectReason' in ('file_replaced', 'file_unused'))))) then 'recorded'
              when exists (select 1 from public.files r
                            where r.id = f.id and r.bucket <> p_bucket and r.deleted_at is null) then 'unknown'
              when exists (select 1 from public.files r
@@ -717,9 +755,11 @@ revoke execute on function app.stored_keys_standing(text, text[]) from public, r
 grant execute on function app.stored_keys_standing(text, text[]) to app_user;
 --> statement-breakpoint
 --     b. app.stored_round_state(bucket): where the round of a bucket stands: the key it goes on after
---        with its counts so far, and the counts of the last whole round. The database's clock with it.
+--        with its counts so far, and the counts of the last whole round. The database's clock with it, and the companies a legal
+--        hold is on for.
 create or replace function app.stored_round_state(p_bucket text)
-  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, last_counts jsonb, now timestamptz)
+  returns table (resume_key text, counts jsonb, last_finished_at timestamptz, last_counts jsonb, now timestamptz,
+                 held integer[])
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 begin
@@ -728,7 +768,8 @@ begin
   end if;
   return query
     select l.resume_key, case when l.resume_key is not null then l.counts_json end,
-           w.finished_at, w.counts_json, pg_catalog.now()
+           w.finished_at, w.counts_json, pg_catalog.now(),
+           array(select e.id::integer from public.entities e where app.files_held(e.id) order by e.id)
       from (select 1) one
       left join lateral (
         select r.resume_key, r.counts_json from public.retention_runs r
@@ -799,7 +840,7 @@ grant execute on function app.stored_round_trusted(text) to app_user;
 --     e. app.stored_key_unheld(company, bucket, key, stored_at): asked just before the deletion, in its
 --        transaction. It holds the key against every row still to be written (2) and the row of its id
 --        against a try that takes it up again, and then asks for its standing once more. Only a key of
---        the request's company, stored more than two days ago by the database's clock, in a bucket whose
+--        the request's company with no legal hold on, stored more than two days ago by the database's clock, in a bucket whose
 --        round is trusted.
 create or replace function app.stored_key_unheld(p_entity smallint, p_bucket text, p_key text,
                                                  p_stored_at timestamptz)
@@ -814,6 +855,7 @@ begin
   end if;
   if not pg_catalog.starts_with(p_key, p_entity::text || '/')
      or p_stored_at is null or p_stored_at > pg_catalog.now() - interval '2 days'
+     or app.files_held(p_entity)
      or not app.stored_round_trusted(p_bucket) then
     return false;
   end if;

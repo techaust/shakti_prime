@@ -16,7 +16,7 @@ import {
   storeRowFirst,
   type FileStore,
 } from '@shakti/domain';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Domain from '@shakti/domain';
 import {
   ownsBucket,
@@ -174,6 +174,11 @@ describe('the round of stored files', () => {
       await lay(store, `987/quote_pdf/${newId()}.pdf`, 400),
       await lay(store, `1/quote_pdf/${newId()}/copy.pdf`, 400),
       await lay(store, `backups/1/quote_pdf/${newId()}.pdf`, 400),
+      // A printed paper is a PDF and has no checked copy; a recording is no picture.
+      await lay(store, `1/quote_pdf/${newId()}.png`, 400),
+      await lay(store, `1/quote_pdf/${newId()}-checked.pdf`, 400),
+      await lay(store, `1/call_recording/${newId()}.jpg`, 400),
+      await lay(store, `1/survey_photo/${newId()}-checked/p0001.jpg`, 400),
       await lay(store, 'malware-protection-resource-validation-object', 400),
     ];
     const lines: string[] = [];
@@ -186,7 +191,7 @@ describe('the round of stored files', () => {
     await nextDay(store);
     expect(await round(store, { logger })).toMatchObject({ deletes: true, deleted: 0 });
     for (const key of [young, ...strange]) expect(await store.get(key), key).toBeDefined();
-    expect(await lastCounts(store)).toMatchObject({ young: 1, unknown: 7, unrecorded: {} });
+    expect(await lastCounts(store)).toMatchObject({ young: 1, unknown: 11, unrecorded: {} });
     // Nor does a line or a record say the name one of them carries.
     expect(lines.join()).not.toMatch(/ramesh/i);
     expect(JSON.stringify(await lastCounts(store))).not.toMatch(/ramesh/i);
@@ -211,6 +216,20 @@ describe('the round of stored files', () => {
       ),
       'a replaced file': await beside({ status: 'rejected', reason: 'file_replaced' }, '.pdf'),
       'an erased file the store kept': await beside({ due: true }, '.pdf'),
+      'a photo no record used, which has a sweep of its own': await beside(
+        { purpose: 'survey_photo', status: 'rejected', reason: 'file_unused' },
+        '.jpg',
+      ),
+      'the original of another file': await (async () => {
+        const upload = `1/knowledge/${newId()}.pdf`;
+        await rowIn(store, { purpose: 'knowledge', original: upload });
+        return lay(store, upload, 30);
+      })(),
+      'a file whose row stands in another store': await (async () => {
+        const id = newId();
+        await rowIn(memoryFileStore(`elsewhere-${testTag(8).toLowerCase()}`), { id });
+        return lay(store, `1/quote_pdf/${id}.pdf`, 30);
+      })(),
       'the checked copy': await lay(
         store,
         await rowIn(store, {
@@ -575,6 +594,80 @@ describe('a row written while the listing runs', () => {
     expect(await running).toMatchObject({ deleted: 1 });
     // The row stands, and so do its bytes: the ones stored after the deletion.
     expect(await store.get(lost)).toEqual(BYTES);
+  });
+});
+
+describe('under a legal hold', () => {
+  const hold = (entityId: number | null, enabled = true) =>
+    asMigrator(
+      (m) => m`insert into feature_flags (id, key, entity_id, enabled)
+        values (${newId()}, 'files.legal_hold', ${entityId}, ${enabled})`,
+    );
+  const lift = () => asMigrator((m) => m`delete from feature_flags where key = 'files.legal_hold'`);
+  beforeEach(lift);
+  afterEach(lift);
+
+  /** A store past its first round, with a lost file of company 1 and one of company 2. */
+  async function ready() {
+    const store = await storeWith();
+    const lost = {
+      one: await lay(store, orphan()),
+      two: await lay(store, `2/quote_pdf/${newId()}.pdf`),
+    };
+    await round(store);
+    await nextDay(store);
+    return { store, lost };
+  }
+
+  it('of one company, only the others’ go; lifted, its own do', async () => {
+    const { store, lost } = await ready();
+    await hold(1);
+    expect(await round(store)).toMatchObject({ deletes: true, deleted: 1, held: 1 });
+    expect(await store.get(lost.one)).toBeDefined();
+    expect(await store.get(lost.two)).toBeUndefined();
+    // Held, they are counted all the same.
+    expect(await lastCounts(store)).toMatchObject({ unrecorded: { quote_pdf: 2 } });
+    await lift();
+    await nextDay(store);
+    expect(await round(store)).toMatchObject({ deleted: 1, held: 0 });
+    expect(await store.get(lost.one)).toBeUndefined();
+  });
+
+  it('of the whole group, nothing goes, though a company’s own row is off', async () => {
+    const { store } = await ready();
+    await hold(null);
+    await hold(1, false);
+    expect(await round(store)).toMatchObject({ deleted: 0, held: 2 });
+    expect(store.objects.size).toBe(8);
+  });
+
+  it('set while the round runs, what is not gone yet stays', async () => {
+    const { store, lost } = await ready();
+    // The hold comes after the round read who is held, and before it deletes anything.
+    state.afterStanding = async () => {
+      state.afterStanding = undefined;
+      await hold(1);
+    };
+    expect(await round(store)).toMatchObject({ deletes: true, deleted: 1, held: 0 });
+    expect(await store.get(lost.one)).toBeDefined();
+    expect(await store.get(lost.two)).toBeUndefined();
+  });
+
+  it('or none, a key that names no company of ours is never deleted', async () => {
+    const store = await storeWith();
+    const nobody = [
+      await lay(store, `quote_pdf/${newId()}.pdf`, 400),
+      await lay(store, `987/quote_pdf/${newId()}.pdf`, 400),
+      await lay(store, `${newId()}.pdf`, 400),
+    ];
+    await round(store);
+    for (const held of [true, false]) {
+      await nextDay(store);
+      if (held) await hold(2);
+      else await lift();
+      expect(await round(store), String(held)).toMatchObject({ deletes: true, deleted: 0 });
+      for (const key of nobody) expect(await store.get(key), key).toBeDefined();
+    }
   });
 });
 

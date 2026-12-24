@@ -53,6 +53,8 @@ export interface StoredRoundResult {
   listed: number;
   deleted: number;
   refused: number;
+  /** Files with no row that this run left because of their company's legal hold. */
+  held: number;
 }
 
 /**
@@ -115,6 +117,8 @@ function partsOf(key: string): { entityId: number; kind: FilePurpose } | undefin
  * - an environment's first round only counts, and so does every round of a bucket the environment
  *   does not own, and of one where the last round found more files without a row than with one: that
  *   database is not the one the files belong to, or not all of it;
+ * - nothing goes while a legal hold is on for the company or the group (`files.legal_hold`): those
+ *   files are counted, and one a hold is set for while the run goes on is kept by the next line;
  * - just before each deletion the database is asked again, under a lock no new row passes
  *   (`files.unheld.delete`).
  * Counts are kept by kind of file, in `retention_runs`; the log carries counts alone, never a key.
@@ -129,6 +133,7 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
     listed: 0,
     deleted: 0,
     refused: 0,
+    held: 0,
   };
   if (store === undefined) return result;
   const startedAt = now();
@@ -230,7 +235,8 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
           add(counts.unrecorded, parts.kind);
           // A company whose files the store keeps refusing is left for the next round.
           const patient = (refusedIn.get(parts.entityId) ?? 0) < REFUSALS_PER_COMPANY;
-          if (result.deletes && patient && deps.countOnly?.has(parts.kind) !== true) {
+          if (state.held.has(parts.entityId)) result.held += 1;
+          else if (result.deletes && patient && deps.countOnly?.has(parts.kind) !== true) {
             await remove(parts.entityId, parts.kind, key, storedAt);
           }
         }

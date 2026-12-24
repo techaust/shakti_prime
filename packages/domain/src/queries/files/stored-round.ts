@@ -1,4 +1,5 @@
 import {
+  EntityIdSchema,
   StoredKeyStandingSchema,
   StoredRoundCountsSchema,
   type StoredKeyStanding,
@@ -15,6 +16,8 @@ export interface StoredRoundState {
   last: { finishedAt: Date; counts: StoredRoundCounts } | undefined;
   /** The database's clock. */
   now: Date;
+  /** The companies whose files a legal hold keeps (`files.legal_hold`), every one under the group's. */
+  held: ReadonlySet<number>;
 }
 
 /** `jsonb` of a raw query, which arrives parsed or as its text. */
@@ -27,13 +30,14 @@ export async function storedRoundState(
   bucket: string,
 ): Promise<StoredRoundState> {
   const [row] = (await ctx.tx.execute(sql`
-    select resume_key, counts, last_finished_at, last_counts, now
+    select resume_key, counts, last_finished_at, last_counts, now, to_json(held)::text as held
       from app.stored_round_state(${bucket}::text)`)) as unknown as {
     resume_key: string | null;
     counts: unknown;
     last_finished_at: Date | string | null;
     last_counts: unknown;
     now: Date | string;
+    held: string;
   }[];
   if (row === undefined) throw new Error('the state of the round answered no row');
   return {
@@ -46,6 +50,7 @@ export async function storedRoundState(
         ? undefined
         : { finishedAt: new Date(row.last_finished_at), counts: counts(row.last_counts) },
     now: new Date(row.now),
+    held: new Set(EntityIdSchema.array().parse(JSON.parse(row.held))),
   };
 }
 

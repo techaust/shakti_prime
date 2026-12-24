@@ -1,4 +1,11 @@
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import {
+  FILE_PURPOSES,
+  newId,
+  RENDERED_FILE_PURPOSES,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type FilePurpose,
+  type Principal,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -81,6 +88,104 @@ describe.each(Object.entries(CALLS))('%s', (name, { ask, across }) => {
                has_function_privilege('anon', ${name}, 'EXECUTE') as public`,
     );
     expect(may).toEqual({ reporter: false, public: false });
+  });
+});
+
+describe('the shape of a key', () => {
+  /** The endings a file of each kind may have, as the app writes them. */
+  const endings = (purpose: FilePurpose): string[] => {
+    const checked = !(RENDERED_FILE_PURPOSES as readonly string[]).includes(purpose);
+    const plain: Partial<Record<FilePurpose, string[]>> = {
+      privacy_export: ['.zip'],
+      salary_sheet: ['.xlsx'],
+      call_transcript: ['.txt'],
+      call_recording: ['.mp3', '.wav'],
+      import: ['.csv', '.xlsx'],
+    };
+    const known = plain[purpose];
+    if (known !== undefined) return known;
+    const kinds: Partial<Record<FilePurpose, string[]>> = {
+      signature: ['png'],
+      customer_document: ['jpg', 'png', 'webp', 'pdf'],
+      knowledge: ['jpg', 'png', 'webp', 'pdf', 'docx', 'xlsx', 'wav'],
+      whatsapp_media: 'jpg png webp pdf aac amr mp3 m4a ogg mp4 3gp'.split(' '),
+    };
+    const pictures = ['entity_logo', 'letterhead', 'qc_photo', 'survey_photo', 'arrival_photo'];
+    const papers = ['signed_quote', 'consent_evidence', 'vendor_quote', 'expense_receipt'];
+    const kind =
+      kinds[purpose] ??
+      (!checked
+        ? ['pdf']
+        : [...pictures, 'attendance_selfie'].includes(purpose)
+          ? ['jpg', 'png', 'webp']
+          : papers.includes(purpose)
+            ? ['jpg', 'png', 'webp', 'pdf']
+            : []);
+    const paged = ['customer_document', 'knowledge', 'whatsapp_media'].includes(purpose);
+    return [
+      ...kind.map((e) => `.${e}`),
+      ...(checked ? kind.map((e) => `-checked.${e}`) : []),
+      ...(paged ? ['-checked/p0001.jpg', '-checked/p0050.json'] : []),
+    ];
+  };
+  const ALL =
+    '.zip .xlsx .txt .mp3 .wav .csv .png .jpg .webp .pdf .docx .aac .amr .m4a .ogg .mp4 .3gp .exe'.split(
+      ' ',
+    );
+  const EVERY = [
+    ...ALL,
+    ...ALL.map((e) => `-checked${e}`),
+    '-checked/p0001.jpg',
+    '-checked/p0050.json',
+    '-checked/p1.jpg',
+    '-checked/../x.pdf',
+    '.pdf.pdf',
+    '',
+  ];
+
+  it('is known for every kind of file, and only as the app writes it', async () => {
+    const keys = FILE_PURPOSES.flatMap((purpose) =>
+      EVERY.map((ending) => ({ purpose, ending, key: `1/${purpose}/${newId()}${ending}` })),
+    );
+    const standing = new Map<string, string>();
+    for (let at = 0; at < keys.length; at += 1000) {
+      const part = keys.slice(at, at + 1000).map((k) => k.key);
+      const rows = (await asPrincipal(worker([1]), ({ tx }) =>
+        tx.execute(sql`select key, standing from app.stored_keys_standing('shapes',
+          array(select jsonb_array_elements_text(${JSON.stringify(part)}::jsonb)))`),
+      )) as unknown as { key: string; standing: string }[];
+      for (const row of rows) standing.set(row.key, row.standing);
+    }
+    for (const purpose of FILE_PURPOSES) {
+      const known = keys
+        .filter((k) => k.purpose === purpose && standing.get(k.key) === 'unrecorded')
+        .map((k) => k.ending);
+      expect(known.sort(), purpose).toEqual(endings(purpose).sort());
+    }
+    // Nothing the app stores is of a shape the round would never know: a kind kept for later has none.
+    const none = FILE_PURPOSES.filter((purpose) => endings(purpose).length === 0);
+    expect([...none].sort()).toEqual(['job_photo', 'receipt', 'selfie']);
+  });
+
+  it('comes at most a thousand at a time', async () => {
+    const many = Array.from({ length: 1001 }, () => `1/quote_pdf/${newId()}.pdf`);
+    const ask = asPrincipal(worker([1]), ({ tx }) =>
+      tx.execute(sql`select * from app.stored_keys_standing('shapes',
+        array(select jsonb_array_elements_text(${JSON.stringify(many)}::jsonb)))`),
+    );
+    expect(await refusal(ask)).toBe('22023');
+  });
+
+  it('and the parts it stands on are no role’s to call', async () => {
+    for (const signature of ['app.stored_key_form(text, text)', 'app.files_held(smallint)']) {
+      const [may] = await asMigrator(
+        (m) => m<{ app: boolean; reader: boolean; reporter: boolean }[]>`
+          select has_function_privilege('app_user', ${signature}, 'EXECUTE') as app,
+                 has_function_privilege('app_reader', ${signature}, 'EXECUTE') as reader,
+                 has_function_privilege('readonly_reporter', ${signature}, 'EXECUTE') as reporter`,
+      );
+      expect(may, signature).toEqual({ app: false, reader: false, reporter: false });
+    }
   });
 });
 
