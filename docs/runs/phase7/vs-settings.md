@@ -656,7 +656,7 @@ To make again: `tax-rates`, `tax-rates-one-company`, `team-members`, `print-quot
 
 #### Checks, each through the lock
 - `pnpm typecheck` 12 of 12; whole `pnpm lint`; `format:check`; `copy-lint`; `pnpm build`; `js-budget`, 142 pages within their limits. **No limit raised**; the three new pages have a first one each, from the fix round.
-- **Unit:** domain 4,562, web 3,710 (1 skipped), contracts 395, db 249, ui 275, field 702, tally connector 151 (1 skipped), tokens 218, voice agent 72, voice 51, copy-lint 20. In the one run of all of them at once `unique-numbers.test.ts` passed its 5 seconds; alone it passed three times, then with the whole of db.
+- **Unit:** domain 4,562, web 3,709 (1 skipped) and one that still counted eight messages, mended and run again with its folder, contracts 395, db 249, ui 275, field 702, tally connector 151 (1 skipped), tokens 218, voice agent 72, voice 51, copy-lint 20. In the one run of all of them at once `unique-numbers.test.ts` went over its limit of 5 seconds; alone it passed three times, then with the whole of db.
 - **Security files that the merge or H2 touches:** db 20 files, 1,329; domain 32 files, 598 (one after the GSTIN above was emptied); web 11 files, 214.
 - **Journeys, pictures ignored, on 54332:** 15 files of the settings, 263 passed, 12 skipped.
 - **Not run:** the whole security suite and the other journeys, which GitHub runs.
