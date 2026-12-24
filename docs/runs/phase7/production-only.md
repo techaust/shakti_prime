@@ -390,4 +390,38 @@ The areas are still merging, but nothing they touch is here, so this slice is bu
 
 A change to a workflow is in commits of its own, for the owner's `checks-ok`. No hosted service is touched. Take `main` in first. `report: production-only early check` with part one's refusals and their tests, then `report: production-only part one`.
 
+### 24-12-2026, seat 12 (lane 962): part one, early check
+
+#### The clean start's shape, decided before the code
+**Where it lives.** `packages/db/src/clean-start/`, a folder that nothing else imports, so the first release after the clean start can delete it whole. The mark's reader is outside it (`packages/db/src/database-marks.ts`), because the demo data and the load test need it too. The raw database client stays inside `packages/db`.
+
+**How it is started.** By the owner, in a terminal, by typing. It takes no argument and has no "yes" switch; it has no `package.json` script, no workflow and no variable that starts it. At this stage it has **no command at all, and the part that empties has no code**: the order takes it as a port (`CleanStartWork`), and only the tests' stand-in fills it. So nothing in this commit can empty a database.
+
+**What it reads.** The environment of its own shell (`DATABASE_URL_MIGRATOR`, `DATABASE_CA_CERT`; never a `.env` file), what is typed, the database's own marks and clock, the site's health address, and the copy itself. No clock but the database's is believed.
+
+**Its order.**
+1. *Who starts it:* a person at a terminal; no sign of CI, a hosted runtime or an agent. Nothing is opened before this holds.
+2. *The environment:* no `BOS_…` name and none of the app's settings (a whole file was copied), every database address readable and on one project, all of them on this machine or none.
+3. *The project's reference,* typed by the person and compared with every address. The tool never shows it.
+4. *The database:* one session, and in it a lock that a second person cannot take. A migration that runs at the same time refuses it too.
+5. *The marks:* a mark of go-live is looked for first and refuses whatever else is there; then the pre-launch mark, letter for letter.
+6. *The site:* its health address must give the maintenance answer, made in the last minute. Any other answer, and none, counts as serving.
+7. *The copy,* named by the line its build printed: there, opened, the same bytes, whole, of this database, started within the hour, and started after the last thing written.
+8. *The count:* customers, leads, orders, payments, files, team members and every record together, with who made the last of each. Then the question; the answer has to repeat the number.
+9. *Everything once more:* 5, 6, the copy's age and the count. A changed count is shown and asked again, three times at most.
+10. **The emptying, one transaction:** the lock, the marks and the count again with every table locked; then the app's logins are barred (`nologin`), everything is dropped, and the mark is replaced by a note that a clean start is under way, with the copy's name. All of it or none.
+11. The sessions still open for the app's logins are ended.
+12. The migrations, then the seed, as on the first day.
+13. **The end, one transaction:** the database is as on the first day and the site is still shut; the note is taken off, and the logins may sign in again.
+
+**Stopped in the middle.** Before 10 is committed nothing has changed. After it the app's logins cannot sign in, so the site stays shut even if somebody opens it, and only 13 gives them back. A second run reads the note, asks for the project, checks the marks, the lock and the site, and goes on from 10. It asks for no new copy (of an empty database it would be worth nothing) but **it refuses if the database holds one customer, lead, order, payment, file or person again**: somebody put a copy back, and a run that skips the copy must never remove records.
+
+**Where it keeps this.** In the database's own comment, the place of the mark: it survives the emptying, changes in the same transaction as the emptying, is in no copy (`pg_dump` of schemas leaves it out), and leaves nothing behind.
+
+**The mark of go-live** has a place of its own, the comment on the schema `public`, so the wrong mark set by hand on a live database does not take it away. A copy carries it, so a live database put back stays live. Any words there but PostgreSQL's own count as a mark of go-live.
+
+**Two people at once:** the session's lock, then the same lock and the same session's number again inside each transaction, so a connection lost and made again in between cannot go on.
+
+**What the tool does not do.** It never shuts or opens the site, never sets a mark, and touches nothing but the database. The schedules, the files bucket, the Redis store, the secrets and the vendors' values are the owner's steps around it, and come with the next stage.
+
 ## Review
