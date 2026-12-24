@@ -219,7 +219,7 @@ export default async function ProjectPage({
             schedules={rights.schedules}
           />
         </aside>
-        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:[grid-row:1/span_2]">
           <ProjectTabs tabs={tabs} tab={tab} {...shown} />
           <Suspense key={tab} fallback={<ListSkeleton label={t('page.loading')} rows={4} />}>
             <TabBody tab={tab} {...shown} survey={survey} subsidyFailed={subsidy} />

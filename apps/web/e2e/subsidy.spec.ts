@@ -172,7 +172,9 @@ test.describe('as the Project Manager again, the papers that came back', () => {
 
   test('are sent again, the reason kept in what has happened', async ({ page }) => {
     await page.goto(here());
-    await (await hydrated(page.getByRole('link', { name: 'Put it right' }))).click();
+    const putRight = await hydrated(page.getByRole('link', { name: 'Put it right' }));
+    await snap(page, 'subsidy-sent-back');
+    await putRight.click();
     await expect(page.getByText(`They came back last time: ${J.returnReason}`)).toBeVisible();
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByRole('button', { name: 'Send again' }))).click();

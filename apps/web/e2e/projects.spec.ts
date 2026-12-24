@@ -14,6 +14,7 @@ import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/pr
 import {
   FIELD_NOTICES_JOURNEY,
   HANDOVER_JOURNEY,
+  PHASE6_REPORTS,
   PROJECT_JOURNEY,
   PROJECTS,
   SNAPSHOT_COMPANY,
@@ -72,6 +73,7 @@ test.describe('as the Project Manager, a drafted project', () => {
       rowOf(list, projectNo).getByRole('link', { name: `Book a visit: ${NAME}` }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+    await snap(page, 'projects-attention', { mask: [views(page).locator('span')] });
 
     await rowOf(list, projectNo).getByRole('link', { name: NAME, exact: true }).click();
     await onProject(page, NAME, projectNo);
@@ -206,6 +208,7 @@ test.describe('as the Project Manager, a drafted project', () => {
     await expect(people.getByRole('checkbox', { name: /^Kishan Verma/ })).toBeVisible();
     await expect(engineer).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await snap(page, 'project-people');
     await page.getByLabel('Find a person').fill('');
     await engineer.check();
 
@@ -236,6 +239,25 @@ test.describe('as the Project Manager, a drafted project', () => {
     await (await hydrated(engineer)).uncheck();
     await page.getByRole('button', { name: 'Save people' }).click();
     await expect(page.getByRole('region', { name: 'People' })).toContainText('Nobody named yet');
+  });
+});
+
+// The one company whose projects no journey adds to, so its picture holds the seed's row alone.
+test.describe('as the Executive, By step in one company', () => {
+  test.use(signedInAs('executive'));
+
+  test('holds each step with its projects', async ({ page, context }) => {
+    const company = PHASE6_REPORTS.company;
+    await page.goto('/projects?view=steps');
+    await context.addCookies([
+      { name: 'entity', value: String(company.entityId), url: new URL('/', page.url()).href },
+    ]);
+    await page.reload();
+    const pumps = page.getByRole('region', { name: 'Pumps and other projects' });
+    await expect(pumps.getByText('1 project', { exact: true })).toBeVisible();
+    await expect(pumps.getByText('Site survey')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'projects-steps', { mask: [views(page).locator('span')] });
   });
 });
 

@@ -119,6 +119,14 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
     ).toBeVisible();
     await expect(open).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // It stands among the finished ones, with how and when it ended.
+    await page.goto(`/projects?view=finished&q=${encodeURIComponent(J.completed[projectName()])}`);
+    await expect(page.getByRole('main').getByText('Completed').first()).toBeAttached();
+    await expectNoAxeViolations(page);
+    await snap(page, 'projects-finished', {
+      mask: [page.getByRole('navigation', { name: 'Views of the projects' }).locator('span')],
+    });
   });
 });
 
