@@ -479,6 +479,19 @@ The sign-ins of the set-up are in every count. The five failures of the used dat
 
 Understood: the look goes on. Its last commit has the subject `review: vs-sales data verdict`.
 
+### 24-12-2026, the lead: the data's verdict, and the fix round
+
+A verdict to build on: every role, every company, 390 reads and every sum to the paisa. Into this slice's fix round, each with the reviewer's case as its test:
+
+- **2.** What was read is what is made: `sales.order.create` and `sales.quote.create` get the total shown and refuse another, with the new total to read. This goes the way of the shared helper once `fix/fu-read-then-done` is on `main` (its helper's mends are being made); the total is a fact the page shows, so nothing stands against building it now.
+- **3 and 4** as already asked, by the same way.
+- **5.** The question of a release says today's figure, the box's own; the band names the day of its own.
+- **6.** Both tests.
+- **7.** The brief holds: the limit and the exposure of a held order go to whoever may read the dealer's credit box or decide a release. Everybody else reads "waits for credit" and no figure. The line in SECURITY is put right with it.
+- **1** is the lead's at the merge: whichever of the two gates comes second is written with this slice's three callers.
+
+Seat 1's review of the screens is being written beside this; its findings come into the same round when they stand here. `report: vs-sales fixes`.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
