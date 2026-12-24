@@ -148,7 +148,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await opened(page);
     await (await hydrated(page.getByRole('link', { name: 'Record the answer' }))).click();
     await expect(
-      page.getByRole('heading', { name: 'Record the answer of the electricity company', level: 1 }),
+      page.getByRole('heading', { name: 'Record the answer', level: 1 }),
     ).toBeVisible();
     await (await hydrated(page.getByRole('radio', { name: 'Sent back' }))).check();
     // What only an approval asks for is not there.

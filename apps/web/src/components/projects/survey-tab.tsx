@@ -5,7 +5,7 @@ import { PhotoIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { SURVEY_FIELDS_WEB } from '../../screens/contract-values';
-import { formatDateTime } from '../../screens/format';
+import { formatCount, formatDateTime } from '../../screens/format';
 import { Photos } from './photos';
 
 /** The sizing form's choices, which a survey's fields share (`sizing.pump`, `.rooftop`). */
@@ -32,7 +32,9 @@ export function SurveyTab({ view }: { view: ProjectSurveyViewDto }) {
   const value = (field: string, answer: string | number) => {
     const group = CHOICES[field];
     return group === undefined
-      ? String(answer)
+      ? typeof answer === 'number'
+        ? formatCount(answer)
+        : answer
       : sizing(`${kind}.${group}.${String(answer)}` as Parameters<typeof sizing>[0]);
   };
   const mine = view.photos.filter((photo) => photo.canOpen);

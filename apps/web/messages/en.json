@@ -11698,8 +11698,7 @@
       "sent": "sent on {date}"
     },
     "answer": {
-      "title": "Record the answer of the electricity company",
-      "titlePortal": "Record the answer of the subsidy portal",
+      "title": "Record the answer",
       "tab": "Answer, {name}",
       "question": "What did the electricity company answer?",
       "questionPortal": "What did the subsidy portal answer?",
@@ -15168,12 +15167,12 @@
     "places": {
       "company": "In Settings, Companies: {names}.",
       "customer": "On the customer's page: {names}.",
-      "connection": "In Portal and electricity details on this page: {names}.",
+      "connection": "In the project's portal details: {names}.",
       "order": "On the order: {names}.",
       "item": "On the item in the Catalogue: {names}.",
       "handover": "Set on the handover day, so they can't be added now: {names}.",
       "sizing": "On the quote this order came from: {names}.",
-      "documents": "In the project's documents: {names}."
+      "documents": "In the project's papers: {names}."
     },
     "next": "Record what you can first, or go on without it."
   },
