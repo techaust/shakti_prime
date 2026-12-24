@@ -308,9 +308,9 @@ describe('agents.settings.save', () => {
       });
     const ended = await Promise.allSettled([press(1_000), press(2_000)]);
     expect(ended.map((e) => e.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(ended.find((e) => e.status === 'rejected')?.reason).toMatchObject(
-      reason('agent_settings_changed'),
-    );
+    expect(ended.find((e) => e.status === 'rejected')).toMatchObject({
+      reason: reason('agent_settings_changed'),
+    });
   });
 
   it('acts once on a double press', async () => {
