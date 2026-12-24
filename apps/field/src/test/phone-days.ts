@@ -683,10 +683,22 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     if (action === 'restart') await clock.pass(0);
     act(action);
   };
+  /** The token found on the signed-out phone after the last pause: its next look would mend it. */
+  let tokenLeft: string | undefined;
   for (let step = 0; step < STEPS; step += 1) {
     await next();
     if (random() < 0.4) await next();
-    await clock.pass(oneOf(PAUSES));
+    const pause = oneOf(PAUSES);
+    await clock.pass(pause);
+    // Long enough for every step of a sign-out, so a token still there was left behind.
+    if (pause < SECOND) continue;
+    const emptyingYet = kept.get('shakti.emptying')?.includes('"empty":false') === true;
+    const quiet = status() === 'signedOut' && !busy.has('signIn') && !emptyingYet;
+    const token = quiet ? kept.get('shakti.refresh_token') : undefined;
+    if (token !== undefined && token === tokenLeft) {
+      broken('something of the person is left on a phone signed out', 'its token');
+    }
+    tokenLeft = token;
   }
 
   // Every late answer comes in; then, with a good signal, the person opens the app.
@@ -694,11 +706,6 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   trouble = false;
   await clock.pass();
   if (running > 0) broken('a call never ended', String(running));
-  // Before the phone asks the office again, whose answer would mend it.
-  const emptyingYet = kept.get('shakti.emptying')?.includes('"empty":false') === true;
-  if (status() === 'signedOut' && !emptyingYet && kept.has('shakti.refresh_token')) {
-    broken('something of the person is left on a phone signed out', 'its token');
-  }
   note('from here every call goes through');
   act('comeBack');
   await clock.pass();

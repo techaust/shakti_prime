@@ -167,9 +167,12 @@ export function createTokenStore() {
     },
     refreshToken: () => get(KEYS.refreshToken),
     /** Keeps the refresh token with its end, which is written first, so no token is without one. */
-    saveRefreshToken: async (token: string, ends?: number) => {
-      if (ends !== undefined) await set(KEYS.refreshTokenEnds, String(ends));
-      await set(KEYS.refreshToken, token);
+    saveRefreshToken(token: string, ends?: number): Promise<void> {
+      const save = async () => {
+        if (ends !== undefined) await set(KEYS.refreshTokenEnds, String(ends));
+        await set(KEYS.refreshToken, token);
+      };
+      return underWay(save());
     },
     /** When the refresh token ends, or null on a phone signed in before the end was kept. */
     async refreshTokenEnds(): Promise<number | null> {

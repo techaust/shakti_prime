@@ -13,15 +13,17 @@ const SHORT = '1-2000';
 
 /**
  * Seeds that fail on the session with each defect put back, played every time. Each order has its
- * own case in `session.test.ts`, `owed-sign-out.test.ts` or `empty-phone.test.ts`. A change to how the days are played, or
- * to what the session keeps and when, moves the seeds: they are then found again, defect by defect.
+ * own case in `session.test.ts`, `owed-sign-out.test.ts`, `empty-phone.test.ts` or
+ * `token-store.test.ts`. A change to how the days are played, or to what the session keeps and
+ * when, moves the seeds: they are then found again, defect by defect.
+ * A new token left by a refresh begun as the phone signed out has none: the token store now waits
+ * for it in every order, and its case in `owed-sign-out.test.ts` holds the session's own part.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
   [18, 'a code due heard after a lock opened the code screen with no PIN'],
   [20600, 'an access token that ran out on its way to the phone signed it out'],
   [32994, 'an access token that ran out on its way to the office signed the phone out'],
-  [24351, 'coming back as the sign-in ended showed the unlock screen'],
-  [45723, 'a refresh begun as the phone signed out left its new token there'],
+  [902, 'coming back as the sign-in ended showed the unlock screen'],
   [144, 'an app closed as it signed out kept the PIN and the person at its next start'],
   [54083, 'too many wrong PINs signed the phone out and the office never heard'],
   [27676, 'a newer token owed was forgotten with the office’s answer to the older one'],

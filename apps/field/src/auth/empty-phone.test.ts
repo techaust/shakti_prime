@@ -242,6 +242,57 @@ describe('a phone the office ordered emptied', () => {
     expect(api.revoke).not.toHaveBeenCalled();
   });
 
+  it('leaves nothing of a PIN typed as the office signs the locked phone out', async () => {
+    const { row, api } = office({ ordered: false, ended: false });
+    const { session } = await fullPhone(api);
+    const signingOut = Promise.withResolvers<undefined>();
+    const pinRead = Promise.withResolvers<undefined>();
+    secure.setItemAsync.mockImplementation(async (key: string, value: string) => {
+      if (key === 'shakti.owed_sign_out') await signingOut.promise;
+      return native.setItemAsync(key, value);
+    });
+    secure.getItemAsync.mockImplementation(async (key: string) => {
+      const value = values.get(key) ?? null;
+      if (key === 'shakti.pin') await pinRead.promise;
+      return value;
+    });
+    row.ended = true;
+    const asking = session.checkWithOffice();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const typed = session.unlockWithPin(PIN);
+    signingOut.resolve(undefined);
+    await asking;
+    pinRead.resolve(undefined);
+    expect(await typed).toBeUndefined();
+    phoneAsItIs();
+    expect(session.getState()).toMatchObject({ status: 'signedOut' });
+    expect([...values.keys()].filter((key) => /pin|token$/.test(key))).toEqual([]);
+  });
+
+  it('takes a late word that the sign-in had ended for the one it was asked of', async () => {
+    const { row, api, check } = office({ ordered: false });
+    const { session } = await fullPhone(api);
+    const late = Promise.withResolvers<undefined>();
+    api.check.mockImplementationOnce(async (from: string, phone: string) => {
+      const answer = await check(from, phone);
+      await late.promise;
+      return answer;
+    });
+    const asking = session.checkWithOffice();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await session.unlockWithPin(PIN);
+    await session.signOut();
+    row.ended = false;
+    api.signIn.mockImplementation(() => ok(tokenPair(5)));
+    expect(await session.signIn(EMAIL, PHRASE)).toEqual({ ok: true });
+    await session.choosePin(PIN);
+    late.resolve(undefined);
+    expect(await asking).toEqual({ kind: 'done' });
+    expect(session.getState()).toMatchObject({ status: 'ready' });
+    // The office is asked again, of the sign-in the phone holds now.
+    expect(row.asked.at(-1)?.from).toBe(tokenPair(5).refreshToken);
+  });
+
   it('leaves a phone alone that the office has signed in', async () => {
     const { api } = office({ ordered: false, ended: false });
     const { database, session } = await fullPhone(api);
