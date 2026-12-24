@@ -629,7 +629,7 @@ async function queueCounts(
       ),
     )
     .groupBy(schema.calls.callerId, schema.calls.entityId);
-  return { counts, today };
+  return { counts, today, presences, targets };
 }
 
 /** The members each with their queue; a caller's queue in a company is counted in that company. */
@@ -639,6 +639,9 @@ function teamQueues(
 ): TeamQueue[] {
   const counts = parts.flatMap((p) => p.counts);
   const today = parts.flatMap((p) => p.today);
+  // Each part answers for its own companies, so no key stands in two.
+  const presences = new Map(parts.flatMap((p) => [...p.presences]));
+  const targets = new Map(parts.flatMap((p) => [...p.targets]));
   return members.map((m) => {
     const c = counts.find((x) => x.owner_id === m.id && x.entity_id === m.entityId);
     const n = today.find((x) => x.callerId === m.id && x.entityId === m.entityId);
