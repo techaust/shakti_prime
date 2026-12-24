@@ -1,0 +1,330 @@
+-- When a person leaves (docs/03-roadmap-appendix/phase5.md §6.4, DATABASE §4.1, SECURITY §2 and
+-- §3.3): their staff record ends in one company, their sign-in is one for the group and stays open
+-- until somebody closes it. The Executives are told while it is open, what waits is read from the
+-- records and never from a mark, and the platform may close it the day after the last day where the
+-- setting says so. The last Executive is counted by the companies they hold.
+
+-- 1. The platform-only permissions, the latest list with the closing of a sign-in.
+create or replace function app.platform_only_permissions() returns text[]
+  language sql immutable set search_path = '' as $$
+  select array['files.process', 'imports.process', 'crm.score.refresh', 'crm.duplicates.scan',
+               'sales.quote.expire', 'notifications.send', 'knowledge.index',
+               'crm.handover.run', 'platform.jobs.check', 'crm.retention.run',
+               'webhooks.process', 'crm.dnd.record', 'knowledge.playbook.check',
+               'calls.process', 'crm.ingest.run', 'messaging.process',
+               'voice.session.record', 'sales.quote.accept.remote',
+               'messaging.media.expire', 'projects.draft',
+               'inventory.reservations.process',
+               'finance.milestones.process',
+               -- U2 reorder drafts and the purchase order's PDF and mail
+               'procurement.reorder.draft', 'procurement.po.print',
+               -- TC2 a Tally connector's own calls
+               'tally.connector.sync',
+               -- FN3 payment reminders
+               'finance.reminders.process',
+               -- D2 the e-way bill watch
+               'inventory.eway.watch',
+               -- AU1 the nightly demotion check
+               'agents.autonomy.demote',
+               -- TC3 reconciling Tally vouchers
+               'finance.recon.match',
+               -- J9 visit reminders
+               'projects.reminders.process',
+               -- J7 a customer's document from WhatsApp
+               'documents.classify',
+               -- HR3 the incentive close and ledger
+               'hr.incentives.process',
+               -- DP1 the export of a person's records
+               'privacy.export.build',
+               -- Approved leave on the visit schedule
+               'projects.unavailability.process',
+               -- The sign-in of a person who left
+               'hr.sign_ins.close']::text[]
+$$;
+--> statement-breakpoint
+
+-- 2. The people who left one company by a day and can still come in: their staff record there has
+--    ended, their sign-in is open (an invitation not used yet can still be), and they still hold a
+--    role in the company, without which its records are closed to them already. With each, whether
+--    another company still has them on its staff list, a last day there still to come included, and
+--    whether they hold a role in a company that has no ended staff record of theirs: the staff
+--    lists do not say that they left that one. Every read and the closing ask this one function; it
+--    runs as its caller, a definer below, and nobody else may.
+create function app.left_staff(p_entity smallint, p_day date)
+  returns table (employee_id uuid, user_id uuid, left_on date, on_staff_elsewhere boolean,
+                 unrecorded_elsewhere boolean)
+  language sql stable set search_path = '' as $$
+  select e.id, e.user_id, e.left_on,
+         exists (select 1 from public.employees o
+                  where o.user_id = e.user_id and (o.active or o.left_on > p_day)),
+         exists (select 1
+                   from public.user_entity_roles r
+                   join public.entities c on c.id = r.entity_id and c.archived_at is null
+                  where r.user_id = e.user_id
+                    and not exists (select 1 from public.employees o
+                                     where o.user_id = e.user_id and o.entity_id = r.entity_id
+                                       and not o.active and o.left_on <= p_day))
+    from public.employees e
+    join public.users u on u.id = e.user_id and u.status in ('active', 'invited')
+   where e.entity_id = p_entity
+     and not e.active
+     and e.left_on <= p_day
+     and exists (select 1
+                   from public.user_entity_roles r
+                   join public.entities c on c.id = r.entity_id and c.archived_at is null
+                   join public.roles ro on ro.id = r.role_id and ro.archived_at is null
+                  where r.user_id = e.user_id and r.entity_id = e.entity_id)
+$$;
+--> statement-breakpoint
+revoke execute on function app.left_staff(smallint, date) from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+-- 3. The same people of the request's companies, for whoever manages people: what waits on Home and
+--    Team members. A row per company left; ids, days and a yes or no.
+create function app.left_sign_ins(p_day date)
+  returns table (entity_id smallint, employee_id uuid, user_id uuid, left_on date,
+                 on_staff_elsewhere boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('admin.users.write:all') then
+    raise exception 'admin.users.write:all is required' using errcode = '42501';
+  end if;
+  return query
+    select c.id::smallint, l.employee_id, l.user_id, l.left_on, l.on_staff_elsewhere
+      from unnest(coalesce(app.entity_ids(), '{}'::int[])) as c(id)
+     cross join lateral app.left_staff(c.id::smallint, p_day) l;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.left_sign_ins(date) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.left_sign_ins(date) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 4. For HR, before it marks a person as left: whether that person can sign in and open this
+--    company's records. HR reads no sign-in's status itself (users_read), and learns nothing of
+--    any other company here.
+create function app.employee_can_sign_in(p_employee uuid) returns boolean
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('hr.employee.write:all') then
+    raise exception 'hr.employee.write:all is required' using errcode = '42501';
+  end if;
+  return exists (
+    select 1
+      from public.employees e
+      join public.users u on u.id = e.user_id and u.status in ('active', 'invited')
+      join public.user_entity_roles r on r.user_id = e.user_id and r.entity_id = e.entity_id
+      join public.roles ro on ro.id = r.role_id and ro.archived_at is null
+      join public.entities c on c.id = r.entity_id and c.archived_at is null
+     where e.id = p_employee
+       and e.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.employee_can_sign_in(uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.employee_can_sign_in(uuid) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 5. For the notify worker: who is still to be told of whom. Every Executive of the company but the
+--    person themselves, once a last day (the notice's own key), so the event, the five-minute scan
+--    and a repeat of either tell nobody twice, and a run that was missed is caught up. The event
+--    asks about its one staff record; the scan leaves it out.
+create function app.notice_left_sign_ins(p_entity smallint, p_day date, p_employee uuid,
+                                         p_limit integer)
+  returns table (recipient_id uuid, employee_id uuid, dedupe_key text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform app.require_notice_sender(p_entity);
+  return query
+    select x.user_id, l.employee_id, k.dedupe_key
+      from app.left_staff(p_entity, p_day) l
+     cross join lateral (
+       select 'left_can_sign_in:' || l.employee_id::text || ':' || l.left_on::text) k(dedupe_key)
+     cross join app.notice_executives(p_entity) x
+     where (p_employee is null or l.employee_id = p_employee)
+       and x.user_id <> l.user_id
+       and not exists (select 1 from public.notifications n
+                        where n.user_id = x.user_id and n.dedupe_key = k.dedupe_key)
+     order by l.left_on, l.employee_id, x.user_id
+     limit p_limit;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.notice_left_sign_ins(smallint, date, uuid, integer) from public, app_reader, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.notice_left_sign_ins(smallint, date, uuid, integer) to app_user;
+--> statement-breakpoint
+
+-- 6. The last Executive. Until now any active Executive counted, whatever companies they held, so
+--    two who held every company could suspend each other at once while a third held one, and nobody
+--    was left to manage the people of the others. What counts now is how many live companies the
+--    widest active Executive holds: a change may not make that fewer. While somebody holds every
+--    company, one who does must remain; where nobody does yet (a company just added), the widest
+--    must, and nobody is stopped from giving the role in the new one. The internal count may leave
+--    one person out, to ask before a change instead of after it.
+create function app.widest_executive(p_without uuid) returns integer
+  language sql stable set search_path = '' as $$
+  select coalesce(max(h.companies), 0)::int
+    from (select count(distinct r.entity_id) as companies
+            from public.users u
+            join public.user_entity_roles r on r.user_id = u.id
+            join public.roles ro on ro.id = r.role_id and ro.key = 'executive'
+                                 and ro.archived_at is null
+            join public.entities c on c.id = r.entity_id and c.archived_at is null
+           where u.status = 'active'
+             and u.id is distinct from p_without
+           group by u.id) h
+$$;
+--> statement-breakpoint
+revoke execute on function app.widest_executive(uuid) from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+create function app.executive_reach() returns integer
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('admin.users.write:all') then
+    raise exception 'admin.users.write:all is required' using errcode = '42501';
+  end if;
+  return app.widest_executive(null);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.executive_reach() from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.executive_reach() to app_user;
+--> statement-breakpoint
+drop function app.active_executive_count();
+--> statement-breakpoint
+
+-- 7. Whether the caller still is who the request says: a request's rights are read when it starts,
+--    so one that waited for the admin changes' lock asks again whether its person's sign-in is
+--    open and still manages people in every company of the request.
+create function app.still_manages_people() returns boolean
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_user uuid := app.user_id();
+  v_entities int[] := coalesce(app.entity_ids(), '{}'::int[]);
+begin
+  if v_user is null or not app.has_perm('admin.users.write:all') then
+    raise exception 'admin.users.write:all is required' using errcode = '42501';
+  end if;
+  return cardinality(v_entities) > 0
+     and exists (select 1 from public.users u where u.id = v_user and u.status = 'active')
+     and not exists (
+       select 1 from unnest(v_entities) as c(id)
+        where not exists (
+          select 1
+            from public.user_entity_roles r
+            join public.entities x on x.id = r.entity_id and x.archived_at is null
+            join public.roles ro on ro.id = r.role_id and ro.archived_at is null
+            join public.role_permissions rp on rp.role_id = ro.id
+                                           and rp.permission_key = 'admin.users.write'
+                                           and rp.scope = 'all'
+           where r.user_id = v_user and r.entity_id = c.id));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.still_manages_people() from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.still_manages_people() to app_user;
+--> statement-breakpoint
+
+-- 8. What a sign-in opens to when it is opened again: active for a person who has set a password,
+--    else the invitation it was. Read from the auth module's own row, which no request reads, and
+--    answered as a yes or no for a person whose every company is in the request.
+create function app.user_has_password(p_user uuid) returns boolean
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('admin.users.write:all') then
+    raise exception 'admin.users.write:all is required' using errcode = '42501';
+  end if;
+  if app.user_roles_outside_request(p_user) <> '{}' then
+    raise exception 'the person works in a company outside the request' using errcode = '42501';
+  end if;
+  return exists (select 1 from public.auth_accounts a
+                  where a.user_id = p_user and a.password is not null);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.user_has_password(uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.user_has_password(uuid) to app_user;
+--> statement-breakpoint
+
+-- 9. The last day of a person who is on no company's staff list any more, null for anybody else:
+--    a sign-in closed for them reads Left, and for anybody else Suspended.
+create function app.person_left_on(p_user uuid, p_day date) returns date
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('admin.users.write:all') then
+    raise exception 'admin.users.write:all is required' using errcode = '42501';
+  end if;
+  if app.user_roles_outside_request(p_user) <> '{}' then
+    raise exception 'the person works in a company outside the request' using errcode = '42501';
+  end if;
+  return (select case when bool_or(e.active or e.left_on > p_day) then null else max(e.left_on) end
+            from public.employees e where e.user_id = p_user);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.person_left_on(uuid, date) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.person_left_on(uuid, date) to app_user;
+--> statement-breakpoint
+
+-- 10. The one way the platform closes a sign-in: of a person who left the company, from the day
+--     after their last day in India by the database's own clock. It takes no person from its caller
+--     and finds them itself. Whoever another company still has on its staff list keeps the sign-in,
+--     and so does whoever holds a role in a company whose staff list does not say they left; both
+--     stay among what waits for the Executives. It waits for the lock every change of an Executive
+--     takes, and leaves open the sign-in of an Executive who holds more companies than any other
+--     (closed = false). It ends the sign-ins and the phones as a suspension does.
+create function app.close_left_sign_ins(p_entity smallint, p_limit integer)
+  returns table (user_id uuid, closed boolean, status_before text, left_on date,
+                 revoked_sessions integer)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_yesterday date := (now() at time zone 'Asia/Kolkata')::date - 1;
+  v_person record;
+  v_status text;
+  v_sessions integer;
+begin
+  if app.user_id() is null or not app.has_perm('hr.sign_ins.close:entity') then
+    raise exception 'hr.sign_ins.close is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('admin.executives'));
+  for v_person in
+    select l.user_id, l.left_on
+      from app.left_staff(p_entity, v_yesterday) l
+     where not l.on_staff_elsewhere and not l.unrecorded_elsewhere
+     order by l.left_on, l.user_id
+     limit p_limit
+  loop
+    select u.status into v_status from public.users u
+     where u.id = v_person.user_id and u.status in ('active', 'invited') for update;
+    continue when not found;
+    if app.widest_executive(v_person.user_id) < app.widest_executive(null) then
+      return query select v_person.user_id, false, v_status, v_person.left_on, 0;
+      continue;
+    end if;
+    update public.users set status = 'offboarded', updated_by = app.user_id()
+     where id = v_person.user_id;
+    update public.sessions set revoked_at = now(), revoked_reason = 'suspended'
+     where user_id = v_person.user_id and revoked_at is null;
+    get diagnostics v_sessions = row_count;
+    update public.mobile_devices
+       set revoked_at = now(), revoked_reason = 'suspended', revoked_by = app.user_id()
+     where user_id = v_person.user_id and revoked_at is null;
+    return query select v_person.user_id, true, v_status, v_person.left_on, v_sessions;
+  end loop;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.close_left_sign_ins(smallint, integer) from public, app_reader, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.close_left_sign_ins(smallint, integer) to app_user;

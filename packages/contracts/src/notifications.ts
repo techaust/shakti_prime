@@ -9,6 +9,7 @@ import {
 import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
 import { AgentRoleKeySchema } from './roles';
+import { CalendarDateSchema } from './tax/engine';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -76,6 +77,8 @@ const Count = z.number().int().min(0);
  *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
+ * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
+ *   for every Executive of the company they left but the person themselves, once a last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -124,6 +127,8 @@ export const NOTICE_TYPES = [
   'visit_cancelled',
   'qc_rejected',
   'material_dispatched',
+  // A person who left and can still sign in.
+  'left_can_sign_in',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -167,6 +172,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
+  // The staff record of a person who left.
+  'employee',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -238,6 +245,20 @@ export const NoticeDto = z
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
+    /**
+     * `left_can_sign_in`: the person, their last day and whether they can still sign in now, read
+     * as the notice is, so it never says so once the sign-in is closed. Null on every other notice,
+     * for a reader who may not read the person, and once they are back on the staff list.
+     */
+    left: z
+      .object({
+        userId: IdSchema,
+        name: z.string(),
+        leftOn: CalendarDateSchema,
+        canSignIn: z.boolean(),
+      })
+      .strict()
+      .nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -428,6 +449,8 @@ export const NOTICE_EVENT_TYPES = [
   'projects.visit.cancelled',
   'projects.qc.rejected',
   'inventory.dispatch.departed',
+  // HR marked a person as left: the Executives are told while the person can still sign in.
+  'hr.employee.left',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -617,6 +640,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       feedbackId: IdSchema,
     })
     .strict(),
+  // A person was marked as left: the company's Executives are told if they can still sign in.
+  z
+    .object({
+      event: z.literal('hr.employee.left'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      employeeId: IdSchema,
+    })
+    .strict(),
   // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
   z
     .object({
@@ -713,7 +745,10 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
 ]);
 export type NotifyEventInput = z.infer<typeof NotifyEventInput>;
 
-/** `notifications.due.scan`: one company's due calls, lapsing quotes and late first calls. */
+/**
+ * `notifications.due.scan`: one company's due calls, lapsing quotes, late first calls, waiting chats
+ * and people who left and can still sign in.
+ */
 export const ScanNoticesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScanNoticesInput = z.infer<typeof ScanNoticesInput>;
 

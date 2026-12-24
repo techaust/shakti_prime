@@ -42,6 +42,10 @@ interface NoticeRow extends Record<string, unknown> {
   company_name: string | null;
   project_no: string | null;
   alert_open: boolean | null;
+  left_user: string | null;
+  left_name: string | null;
+  left_on: string | null;
+  left_can_sign_in: boolean | null;
 }
 
 /**
@@ -76,7 +80,8 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and pr.entity_id = p.entity_id) as project_no,
            (select sa.dismissed_at is null from project_sla_alerts sa
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
-               and sa.entity_id = p.entity_id) as alert_open
+               and sa.entity_id = p.entity_id) as alert_open,
+           gone.user_id as left_user, gone.name as left_name, gone.left_on, gone.can_sign_in as left_can_sign_in
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -92,6 +97,18 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
+      -- A person who left, read as whoever manages people reads them (users_read) and only while
+      -- their staff record is ended, with whether they can still sign in and open the company.
+      left join lateral (
+        select u.id as user_id, u.name, e.left_on::text as left_on,
+               u.status in ('active', 'invited')
+                 and exists (select 1 from user_entity_roles r
+                              where r.user_id = u.id and r.entity_id = e.entity_id) as can_sign_in
+          from employees e
+          join users u on u.id = e.user_id
+         where p.subject_type = 'employee' and e.id = p.subject_id and e.entity_id = p.entity_id
+           and not e.active
+      ) gone on true
      order by p.created_at desc, p.id desc`;
 }
 
@@ -218,6 +235,15 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
         alertOpen: r.alert_open,
+        left:
+          r.left_user === null || r.left_on === null
+            ? null
+            : {
+                userId: r.left_user,
+                name: r.left_name,
+                leftOn: r.left_on,
+                canSignIn: r.left_can_sign_in,
+              },
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });

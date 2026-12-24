@@ -1388,6 +1388,7 @@ export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/h
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeLeftSignIns } from './commands/hr/close-left-sign-ins';
 export { closeIncentiveMonth } from './commands/hr/incentives-close';
 export {
   cancelOrderIncentives,
@@ -1489,6 +1490,7 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+export { employeeSignIn, listLeftSignIns } from './queries/hr/leaving';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,

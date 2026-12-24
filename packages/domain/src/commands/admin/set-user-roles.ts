@@ -19,7 +19,7 @@ import {
  * `admin.user.role.set`: replaces the user's roles in the companies of the request and signs them
  * out everywhere, so the next request resolves the new grants (docs/07-security.md §2, rotation on
  * privilege change). The caller's request scope must cover every entity the user holds today; a
- * caller narrowed to one company is told to switch to all companies first. The check runs after
+ * caller narrowed to one company is told to switch to all companies first. Everything is read after
  * the lock, so a role given in another company meanwhile is seen, and the replacement touches
  * only rows in the request's companies, so a role elsewhere is never removed. Nobody edits their
  * own roles. Changes that could remove an Executive are serialised and refused when none would
@@ -50,6 +50,9 @@ export const setUserRoles = defineCommand({
         reason: 'self_role_change',
       });
     }
+    // Every change to an existing person's roles or sign-in takes this lock first, so nothing read
+    // below, the caller's own access included, can be overtaken before this command writes.
+    const reachBefore = await lockExecutiveChanges(ctx);
     const [user] = await ctx.tx
       .select({ id: schema.users.id, status: schema.users.status })
       .from(schema.users)
@@ -63,9 +66,6 @@ export const setUserRoles = defineCommand({
         reason: 'user_offboarded',
       });
     }
-    // Every change to an existing person's roles takes this lock, so the scope check below cannot be
-    // overtaken by a role given in another company before this command writes.
-    const executivesBefore = await lockExecutiveChanges(ctx);
     await assertUserInScope(ctx, input.userId);
 
     const uer = schema.userEntityRoles;
@@ -79,7 +79,7 @@ export const setUserRoles = defineCommand({
       input.userId,
       rows.map((r) => r.entityId),
     );
-    await assertAnExecutiveRemains(ctx, executivesBefore);
+    await assertAnExecutiveRemains(ctx, reachBefore);
     await ctx.tx
       .update(schema.users)
       .set({ updatedBy: ctx.principal.id })

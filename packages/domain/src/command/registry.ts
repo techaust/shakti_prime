@@ -511,6 +511,7 @@ import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeLeftSignIns } from '../commands/hr/close-left-sign-ins';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
 import {
   cancelOrderIncentives,
@@ -865,6 +866,7 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,
   [setHoliday.name]: setHoliday,
   [setLeaveType.name]: setLeaveType,

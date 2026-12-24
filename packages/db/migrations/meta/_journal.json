@@ -3305,6 +3305,20 @@
       "when": 1798092328286,
       "tag": "0471_fu_team_day_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 472,
+      "version": "7",
+      "when": 1798107952505,
+      "tag": "0472_fu_person_leaves",
+      "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1798107962721,
+      "tag": "0473_fu_person_leaves_rls",
+      "breakpoints": true
     }
   ]
 }

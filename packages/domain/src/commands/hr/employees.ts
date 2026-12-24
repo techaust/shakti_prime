@@ -279,7 +279,11 @@ export const updateEmployee = defineCommand({
   },
 });
 
-/** `hr.employee.deactivate`: the person left on a day; their record and leave history stay. */
+/**
+ * `hr.employee.deactivate`: the person left on a day; their record and leave history stay. Their
+ * sign-in stays open, which HR does not close: `hr.employee.left` has the Executives of the company
+ * told once the last day has come, while the person can still sign in.
+ */
 export const deactivateEmployee = defineCommand({
   name: 'hr.employee.deactivate',
   permission: 'hr.employee.write',
@@ -312,6 +316,13 @@ export const deactivateEmployee = defineCommand({
       entityId: row.entityId,
       before: audited(before),
       after: audited(row),
+    });
+    ctx.emit({
+      type: 'hr.employee.left',
+      entityId: row.entityId,
+      aggregateType: 'employee',
+      aggregateId: row.id,
+      payload: { employeeId: row.id },
     });
     return toEmployeeDto(row);
   },
