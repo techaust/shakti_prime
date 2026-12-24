@@ -6,7 +6,7 @@ import {
   type MobileDeviceRevokeReason,
 } from '@shakti/contracts';
 import { authDb, authSchema, mobileDevices, type AuthDb } from '@shakti/db/auth';
-import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 
 /**
  * The phones the field app signs in from, as the auth module keeps them in `mobile_devices` through
@@ -51,6 +51,26 @@ export type RotateOutcome =
 
 /** What `rotate` answers for a token that is not the installation's live one. */
 type NotLive = Exclude<RotateOutcome, { kind: 'rotated' } | { kind: 'codeDue' }>;
+
+/** What a sign-in came to: the phone's row, or refused for an order to empty the installation. */
+export type SignInOutcome = { kind: 'signedIn'; id: string } | { kind: 'toEmpty' };
+
+/** fu-phone-empty: a phone's question, with what went when it says that it has emptied itself. */
+export interface DeviceCheck {
+  deviceId: string;
+  presentedHash: string;
+  emptied?: { changes: number; photos: number } | undefined;
+  now: Date;
+}
+
+export interface DeviceCheckAnswer {
+  /** The sign-in the token belongs to, now or before its last rotation, is signed out. */
+  ended: boolean;
+  /** An order to empty the installation stands. */
+  empty: boolean;
+  /** The phone's person, when this call is the one that recorded it as emptied. */
+  emptiedFor?: string;
+}
 
 /** Where a presented refresh token stands, read without rotating it (SR1-M1). */
 export type PresentedOutcome =
@@ -124,8 +144,25 @@ export type DeviceStanding =
   { kind: 'live'; signedInAt: Date } | { kind: 'revoked' } | { kind: 'unknown' };
 
 export interface DeviceStore {
-  /** Signs the installation in for the person with a new token family; answers the row's id. */
-  signIn(input: DeviceSignIn): Promise<string>;
+  /**
+   * Signs the installation in for the person with a new token family. An installation the office
+   * has asked to empty is signed in for nobody, and the refusal counts as the phone being told.
+   */
+  signIn(input: DeviceSignIn): Promise<SignInOutcome>;
+  /**
+   * fu-phone-empty: whether a sign-in on the installation is refused for an order to empty it,
+   * looked up before the password or a code is read; `signIn` looks again. Counts as the phone
+   * being told.
+   */
+  toEmpty(deviceId: string, now: Date): Promise<boolean>;
+  /**
+   * fu-phone-empty: answers a phone's question, changing no sign-in: nothing rotates or ends. The
+   * order is found by the installation, whatever the token, since a phone whose last refresh was
+   * lost holds an old one; the first such answer is kept as when the phone was told. That the
+   * phone has emptied itself is recorded once, only of an order it was told, and only with a
+   * token of its own.
+   */
+  check(input: DeviceCheck): Promise<DeviceCheckAnswer>;
   /** Rotates the installation's refresh token when the presented one is its live token. */
   rotate(input: DeviceRotation): Promise<RotateOutcome>;
   /**
@@ -270,10 +307,50 @@ async function classify(
   };
 }
 
+/**
+ * fu-phone-empty: where an order to empty the installation stands. One that stands is marked as
+ * told by this very answer, unless it was before; a withdrawal at the same moment waits for this
+ * one, or this one for it.
+ */
+async function emptyOrder(
+  tx: Tx,
+  deviceId: string,
+  now: Date,
+): Promise<'none' | 'standing' | 'carriedOut'> {
+  const told = await tx
+    .update(d)
+    .set({ emptyToldAt: now })
+    .where(and(eq(d.deviceId, deviceId), isNotNull(d.emptyAskedAt), isNull(d.emptyToldAt)))
+    .returning({ id: d.id });
+  if (told.length > 0) return 'standing';
+  const orders = await tx
+    .select({ emptiedAt: d.emptiedAt })
+    .from(d)
+    .where(and(eq(d.deviceId, deviceId), isNotNull(d.emptyAskedAt)));
+  if (orders.length === 0) return 'none';
+  return orders.some((o) => o.emptiedAt === null) ? 'standing' : 'carriedOut';
+}
+
 export const authDeviceStore: DeviceStore = {
   async signIn(input) {
     const id = newId();
     return authDb().transaction(async (tx) => {
+      // One sign-in at a time on an installation, and every row of it held: an order to empty it
+      // waits for this sign-in and then finds it, or is found here (fu-phone-empty). Without the
+      // first lock, a row another person's sign-in adds meanwhile would be held by nobody.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`mobile_devices:${input.device.deviceId.toLowerCase()}`}, 0))`,
+      );
+      await tx
+        .select({ id: d.id })
+        .from(d)
+        .where(eq(d.deviceId, input.device.deviceId))
+        .orderBy(d.id)
+        .for('update');
+      // An installation that has emptied itself has dropped its id, so none comes back under it.
+      if ((await emptyOrder(tx, input.device.deviceId, input.now)) !== 'none') {
+        return { kind: 'toEmpty' };
+      }
       // Another person's tokens on this installation end with this sign-in.
       await tx
         .update(d)
@@ -309,7 +386,44 @@ export const authDeviceStore: DeviceStore = {
         .onConflictDoUpdate({ target: [d.userId, d.deviceId], set: fields })
         .returning({ id: d.id });
       if (!row) throw new Error('the phone was not signed in');
-      return row.id;
+      return { kind: 'signedIn', id: row.id };
+    });
+  },
+
+  async toEmpty(deviceId, now) {
+    return authDb().transaction(async (tx) => (await emptyOrder(tx, deviceId, now)) !== 'none');
+  },
+
+  async check(input) {
+    return authDb().transaction(async (tx) => {
+      const [own] = await tx
+        .select({ revokedAt: d.revokedAt })
+        .from(d)
+        .where(
+          and(
+            eq(d.deviceId, input.deviceId),
+            or(
+              eq(d.refreshTokenHash, input.presentedHash),
+              eq(d.previousRefreshTokenHash, input.presentedHash),
+            ),
+          ),
+        )
+        .limit(1);
+      const ended = own !== undefined && own.revokedAt !== null;
+      if (own !== undefined && input.emptied !== undefined) {
+        const [done] = await tx
+          .update(d)
+          .set({
+            emptiedAt: input.now,
+            emptiedChanges: input.emptied.changes,
+            emptiedPhotos: input.emptied.photos,
+          })
+          .where(and(eq(d.deviceId, input.deviceId), isNotNull(d.emptyToldAt), isNull(d.emptiedAt)))
+          .returning({ userId: d.userId });
+        if (done !== undefined) return { ended, empty: false, emptiedFor: done.userId };
+      }
+      const order = await emptyOrder(tx, input.deviceId, input.now);
+      return { ended, empty: order === 'standing' };
     });
   },
 

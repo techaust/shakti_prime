@@ -90,6 +90,19 @@ export const mobileDevices = pgTable(
     revokedReason: text('revoked_reason'),
     /** Who signed the phone out from the web; null when the app or the server did. */
     revokedBy: uuid('revoked_by').references(() => principals.id),
+    // fu-phone-empty: the office asks a lost phone to remove everything the app keeps on it. The
+    // order stands from `empty_asked_at` until the phone says it is done, or is taken back before
+    // the phone was told; the guard trigger of the custom migration holds who may write it.
+    /** When the order was given; with who gave it (`field.device.empty`), on a phone signed out. */
+    emptyAskedAt: timestamp('empty_asked_at', { withTimezone: true }),
+    emptyAskedBy: uuid('empty_asked_by').references(() => principals.id),
+    /** When the phone was first answered with the order; from then on it may already be empty. */
+    emptyToldAt: timestamp('empty_told_at', { withTimezone: true }),
+    /** When the app said it had removed everything: its own word, which ends the row for good. */
+    emptiedAt: timestamp('emptied_at', { withTimezone: true }),
+    /** What had not reached the office and went with it, as the app counted it just before. */
+    emptiedChanges: integer('emptied_changes'),
+    emptiedPhotos: integer('emptied_photos'),
     ...timestamps,
   },
   (t) => [
@@ -99,6 +112,12 @@ export const mobileDevices = pgTable(
       .on(t.deviceId)
       .where(sql`${t.revokedAt} is null`),
     index('mobile_devices_revoked_by_idx').on(t.revokedBy),
+    index('mobile_devices_empty_asked_by_idx')
+      .on(t.emptyAskedBy)
+      .where(sql`${t.emptyAskedBy} is not null`),
+    // fu-phone-empty: a phone's calls look its rows up by installation, signed out ones too: an
+    // order, the token of a sign-in that ended, and everyone who used the phone.
+    index('mobile_devices_device_idx').on(t.deviceId),
     // F5: a push token FCM says is gone is forgotten by its value, and a token is held by one
     // live phone at a time (the push-token route clears it from any other row).
     index('mobile_devices_push_token_idx')
@@ -147,6 +166,26 @@ export const mobileDevices = pgTable(
     check(
       'mobile_devices_revoked_pair_check',
       sql`(${t.revokedAt} is null) = (${t.revokedReason} is null)`,
+    ),
+    // fu-phone-empty: an order names who gave it and stands only on a phone signed out, so no
+    // phone signs in with one; the phone is told of an order, and empty only once it was told; the
+    // counts come with the word that it is done.
+    check(
+      'mobile_devices_empty_asked_check',
+      sql`(${t.emptyAskedAt} is null) = (${t.emptyAskedBy} is null)
+          and (${t.emptyAskedAt} is null or ${t.revokedAt} is not null)`,
+    ),
+    check(
+      'mobile_devices_empty_told_check',
+      sql`(${t.emptyToldAt} is null or ${t.emptyAskedAt} is not null)
+          and (${t.emptiedAt} is null or ${t.emptyToldAt} is not null)`,
+    ),
+    check(
+      'mobile_devices_emptied_check',
+      sql`(${t.emptiedAt} is null) = (${t.emptiedChanges} is null)
+          and (${t.emptiedAt} is null) = (${t.emptiedPhotos} is null)
+          and (${t.emptiedChanges} is null or ${t.emptiedChanges} >= 0)
+          and (${t.emptiedPhotos} is null or ${t.emptiedPhotos} >= 0)`,
     ),
   ],
 );

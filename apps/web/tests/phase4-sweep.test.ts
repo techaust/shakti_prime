@@ -11,6 +11,7 @@ import { authDeviceStore } from '../src/auth/mobile-devices';
 import { mobilePushTokenRoute } from '../src/auth/mobile-push-token';
 import {
   meRoute,
+  mobileCheckRoute,
   mobileRefreshRoute,
   mobileSecondFactorRoute,
   mobileRevokeRoute,
@@ -101,6 +102,12 @@ const ROUTES: Readonly<Record<string, RouteSpec>> = {
     handler: 'mobileSecondFactorRoute',
     method: 'POST',
     call: (r) => mobileSecondFactorRoute(r, mobile()),
+  },
+  'auth/mobile/check/route.ts': {
+    kind: 'refresh',
+    handler: 'mobileCheckRoute',
+    method: 'POST',
+    call: (r) => mobileCheckRoute(r, mobile()),
   },
   'auth/mobile/revoke/route.ts': {
     kind: 'bearer',
@@ -463,6 +470,38 @@ describe('the sign-in and refresh routes, and the reminders worker', () => {
     const old = await codeAgain(people.engineer, people.engineer.deviceId, FIELD_OLD_APP_VERSION);
     expect(old.status).toBe(403);
     await refusedWithNoRecord(old, path, 'old app');
+  });
+
+  it('tells a phone that asks two things and no more, an app below the minimum too (fu-phone-empty)', async () => {
+    const path = 'auth/mobile/check/route.ts';
+    const check = async (phone: SignedInPhone, deviceId: string, version = FIELD_APP_VERSION) => {
+      const response = await spec(path).call(
+        new Request(`${FIELD_ISSUER}/api/v1/auth/mobile/check`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-app-version': version,
+            'x-forwarded-for': fieldAddress(),
+          },
+          body: JSON.stringify({
+            refreshToken: phone.refreshToken,
+            deviceId,
+            appVersion: version,
+          }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as unknown;
+    };
+    const signedOut = { ended: true, empty: false };
+    const nothing = { ended: false, empty: false };
+    expect(await check(people.signedOut, people.signedOut.deviceId)).toEqual(signedOut);
+    expect(await check(people.signedOut, people.signedOut.deviceId, FIELD_OLD_APP_VERSION)).toEqual(
+      signedOut,
+    );
+    expect(await check(people.engineer, people.engineer.deviceId)).toEqual(nothing);
+    expect(await check(people.stranger, people.engineer.deviceId)).toEqual(nothing);
+    expect(await check(people.signedOut, people.engineer.deviceId)).toEqual(nothing);
   });
 
   it('runs no reminders for a call without QStash’s signature', async () => {

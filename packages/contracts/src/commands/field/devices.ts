@@ -38,6 +38,33 @@ export const RevokedMobileDeviceDto = z
   .strict();
 export type RevokedMobileDeviceDto = z.infer<typeof RevokedMobileDeviceDto>;
 
+/**
+ * fu-phone-empty: `field.device.empty`, for a phone reported lost: signs it out when it still is
+ * signed in, and orders the app to remove everything it keeps, for every company and everyone who
+ * used it, the work not yet sent included. That work is gone for good, so the screen asks first
+ * and the input says it did.
+ */
+export const EmptyMobileDeviceInput = z.object({ id: IdSchema, confirm: z.literal(true) }).strict();
+export type EmptyMobileDeviceInput = z.infer<typeof EmptyMobileDeviceInput>;
+
+export const EmptyMobileDeviceDto = z
+  .object({
+    id: IdSchema,
+    userId: IdSchema,
+    /** When the phone was signed out: with the order, or before it by whoever did. */
+    revokedAt: z.iso.datetime(),
+    emptyAskedAt: z.iso.datetime(),
+  })
+  .strict();
+export type EmptyMobileDeviceDto = z.infer<typeof EmptyMobileDeviceDto>;
+
+/** `field.device.empty.withdraw`: takes the order back while the phone has not been told. */
+export const WithdrawMobileDeviceEmptyInput = z.object({ id: IdSchema }).strict();
+export type WithdrawMobileDeviceEmptyInput = z.infer<typeof WithdrawMobileDeviceEmptyInput>;
+
+export const WithdrawMobileDeviceEmptyDto = z.object({ id: IdSchema, userId: IdSchema }).strict();
+export type WithdrawMobileDeviceEmptyDto = z.infer<typeof WithdrawMobileDeviceEmptyDto>;
+
 /** The phones of one person, for Admin › Team members. */
 export const ListMobileDevicesInput = z.object({ userId: IdSchema }).strict();
 export type ListMobileDevicesInput = z.infer<typeof ListMobileDevicesInput>;

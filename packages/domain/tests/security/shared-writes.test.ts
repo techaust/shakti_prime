@@ -173,6 +173,8 @@ describe('a command on a person', () => {
       },
       'admin.user.suspend': { userId: person.id },
       'admin.user.two_factor.reset': { userId: person.id },
+      'field.device.empty': { id: phone, confirm: true },
+      'field.device.empty.withdraw': { id: phone },
       'field.device.revoke': { id: phone },
     };
     expect(Object.keys(inputs)).toEqual([...inGroup('person')]);

@@ -120,6 +120,43 @@ export const MobileRevokeResponse = z
 export type MobileRevokeResponse = z.infer<typeof MobileRevokeResponse>;
 
 /**
+ * fu-phone-empty `POST /auth/mobile/check`: a phone with nobody signed in, or locked, asks whether
+ * the office has ended its sign-in and whether it is to empty itself. The refresh's own body; a
+ * phone that has emptied itself says so with what had not reached the office and went with it.
+ *
+ * It answers an app below the oldest version too, so that an old app on a lost phone still hears.
+ * So once the app is released these two shapes never change: nothing is added, renamed or removed.
+ */
+export const MobileCheckRequest = z
+  .object({
+    refreshToken: RefreshTokenSchema,
+    deviceId: z.uuid(),
+    appVersion: SemverSchema,
+    emptied: z
+      .object({
+        changes: z.number().int().min(0).max(1_000_000),
+        photos: z.number().int().min(0).max(1_000_000),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type MobileCheckRequest = z.infer<typeof MobileCheckRequest>;
+
+export const MobileCheckResponse = z
+  .object({
+    /**
+     * Whether the sign-in this token belongs to, now or before its last rotation, is signed out.
+     * False says nothing: a token the office cannot place is left to the refresh.
+     */
+    ended: z.boolean(),
+    /** Whether an order to empty this installation stands. */
+    empty: z.boolean(),
+  })
+  .strict();
+export type MobileCheckResponse = z.infer<typeof MobileCheckResponse>;
+
+/**
  * F5 `POST /auth/mobile/push-token`: the phone's FCM token now, or null when it has none (alerts
  * declined, or no Firebase in the build). Firebase changes a token over time, so the app sends it
  * at each start when it changed and whenever Firebase gives a new one; the bearer names the phone.
@@ -166,5 +203,8 @@ export const MOBILE_AUTH_REASONS = [
   // SR1-M1: a person with an authenticator app whose phone last gave a code 12 hours ago or more
   // (or never, signed in before the rule): the app asks for the code (`/auth/mobile/second-factor`).
   'second_factor_due',
+  // fu-phone-empty: a sign-in on a phone the office has asked to empty itself, refused before the
+  // password or a code is read: the app empties itself and signs in again under a new installation.
+  'phone_to_empty',
 ] as const;
 export const MobileAuthReasonSchema = z.enum(MOBILE_AUTH_REASONS);

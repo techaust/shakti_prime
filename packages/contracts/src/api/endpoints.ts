@@ -31,6 +31,8 @@ import { HealthResponse, ReadyResponse } from './health';
 import { IngestHealthResponse, IngestLeadRequest, IngestLeadResponse } from './ingest';
 import { MeResponse } from './me';
 import {
+  MobileCheckRequest,
+  MobileCheckResponse,
   MobileRefreshRequest,
   MobileRefreshResponse,
   MobilePushTokenRequest,
@@ -216,6 +218,18 @@ export const API_ENDPOINTS = {
       'rate_limited',
       'integration_unavailable',
     ],
+  },
+  // fu-phone-empty: whether this phone's sign-in has ended, and whether it is to empty itself.
+  // The one mobile route that serves an app below the oldest version, and it signs nothing, so it
+  // needs no key pair; `integration_unavailable` is its caps' store out of reach.
+  'auth.mobile.check': {
+    method: 'POST',
+    path: '/auth/mobile/check',
+    auth: 'refresh_token',
+    idempotencyKey: false,
+    request: MobileCheckRequest,
+    response: MobileCheckResponse,
+    errors: ['validation_failed', 'rate_limited', 'integration_unavailable'],
   },
   // F5: the phone's FCM token for alerts, replaced whenever Firebase changes it.
   'auth.mobile.push_token': {

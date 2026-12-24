@@ -6,6 +6,7 @@ import {
   createTestMobileDevice,
   createTestPrincipal,
   createTestUser,
+  principalFor,
   type TestUser,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -115,6 +116,11 @@ describe('field.device.empty', () => {
     const outside = { code: 'forbidden', details: { reason: 'device_outside_scope' } };
     await expect(empty(exec, id)).rejects.toMatchObject(outside);
     expect(await row(id)).toMatchObject({ revoked_at: null, asked_at: null });
+    // Their own phone, which the account policy lets them sign out from any company.
+    const away = await createTestUser([{ entityId: 2, roleKey: 'executive' }]);
+    const own = await createTestMobileDevice(away.id);
+    const boss = principalFor('executive', [1], { id: away.id });
+    await expect(empty(boss, own)).rejects.toMatchObject(outside);
     const there = await createTestPrincipal('project_manager', [2]);
     await empty(there, id);
     await expect(withdraw(gm, id)).rejects.toMatchObject(missing);

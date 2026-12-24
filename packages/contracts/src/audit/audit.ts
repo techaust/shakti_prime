@@ -29,6 +29,8 @@ export const AUTH_AUDIT_EVENTS = [
   'auth.password.verify',
   // SR1-M1: the authenticator code given again on a phone, every 12 hours.
   'auth.mobile.second_factor',
+  // fu-phone-empty: a phone the office asked to empty itself says that it is done.
+  'auth.mobile.emptied',
 ] as const;
 export const AuthAuditEventSchema = z.enum(AUTH_AUDIT_EVENTS);
 export type AuthAuditEvent = z.infer<typeof AuthAuditEventSchema>;

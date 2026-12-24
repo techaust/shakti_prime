@@ -1,6 +1,8 @@
 import {
   MeResponse,
   type FeatureFlagKey,
+  MobileCheckRequest,
+  MobileCheckResponse,
   MobileRefreshRequest,
   MobileRevokeRequest,
   MobileRevokeResponse,
@@ -50,9 +52,9 @@ import { appVersionAccepted, fieldAppVersions } from './mobile-version';
 
 /**
  * The field app's routes (docs/06-api.md §3.1, docs/03-roadmap-appendix/phase4.md §6.4):
- * `POST /auth/mobile/token`, `/refresh`, `/second-factor` and `/revoke`, and `GET /me`. Each
- * refuses an app below the minimum version first, then caps the caller, then reads anything. No
- * token, password, code or hash is ever logged: failures log the route's event and the error's own
+ * `POST /auth/mobile/token`, `/refresh`, `/second-factor`, `/revoke` and `/check`, and `GET /me`.
+ * Each but `/check` refuses an app below the minimum version first, then caps the caller, then
+ * reads anything. No token, password, code or hash is ever logged: failures log the route's event and the error's own
  * redacted fields only.
  */
 
@@ -69,6 +71,9 @@ const EMPTY_BODY_MAX_BYTES = 64;
  * Refreshes: an app refreshes once per 15-minute token, so ten per phone leave room for retries.
  * A code given again (SR1-M1) takes the refresh's numbers; Better Auth's lock after five wrong
  * codes still applies within them. A sign-out by the refresh token takes them too.
+ * The phone's question (fu-phone-empty): every five minutes while nobody is signed in or the app
+ * is locked, every 30 seconds without a signal, and at each start; it opens nothing, and a hub's
+ * phones share an address.
  */
 export const MOBILE_AUTH_CAPS = {
   tokenPerAddress: { window: 15 * 60, max: 30 },
@@ -79,6 +84,8 @@ export const MOBILE_AUTH_CAPS = {
   secondFactorPerDevice: { window: 15 * 60, max: 10 },
   revokePerAddress: { window: 15 * 60, max: 120 },
   revokePerDevice: { window: 15 * 60, max: 10 },
+  checkPerAddress: { window: 15 * 60, max: 600 },
+  checkPerDevice: { window: 15 * 60, max: 30 },
 } as const satisfies Record<string, CapRule>;
 
 /**
@@ -155,16 +162,19 @@ export async function jsonWithin(request: Request, maxBytes: number): Promise<un
   }
 }
 
-/** A new token pair for a phone whose person may act; the refresh hash is stored by `store`. */
+/**
+ * A new token pair for a phone whose person may act; the refresh hash is stored by `store`, and
+ * there is no pair when it answers that it kept none.
+ */
 async function issuePair(
   grant: { userId: string; deviceId: string; principal: Principal },
   setup: { keys: MobileKeys; issuer: string },
   now: Date,
-  store: (refreshHash: string, expiresAt: Date) => Promise<void>,
-): Promise<MobileTokenResponse> {
+  store: (refreshHash: string, expiresAt: Date) => Promise<boolean>,
+): Promise<MobileTokenResponse | undefined> {
   const refreshToken = newRefreshToken();
   const refreshExpiresAt = new Date(now.getTime() + MOBILE_REFRESH_SECONDS * 1000);
-  await store(refreshTokenHash(refreshToken), refreshExpiresAt);
+  if (!(await store(refreshTokenHash(refreshToken), refreshExpiresAt))) return undefined;
   const access = await signMobileAccessToken(
     {
       userId: grant.userId,
@@ -215,6 +225,13 @@ export async function mobileTokenRoute(request: Request, deps: MobileRouteDeps):
     if (!appVersionAccepted(request.headers, versions.minimum, body.device.appVersion)) {
       return updateRequired(requestId);
     }
+    // fu-phone-empty: a phone the office has asked to empty itself signs nobody in. Refused before
+    // the account's tries are counted and the password or a code is read, so none is spent: the
+    // app empties itself and sends the same sign-in again under a new installation id.
+    const toEmpty = refuse('unauthorized', 'phone_to_empty');
+    const asked = (deps.now ?? (() => new Date()))();
+    if (await deps.devices.toEmpty(body.device.deviceId, asked)) return refused(toEmpty, requestId);
+
     const byAccount = await capped(
       deps.keyValue,
       `mobile-token:account:${body.email}`,
@@ -242,7 +259,7 @@ export async function mobileTokenRoute(request: Request, deps: MobileRouteDeps):
       setup,
       now,
       async (refreshHash, expiresAt) => {
-        await deps.devices.signIn({
+        const signedIn = await deps.devices.signIn({
           userId: checked.userId,
           device: body.device,
           refreshHash,
@@ -250,8 +267,11 @@ export async function mobileTokenRoute(request: Request, deps: MobileRouteDeps):
           now,
           secondFactorAt: checked.secondFactor ? now : null,
         });
+        return signedIn.kind === 'signedIn';
       },
     );
+    // The office asked while the password was being checked.
+    if (pair === undefined) return refused(toEmpty, requestId);
     await recordAuthEvent(
       {
         event: 'auth.mobile.sign_in',
@@ -695,6 +715,60 @@ async function revokeByRefreshToken(request: Request, deps: MobileRouteDeps): Pr
     return refused(notOwn ?? refuse('unauthorized', 'refresh_expired'), requestId);
   } catch (error) {
     return failed(deps, 'mobile.revoke_failed', requestId, error);
+  }
+}
+
+/**
+ * `POST /api/v1/auth/mobile/check` (fu-phone-empty): a phone with nobody signed in, or locked, asks
+ * whether the office has ended its sign-in and whether it is to empty itself, and says when it has.
+ * It changes no sign-in, asks no code and names nobody. An app below the oldest version is
+ * answered too, the one mobile route that does, or an old app on a lost phone would never hear; and
+ * it signs nothing, so it needs no key pair. In order: the caps, a JSON body, then the look-up.
+ */
+export async function mobileCheckRoute(request: Request, deps: MobileRouteDeps): Promise<Response> {
+  const requestId = incomingRequestId(request.headers);
+  try {
+    const address = addressKey(clientAddress(request.headers));
+    const byAddress = await capped(
+      deps.keyValue,
+      `mobile-check:address:${address}`,
+      MOBILE_AUTH_CAPS.checkPerAddress,
+    );
+    if (byAddress !== undefined) return refused(byAddress, requestId);
+
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
+    const parsed = MobileCheckRequest.safeParse(await jsonWithin(request, REFRESH_BODY_MAX_BYTES));
+    if (!parsed.success) return apiFailure('validation_failed', requestId);
+    const body = parsed.data;
+    const byDevice = await capped(
+      deps.keyValue,
+      `mobile-check:device:${phoneKey(body.deviceId)}`,
+      MOBILE_AUTH_CAPS.checkPerDevice,
+    );
+    if (byDevice !== undefined) return refused(byDevice, requestId);
+
+    const found = await deps.devices.check({
+      deviceId: body.deviceId,
+      presentedHash: refreshTokenHash(body.refreshToken),
+      emptied: body.emptied,
+      now: (deps.now ?? (() => new Date()))(),
+    });
+    if (found.emptiedFor !== undefined) {
+      await recordAuthEvent(
+        {
+          event: 'auth.mobile.emptied',
+          outcome: 'ok',
+          actorId: found.emptiedFor,
+          fields: { changesNotSent: body.emptied?.changes, photosNotSent: body.emptied?.photos },
+          headers: request.headers,
+        },
+        deps.logger,
+      );
+    }
+    return answer(MobileCheckResponse.parse({ ended: found.ended, empty: found.empty }), requestId);
+  } catch (error) {
+    return failed(deps, 'mobile.check_failed', requestId, error);
   }
 }
 

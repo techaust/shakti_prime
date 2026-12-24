@@ -349,6 +349,10 @@ const ACTIONS = {
   // SR1 sessions and lockout.
   'auth.mobile.second_factor': 'mobileSecondFactor',
   'field.device.revoke': 'mobileDeviceRevoke',
+  // fu-phone-empty: a phone reported lost.
+  'field.device.empty': 'mobileDeviceEmpty',
+  'field.device.empty.withdraw': 'mobileDeviceEmptyWithdraw',
+  'auth.mobile.emptied': 'mobileEmptied',
   'admin.flag.set': 'featureFlagSet',
   // U1 vendors and supplier quotes.
   'procurement.vendor.create': 'vendorCreate',
@@ -1044,6 +1048,12 @@ const FIELD_KINDS = [
   ['reason', 'text'],
   ['revokedAt', 'time'],
   ['revokedReason', 'endReason'],
+  ['emptyAskedAt', 'time'],
+  ['changesWaiting', 'number'],
+  ['photosWaiting', 'number'],
+  ['waitingReportedAt', 'time'],
+  ['changesNotSent', 'number'],
+  ['photosNotSent', 'number'],
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
   ['attached', 'yesNo'],

@@ -473,6 +473,7 @@ export { resetTwoFactor } from './commands/admin/two-factor-reset';
 export { clearSignInLock } from './commands/admin/clear-sign-in-lock';
 // F1 field app foundation.
 export { setFeatureFlag } from './commands/admin/set-feature-flag';
+export { emptyMobileDevice, withdrawMobileDeviceEmpty } from './commands/field/empty-device';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
 export {

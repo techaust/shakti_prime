@@ -180,6 +180,8 @@ export const AUTH_EVENT_FIELDS: Readonly<Record<AuthAuditEvent, readonly string[
   'auth.mobile.refresh_reused': [],
   // SR1-M1: which kind of code was given, never the code; the row's device column names the phone.
   'auth.mobile.second_factor': ['method'],
+  // fu-phone-empty: how much had not been sent and went, never what; no token or installation id.
+  'auth.mobile.emptied': ['changesNotSent', 'photosNotSent'],
 };
 
 /** The allow-listed fields of an auth event, masked like any other audit input. */

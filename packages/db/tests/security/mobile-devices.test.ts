@@ -246,7 +246,7 @@ describe('the auth module', () => {
 // order stands on the phone's row until the app says it is done; a guard trigger holds who may give
 // it and take it back, since two other update policies reach the row.
 describe('the order that empties a phone', () => {
-  const NOT_ALLOWED = '42501';
+  const NOT_ALLOWED = 'mobile_devices_empty_outside';
 
   /** An order as `field.device.empty` gives it: the phone signed out with it when it was not yet. */
   const order = (id: string, by: Principal) =>
@@ -275,8 +275,8 @@ describe('the order that empties a phone', () => {
   /** The statement as the principal, rolled back. */
   const tried = (principal: Principal, statement: SQL) =>
     outcome(() => rowsAs(principal, statement));
-  const asOwner = (write: (m: postgres.Sql) => Promise<unknown[]>) =>
-    outcome(async () => (await asMigrator(write)).length);
+  const asOwner = (write: (m: postgres.Sql) => PromiseLike<readonly unknown[]>) =>
+    outcome(async () => (await asMigrator(async (m) => await write(m))).length);
 
   /** The columns as the office or the phone would have left them, written past the guard. */
   async function set(
@@ -355,17 +355,18 @@ describe('the order that empties a phone', () => {
     await set(id, { revoked: true, asked: gm.id });
     expect(await tried(admin, withdraw(id))).toBe(NOT_ALLOWED);
     expect(await tried(self, withdraw(id))).toBe(0);
-    // An Executive reaches a person of no company through the account policy too: not for an order.
-    const lone = await phone(nowhere.id);
-    const one = principalFor('executive', [1], { id: gm.id });
-    expect(await tried(one, revoke(lone))).toBe(1);
-    expect(await tried(one, order(lone, one))).toBe(NOT_ALLOWED);
+    // The account policy lets an Executive sign their own phone out from any company; an order is
+    // given from a company the phone's person works in.
+    const own = await phone(engineer.id);
+    const away = principalFor('executive', [3], { id: engineer.id });
+    expect(await tried(away, revoke(own))).toBe(1);
+    expect(await tried(away, order(own, away))).toBe(NOT_ALLOWED);
   });
 
   it('names whoever gives it, and nobody else', async () => {
     const id = await phone(engineer.id);
     expect(await tried(gm, order(id, principalFor('executive', [1], { id: colleague.id })))).toBe(
-      NOT_ALLOWED,
+      '42501',
     );
   });
 
@@ -373,7 +374,8 @@ describe('the order that empties a phone', () => {
     const id = await phone(engineer.id);
     await set(id, { revoked: true });
     const auth = postgres(requireEnv('DATABASE_URL_AUTH'), { max: 1, onnotice: () => undefined });
-    const run = (write: () => Promise<unknown[]>) => outcome(async () => (await write()).length);
+    const run = (write: () => PromiseLike<readonly unknown[]>) =>
+      outcome(async () => (await write()).length);
     try {
       expect(
         await run(
@@ -489,7 +491,7 @@ describe('the order that empties a phone', () => {
         sql`update mobile_devices set empty_asked_at = now(), empty_asked_by = ${gm.id}
              where id = ${id} returning id`,
       ),
-    ).toBe(NOT_ALLOWED);
+    ).toBe('42501');
     await set(id, { revoked: true });
     expect(
       await asOwner(

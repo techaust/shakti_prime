@@ -203,6 +203,15 @@ export const API_FIXTURES: Record<
     request: {},
     response: { revoked: true, deviceId: IDS.device },
   },
+  'auth.mobile.check': {
+    request: {
+      refreshToken,
+      deviceId: IDS.device,
+      appVersion: '1.4.0',
+      emptied: { changes: 3, photos: 2 },
+    },
+    response: { ended: true, empty: false },
+  },
   'auth.mobile.push_token': {
     request: { pushToken: 'fcm-registration-token-of-this-phone' },
     response: { registered: true },

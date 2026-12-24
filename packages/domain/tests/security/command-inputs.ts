@@ -518,6 +518,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
+  // fu-phone-empty: only a person empties a lost phone, or takes the order back.
+  'field.device.empty': { id: newId(), confirm: true },
+  'field.device.empty.withdraw': { id: newId() },
   // SR1 hardening: a person's own sign-ins
   'profile.session.end': { sessionId: newId() },
   'profile.phone.sign_out': { id: newId() },

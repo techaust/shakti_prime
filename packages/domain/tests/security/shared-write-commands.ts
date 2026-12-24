@@ -153,6 +153,8 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'admin.user.role.set',
       'admin.user.suspend',
       'admin.user.two_factor.reset',
+      'field.device.empty',
+      'field.device.empty.withdraw',
       'field.device.revoke',
     ],
   },
