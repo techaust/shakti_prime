@@ -488,7 +488,7 @@ In the Linux image, a new database, on the code of `b90eef78e`. **By my mistake 
 | `approvals-paper` | the kinds are cards, as drawn; they end 60 px short of what stands under them, since the kit puts two side by side where there is room |
 | `approvals` | the rows' buttons are whole |
 | `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back` | the stray strips over a closed fold are gone; *Load increase*, not needed, has no tick (vs-projects, its S17) |
-| the other twelve | not changed by a pixel that counts |
+| the others of the seven specs | not changed |
 
 **Scores in light:** *Book and move a visit* **9**, up from 8: the hour's box is the browser's own and may say AM and PM. *Papers and approvals* stays **8**: `ListFilters` still cuts "Papers, approvals and checks", the shell's. The others stand at 9. No other project is finished yet, so these mends call for no further verify run.
 
