@@ -647,7 +647,7 @@ Opus 5.6 at high. Each row is done with its test on two connections (`tests/held
 | `projects.slot.confirm` | mended by half a (1d8764adb, 85ac7fa7a on `fix/fu-as-read-a`); the same lines stand here, so the two halves join without a conflict | |
 | `projects.slot.move`, `projects.slot.cancel` | done | the visit's time, people and state |
 | `projects.crew.save` | done | name, lead, people, on the board or not |
-| `crm.account.update`, `crm.contact.update`, `crm.site.upsert` | to do | |
+| `crm.account.update`, `crm.contact.update`, `crm.site.upsert` | done | the form's own fields, a person's numbers and a site's point too; the field app keeps `editedAt` |
 | `crm.opportunity.assign`, `crm.opportunity.stage.move`, `messaging.message.send`, `calls.call.dial` | to do | |
 | `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: `feat/vs-projects` | |
 | `projects.subsidy.gate.approve`, `documents.request.create` | to do | |

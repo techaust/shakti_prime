@@ -150,7 +150,10 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.referral_partner.set': { code: AADHAAR },
   'crm.referral_partner.create': { code: AADHAAR },
   'crm.commission_rule.set': { amount: AADHAAR },
-  'crm.contact.update': { email: `${MOBILE_91}@gmail.com` },
+  'crm.contact.update': {
+    email: `${MOBILE_91}@gmail.com`,
+    'seen.email': `${MOBILE_91}@gmail.com`,
+  },
   'admin.user.invite': { email: `${MOBILE_91}@gmail.com` },
   'notifications.push.subscribe': {
     endpoint: `https://fcm.googleapis.com/fcm/send/${AADHAAR}`,
