@@ -44,9 +44,11 @@ import { writeWav } from '@shakti/voice/recording';
 import { readWordText } from '../../src/workers/knowledge/read-word';
 import { converterKey, CONVERTER_NAME } from '../converting-fixtures';
 import { POP_CALLER_NAME, popCallerKey } from '../screen-pop-fixtures';
+import { ACROSS_CALLERS, ACROSS_COMPANIES, ACROSS_LEAD } from '../team-lead-across-fixtures';
 import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
+import { ensureTeamLeadAcross } from './team-lead-across';
 import { ensureConciergeJourneys } from './concierge';
 import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
@@ -857,6 +859,25 @@ for (const project of PROJECTS) {
   await createTestMobileDevice(signInsId);
   signInsUsers[project] = signIns;
 }
+
+progress('the team lead of two companies');
+// A Sales Team Lead with a team in each of two companies, a caller in each team and their customers
+// (team-lead-across.spec.ts).
+const acrossLeadId = await ensureUser(
+  emailFor(ACROSS_LEAD.key),
+  ACROSS_LEAD.name,
+  'sales_team_lead',
+  [ACROSS_COMPANIES.one.entityId, ACROSS_COMPANIES.two.entityId],
+);
+await setPassword(emailFor(ACROSS_LEAD.key));
+const acrossCaller = (side: keyof typeof ACROSS_CALLERS) =>
+  ensureUser(emailFor(ACROSS_CALLERS[side].key), ACROSS_CALLERS[side].name, 'tele_caller_cc', [
+    ACROSS_COMPANIES[side].entityId,
+  ]);
+await ensureTeamLeadAcross({
+  lead: acrossLeadId,
+  callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
+});
 
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
