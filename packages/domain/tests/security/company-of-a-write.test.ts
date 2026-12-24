@@ -257,35 +257,40 @@ const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 let fixture: EntityMatrixFixture;
-/** What the fixture has no row of: a colleague of company 1 with a sign-in and a phone, and an event. */
-const ofCompany1 = { userId: '', sessionId: newId(), deviceId: '', eventId: newId() };
+/** What the fixture has no row of: a colleague of each company with a sign-in and a phone, and an event. */
+const colleague = () => ({ userId: '', sessionId: newId(), deviceId: '', eventId: newId() });
+const inCompany = { 1: colleague(), 2: colleague() };
+type Company = keyof typeof inCompany;
 beforeAll(async () => {
   fixture = await entityMatrixFixture();
-  ofCompany1.userId = (await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }])).id;
-  ofCompany1.deviceId = await createTestMobileDevice(ofCompany1.userId);
-  await asMigrator(async (m) => {
-    await m`insert into sessions (id, user_id, token, expires_at)
-      values (${ofCompany1.sessionId}, ${ofCompany1.userId}, ${`two-tabs-${ofCompany1.sessionId}`},
-              now() + interval '1 hour')`;
-    await m`insert into outbox_events (id, entity_id, type, aggregate_type, aggregate_id,
-                                       payload_json, attempts, last_error, dead_lettered_at)
-      values (${ofCompany1.eventId}, 1, 'admin.user.reactivated', 'user', ${ofCompany1.userId},
-              '{"v": 1}'::jsonb, 10, 'http_404', now())`;
-  });
+  for (const entityId of [1, 2] as const) {
+    const own = inCompany[entityId];
+    own.userId = (await createTestUser([{ entityId, roleKey: 'tele_caller_cc' }])).id;
+    own.deviceId = await createTestMobileDevice(own.userId);
+    await asMigrator(async (m) => {
+      await m`insert into sessions (id, user_id, token, expires_at)
+        values (${own.sessionId}, ${own.userId}, ${`two-tabs-${own.sessionId}`},
+                now() + interval '1 hour')`;
+      await m`insert into outbox_events (id, entity_id, type, aggregate_type, aggregate_id,
+                                         payload_json, attempts, last_error, dead_lettered_at)
+        values (${own.eventId}, ${entityId}, 'admin.user.reactivated', 'user', ${own.userId},
+                '{"v": 1}'::jsonb, 10, 'http_404', now())`;
+    });
+  }
 });
 afterAll(async () => {
   await removeEntityMatrixFixture();
   await closeDb();
 });
 
-/** The input as a form of company 1 sends it: that company, and records of it where one exists. */
-function opened(value: unknown, command: string, field = ''): unknown {
-  if (Array.isArray(value)) return value.map((v) => opened(v, command, field));
+/** The input as a form of this company sends it: the company, and records of it where one exists. */
+function opened(value: unknown, command: string, company: Company, field = ''): unknown {
+  if (Array.isArray(value)) return value.map((v) => opened(v, command, company, field));
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
       Object.entries(value).map(([key, v]) => [
         key,
-        key === 'entityId' && typeof v === 'number' ? 1 : opened(v, command, key),
+        key === 'entityId' && typeof v === 'number' ? company : opened(v, command, company, key),
       ]),
     );
   }
@@ -293,14 +298,16 @@ function opened(value: unknown, command: string, field = ''): unknown {
   if (typeof value !== 'string' || !UUID.test(value) || command === 'projects.crew.save') {
     return value;
   }
-  if (field === 'userId' || field === 'sessionId' || field === 'eventId') return ofCompany1[field];
-  if (command === 'field.device.revoke') return ofCompany1.deviceId;
+  if (field === 'userId' || field === 'sessionId' || field === 'eventId') {
+    return inCompany[company][field];
+  }
+  if (command === 'field.device.revoke') return inCompany[company].deviceId;
   const table =
     (command === 'procurement.quote.withdraw' ? 'vendor_quotes' : undefined) ??
     (field === 'id' ? RECORDS_BY_COMMAND.find(([c]) => c.test(command)) : undefined)?.[1] ??
     RECORDS.find(([f]) => f.test(field))?.[1];
   const rows = table === undefined ? [] : fixture.rows[table as keyof typeof fixture.rows];
-  return rows.find((r) => r.entities?.length === 1 && r.entities[0] === 1)?.key ?? value;
+  return rows.find((r) => r.entities?.length === 1 && r.entities[0] === company)?.key ?? value;
 }
 
 const permissionsOf = (command: AnyCommand): PermissionKey[] => [
@@ -309,11 +316,11 @@ const permissionsOf = (command: AnyCommand): PermissionKey[] => [
   ...(command.alsoRequiresByInput?.keys ?? []),
 ];
 
-/** One person of both companies, who may run the command in each, with `entityId` in view. */
-function viewing(entityId: number, command: AnyCommand): Principal {
+/** One person of both companies, who may run the command in each, with `inView` in view. */
+function viewing(entityId: number, command: AnyCommand, inView = [entityId]): Principal {
   const keys = [...new Set(permissionsOf(command))];
   const others = principalFor('executive').permissions.filter((g) => !keys.includes(g.key));
-  return principalFor('executive', [entityId], {
+  return principalFor('executive', inView, {
     id: fixture.ownerId,
     ...(fixture.teamIds[entityId] === undefined ? {} : { teamId: fixture.teamIds[entityId] }),
     permissions: [...others, ...keys.map((key) => ({ key, scope: 'all' as const }))],
@@ -347,10 +354,13 @@ const SENT = Object.entries(registry).filter(
     !Object.hasOwn(NOT_OF_A_COMPANY, name),
 );
 
-function formOf(name: string, command: AnyCommand): unknown {
+/** The input as the refusal suites or the contract's own schema give it, of no company yet. */
+function inputOf(name: string, command: AnyCommand): unknown {
   const schema = () => z.toJSONSchema(command.input, { io: 'input', unrepresentable: 'any' });
-  return opened(INPUTS[name] ?? sample(schema() as Json), name);
+  return INPUTS[name] ?? sample(schema() as Json);
 }
+const formOf = (name: string, command: AnyCommand, company: Company = 1): unknown =>
+  opened(inputOf(name, command), name, company);
 
 /** How the audit trail filed a call. */
 const filedAs = (requestId: string) =>
@@ -400,6 +410,36 @@ describe('a form opened for company 1, sent while company 2 is in view', () => {
     // And a form that names only its record named a real one, so that row security was asked.
     if (!Object.hasOwn(input as object, 'entityId')) {
       expect(own, 'give it a record of company 1').not.toMatch(/^not_found/);
+    }
+  });
+});
+
+/** The commands whose form names a record and no company: the record's own row says which it is of. */
+const BY_RECORD = SENT.filter(
+  ([name, command]) =>
+    !Object.hasOwn(VIEW_COMMANDS, name) &&
+    !Object.hasOwn(inputOf(name, command) as object, 'entityId'),
+);
+
+describe('a form opened for company 1, whose page was drawn again with a record of company 2', () => {
+  it.each(BY_RECORD)('%s saves nothing there', { timeout: 20_000 }, async (name, command) => {
+    const input = formOf(name, command, 2);
+    // What the record itself answers, undone: some are not in a state the command takes.
+    const itself = await asPrincipal(viewing(2, command), async (context) => {
+      await runCommand(command, { context, audit, outbox }, input);
+      throw new Error('undone');
+    }).catch((error: unknown) => (error instanceof Error ? answerOf(error) : ''));
+    for (const inView of [viewing(2, command), viewing(2, command, [1, 2])]) {
+      const requestId = newId();
+      const answer = await executeCommand(inView, { requestId }, command, input, {
+        openedFor: [1],
+      }).then(
+        () => 'saved',
+        (error: unknown) => answerOf(error),
+      );
+      expect(answer).not.toBe('saved');
+      if (itself === 'Error: undone') expect(answer).toBe('forbidden:company_changed');
+      expect(await filedAs(requestId)).toEqual([expect.stringMatching(/^(denied|failed)$/)]);
     }
   });
 });
