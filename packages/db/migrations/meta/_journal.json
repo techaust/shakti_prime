@@ -3242,6 +3242,13 @@
       "when": 1798065843501,
       "tag": "0462_vs_stock_list_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1798101088841,
+      "tag": "0463_vs_stock_count_by_another",
+      "breakpoints": true
     }
   ]
 }

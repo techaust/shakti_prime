@@ -5,6 +5,7 @@ import { Camera, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentType,
@@ -32,6 +33,7 @@ export function ScanField({
   error,
   disabled = false,
   wrongPattern,
+  onLooking,
 }: {
   id: string;
   label: string;
@@ -49,13 +51,21 @@ export function ScanField({
    * serials (J8: a DCR certificate number); the field's serial sentence otherwise.
    */
   wrongPattern?: (code: string) => string;
+  /** Told of every code as it is scanned, with what waits for it to be looked up (`all()`). */
+  onLooking?: (all: AllCodes) => void;
 }) {
   const t = useTranslations('scan');
   const [typed, setTyped] = useState('');
   const [camera, setCamera] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const cameraButton = useRef<HTMLButtonElement>(null);
-  const { take, outcome, forget } = useScannedCodes({ codes, onCodesChange, resolve, expected });
+  const scan = useScannedCodes({ codes, onCodesChange, resolve, expected });
+  const { outcome, forget } = scan;
+  const take = (raw: string) => {
+    const taken = scan.take(raw);
+    onLooking?.(scan.all);
+    return taken;
+  };
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return;
@@ -160,39 +170,81 @@ export function ScanField({
 }
 
 /**
+ * Every code scanned until now, once each is looked up; undefined when one that was still being
+ * looked up is refused, so nobody saves without a code they think is among them.
+ */
+export type AllCodes = () => Promise<readonly string[] | undefined>;
+
+/**
  * The codes a screen takes one at a time, whatever reads them: what the last one came to, and
- * `take()` for the next. For a screen that draws its own box; `ScanField` is the usual one.
+ * `take()` for the next. For a screen that draws its own box; `ScanField` is the usual one. A code
+ * scanned while the one before it is still being looked up waits its turn, so on a slow line none
+ * is dropped.
  */
 export function useScannedCodes({
   codes,
   onCodesChange,
   resolve,
   expected,
+  subject = '',
 }: {
   codes: readonly string[];
   onCodesChange: (codes: string[]) => void;
   resolve: ScanResolve;
   expected?: number | undefined;
+  /** What the codes are of, where the screen goes from one to the next: a code stays with its own. */
+  subject?: string;
 }) {
   const [outcome, setOutcome] = useState<ScanOutcome | undefined>();
   // The codes as last handed back, so a fast scanner's second code builds on the first.
-  const latest = useRef<readonly string[]>(codes);
-  useEffect(() => {
-    latest.current = codes;
-  }, [codes]);
+  const latest = useRef(new Map<string, readonly string[]>());
+  const shown = useRef(subject);
+  // Before anything else runs, so no code scanned meanwhile builds on what stood here before.
+  useLayoutEffect(() => {
+    latest.current.set(subject, codes);
+    shown.current = subject;
+  }, [codes, subject]);
+  // The codes still to be looked up, one after another, and whether one of them was refused.
+  const line = useRef<{ last: Promise<unknown>; waiting: number; refused: boolean }>({
+    last: Promise.resolve(),
+    waiting: 0,
+    refused: false,
+  });
+
+  const takeNext = async (raw: string): Promise<readonly string[]> => {
+    const before = latest.current.get(subject) ?? codes;
+    const result = await scanOnce(before, raw, resolve, expected);
+    const { kind } = result.outcome;
+    if (kind === 'taken') {
+      latest.current.set(subject, result.codes);
+      onCodesChange(result.codes);
+    } else if (kind !== 'repeat' && kind !== 'empty') {
+      line.current.refused = true;
+    }
+    if (shown.current === subject) setOutcome(result.outcome);
+    return result.codes;
+  };
 
   async function take(raw: string): Promise<readonly string[]> {
-    const result = await scanOnce(latest.current, raw, resolve, expected);
-    latest.current = result.codes;
-    if (result.codes.length !== codes.length || result.outcome.kind === 'taken') {
-      onCodesChange(result.codes);
-    }
-    setOutcome(result.outcome);
-    return result.codes;
+    const queue = line.current;
+    if (queue.waiting === 0) queue.refused = false;
+    queue.waiting += 1;
+    const taken = queue.last.then(() => takeNext(raw));
+    queue.last = taken.then(
+      () => (queue.waiting -= 1),
+      () => (queue.waiting -= 1),
+    );
+    return taken;
   }
   return {
     take,
     outcome,
+    all: async (): Promise<readonly string[] | undefined> => {
+      const queue = line.current;
+      const looked = queue.waiting > 0;
+      while (queue.waiting > 0) await queue.last;
+      return looked && queue.refused ? undefined : (latest.current.get(subject) ?? codes);
+    },
     /** Nothing is said of the last code any more. */
     forget: () => {
       setOutcome(undefined);

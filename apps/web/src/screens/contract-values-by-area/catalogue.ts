@@ -27,6 +27,9 @@ export const ITEM_UNITS = [
   'hour',
 ] as const satisfies readonly ItemUnit[];
 
+/** The units that count pieces, so a quantity in one is a whole number. */
+export const PIECE_UNITS = ['nos', 'set'] as const satisfies readonly ItemUnit[];
+
 /** Where a price list stands today. */
 export const PRICE_LIST_STATES = [
   'draft',

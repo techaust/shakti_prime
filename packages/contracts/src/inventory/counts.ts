@@ -178,6 +178,13 @@ export const StockCountDto = z
   .strict();
 export type StockCountDto = z.infer<typeof StockCountDto>;
 
+/** What saving one item in one bin answers. */
+export const StockCountRecordedDto = StockCountDto.extend({
+  /** Another person had counted it, and this count took the place of theirs; never what it was. */
+  replacedAnother: z.boolean(),
+}).strict();
+export type StockCountRecordedDto = z.infer<typeof StockCountRecordedDto>;
+
 /** A posted count: its header and the movements its variances became. */
 export const StockCountPostedDto = z
   .object({ count: StockCountDto, movementIds: z.array(IdSchema) })

@@ -77,6 +77,7 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
       id: line.id,
       itemName: line.itemName,
       sku: line.sku,
+      unit: line.unit,
       tracked: line.tracked,
       qty: line.qty,
       qtyPicked: line.qtyPicked,

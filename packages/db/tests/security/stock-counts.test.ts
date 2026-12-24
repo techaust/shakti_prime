@@ -259,6 +259,16 @@ describe('the lines', () => {
         ),
       ),
     ).toMatchObject({ code: '42501' });
+    // Nor does a reader learn who counted what.
+    expect(
+      await failure(
+        as(
+          reader,
+          false,
+          sql`select app.stock_count_by_another(${countId}::uuid, ${binA}::uuid, ${cable}::uuid)`,
+        ),
+      ),
+    ).toMatchObject({ code: '42501' });
     expect(
       await failure(as(manager, true, sql`select app.stock_count_start(${countId}::uuid)`)),
     ).toMatchObject({ code: '42501' });
@@ -286,6 +296,7 @@ describe('the definers’ grants', () => {
       stock_count_start: [true, false],
       stock_count_record: [true, false],
       stock_count_recount: [true, false],
+      stock_count_by_another: [true, false],
       stock_count_sheet: [true, true],
       stock_count_progress: [true, true],
       stock_count_review: [true, true],

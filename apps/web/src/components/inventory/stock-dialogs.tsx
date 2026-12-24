@@ -23,12 +23,12 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { adjustStock, reverseStock, transferStock } from '../../actions/inventory';
 import { resolveScannedCode } from '../../actions/labels';
 import { STOCK_ADJUSTMENTS } from '../../screens/contract-values';
-import { formatQty, quantityFromTyped } from '../../screens/inventory';
-import { ScanField } from '../../screens/scan/scan-field';
+import { formatQty, partOfPiece, quantityFromTyped } from '../../screens/inventory';
+import { ScanField, type AllCodes } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
 import { oneOf } from '../../screens/words';
 import { useCatalogueText } from '../catalogue/use-spec-text';
@@ -38,6 +38,7 @@ import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
 import { useHubBins } from './use-hub-bins';
 import { useBinKindText } from './use-inventory-text';
+import { useSerialFailure } from './use-serial-failure';
 
 /** One save takes this many serial numbers at most. */
 const SERIALS_MAX = 100;
@@ -183,15 +184,42 @@ function useWhat(entityId: number, item: StockItemDto) {
   }
   const tracked = item.isSerialTracked;
   const qty = quantityFromTyped(typed);
-  const what = tracked
-    ? serialNos.length === 0
-      ? undefined
-      : { serialNos }
-    : qty === undefined
-      ? undefined
-      : { qty };
   const count = tracked ? serialNos.length : Number(qty ?? 0);
-  return { typed, setTyped, serialNos, setSerialNos, resolve, what, count };
+  const [problem, setProblem] = useState<'none' | 'whole'>();
+  // A serial number scanned a moment ago may still be on its way to be looked up.
+  const all = useRef<AllCodes>(undefined);
+  const [looking, setLooking] = useState(false);
+  /** What is to be saved; undefined when it cannot be, which the field then says. */
+  async function ask(): Promise<{ qty: string } | { serialNos: string[] } | undefined> {
+    setProblem(undefined);
+    if (!tracked) {
+      if (qty !== undefined && !partOfPiece(item.unit, Number(qty))) return { qty };
+      setProblem(qty === undefined ? 'none' : 'whole');
+      return undefined;
+    }
+    setLooking(true);
+    const codes = all.current === undefined ? serialNos : await all.current();
+    setLooking(false);
+    // One of them was refused meanwhile: the field says which.
+    if (codes === undefined) return undefined;
+    if (codes.length > 0) return { serialNos: [...codes] };
+    setProblem('none');
+    return undefined;
+  }
+  return {
+    typed,
+    setTyped,
+    serialNos,
+    setSerialNos,
+    resolve,
+    ask,
+    looking,
+    onLooking: (next: AllCodes) => {
+      all.current = next;
+    },
+    problem,
+    count,
+  };
 }
 
 function WhatField({
@@ -203,9 +231,17 @@ function WhatField({
   id: string;
   item: StockItemDto;
   what: ReturnType<typeof useWhat>;
+  /** What the server said of it. */
   error: ReactNode;
 }) {
   const t = useTranslations('inventory.dialogs');
+  const shelf = useTranslations('inventory.shelf');
+  const wrong =
+    what.problem === undefined
+      ? error
+      : what.problem === 'whole'
+        ? shelf('qtyWhole')
+        : t(item.isSerialTracked ? 'serialsInvalid' : 'qtyInvalid');
   return item.isSerialTracked ? (
     <ScanField
       id={`${id}-serials`}
@@ -215,10 +251,11 @@ function WhatField({
       onCodesChange={what.setSerialNos}
       resolve={what.resolve}
       expected={SERIALS_MAX}
-      error={error}
+      onLooking={what.onLooking}
+      error={wrong}
     />
   ) : (
-    <Field id={`${id}-qty`} label={t('qty')} helper={t('qtyHelper')} error={error}>
+    <Field id={`${id}-qty`} label={t('qty')} helper={t('qtyHelper')} error={wrong}>
       <Input
         value={what.typed}
         onChange={(e) => {
@@ -254,29 +291,34 @@ export function AdjustDialog({
   const [adjustment, setAdjustment] = useState<StockAdjustment>('gain');
   const what = useWhat(entityId, item);
   const { run, pending, failure } = useCommand(adjustStock);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['qty', 'serialNos', 'note']);
-  const [problem, setProblem] = useState<'what' | 'note' | 'bin' | undefined>();
+  const { fieldError, formFailure } = useFieldFailure(useSerialFailure(failure), [
+    'qty',
+    'serialNos',
+    'note',
+  ]);
+  const [problem, setProblem] = useState<'note' | 'bin' | undefined>();
   const now = heldIn(stock, place.binId);
   const after = adjustment === 'gain' ? now + what.count : now - what.count;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
-    const note = formText(new FormData(e.currentTarget), 'note');
+    if (pending || what.looking) return;
+    void save(formText(new FormData(e.currentTarget), 'note'));
+  }
+
+  async function save(note: string) {
+    setProblem(undefined);
     if (place.binId === '') {
       setProblem('bin');
       return;
     }
-    if (what.what === undefined) {
-      setProblem('what');
-      return;
-    }
+    const asked = await what.ask();
+    if (asked === undefined) return;
     if (note.length < 3 || note.length > 300) {
       setProblem('note');
       return;
     }
-    setProblem(undefined);
-    run({ entityId, itemId: item.id, binId: place.binId, adjustment, note, ...what.what }, () => {
+    run({ entityId, itemId: item.id, binId: place.binId, adjustment, note, ...asked }, () => {
       toast.success(t('adjusted'));
       onSaved();
     });
@@ -332,13 +374,7 @@ export function AdjustDialog({
           id="stock-adjust"
           item={item}
           what={what}
-          error={
-            problem === 'what'
-              ? item.isSerialTracked
-                ? t('serialsInvalid')
-                : t('qtyInvalid')
-              : (fieldError('qty') ?? fieldError('serialNos'))
-          }
+          error={fieldError('qty') ?? fieldError('serialNos')}
         />
         <p role="status" className="text-text-muted text-body-dense empty:hidden">
           {place.binId === '' || what.count === 0
@@ -355,12 +391,13 @@ export function AdjustDialog({
         >
           <Textarea name="note" rows={3} maxLength={300} />
         </Field>
-        <FailureMessage failure={formFailure ?? binsFailure} />
+        <SaveFailure failure={formFailure} />
+        <FailureMessage failure={binsFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('notNow')}
           </Button>
-          <Button type="submit" pending={pending}>
+          <Button type="submit" pending={pending || what.looking}>
             {t('adjustSubmit')}
           </Button>
         </DialogFooter>
@@ -390,12 +427,21 @@ export function MoveDialog({
   const { bins, failure: binsFailure } = useHubBins(from.hubId);
   const what = useWhat(entityId, item);
   const { run, pending, failure } = useCommand(transferStock);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['qty', 'serialNos', 'toBinId']);
-  const [problem, setProblem] = useState<'what' | 'from' | 'to' | undefined>();
+  const { fieldError, formFailure } = useFieldFailure(useSerialFailure(failure), [
+    'qty',
+    'serialNos',
+    'toBinId',
+  ]);
+  const [problem, setProblem] = useState<'from' | 'to' | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || what.looking) return;
+    void save();
+  }
+
+  async function save() {
+    setProblem(undefined);
     if (from.binId === '') {
       setProblem('from');
       return;
@@ -404,12 +450,9 @@ export function MoveDialog({
       setProblem('to');
       return;
     }
-    if (what.what === undefined) {
-      setProblem('what');
-      return;
-    }
-    setProblem(undefined);
-    run({ entityId, itemId: item.id, fromBinId: from.binId, toBinId, ...what.what }, () => {
+    const asked = await what.ask();
+    if (asked === undefined) return;
+    run({ entityId, itemId: item.id, fromBinId: from.binId, toBinId, ...asked }, () => {
       toast.success(t('moved'));
       onSaved();
     });
@@ -462,20 +505,15 @@ export function MoveDialog({
           id="stock-move"
           item={item}
           what={what}
-          error={
-            problem === 'what'
-              ? item.isSerialTracked
-                ? t('serialsInvalid')
-                : t('qtyInvalid')
-              : (fieldError('qty') ?? fieldError('serialNos'))
-          }
+          error={fieldError('qty') ?? fieldError('serialNos')}
         />
-        <FailureMessage failure={formFailure ?? binsFailure} />
+        <SaveFailure failure={formFailure} />
+        <FailureMessage failure={binsFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('notNow')}
           </Button>
-          <Button type="submit" pending={pending}>
+          <Button type="submit" pending={pending || what.looking}>
             {t('moveSubmit')}
           </Button>
         </DialogFooter>

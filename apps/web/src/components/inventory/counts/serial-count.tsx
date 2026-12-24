@@ -53,7 +53,10 @@ export function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemove
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          save({ serialNos: codes });
+          // One scanned a moment ago may still be waiting its turn.
+          void scan.all().then((all) => {
+            if (all !== undefined) save({ serialNos: all });
+          });
         }}
       >
         <p className="text-text-muted">{t('serialsSoFar', { count: codes.length })}</p>

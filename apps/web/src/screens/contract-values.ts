@@ -166,6 +166,7 @@ export {
 export {
   ITEM_CATEGORIES,
   ITEM_UNITS,
+  PIECE_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
 } from './contract-values-by-area/catalogue';

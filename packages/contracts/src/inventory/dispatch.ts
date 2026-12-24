@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ItemUnitSchema } from '../catalogue/enums';
 import { PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import type { DispatchGateRefusal } from './dcr';
@@ -464,6 +465,7 @@ export const DispatchLineDto = z
     sku: z.string(),
     itemName: z.string(),
     hsn: z.string().nullable(),
+    unit: ItemUnitSchema,
     tracked: z.boolean(),
     /** A kit's component: the kit's order line description. */
     kitName: z.string().nullable(),

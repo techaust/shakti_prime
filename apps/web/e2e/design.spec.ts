@@ -120,10 +120,17 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
   await expect(pumps).toHaveValue('2');
   await pumps.press('ArrowUp');
   await expect(pumps).toHaveValue('3');
-  // Past the end of the range it comes back when the box is left.
-  await pumps.fill('50');
-  await pumps.press('Tab');
-  await expect(pumps).toHaveValue('20');
+  // What is typed stays as it is typed; what cannot be is refused in words.
+  for (const typed of ['50', '2.5']) {
+    await pumps.fill(typed);
+    await pumps.press('Tab');
+    await expect(pumps).toHaveValue(typed);
+    await expect(panel.getByText('Enter a whole number from 1 to 20.')).toBeVisible();
+  }
+  // A button goes on from there, to the next whole one.
+  await less.press('Enter');
+  await expect(pumps).toHaveValue('2');
+  await expect(panel.getByText('Enter a whole number from 1 to 20.')).toHaveCount(0);
 });
 
 /** The view with the parts for lists, searching, waiting and limits, once they answer. */

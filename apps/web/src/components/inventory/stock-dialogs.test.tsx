@@ -119,7 +119,7 @@ describe('Adjust stock', () => {
     await typeIn(boxOf('stock-adjust-qty'), '1.5');
     await note();
     await click(button(words.adjustSubmit));
-    expect(adjust.action.mock.calls[0]?.[0]).toMatchObject({ qty: '1.500' });
+    expect(adjust.action.mock.calls[0]?.[0]).toMatchObject({ qty: '1.5' });
   });
 
   it('waits for a serial number that is still being looked up, then saves it', async () => {

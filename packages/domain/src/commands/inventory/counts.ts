@@ -6,6 +6,7 @@ import {
   RecountStockCountInput,
   StartStockCountInput,
   StockCountDto,
+  StockCountRecordedDto,
   SubmitStockCountInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -13,6 +14,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { assertEntityInScope } from '../imports/shared';
 import { serialsOutsidePattern } from '../../catalogue/serial-pattern';
+import { assertWholePieces } from '../../stock/whole-pieces';
 import {
   COUNT_AUDIT_FIELDS,
   COUNT_CONSTRAINTS,
@@ -112,8 +114,10 @@ export const startStockCount = defineCommand({
 
 /**
  * `inventory.count.record`: a counter's count of one item in one bin, a quantity or every serial
- * found (`inventory.count.record`). The first count moves the count to counting. A serial is
- * checked against the item's pattern before the definer looks it up.
+ * found (`inventory.count.record`). The first count moves the count to counting. A quantity of an
+ * item counted in pieces is whole, and a serial is checked against the item's pattern before the
+ * definer looks it up. The answer says whether another person's count was replaced, never by how
+ * much: the counter counts blind.
  */
 export const recordStockCount = defineCommand({
   name: 'inventory.count.record',
@@ -121,7 +125,7 @@ export const recordStockCount = defineCommand({
   minScope: 'entity',
   peopleOnly: true,
   input: RecordStockCountInput,
-  output: StockCountDto,
+  output: StockCountRecordedDto,
   auditFields: COUNT_AUDIT_FIELDS,
   constraintReasons: COUNT_CONSTRAINTS,
   async handler(ctx, input) {
@@ -135,13 +139,14 @@ export const recordStockCount = defineCommand({
         reason: 'stock_count_not_counting',
       });
     }
+    const i = schema.items;
+    const [item] = await ctx.tx
+      .select({ pattern: i.serialPattern, unit: i.unit })
+      .from(i)
+      .where(eq(i.id, input.itemId))
+      .limit(1);
+    if (item !== undefined && input.qty !== undefined) assertWholePieces(item.unit, input.qty);
     if (input.serialNos !== undefined && input.serialNos.length > 0) {
-      const i = schema.items;
-      const [item] = await ctx.tx
-        .select({ pattern: i.serialPattern })
-        .from(i)
-        .where(eq(i.id, input.itemId))
-        .limit(1);
       const [outside] = serialsOutsidePattern(item?.pattern ?? null, input.serialNos);
       if (outside !== undefined) {
         throw new DomainError('validation_failed', 'serial outside the pattern', {
@@ -152,6 +157,12 @@ export const recordStockCount = defineCommand({
     }
     const qty = input.qty ?? null;
     const serials = input.serialNos ?? null;
+    const [before] = (await viaDefiner(() =>
+      ctx.tx.execute(
+        sql`select app.stock_count_by_another(
+              ${row.id}::uuid, ${input.binId}::uuid, ${input.itemId}::uuid) as another`,
+      ),
+    )) as unknown as { another: boolean }[];
     // The serial numbers travel as a JSON array, so no character of one needs quoting.
     const serialsJson = serials === null ? null : JSON.stringify(serials);
     await viaDefiner(() =>
@@ -173,7 +184,7 @@ export const recordStockCount = defineCommand({
         serialsCounted: serials === null ? null : serials.length,
       },
     });
-    return toCountDto(current);
+    return { ...toCountDto(current), replacedAnother: before?.another === true };
   },
 });
 
