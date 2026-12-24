@@ -71,6 +71,7 @@ export function notReachedNotice(
       projectId: milestone.subjectId,
       slotId: extras.miscalled.slotId,
       cancelledBy: extras.miscalled.cancelledBy,
+      peopleTold: extras.peopleTold,
     };
   }
   if (extras?.untold != null && extras.visit !== null) {

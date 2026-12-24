@@ -54,6 +54,7 @@ import {
   question,
   daysLater,
   bookings,
+  toldTo,
   toldVisit,
   tellAgain,
   notDelivered,
@@ -967,14 +968,13 @@ describe('silence only while the customer’s last word is true', () => {
 });
 
 describe('a customer whose messages went to two chats', () => {
-  /** The booking told to the farmer; the move, for a day later, to the son, who wrote since. */
+  /** The booking told to the farmer; the move, for a day later, to the son. */
   async function toldInTwo(project: Project, c: Customer, inDays = 3) {
     const visit = await toldVisit(project, inDays * DAY_MS);
     const son = await relativeOf(c);
     const moved = daysLater(visit.startsAt, 1);
     await moveVisit(visit, moved);
-    expect(await sender().send(await tellAgain(project, visit))).toMatchObject({ status: 'sent' });
-    expect((await messagesOf(project)).at(-1)?.thread_id).toBe(son.threadId);
+    await toldTo(project, visit, son.threadId);
     return { visit, son, moved };
   }
   const byChat = async (project: Project) =>

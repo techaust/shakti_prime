@@ -64,7 +64,7 @@ export interface SendExtras {
    * and whoever cancelled. Null for any other message.
    */
   miscalled: { slotId: string; cancelledBy: string | null } | null;
-  /** Of a cancellation: how many people of the customer were told of its visits. */
+  /** Of a visit's message: how many people of the customer were told of its visits. */
   peopleTold: number;
   /**
    * Of a booking that is still so: the start its customer does not expect, having been told

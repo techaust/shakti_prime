@@ -35,7 +35,7 @@ import {
   visitCancelCheck,
   type KeyValue,
 } from '@shakti/domain';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { ProviderError } from '../../src/integrations/http';
 import type { TemplateMessage, WhatsAppClient } from '../../src/integrations/whatsapp/client';
 import { EVENT_WORKERS, type EventHandlerContext } from '../../src/workers/events/registry';
@@ -332,7 +332,7 @@ export function sender(
     now?: Date;
     refuses?: boolean;
     /** WhatsApp does not answer in time, whether the message `reached` the person or was `lost`. */
-    silent?: 'reached' | 'lost';
+    silent?: 'reached' | 'lost' | undefined;
     checked?: () => Promise<void>;
     meanwhile?: () => Promise<void>;
   } = {},
@@ -444,6 +444,22 @@ export async function toldVisit(project: Project, inMs: number | Date): Promise<
 export async function tellAgain(project: Project, visit: Visit): Promise<string | undefined> {
   await deliver((await bookings(visit)).slice(-1));
   return (await messagesOf(project)).filter((m) => m.milestone === 'visit_booked').at(-1)?.id;
+}
+
+/**
+ * The visit's newest booking or move told, and its message then `to` the person of another chat, as
+ * one was before each person heard of a move in their own chat.
+ */
+export async function toldTo(project: Project, visit: Visit, to: string): Promise<void> {
+  const id = await tellAgain(project, visit);
+  expect(await sender().send(id)).toMatchObject({ status: 'sent' });
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update whatsapp_messages set thread_id = ${to} where id = ${id ?? ''}`;
+      await tx`update whatsapp_milestone_sends set thread_id = ${to} where message_id = ${id ?? ''}`;
+    }),
+  );
 }
 
 /** WhatsApp reports, twice, that a message it took was not delivered. */

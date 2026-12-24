@@ -904,6 +904,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // The cancelled visits a customer may still wait for, and a visit they expect otherwise, read
+      // before the visit worker writes to them or asks for a call.
+      'app.visit_acts_waiting(smallint,uuid,timestamp with time zone)',
+      'app.visit_booking_untold(smallint,uuid,uuid)',
       // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
       'app.visit_cancel_check(smallint,uuid,uuid)',
       // What the customer was told of cancelled visits, read before the visit worker writes to them.
@@ -933,6 +937,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.whatsapp_thread_opted_out(uuid)',
       // The messages that wait on a number out of use, which the hourly sweep refuses.
       'app.whatsapp_waiting_out_of_use(smallint,uuid,integer)',
+      // The messages a worker took and never answered for, which the same sweep settles.
+      'app.whatsapp_waiting_unanswered(smallint,uuid,integer)',
     ]);
   });
 

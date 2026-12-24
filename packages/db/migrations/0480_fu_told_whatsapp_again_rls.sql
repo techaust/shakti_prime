@@ -25,15 +25,15 @@ revoke execute on function app.whatsapp_answer_unknown(text, timestamptz, intege
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
---    app.visit_projects(project): the projects of its customer in its company, itself among them.
-create or replace function app.visit_projects(p_project uuid) returns setof uuid
+--    app.visit_customer_projects(project): the projects of its customer in its company, itself among them.
+create or replace function app.visit_customer_projects(p_project uuid) returns setof uuid
   language sql stable set search_path = '' as $$
   select o.id from public.projects p
     join public.projects o on o.account_id = p.account_id and o.entity_id = p.entity_id
    where p.id = p_project
 $$;
 --> statement-breakpoint
-revoke execute on function app.visit_projects(uuid)
+revoke execute on function app.visit_customer_projects(uuid)
   from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
@@ -43,7 +43,7 @@ create or replace function app.visit_time_taken(p_project uuid, p_slots uuid[], 
   returns boolean
   language sql stable set search_path = '' as $$
   select exists (select 1 from public.schedule_slots s
-                  where s.project_id in (select app.visit_projects(p_project)) and s.id <> all (p_slots)
+                  where s.project_id in (select app.visit_customer_projects(p_project)) and s.id <> all (p_slots)
                     and s.state in ('confirmed', 'done') and s.starts_at = p_starts)
 $$;
 --> statement-breakpoint
@@ -133,7 +133,7 @@ create or replace function app.visit_times_called_off(p_project uuid, p_thread u
       from public.whatsapp_milestone_sends s
       join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
      where s.milestone in ('visit_booked', 'visit_reminder', 'visit_cancelled')
-       and s.subject_kind = 'project' and s.subject_id in (select app.visit_projects(p_project))
+       and s.subject_kind = 'project' and s.subject_id in (select app.visit_customer_projects(p_project))
        and app.whatsapp_chat_phone(s.thread_id) = app.whatsapp_chat_phone(p_thread)
        and m.status in ('queued', 'sent', 'delivered', 'read', 'failed'))
   select not exists (
@@ -254,7 +254,7 @@ create or replace function app.visits_waited_for(p_project uuid, p_gone uuid[], 
       join public.schedule_slots v on v.id = pg_catalog.split_part(s.occasion, '@', 1)::uuid
                                   and v.project_id = s.subject_id
      where s.milestone in ('visit_booked', 'visit_reminder') and s.subject_kind = 'project'
-       and s.subject_id in (select app.visit_projects(p_project))
+       and s.subject_id in (select app.visit_customer_projects(p_project))
        and s.visit_times[1] > p_since and v.state = 'cancelled'
      group by s.subject_id)
   select c.subject_id, t.visit_id, t.thread_id, t.told_at, t.sent_at
@@ -290,7 +290,7 @@ create or replace function app.visit_untold(p_project uuid, p_visit uuid)
                 join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
                where s.milestone in ('visit_booked', 'visit_reminder', 'visit_cancelled')
                  and s.subject_kind = 'project'
-                 and s.subject_id in (select app.visit_projects(p_project))
+                 and s.subject_id in (select app.visit_customer_projects(p_project))
                  and v.starts_at = any (s.visit_times)
                  and (m.status in ('sent', 'delivered', 'read')
                       or app.whatsapp_answer_unknown(m.status, m.send_attempted_at, m.error_code,
@@ -707,7 +707,7 @@ revoke execute on function app.visit_booking_untold(smallint, uuid, uuid) from p
 grant execute on function app.visit_booking_untold(smallint, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 4. app.whatsapp_send_extras(): with how many people were told of a cancellation's visits
+-- 4. app.whatsapp_send_extras(): with how many people were told of the message's visits
 --    (`visit_people`), and, of a booking that is still so, the start its customer may not expect
 --    and who changed the visit (`untold_at`, `untold_by`). Every other line and the grants stay.
 drop function app.whatsapp_send_extras(uuid);
@@ -746,9 +746,9 @@ begin
     select s.milestone, s.subject_kind, s.subject_id, wt.purpose, f.bucket, f.key, f.name, f.status,
            s.requested_by, wt.header, v.id, v.state, v.starts_at, coalesce(e.display_name, c.name),
            k.replaced, s.visit_times[1], k.stands, w.slot_id, w.cancelled_by,
-           case when s.milestone = 'visit_cancelled'
+           case when v.id is not null
                 then (select pg_catalog.count(distinct app.whatsapp_chat_phone(t.thread_id))::integer
-                        from app.visits_told(s.subject_id, s.visit_ids) t) end,
+                        from app.visits_told(s.subject_id, coalesce(s.visit_ids, array[v.id])) t) end,
            u.starts_at, u.changed_by
       from public.whatsapp_messages m
       left join public.whatsapp_milestone_sends s
@@ -914,7 +914,7 @@ begin
     perform 1 from public.schedule_slots v
      where v.id = any (array(
              select o.id from public.whatsapp_milestone_sends s
-               join public.schedule_slots o on o.project_id in (select app.visit_projects(s.subject_id))
+               join public.schedule_slots o on o.project_id in (select app.visit_customer_projects(s.subject_id))
               where s.message_id = p_message and s.subject_kind = 'project'
                 and case when s.milestone = 'visit_cancelled'
                          then o.state = 'confirmed' and o.starts_at = any (s.visit_times)

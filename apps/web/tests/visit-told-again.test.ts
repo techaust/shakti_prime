@@ -22,13 +22,13 @@ import {
   notDelivered,
   noticesOf,
   notTold,
-  owner,
   projectOf,
   question,
   relativeOf,
   run,
   sender,
   tellAgain,
+  toldTo,
   toldVisit,
   useVisitMessages,
   visitOf,
@@ -268,19 +268,6 @@ describe('nobody hears in the place of the person who was told', () => {
   });
 });
 
-/** The visit's newest booking or move told to its latest chat, and that message's row then `to`. */
-async function toldTo(project: Project, visit: Visit, to: string): Promise<void> {
-  const id = await tellAgain(project, visit);
-  expect(await sender().send(id)).toMatchObject({ status: 'sent' });
-  await asMigrator((m) =>
-    m.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      await tx`update whatsapp_messages set thread_id = ${to} where id = ${id ?? ''}`;
-      await tx`update whatsapp_milestone_sends set thread_id = ${to} where message_id = ${id ?? ''}`;
-    }),
-  );
-}
-
 describe('a move', () => {
   it('is told in each chat the visit was told in, once, and in no other', async () => {
     const c = await customer();
@@ -454,11 +441,20 @@ describe('a move WhatsApp did not answer for', () => {
 });
 
 describe('a message a worker took and never answered for', () => {
-  const takenAgo = (id: string | undefined, hours: number) =>
-    asMigrator(
-      (m) => m`update whatsapp_messages
-                  set send_attempted_at = now() - make_interval(mins => ${Math.round(hours * 60)})
-                where id = ${id ?? ''}`,
+  /** As if its worker had stopped that long ago, and everything before it had gone the day before. */
+  const takenAgo = (project: Project, id: string | undefined, minutes: number) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update whatsapp_messages
+                    set send_attempted_at = send_attempted_at - interval '1 day'
+                  where status <> 'queued'
+                    and id in (select message_id from whatsapp_milestone_sends
+                                where subject_id = ${project.projectId})`;
+        await tx`update whatsapp_messages
+                    set send_attempted_at = now() - make_interval(mins => ${minutes})
+                  where id = ${id ?? ''}`;
+      }),
     );
   const sweep = () => sweepWaitingMessages({ requestId: crypto.randomUUID() });
 
@@ -468,10 +464,10 @@ describe('a message a worker took and never answered for', () => {
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]));
     const id = (await cancellations(project))[0]?.id;
-    await takenAgo(id, 0.9);
+    await takenAgo(project, id, 55);
     await sweep();
     expect((await cancellations(project))[0]).toMatchObject({ status: 'queued' });
-    await takenAgo(id, 1.1);
+    await takenAgo(project, id, 65);
     await sweep();
     expect((await cancellations(project))[0]).toMatchObject({ status: 'failed', refusal: null });
     expect(await notTold(project)).toEqual([manager.id]);
@@ -490,7 +486,7 @@ describe('a message a worker took and never answered for', () => {
     const visit = await toldVisit(project, 3 * DAY_MS);
     const moved = daysLater(visit.startsAt, 1);
     await moveVisit(visit, moved);
-    await takenAgo(await tellAgain(project, visit), 0.2);
+    await takenAgo(project, await tellAgain(project, visit), 12);
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]));
     expect(await cancelledWords(project)).toEqual([

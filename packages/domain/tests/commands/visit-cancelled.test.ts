@@ -46,9 +46,10 @@ import { cancelForOrder } from '../../src/commands/projects/cancel-for-order';
 import { cancelProject } from '../../src/commands/projects/move-project';
 import { cancelSlot } from '../../src/commands/projects/schedule-slots';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { waitingOutOfUse } from '../../src/queries/messaging/whatsapp';
+import { readActsWaiting, readVisitUntold } from '../../src/queries/messaging/milestones';
+import { waitingOutOfUse, waitingUnanswered } from '../../src/queries/messaging/whatsapp';
 import { visitCancelCheck } from '../../src/queries/projects/project-visits';
-import { heldCommand, meets } from '../held-command';
+import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
 
 // What a cancelled visit gives its customer's message (docs/runs/phase7/fu-visit-cancelled.md), on
 // real Postgres: the act's event, the rules of the milestone `visit_cancelled`, the check a person
@@ -394,6 +395,7 @@ describe('the milestone visit_cancelled', () => {
       await queue(project, visit, { ...both, visitTimes: [visit.startsAt.toISOString()] }),
     ).toMatchObject({ outcome: 'not_due' });
     const elsewhere = await visitOf(await projectOf((await customer()).accountId), 6 * DAY_MS);
+    await run(manager, cancelSlot, byHand(elsewhere));
     expect(await queue(project, visit, { visitIds: [visit.id, elsewhere.id] })).toMatchObject({
       outcome: 'not_due',
     });
@@ -553,6 +555,41 @@ describe('the messages that wait on a number out of use', () => {
   });
 });
 
+describe('what the visit worker and the sweep read', () => {
+  it('is read by the platform alone, for a company of its request', async () => {
+    const c = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    const at = { projectId: project.projectId, slotId: visit.id, since: new Date() };
+    const agent = principalFor('agent:concierge', [E], {
+      id: AGENT_PRINCIPAL_IDS['agent:concierge'],
+      kind: 'agent',
+    });
+    const refused = { cause: { code: '42501' } };
+    for (const read of [readActsWaiting, readVisitUntold]) {
+      const ask = (who: Principal, entityId = E) =>
+        asPrincipal(who, (ctx): Promise<unknown> => read(ctx, { entityId, ...at }));
+      expect((await ask(workers())) ?? []).toEqual([]);
+      for (const who of [exec, manager, agent])
+        await expect(ask(who)).rejects.toMatchObject(refused);
+      await expect(ask(workers([OTHER]))).rejects.toMatchObject(refused);
+    }
+    await run(manager, cancelSlot, byHand(visit));
+    const { messageId } = await queue(project, visit);
+    await asMigrator(
+      (m) => m`update whatsapp_messages set send_attempted_at = now() - interval '61 minutes'
+                where id = ${messageId}`,
+    );
+    const list = (who: Principal, entityId = E) =>
+      asPrincipal(who, (ctx) => waitingUnanswered(ctx, { entityId, afterId: null, limit: 500 }));
+    expect(await list(workers())).toContain(messageId);
+    expect(await list(workers([OTHER]), OTHER)).not.toContain(messageId);
+    for (const who of [exec, manager, agent])
+      await expect(list(who)).rejects.toMatchObject(refused);
+    await expect(list(workers([OTHER]))).rejects.toMatchObject(refused);
+  });
+});
+
 describe('the notice that a customer was not told', () => {
   const input = (project: Project, visit: Visit, cancelledBy: string | null) => ({
     event: 'projects.visit.cancel_not_told',
@@ -599,6 +636,114 @@ describe('the notice that a customer was not told', () => {
 
 describe('two things at the same moment', () => {
   const claim = (messageId: string | null) => ({ entityId: E, messageId });
+  const refusal = (messageId: string | null) => ({
+    ...claim(messageId),
+    status: 'refused',
+    refusal: 'visit_changed',
+  });
+
+  /** A visit's booking message as the queue writes it: this suite has no template of one. */
+  async function booking(
+    project: Project,
+    visit: Visit,
+    c: Customer,
+    status: 'queued' | 'sent',
+  ): Promise<string> {
+    const messageId = newId();
+    const sent = status === 'sent';
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
+                   template_name, template_params, status, provider_message_id, send_attempted_at,
+                   sent_by, created_at)
+          values (${messageId}, ${E}, ${c.threadId}, 'outbound', 'template', ${approved.name},
+                  '["The day"]'::jsonb, ${status}, ${sent ? `wamid.${messageId}` : null},
+                  ${sent ? new Date() : null}, ${manager.id}, now())`;
+        await tx`insert into whatsapp_milestone_sends (id, entity_id, milestone, subject_kind,
+                   subject_id, occasion, visit_times, thread_id, message_id, outcome, created_by)
+          values (${newId()}, ${E}, 'visit_booked', 'project', ${project.projectId},
+                  ${`${visit.id}@booked#1`}, array[${visit.startsAt}::timestamptz], ${c.threadId},
+                  ${messageId}, 'queued', ${manager.id})`;
+      }),
+    );
+    return messageId;
+  }
+
+  /** The acts whose visits somebody of the project's customer may still wait for. */
+  const waiting = async (project: Project) =>
+    (
+      await asPrincipal(workers(), (ctx) =>
+        readActsWaiting(ctx, { entityId: E, projectId: project.projectId, since: new Date() }),
+      )
+    ).map((act) => act.visits.map((v) => v.slotId));
+
+  /** Told of one visit, whose cancellation waits as another is confirmed for its time. */
+  async function silenced() {
+    const c = await customer();
+    const project = await projectOf(c.accountId);
+    const first = await visitOf(project, 3 * DAY_MS);
+    await booking(project, first, c, 'sent');
+    await run(manager, cancelSlot, byHand(first));
+    const { messageId } = await queue(project, first, { threadId: c.threadId });
+    const other = await visitOf(project, first.startsAt);
+    return { project, first, other, messageId };
+  }
+
+  it('a silence kept for a visit as that visit goes: the visit waits, and then finds who waits', async () => {
+    const { project, first, other, messageId } = await silenced();
+    const met = await meets(
+      await heldCommand<{ changed: boolean }>(workers(), recordWhatsAppSend, refusal(messageId)),
+      () => run(manager, cancelSlot, byHand(other)),
+    );
+    expect(met).toMatchObject({ waited: true, held: { changed: true, status: 'refused' } });
+    // The visit's own event comes after both, so it sees the refusal and the time free.
+    expect(await waiting(project)).toEqual([[first.id]]);
+  });
+
+  it('that visit going first: the silence waits, and is not kept', async () => {
+    const { project, other, messageId } = await silenced();
+    const met = await meets(await heldCommand(manager, cancelSlot, byHand(other)), () =>
+      run<{ changed: boolean }>(workers(), recordWhatsAppSend, refusal(messageId)),
+    );
+    expect(met).toMatchObject({ waited: true, other: { changed: false, status: 'queued' } });
+    expect(await run(workers(), claimWhatsAppMessage, claim(messageId))).toMatchObject({
+      claimed: true,
+    });
+    expect(await waiting(project)).toEqual([]);
+  });
+
+  it('one message taken twice goes once', async () => {
+    const project = await projectOf((await customer()).accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const { messageId } = await queue(project, visit);
+    const met = await meets(
+      await heldCommand(workers(), claimWhatsAppMessage, claim(messageId)),
+      () => run<{ claimed: boolean }>(workers(), claimWhatsAppMessage, claim(messageId)),
+    );
+    expect(met).toMatchObject({ waited: true, held: { claimed: true }, other: { claimed: false } });
+  });
+
+  it('a chat given to another customer as its message is taken: the message waits, and is not', async () => {
+    const [c, stranger] = [await customer(), await customer({ chat: false })];
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(manager, cancelSlot, byHand(visit));
+    const { messageId } = await queue(project, visit);
+    let taken: Promise<{ claimed: boolean }> | undefined;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update whatsapp_threads set account_id = ${stranger.accountId},
+                        contact_phone_id = null, opportunity_id = null where id = ${c.threadId}`;
+        const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        taken = run<{ claimed: boolean }>(workers(), claimWhatsAppMessage, claim(messageId));
+        await waitUntilOneWaitsOn(me?.pid ?? 0);
+      }),
+    );
+    expect(await taken).toMatchObject({ claimed: false });
+  });
 
   it('a message about to be taken waits for the number being put out of use, and is not', async () => {
     const project = await projectOf((await customer()).accountId);
@@ -628,21 +773,7 @@ describe('two things at the same moment', () => {
     const c = await customer();
     const project = await projectOf(c.accountId);
     const visit = await visitOf(project, 3 * DAY_MS);
-    // Written as the queue writes it: this suite has no template of a booking.
-    const messageId = newId();
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
-                   template_name, template_params, status, sent_by, created_at)
-          values (${messageId}, ${E}, ${c.threadId}, 'outbound', 'template', ${approved.name},
-                  '["The day"]'::jsonb, 'queued', ${manager.id}, now())`;
-        await tx`insert into whatsapp_milestone_sends (id, entity_id, milestone, subject_kind,
-                   subject_id, occasion, visit_times, thread_id, message_id, outcome, created_by)
-          values (${newId()}, ${E}, 'visit_booked', 'project', ${project.projectId},
-                  ${`${visit.id}@booked#1`}, array[${visit.startsAt}::timestamptz], ${c.threadId},
-                  ${messageId}, 'queued', ${manager.id})`;
-      }),
-    );
+    const messageId = await booking(project, visit, c, 'queued');
     const met = await meets(await heldCommand(manager, cancelSlot, byHand(visit)), () =>
       run<{ claimed: boolean }>(workers(), claimWhatsAppMessage, claim(messageId)),
     );

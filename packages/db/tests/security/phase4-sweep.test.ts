@@ -825,10 +825,14 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
   },
-  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+  'app.notice_visit_cancel_people(smallint,uuid,uuid,uuid)': {
     of: 'fu-visit-cancelled, the notify worker',
     control: { by: 'system:workers' },
-    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.unvisitedProject),
+      2: sql`null::uuid`,
+      3: uuid(SWEEP_RECORDS.visit),
+    }),
   },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
@@ -1057,6 +1061,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
+  'app.visit_acts_waiting(smallint,uuid,timestamp with time zone)': {
+    of: 'fu-told-whatsapp, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.project) }),
+  },
+  'app.visit_booking_untold(smallint,uuid,uuid)': {
+    of: 'fu-told-whatsapp, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.project), 2: uuid(SWEEP_RECORDS.visit) }),
   },
   'app.visit_cancel_check(smallint,uuid,uuid)': {
     of: 'fu-visit-cancelled',
