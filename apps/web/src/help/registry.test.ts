@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from '../nav';
 import { visibleNav } from '../screens/menu-access';
-import { parseHelp, plainText, type HelpInline } from './markdown';
+import { helpFor, parseHelp, plainText, type HelpInline } from './markdown';
+import { helpReader, isHelpMark } from './reader';
 import { GENERAL_HELP, helpScreenHref, helpScreenOf, HELP_SCREENS, isHelpRoute } from './registry';
 
 const HELP = join(import.meta.dirname, '..', '..', 'help');
@@ -43,6 +44,38 @@ describe('the help registry (HP1)', () => {
       parseHelp(source(f), isHelpRoute).problems.map((p) => `${f} ${p}`),
     );
     expect(problems).toEqual([]);
+  });
+
+  it('marks a line only with a permission or a part of Home, and no line of a guide', () => {
+    const marks = files.flatMap((f) =>
+      parseHelp(source(f), isHelpRoute).document.blocks.flatMap((b) =>
+        b.kind === 'list' ? (b.only ?? []).flat().map((mark) => ({ f, mark })) : [],
+      ),
+    );
+    expect(marks.filter(({ mark }) => !isHelpMark(mark))).toEqual([]);
+    expect(marks.filter(({ f }) => f.startsWith('guides'))).toEqual([]);
+  });
+
+  it('tells each role of its own part of Home and of no other (F35)', () => {
+    const { blocks } = parseHelp(source('home.md'), isHelpRoute).document;
+    const parts = (role: StaffRoleKey) => {
+      const list = helpFor(blocks, helpReader(grantsForRole(role), [role]))[2];
+      // The first line, on the shortcuts, is everyone's.
+      return list?.kind === 'list' ? list.items.slice(1).map((i) => plainText(i).slice(0, 14)) : [];
+    };
+    expect(Object.fromEntries(STAFF_ROLE_KEYS.map((role) => [role, parts(role)]))).toEqual({
+      executive: ['Quotes, orders', 'The margin on '],
+      general_manager: ['Leads waiting '],
+      sales_team_lead: ["Your team's ta"],
+      tele_caller_cc: ['Your calls due'],
+      tele_caller_lc: ['Your calls due'],
+      store_manager: [],
+      inventory_manager: [],
+      project_manager: [],
+      field_engineer: [],
+      accounts: ["Dealers' order"],
+      hr_admin: [],
+    });
   });
 
   it("titles each screen's help with the screen's name in the menu", async () => {

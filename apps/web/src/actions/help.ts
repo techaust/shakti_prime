@@ -6,8 +6,6 @@
 import {
   DomainError,
   guideFor,
-  hasGrant,
-  PermissionKeySchema,
   RequestGuideInput,
   SubmitFeedbackInput,
   type FeedbackSubmittedDto,
@@ -23,8 +21,8 @@ import { requireFileStore } from '../files/uploads';
 import { guideEdition } from '../print/guide-edition';
 import { screenHelp } from '../help/content';
 import { helpFor, type HelpBlock } from '../help/markdown';
+import { helpReader } from '../help/reader';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
-import { homeSections, type HomeSection } from '../screens/home';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -48,17 +46,11 @@ export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView
     const principal = await signedIn();
     const screen = helpScreenOf(typeof pathname === 'string' ? pathname : '');
     const help = await screenHelp(screen);
-    // A mark names a part of Home, which goes by the role in each company viewed, or a grant.
     const roles = (await currentSession())?.access.entities ?? [];
-    const sections = homeSections(
+    const holds = helpReader(
+      principal.permissions,
       roles.filter((r) => principal.entityIds.includes(r.entityId)).map((r) => r.roleKey),
     );
-    const holds = (mark: string) => {
-      const key = PermissionKeySchema.safeParse(mark);
-      return key.success
-        ? hasGrant(principal.permissions, key.data, 'own')
-        : sections.includes(mark as HomeSection);
-    };
     return {
       screen,
       title: help.title,

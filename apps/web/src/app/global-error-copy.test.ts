@@ -8,6 +8,7 @@ describe('the last-resort error page copy', () => {
       title: en.errorPage.title,
       body: en.errorPage.body,
       bodyNoReference: en.errorPage.bodyNoReference,
+      retry: en.errorPage.retry,
       home: en.errorPage.home,
       reference: en.app.reference,
     });

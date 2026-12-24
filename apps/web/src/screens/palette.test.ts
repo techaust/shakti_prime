@@ -9,8 +9,9 @@ import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { NAV_ITEMS, type NavItem } from '../nav';
-import { searchReach, visibleActions, visibleNav } from './menu-access';
+import { searchReach, staffMenu, visibleActions, visibleNav } from './menu-access';
 import {
+  actionEntries,
   foundCount,
   foundEntries,
   NAMED,
@@ -139,11 +140,18 @@ const shape = (...args: Parameters<typeof sections>) =>
 describe('the palette actions', () => {
   it('offer each action only with the grants behind it', () => {
     expect(visibleActions([]).map((a) => a.id)).toEqual([]);
-    expect(visibleActions(TELE_CALLER).map((a) => a.id)).toEqual(['new-lead']);
+    expect(visibleActions(TELE_CALLER).map((a) => a.id)).toEqual(['new-lead', 'walk-in']);
     expect(visibleActions(EXECUTIVE).map((a) => a.id)).toEqual([
       'new-lead',
+      'walk-in',
       'new-import',
       'invite',
+    ]);
+    expect(actionEntries(visibleActions(EXECUTIVE)).map((e) => e.href)).toEqual([
+      '/leads/new',
+      '/leads/walk-in',
+      '/imports/new',
+      '/admin/users?invite=1',
     ]);
   });
 
@@ -270,49 +278,62 @@ describe('pageMatch', () => {
 });
 
 describe('paletteSections', () => {
-  it('holds Go to and Actions before anything is typed, without a page an action opens', () => {
-    const before = sections('', EXECUTIVE);
-    expect(before.map((s) => s.id)).toEqual(['goto', 'actions']);
-    const goto = before[0]?.entries.map((e) => e.id) ?? [];
-    expect(goto).toContain('leads');
-    expect(goto).not.toContain('leads-new');
-    // The menu's screens and no others: the palette's own are found by typing.
-    expect(goto).not.toContain('profile');
-    expect(before[1]?.entries.map((e) => e.href)).toEqual([
-      '/leads/new',
-      '/imports/new',
-      '/admin/users?invite=1',
-    ]);
+  it('lists nothing for an empty box, which has the pins and the actions of its own', () => {
+    expect(sections('', EXECUTIVE)).toEqual([]);
+    expect(sections('  ', EXECUTIVE)).toEqual([]);
   });
 
-  it('keeps every screen in Go to for a caller with no actions', () => {
-    const nav = NAV_ITEMS.filter((i) => i.id === 'leads-new' || i.id === 'home');
-    const [goto] = paletteSections({
-      query: '',
+  it('lists an action’s own page once, as the action, and as a page to whoever has no action', () => {
+    const everything = grantsForRole('executive');
+    const listed = shape('walk-in', everything, { found: NOTHING });
+    expect(listed).toEqual([['actions', ['walk-in']]]);
+    const nav = NAV_ITEMS.filter((i) => i.id === 'leads-walk-in');
+    const alone = paletteSections({
+      query: 'walk-in',
       nav,
       actions: [],
       found: undefined,
       searching: false,
       nameOf,
     });
-    expect(goto?.entries.map((e) => e.id)).toEqual(['home', 'leads-new']);
+    expect(alone.flatMap((s) => s.entries.map((e) => e.id))).toEqual(['leads-walk-in']);
   });
 
   it('puts the records found first, so Enter opens the customer and not a page (F10)', () => {
     const everything = grantsForRole('executive');
     const ram = { ...NOTHING, customers: FOUND.customers };
     expect(shape('ram', everything, { found: ram })[0]).toEqual([
-      'search',
+      'people',
       [`customer-${id(1)}`, `customer-${id(2)}`],
     ]);
     // "Suresh" offers no Incentive rules and no Visit schedule.
     expect(shape('suresh', everything, { found: NOTHING })).toEqual([]);
     // A page that only holds the letters, or answers to the word, stands below them.
     expect(shape('rations', EXECUTIVE, { found: ram })).toEqual([
-      ['search', [`customer-${id(1)}`, `customer-${id(2)}`]],
+      ['people', [`customer-${id(1)}`, `customer-${id(2)}`]],
     ]);
     const word = shape('password', everything, { found: ram });
-    expect(word.map(([section]) => section)).toEqual(['goto', 'search', 'more']);
+    expect(word.map(([section]) => section)).toEqual(['goto', 'people', 'more']);
+  });
+
+  it('puts people and dealers before what has a number, unless the number was typed', () => {
+    const everything = grantsForRole('executive');
+    const found = (query: string) =>
+      shape(query, everything, { found: FOUND }).filter(([section]) =>
+        ['people', 'records'].includes(String(section)),
+      );
+    expect(found('zz').map(([section]) => section)).toEqual(['people', 'records']);
+    expect(found('zz')[0]?.[1]).toEqual([
+      `customer-${id(1)}`,
+      `customer-${id(2)}`,
+      `vendor-${id(10)}`,
+      `person-${id(3)}`,
+    ]);
+    expect(found('ramesh').map(([section]) => section)).toEqual(['people', 'records']);
+    // The whole of a number, or the end of one: Enter opens that record.
+    for (const typed of ['SS/PRJ/2026-27/0007', '0042', '42']) {
+      expect(found(typed)[0]?.[0], typed).toBe('records');
+    }
   });
 
   it('puts a page first when its name, or a word of it, starts with what was typed', () => {
@@ -322,7 +343,7 @@ describe('paletteSections', () => {
       expect([first?.id, first?.entries[0]?.id], typed).toEqual(['goto', 'settings-tax']);
     }
     expect(shape('invite', everything, { found: FOUND })[0]).toEqual(['actions', ['invite']]);
-    expect(shape('new lead', everything, { found: FOUND })[0]).toEqual(['actions', ['new-lead']]);
+    expect(shape('add a l', everything, { found: FOUND })[0]).toEqual(['actions', ['new-lead']]);
   });
 
   it('holds the other pages back while the search is on its way, never the named ones', () => {
@@ -350,7 +371,8 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
       'accounts',
     ],
   },
-  password: { 'change-password': STAFF_ROLE_KEYS },
+  password: { profile: STAFF_ROLE_KEYS },
+  'change password': { profile: STAFF_ROLE_KEYS },
   notification: { 'notification-settings': STAFF_ROLE_KEYS },
   'dark mode': { profile: STAFF_ROLE_KEYS },
   warehouse: {
@@ -437,6 +459,25 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
     ],
   },
 };
+
+describe('the names of the menu find their screens (F6)', () => {
+  it('for every role, among the first three of the box', () => {
+    const lost = STAFF_ROLE_KEYS.flatMap((role) => {
+      const grants = grantsForRole(role);
+      const menu = staffMenu(grants, role);
+      const entries = [...menu.lines, ...menu.areas.flatMap((area) => area.entries)];
+      return entries.flatMap((entry) => {
+        const name = en.shell.menu[entry.key];
+        const found = sections(name, grants, { found: NOTHING }).flatMap((s) => s.entries);
+        const first = found.slice(0, 3).map((e) => e.id);
+        return entry.screens.some((screen) => first.includes(screen.id))
+          ? []
+          : [`${role}: ${name}`];
+      });
+    });
+    expect([...new Set(lost.map((line) => line.split(': ')[1]))]).toEqual([]);
+  });
+});
 
 describe('everyday words find the screen (F14)', () => {
   it.each(

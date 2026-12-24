@@ -17,7 +17,6 @@ import {
   executeCommand,
   executeQuery,
   listCallerProfiles as listQuery,
-  loadOwnPresence as presenceQuery,
   loadOwnPresences as presencesQuery,
   reassignAllLeads as reassignCommand,
   setCallerProfile as setProfileCommand,
@@ -66,18 +65,6 @@ export async function listCallerProfiles(
         name: 'listCallerProfiles',
       },
     );
-  });
-}
-
-/** The caller's own presence in one company. */
-export async function ownPresence(rawInput: unknown): Promise<ActionResult<CallerPresence>> {
-  return toResult('ownPresence', async () => {
-    const principal = await signedIn();
-    const input = parseInput(CallerCompanyInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => presenceQuery(context, input), {
-      name: 'ownPresence',
-    });
   });
 }
 

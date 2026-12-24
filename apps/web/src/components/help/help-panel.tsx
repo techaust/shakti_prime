@@ -97,8 +97,8 @@ export function HelpPanel({
           <GuideSection open={open} />
         ) : (
           <section className="border-border flex flex-col gap-2 border-t pt-4">
-            <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
-            <p className="text-text-muted text-sm">{t('noGuide')}</p>
+            <h3 className="text-h3">{t('guideHeading')}</h3>
+            <p className="text-text-muted text-body">{t('noGuide')}</p>
           </section>
         )}
         {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
@@ -153,9 +153,9 @@ function GuideSection({ open }: { open: boolean }) {
 
   return (
     <section className="border-border flex flex-col gap-2 border-t pt-4">
-      <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
-      <p className="text-text-muted text-sm">{t('guideIntro')}</p>
-      <p className="text-sm" role="status" aria-live="polite">
+      <h3 className="text-h3">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-body">{t('guideIntro')}</p>
+      <p className="text-body" role="status" aria-live="polite">
         {status}
       </p>
       <FailureMessage failure={failure} />
@@ -222,10 +222,10 @@ function FeedbackForm({ screen }: { screen: string }) {
       className="border-border flex flex-col gap-3 border-t pt-4"
       aria-labelledby={`${id}-heading`}
     >
-      <h3 id={`${id}-heading`} className="text-base font-semibold">
+      <h3 id={`${id}-heading`} className="text-h3">
         {t('feedbackHeading')}
       </h3>
-      <p className="text-text-muted text-sm">{t('feedbackIntro')}</p>
+      <p className="text-text-muted text-body">{t('feedbackIntro')}</p>
       <Field
         id={id}
         label={t('feedbackLabel')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHelp } from './markdown';
+import { helpFor, parseHelp } from './markdown';
 
 const isRoute = (href: string) => href === '/leads' || href === '/calling';
 
@@ -112,5 +112,38 @@ describe('parseHelp', () => {
     expect(parseHelp('# Leads\n\nWords.\n\n# Again\n\nMore.', isRoute).problems).toEqual([
       'the file has more than one # title',
     ]);
+  });
+});
+
+describe('a line for some readers alone', () => {
+  const { document, problems } = parseHelp(
+    [
+      '# Home',
+      '',
+      '- For everyone.',
+      '- {caller} Your calls.',
+      '- {executive, finance.cost.read} The margin.',
+      '',
+      '1. {lead} Your team.',
+    ].join('\n'),
+    isRoute,
+  );
+  const shown = (...marks: string[]) =>
+    helpFor(document.blocks, (mark) => marks.includes(mark)).map((b) =>
+      b.kind === 'list' ? b.items.map((item) => item.map((run) => run.text).join('')) : b.kind,
+    );
+
+  it('is kept when every mark on it holds, and a list left with none goes', () => {
+    expect(problems).toEqual([]);
+    expect(shown()).toEqual([['For everyone.']]);
+    expect(shown('caller')).toEqual([['For everyone.', 'Your calls.']]);
+    expect(shown('executive')).toEqual([['For everyone.']]);
+    expect(shown('executive', 'finance.cost.read')).toEqual([['For everyone.', 'The margin.']]);
+    expect(shown('lead')).toEqual([['For everyone.'], ['Your team.']]);
+  });
+
+  it('reaches no reader with its marks', () => {
+    const sent = JSON.stringify(helpFor(document.blocks, () => true));
+    expect(sent).not.toMatch(/only|caller|finance\.cost/);
   });
 });

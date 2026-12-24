@@ -83,17 +83,12 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
  * typing finds them.
  */
 export interface OwnScreen {
-  id: 'profile' | 'change-password' | 'notification-settings';
+  id: 'profile' | 'notification-settings';
   href: Route;
-  label: 'profile' | 'changePassword' | 'notificationSettings';
+  label: 'profile' | 'notificationSettings';
 }
 export const OWN_SCREENS: readonly OwnScreen[] = [
   { id: 'profile', href: '/settings/profile', label: 'profile' },
-  {
-    id: 'change-password',
-    href: '/settings/profile#change-password',
-    label: 'changePassword',
-  },
   { id: 'notification-settings', href: '/settings/notifications', label: 'notificationSettings' },
 ];
 

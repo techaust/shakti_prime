@@ -184,11 +184,11 @@ describe('the first load of every signed-in page', () => {
     }
   });
 
-  it("follows the saved theme without the profile's switches", () => {
+  it("follows the saved theme without the switches of the person's menu", () => {
     const shell = firstLoad(SHELL);
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
-    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
+    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual([]);
   });
 
   it("holds the Activity log's tables only where changes and events are named", () => {

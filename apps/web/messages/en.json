@@ -1271,7 +1271,6 @@
     "companyMenu": "Showing {company}. Choose a company",
     "profileMenu": "Your account:",
     "profile": "Password and devices",
-    "changePassword": "Change password",
     "notifications": "Notifications",
     "inbox": "Agent Inbox",
     "inboxWaiting": "{count, plural, one {Agent Inbox, # waiting} other {Agent Inbox, # waiting}}",

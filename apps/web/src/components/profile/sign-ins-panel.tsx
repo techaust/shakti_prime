@@ -31,7 +31,7 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
   return (
     <>
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold">{t('websiteHeading')}</h3>
+        <h3 className="text-body font-semibold">{t('websiteHeading')}</h3>
         <ul className="flex flex-col gap-3">
           {sessions.map((s) => (
             <SessionRow
@@ -45,13 +45,13 @@ export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
           ))}
         </ul>
         {others.length === 0 ? (
-          <p className="text-text-muted text-sm">{t('noOtherSessions')}</p>
+          <p className="text-text-muted text-body">{t('noOtherSessions')}</p>
         ) : null}
       </div>
       <div className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold">{t('phonesHeading')}</h3>
+        <h3 className="text-body font-semibold">{t('phonesHeading')}</h3>
         {phones.length === 0 ? (
-          <p className="text-text-muted text-sm">{t('noPhones')}</p>
+          <p className="text-text-muted text-body">{t('noPhones')}</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {phones.map((p) => (
@@ -103,7 +103,7 @@ function SessionRow({
         <span className="font-medium">{device}</span>
         {session.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
       </div>
-      <div className="text-text-muted flex flex-col gap-1 text-sm">
+      <div className="text-text-muted flex flex-col gap-1 text-body">
         <p>{t.rich('started', momentValues(session.createdAt))}</p>
         {session.lastSeenAt === null ? null : (
           <p>{t.rich('lastSeen', momentValues(session.lastSeenAt))}</p>
@@ -141,7 +141,7 @@ function PhoneRow({
   return (
     <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
       <span className="font-medium">{device}</span>
-      <div className="text-text-muted flex flex-col gap-1 text-sm">
+      <div className="text-text-muted flex flex-col gap-1 text-body">
         <p>{t.rich('started', momentValues(phone.signedInAt))}</p>
         {phone.lastSeenAt === null ? null : (
           <p>{t.rich('lastUsed', momentValues(phone.lastSeenAt))}</p>

@@ -3,7 +3,7 @@
  * §6), by menu entry or by palette entry of its own. They are what a person types, never shown, so
  * they are not in the message catalogue; they come with the palette when it is first opened and add
  * nothing to a page. Phrases a person would say, separated by commas; a plural needs no entry of
- * its own (`pageMatch()`).
+ * its own (`pageMatch()`). A name of the menu that is no screen's own name is among them.
  */
 const WORDS: Readonly<Record<string, string>> = {
   home: 'dashboard, start, today, my work',
@@ -27,15 +27,18 @@ const WORDS: Readonly<Record<string, string>> = {
   'knowledge-playbook': 'rule, policy, instruction, how we work',
   ask: 'question, business question, ask a question, chat with data',
   voice: 'speak, microphone, mic, voice, teach',
-  'price-master': 'price list, price master, rate list, rates, dealer price, retail price, mrp',
-  catalogue: 'product, item, kit, model, specification, pump, panel, solar, item master, catalog',
+  'price-master':
+    'prices and items, price list, price master, rate list, rates, dealer price, retail price, mrp',
+  catalogue:
+    'prices and items, product, item, kit, model, specification, pump, panel, solar, item master, catalog',
   procurement:
     'purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate',
   'inventory-home': 'stock report, store, inventory report, warehouse report, godown report',
   'inventory-dispatch':
     'delivery, delivery challan, challan, transport, vehicle, eway bill, e-way bill, shipment, shipping, truck, packing',
-  'inventory-returns': 'return, goods return, sales return, faulty goods, send back',
-  'inventory-surplus': 'surplus, leftover, scrap, extra material, offcut',
+  'inventory-returns':
+    'returns and leftovers, return, goods return, sales return, faulty goods, send back',
+  'inventory-surplus': 'returns and leftovers, surplus, leftover, scrap, extra material, offcut',
   'inventory-stock':
     'stock report, inventory, quantity, available, serial number, stock transfer, move stock, material',
   'inventory-hubs': 'warehouse, godown, store location, rack, bin label, location',
@@ -43,10 +46,12 @@ const WORDS: Readonly<Record<string, string>> = {
   projects: 'installation, site, site work, job, rooftop',
   'projects-schedule':
     'site visit, engineer visit, calendar, appointment, survey, visit, field engineer',
-  'projects-documents': 'customer paper, customer document, aadhaar, upload, check papers',
+  'projects-documents':
+    'papers and approvals, customer paper, customer document, aadhaar, upload, check papers',
   'projects-subsidy':
-    'subsidy, pm surya ghar, portal application, electricity company, net metering, discom',
-  'projects-cmc': 'maintenance, maintenance contract, amc, service contract, warranty contract',
+    'papers and approvals, subsidy, pm surya ghar, portal application, electricity company, net metering, discom',
+  'projects-cmc':
+    'papers and approvals, maintenance, maintenance contract, amc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
     'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment',
@@ -55,7 +60,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'finance-expenses': 'expense, claim, reimbursement, approve expense, petty cash, travel claim',
   'inventory-warranty': 'warranty, claim, guarantee, repair, replacement, faulty pump, complaint',
   'hr-people': 'hr, employee, staff, staff list, manager, worker',
-  'hr-leave': 'hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation',
+  'hr-leave':
+    'leave to decide, hr, holiday, day off, apply leave, sick leave, casual leave, absence, vacation',
   'hr-attendance': 'hr, check in, check out, my days, late, punch, present, absent',
   'hr-attendance-team': 'hr, who is present, absent, late, staff attendance, check in, punch',
   'hr-incentives': 'commission, bonus, earnings, my incentive, salary',
@@ -82,17 +88,18 @@ const WORDS: Readonly<Record<string, string>> = {
   'settings-whatsapp-templates': 'whatsapp message, message template, template, sms',
   'settings-document-requirements': 'needed documents, required papers, paper list',
   'admin-tally': 'tally, accounts software, connector, sync',
-  'tally-checks': 'tally, removed voucher, deleted voucher',
-  reconciliation: 'tally, match payment, receipt, unmatched payment, invoice, voucher, bank',
-  'stock-valuation-checks': 'tally stock, closing stock, stock value, month end',
+  'tally-checks': 'tally work, tally, removed voucher, deleted voucher',
+  reconciliation:
+    'tally work, tally, match payment, receipt, unmatched payment, invoice, voucher, bank',
+  'stock-valuation-checks': 'tally work, tally stock, closing stock, stock value, month end',
   'settings-project-steps': 'step, installation step, workflow, project stage',
   'settings-checklists': 'checklist, quality, qc, inspection',
   'settings-payment-terms': 'advance, balance, payment term, instalment, credit days',
   'settings-lenders': 'bank, loan, finance scheme, financer, emi',
   'admin-privacy': 'data, consent, erase, delete customer data, grievance, complaint',
   // The palette's own screens, which the menu does not list (`OWN_SCREENS`).
-  profile: 'my account, dark mode, dark theme, light theme, contrast, away, my phone, signed in',
-  'change-password': 'password, new password, forgot password, reset password, security',
+  profile:
+    'my account, change password, new password, forgot password, reset password, security, dark mode, dark theme, light theme, contrast, away, my phone, signed in',
   'notification-settings': 'notification, alert, sound, reminder, bell, phone alert, mute',
   // The palette's actions (`PALETTE_ACTIONS`).
   'new-lead': 'new lead, add lead, add customer, new customer, new enquiry, create lead',

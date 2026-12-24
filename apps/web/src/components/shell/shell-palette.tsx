@@ -56,8 +56,7 @@ const ACTION_ICONS: Record<PaletteAction['id'], typeof UserPlus> = {
 };
 
 const OWN_ICONS: Record<OwnScreen['id'], typeof UserPlus> = {
-  profile: UserRound,
-  'change-password': KeyRound,
+  profile: KeyRound,
   'notification-settings': BellRing,
 };
 
