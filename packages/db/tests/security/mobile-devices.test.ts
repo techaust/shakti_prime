@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, STAFF_ROLE_KEYS, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,7 +26,7 @@ let colleague: TestUser;
 let engineerPhone: string;
 let elsewherePhone: string;
 
-async function phone(userId: string): Promise<string> {
+async function phone(userId: string, deviceId: string = newId()): Promise<string> {
   const id = newId();
   const hash = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(
     '',
@@ -34,7 +34,7 @@ async function phone(userId: string): Promise<string> {
   await asMigrator(
     (m) => m`insert into mobile_devices (id, user_id, device_id, app_version, refresh_token_hash,
                refresh_family_id, refresh_expires_at, signed_in_at, push_token)
-             values (${id}, ${userId}, ${newId()}, '1.0.0', ${hash}, ${newId()},
+             values (${id}, ${userId}, ${deviceId}, '1.0.0', ${hash}, ${newId()},
                      now() + interval '30 days', now(), 'push-token-of-the-phone')`,
   );
   return id;
@@ -239,5 +239,288 @@ describe('the auth module', () => {
     } finally {
       await auth.end();
     }
+  });
+});
+
+// fu-phone-empty: the office signs a lost phone out and has the app remove everything it keeps. The
+// order stands on the phone's row until the app says it is done; a guard trigger holds who may give
+// it and take it back, since two other update policies reach the row.
+describe('the order that empties a phone', () => {
+  const NOT_ALLOWED = '42501';
+
+  /** An order as `field.device.empty` gives it: the phone signed out with it when it was not yet. */
+  const order = (id: string, by: Principal) =>
+    sql`update mobile_devices
+           set revoked_by = case when revoked_at is null then ${by.id}::uuid else revoked_by end,
+               revoked_reason = coalesce(revoked_reason, 'revoked'),
+               revoked_at = coalesce(revoked_at, now()),
+               empty_asked_at = now(), empty_asked_by = ${by.id}
+         where id = ${id} returning id`;
+  const withdraw = (id: string) =>
+    sql`update mobile_devices set empty_asked_at = null, empty_asked_by = null
+         where id = ${id} returning id`;
+
+  /** What a statement came to: rows changed, or the constraint or SQLSTATE that refused it. */
+  async function outcome(run: () => Promise<number>): Promise<number | string> {
+    try {
+      return await run();
+    } catch (e) {
+      const cause = (e instanceof Error && e.cause instanceof Error ? e.cause : e) as {
+        code?: string;
+        constraint_name?: string;
+      };
+      return cause.constraint_name ?? cause.code ?? 'unknown';
+    }
+  }
+  /** The statement as the principal, rolled back. */
+  const tried = (principal: Principal, statement: SQL) =>
+    outcome(() => rowsAs(principal, statement));
+  const asOwner = (write: (m: postgres.Sql) => Promise<unknown[]>) =>
+    outcome(async () => (await asMigrator(write)).length);
+
+  /** The columns as the office or the phone would have left them, written past the guard. */
+  async function set(
+    id: string,
+    at: { revoked?: true; asked?: string; told?: true; emptied?: true },
+  ): Promise<void> {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`alter table mobile_devices disable trigger guard_empty`;
+        if (at.revoked) {
+          await tx`update mobile_devices set revoked_at = now(), revoked_reason = 'signed_out'
+                    where id = ${id}`;
+        }
+        if (at.asked !== undefined) {
+          await tx`update mobile_devices set empty_asked_at = now(), empty_asked_by = ${at.asked}
+                    where id = ${id}`;
+        }
+        if (at.told) await tx`update mobile_devices set empty_told_at = now() where id = ${id}`;
+        if (at.emptied) {
+          await tx`update mobile_devices set emptied_at = now(), emptied_changes = 3,
+                          emptied_photos = 2 where id = ${id}`;
+        }
+        await tx`alter table mobile_devices enable trigger guard_empty`;
+      }),
+    );
+  }
+
+  let gm: Principal;
+  let nowhere: TestUser;
+  beforeAll(async () => {
+    const manager = await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
+    gm = as(manager, 'general_manager', [1]);
+    nowhere = await createTestUser([]);
+  });
+
+  it('is given and taken back by an Executive, a General Manager and a Project Manager, for a person of the request’s companies, and by no other role', async () => {
+    const givers = ['executive', 'general_manager', 'project_manager'];
+    const mine = await phone(engineer.id);
+    const theirs = await phone(elsewhere.id);
+    const asked = await phone(engineer.id);
+    const askedThere = await phone(elsewhere.id);
+    await set(asked, { revoked: true, asked: gm.id });
+    await set(askedThere, { revoked: true, asked: gm.id });
+    for (const roleKey of STAFF_ROLE_KEYS) {
+      const user = await createTestUser([{ entityId: 1, roleKey }]);
+      const caller = as(user, roleKey, [1]);
+      const n = givers.includes(roleKey) ? 1 : 0;
+      expect({
+        roleKey,
+        gives: await tried(caller, order(mine, caller)),
+        givesElsewhere: await tried(caller, order(theirs, caller)),
+        withdraws: await tried(caller, withdraw(asked)),
+        withdrawsElsewhere: await tried(caller, withdraw(askedThere)),
+      }).toEqual({ roleKey, gives: n, givesElsewhere: 0, withdraws: n, withdrawsElsewhere: 0 });
+    }
+    // For every active company at once, an Executive reaches anybody; a manager's grant does not.
+    const everywhere = principalFor('executive', undefined, { id: gm.id });
+    const lone = await phone(nowhere.id);
+    expect(await tried(everywhere, order(theirs, everywhere))).toBe(1);
+    expect(await tried(everywhere, order(lone, everywhere))).toBe(1);
+    expect(await tried(gm, order(lone, gm))).toBe(0);
+  });
+
+  it('is not given by a person on their own phone, nor by admin.users.write alone, though both may sign it out', async () => {
+    const id = await phone(engineer.id);
+    const self = as(engineer, 'field_engineer', [1]);
+    expect(await tried(self, order(id, self))).toBe(NOT_ALLOWED);
+    const admin = principalFor('executive', undefined, {
+      id: gm.id,
+      permissions: principalFor('executive').permissions.filter(
+        (g) => g.key !== 'field.device.revoke',
+      ),
+    });
+    expect(await tried(admin, revoke(id))).toBe(1);
+    expect(await tried(admin, order(id, admin))).toBe(NOT_ALLOWED);
+    await set(id, { revoked: true, asked: gm.id });
+    expect(await tried(admin, withdraw(id))).toBe(NOT_ALLOWED);
+    expect(await tried(self, withdraw(id))).toBe(0);
+    // An Executive reaches a person of no company through the account policy too: not for an order.
+    const lone = await phone(nowhere.id);
+    const one = principalFor('executive', [1], { id: gm.id });
+    expect(await tried(one, revoke(lone))).toBe(1);
+    expect(await tried(one, order(lone, one))).toBe(NOT_ALLOWED);
+  });
+
+  it('names whoever gives it, and nobody else', async () => {
+    const id = await phone(engineer.id);
+    expect(await tried(gm, order(id, principalFor('executive', [1], { id: colleague.id })))).toBe(
+      NOT_ALLOWED,
+    );
+  });
+
+  it('is not written by the auth module, which says when the phone was told and emptied', async () => {
+    const id = await phone(engineer.id);
+    await set(id, { revoked: true });
+    const auth = postgres(requireEnv('DATABASE_URL_AUTH'), { max: 1, onnotice: () => undefined });
+    const run = (write: () => Promise<unknown[]>) => outcome(async () => (await write()).length);
+    try {
+      expect(
+        await run(
+          () => auth`update mobile_devices set empty_asked_at = now(), empty_asked_by = ${gm.id}
+                      where id = ${id} returning id`,
+        ),
+      ).toBe(NOT_ALLOWED);
+      await set(id, { asked: gm.id });
+      expect(
+        await run(
+          () => auth`update mobile_devices set empty_asked_at = null, empty_asked_by = null
+                      where id = ${id} returning id`,
+        ),
+      ).toBe(NOT_ALLOWED);
+      expect(
+        await run(
+          () => auth`update mobile_devices set empty_told_at = now()
+                      where id = ${id} returning id`,
+        ),
+      ).toBe(1);
+      expect(
+        await run(
+          () => auth`update mobile_devices set emptied_at = now(), emptied_changes = 0,
+                            emptied_photos = 0 where id = ${id} returning id`,
+        ),
+      ).toBe(1);
+    } finally {
+      await auth.end();
+    }
+  });
+
+  it('is read by the request roles, which write only the order itself', async () => {
+    const rows = await withoutContext<{
+      column: string;
+      read: boolean;
+      reader: boolean;
+      write: boolean;
+    }>(sql`
+      select a.attname as column,
+             has_column_privilege('app_user', 'mobile_devices', a.attname, 'SELECT') as read,
+             has_column_privilege('app_reader', 'mobile_devices', a.attname, 'SELECT') as reader,
+             has_column_privilege('app_user', 'mobile_devices', a.attname, 'UPDATE') as write
+        from pg_attribute a
+       where a.attrelid = 'public.mobile_devices'::regclass and a.attname like 'empt%'
+       order by 1`);
+    expect(rows).toEqual(
+      [
+        ['emptied_at', false],
+        ['emptied_changes', false],
+        ['emptied_photos', false],
+        ['empty_asked_at', true],
+        ['empty_asked_by', true],
+        ['empty_told_at', false],
+      ].map(([column, write]) => ({ column, read: true, reader: true, write })),
+    );
+  });
+
+  it('is refused on a phone someone else has signed in on since, still signed in or not', async () => {
+    const shared = newId();
+    const first = await phone(engineer.id, shared);
+    await set(first, { revoked: true });
+    const next = await phone(colleague.id, shared);
+    const USED = 'mobile_devices_used_by_another';
+    expect(await tried(gm, order(first, gm))).toBe(USED);
+    expect(await tried(gm, order(next, gm))).toBe(1);
+    await set(next, { revoked: true });
+    expect(await tried(gm, order(first, gm))).toBe(USED);
+    expect(await tried(gm, order(next, gm))).toBe(1);
+    // The first person signs in on it again, later than the other: it is theirs once more.
+    await asMigrator(
+      (m) =>
+        m`update mobile_devices set signed_in_at = now() + interval '1 second' where id = ${first}`,
+    );
+    expect(await tried(gm, order(first, gm))).toBe(1);
+    expect(await tried(gm, order(next, gm))).toBe(USED);
+  });
+
+  it('is given once, and not taken back once the phone was told', async () => {
+    const id = await phone(engineer.id);
+    await set(id, { revoked: true, asked: gm.id });
+    const STANDS = 'mobile_devices_empty_stands';
+    expect(await tried(gm, order(id, gm))).toBe(STANDS);
+    expect(await tried(gm, withdraw(id))).toBe(1);
+    await set(id, { told: true });
+    expect(await tried(gm, withdraw(id))).toBe(STANDS);
+    expect(await tried(gm, order(id, gm))).toBe(STANDS);
+  });
+
+  it('leaves the row of an emptied phone as it is, whoever writes', async () => {
+    const id = await phone(engineer.id);
+    await set(id, { revoked: true, asked: gm.id, told: true, emptied: true });
+    const FINAL = 'mobile_devices_emptied_final';
+    expect(await tried(gm, withdraw(id))).toBe(FINAL);
+    expect(await tried(gm, order(id, gm))).toBe(FINAL);
+    expect(await tried(gm, revoke(id))).toBe(FINAL);
+    for (const write of [
+      (m: postgres.Sql) =>
+        m`update mobile_devices set emptied_changes = 0 where id = ${id} returning id`,
+      (m: postgres.Sql) =>
+        m`update mobile_devices set revoked_at = null, revoked_reason = null, empty_asked_at = null,
+                 empty_asked_by = null, empty_told_at = null, emptied_at = null,
+                 emptied_changes = null, emptied_photos = null where id = ${id} returning id`,
+    ]) {
+      expect(await asOwner(write)).toBe(FINAL);
+    }
+  });
+
+  it('stands only on a phone signed out, and comes before the phone is told and emptied', async () => {
+    const id = await phone(engineer.id);
+    expect(
+      await tried(
+        gm,
+        sql`update mobile_devices set empty_asked_at = now(), empty_asked_by = ${gm.id}
+             where id = ${id} returning id`,
+      ),
+    ).toBe(NOT_ALLOWED);
+    await set(id, { revoked: true });
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set empty_told_at = now() where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_empty_told_check');
+    await set(id, { asked: gm.id });
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set emptied_at = now(), emptied_changes = 0,
+                        emptied_photos = 0 where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_empty_told_check');
+    await set(id, { told: true });
+    // A phone with an order never signs back in, and its counts come with the word that it is done.
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set revoked_at = null, revoked_reason = null
+                  where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_empty_asked_check');
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set emptied_changes = 1 where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_emptied_check');
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set emptied_at = now(), emptied_changes = -1,
+                        emptied_photos = 0 where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_emptied_check');
   });
 });

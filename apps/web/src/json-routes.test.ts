@@ -34,6 +34,10 @@ const JSON_ROUTES: Readonly<Record<string, JsonRoute>> = {
     handler: 'mobileRevokeRoute',
     suite: 'tests/mobile-auth.test.ts',
   },
+  'auth/mobile/check/route.ts': {
+    handler: 'mobileCheckRoute',
+    suite: 'tests/mobile-auth.test.ts',
+  },
   'auth/mobile/push-token/route.ts': {
     handler: 'mobilePushTokenRoute',
     suite: 'tests/field-push.test.ts',

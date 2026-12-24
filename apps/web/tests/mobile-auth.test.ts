@@ -1,6 +1,7 @@
 import {
   ErrorEnvelope,
   MeResponse,
+  MobileCheckResponse,
   MobileRevokeResponse,
   MobileTokenResponse,
   newId,
@@ -18,6 +19,7 @@ import {
 } from '@shakti/db/testing';
 import {
   createSignInGuard,
+  emptyMobileDevice,
   executeCommand,
   executeQuery,
   fieldAppProfile,
@@ -32,6 +34,7 @@ import {
   setFeatureFlag,
   setUserRoles,
   suspendUser,
+  withdrawMobileDeviceEmpty,
 } from '@shakti/domain';
 import { sql } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
@@ -43,6 +46,7 @@ import { authDeviceStore } from '../src/auth/mobile-devices';
 import {
   meRoute,
   MOBILE_AUTH_CAPS,
+  mobileCheckRoute,
   mobileRefreshRoute,
   mobileRevokeRoute,
   mobileSecondFactorRoute,
@@ -1800,6 +1804,586 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
       reason: 'account_locked',
     });
     expect(Number(refused.headers.get('retry-after'))).toBe(SIGN_IN_ACCOUNT_CAP.windowSeconds);
+  });
+});
+
+describe('a phone the office has asked to empty itself', () => {
+  interface OrderRow {
+    id: string;
+    revoked_at: Date | null;
+    revoked_reason: string | null;
+    asked_at: Date | null;
+    told_at: Date | null;
+    emptied_at: Date | null;
+    changes: number | null;
+    photos: number | null;
+  }
+  async function orderRow(userId: string, deviceId: string): Promise<OrderRow> {
+    const [row] = await asMigrator(
+      (m) => m<OrderRow[]>`
+        select id, revoked_at, revoked_reason, empty_asked_at as asked_at, empty_told_at as told_at,
+               emptied_at, emptied_changes as changes, emptied_photos as photos
+          from mobile_devices where user_id = ${userId} and device_id = ${deviceId}`,
+    );
+    if (row === undefined) throw new Error('no phone of the person');
+    return row;
+  }
+
+  /** The order as the office gives it from Phones, and as it takes it back. */
+  async function order(userId: string, deviceId: string) {
+    const { id } = await orderRow(userId, deviceId);
+    const gm = await createTestPrincipal('general_manager', [1]);
+    return executeCommand(gm, { entityIds: [1] }, emptyMobileDevice, { id, confirm: true });
+  }
+  async function withdraw(userId: string, deviceId: string) {
+    const { id } = await orderRow(userId, deviceId);
+    const gm = await createTestPrincipal('general_manager', [1]);
+    return executeCommand(gm, { entityIds: [1] }, withdrawMobileDeviceEmpty, { id });
+  }
+
+  const ask = (
+    refreshToken: string,
+    deviceId: string,
+    more: { emptied?: { changes: number; photos: number }; appVersion?: string } = {},
+    headers: Record<string, string> = {},
+    at: Partial<MobileRouteDeps> = {},
+  ) =>
+    mobileCheckRoute(
+      post('/auth/mobile/check', { refreshToken, deviceId, appVersion: APP, ...more }, headers),
+      deps(at),
+    );
+  async function answered(response: Response) {
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    return MobileCheckResponse.parse(await response.json());
+  }
+
+  const signInOn = (email: string, phone: ReturnType<typeof device>, more: object = {}) =>
+    mobileTokenRoute(
+      post('/auth/mobile/token', { email, password: PASSWORD, device: phone, ...more }),
+      deps(),
+    );
+  const TO_EMPTY = { status: 401, code: 'unauthorized', reason: 'phone_to_empty' };
+  const NOBODY = 'A'.repeat(43);
+
+  const emptiedRows = (userId: string) =>
+    asMigrator(
+      (m) => m<{ outcome: string; input_json: unknown }[]>`
+        select outcome, input_json from audit_logs
+         where actor_principal_id = ${userId} and command = 'auth.mobile.emptied'`,
+    );
+
+  describe('POST /auth/mobile/check', () => {
+    it('says the phone’s own sign-in has ended only for its own token, and rotates and ends nothing', async () => {
+      const mine = await engineerOnPhone();
+      const other = await engineerOnPhone();
+      const first = mine.tokens.refreshToken;
+      const second = (await pair(await refresh(first, mine.phone.deviceId))).refreshToken;
+      const third = (await pair(await refresh(second, mine.phone.deviceId))).refreshToken;
+      const before = await phoneRow(mine.user.id, mine.phone.deviceId);
+      const theirs = await phoneRow(other.user.id, other.phone.deviceId);
+      // Live, just rotated, rotated long ago, another phone's and nobody's.
+      const tokens = [third, second, first, other.tokens.refreshToken, NOBODY];
+      for (const sent of tokens) {
+        expect(await answered(await ask(sent, mine.phone.deviceId))).toEqual({
+          ended: false,
+          empty: false,
+        });
+      }
+      expect(await phoneRow(mine.user.id, mine.phone.deviceId)).toEqual(before);
+      expect(await phoneRow(other.user.id, other.phone.deviceId)).toEqual(theirs);
+      expect(await answered(await ask(third, newId()))).toEqual({ ended: false, empty: false });
+
+      // Signed out: only the two tokens the row holds say so; any doubt is left to the refresh.
+      await signOutByToken(third, mine.phone.deviceId);
+      const said: boolean[] = [];
+      for (const sent of tokens) {
+        const { ended, empty } = await answered(await ask(sent, mine.phone.deviceId));
+        expect(empty).toBe(false);
+        said.push(ended);
+      }
+      expect(said).toEqual([true, true, false, false, false]);
+      expect(await answered(await ask(third, other.phone.deviceId))).toMatchObject({
+        ended: false,
+      });
+      expect(await phoneRow(other.user.id, other.phone.deviceId)).toEqual(theirs);
+      // The ended token opens nothing else.
+      expect(await reasonOf(await refresh(third, mine.phone.deviceId))).toMatchObject({
+        reason: 'device_revoked',
+      });
+    });
+
+    it('does not take a sign-in past its 30 days, or one signed in again since, for one that was ended', async () => {
+      const at = await engineerOnPhone();
+      const start = clock;
+      try {
+        clock = new Date(start.getTime() + 31 * 24 * 60 * 60 * 1000);
+        expect(await answered(await ask(at.tokens.refreshToken, at.phone.deviceId))).toEqual({
+          ended: false,
+          empty: false,
+        });
+      } finally {
+        clock = start;
+      }
+      await signOutByToken(at.tokens.refreshToken, at.phone.deviceId);
+      await pair(await signInOn(at.user.email, at.phone));
+      expect(await answered(await ask(at.tokens.refreshToken, at.phone.deviceId))).toEqual({
+        ended: false,
+        empty: false,
+      });
+    });
+
+    it('tells the phone to empty itself whatever token it holds, and keeps when it was first told', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      const start = clock;
+      try {
+        await order(user.id, phone.deviceId);
+        expect((await orderRow(user.id, phone.deviceId)).told_at).toBeNull();
+        clock = new Date(start.getTime() + 60_000);
+        expect(await answered(await ask(NOBODY, phone.deviceId))).toEqual({
+          ended: false,
+          empty: true,
+        });
+        const told = (await orderRow(user.id, phone.deviceId)).told_at;
+        expect(told?.getTime()).toBe(clock.getTime());
+        clock = new Date(start.getTime() + 120_000);
+        expect(await answered(await ask(tokens.refreshToken, phone.deviceId))).toEqual({
+          ended: true,
+          empty: true,
+        });
+        expect((await orderRow(user.id, phone.deviceId)).told_at).toEqual(told);
+        // Another installation hears nothing of it, even with this phone's token.
+        expect(await answered(await ask(tokens.refreshToken, newId()))).toEqual({
+          ended: false,
+          empty: false,
+        });
+      } finally {
+        clock = start;
+      }
+    });
+
+    it('answers an app below the oldest version, one that names none, and a server with no key pair', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      await order(user.id, phone.deviceId);
+      const expected = { ended: true, empty: true };
+      for (const headers of [{ 'x-app-version': '0.1.0' }, { 'x-app-version': 'old' }]) {
+        expect(
+          await answered(
+            await ask(tokens.refreshToken, phone.deviceId, { appVersion: '0.1.0' }, headers),
+          ),
+        ).toEqual(expected);
+      }
+      expect(
+        await answered(await ask(tokens.refreshToken, phone.deviceId, {}, {}, { env: {} })),
+      ).toEqual(expected);
+    });
+
+    it('answers 415 to a body that does not say it is JSON, and 400 to one of another shape', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      await order(user.id, phone.deviceId);
+      expect(
+        await reasonOf(
+          await ask(tokens.refreshToken, phone.deviceId, {}, { 'content-type': 'text/plain' }),
+        ),
+      ).toEqual({ status: 415, code: 'validation_failed', reason: 'content_type_not_json' });
+      const body = { refreshToken: tokens.refreshToken, deviceId: phone.deviceId, appVersion: APP };
+      for (const sent of [
+        {},
+        { ...body, refreshToken: 'short' },
+        { ...body, userId: user.id },
+        { ...body, emptied: { changes: -1, photos: 0 } },
+        { ...body, emptied: { changes: 1 } },
+        { ...body, appVersion: 'x'.repeat(2000) },
+      ]) {
+        expect(
+          await reasonOf(await mobileCheckRoute(post('/auth/mobile/check', sent), deps())),
+        ).toMatchObject({ status: 400, code: 'validation_failed' });
+      }
+      expect((await orderRow(user.id, phone.deviceId)).told_at).toBeNull();
+    });
+
+    it('is capped per phone however its id is spelled, and per address', async () => {
+      const id = newId();
+      const byPhone: number[] = [];
+      for (let i = 0; i <= MOBILE_AUTH_CAPS.checkPerDevice.max; i += 1) {
+        const as = i % 2 === 0 ? id : id.toUpperCase();
+        byPhone.push((await ask(NOBODY, as)).status);
+      }
+      expect(byPhone).toEqual([
+        ...Array<number>(MOBILE_AUTH_CAPS.checkPerDevice.max).fill(200),
+        429,
+      ]);
+      const from = { 'x-forwarded-for': nextAddress() };
+      const byAddress: number[] = [];
+      for (let i = 0; i <= MOBILE_AUTH_CAPS.checkPerAddress.max; i += 1) {
+        byAddress.push((await ask(NOBODY, newId(), {}, from)).status);
+      }
+      expect(byAddress).toEqual([
+        ...Array<number>(MOBILE_AUTH_CAPS.checkPerAddress.max).fill(200),
+        429,
+      ]);
+      expect([MOBILE_AUTH_CAPS.checkPerDevice, MOBILE_AUTH_CAPS.checkPerAddress]).toEqual([
+        { window: 900, max: 30 },
+        { window: 900, max: 600 },
+      ]);
+    });
+
+    it('records once, with the phone’s own token, that it is empty and what went', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      const own = tokens.refreshToken;
+      await order(user.id, phone.deviceId);
+      await ask(own, phone.deviceId);
+      const start = clock;
+      try {
+        clock = new Date(start.getTime() + 90_000);
+        const done = { emptied: { changes: 3, photos: 2 } };
+        const closed = { ended: true, empty: false };
+        expect(await answered(await ask(own, phone.deviceId, done))).toEqual(closed);
+        const kept = await orderRow(user.id, phone.deviceId);
+        expect(kept).toMatchObject({ changes: 3, photos: 2 });
+        expect(kept.emptied_at?.getTime()).toBe(clock.getTime());
+        // A repeat, its first answer lost, and a later count: answered the same, nothing changed.
+        clock = new Date(start.getTime() + 300_000);
+        for (const again of [done, { emptied: { changes: 0, photos: 0 } }]) {
+          expect(await answered(await ask(own, phone.deviceId, again))).toEqual(closed);
+        }
+        expect(await orderRow(user.id, phone.deviceId)).toEqual(kept);
+        expect(await emptiedRows(user.id)).toEqual([
+          { outcome: 'ok', input_json: { changesNotSent: 3, photosNotSent: 2 } },
+        ]);
+      } finally {
+        clock = start;
+      }
+    });
+
+    it('takes the token its last rotation replaced as the phone’s own, whose last answer was lost', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      await pair(await refresh(tokens.refreshToken, phone.deviceId));
+      await order(user.id, phone.deviceId);
+      expect(await answered(await ask(tokens.refreshToken, phone.deviceId))).toEqual({
+        ended: true,
+        empty: true,
+      });
+      await ask(tokens.refreshToken, phone.deviceId, { emptied: { changes: 0, photos: 1 } });
+      expect(await orderRow(user.id, phone.deviceId)).toMatchObject({ changes: 0, photos: 1 });
+    });
+
+    it('records nothing said with another phone’s token, with nobody’s, before the order or without one', async () => {
+      const mine = await engineerOnPhone();
+      const other = await engineerOnPhone();
+      const own = mine.tokens.refreshToken;
+      const done = { emptied: { changes: 0, photos: 0 } };
+      const nothing = { emptied_at: null, changes: null, photos: null };
+      // No order: the phone signed in, then signed out.
+      expect(await answered(await ask(own, mine.phone.deviceId, done))).toEqual({
+        ended: false,
+        empty: false,
+      });
+      await signOutByToken(own, mine.phone.deviceId);
+      expect(await answered(await ask(own, mine.phone.deviceId, done))).toEqual({
+        ended: true,
+        empty: false,
+      });
+      expect(await orderRow(mine.user.id, mine.phone.deviceId)).toMatchObject(nothing);
+      // An order the phone has not heard yet: it cannot have carried it out, so it hears it now.
+      await order(mine.user.id, mine.phone.deviceId);
+      expect(await answered(await ask(own, mine.phone.deviceId, done))).toEqual({
+        ended: true,
+        empty: true,
+      });
+      for (const sent of [other.tokens.refreshToken, NOBODY]) {
+        expect(await answered(await ask(sent, mine.phone.deviceId, done))).toEqual({
+          ended: false,
+          empty: true,
+        });
+      }
+      expect(await orderRow(mine.user.id, mine.phone.deviceId)).toMatchObject(nothing);
+      expect(await phoneRow(other.user.id, other.phone.deviceId)).toMatchObject({
+        revoked_at: null,
+      });
+      expect(await emptiedRows(mine.user.id)).toEqual([]);
+      expect(await emptiedRows(other.user.id)).toEqual([]);
+    });
+
+    it('writes no token, hash or installation id in a log or an audit row', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      const from = logger.entries.length;
+      const { id } = await orderRow(user.id, phone.deviceId);
+      await order(user.id, phone.deviceId);
+      await withdraw(user.id, phone.deviceId);
+      await order(user.id, phone.deviceId);
+      await signInOn(user.email, phone);
+      await ask(tokens.refreshToken, phone.deviceId, { emptied: { changes: 1, photos: 1 } });
+      await ask(
+        tokens.refreshToken,
+        phone.deviceId,
+        {},
+        {},
+        { devices: { ...authDeviceStore, check: () => Promise.reject(new Error('down')) } },
+      );
+      const rows = await asMigrator(
+        (m) => m<{ command: string; row: string }[]>`
+          select command, row_to_json(a)::text as row from audit_logs a
+           where aggregate_id = ${id} or (actor_principal_id = ${user.id}
+                 and command = 'auth.mobile.emptied') order by created_at, id`,
+      );
+      expect(rows.map((r) => r.command)).toEqual([
+        'field.device.empty',
+        'field.device.empty.withdraw',
+        'field.device.empty',
+        'auth.mobile.emptied',
+      ]);
+      const text = JSON.stringify([rows, logger.entries.slice(from)]);
+      expect(text).toContain('mobile.check_failed');
+      for (const kept of [
+        tokens.refreshToken,
+        refreshTokenHash(tokens.refreshToken),
+        phone.deviceId,
+        phone.model,
+      ]) {
+        expect(text).not.toContain(kept);
+      }
+    });
+  });
+
+  describe('a sign-in on it', () => {
+    it('is refused before the password is read or a code is spent, and counts as the phone being told', async () => {
+      const at = await executiveOnPhone();
+      await order(at.user.id, at.phone.deviceId);
+      const code = totpCode(at.secret, new Date(Date.now() + 30_000));
+      codesSent.push(code);
+      const checks = await codeRowsSoFar(at.user.id);
+      // As many tries as the account may make: none of them counts, and a wrong password says no less.
+      for (let i = 0; i <= MOBILE_AUTH_CAPS.tokenPerAccount.max; i += 1) {
+        const refusedFirst = await signInOn(at.user.email, at.phone, {
+          password: i % 2 === 0 ? PASSWORD : 'not the password at all',
+          totpCode: code,
+        });
+        expect(await reasonOf(refusedFirst)).toEqual(TO_EMPTY);
+      }
+      expect(await codeRows(at.user.id, checks)).toEqual([]);
+      expect(await orderRow(at.user.id, at.phone.deviceId)).toMatchObject({
+        told_at: expect.any(Date) as unknown,
+        emptied_at: null,
+      });
+      await expect(withdraw(at.user.id, at.phone.deviceId)).rejects.toMatchObject({
+        details: { reason: 'phone_empty_told' },
+      });
+      // The app empties itself and sends the same sign-in again under a new installation id.
+      const again = device();
+      await pair(await signInOn(at.user.email, again, { totpCode: code }));
+      expect(await phoneRow(at.user.id, again.deviceId)).toMatchObject({ revoked_at: null });
+      // The old line keeps its history, and the phone says there that it is done.
+      await ask(at.tokens.refreshToken, at.phone.deviceId, { emptied: { changes: 0, photos: 0 } });
+      expect((await orderRow(at.user.id, at.phone.deviceId)).emptied_at).not.toBeNull();
+      // An installation that was emptied has dropped its id: nobody signs in under it again.
+      expect(await reasonOf(await signInOn(at.user.email, at.phone))).toEqual(TO_EMPTY);
+    });
+
+    it('is refused to anybody else too, and let through once the order is taken back', async () => {
+      const at = await engineerOnPhone();
+      const other = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+      const mate = await engineerOnPhone();
+      await order(at.user.id, at.phone.deviceId);
+      await withdraw(at.user.id, at.phone.deviceId);
+      expect(await answered(await ask(at.tokens.refreshToken, at.phone.deviceId))).toEqual({
+        ended: true,
+        empty: false,
+      });
+      await pair(await signInOn(at.user.email, at.phone));
+      await order(at.user.id, at.phone.deviceId);
+      expect(await reasonOf(await signInOn(other.email, at.phone))).toEqual(TO_EMPTY);
+      // The order is for that phone alone.
+      await pair(await signInOn(mate.user.email, mate.phone));
+      await pair(await signInOn(at.user.email, device()));
+    });
+  });
+
+  describe('two things at once', () => {
+    /** Runs both while the phone's row is held, in this order, and lets them go together. */
+    async function inTurn<A, B>(
+      rowId: string,
+      first: () => Promise<A>,
+      second: () => Promise<B>,
+    ): Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]> {
+      const waiting = async (holder: number, n: number) =>
+        asMigrator((m) =>
+          expect
+            .poll(
+              async () => {
+                const [found] = await m<{ n: number }[]>`
+                  with recursive w as (
+                    select pid from pg_stat_activity
+                     where wait_event_type = 'Lock' and ${holder} = any (pg_blocking_pids(pid))
+                    union
+                    select a.pid from pg_stat_activity a join w on w.pid = any (pg_blocking_pids(a.pid))
+                     where a.wait_event_type = 'Lock')
+                  select count(*)::int as n from w`;
+                return found?.n;
+              },
+              { timeout: 10_000 },
+            )
+            .toBe(n),
+        );
+      const sent = await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select id from mobile_devices where id = ${rowId} for update`;
+          const [held] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+          const a = first();
+          await waiting(held?.pid ?? 0, 1);
+          const b = second();
+          await waiting(held?.pid ?? 0, 2);
+          return { both: Promise.allSettled([a, b]) };
+        }),
+      );
+      return sent.both;
+    }
+
+    /** No phone is signed in on an installation whose order stands. */
+    async function neverBoth(deviceId: string) {
+      const rows = await asMigrator(
+        (m) => m<{ live: boolean; ordered: boolean }[]>`
+          select revoked_at is null as live, empty_asked_at is not null as ordered
+            from mobile_devices where device_id = ${deviceId}`,
+      );
+      const live = rows.some((r) => r.live);
+      const ordered = rows.some((r) => r.ordered);
+      expect(live && ordered).toBe(false);
+      return { live, ordered };
+    }
+
+    it('an order and a refresh', async () => {
+      for (const orderFirst of [true, false]) {
+        const { user, phone, tokens } = await engineerOnPhone();
+        const { id } = await orderRow(user.id, phone.deviceId);
+        const give = () => order(user.id, phone.deviceId);
+        const renew = () => refresh(tokens.refreshToken, phone.deviceId);
+        const settled = orderFirst ? await inTurn(id, give, renew) : await inTurn(id, renew, give);
+        expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+        expect(await neverBoth(phone.deviceId)).toEqual({ live: false, ordered: true });
+        const refreshed = settled
+          .map((s) => (s.status === 'fulfilled' ? s.value : undefined))
+          .find((v) => v instanceof Response);
+        if (orderFirst) {
+          expect(await reasonOf(refreshed ?? Response.error())).toMatchObject({
+            reason: 'device_revoked',
+          });
+        } else {
+          const next = await pair(refreshed ?? Response.error());
+          expect(await reasonOf(await refresh(next.refreshToken, phone.deviceId))).toMatchObject({
+            reason: 'device_revoked',
+          });
+        }
+      }
+    });
+
+    it('an order and the phone’s own sign-out', async () => {
+      for (const orderFirst of [true, false]) {
+        const { user, phone, tokens } = await engineerOnPhone();
+        const { id } = await orderRow(user.id, phone.deviceId);
+        const give = () => order(user.id, phone.deviceId);
+        const leave = () => signOutByToken(tokens.refreshToken, phone.deviceId);
+        if (orderFirst) await inTurn(id, give, leave);
+        else await inTurn(id, leave, give);
+        expect(await neverBoth(phone.deviceId)).toEqual({ live: false, ordered: true });
+        expect((await orderRow(user.id, phone.deviceId)).revoked_reason).toBe(
+          orderFirst ? 'revoked' : 'signed_out',
+        );
+      }
+    });
+
+    it('an order and the same person signing in on the phone again', async () => {
+      for (const orderFirst of [true, false]) {
+        const { user, phone } = await engineerOnPhone();
+        const { id } = await orderRow(user.id, phone.deviceId);
+        const give = () => order(user.id, phone.deviceId);
+        const enter = () => signInOn(user.email, phone);
+        const settled = orderFirst ? await inTurn(id, give, enter) : await inTurn(id, enter, give);
+        expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+        expect(await neverBoth(phone.deviceId)).toEqual({ live: false, ordered: true });
+        const signedIn = settled
+          .map((s) => (s.status === 'fulfilled' ? s.value : undefined))
+          .find((v) => v instanceof Response);
+        if (orderFirst) {
+          // Past the password when the order came: refused all the same, and the phone was told.
+          expect(await reasonOf(signedIn ?? Response.error())).toEqual(TO_EMPTY);
+          expect((await orderRow(user.id, phone.deviceId)).told_at).not.toBeNull();
+        } else {
+          const tokens = await pair(signedIn ?? Response.error());
+          expect(await reasonOf(await me(tokens.accessToken))).toMatchObject({
+            reason: 'device_revoked',
+          });
+        }
+      }
+    });
+
+    it('an order and another person signing in on the phone', async () => {
+      const next = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+      for (const orderFirst of [true, false]) {
+        const { user, phone } = await engineerOnPhone();
+        const { id } = await orderRow(user.id, phone.deviceId);
+        const give = () => order(user.id, phone.deviceId);
+        const enter = () => signInOn(next.email, phone);
+        if (orderFirst) {
+          const [, entered] = await inTurn(id, give, enter);
+          expect(await neverBoth(phone.deviceId)).toEqual({ live: false, ordered: true });
+          expect(entered.status).toBe('fulfilled');
+          if (entered.status === 'fulfilled') {
+            expect(await reasonOf(entered.value)).toEqual(TO_EMPTY);
+          }
+        } else {
+          const [entered, given] = await inTurn(id, enter, give);
+          expect(await neverBoth(phone.deviceId)).toEqual({ live: true, ordered: false });
+          expect(entered.status === 'fulfilled' && entered.value.status).toBe(200);
+          expect(given).toMatchObject({
+            status: 'rejected',
+            reason: { details: { reason: 'phone_used_by_another' } },
+          });
+        }
+      }
+    });
+
+    it('two people signing in on a new installation, whose rows no order can slip between', async () => {
+      const phone = device();
+      const [a, b] = [
+        await person([{ entityId: 1, roleKey: 'field_engineer' }]),
+        await person([{ entityId: 1, roleKey: 'field_engineer' }]),
+      ];
+      const answers = await Promise.all([signInOn(a.email, phone), signInOn(b.email, phone)]);
+      expect(answers.map((r) => r.status)).toEqual([200, 200]);
+      const rows = await asMigrator(
+        (m) => m<{ live: number }[]>`select count(*)::int as live from mobile_devices
+          where device_id = ${phone.deviceId} and revoked_at is null`,
+      );
+      expect(rows).toEqual([{ live: 1 }]);
+    });
+
+    it('a withdrawal and the first time the phone is told', async () => {
+      for (const withdrawFirst of [true, false]) {
+        const { user, phone, tokens } = await engineerOnPhone();
+        await order(user.id, phone.deviceId);
+        const { id } = await orderRow(user.id, phone.deviceId);
+        const back = () => withdraw(user.id, phone.deviceId);
+        const hear = async () => answered(await ask(tokens.refreshToken, phone.deviceId));
+        if (withdrawFirst) {
+          const [taken, heard] = await inTurn(id, back, hear);
+          expect(taken.status).toBe('fulfilled');
+          expect(heard).toMatchObject({ value: { empty: false } });
+          expect(await orderRow(user.id, phone.deviceId)).toMatchObject({
+            asked_at: null,
+            told_at: null,
+          });
+        } else {
+          const [heard, taken] = await inTurn(id, hear, back);
+          expect(heard).toMatchObject({ value: { empty: true } });
+          expect(taken).toMatchObject({
+            status: 'rejected',
+            reason: { details: { reason: 'phone_empty_told' } },
+          });
+          expect((await orderRow(user.id, phone.deviceId)).asked_at).not.toBeNull();
+        }
+      }
+    });
   });
 });
 
