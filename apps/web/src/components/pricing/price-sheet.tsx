@@ -3,6 +3,7 @@
 import type { PriceSheetDto, PriceSheetRowDto, ReadPriceSheetInput } from '@shakti/contracts';
 import { EmptyState } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import { createContext, use, type ReactNode } from 'react';
 import { readPriceSheet } from '../../actions/pricing';
@@ -79,10 +80,20 @@ export function SheetTabs({
   );
 }
 
+/** What the draft still lacks, for whoever types it; gone with the last price. */
+export function SheetGap() {
+  const t = useTranslations('priceMaster.sheet.gap');
+  const { counts } = useTyped();
+  if (counts === null || counts.not_priced === 0) return null;
+  return (
+    <WaitBand tone="others" title={t('title', { count: counts.not_priced })} detail={t('detail')} />
+  );
+}
+
 /** How a price differs from today's: the amount is the server's, never worked out here. */
 function Change({ row }: { row: PriceSheetRowDto }) {
   const t = useTranslations('priceMaster.sheet');
-  if (row.price === null) return null;
+  if (row.price === null) return <span className="text-danger">{t('noPrice')}</span>;
   if (row.today === null) return t('first');
   if (row.change === null) return null;
   if (/^-?0\.00$/.test(row.change)) return <span className="text-text-muted">{t('same')}</span>;
@@ -116,13 +127,22 @@ export function PriceSheet({
       id: 'name',
       header: t('columns.name'),
       primary: true,
-      cell: (row) => (
-        <RecordLink
-          href={recordHref(PRICES, row.kind === 'item' ? 'items' : 'kits', row.id)}
-          name={row.name}
-          under={`${row.sku} · ${row.kind === 'kit' ? t('kit') : text.unit(row.unit)}`}
-        />
-      ),
+      cell: (row) => {
+        const under = `${row.sku} · ${row.kind === 'kit' ? t('kit') : text.unit(row.unit)}`;
+        // While prices are typed the name is no link, so that Tab goes from box to box.
+        return typing ? (
+          <>
+            <span className="font-semibold break-words">{row.name}</span>
+            <span className="text-text-muted text-body-dense block font-normal">{under}</span>
+          </>
+        ) : (
+          <RecordLink
+            href={recordHref(PRICES, row.kind === 'item' ? 'items' : 'kits', row.id)}
+            name={row.name}
+            under={under}
+          />
+        );
+      },
     },
     {
       id: 'today',

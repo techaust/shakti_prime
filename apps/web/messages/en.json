@@ -2765,13 +2765,13 @@
       },
       "passed": {
         "title": "This draft can no longer be approved",
-        "detail": "Its start day, {from}, has passed. Start a new price list with a later day."
+        "detail": "Its start day, {from}, has passed, so prices are no longer typed on it. Start a new price list with a later day."
       },
       "approve": "Approve the list",
       "unsavedFirst": "A price on this list is not saved yet. Mend it or press Escape in its box, then approve.",
       "approveQuestion": {
         "title": "Approve {list}?",
-        "detail": "From {from}, quotes use its prices. The list in use before it ends the day before.",
+        "detail": "From {from}, quotes use the prices of this list.",
         "missing": "{count, plural, one {# item or kit has no price on it, so it cannot be quoted from it.} other {# items and kits have no price on it, so they cannot be quoted from it.}}",
         "all": "Every item and kit has a price on it.",
         "confirm": "Approve the list",
@@ -2786,6 +2786,11 @@
         "confirm": "Withdraw the list",
         "keep": "Keep the list",
         "done": "{list} is withdrawn."
+      },
+      "noPrice": "No price yet",
+      "gap": {
+        "title": "{count, plural, one {# item or kit has no price yet} other {# items and kits have no price yet}}",
+        "detail": "What has no price cannot be quoted from this list."
       }
     }
   },

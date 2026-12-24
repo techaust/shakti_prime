@@ -8,6 +8,7 @@ import { readPriceSheet } from '../../../../../actions/pricing';
 import { NewListButton } from '../../../../../components/pricing/new-list';
 import {
   PriceSheet,
+  SheetGap,
   SheetTabs,
   TypedPricesHolder,
 } from '../../../../../components/pricing/price-sheet';
@@ -92,7 +93,8 @@ export default async function PriceListPage({
   const listName = listNameOf(t, list, screen.companies);
   const changes = mayChangeList(list, screen);
   const draft = list.state === 'draft';
-  const typing = draft && changes;
+  // A new list copies the prices in force, never this draft's: typing on it would be lost work.
+  const typing = draft && changes && !startPassed;
   const from = formatDate(list.effectiveFrom);
   const period =
     list.effectiveTo === null
@@ -114,9 +116,7 @@ export default async function PriceListPage({
               : t('sheet.against', { period, since: formatDate(todayList.effectiveFrom) })
         }
         back={back}
-        primary={
-          typing && !startPassed && <ApproveList priceListId={id} listName={listName} from={from} />
-        }
+        primary={typing && <ApproveList priceListId={id} listName={listName} from={from} />}
         more={
           changes &&
           (draft || list.state === 'scheduled') && (
@@ -125,7 +125,7 @@ export default async function PriceListPage({
         }
         tabs={<SheetTabs priceListId={id} open={view} params={params} />}
       >
-        {typing && startPassed ? (
+        {draft && changes && startPassed ? (
           <WaitBand
             tone="you"
             title={t('sheet.passed.title')}
@@ -150,6 +150,7 @@ export default async function PriceListPage({
         {screen.setsPrices && list.open && !changes && canChooseAllCompanies(screen) ? (
           <NoticeBand tone="plain" title={t('groupListNote')} />
         ) : null}
+        {typing && asked.q === undefined && asked.category === undefined ? <SheetGap /> : null}
         <ListFilters
           label={t('sheet.findLabel')}
           search={{ param: 'q', label: t('sheet.find'), least: SEARCH_MIN_CHARS }}

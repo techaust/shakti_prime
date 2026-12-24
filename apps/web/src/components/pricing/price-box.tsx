@@ -50,27 +50,32 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
   return (
     <div className="flex flex-col gap-1 md:items-end">
       <div className="flex items-center gap-2 md:flex-row-reverse">
-        <Input
-          data-price-box
-          aria-label={t('box', { name: row.name })}
-          aria-invalid={box?.state === 'wrong' || box?.state === 'failed' || undefined}
-          aria-describedby={problem === undefined ? undefined : note}
-          inputMode="decimal"
-          autoComplete="off"
-          enterKeyHint="next"
-          className="w-32 text-right tabular-nums"
-          value={typed ?? editablePrice(row.price)}
-          onFocus={(event) => {
-            event.currentTarget.select();
-          }}
-          onChange={(event) => {
-            prices.type(row, event.currentTarget.value);
-          }}
-          onKeyDown={onKeyDown}
-          onBlur={() => {
-            void prices.save(row);
-          }}
-        />
+        <span className="relative">
+          <span aria-hidden className="text-text-muted absolute inset-y-0 left-3 flex items-center">
+            {'₹'}
+          </span>
+          <Input
+            data-price-box
+            aria-label={t('box', { name: row.name })}
+            aria-invalid={box?.state === 'wrong' || box?.state === 'failed' || undefined}
+            aria-describedby={problem === undefined ? undefined : note}
+            inputMode="decimal"
+            autoComplete="off"
+            enterKeyHint="next"
+            className="w-36 pl-7 text-right tabular-nums"
+            value={typed ?? editablePrice(row.price)}
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+            onChange={(event) => {
+              prices.type(row, event.currentTarget.value);
+            }}
+            onKeyDown={onKeyDown}
+            onBlur={() => {
+              void prices.save(row);
+            }}
+          />
+        </span>
         {/* Read out once for a run of boxes, by the list; here it is for the eye. */}
         <span aria-hidden className="text-body-dense w-20 whitespace-nowrap md:text-right">
           {box?.state === 'saved' ? (
@@ -84,7 +89,11 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
         </span>
       </div>
       {problem === undefined ? null : (
-        <p id={note} role="alert" className="text-danger text-body-dense max-w-64 md:text-right">
+        <p
+          id={note}
+          role="alert"
+          className="text-danger text-body-dense whitespace-normal md:w-60 md:text-right"
+        >
           {problem}{' '}
           {box?.state === 'failed' ? (
             <button
