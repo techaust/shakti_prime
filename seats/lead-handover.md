@@ -245,3 +245,12 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **After every join:** `after.sh <base>`; numbers with `renum.py` BEFORE `pnpm db:docs`; `json3.py` joins `en.json` by key; `keys.py` compares two catalogues.
 - **Waiting on the owner:** whether a leaver's sign-in closes by itself (advice: yes; default tells the Executives); a security auditor for about 19 January, or a brief to send. **For the client:** calling teams and leaders; unpaid leave; their files; testers per role from about 6 January.
 - **Told the owner:** building done about 2 January (tight); the site online with made-up data 5 to 6 January; real use in the first half of February, at best about 1 February.
+
+## 24-12-2026, 23:05: the owner sleeps
+**Start again:** as in the entry before; watches: `watch.py` and `queue.sh 490`. `health.sh` now ends with `orphans.py`: a lane that waits for a report nobody will make (one stood still for three hours: a lane is taken off only when its own `done_when` is on the branch). `real.py <logs>` picks failures that are no pictures.
+- **On `main`:** #489 (the printed papers, 0474 to 0476). CHANGELOG on `docs/status-23-12` holds it.
+- **#490** (`feat/vs-kit-rows` with `fix/fu-small-ones`): its last pictures are in, the third run goes; no label. A build step that runs into its 8 minutes is a slow machine of GitHub: re-run the part.
+- **Next on the line:** `fix/fu-read-then-done` helper (CI 51632446333; seat 6 checks, lane 1026), `feat/vs-field-2` (last mends seat 13, last look seat 20), `fix/fu-told-whatsapp` (suites green; seat 20 reviews; five pictures), `feat/vs-home` (three points and pictures), `feat/vs-people` with `feat/vs-settings-people`, `feat/vs-projects` (seat 14 checks), `feat/vs-people-hr` (CI 51633447230; seat 16 reviews), then the areas as their checks pass.
+- **Joined by hand at the merge:** `app.order_dispatch_payment_gate()` of vs-stock's 0477 and vs-sales' 0462: one body, with the three callers of vs-sales. vs-prices and vs-home-work carry vs-sales' 0461 word for word: one is enough.
+- **Usage limits:** seats 11 to 15 were reset by the owner at 23:00; the account of seats 1, 5, 16 (01Xti3y) was at its limit until 21:20. An account quiet as a whole is at its limit: move only what is urgent, and tell the owner.
+- **While the owner sleeps:** no label comes; what has a checks file waits with its pull request open and is listed for the morning.
