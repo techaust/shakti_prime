@@ -148,4 +148,41 @@ Tests that hold the old rule and change with the owner's decision, no others: in
 
 Every mark (lead to confirm) stands as recommended: the hidden card (1), `merge` leaves the list and a join clears the marks (2), an order or a reason of one keeps the whole group and a product or a warranty claim is a reason too (4), the day of the join counts (5), papers, uploads, the consumer number and the sizing's inputs go and the notices stay (6), the audit rows and `retention_runs` as laid out (9), a request in hand is contact (10). The batch's size: whatever keeps one batch under 10 s on the slot's database, never below 50. The files sent on WhatsApp stay as they are until the owner answers, and the report says so. The build opens when `fix/fu-joined-customers` and `fix/fu-erase-own` have reported their preparation.
 
+### 24-12-2026, the builder: the early check is built, and stopped before its last checks
+
+Slice builder, Opus 5.6 at high, seat 4, in the worktree on the cloud VM (Postgres 54332). No skill loaded, no server started.
+
+**Blocked, for the lead.** `git push` was refused as behind: the lead's `3dd16d1d2` (the owner's answer on the WhatsApp files) reached the branch while the build ran. The rule is to stop there, so nothing was merged or pushed after it. Only on this worktree: `b83461261` (the erasure's branch at `7b6582548`, merged without a conflict) and this report. The question: may the builder take the lead's commits on this branch in by a merge commit, push, and finish the checks under "Not run"?
+
+**Also to settle before the next run**
+- The slot's database is behind the tree. `0462_fu_erase_own_rls` was applied before the erasure's branch changed `app.privacy_customer_audit()` in it, so a fresh database is needed.
+- `main` has moved to `bbf2ef661` (#479). It is not merged; it changes nothing under `packages/db`, and a trial merge named no conflict.
+
+**Built** (points 1 to 8 and 10)
+- `0463_fu_joined_retention.sql`: the reason's check with `product` and without `merge`, `NOT VALID`.
+- `0464_fu_joined_retention_rls.sql`, redefined from the latest text in the merged tree: `lead_kept_reason()`, `lead_idle()`, `lead_is_stale()` and `retention_kept_lapse_merge()` from 0142, `customer_idle()` from 0224, `anonymise_stale_leads()` from 0207 (same signature and answer). New, and run by no request role: `retention_customers()`, `retention_papers()`, `retention_takes_chat_files()`. The trigger `customer_merges_retention_kept_lapse` now fires on a join too, and the `merge` marks are cleared.
+- `packages/db/src/schema/opportunities.ts`, `packages/contracts/src/commands/crm/retention.ts` (the reasons), `packages/db/src/testing/shared-writes.ts` (one reason's words), `docs/data/` at the first merge.
+- The erasure's migrations stand as 0461 and 0462 in this tree, moved after `main`'s 0460 by the renumbering script. `main` has fu-joined-customers (0451).
+
+**Different from the brief, for the review**
+- `app.erase_privacy_projects()` is not touched. The brief opened its guard to the clean-up's permission; `shared-writes.test.ts` then failed, because a job's definer may ask for no permission a person holds. The clean-up has its own part, `app.retention_papers()`, which repeats that function's rules for papers, uploads, papers sent by chat and visit offers. One test compares what both take of like customers. A later change to one must be made in the other.
+- The WhatsApp files' choice is `app.retention_takes_chat_files()` in the database (true), not a workshop default: a parameter would change the signature older tests name.
+- A group whose customers, leads, people or chats another transaction holds is passed by until the next night.
+- The clean-up's separate check for a WhatsApp message within the period is gone: `customer_idle()` asks it.
+
+**Tests**
+- New: `packages/domain/tests/commands/joined-retention.test.ts`, 33. The first 29 ran before the migration: 26 failed, 3 passed (the stray lead on a joined customer, an order or quote of either, the clean-up's permission erasing no one on request). The 4 added later (a card of two leads, a join undone and made again, a failure on the joined one, the same papers as an erasure) were never run on the old rules.
+- Old, only those named: in `lead-anonymise.test.ts` `merged` moves from kept to eligible, and "is cleared when the merge is undone" now uses the reason `customer`.
+- Each rule taken out in turn on the slot's database, the file run, at least one test failing each time (27 rules): the group read again once held; customers, people and chats held; people counted once; the stray lead (two rules); reasons and idleness asked of the group; privacy requests by person, by lead, in hand and within the period; hidden customer cards; serial; warranty claim; a join clearing marks; what is already erased passed over and not written again (six rules); people shared within the group; papers; consumer number; sizing inputs.
+- **Not shown to fail without their rule:** the hidden lead card (my altered text did not apply), the WhatsApp default either way, and the mark on every joined customer. The run was stopped before the last three.
+
+**Checks run**
+- `joined-retention.test.ts`: 33 passed (33), before the last merge.
+- `lead-anonymise`, `shared-writes`: 146 passed (146), on the final migration. `lead-anonymise`, `enum-sync`, `shared-writes`, `grants`, `whatsapp` together, before `retention_papers()` replaced the guard change: 604 passed, 1 failed (the shared-writes case above, since passing).
+- Prettier on the touched files, before the last test edits: clean.
+
+**Not run:** anything after the erasure's last merge; the full `pnpm test:security`; `enum-sync`, `grants` and `whatsapp` on the final migration; the domain's lead-anonymise, joined-erasure and shared-erasure suites; the migrations on an empty database; unit tests; typecheck and lint after the migration was written; `format:check`; `db:docs` after the change; the secret scan. Point 9, the documents and the measurements come after the early check.
+
+**One reading to watch:** on the slot's database, aged by test rows, one window of 500 leads took 3.8 s in `app.stale_leads()`. It was not compared with the old functions, no batch was timed, and no `EXPLAIN` was taken.
+
 ## Review
