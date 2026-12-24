@@ -107,7 +107,7 @@ On `a33cc766c`, the final code:
 | `pnpm typecheck --force` | 12 of 12 tasks, none from the cache |
 | ESLint on `packages/domain`, `packages/contracts`, `apps/web/src`, `apps/web/tests`, `apps/tally-connector` | clean |
 | `format:check`, `copy-lint` | clean |
-| `check-doc-links.py` | one missing link, `fu-label-files.md` to `docs/status-23-12`, which is `main`'s and not this slice's |
+| `check-doc-links.py` | one missing link, in `fu-label-files.md`, which is `main`'s and not this slice's |
 | Unit tests | contracts 382; domain 4,440; web 3,334 and 1 skipped; connector 151 and 1 skipped |
 | `pnpm build`, `js-budget` | pass; every page within its budget (138 pages) |
 | On Postgres, the test files touched | domain, 8 files: 141 passed; web `actions.test.ts`: 48 passed |
@@ -183,7 +183,19 @@ The list of point 2, point 3, and the review's six points. `main` at `7ccf03c51`
 
 **Checks**
 
-The build and `js-budget` are still running; their results follow with the journeys and the suite.
+On `94abb99c2`, the final code:
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck --force` | 12 of 12 tasks, none from the cache |
+| ESLint on `packages/contracts`, `packages/domain`, `apps/web/src`, `apps/web/tests`, `apps/web/e2e` | clean |
+| `format:check`, `copy-lint` | clean |
+| `check-doc-links.py` | the one link of `main`, as before |
+| Unit tests | contracts 382; domain 4,455; web 3,372 and 1 skipped |
+| `pnpm build`, `js-budget` | pass; every page within its budget (138 pages) |
+| On Postgres, the files the six points touch | `hr`, `leave-withdrawal`, `privacy-coverage`: 68 passed; web `actions.test.ts`: 48 passed |
+
+On the merge with `main`, before the six points, on Postgres: the guard's test, `team-lead-across`, Teams, `hr`, `leave-withdrawal`, `handover` and `privacy-coverage` 171 passed; #486's own tests of leave, the team's day, attendance, salary sheets, the schedule and `reader-parity` 150 passed in domain, 6 in web (`leave-events`) and 23 in db (`hr`, `right-deciders`).
 
 **Not run yet, for a new database:** the journeys (schedule, teams, mail, hr, handover) on three projects, then `pnpm test:security` in full. The suite last ran in full at `ef70fd250`, before both later merges of `main` and before the review's six points.
 
