@@ -28,6 +28,9 @@ const DAILY_TARGET = '40';
  */
 async function box(page: Page, name: string, metric: string): Promise<Locator> {
   const input = page.locator(`input[aria-label="${name}, ${metric}: target"]`);
+  // The grid comes after the page and is hidden until it is whole, so its boxes are there before
+  // anybody sees them.
+  await expect(page.getByRole('list', { name: 'Targets for each person and team' })).toBeVisible();
   await input.waitFor({ state: 'attached' });
   if (!(await input.isVisible())) {
     await (

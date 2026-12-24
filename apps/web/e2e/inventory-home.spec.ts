@@ -81,11 +81,7 @@ const SHOWN = 'What this report shows';
 const REPORT_EMPTY = 'Nothing matches these filters.';
 
 /** The heading, the table caption and the empty sentence of the lists the figures open. */
-const ORDERS = [
-  'Purchase orders and receipts',
-  'Purchase orders and receipts',
-  REPORT_EMPTY,
-] as const;
+const ORDERS = ['Purchase orders and receipts', 'Purchase orders and receipts'] as const;
 const COUNTS = ['Stock counts', 'Stock counts, newest first', 'No stock counts match.'] as const;
 const CLAIMS = [
   'Warranty claims',
@@ -101,10 +97,14 @@ const FIGURE_LISTS: readonly [RegExp, string, string, string | undefined][] = [
   [/Dispatches to pick$/, 'Dispatch', 'To pick', 'Nothing waits to be picked.'],
   [/Ready to leave$/, 'Dispatch', 'Ready', 'Nothing is ready to leave.'],
   [/E-way bills running out$/, 'Dispatch', 'Dispatches whose e-way bill lapses soon', undefined],
-  [/Reorder alerts$/, ...ORDERS],
-  [/Orders waiting for approval$/, ...ORDERS],
-  [/Purchase orders overdue$/, ...ORDERS],
-  [/Goods received today$/, ...ORDERS],
+  [/Reorder alerts$/, ...ORDERS, 'No reorder alert is open.'],
+  [
+    /Orders waiting for approval$/,
+    ...ORDERS,
+    'Besides the reorder alerts, no purchase order waits for approval.',
+  ],
+  [/Purchase orders overdue$/, ...ORDERS, 'No purchase order is overdue.'],
+  [/Goods received today$/, ...ORDERS, 'No goods were received today.'],
   [/Stock counts not started$/, ...COUNTS],
   [/Stock counts being counted$/, ...COUNTS],
   [/Stock counts in review$/, ...COUNTS],

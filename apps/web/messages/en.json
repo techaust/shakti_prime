@@ -15566,8 +15566,8 @@
       "movements": "No stock moved in these days.",
       "vendors": "No purchase orders in these days.",
       "overdue": "No purchase order is overdue.",
-      "reorder_alerts": "No item is at its reorder level.",
-      "awaiting_approval": "No purchase order waits for approval.",
+      "reorder_alerts": "No reorder alert is open.",
+      "awaiting_approval": "Besides the reorder alerts, no purchase order waits for approval.",
       "received_today": "No goods were received today."
     },
     "firstPage": "First page",

@@ -43,6 +43,7 @@ vi.mock('../../actions/reports', () => ({
 vi.mock('../../actions/inventory-reports', () => ({
   readBackorders: asked.rows,
   readMovements: asked.rows,
+  readPurchaseOrderReport: asked.rows,
   readStockOnHand: asked.rows,
 }));
 vi.mock('../../actions/inventory', () => ({
@@ -156,6 +157,14 @@ describe('a stock report', () => {
     expect(some).not.toContain('No stock is recorded here yet.');
     none('movements');
     expect(await page('movements')).toContain('No stock moved in these days.');
+    // These two list drafts, not items: an item can be low with no draft, and a draft be an alert.
+    none('purchase_orders');
+    expect(await page('purchase_orders', { view: 'reorder_alerts' })).toContain(
+      'No reorder alert is open.',
+    );
+    expect(await page('purchase_orders', { view: 'awaiting_approval' })).toContain(
+      'Besides the reorder alerts, no purchase order waits for approval.',
+    );
   });
 });
 
