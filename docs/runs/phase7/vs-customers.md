@@ -255,4 +255,8 @@ Approved, the write and the table of the two forms too: one form keeps for the c
 
 `fix/fu-lead-asker` is built and in review: a lead knows which person of the customer asked (`askedBy`, `PERSON_TO_ASK_FOR`), else nobody is said and the main contact stands. When it is on `main`: **the name beside every number and Call says whom one calls** ("Ramesh, who asked" or "Sita, main contact"), on the list, the lead's page, the call bar and the window of a call; a quote sent to another person's chat says whose chat it is, before it is sent; "no phone number" names the person who has none. This area's own copy of the bar's read, where there is one (`leadCustomer()` in `queries/crm/lead-parts.ts`), takes `PERSON_TO_ASK_FOR`. If the round is over before it is on `main`, name it in the report: the lead takes it to the join.
 
+### 25-12-2026, the lead: the leads underneath are final
+
+`feat/vs-leads` is reported ready at `33582219d` (it holds `main` up to #491; its one migration is 0477). Take it in once, before you go on with the screens, and nothing of it after that but what the lead names: only pictures still come.
+
 ## Review
