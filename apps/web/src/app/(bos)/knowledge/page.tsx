@@ -7,7 +7,7 @@ import { listKnowledgeFiles } from '../../../actions/knowledge';
 import { RelatedPages } from '../../../components/assistants/related-pages';
 import { AddFileButton } from '../../../components/knowledge/add-file-button';
 import { FilesList } from '../../../components/knowledge/files-list';
-import { WordsInside } from '../../../components/knowledge/words-inside';
+import { FoundInside } from '../../../components/knowledge/found-inside';
 import { FailureMessage } from '../../../components/screens/failure';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
@@ -134,7 +134,7 @@ export default async function KnowledgePage({
             </h2>
             {list}
           </section>
-          <WordsInside
+          <FoundInside
             key={look.find}
             find={look.find}
             filtered={narrowed}

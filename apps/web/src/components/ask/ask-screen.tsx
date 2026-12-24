@@ -12,6 +12,7 @@ import { Button, cn, Field, Textarea } from '@shakti/ui';
 import { AddIcon, AskIcon, DoneIcon, ICON_SIZE, OpenIcon } from '@shakti/ui/icons';
 import { Question as Ask } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -28,7 +29,11 @@ import { signInAfter, useCommand, useQuery, type CommandFailure } from '../scree
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
-import { AskTurn, Question } from './ask-turn';
+
+/** An answer with its figures and sources: with a conversation, or as soon as the page stands. */
+const loadTurn = () => import('./ask-turn');
+const AskTurn = dynamic(() => loadTurn().then((m) => m.AskTurn));
+const Question = dynamic(() => loadTurn().then((m) => m.Question));
 
 interface Open {
   conversation: AskConversationDto;
@@ -135,6 +140,10 @@ export function AskScreen({
     keepInAddress(next?.conversation.id);
   }
 
+  useEffect(() => {
+    // One that fails is tried again when an answer is shown.
+    void loadTurn().catch(() => undefined);
+  }, []);
   useEffect(() => {
     view.current = 0;
     return () => {

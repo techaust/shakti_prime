@@ -7,12 +7,11 @@ import { useEffect, useRef, useState } from 'react';
 import { correctKnowledgeTranscript } from '../../actions/knowledge';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { CORRECT_FORM } from './parts';
 
 /** The longest transcript a person may save (`KNOWLEDGE_TRANSCRIPT_MAX_CHARS`). */
 const TRANSCRIPT_MAX = 100_000;
-
-/** The form's id, which the buttons at the head of the page save. */
-export const CORRECT_FORM = 'correct-words';
 
 /**
  * The words of a recording, corrected in one box that grows with them. The page's own buttons
@@ -21,14 +20,12 @@ export const CORRECT_FORM = 'correct-words';
 export function CorrectWords({
   file,
   entityId,
-  onTouched,
   onPending,
   onSaved,
 }: {
   file: KnowledgeFileDetailDto;
   /** The company the request acts for. */
   entityId: number;
-  onTouched: (touched: boolean) => void;
   onPending: (pending: boolean) => void;
   onSaved: (file: KnowledgeFileDetailDto) => void;
 }) {
@@ -37,6 +34,7 @@ export function CorrectWords({
   const [text, setText] = useState(before);
   const [missing, setMissing] = useState(false);
   const correct = useCommand(correctKnowledgeTranscript, `transcript-${file.id}`);
+  const guard = useLeaveGuard(text !== before);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     box.current?.focus();
@@ -45,41 +43,43 @@ export function CorrectWords({
     onPending(correct.pending);
   }, [correct.pending, onPending]);
   return (
-    <form
-      id={CORRECT_FORM}
-      noValidate
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (correct.pending) return;
-        if (text.trim() === '') {
-          setMissing(true);
-          return;
-        }
-        setMissing(false);
-        // Answers the words as they are kept, their numbers covered.
-        correct.run({ entityId, knowledgeFileId: file.id, transcript: text }, onSaved);
-      }}
-    >
-      <Field
-        id="knowledge-file-words"
-        label={t('label')}
-        helper={t('hint')}
-        error={missing ? t('missing') : undefined}
+    <>
+      {guard.question}
+      <form
+        id={CORRECT_FORM}
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (correct.pending) return;
+          if (text.trim() === '') {
+            setMissing(true);
+            return;
+          }
+          setMissing(false);
+          // Answers the words as they are kept, their numbers covered.
+          correct.run({ entityId, knowledgeFileId: file.id, transcript: text }, onSaved);
+        }}
       >
-        <Textarea
-          ref={box}
-          value={text}
-          maxLength={TRANSCRIPT_MAX}
-          spellCheck={false}
-          className="field-sizing-content max-h-96"
-          onChange={(event) => {
-            setText(event.target.value);
-            onTouched(event.target.value !== before);
-          }}
-        />
-      </Field>
-      <FailureMessage failure={correct.failure} />
-    </form>
+        <Field
+          id="knowledge-file-words"
+          label={t('label')}
+          helper={t('hint')}
+          error={missing ? t('missing') : undefined}
+        >
+          <Textarea
+            ref={box}
+            value={text}
+            maxLength={TRANSCRIPT_MAX}
+            spellCheck={false}
+            className="field-sizing-content max-h-96"
+            onChange={(event) => {
+              setText(event.target.value);
+            }}
+          />
+        </Field>
+        <FailureMessage failure={correct.failure} />
+      </form>
+    </>
   );
 }

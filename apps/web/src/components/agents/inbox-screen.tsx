@@ -3,15 +3,20 @@
 import type { InboxItemDto, InboxPageDto, InboxWaitingDto } from '@shakti/contracts';
 import { Button, EmptyState, toast } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
-import { HeldNotice } from '@shakti/ui/held-notice';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
-import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   approveSuggestion,
   completeRoutedWork,
@@ -42,15 +47,12 @@ import {
   type InboxDraft,
   type InboxPress,
 } from '../../screens/inbox';
-import { dueFromLocal } from '../../screens/customers';
-import { KeysFold } from '../assistants/keys-fold';
 import { DateTime } from '../date-time';
-import type { DecisionQuestion } from '../screens/decision-dialog';
 import { ErrorFact, FailureMessage } from '../screens/failure';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import { ListFilters } from '../shell/list-filters';
-import { builderOf, InboxItem, ItemFacts, recordOf, type BoxProblem } from './inbox-item';
+import type { BoxProblem } from './inbox-item';
 import {
   addPage,
   changeItems,
@@ -60,12 +62,19 @@ import {
   type InboxList,
 } from './inbox-list';
 import { useInboxWords } from './inbox-words';
-import { useWroteAgain, WroteAgain } from './wrote-again';
+import { useWroteAgain } from './wrote-again';
+
+// The list comes first. The open item and the notice of the ten seconds are fetched once it stands,
+// before they are needed; the rest loads when it is first shown.
+const loadItem = () => import('./inbox-item');
+const loadNotice = () => import('@shakti/ui/held-notice');
+const InboxItem = dynamic(() => loadItem().then((m) => m.InboxItem));
+const HeldNotice = dynamic(() => loadNotice().then((m) => m.HeldNotice));
+const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
+const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 
 /** The question a deciding key asks loads when a key first asks it. */
-const DecisionDialog = dynamic(() =>
-  import('../screens/decision-dialog').then((m) => m.DecisionDialog),
-);
+const InboxQuestion = dynamic(() => import('./inbox-question').then((m) => m.InboxQuestion));
 
 /** The question before several calls are added together loads when it is asked. */
 const AddTogether = dynamic(() => import('./add-together').then((m) => m.AddTogether));
@@ -170,6 +179,10 @@ export function InboxScreen({
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // One that fails is tried again when it is shown.
+    void Promise.all([loadItem(), loadNotice()]).catch(() => undefined);
+  }, []);
   const several = Object.keys(companies).length > 1;
 
   const without = <T,>(all: Readonly<Record<string, T>>, id: string) =>
@@ -295,7 +308,9 @@ export function InboxScreen({
 
   function toFirstBox(item: InboxItemDto) {
     if (suggestedQuote(item) && !actYourself(item)) {
-      router.push(builderOf(item));
+      void loadItem().then((m) => {
+        router.push(m.builderOf(item));
+      });
       return;
     }
     if (boxesOf(item).length === 0) return;
@@ -333,10 +348,11 @@ export function InboxScreen({
       event.preventDefault();
       toFirstBox(item);
     } else if (action === 'open') {
-      const record = recordOf(item);
-      if (record === undefined) return;
       event.preventDefault();
-      router.push(record.href);
+      void loadItem().then((m) => {
+        const record = m.recordOf(item);
+        if (record !== undefined) router.push(record.href);
+      });
     } else {
       const decision = action === 'approve' ? 'approve' : lesserDecision(item);
       const fits =
@@ -345,23 +361,6 @@ export function InboxScreen({
       event.preventDefault();
       setAsking({ itemId: item.id, decision, from: event.target as HTMLElement });
     }
-  }
-
-  /** What a deciding key asks: the act in its own words, and what follows. */
-  function questionOf(item: InboxItemDto, decision: InboxDecision): DecisionQuestion {
-    const kind = kindOf(groupOf(item));
-    const act =
-      decision === 'dismiss'
-        ? t('item.notNeeded')
-        : t(`kinds.${kind}.${decision === 'approve' ? 'approve' : 'reject'}`);
-    return {
-      title: t('ask.title', { act }),
-      intro:
-        decision === 'approve'
-          ? t(`kinds.${kind}.happens`)
-          : t(decision === 'complete' ? 'ask.done' : 'ask.leaves'),
-      confirm: act,
-    };
   }
 
   const heldItem = hold.held === null ? undefined : list.known[hold.held.input.itemId];
@@ -579,8 +578,10 @@ export function InboxScreen({
       </div>
       {inOrder.length === 0 ? null : <KeysHelp />}
       {asking === undefined || askedItem === undefined || away.has(askedItem.id) ? null : (
-        <DecisionDialog
-          question={questionOf(askedItem, asking.decision)}
+        <InboxQuestion
+          item={askedItem}
+          decision={asking.decision}
+          draft={drafts[askedItem.id]}
           returnFocusTo={() => [
             // Where the key was pressed: the open item, or a row of the list.
             asking.from,
@@ -593,9 +594,7 @@ export function InboxScreen({
           onClose={() => {
             setAsking(undefined);
           }}
-        >
-          <Asked item={askedItem} draft={drafts[askedItem.id]} />
-        </DecisionDialog>
+        />
       )}
       {adding === undefined ? null : (
         <AddTogether
@@ -694,35 +693,6 @@ function Row({
         <span className="text-text-muted text-caption">{company}</span>
       )}
       {refused ? <span className="text-danger font-medium">{t('notSent')}</span> : null}
-    </>
-  );
-}
-
-/** What a key's question tells an item by: whom it is about, and the words that would go. */
-function Asked({ item, draft }: { item: InboxItemDto; draft: InboxDraft | undefined }) {
-  const words = useInboxWords();
-  const body = item.fields.find((f) => f.name === 'body' || f.name === 'title');
-  const typed = body === undefined ? null : (draft?.[body.name] ?? body.value);
-  const times = boxesOf(item).flatMap(({ kind, name, value }) => {
-    const local = draft?.[name];
-    const at = local === undefined ? value : dueFromLocal(local);
-    return kind === 'date_time' && at != null ? [{ name, at }] : [];
-  });
-  return (
-    <>
-      <p className="font-medium">{words.whom(item)}</p>
-      {typed === null || typed === '' ? null : (
-        <p className="break-words whitespace-pre-line">{typed}</p>
-      )}
-      {times.length === 0 ? null : (
-        <p className="flex flex-wrap gap-x-4">
-          {times.map(({ name, at }) => (
-            <DateTime key={name} value={at} />
-          ))}
-        </p>
-      )}
-      <WroteAgain item={item} live newTab />
-      <ItemFacts item={item} />
     </>
   );
 }

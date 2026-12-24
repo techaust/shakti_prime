@@ -10,10 +10,8 @@ import { Button, StatusBadge, toast } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { ChangeIcon, CloseIcon, DownloadIcon, LookIcon, TryAgainIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
-import { NoticeBand } from '@shakti/ui/notice-band';
 import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
-import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -29,17 +27,18 @@ import {
 import { formatDate } from '../../screens/format';
 import { filesHref, ruleHref } from '../../screens/knowledge';
 import { useOpenFile } from '../files/use-open-file';
-import { ErrorFact, FailureMessage } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
-import { useLeaveGuard } from '../screens/use-leave-guard';
+import { askBeforeLeaving } from '../screens/unsaved';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
-import { CORRECT_FORM } from './correct-words';
 import { FileText } from './file-text';
-import { RecordingPlayer } from './recording-player';
+import { CORRECT_FORM } from './parts';
 
 // Only who may change the vault corrects a recording, and seldom.
 const CorrectWords = dynamic(() => import('./correct-words').then((m) => m.CorrectWords));
+const RecordingPlayer = dynamic(() => import('./recording-player').then((m) => m.RecordingPlayer));
+const FileStanding = dynamic(() => import('./file-standing').then((m) => m.FileStanding));
 
 /** How often the file is read again while it is being transcribed and read. */
 const REFRESH_MS = 4_000;
@@ -98,10 +97,8 @@ export function KnowledgeFileScreen({
   const [readAt, setReadAt] = useState(0);
   const [now, setNow] = useState(0);
   const [correcting, setCorrecting] = useState(false);
-  const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [archiving, setArchiving] = useState(false);
-  const guard = useLeaveGuard(touched);
   const said = useRef<HTMLDivElement>(null);
   const opener = useOpenFile(openKnowledgeFile);
   const again = useCommand(reindexKnowledgeFile);
@@ -142,7 +139,6 @@ export function KnowledgeFileScreen({
 
   const stopCorrecting = () => {
     setCorrecting(false);
-    setTouched(false);
     setSaving(false);
     // The box has gone with the keyboard's place in it.
     requestAnimationFrame(() => said.current?.focus());
@@ -240,7 +236,7 @@ export function KnowledgeFileScreen({
               <Button
                 variant="secondary"
                 onClick={() => {
-                  guard.ask(stopCorrecting);
+                  askBeforeLeaving(stopCorrecting);
                 }}
               >
                 {t('correcting.cancel')}
@@ -254,9 +250,11 @@ export function KnowledgeFileScreen({
               : { more: <PageMore label={t('file.more', { title: file.title })} items={more} /> }),
           })}
     >
-      {guard.question}
       <FailureMessage failure={opener.failure ?? again.failure} />
-      <Standing file={file} />
+      {/* Read out when it changes: the page reads the file again by itself. */}
+      <div role="status" className="empty:hidden">
+        {file.state === 'indexed' ? null : <FileStanding file={file} />}
+      </div>
       <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-8">
           {recording && readable ? (
@@ -281,7 +279,6 @@ export function KnowledgeFileScreen({
                   <CorrectWords
                     file={file}
                     entityId={keeper.entityId}
-                    onTouched={setTouched}
                     onPending={setSaving}
                     onSaved={(updated) => {
                       setFile((was) => ({ ...was, ...updated }));
@@ -368,26 +365,6 @@ export function KnowledgeFileScreen({
           ]),
     ];
   }
-}
-
-/** Where a file stands when it is not simply ready, and why, at the top of its page. */
-function Standing({ file }: { file: KnowledgeFileDto }) {
-  const t = useTranslations('knowledge.file');
-  const why = file.errorReason === null ? undefined : <ErrorFact reason={file.errorReason} />;
-  // Read out when it changes: the page reads the file again by itself.
-  return (
-    <div role="status" className="empty:hidden">
-      {file.state === 'waiting' ? (
-        <WaitBand tone="others" title={t('waiting.title')} detail={t('waiting.detail')} />
-      ) : file.state === 'failed' ? (
-        <WaitBand tone="failed" title={t('notRead')} detail={why} />
-      ) : file.state === 'unavailable' ? (
-        <WaitBand tone="others" title={t('waitsForSearch')} detail={why} />
-      ) : file.state === 'archived' ? (
-        <NoticeBand tone="plain" title={t('archived.title')} detail={t('archived.detail')} />
-      ) : null}
-    </div>
-  );
 }
 
 /** The rules a file gave, each opening in the Playbook. */

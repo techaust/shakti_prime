@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { foundPiece, markFound } from './found-words';
 import {
   fileHref,
   filesHref,
   filesLook,
   filesOf,
-  foundPiece,
   idParam,
-  markFound,
   nameOfFile,
   partParam,
 } from './knowledge';

@@ -2,15 +2,18 @@
 
 import type { KnowledgeFileTextDto } from '@shakti/contracts';
 import { Button, cn } from '@shakti/ui';
-import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { getKnowledgeFileText } from '../../actions/knowledge';
 import { partId } from '../../screens/knowledge';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { Marked } from './marked';
 import { PARTS_PER_READ } from './parts';
+
+// Both only for a file that was opened at a place: the words marked, and a place that is gone.
+const Marked = dynamic(() => import('./marked').then((m) => m.Marked));
+const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
 
 /**
  * The text of a file as it was read, in order, as plain text: twenty parts at a time, before and
@@ -106,7 +109,7 @@ export function FileText({
               </h3>
             )}
             <p className="break-words whitespace-pre-line">
-              {here ? <Marked text={part.text} find={find} /> : part.text}
+              {here && find !== '' ? <Marked text={part.text} find={find} /> : part.text}
             </p>
           </section>
         );
