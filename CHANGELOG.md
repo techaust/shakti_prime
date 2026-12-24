@@ -17,6 +17,11 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#489** (24-12-2026) The papers in their new layout (vs-print): the quotation, proforma, delivery challan, purchase order, count sheet, handover kit and salary sheet say what they are, whom they are for and what to pay or do, with each page numbered; a cancelled paper says so on every page; a payment the customer's loan holds back is not asked for; a print that ends late never replaces a newer one. Migrations 0474 to 0476.
+- **#488** (24-12-2026) Two slices:
+  - fu-visit-cancelled: the customer of a cancelled visit is told on WhatsApp, by the day they were last told, and where that fails somebody in the office gets a notice to call, once. Migrations 0472 and 0473;
+  - fu-camera-microphone: the site's own header lets its own pages ask for the camera and the microphone, which it had forbidden everywhere, so a talk can hear and a serial number can be scanned.
+- **#487** (24-12-2026) The new menu, top bar and page layouts (vs-shell): a menu cut to each person's work, their name at its foot with what is theirs, a bar with the day's pages on a phone, one page of settings, and five shared layouts; "Not now" in place of "Cancel" in a question.
 - **#486** (24-12-2026) Two slices, and one test of the masking that no longer fails by chance:
   - fu-leave-cancel: HR cancels approved leave, all of it or from a day on, after a question that names the days that come back, the visits it touches and the salary sheets already made, and a person takes back leave nobody has decided; the balance, the visit schedule and the salary check follow; whoever books visits is told of approved leave from today on, never of days gone by nor of its kind; a visit saved over leave names the clash and needs a reason. Migrations 0466 to 0469;
   - fu-team-day: a team's figures count each person's work of the days they were in the team, and the team lead's Home says who joined, left or came back; where nobody has a target the list says why. Migrations 0470 and 0471;
