@@ -271,7 +271,7 @@ If it was not you
 Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too. If very many were typed within an hour, you may have to wait as long wherever you sign in.
 
 To find the box yourself
-Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then open the menu of your account and choose "${en.shell.changePassword}".
+Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then press your name at the foot of the menu and choose "${en.shell.person.password}".
 
 ${FOOT}`);
     expectSameLetter(mail, button);

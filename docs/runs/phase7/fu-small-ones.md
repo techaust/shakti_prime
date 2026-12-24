@@ -255,3 +255,7 @@ The review holds for 22980ee83. At its end `fix/fu-small-ones` stood at `5b569b5
 - **Nothing else in the slice:** no migration, permission or package. The change of `reassign-all.ts` is the one beyond the brief, and is named in the report.
 
 **Not checked:** the screens in a browser, light, dark and phone, and any picture (read, and drawn by the unit tests only); the full security suite, typecheck, lint, build and journeys; the search of point 8 by running; the letter as a mail program shows it; error reports to Sentry by running; seat 3's last points.
+
+### 24-12-2026, the lead: the last points taken, and the merge
+
+Taken as built, point 6 the other way round included: an Inventory Manager reads every customer of the company, and the case now says so. The chance failure is mended in its own case: a caller with no lead types seven digits, which no made-up name holds; the General Manager still types four. The note kept in the answer to a correction of attendance goes with the other notes named under "seat 3: done". `main` at `63a819c69` is in.

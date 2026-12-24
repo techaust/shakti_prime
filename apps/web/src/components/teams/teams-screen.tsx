@@ -23,6 +23,7 @@ import { loadTeams } from '../../actions/teams';
 import { personHref } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
+import { Page } from '../shell/page';
 import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { ArchiveTeamForm, NewTeamForm, RenameTeamForm } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';
@@ -39,10 +40,11 @@ type Open =
 const peoplePlace = (teamId: string) => `people:${teamId}`;
 
 /**
- * Admin › Teams: the button that adds one; who should be in a team and is not; the teams, each with
- * its company, who leads it, how many are in it and its state; and who may do without one. The people of a team open in a sheet, each leading to their row in Team
- * members, where the team is changed, with the open leads that people who left it have left on it;
- * for whoever does not see every lead the page says so, in place of a number.
+ * The Teams page, with the button that adds one in its header: who should be in a team and is not;
+ * the teams, each with its company, who leads it, how many are in it and its state; and who may do
+ * without one. The people of a team open in a sheet, each leading to their row in Team members,
+ * where the team is changed, with the open leads that people who left it have left on it; for
+ * whoever does not see every lead the page says so, in place of a number.
  * A change reads the page's data again.
  */
 export function TeamsScreen({
@@ -83,15 +85,9 @@ export function TeamsScreen({
     load(() => loadTeams(), setData);
   };
 
-  const add = (
-    <Button
-      onClick={() => {
-        setOpen({ kind: 'add' });
-      }}
-    >
-      {t('add')}
-    </Button>
-  );
+  const openAdd = () => {
+    setOpen({ kind: 'add' });
+  };
 
   const columns: DataGridColumn<TeamRowDto>[] = [
     { id: 'name', header: t('columns.name'), primary: true, cell: (row) => row.name },
@@ -201,17 +197,15 @@ export function TeamsScreen({
   const dialog = open === undefined || open.kind === 'people' ? undefined : open;
   const live = new Set(data.teams.filter((x) => x.archivedAt === null).map((x) => x.entityId));
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex justify-end">
-        <Button
-          ref={places.ref(ADD)}
-          onClick={() => {
-            setOpen({ kind: 'add' });
-          }}
-        >
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      primary={
+        <Button ref={places.ref(ADD)} onClick={openAdd}>
           {t('add')}
         </Button>
-      </div>
+      }
+    >
       <FailureMessage failure={failure} />
       <WithoutTeam
         people={data.withoutTeam}
@@ -229,7 +223,9 @@ export function TeamsScreen({
         columns={columns}
         rows={data.teams}
         rowKey={(row) => row.id}
-        empty={<EmptyState message={t('empty')} action={add} />}
+        empty={
+          <EmptyState message={t('empty')} action={<Button onClick={openAdd}>{t('add')}</Button>} />
+        }
       />
       <WorksWithoutTeam people={data.withoutTeam} companyNames={companyNames} />
 
@@ -298,7 +294,7 @@ export function TeamsScreen({
           </SheetContent>
         ) : null}
       </Sheet>
-    </div>
+    </Page>
   );
 }
 
