@@ -845,6 +845,8 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
 
   // While a stop is still to come it can be taken back, and not stopped again (finding 3).
   const last = monthLater(3);
+  // The notice would lie over the menu.
+  await noNotice(page);
   await chooseMore(page, `Orders for ${role}`, 'Stop');
   const stopping = page.getByRole('alertdialog', { name: `Stop the rule of ${role} for orders?` });
   await stopping.getByLabel('Stop from').selectOption(last);
@@ -859,6 +861,8 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
   await expect(section).not.toContainText(`Stops from ${monthOf(last)}`);
   await expect(section).toContainText(`From ${monthOf(last)}`);
   await expect(more).toBeFocused();
+
+  await noNotice(page);
 
   // A change starts from the rule there is, and says what it takes the place of.
   await section.getByRole('link', { name: `Change Orders for ${role}` }).click();
