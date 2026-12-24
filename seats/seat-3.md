@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 24-12-2026 12:09 UTC
+updated: 24-12-2026 15:38 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 906
@@ -19,10 +19,10 @@ wait_for: none
 done_when: report: vs-money fixes
 note: Beside the small ones, and first when both need the machine. Its builder has two other pieces under way, so this round is yours: the brief, the report and the review whole, then findings 1 to 3 first: a sum paid, matched or shown that is not the one the person read. The reviews that wait for you come after it.
 
-lane: 935
+lane: 988
 role: fix
-branch: fix/fu-small-ones
-run_file: docs/runs/phase7/fu-small-ones.md
+branch: feat/vs-people
+run_file: docs/runs/phase7/vs-people.md
 wait_for: none
-done_when: report: fu-small-ones last points
-note: Short, before or beside the money area's fixes: what waited for the joined customers is on main now.
+done_when: report: vs-people last mends
+note: Start now, short: A to D of seat 19's check, A first. The lead's word stands at the end of the reports. The people settings wait for this branch.
