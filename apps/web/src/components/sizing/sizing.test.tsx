@@ -1,4 +1,4 @@
-import { SizingDto, type PumpSizingInputs } from '@shakti/contracts';
+import { SizingDto, SizingReviewGapSchema, type PumpSizingInputs } from '@shakti/contracts';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop } from '@shakti/domain';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -103,6 +103,18 @@ describe('SizingResult', () => {
     expect(html).toContain(en.sizing.result.outOfBounds);
     expect(html).toContain(en.sizing.reason.head_above_curve.replaceAll("'", '&#x27;'));
     expect(html).not.toContain('head_above_curve');
+  });
+
+  it('says when nobody is there to review a result outside its limits, and only then', () => {
+    const outside = pumpSizing({ ...PUMP_INPUTS, staticLevelM: 60 });
+    const sentences = en.sizing.result.nobodyToReview;
+    const plain = render(<SizingResult sizing={outside} />);
+    for (const why of SizingReviewGapSchema.options) {
+      expect(plain).not.toContain(sentences[why]);
+      const html = render(<SizingResult sizing={{ ...outside, nobodyToReview: why }} />);
+      expect(html).toMatch(/<p role="status"[^>]*>/);
+      expect(html).toContain(sentences[why]);
+    }
   });
 
   it('shows a surface pump’s suction lift against its limit, and says when the water is too deep', () => {

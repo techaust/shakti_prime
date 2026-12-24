@@ -9,7 +9,7 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import type { SyntheticEvent } from 'react';
 import { listScoreRules, setScoreRules } from '../../actions/crm-settings';
 import {
   SCORE_FACTORS,
@@ -25,15 +25,19 @@ import {
   type RuleDraft,
 } from '../../screens/pipeline-settings';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
 import type { CompanyChoice } from './pipeline-settings-screen';
-import { ScopePicker, type ScopeValue } from './scope-picker';
+import { ScopePicker } from './scope-picker';
+import { useEditedScope } from './use-edited-scope';
 
 const checkbox = 'accent-accent size-4 shrink-0 cursor-pointer';
 
 /**
  * The lead score rules of one scope, edited as a list and saved as a set (`crm.score_rule.set`),
- * which scores the scope's open leads again in the same change.
+ * which scores the scope's open leads again in the same change. While a scope's rules are read,
+ * and when they do not load, nothing is shown or saved. Choosing another scope, or leaving
+ * the page, with changes not saved asks first.
  */
 export function ScoreRulesEditor({
   companies,
@@ -45,20 +49,15 @@ export function ScoreRulesEditor({
   initial: ScoreRuleDto[];
 }) {
   const t = useTranslations('pipelineSettings');
-  const [scope, setScope] = useState<ScopeValue>({ company: 'group', segment: 'all' });
-  const [drafts, setDrafts] = useState<RuleDraft[]>(() => initial.map(ruleDraft));
-  const read = useQuery<ScoreRuleDto[]>();
-  const save = useCommand(setScoreRules);
-
-  function choose(next: ScopeValue) {
-    setScope(next);
-    read.load(
-      () => listScoreRules(scopeOf(next.company, next.segment)),
-      (rules) => {
-        setDrafts(rules.map(ruleDraft));
-      },
-    );
-  }
+  const list = useEditedScope<RuleDraft>(
+    () => initial.map(ruleDraft),
+    async (next) => {
+      const read = await listScoreRules(scopeOf(next.company, next.segment));
+      return read.ok ? { ok: true, data: read.data.map(ruleDraft) } : read;
+    },
+  );
+  const { scope, rows: drafts, edit: setDrafts } = list;
+  const save = useCommand(setScoreRules, `${scope.company}/${scope.segment}`);
 
   function change(rowId: string, patch: Partial<RuleDraft>) {
     setDrafts((all) => all.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)));
@@ -66,72 +65,76 @@ export function ScoreRulesEditor({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (save.pending || read.pending) return;
-    save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (list) => {
-      setDrafts(list.rules.map(ruleDraft));
-      toast.success(t('rulesSaved', { count: list.rescored }));
+    if (save.pending || drafts === undefined) return;
+    save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
+      list.saved(drafts, saved.rules.map(ruleDraft));
+      toast.success(t('rulesSaved', { count: saved.rescored }));
     });
   }
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
-    >
-      <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={choose} />
-      <FailureMessage failure={read.failure} />
-      {drafts.length === 0 ? (
-        <EmptyState message={t('rulesEmpty')} />
-      ) : (
-        <ol className="flex flex-col gap-3" aria-busy={read.pending || undefined}>
-          {drafts.map((d, i) => (
-            <li key={d.rowId}>
-              <RuleRow
-                draft={d}
-                number={i + 1}
-                sources={sources}
-                onChange={(patch) => {
-                  change(d.rowId, patch);
-                }}
-                onRemove={() => {
-                  setDrafts((all) => all.filter((x) => x.rowId !== d.rowId));
-                  const next = drafts[i + 1] ?? drafts[i - 1];
-                  setTimeout(() => {
-                    document
-                      .getElementById(
-                        next === undefined ? 'rules-add' : `rule-${next.rowId}-factor`,
-                      )
-                      ?.focus();
-                  });
-                }}
-              />
-            </li>
-          ))}
-        </ol>
-      )}
-      <FailureMessage failure={save.failure} />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Button
-          id="rules-add"
-          type="button"
-          variant="secondary"
-          disabled={read.pending}
-          onClick={() => {
-            const rowId = crypto.randomUUID();
-            setDrafts((all) => [...all, emptyRule(rowId)]);
-            setTimeout(() => {
-              document.getElementById(`rule-${rowId}-factor`)?.focus();
-            });
-          }}
-        >
-          {t('addRule')}
-        </Button>
-        <Button type="submit" pending={save.pending} disabled={read.pending}>
-          {t('saveRules')}
-        </Button>
-      </div>
-    </form>
+    <>
+      <form
+        onSubmit={submit}
+        noValidate
+        className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
+      >
+        <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={list.choose} />
+        {drafts === undefined ? (
+          <ListWait failure={list.failure} boxId="rules-company" onRetry={list.retry} />
+        ) : drafts.length === 0 ? (
+          <EmptyState message={t('rulesEmpty')} />
+        ) : (
+          <ol className="flex flex-col gap-3">
+            {drafts.map((d, i) => (
+              <li key={d.rowId}>
+                <RuleRow
+                  draft={d}
+                  number={i + 1}
+                  sources={sources}
+                  onChange={(patch) => {
+                    change(d.rowId, patch);
+                  }}
+                  onRemove={() => {
+                    setDrafts((all) => all.filter((x) => x.rowId !== d.rowId));
+                    const next = drafts[i + 1] ?? drafts[i - 1];
+                    setTimeout(() => {
+                      document
+                        .getElementById(
+                          next === undefined ? 'rules-add' : `rule-${next.rowId}-factor`,
+                        )
+                        ?.focus();
+                    });
+                  }}
+                />
+              </li>
+            ))}
+          </ol>
+        )}
+        <FailureMessage failure={save.failure} />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <Button
+            id="rules-add"
+            type="button"
+            variant="secondary"
+            disabled={drafts === undefined}
+            onClick={() => {
+              const rowId = crypto.randomUUID();
+              setDrafts((all) => [...all, emptyRule(rowId)]);
+              setTimeout(() => {
+                document.getElementById(`rule-${rowId}-factor`)?.focus();
+              });
+            }}
+          >
+            {t('addRule')}
+          </Button>
+          <Button type="submit" pending={save.pending} disabled={drafts === undefined}>
+            {t('saveRules')}
+          </Button>
+        </div>
+      </form>
+      {list.question}
+    </>
   );
 }
 

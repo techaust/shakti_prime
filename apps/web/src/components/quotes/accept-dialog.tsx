@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { acceptQuote } from '../../actions/orders';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
@@ -43,7 +44,7 @@ export function AcceptDialog({
 }) {
   const t = useTranslations('orders.accept');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(acceptQuote);
   const [signed, setSigned] = useState<string | undefined>();
@@ -74,7 +75,7 @@ export function AcceptDialog({
           checkingLong: t('checkingLong'),
           ready: t('ready'),
           failed: files('uploader.failed'),
-          error: (key) => errors(key),
+          error: sayError,
         },
         (fileId) => {
           recorded.current = fileId;
