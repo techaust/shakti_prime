@@ -2864,7 +2864,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
 
   it('is left to the next look when its entries cannot be compared', () => {
     const result = look({
-      scene: { ...locked(relocked(...BUMPED)), judgingFails: true },
+      scene: { ...locked(relocked(['uuid: ^11.1.1', 'uuid: ^12.0.0'])), judgingFails: true },
       labels: [],
     });
     expect(result.calls).toEqual([]);
