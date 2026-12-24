@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026 |
-| State | early check done: the table of point 1 and its mend, points 4 and 5, the three suites passed. Seat 19 goes straight on with the frame's part on this branch, as the lead's note of lane 858 says |
-| Next step | the lead reads the early check; seat 19 takes in `main` and `feat/vs-shell` and builds points 1 to 3 in the frame |
+| State | built, early check approved, the frame's part done; the three suites and the journeys with their pictures passed but for two pictures that are newer on `main` |
+| Next step | the review; then the join with `main`, as "For the lead" at the end of the report says |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -146,7 +146,7 @@ Also on the branch, not part of the early check: the server and stylesheet part 
 3. **The two finds outside this slice belong here after all, since both are about two places at once:** the form for a person's roles gets the fingerprint the role editor has, so that a second save says what changed meanwhile; and a download opened after the sign-in ended leads to the sign-in page and back, never to an empty page.
 4. Report `done` with the journeys, and the pictures that change.
 
-### 24-12-2026, seat 19 (cloud worktree, lane 902): the frame's part, seen in the browser, waiting for the three suites
+### 24-12-2026, seat 19 (cloud worktree, lane 902): the frame's part, done
 
 `main` (at #485) and `feat/vs-shell`'s newest are taken in. The contrast migration is now `0472_contrast_until_chosen`, after `0471_fu_team_day_rls`; it is the same migration as the one the lead read as 0455.
 
@@ -200,7 +200,7 @@ Light and dark, at 1280, 400 and 320 px, each also with text at twice its size: 
 None is expected, and none is new: no page looks different as it opens. The seed now leaves the contrast unchosen, which looks the same on a device that asks for nothing. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
 
 #### Checks
-Run in the cloud worktree, through the lock, on a480d7b11 unless a line says otherwise. The coordinator ran the three suites whole and 14 specs with their pictures on 66b1db980; what they found is mended below, and the web suite, `shadow-pack` and `public` are to run again on that.
+Run in the cloud worktree, through the lock, on a480d7b11 unless a line says otherwise. The coordinator ran the three suites whole and 14 specs with their pictures on 66b1db980; what they found is mended below, and the web suite, `shadow-pack` and `public` ran again on bd0b9c488. Nothing under `packages` changed between the two.
 
 | Check | Result |
 |---|---|
@@ -222,12 +222,14 @@ Run in the cloud worktree, through the lock, on a480d7b11 unless a line says oth
 | `two-tabs` (11 journeys), computer and phone, no second try | all passed; the reading place six times over as well |
 | `profile`, `teams`, `leave-guard`, computer and phone | passed on ddfc3b804, before the last change to the reading place |
 | `session`, `salary-sheet`, `roles`, `calling`, `ask`, `voice`, `voice-command`, computer | passed on ddfc3b804 |
-| `purchase-orders`, computer | passed in the whole run; on ddfc3b804 two failed, sending and receiving an order, which a database allows once: to be seen again on a fresh one |
+| `purchase-orders`, computer | passed in the whole run; on ddfc3b804 two failed, sending and receiving an order, which a database allows once; they passed on a fresh one in the coordinator's run on 66b1db980 |
 | Every journey, computer, without comparing pictures | on 9badd0d3a: 695 passed, 12 skipped, 6 failed. The six were this slice's own new journeys, mended since |
 | `two-tabs` with the listener off | 8 journeys fail as they should: no question, no move. A ninth failed on the daily cap for feedback, which the runs had used up |
 | "Waits until the person has stopped typing", with the wait and the first moment off | fails as it should: a letter and a space of the name are lost |
+| The web suite whole, by the coordinator, on bd0b9c488, a fresh database | 933 passed, 3 skipped (81 files) |
 | 14 specs in the Linux image with their pictures, by the coordinator, on 66b1db980 | light 134 passed, 10 skipped; dark 133 passed, 1 failed, 10 skipped; phone 136 passed, 1 failed, 7 skipped. Both failures are `shadow-pack.spec.ts:34`, below |
 | `shadow-pack` and `public`, dark, light and phone, on the mend, without comparing pictures | passed |
+| `shadow-pack` and `public` in the Linux image with their pictures, by the coordinator, on bd0b9c488, a fresh database each | light 42 passed; dark 42 passed, the print from dark among them; phone 41 passed, 1 failed: only the two pictures that are newer on `main`, below |
 
 What the browser found, mended since: the question took a key meant for the form; an item looked for in a form did not count as work; the reading place was lost while a list was still coming; the seed gave everybody a chosen contrast; the feedback journeys shared one person's daily cap with `help.spec.ts` and are now the Executive's.
 
@@ -237,6 +239,22 @@ What the browser found, mended since: the question took a key meant for the form
   - What was seen, in PDFs Chromium made of both pages from a dark screen: with background graphics on, a black band round the paper, the text on white and readable; with them off, all white. The privacy notice has the band only where the printer's margins are set, the review sheet always, as it sets its own. With the mend all are white. The backup codes use the same part and were not printed; no printer and no other browser was tried.
   - What catches it: `public.spec.ts` now reads the root's scheme on paper in every project, and `shadow-pack.spec.ts` reads it in the dark project. The unit tests read only the rule's words. The check in `shadow-pack` was new in this slice and had been run in light and on the phone alone.
 - **Phone pictures `concierge-review` and `concierge-review-print`:** not of this slice. The run's pictures equal `main`'s newer ones, which this branch does not hold; the difference goes when `main` is taken in. No picture was changed.
+
+#### For the lead
+- **A fault of `main`, mended here:** `LightOnPaper` does not make the root light in a dark theme, so the privacy notice prints a black band round the paper from a dark screen with background graphics on and margins set.
+- **The join takes `main`'s newer pictures** `concierge-review` and `concierge-review-print` (phone). None was remade here.
+- **Migration `0472_contrast_until_chosen`** is to be renumbered after `main`'s last one. The release order named in the early check stands: once something is deployed, the code goes out one release before it.
+- **`/calling` stands at 198.7 of 199 kB.** `feat/vs-shell-panels` works in the same frame and may go over when the two meet.
+- **What a tab loses that moves by itself** is listed above: rows added by "Show more", which sections were open, a filter of the company left, and a choice made by buttons alone on a page that guards nothing.
+- **Two early-check points are closed:** the later save of a person's roles, and the empty 401 of a download.
+- **Not run:** the lint of the whole repository in one run; the `web` unit tests whole on the last commits (`src/app` and `src/components` ran); every journey on the last code (the computer's ran whole on 9badd0d3a, the phone's and dark's never whole); Lighthouse; a screen reader (only what the browser hands to one was read); a real printer, the print dialog, the backup codes on paper; a browser other than Chromium; a real phone.
+
+#### For the reviewer
+- **`auditOfForm()`** in `packages/domain/src/command/execute.ts`: a write is refused when every company record it changed is of a company the form was not opened for. Ten commands are not held by it, each with its reason in the early check.
+- **`rolesRead`**: required by the action, optional in the command, which compares after its lock.
+- **What counts as work in hand** (`work-in-hand.ts`), since what it misses is lost when the tab moves; and the wait and the first moment of the question (`pause.ts`, `first-moment.ts`).
+- **`useCommand()` fetches the way back to sign-in only when a sign-in has ended** (`screens/sign-in-after.ts`; the import line changed in ask, voice, the picture viewer and the held actions). If that code does not come, the person goes to sign-in without a way back.
+- **`downloadCaller()`**: only the path goes into the way back, never the query, and nothing is read before it.
 
 #### Skills
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
