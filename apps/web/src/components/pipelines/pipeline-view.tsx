@@ -6,7 +6,6 @@ import { Section } from '@shakti/ui/section';
 import { useFormatter, useTranslations } from 'next-intl';
 import { stageTone } from '../../screens/lead-board';
 import { listed } from '../../screens/settings-words';
-import { ColumnName } from '../settings-work/column-name';
 
 /** A stage's colour, as its column on the leads board has it. */
 const DOT: Record<ReturnType<typeof stageTone>, string> = {
@@ -61,7 +60,8 @@ export function PipelineView({
           },
           {
             id: 'needs',
-            header: <ColumnName short={t('needsShort')}>{t('needs')}</ColumnName>,
+            header: t('needs'),
+            phoneLabel: t('needsShort'),
             cell: (s) => (
               <span className="text-text-muted">
                 {s.kind !== 'open'
@@ -77,14 +77,8 @@ export function PipelineView({
             : [
                 {
                   id: 'leads',
-                  header:
-                    only === undefined ? (
-                      t('openLeads')
-                    ) : (
-                      <ColumnName short={t('openLeads')}>
-                        {t('openLeadsOf', { company: only })}
-                      </ColumnName>
-                    ),
+                  header: only === undefined ? t('openLeads') : t('openLeadsOf', { company: only }),
+                  phoneLabel: t('openLeads'),
                   align: 'end' as const,
                   numeric: true,
                   // A closing stage holds none, which is a dash for the eye and the words aloud.

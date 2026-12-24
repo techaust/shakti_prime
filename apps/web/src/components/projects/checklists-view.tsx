@@ -38,7 +38,7 @@ export function ChecklistsOfLine({
                 line: segment,
                 step: s.key,
               })}
-              className="hover:text-accent-text max-md:min-h-control-phone inline-flex max-md:-mt-2.75 max-md:-mb-1.5 items-center font-medium break-words underline-offset-4 hover:underline"
+              className="hover:text-accent-text font-medium break-words underline-offset-4 hover:underline"
             >
               {stepName(s)}
             </PageLink>
@@ -47,6 +47,7 @@ export function ChecklistsOfLine({
         {
           id: 'asked',
           header: t('asked'),
+          phoneLabel: null,
           cell: (s) =>
             s.current === null ? (
               <span className="text-text-muted">{t('none')}</span>
@@ -60,6 +61,7 @@ export function ChecklistsOfLine({
           id: 'changed',
           header: t('changed'),
           numeric: true,
+          phonePlace: 'line',
           cell: (s) =>
             s.current === null ? (
               <span className="text-text-muted">{t('neverChanged')}</span>
