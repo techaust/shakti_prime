@@ -474,6 +474,24 @@ Once, on that used database: `project-board-explain.ts --keep` and `approvals-ex
 
 Differences of a few milliseconds are the machine's: another agent was working on it.
 
+### 24-12-2026, seat 7 (lane 824): desktop light on the last merge
+In the Linux image, a new database, on the code of `b90eef78e`. **By my mistake the whole of the journeys ran, not the seven specs:** Playwright compares a bare `visits` with the whole path, and this folder is called `vs-visits`. Specs are named `e2e/visits.spec.ts` from now on. The run: **708 passed, 14 skipped, 1 failed, 4 not run behind it.** The pictures it wrote for specs that are not this slice's are put back.
+
+- **The one that failed was this slice's own journey**, the Field Engineer's queue: it still expected three papers to check. By the projects' new rule they stand under *Waiting for others* with no button, since the customer is not that engineer's, and the journey now says so.
+- **It showed a fault, mended with tests:** such a paper said "Someone who may see identity and bank papers checks it", of a photo of a roof. It says "Someone who looks after this customer checks it", and the paper's own page the same in its words.
+- **The cards stood two by two**, each time broken over three lines. They stand one under the other now, as drawn, for the free times and for the kinds of a paper.
+- After it, on the used database, `document-collection` and `schedule` passed (30 with the first two of `visits`). `visits` cannot run twice: its customer has the first run's message too. **So `visit-book-free-times` is still to be made in light.**
+
+| Picture | Beside the drawing |
+|---|---|
+| `schedule-book-clash` | the free times are cards, the chosen one marked |
+| `approvals-paper` | the kinds are cards, as drawn; they end 60 px short of what stands under them, since the kit puts two side by side where there is room |
+| `approvals` | the rows' buttons are whole |
+| `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back` | the stray strips over a closed fold are gone; *Load increase*, not needed, has no tick (vs-projects, its S17) |
+| the other twelve | not changed by a pixel that counts |
+
+**Scores in light:** *Book and move a visit* **9**, up from 8: the hour's box is the browser's own and may say AM and PM. *Papers and approvals* stays **8**: `ListFilters` still cuts "Papers, approvals and checks", the shell's. The others stand at 9. No other project is finished yet, so these mends call for no further verify run.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
