@@ -4,6 +4,7 @@ import { listAuditLog, listAuditPeople } from '../../../../actions/admin';
 import { ActivityScreen } from '../../../../components/activity/activity-screen';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
+import { screenNames } from '../../../../help/screen-names';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
 import { auditWindow, defaultWindow } from '../../../../screens/audit';
@@ -38,6 +39,7 @@ export default async function ActivityPage() {
           initialPage={page.data}
           initialPeople={people.data}
           companies={companyNames(access)}
+          screenNames={screenNames()}
         />
       ) : (
         <FailureMessage failure={firstFailure(page, people)} />

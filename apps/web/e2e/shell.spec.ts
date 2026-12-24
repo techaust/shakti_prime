@@ -1,12 +1,15 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
+  openPhoneMenu,
   projectName,
   showCompany,
   signedInAs,
+  snap,
   test,
 } from './support/fixtures';
 import {
@@ -18,7 +21,8 @@ import {
   seededUsers,
 } from './support/users';
 
-// The shell's search box, a change of company and a part of the shell that fails
+// The shell's menu, bars and header, its search box, a change of company, a part that fails and the
+// list of the settings
 // (docs/08-design-system.md §5, §6). The records are the snapshot company's own dealer and order.
 
 /** A customer of a tele-caller in the Sales Team Lead's team of company 1 (seed.ts). */
@@ -466,8 +470,8 @@ test.describe('a part of the shell that does not load', () => {
     {
       part: 'the account menu',
       says: "Your account menu didn't open.",
-      open: (page: Page) => page.getByRole('button', { name: 'Your account' }),
-      shows: (page: Page) => page.getByRole('menuitem', { name: 'Your profile' }),
+      open: (page: Page) => page.getByRole('button', { name: /^Your account: / }),
+      shows: (page: Page) => page.getByRole('menuitem', { name: 'Password and devices' }),
       on: 'every width',
     },
     {
@@ -480,8 +484,8 @@ test.describe('a part of the shell that does not load', () => {
     {
       part: 'the phone menu',
       says: "The menu didn't open.",
-      open: (page: Page) => page.getByRole('button', { name: 'Open menu' }),
-      shows: (page: Page) => page.getByRole('dialog', { name: 'Main menu' }),
+      open: (page: Page) => page.getByRole('button', { name: 'Menu', exact: true }),
+      shows: (page: Page) => page.getByRole('dialog', { name: 'Menu' }),
       on: 'phone',
     },
   ] as const;
@@ -494,6 +498,9 @@ test.describe('a part of the shell that does not load', () => {
       await page.goto('/leads/new');
       const name = page.getByLabel('Customer name');
       await (await hydrated(name)).fill('Half a form');
+      // On a phone the person's button is in the menu's sheet.
+      const inSheet = isPhone() && part === 'the account menu';
+      if (inSheet) await openPhoneMenu(page);
       await hydrated(open(page));
       const found = await loseScripts(page);
       await open(page).click();
@@ -506,6 +513,7 @@ test.describe('a part of the shell that does not load', () => {
       await expect(shows(page)).toBeVisible();
       await expect(message).toHaveCount(0);
       await page.keyboard.press('Escape');
+      if (inSheet) await page.keyboard.press('Escape');
       await expect(name).toHaveValue('Half a form');
     });
   }
@@ -522,5 +530,871 @@ test.describe('a part of the shell that does not load', () => {
     await found();
     await search.click();
     await expect(page.getByRole('dialog', { name: 'Search or go to a page' })).toBeVisible();
+  });
+});
+
+/** The menu at the side of a wide screen, or in a phone's sheet once it is open. */
+const mainMenu = (page: Page) => page.getByRole('navigation', { name: 'Main menu' });
+
+/** How far the page is wider than the screen, in pixels. */
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Text at twice its size, as a phone's own setting makes it: every size of the app is in `rem`. */
+const doubleTheText = (page: Page) =>
+  page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+/** The controls of a bar that stand over one another, or are cut off by the screen's edge. */
+const overlaps = (bar: Locator) =>
+  bar.evaluate((el) => {
+    const boxes = [...el.querySelectorAll('a, button')]
+      .map((control) => ({
+        name: control.getAttribute('aria-label') ?? control.textContent,
+        box: control.getBoundingClientRect(),
+      }))
+      .filter(({ box }) => box.width > 0);
+    const wrong = boxes.flatMap(({ name, box }, i) => {
+      const next = boxes[i + 1];
+      const over = next !== undefined && box.bottom > next.box.top && box.right > next.box.left + 1;
+      const cut = box.left < -1 || box.right > document.documentElement.clientWidth + 1;
+      return over || cut
+        ? [`${name}${cut ? ' is cut off' : ` stands over ${next?.name ?? ''}`}`]
+        : [];
+    });
+    return { count: boxes.length, wrong };
+  });
+
+test.describe('the menu of a role with areas, as an Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('is walked by keyboard, with one area open at a time', async ({ page }) => {
+    test.skip(isPhone(), 'a phone has no side menu');
+    await page.goto('/leads');
+    const menu = mainMenu(page);
+    const area = (name: string) => menu.getByRole('button', { name, exact: true });
+    await expect(menu.getByRole('link')).toHaveText([
+      'Home',
+      'Orders',
+      'Payments due',
+      'Leads',
+      'Reports',
+      'Settings',
+    ]);
+    await expect(menu.getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page');
+    // Leads is pinned, so no area is open.
+    await expect(menu.getByRole('button', { expanded: true })).toHaveCount(0);
+    await expect(menu.getByRole('button')).toHaveText([
+      'Sales',
+      'Stock',
+      'Buying',
+      'Projects',
+      'Money',
+      'People',
+      'Knowledge',
+    ]);
+
+    await (await hydrated(area('Stock'))).focus();
+    await page.keyboard.press('Enter');
+    await expect(area('Stock')).toHaveAttribute('aria-expanded', 'true');
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('Tab');
+    await expect(menu.getByRole('link', { name: 'Stock', exact: true })).toBeFocused();
+    await area('Buying').press('Space');
+    await expect(menu.getByRole('button', { expanded: true })).toHaveText(['Buying']);
+    await expect(menu.getByRole('link', { name: 'Dispatch' })).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(menu.getByRole('link', { name: 'Vendors' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(menu.getByRole('link', { name: 'Purchase orders' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  test('keeps its place, with the open page in sight on a low screen', async ({ page }) => {
+    test.skip(isPhone(), 'a phone has no side menu');
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.goto('/hr/salary-sheets');
+    const menu = mainMenu(page);
+    const open = menu.locator('[aria-current="page"]');
+    await expect(open).toHaveText('Salary sheets');
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await page.reload();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(menu.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
+
+    // Following a link moves nothing under the pointer.
+    const staff = await hydrated(menu.getByRole('link', { name: 'Staff' }));
+    const before = await staff.boundingBox();
+    await staff.click();
+    await expect(open).toHaveText('Staff');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await staff.boundingBox()).toEqual(before);
+  });
+
+  test('folded to icons it names each one, and an area opens it there', async ({ page }) => {
+    test.skip(isPhone(), 'a phone has no side menu');
+    await page.goto('/orders');
+    await (await hydrated(page.getByRole('button', { name: 'Collapse menu' }))).click();
+    const menu = mainMenu(page);
+    // The name is for the eye: the control says its own.
+    const shown = (name: string) =>
+      page.getByRole('complementary').locator('span.fixed').filter({ hasText: name });
+    await menu.getByRole('link', { name: 'Payments due' }).hover();
+    await expect(shown('Payments due')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await menu.getByRole('link', { name: 'Leads' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(menu.getByRole('button', { name: 'Sales' })).toBeFocused();
+    await expect(shown('Sales')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(shown('Sales')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // It stays folded on this device.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Expand menu' })).toBeVisible();
+    await (await hydrated(menu.getByRole('button', { name: 'Money' }))).click();
+    await expect(page.getByRole('button', { name: 'Collapse menu' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Job costs' })).toBeVisible();
+    await expect(menu.getByRole('button', { expanded: true })).toHaveText(['Money']);
+  });
+
+  test('its picture', async ({ page }) => {
+    await page.goto('/inventory/counts');
+    const menu = isPhone() ? await openPhoneMenu(page) : mainMenu(page);
+    await expect(menu.locator('[aria-current="page"]')).toHaveText('Stock counts');
+    await expectNoAxeViolations(page);
+    await snap(page, 'menu-executive', { element: menu, unmasked: true });
+  });
+});
+
+test.describe('the menu of a role with few screens, as a tele-caller', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('is one list, the daily screens first', async ({ page }) => {
+    await page.goto('/customers');
+    const menu = isPhone() ? await openPhoneMenu(page) : mainMenu(page);
+    await expect(mainMenu(page).getByRole('link')).toHaveText([
+      'Home',
+      'Calling',
+      'Leads',
+      'Messages',
+      'Customers',
+      'Quotes',
+      'Orders',
+      'Prices and items',
+      'Files',
+    ]);
+    await expect(mainMenu(page).getByRole('button')).toHaveCount(0);
+    await expect(menu.getByText('All work')).toHaveCount(0);
+    // A person of one company reads its name; there is nothing to choose.
+    if (!isPhone()) {
+      await expect(page.getByRole('banner').getByText('Shakti Supreme')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Choose a company$/ })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Talk to Shakti' })).toHaveCount(0);
+    }
+    await expectNoAxeViolations(page);
+    await snap(page, 'menu-tele-caller', { element: menu, unmasked: true });
+  });
+});
+
+test.describe("the bar at a phone's foot", () => {
+  test.beforeEach(() => {
+    test.skip(!isPhone(), 'a wider screen has the side menu');
+  });
+
+  test.describe('as an Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test("leads to the day's screens and opens the whole menu", async ({ page }) => {
+      await page.goto('/home');
+      const bar = page.getByRole('navigation', { name: 'Main screens' });
+      await expect(bar.locator('a, button')).toHaveText([
+        'Home',
+        'Orders',
+        'Payments',
+        'Leads',
+        'Menu',
+      ]);
+      for (const place of await bar.locator('a, button').all()) {
+        const box = await place.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThanOrEqual(44);
+      }
+      await snap(page, 'phone-bar', { element: bar, unmasked: true });
+      await (await hydrated(bar.getByRole('link', { name: 'Leads' }))).click();
+      await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+      await expect(bar.locator('[aria-current="page"]')).toHaveText('Leads');
+
+      const sheet = await openPhoneMenu(page);
+      await expectNoAxeViolations(page);
+      await sheet.getByRole('button', { name: 'Stock' }).click();
+      await sheet.getByRole('link', { name: 'Dispatch' }).click();
+      await expect(page).toHaveURL(/\/inventory\/dispatch$/);
+      await expect(sheet).toHaveCount(0);
+
+      // Closed without a choice, the keyboard is back on the button that opened it.
+      await openPhoneMenu(page);
+      await expect(sheet.getByRole('link', { name: 'Talk to Shakti' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(bar.getByRole('button', { name: 'Menu' })).toBeFocused();
+    });
+
+    test('keeps every page inside the screen, and nothing over anything', async ({ page }) => {
+      for (const path of ['/leads', '/settings', '/orders']) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        for (const width of [320, 360, 400]) {
+          await page.setViewportSize({ width, height: 640 });
+          // Counts as wide as they come, and a company with a long name.
+          await page.evaluate(() => {
+            for (const count of document.querySelectorAll('header [data-dynamic]')) {
+              count.textContent = '99+';
+            }
+            const name = [...document.querySelectorAll('header span')].find(
+              (span) => span.childElementCount === 0 && span.textContent === 'All companies',
+            );
+            if (name) name.textContent = 'Shakti Motor Pumps and Solar Works Private Limited';
+          });
+          const at = `${path} at ${String(width)}`;
+          expect(await tooWide(page), at).toBeLessThanOrEqual(0);
+          for (const role of ['banner', 'navigation'] as const) {
+            const bar =
+              role === 'banner'
+                ? page.getByRole('banner')
+                : page.getByRole('navigation', { name: 'Main screens' });
+            expect((await overlaps(bar)).wrong, `${at}, ${role}`).toEqual([]);
+          }
+        }
+      }
+    });
+
+    test('ends every page above it, and keeps the keyboard in sight', async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.goto('/leads');
+      await hydrated(page.getByRole('link', { name: 'Add lead' }));
+      const top = await page
+        .locator('[data-action-bar]')
+        .evaluate((bar) => bar.getBoundingClientRect().top);
+      const names = dataGrid(page, 'Leads').getByRole('link');
+      for (const link of (await names.all()).slice(0, 12)) {
+        await link.focus();
+        const box = await link.boundingBox();
+        expect(box === null ? NaN : box.y + box.height).toBeLessThanOrEqual(top);
+      }
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      const end = await page.getByRole('main').evaluate((main) => {
+        const last = [...main.querySelectorAll('a, button, li')]
+          .filter((el) => el.closest('[data-action-bar]') === null)
+          .map((el) => el.getBoundingClientRect().bottom);
+        return Math.max(...last);
+      });
+      expect(end).toBeLessThanOrEqual(top);
+    });
+  });
+
+  test.describe('as a Field Engineer', () => {
+    test.use(signedInAs('fieldEngineer'));
+
+    test('has fewer places for a role with fewer', async ({ page }) => {
+      await page.goto('/home');
+      const bar = page.getByRole('navigation', { name: 'Main screens' });
+      await expect(bar.locator('a, button')).toHaveText(['Home', 'Projects', 'Customers', 'Menu']);
+    });
+  });
+});
+
+test.describe('text at twice its size', () => {
+  test.use(signedInAs('executive'));
+
+  test('nothing overlaps, is cut or moves the page sideways', async ({ page }) => {
+    for (const path of ['/leads', '/settings']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await doubleTheText(page);
+      expect(await tooWide(page), path).toBeLessThanOrEqual(0);
+      expect((await overlaps(page.getByRole('banner'))).wrong, path).toEqual([]);
+    }
+    const account = await accountButton(page);
+    await account.click();
+    const items = page.getByRole('menu');
+    await expect(items.getByRole('menuitem', { name: 'Sign out' })).toBeAttached();
+    // On a small screen the menu scrolls inside itself, and its last line is in reach.
+    await page.keyboard.press('End');
+    await expect(items.getByRole('menuitem', { name: 'Sign out' })).toBeInViewport({ ratio: 0.9 });
+    const box = await items.boundingBox();
+    const screen = page.viewportSize();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? NaN)).toBeLessThanOrEqual(screen?.width ?? 0);
+  });
+});
+
+test.describe("the person's menu", () => {
+  // One person to a project, so that no other project turns the same switch at the same time.
+  const PEOPLE = [
+    { project: 'desktop-light', role: 'gm', several: false },
+    { project: 'desktop-dark', role: 'teamLead', several: true },
+    { project: 'phone', role: 'storeManager', several: false },
+  ] as const;
+
+  for (const { project, role, several } of PEOPLE) {
+    test.describe(`as ${role}`, () => {
+      test.use(signedInAs(role));
+
+      test('turns new leads on and off, and keeps what was chosen', async ({ page }) => {
+        test.skip(projectName() !== project, "this person is another project's own");
+        await page.goto('/home');
+        const account = await accountButton(page);
+        await account.click();
+        const line = page
+          .getByRole('menuitemcheckbox', {
+            name: several ? /^Shakti Motor Pumps/ : /^Taking new leads/,
+          })
+          .first();
+        const says = (on: boolean) =>
+          on ? 'On. New leads can come to you.' : 'Off. No new leads come to you.';
+        await expect(line).toContainText(/(On|Off)\./);
+        const first = (await line.getAttribute('aria-checked')) === 'true';
+        await expectNoAxeViolations(page, { include: '[role="menu"]' });
+        for (const on of [!first, first]) {
+          const saved = page.waitForResponse((answer) => answer.request().method() === 'POST');
+          await line.click();
+          await expect(line).toHaveAttribute('aria-checked', String(on));
+          await expect(line).toContainText(says(on));
+          await saved;
+          // Read afresh with the next opening.
+          await page.keyboard.press('Escape');
+          await expect(account).toBeFocused();
+          await account.click();
+          await expect(line).toContainText(says(on));
+          await expect(line).toHaveAttribute('aria-checked', String(on));
+        }
+      });
+    });
+  }
+
+  test.describe('as a tele-caller', () => {
+    // Nobody whose switch the journey above turns, which may run at the same time.
+    test.use(signedInAs('teleCaller'));
+
+    test('says when it could not read or save, and changes nothing', async ({ page }) => {
+      await page.goto('/home');
+      const account = await accountButton(page);
+      // The menu's own code first, so that only what it asks for is lost.
+      await account.click();
+      const line = page.getByRole('menuitemcheckbox', { name: /^Taking new leads/ });
+      await expect(line).toContainText(/(On|Off)\./);
+      const before = await line.getAttribute('aria-checked');
+      const lose = (route: Route) =>
+        route.request().method() === 'POST' ? route.abort() : route.fallback();
+      await page.route('**/home', lose);
+      await line.click();
+      await expect(
+        page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+      ).toBeVisible();
+      await expect(line).toHaveAttribute('aria-checked', before ?? '');
+
+      await page.keyboard.press('Escape');
+      await account.click();
+      await expect(line).toContainText("We couldn't check. Press to try again.");
+      await page.unroute('**/home', lose);
+      await line.click();
+      await expect(line).toContainText(/(On|Off)\./);
+      await expect(line).toHaveAttribute('aria-checked', before ?? '');
+    });
+  });
+
+  test.describe('as a store manager', () => {
+    test.use(signedInAs('storeManager'));
+
+    test('leads to their own work, whose screens are tabs', async ({ page }) => {
+      await page.goto('/home');
+      await (await accountButton(page)).click();
+      await page.getByRole('menuitem', { name: 'My work' }).click();
+      await expect(page).toHaveURL(/\/hr\/leave$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
+      await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+      // No line of this role's menu holds them, so the person's button is marked.
+      if (!isPhone()) {
+        await expect(page.getByRole('button', { name: /^Your account: / })).toHaveAttribute(
+          'aria-current',
+          'true',
+        );
+      }
+      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
+      await expect(page).toHaveURL(/\/expenses/);
+      await expectNoAxeViolations(page);
+    });
+  });
+
+  test.describe('as an Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test('holds one line for each company, and only for the one in view', async ({ page }) => {
+      await page.goto('/home');
+      await (await accountButton(page)).click();
+      const lines = page.getByRole('menuitemcheckbox', { name: /(On|Off)\. / });
+      await expect(lines).toHaveCount(4);
+      await expect(page.getByRole('menu')).toContainText('Executive, 4 companies');
+      await expectNoAxeViolations(page, { include: '[role="menu"]' });
+      await snap(page, 'person-menu', { element: page.getByRole('menu'), unmasked: true });
+      await page.keyboard.press('Escape');
+      if (isPhone()) await page.keyboard.press('Escape');
+      await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
+      await (await accountButton(page)).click();
+      await expect(lines).toHaveCount(1);
+      await expect(page.getByRole('menu')).toContainText(QUOTE_JOURNEY_COMPANY.name);
+    });
+  });
+});
+
+test.describe('changes nobody has saved, as an Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('are asked about before the shell leaves the page, and stay when it does not', async ({
+    page,
+  }) => {
+    test.slow();
+    await page.goto('/admin/roles/store_manager');
+    const seeLeads = await hydrated(page.getByLabel('See leads'));
+    const before = await seeLeads.inputValue();
+    const other = before === 'none' ? 'own' : 'none';
+    await seeLeads.selectOption(other);
+    const address = page.url();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    const company = page.getByRole('button', { name: /Choose a company$/ });
+    const keep = async (back: Locator) => {
+      await expect(question).toBeVisible();
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(question).toHaveCount(0);
+      await expect(back).toBeFocused();
+      await expect(seeLeads).toHaveValue(other);
+      expect(page.url()).toBe(address);
+    };
+    const choose = async () => {
+      await company.click();
+      await page.getByRole('menuitemradio', { name: 'RCREF' }).click();
+    };
+
+    await choose();
+    await expect(question).toBeVisible();
+    await expectNoAxeViolations(page);
+    await keep(company);
+    await expect(company).toContainText('All companies');
+
+    const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
+    await search.click();
+    const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+    await expect(palette.getByRole('combobox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
+    await search.click();
+    await palette.getByRole('combobox').fill('payments due');
+    await palette.getByRole('option', { name: 'Payments due' }).click();
+    await keep(search);
+
+    // On a phone the menu's sheet closes for the question, and the focus goes to what opened it.
+    const inMenu = page.getByRole('button', { name: 'Menu', exact: true });
+    const account = await accountButton(page);
+    await account.click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await keep(isPhone() ? inMenu : account);
+    // So do the three lines of the person's menu that lead elsewhere: it closes for the question.
+    const theirs = page.getByRole('menu');
+    for (const line of ['My work', 'Notification settings', 'Password and devices']) {
+      await (await accountButton(page)).click();
+      await theirs.getByRole('menuitem', { name: line }).click();
+      await expect(question).toBeVisible();
+      await expect(theirs).toHaveCount(0);
+      await keep(isPhone() ? inMenu : account);
+    }
+    if (isPhone()) {
+      const sheet = await openPhoneMenu(page);
+      await sheet.getByRole('link', { name: 'Orders' }).click();
+      await expect(question).toBeVisible();
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(seeLeads).toHaveValue(other);
+    }
+
+    // With no signal the page and its changes stay, and the next try asks again.
+    const lose = (route: Route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback();
+    await page.route('**/admin/roles/**', lose);
+    await choose();
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+    ).toBeVisible();
+    await expect(seeLeads).toHaveValue(other);
+    await page.unroute('**/admin/roles/**', lose);
+    await choose();
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(company).toContainText('RCREF');
+    await expect(page.getByLabel('See leads')).toHaveValue(before);
+    await showCompany(page, 'All companies');
+  });
+});
+
+test.describe('the frame for a keyboard, a small window and other eyes', () => {
+  test.use(signedInAs('executive'));
+
+  /** An element's place on the screen; it must be drawn. */
+  const boxOf = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (box === null) throw new Error('the part is not drawn');
+    return box;
+  };
+
+  test("a phone's menu starts at its first line, and help opened from it gives the focus back", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(), 'a wider screen has the side menu');
+    await page.goto('/home');
+    const open = await hydrated(
+      page.getByRole('navigation', { name: 'Main screens' }).getByRole('button', { name: 'Menu' }),
+    );
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog', { name: 'Menu' });
+    await expect(sheet.getByRole('link', { name: 'Home' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await sheet.getByRole('button', { name: 'Help for this screen' }).press('Enter');
+    const help = page.getByRole('dialog').filter({ hasText: 'Your feedback' });
+    await expect(help).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(help).toHaveCount(0);
+    await expect(open).toBeFocused();
+  });
+
+  test("one place alone is marked in a device's own contrast theme", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize(
+      isPhone() ? { width: 400, height: 860 } : { width: 1536, height: 860 },
+    );
+    /** The lines of a list whose border can be seen on the page, by their words. */
+    const lined = (list: Locator) =>
+      list.evaluate((nav) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'Canvas';
+        nav.append(probe);
+        const canvas = getComputedStyle(probe).color;
+        probe.remove();
+        return [...nav.querySelectorAll('a, button')].flatMap((line) => {
+          const { borderTopWidth, borderBottomWidth, borderTopColor, borderBottomColor } =
+            getComputedStyle(line);
+          const seen =
+            (borderTopWidth !== '0px' && borderTopColor !== canvas) ||
+            (borderBottomWidth !== '0px' && borderBottomColor !== canvas);
+          return seen ? [line.textContent.trim()] : [];
+        });
+      });
+    await page.goto('/leads');
+    const frame = page.getByRole('navigation', {
+      name: isPhone() ? 'Main screens' : 'Main menu',
+    });
+    await expect(frame.locator('[aria-current="page"]')).toHaveText('Leads');
+    expect(await lined(frame)).toEqual(['Leads']);
+    expect(await lined(page.getByRole('navigation', { name: 'Pages of Leads' }))).toEqual([
+      'Leads',
+    ]);
+    if (isPhone()) return;
+    await page.goto('/settings/companies');
+    const settings = page.getByRole('main').getByRole('navigation', { name: 'Settings' });
+    await expect(settings).toBeVisible();
+    expect(await lined(settings)).toEqual(['Companies']);
+  });
+
+  test('the bars leave the page its room in a low window', async ({ page }) => {
+    // A page at 400 % on a wide screen, and a phone on its side.
+    for (const size of [
+      { width: 320, height: 256 },
+      { width: 740, height: 400 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto('/leads');
+      const bar = page.locator('[data-action-bar]');
+      await expect(bar).toBeVisible();
+      await expect(bar).toHaveCSS('position', 'static');
+      // It moves with the page.
+      const before = await boxOf(bar);
+      await page.mouse.move(size.width / 2, size.height / 2);
+      await page.mouse.wheel(0, 100);
+      await expect.poll(async () => (await boxOf(bar)).y).toBeLessThan(before.y - 50);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+    }
+    // Nor does a form's header stay over the form there.
+    await page.setViewportSize({ width: 1024, height: 400 });
+    await page.goto('/design?view=form');
+    await page.getByLabel('Closes at').last().scrollIntoViewIfNeeded();
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+  });
+
+  test('nothing in the top bar is cut with text at twice its size', async ({ page }) => {
+    await page.goto('/leads');
+    await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    const key = page.locator('header kbd');
+    const company = page.getByRole('button', { name: /^Showing / });
+    // On a wide screen the words give way to the picture before a piece of them shows.
+    if (!isPhone()) {
+      await expect(page.getByText('Search or go to', { exact: true }).first()).toHaveCSS(
+        'opacity',
+        '0',
+      );
+    }
+    await expect(key).toBeHidden();
+    // Every icon still drawn on the company button lies inside it.
+    const outer = await boxOf(company);
+    for (const icon of await company.locator('svg').all()) {
+      if (!(await icon.isVisible())) continue;
+      const box = await boxOf(icon);
+      expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+  });
+
+  test("the logo's focus ring stands inside the screen", async ({ page }) => {
+    test.skip(isPhone(), 'a phone has no logo in its bars');
+    await page.goto('/home');
+    const logo = await hydrated(page.getByRole('link', { name: 'Shakti Prime' }).first());
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(logo).toBeFocused();
+    await expect(logo).toHaveCSS('outline-offset', '-2px');
+    // So do the menu's lines, whose list clips what leaves it.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Home' })).toHaveCSS('outline-offset', '-2px');
+  });
+
+  test('the screens outside the menu are marked where they were opened', async ({ page }) => {
+    const account = page.getByRole('button', { name: /^Your account: / });
+    const inbox = page.getByRole('banner').getByRole('link', { name: /^Agent Inbox/ });
+    await page.goto('/inbox');
+    await expect(inbox).toHaveAttribute('aria-current', 'page');
+    await expectNoAxeViolations(page);
+    for (const path of ['/settings/profile', '/settings/notifications', '/leads']) {
+      await page.goto(path);
+      await expect(inbox).not.toHaveAttribute('aria-current');
+      if (isPhone()) await openPhoneMenu(page);
+      if (path === '/leads') await expect(account).not.toHaveAttribute('aria-current');
+      else await expect(account).toHaveAttribute('aria-current', 'true');
+    }
+  });
+});
+
+test.describe("a page's header", () => {
+  test.describe('of the leads', () => {
+    test.use(signedInAs('executive'));
+
+    test('holds the tabs of the entry and both ways to add a lead', async ({ page }) => {
+      await page.goto('/leads');
+      const tabs = page.getByRole('navigation', { name: 'Pages of Leads' });
+      await expect(tabs.getByRole('link')).toHaveText(['Leads', 'Duplicates', 'Lead converters']);
+      await expect(tabs.getByRole('link', { name: 'Leads', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(page.getByRole('main').getByRole('link', { name: 'Add lead' })).toBeVisible();
+      await page.getByRole('main').getByRole('link', { name: 'Walk-in customer' }).click();
+      await expect(page.getByRole('heading', { name: 'Walk-in customer', level: 1 })).toBeVisible();
+      // Below a screen of the entry there are no tabs.
+      await expect(tabs).toHaveCount(0);
+      await page.goto('/duplicates');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Duplicates');
+    });
+  });
+
+  test.describe('of a setting', () => {
+    test.use(signedInAs('hrAdmin'));
+
+    test('has the list of the settings beside it, or the way back to it', async ({ page }) => {
+      await page.goto('/hr/leave-types');
+      const beside = page
+        .getByRole('main')
+        .getByRole('navigation', { name: 'Settings', exact: true });
+      const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
+      const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      // From 1536 px on the list stands beside the page; below that a wide table needs the room.
+      if (!isPhone()) {
+        for (const width of [1280, 1535]) {
+          await page.setViewportSize({ width, height: 800 });
+          await expect(beside).toBeHidden();
+          await expect(back).toBeVisible();
+        }
+        await page.setViewportSize({ width: 1536, height: 800 });
+      }
+      if (isPhone()) {
+        await expect(beside).toBeHidden();
+        await expectNoAxeViolations(page);
+        await back.click();
+        await expect(page).toHaveURL(/\/settings$/);
+        return;
+      }
+      await expect(back).toBeHidden();
+      await expect(beside.getByRole('link')).toHaveText([
+        'Shifts, leave and holidays',
+        'Offices',
+        'Incentive rules',
+      ]);
+      await expect(beside.locator('[aria-current="page"]')).toHaveText(
+        'Shifts, leave and holidays',
+      );
+      await expectNoAxeViolations(page);
+      await (await hydrated(beside.getByRole('link', { name: 'Offices' }))).click();
+      await expect(page.getByRole('heading', { name: 'Offices', level: 1 })).toBeVisible();
+      await expect(beside.locator('[aria-current="page"]')).toHaveText('Offices');
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await expect(beside).toBeHidden();
+      await expect(back).toBeVisible();
+    });
+  });
+});
+
+test.describe('the search box and filters of a list', () => {
+  test.use(signedInAs('executive'));
+
+  test('apply at once, stay in the address, and are cleared together', async ({ page }) => {
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const box = row.getByRole('searchbox', { name: 'Find an order' });
+    await (await hydrated(box)).fill('p');
+    await expect(row.getByRole('status')).toHaveText('Type 2 letters or more to search.');
+    await expect(row.getByRole('button', { name: 'Clear them' })).toHaveCount(0);
+    await box.pressSequentially('ump');
+    await expect(page).toHaveURL(/view=parts&find=pump$/, { timeout: 30_000 });
+    await expect(row.getByRole('status')).toHaveText('');
+    await row.getByRole('button', { name: 'My orders' }).click();
+    await row.getByRole('combobox', { name: 'Company' }).selectOption('Agro Solar Hub');
+    // Two quick choices: the second does not undo the first.
+    await expect(page).toHaveURL(/view=parts&find=pump&mine=1&company=agro$/, { timeout: 30_000 });
+    await expect(row.getByRole('button', { name: 'My orders', pressed: true })).toBeVisible();
+
+    // A link kept with its choices opens with them.
+    await page.reload();
+    await expect(box).toHaveValue('pump');
+    await expect(row.getByRole('combobox', { name: 'Company' })).toHaveValue('agro');
+    if (isPhone()) expect(await tooWide(page)).toBeLessThanOrEqual(0);
+    await (await hydrated(row.getByRole('button', { name: 'Clear them' }))).click();
+    await expect(page).toHaveURL(/\/design\?view=parts$/, { timeout: 30_000 });
+    await expect(box).toHaveValue('');
+    await expect(row.getByRole('button', { name: 'My orders', pressed: false })).toBeVisible();
+    // The button pressed is gone, so the keyboard's place is the row's first box.
+    await expect(box).toBeFocused();
+  });
+
+  test('keep the last choice, when it takes back one still on its way', async ({ page }) => {
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const box = await hydrated(row.getByRole('searchbox', { name: 'Find an order' }));
+    const mine = row.getByRole('button', { name: 'My orders' });
+    // Every read of the page takes this long, as over a weak signal.
+    const slow = 800;
+    await page.route(/[?&]_rsc=/, async (route) => {
+      await page.waitForTimeout(slow);
+      await route.continue();
+    });
+    const settled = () => page.waitForTimeout(3 * slow);
+    const untouched = async () => {
+      await settled();
+      await expect(page).toHaveURL(/\/design\?view=parts$/);
+      await expect(box).toHaveValue('');
+      await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    };
+
+    await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'true');
+    await mine.click();
+    await expect(mine).toHaveAttribute('aria-pressed', 'false');
+    await untouched();
+
+    // The typing rests for a third of a second before the list is searched.
+    await box.fill('marudhar');
+    await page.waitForTimeout(500);
+    await box.fill('');
+    await untouched();
+
+    await box.fill('marudhar');
+    await page.waitForTimeout(500);
+    await row.getByRole('button', { name: 'Clear them' }).click();
+    await untouched();
+  });
+});
+
+test.describe('the list of the settings', () => {
+  const settings = (page: Page) =>
+    page.getByRole('main').getByRole('region').getByRole('link').locator('span > span:first-child');
+
+  for (const [role, names] of [
+    ['hrAdmin', ['Shifts, leave and holidays', 'Offices', 'Incentive rules']],
+    ['gm', ['Privacy cases', 'Activity log', 'Bring in a file', 'Assistants']],
+    ['accounts', ['Prices and tax', 'Activity log']],
+  ] as const) {
+    test.describe(`as ${role}`, () => {
+      test.use(signedInAs(role));
+
+      test('holds what the role may open, and leads there', async ({ page }) => {
+        await page.goto('/settings');
+        await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+        await expect(settings(page)).toHaveText([...names]);
+        await expectNoAxeViolations(page);
+        await (await hydrated(page.getByRole('main').getByRole('link').first())).click();
+        await expect(page).not.toHaveURL(/\/settings$/);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Go to the home screen' })).toHaveCount(0);
+      });
+    });
+  }
+
+  test.describe('as an Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test('names every group, and stays inside a small phone', async ({ page }) => {
+      await page.goto('/settings');
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+        'Company',
+        'Sales',
+        'Projects',
+        'People',
+        'Safety',
+        'Connections',
+      ]);
+      await expect(settings(page)).toHaveCount(22);
+      await expectNoAxeViolations(page);
+      await snap(page, 'settings');
+      if (!isPhone()) return;
+      // The page itself, not the top bar above it, which the shell's own journeys measure.
+      await page.setViewportSize({ width: 320, height: 640 });
+      const main = await page
+        .getByRole('main')
+        .evaluate((el) => ({ wide: el.scrollWidth, room: el.clientWidth }));
+      expect(main.wide).toBeLessThanOrEqual(main.room);
+    });
+  });
+
+  test.describe('as a tele-caller', () => {
+    test.use(signedInAs('teleCaller'));
+
+    test('is not there for a role with no setting', async ({ page }) => {
+      await page.goto('/settings');
+      await expect(page.getByRole('link', { name: 'Go to the home screen' })).toBeVisible();
+      await expect(page).not.toHaveTitle(/Settings/);
+    });
   });
 });

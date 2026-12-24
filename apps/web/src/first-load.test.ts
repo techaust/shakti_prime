@@ -153,19 +153,35 @@ describe('the import walk itself', () => {
     expect(shell).toContain('packages/ui/src/button.tsx');
     expect(shell).not.toContain('packages/ui/src/board.tsx');
     expect(shell).not.toContain('apps/web/src/components/help/help-panel.tsx');
+    // The person's menu and the phone's sheet come with their first press.
+    expect(shell).not.toContain('apps/web/src/components/shell/profile-menu.tsx');
+    expect(shell).not.toContain('apps/web/src/components/shell/phone-menu.tsx');
     expect(PAGES.length).toBeGreaterThan(100);
   });
 });
 
 describe('the first load of every signed-in page', () => {
-  it('does not hold the menu table: the server draws the menu (nav.ts)', () => {
+  it('holds neither table of the menu: the server draws it (nav.ts, menu.ts)', () => {
     const shell = firstLoad(SHELL);
     expect(shell).not.toContain('apps/web/src/nav.ts');
+    expect(shell).not.toContain('apps/web/src/menu.ts');
+    expect(shell).not.toContain('apps/web/src/screens/menu-access.ts');
     expect(shell).not.toContain('apps/web/src/help/registry.ts');
     // The bell loads beside every page, so the table must not hide in its code either.
     const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);
     expect(bell).toContain('apps/web/src/screens/bell.ts');
     expect(bell).not.toContain('apps/web/src/nav.ts');
+  });
+
+  it('and what names any screen gets the name from the server, once it is opened too', () => {
+    for (const later of [
+      join('notifications', 'notification-panel.tsx'),
+      join('activity', 'activity-details.tsx'),
+    ]) {
+      const part = firstLoad([join(src, 'components', later)]);
+      expect(part).toContain(`apps/web/src/components/${later.replaceAll('\\', '/')}`);
+      expect(part, later).not.toContain('apps/web/src/nav.ts');
+    }
   });
 
   it("follows the saved theme without the profile's switches", () => {
