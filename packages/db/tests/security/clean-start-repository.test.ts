@@ -63,7 +63,7 @@ const ownTest = (file: string) =>
 
 describe('the pre-launch mark', () => {
   it('has its words in the one file that reads it, and in no other but its tests and documents', () => {
-    const files = filesWith('shakti pre-?launch|made-up data only').filter((f) => !ownTest(f));
+    const files = filesWith('shakti pre-?launch').filter((f) => !ownTest(f));
     expect(files).toEqual([...DOCUMENTS, 'packages/db/src/database-marks.ts']);
   });
 

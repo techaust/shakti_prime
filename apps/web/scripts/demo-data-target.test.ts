@@ -92,11 +92,11 @@ describe('demoTarget', () => {
       refusal(
         {
           ...hosted(PRE_LAUNCH),
-          DATABASE_URL_WEBHOOKS: pooler('webhook_receiver', 'z'.repeat(20)),
+          DATABASE_URL_READER: pooler('app_reader', 'z'.repeat(20)),
         },
         PRE_LAUNCH,
       ),
-    ).toMatch(/DATABASE_URL_WEBHOOKS is not an address of the project/);
+    ).toMatch(/DATABASE_URL_READER is not an address of the project/);
     expect(
       refusal(
         {

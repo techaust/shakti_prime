@@ -154,7 +154,7 @@ export interface Bench {
   questions: string[];
   /** Each part of the work that ran, in order. */
   steps: Step[];
-  site: { reply: () => { status: number; body: string }; asked: number };
+  site: { reply: () => { status: number; body: string; location?: string }; asked: number };
   project: string;
   /** The line the copy's build printed; the person types it. */
   copyLine: string;
@@ -250,10 +250,14 @@ esac
   writeFileSync(join(pgTools, 'whole'), '0');
 
   const site: Bench['site'] = { reply: () => closedAnswer(), asked: 0 };
-  const server = createServer((_request, response) => {
+  const server = createServer((request, response) => {
     site.asked += 1;
-    const { status, body } = site.reply();
-    response.writeHead(status, { 'content-type': 'application/json' }).end(body);
+    // Where a redirect leads, there is always a page that says it is shut.
+    const { status, body, location } =
+      request.url === '/elsewhere' ? { ...closedAnswer(), location: undefined } : site.reply();
+    response
+      .writeHead(status, { 'content-type': 'application/json', ...(location && { location }) })
+      .end(body);
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const spec: BenchSpec = {

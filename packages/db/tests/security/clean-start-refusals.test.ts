@@ -479,6 +479,12 @@ describe('the site', () => {
     await refusedUntouched('site-unreadable');
   });
 
+  it('refuses a redirect, and does not follow it to a page that says it is shut', async () => {
+    bench.site.reply = () => ({ status: 307, body: '', location: '/elsewhere' });
+    await refusedUntouched('site-serves');
+    expect(bench.site.asked).toBe(1);
+  });
+
   it('refuses when one of its answers still serves', async () => {
     bench.site.reply = () =>
       bench.site.asked % 3 === 0 ? { status: 200, body: '{}' } : closedAnswer();
@@ -516,6 +522,9 @@ describe('the copy', () => {
     await bench.makeCopy({ startedAgo: 3700, keptAgo: 60 });
     await refusedUntouched('copy-too-old');
     await bench.makeCopy({ startedAgo: -900, keptAgo: -900 });
+    await refusedUntouched('copy-does-not-open');
+    // Started after it was kept: its name is another copy's.
+    await bench.makeCopy({ startedAgo: 60, keptAgo: 1200 });
     await refusedUntouched('copy-does-not-open');
   });
 
