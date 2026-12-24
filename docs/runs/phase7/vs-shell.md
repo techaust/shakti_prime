@@ -619,7 +619,7 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 | `several-company-reads`, `reader-parity`, `own-presences` on Postgres | 23 pass; the rest of the security suites was not run here, since no schema, policy or query changed on this branch beside them: GitHub runs them |
 | Build and `js-budget` | 139 pages within their limits |
 | Journeys, `desktop-light`, fresh database | the whole suite, not only the seven asked for: 644 passed, 12 skipped, 5 failed for the three reasons above; the five pass since |
-| Document links | one false alarm, theirs: `fu-label-files.md` names a branch, `docs/status-23-12` |
+| Document links | one false alarm, theirs: `fu-label-files.md` names the branch of the status documents, which reads like a folder |
 
 Journeys on a phone, fresh database (shell, teams, orders without prices, leave-guard, public, profile, purchase orders): 121 passed, 7 skipped.
 
