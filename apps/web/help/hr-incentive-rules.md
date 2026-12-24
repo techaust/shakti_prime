@@ -7,7 +7,7 @@ What each role earns for its work against the monthly target, and when it is pai
 - Read for each role the rule in force, the one coming and, under Earlier versions, those before.
 - Press New rule to publish one: the role, what is counted, the levels, how the levels pay, when it is paid out and the month it starts. The page writes the rule out in words before you publish.
 - Press Change to publish a new version that starts with the values of the rule there is.
-- Stop a rule from a month you choose, under More.
+- Stop a rule from a month you choose, under More. While the stop is still to come, Do not stop in the same place takes it back.
 
 ## Good to know
 
