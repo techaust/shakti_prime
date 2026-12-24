@@ -192,3 +192,23 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 `fix/fu-customers-across` has been on `main` since #483 (only its last review note is not), so both files stand there: do the list of point 2 and the two counts of point 3 now, on `main` as it is. A review of the rest begins at the same time. Your notes on the shift's rows written before (the approver's words in old audit rows) need nothing: no such row exists outside test databases.
 
 ## Review
+
+### 24-12-2026, seat 12 (lane 936): the review of 22980ee83, in progress
+
+Confirmed so far, by running on the slot's database unless it says reading. No critical, high or medium finding yet.
+
+**Holds**
+
+- **Point 1.** Leave decided with a marked note by a Sales Team Lead, a General Manager and HR: approved, refused, the same press twice, the same key with another note, decided twice, denied by role, on one's own leave, too long, with an extra field, a note Postgres refuses, and two approvers at once. All 236 tables searched as text afterwards: the words stand in `leave_requests` and in `idempotency_keys` (the approver's own row, read by them alone), nowhere else; not in the logger's lines either. The rows say `decisionNoteGiven`, and nothing when there was none. The request is read by the asker, their own manager, HR, the General Manager of the company and the Executive; Accounts reads the trail (25 rows) and no request.
+- **Point 2, the server's answer.** Through the server actions, with the grants resolved from the database. An Executive whose role reads leads for all or for a company gets every number (3 and 1, as made); for a team, their own or not at all, no number in the row, the sheet and the person's count. The same for a person of one company, of four, of four viewing one, and of an Executive in one company who is General Manager in another. The other ten roles are refused all three.
+- **Point 10.** The board names the visit's own person when they are a Project Manager, an engineer suspended, gone, moved to another company, or given another role. Saved unchanged and at a new time: yes for whoever still has a role in the company; for one gone or moved, refused with the sentence as before, and another person saves. The name goes to the Executive, General Manager and Project Manager alone, who had it from the board already.
+- **Point 7.** Each of the six looks fails with the figure put into what it looks through, and passes with an id that ends in it.
+
+**Findings so far**
+
+| # | Severity | Where | What | Smallest fix |
+|---|---|---|---|---|
+| 1 | low, confirmed | `apps/web/messages/en.json`, `users.moveLeadsDialog.done` with `doneTeamOnly` (`user-dialogs.tsx:496`) | An Executive who reads a team's leads, their own or none moves the leads of somebody with 3 open ones: the answer is moved 0, remaining 0, `teamOnly`, so the notice reads "… had no leads to move. Leads outside your team stay with …". The first sentence is untrue, and "your team" is wrong for someone who has none. The first sentence was so on `main` for a team lead; the slice brings the second to more people | with `teamOnly` and nothing moved, one sentence of its own: no leads that you can see were moved, and others may still be with them |
+| 2 | low, by reading | `en.json:1621`, `mail.signInAttempts.ifNotHow` | The wait is told for the same place only. After 50 wrong passwords in an hour from anywhere, `SIGN_IN_ACCOUNT_CAP` holds every sign-in to the account, wherever it is made, until that hour ends. What the letter says is true, but not the whole | leave the place out of the sentence: "you may have to wait up to an hour before you can sign in, with the new password too" |
+
+**Still to do:** the new tests on the old code, the screens' words, and what seat 3 has added since 22980ee83.
