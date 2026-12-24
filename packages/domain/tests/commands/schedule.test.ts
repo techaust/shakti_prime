@@ -2583,16 +2583,13 @@ describe('a project’s own visits', () => {
           values (${row.account}, ${contact}, 'owner', ${manager.id})`;
       }),
     );
-    expect(await contactOf(manager)).toEqual({
-      phone: { e164: '+919876540912', mayCall: true },
-    });
+    const shown = { e164: '+919876540912', name: 'schedule suite contact', askerUnknown: false };
+    expect(await contactOf(manager)).toEqual({ phone: { ...shown, mayCall: true } });
     // On the do-not-disturb list it is shown and never offered for a call.
     await asMigrator(
       (m) => m`update contact_phones set is_dnd = true where contact_id = ${contact}`,
     );
-    expect(await contactOf(manager)).toEqual({
-      phone: { e164: '+919876540912', mayCall: false },
-    });
+    expect(await contactOf(manager)).toEqual({ phone: { ...shown, mayCall: false } });
 
     // Booking visits without reading customers shows no number.
     const blind: Principal = {

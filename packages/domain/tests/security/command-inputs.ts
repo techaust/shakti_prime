@@ -441,6 +441,13 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // fu-lead-asker: who asked on a lead is said by a person.
+  'crm.lead.person.set': {
+    entityId: 1,
+    opportunityId: newId(),
+    person: { kind: 'new', name: 'Refused person', role: 'family' },
+    reason: 'Refused',
+  },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',

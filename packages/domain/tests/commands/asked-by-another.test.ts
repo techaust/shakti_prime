@@ -1,11 +1,19 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, principalFor, testTag } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTask } from '../../src/commands/crm/tasks';
 import { addNote } from '../../src/commands/crm/customer';
 import { takeEnquiry } from '../../src/commands/crm/take-enquiry';
 import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
+import { listPrivacyLeftOut } from '../../src/queries/privacy/items';
 import {
   accounts,
   BLANK,
@@ -46,16 +54,23 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const contact = (id: string | undefined) => ({ kind: 'contact', id: id ?? '' });
 
+/** What the case tells of the enquiries its copy leaves out, or leaves out from a day on. */
+const leftOut = async (requestId: string, who = exec) =>
+  (await asPrincipal(who, (ctx) => listPrivacyLeftOut(ctx, { entityId: 1, requestId }))).items;
+
 async function copyOf(person: string | undefined) {
+  return (await caseOf(person)).copy;
+}
+async function caseOf(person: string | undefined) {
   const requestId = await inHand('access', contact(person));
   const { fileId } = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
     entityId: 1,
     requestId,
   });
-  return (
+  const copy =
     (await asPrincipal(workers, ({ tx }) => privacyExportRecords({ tx }, 1, requestId, fileId))) ??
-    {}
-  );
+    {};
+  return { requestId, copy };
 }
 
 /** The words a request asks about, by kind. */
@@ -117,6 +132,39 @@ describe('a son who asks from his father’s phone under his own name', () => {
     expect(text).toContain(f.phone);
   });
 
+  it('is told in the case with what is known, and in the copy without a name', async () => {
+    const f = await fatherAndSon();
+    const { requestId, copy } = await caseOf(f.person);
+    expect(copy.askedByOthers).toBe(true);
+    const items = await leftOut(requestId);
+    expect(items).toMatchObject([
+      {
+        kind: 'lead',
+        recordId: f.lead,
+        enquiry: {
+          theirs: true,
+          names: f.father,
+          asked: [{ how: 'given', name: f.son, phoneLast4: f.phone.slice(-4) }],
+        },
+      },
+    ]);
+    // Not in another company, nor without the right to answer such cases, nor for another kind.
+    const other = await createTestPrincipal('executive', [2]);
+    await expect(leftOut(requestId, other)).rejects.toMatchObject({ code: 'forbidden' });
+    const blind = {
+      ...exec,
+      permissions: exec.permissions.filter((g) => g.key !== 'privacy.write'),
+    };
+    await expect(leftOut(requestId, blind)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await leftOut(await inHand('erasure', contact(f.person)))).toEqual([]);
+    // Somebody whose enquiries nobody else asked on is told of none.
+    const alone = await known([{ name: nameOf('Suresh'), phone: number() }]);
+    await forKnown(alone.account);
+    const own = await caseOf(alone.people[0]);
+    expect(own.copy.askedByOthers).toBe(false);
+    expect(await leftOut(own.requestId)).toEqual([]);
+  });
+
   it('is asked about at his father’s erasure, and stays when it is chosen to', async () => {
     const f = await fatherAndSon();
     const requestId = await inHand('erasure', contact(f.person));
@@ -127,8 +175,14 @@ describe('a son who asks from his father’s phone under his own name', () => {
     expect((await itemsOf(requestId)).find((i) => i.kind === 'lead')?.enquiry).toEqual({
       theirs: true,
       names: f.father,
-      again: null,
-      unnamed: true,
+      asked: [
+        {
+          how: 'given',
+          name: f.son,
+          phoneLast4: f.phone.slice(-4),
+          at: expect.any(String) as string,
+        },
+      ],
     });
     expect(await reasonOf(eraseNow(requestId))).toBe('privacy_erasure_choices_missing');
     for (const item of await itemsOf(requestId)) await choose(requestId, item, 'keep');
@@ -241,6 +295,7 @@ describe('a person who asked on another customer’s lead while the two were joi
       b,
       ashaName,
       bhanuName: bhanu?.name,
+      bhanuPhone: bhanu?.phone ?? '',
       lead,
       own,
       words,
@@ -269,8 +324,14 @@ describe('a person who asked on another customer’s lead while the two were joi
     expect((await itemsOf(requestId)).find((i) => i.kind === 'lead')?.enquiry).toEqual({
       theirs: false,
       names: f.ashaName,
-      again: f.bhanuName,
-      unnamed: false,
+      asked: [
+        {
+          how: 'asked',
+          name: f.bhanuName,
+          phoneLast4: f.bhanuPhone.slice(-4),
+          at: expect.any(String) as string,
+        },
+      ],
     });
     for (const item of await itemsOf(requestId)) {
       await choose(requestId, item, item.kind === 'note' ? 'erase' : 'keep');

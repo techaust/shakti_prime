@@ -178,6 +178,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
   record_routed_consent: { rule: 'customer', reason: CUSTOMER },
+  set_lead_person: { rule: 'customer', reason: CUSTOMER },
   unmerge_customers: { rule: 'customer', reason: CUSTOMER },
   // Suppliers.
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },

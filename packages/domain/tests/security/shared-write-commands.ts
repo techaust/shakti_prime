@@ -189,6 +189,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'crm.enquiry.route',
       'crm.enquiry.take',
       'crm.lead.create',
+      'crm.lead.person.set',
       'crm.referral_partner.create',
       'crm.referral_partner.set',
       'crm.site.upsert',
