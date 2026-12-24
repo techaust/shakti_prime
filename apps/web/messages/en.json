@@ -7542,11 +7542,11 @@
     "builder": {
       "pageTitle": "New quote",
       "for": "New quote for {name}",
-      "about": "{work}. {company}, {list} price list.",
+      "about": "{work}. {company}, {list}.",
       "aboutNoList": "{work}. {company}.",
       "sizing": "What was sized",
       "openLead": "Open lead",
-      "pricedFrom": "Prices come from the {list} price list.",
+      "pricedFrom": "Prices come from the list {list}, as it stands today.",
       "sizingNone": "Not sized yet. Size the lead on the customer's page first.",
       "sizingStale": "The sizing was worked out with an older method. Size the lead again.",
       "sizingPump": "{hp} HP pump",
@@ -8921,9 +8921,9 @@
     "builder": {
       "pageTitle": "New dealer order",
       "for": "New order for {name}",
-      "about": "{company}, {list} price list.",
+      "about": "{company}, {list}.",
       "aboutNoList": "{company}.",
-      "pricedFrom": "Prices come from the {list} price list.",
+      "pricedFrom": "Prices come from the list {list}, as it stands today.",
       "create": "Make the order",
       "made": "Order {number} made.",
       "chooseAnother": "Choose another dealer",
@@ -8938,9 +8938,9 @@
       "list": "Dealers",
       "namePlace": "{name}, {place}",
       "with": "with {name}",
-      "priceList": "{list} price list",
+      "priceList": "{list}",
       "noTier": "No price list is chosen yet",
-      "listNotInUse": "The {list} price list is not in use today",
+      "listNotInUse": "{list}, not in use today",
       "order": "Make order",
       "orderFor": "Make order for {name}",
       "more": "Not every dealer is shown. Search for the one you need.",
@@ -15531,13 +15531,13 @@
     "listMissing": {
       "tier": {
         "title": "No price list is chosen for this customer",
-        "detail": "Prices come from the price list of the customer. Choose one and nothing else is needed.",
+        "detail": "Every price comes from the customer's price list.",
         "step": "Choose list",
         "who": "An Executive chooses it"
       },
       "list": {
         "title": "The customer's price list is not in use today",
-        "detail": "Prices come from an approved price list that has started.",
+        "detail": "Every price comes from an approved price list that has started.",
         "step": "Open price lists",
         "who": "An Executive approves one"
       }

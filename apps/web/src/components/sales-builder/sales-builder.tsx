@@ -107,6 +107,10 @@ function useRunningTotal<P>(
   const filled = complete(lines);
   const of = filled.length === 0 ? undefined : `${alsoOf} ${linesKey(filled)}`;
   useEffect(() => {
+    asker.start();
+    return asker.stop;
+  }, [asker]);
+  useEffect(() => {
     asker.changed(of, async () => {
       const result = await settle(() => preview(filled.map(inputOf)));
       return result.ok
@@ -114,7 +118,6 @@ function useRunningTotal<P>(
         : result;
     });
   });
-  useEffect(() => asker.stop, [asker]);
   return { ...total, again: asker.again };
 }
 
@@ -247,7 +250,7 @@ export function SalesBuilder<P extends Preview>({
     <>
       {before}
       {warning?.(answer?.preview)}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="flex min-w-0 flex-col gap-7">
           <Section title={t('items')}>
             {lines.length === 0 ? null : (

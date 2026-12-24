@@ -25,13 +25,15 @@ export function runningTotal<A>(show: (total: RunningTotal<A>) => void): {
   changed: (of: string | undefined, ask: () => Promise<ActionResult<A>>) => void;
   /** Asks once more for the lines that failed. */
   again: () => void;
+  /** Nothing is shown before the form is on the page, nor after it has left; it may come back. */
+  start: () => void;
   stop: () => void;
 } {
   let total: RunningTotal<A> = { answer: undefined, working: false, failure: undefined };
   let wanted: { of: string; ask: () => Promise<ActionResult<A>> } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking = false;
-  let over = false;
+  let over = true;
 
   const now = (change: Partial<RunningTotal<A>>) => {
     total = { ...total, ...change };
@@ -75,9 +77,14 @@ export function runningTotal<A>(show: (total: RunningTotal<A>) => void): {
       now({ working: true, failure: undefined });
       ask();
     },
+    start: () => {
+      over = false;
+      if (total.working && timer === undefined && !asking) ask();
+    },
     stop: () => {
       over = true;
       clearTimeout(timer);
+      timer = undefined;
     },
   };
 }

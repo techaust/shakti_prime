@@ -12,8 +12,7 @@ import { AvailabilityValue } from '../inventory/availability';
 import { problemOf, type DraftLine } from './draft-lines';
 
 /** The columns of the lines where they have room; on a phone each line is a card. */
-const COLUMNS =
-  'md:grid-cols-[minmax(0,1fr)_10.5rem_7rem_7.5rem_2.25rem] md:gap-x-3 md:items-center';
+const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10.5rem_6rem_7rem_2.25rem] md:gap-x-2 md:items-center';
 
 /** The names over the lines, for the eye: each control says its own to a screen reader. */
 export function LineHeadings() {
@@ -89,15 +88,6 @@ export function LineEditor({
             <AvailabilityValue line={stock} />
           </div>
         )}
-        {worksContractOffered ? (
-          <Switch
-            label={t('asOneJob')}
-            checked={line.worksContract}
-            onCheckedChange={(worksContract) => {
-              onChange({ worksContract });
-            }}
-          />
-        ) : null}
       </div>
       <div className="max-md:order-3">
         <Field
@@ -148,10 +138,21 @@ export function LineEditor({
         size="icon"
         aria-label={t('remove', { name })}
         onClick={onRemove}
-        className="max-md:order-2 max-md:-mt-2 max-md:-mr-3"
+        className="max-md:order-2 max-md:-mt-2 max-md:-mr-3 max-md:justify-self-end"
       >
         <CloseIcon aria-hidden />
       </Button>
+      {worksContractOffered ? (
+        <div className="order-last col-span-full max-w-sm">
+          <Switch
+            label={t('asOneJob')}
+            checked={line.worksContract}
+            onCheckedChange={(worksContract) => {
+              onChange({ worksContract });
+            }}
+          />
+        </div>
+      ) : null}
     </li>
   );
 }
