@@ -1,7 +1,7 @@
 import type { PaymentReminderDto } from '@shakti/contracts';
+import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import { formatDate, formatRupees } from '../../screens/format';
-import { RowsTable } from './rows-table';
 
 /**
  * The order's payment reminders (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04): each
@@ -25,26 +25,36 @@ export async function OrderRemindersPanel({ reminders }: { reminders: PaymentRem
       {reminders.length === 0 ? (
         <p className="text-text-muted">{t('empty')}</p>
       ) : (
-        <RowsTable
+        <PlainTable
           caption={t('caption')}
-          titleLabel={t('columns.queuedOn')}
-          actionsLabel=""
           columns={[
-            { id: 'payment', label: t('columns.payment') },
-            { id: 'when', label: t('columns.when') },
-            { id: 'amount', label: t('columns.amount'), numeric: true },
-            { id: 'upi', label: t('columns.upi') },
-          ]}
-          rows={reminders.map((r) => ({
-            key: r.id,
-            title: <span className="tabular-nums">{formatDate(r.remindedOn)}</span>,
-            cells: {
-              payment: r.label,
-              when: t('when', { days: r.daysAfterDue }),
-              amount: formatRupees(r.amountDue),
-              upi: r.withUpi ? t('upi.yes') : t('upi.no'),
+            {
+              id: 'queuedOn',
+              header: t('columns.queuedOn'),
+              primary: true,
+              cell: (r) => <span className="tabular-nums">{formatDate(r.remindedOn)}</span>,
             },
-          }))}
+            { id: 'payment', header: t('columns.payment'), cell: (r) => r.label },
+            {
+              id: 'when',
+              header: t('columns.when'),
+              cell: (r) => t('when', { days: r.daysAfterDue }),
+            },
+            {
+              id: 'amount',
+              header: t('columns.amount'),
+              numeric: true,
+              align: 'end',
+              cell: (r) => formatRupees(r.amountDue),
+            },
+            {
+              id: 'upi',
+              header: t('columns.upi'),
+              cell: (r) => (r.withUpi ? t('upi.yes') : t('upi.no')),
+            },
+          ]}
+          rows={reminders}
+          rowKey={(r) => r.id}
         />
       )}
     </section>

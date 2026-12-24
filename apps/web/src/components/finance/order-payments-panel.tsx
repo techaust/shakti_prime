@@ -2,6 +2,7 @@
 
 import type { OrderPaymentsDto, PaymentMilestoneDto, ProformaDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
+import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -18,7 +19,6 @@ import type { CommandFailure } from '../screens/use-command';
 import { useFollowing } from '../screens/use-following';
 import { PageMore } from '../shell/page-more';
 import type { PaymentDialogTarget } from './payment-dialogs';
-import { RowsTable } from './rows-table';
 
 /** The reason dialogs load on first use, so the order page carries none of their code until then. */
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
@@ -130,33 +130,33 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
       {view.proformas.length === 0 ? (
         <p className="text-text-muted">{t('tab.noProformas')}</p>
       ) : (
-        <RowsTable
+        <PlainTable
           caption={t('tab.proformasCaption')}
-          titleLabel={t('tab.columns.number')}
-          actionsLabel={t('tab.columns.actions')}
           columns={[
-            { id: 'state', label: t('tab.columns.status') },
-            { id: 'total', label: t('tab.columns.total'), numeric: true },
+            {
+              id: 'number',
+              header: t('tab.columns.number'),
+              primary: true,
+              cell: (proforma) => <ProformaName proforma={proforma} />,
+            },
+            {
+              id: 'state',
+              header: t('tab.columns.status'),
+              cell: (proforma) => <ProformaState proforma={proforma} />,
+            },
+            {
+              id: 'total',
+              header: t('tab.columns.total'),
+              numeric: true,
+              align: 'end',
+              cell: (proforma) => formatRupees(proforma.totals.grandTotal),
+            },
           ]}
-          rows={view.proformas.map((proforma) => ({
-            key: proforma.id,
-            title: (
-              <>
-                <span className="block font-semibold whitespace-nowrap tabular-nums">
-                  {proforma.proformaNo}
-                </span>
-                <span className="text-text-muted text-body-dense block font-normal">
-                  <time dateTime={proforma.issuedAt} className="whitespace-nowrap tabular-nums">
-                    {formatDateTime(proforma.issuedAt)}
-                  </time>
-                  {proforma.issuedByName === null
-                    ? null
-                    : `, ${t('tab.issuedBy', { name: proforma.issuedByName })}`}
-                </span>
-              </>
-            ),
-            cells: proformaCells(proforma, t),
-            actions: (
+          rows={view.proformas}
+          rowKey={(proforma) => proforma.id}
+          actions={{
+            label: t('tab.columns.actions'),
+            cell: (proforma) => (
               <ProformaActions
                 proforma={proforma}
                 canCancel={view.canCancelProforma && !held}
@@ -169,7 +169,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
                 }}
               />
             ),
-          }))}
+          }}
         />
       )}
 
@@ -198,25 +198,43 @@ function offered(target: PaymentDialogTarget, view: OrderPaymentsDto): boolean {
 
 type FinanceT = ReturnType<typeof useTranslations<'finance'>>;
 
-function proformaCells(proforma: ProformaDto, t: FinanceT) {
-  return {
-    state: (
-      <span className="flex flex-col items-start gap-1">
-        <StatusBadge tone={PROFORMA_STATE_TONE[proforma.state]}>
-          {t(`proformaState.${proforma.state}`)}
-        </StatusBadge>
-        {proforma.cancelReason === null ? null : (
-          <span className="text-text-muted text-sm">
-            {t('tab.cancelledBy', {
-              name: proforma.cancelledByName ?? '',
-              reason: proforma.cancelReason,
-            })}
-          </span>
-        )}
+/** Its number, and under it when it was issued and by whom. */
+function ProformaName({ proforma }: { proforma: ProformaDto }) {
+  const t = useTranslations('finance.tab');
+  return (
+    <>
+      <span className="block font-semibold whitespace-nowrap tabular-nums">
+        {proforma.proformaNo}
       </span>
-    ),
-    total: formatRupees(proforma.totals.grandTotal),
-  };
+      <span className="text-text-muted text-body-dense block font-normal">
+        <time dateTime={proforma.issuedAt} className="whitespace-nowrap tabular-nums">
+          {formatDateTime(proforma.issuedAt)}
+        </time>
+        {proforma.issuedByName === null
+          ? null
+          : `, ${t('issuedBy', { name: proforma.issuedByName })}`}
+      </span>
+    </>
+  );
+}
+
+function ProformaState({ proforma }: { proforma: ProformaDto }) {
+  const t = useTranslations('finance');
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <StatusBadge tone={PROFORMA_STATE_TONE[proforma.state]}>
+        {t(`proformaState.${proforma.state}`)}
+      </StatusBadge>
+      {proforma.cancelReason === null ? null : (
+        <span className="text-text-muted text-sm">
+          {t('tab.cancelledBy', {
+            name: proforma.cancelledByName ?? '',
+            reason: proforma.cancelReason,
+          })}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function ProformaActions({
@@ -281,31 +299,30 @@ function Milestones({
   onWaive: (milestone: PaymentMilestoneDto) => void;
 }) {
   const t = useTranslations('finance');
+  const waivable = (m: PaymentMilestoneDto) => canWaive && milestoneOpen(m.state);
   return (
-    <RowsTable
+    <PlainTable
       caption={t('tab.milestonesCaption')}
-      titleLabel={t('tab.columns.payment')}
-      actionsLabel={t('tab.columns.actions')}
       columns={[
-        { id: 'state', label: t('tab.columns.status') },
-        { id: 'due', label: t('tab.columns.due') },
-        { id: 'amount', label: t('tab.columns.amount'), numeric: true },
-        { id: 'paid', label: t('tab.columns.paid'), numeric: true },
-      ]}
-      rows={milestones.map((m) => ({
-        key: m.id,
-        title: (
-          <>
-            <span className="block font-semibold">{m.label}</span>
-            <span className="text-text-muted text-body-dense block font-normal">
-              {m.percent === null
-                ? t('tab.fixed')
-                : t('tab.percent', { percent: Number(m.percent) })}
-            </span>
-          </>
-        ),
-        cells: {
-          state: (
+        {
+          id: 'payment',
+          header: t('tab.columns.payment'),
+          primary: true,
+          cell: (m) => (
+            <>
+              <span className="block font-semibold">{m.label}</span>
+              <span className="text-text-muted text-body-dense block font-normal">
+                {m.percent === null
+                  ? t('tab.fixed')
+                  : t('tab.percent', { percent: Number(m.percent) })}
+              </span>
+            </>
+          ),
+        },
+        {
+          id: 'state',
+          header: t('tab.columns.status'),
+          cell: (m) => (
             <span className="flex flex-col items-start gap-1">
               <StatusBadge tone={MILESTONE_STATE_TONE[m.state]}>
                 {t(`state.${m.state}`)}
@@ -317,9 +334,11 @@ function Milestones({
               )}
             </span>
           ),
-          amount: formatRupees(m.amount),
-          paid: formatRupees(m.paidAmount),
-          due: (
+        },
+        {
+          id: 'due',
+          header: t('tab.columns.due'),
+          cell: (m) => (
             <>
               {dueText(m, t)}
               {m.dueOn === null ? null : (
@@ -330,23 +349,43 @@ function Milestones({
             </>
           ),
         },
-        ...(canWaive && milestoneOpen(m.state)
-          ? {
-              actions: (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    onWaive(m);
-                  }}
-                  aria-label={t('tab.waiveNamed', { payment: m.label })}
-                >
-                  {t('tab.waive')}
-                </Button>
-              ),
-            }
-          : {}),
-      }))}
+        {
+          id: 'amount',
+          header: t('tab.columns.amount'),
+          numeric: true,
+          align: 'end',
+          cell: (m) => formatRupees(m.amount),
+        },
+        {
+          id: 'paid',
+          header: t('tab.columns.paid'),
+          numeric: true,
+          align: 'end',
+          cell: (m) => formatRupees(m.paidAmount),
+        },
+      ]}
+      rows={milestones}
+      rowKey={(m) => m.id}
+      {...(milestones.some(waivable)
+        ? {
+            actions: {
+              label: t('tab.columns.actions'),
+              cell: (m: PaymentMilestoneDto) =>
+                waivable(m) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      onWaive(m);
+                    }}
+                    aria-label={t('tab.waiveNamed', { payment: m.label })}
+                  >
+                    {t('tab.waive')}
+                  </Button>
+                ) : null,
+            },
+          }
+        : {})}
     />
   );
 }
