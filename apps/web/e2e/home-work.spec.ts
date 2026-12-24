@@ -182,7 +182,7 @@ journey('homeEngineer', 'the field engineer', async (page) => {
   await expect(job).toContainText('on the way');
   await expect(job.getByRole('link')).toHaveCount(0);
   await expect(mark(page, /Checked in at 09:06/)).toBeVisible();
-  await expect(part(page, 'Next visits')).toContainText('Survey, Dudu');
+  await expect(part(page, 'Next visits')).toContainText('Site survey, Dudu');
   await expect(part(page, 'Your claims')).toContainText('₹860');
   await expect(part(page, 'Your claims')).toContainText('₹420');
   await sound(page);

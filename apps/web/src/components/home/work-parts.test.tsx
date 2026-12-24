@@ -345,7 +345,9 @@ describe('the Project Manager', () => {
     ]);
     const shown = await html(<Clashes />);
     expect(shown).toContain('Mukesh has 2 visits that clash');
-    expect(shown).toContain('Survey, Sikar, 14:00 to 15:30, and Survey, Renwal, 15:15 to 16:30');
+    expect(shown).toContain(
+      'Site survey, Sikar, 14:00 to 15:30, and Site survey, Renwal, 15:15 to 16:30',
+    );
     expect(shown).toContain('/projects/schedule?company=1&amp;tab=day&amp;day=2026-12-23');
     expect(shown).not.toMatch(/free/);
   });

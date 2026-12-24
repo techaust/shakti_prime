@@ -203,7 +203,7 @@ export async function ensureHomeWorkJourney(homeAt: string, p: HomeWorkPeople): 
                                          to_warehouse_id, state, state_changed_at, consignment_value, departed_at,
                                          created_at, created_by)
           values (${made}, ${E}, ${dispatchNo}, ${kind}, ${so}, ${hub.id}, ${kind === 'transfer' ? counted.id : null},
-                  ${state}, ${t(changed)}, ${kind === 'transfer' ? null : 9_000},
+                  ${state}, ${t(changed)}, ${kind === 'transfer' || state === 'draft' ? null : 9_000},
                   ${state === 'in_transit' ? t(changed) : null}, ${t(changed)}, ${by})`;
         if (kind === 'transfer') {
           await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
