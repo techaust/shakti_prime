@@ -253,6 +253,7 @@ export async function readProjectBoard(
     rows.filter(
       (r) =>
         (input.step === undefined || r.row.place.key === input.step) &&
+        (input.noStep === undefined || r.row.place.key === null) &&
         (input.flow === undefined || r.row.flow === input.flow),
     );
   const going = atStep(active);

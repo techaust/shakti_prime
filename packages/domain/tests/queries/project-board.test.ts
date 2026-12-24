@@ -534,9 +534,12 @@ describe('the views of /projects', () => {
       expect(all.lanes.reduce((n, l) => n + l.count, 0)).toBe(all.rows.length);
       expect(all.lanes.filter((l) => l.flow === 'surya_ghar' && l.key !== null)).toHaveLength(10);
       for (const lane of all.lanes) {
-        if (lane.key === null) continue;
-        const opened = await board(who(), { flow: lane.flow, step: lane.key, limit: 100 });
-        expect(opened.rows, lane.key).toHaveLength(lane.count);
+        const opened = await board(who(), {
+          flow: lane.flow,
+          ...(lane.key === null ? { noStep: true } : { step: lane.key }),
+          limit: 100,
+        });
+        expect(opened.rows, lane.key ?? 'no step').toHaveLength(lane.count);
         expect(opened.rows.filter((r) => r.late)).toHaveLength(lane.late);
         // The lanes stay whole while the list is of one.
         expect(opened.lanes).toEqual(all.lanes);

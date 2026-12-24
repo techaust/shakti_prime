@@ -1,7 +1,19 @@
 import { createHash } from 'node:crypto';
 import type { LucideIcon, LucideIconData, LucideIconNode } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { HOME, MENU_AREAS, REPORTS, SETTINGS } from '../../menu';
 import { NAV_ITEMS, type NavItem } from '../../nav';
+import {
+  LOGO_VIEWBOX,
+  MARK_LOWER,
+  MARK_SMALL_LOWER,
+  MARK_SMALL_UPPER,
+  MARK_UPPER,
+  WORD_DOTS,
+  WORD_PRIME,
+  WORD_SHAKTI,
+} from '../brand/logo-paths';
+import { areaIconId, entryIconId, LOGO_ID, MARK_ID, MARK_VIEWBOX } from './menu-icon';
 
 // The menu's icons as one SVG sprite, read on the server only: `app/menu-icons.svg/route.ts`
 // serves it, and the shell draws each entry's icon with `<use href="…#<entry id>">`
@@ -53,7 +65,32 @@ function shape([tag, attributes, children]: LucideIconNode): string {
   return `<${tag}${attrs}>${inner}</${tag}>`;
 }
 
-/** The sprite of these entries' icons: one `<symbol>` per entry, named by the entry's id. */
+/**
+ * The logo and its mark, as `Logo` draws them (`components/brand`), for the shell: their outlines
+ * then load once with the icons and not with every page. The colours are the theme's own, which a
+ * symbol takes from the place it is shown in.
+ */
+function logoSymbols(): string {
+  const symbol = (id: string, viewBox: string, paths: readonly (readonly [string, string])[]) =>
+    `<symbol id="${id}" viewBox="${viewBox}">${paths
+      .map(([colour, d]) => `<path fill="var(--${colour})" d="${d}"/>`)
+      .join('')}</symbol>`;
+  return [
+    symbol(LOGO_ID, LOGO_VIEWBOX, [
+      ['brand', MARK_UPPER],
+      ['brand-deep', MARK_LOWER],
+      ['text', WORD_SHAKTI],
+      ['brand', WORD_PRIME],
+      ['brand', WORD_DOTS],
+    ]),
+    symbol(MARK_ID, MARK_VIEWBOX, [
+      ['brand', MARK_SMALL_UPPER],
+      ['brand-deep', MARK_SMALL_LOWER],
+    ]),
+  ].join('');
+}
+
+/** The sprite of these entries' icons: one `<symbol>` per entry, named by the entry's id; and the logo. */
 export function buildMenuSprite(items: readonly Pick<NavItem, 'id' | 'icon'>[]): string {
   const symbols = items.map(({ id, icon }) => {
     const data = iconData(icon);
@@ -61,7 +98,7 @@ export function buildMenuSprite(items: readonly Pick<NavItem, 'id' | 'icon'>[]):
     const height = data.size ?? data.height ?? 24;
     return `<symbol id="${escapeAttribute(id)}" viewBox="0 0 ${String(width)} ${String(height)}"><g ${STROKE}>${data.node.map(shape).join('')}</g></symbol>`;
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join('')}${logoSymbols()}</svg>`;
 }
 
 /** The sprite's address with its version, a hash of its markup, so a changed menu gets a new one. */
@@ -70,17 +107,27 @@ export function menuSpriteHref(sprite: string): string {
   return `${MENU_ICONS_PATH}?v=${version}`;
 }
 
+/** Every icon the shell draws: each screen's, and those of the menu's entries and areas. */
+export const SPRITE_ICONS: readonly Pick<NavItem, 'id' | 'icon'>[] = [
+  ...NAV_ITEMS,
+  ...[HOME, ...MENU_AREAS.flatMap((area) => area.entries), REPORTS, SETTINGS].map((entry) => ({
+    id: entryIconId(entry.key),
+    icon: entry.icon,
+  })),
+  ...MENU_AREAS.map((area) => ({ id: areaIconId(area.key), icon: area.icon })),
+];
+
 let built: { sprite: string; href: string } | undefined;
 
 function menuIcons(): { sprite: string; href: string } {
   if (built === undefined) {
-    const sprite = buildMenuSprite(NAV_ITEMS);
+    const sprite = buildMenuSprite(SPRITE_ICONS);
     built = { sprite, href: menuSpriteHref(sprite) };
   }
   return built;
 }
 
-/** The sprite of every menu entry's icon, built once per server. */
+/** The sprite of every icon of the menu and the screens, built once per server. */
 export function menuIconSprite(): string {
   return menuIcons().sprite;
 }

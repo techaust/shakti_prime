@@ -16,7 +16,6 @@ import {
   type UploadResult,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
@@ -24,10 +23,9 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { moneyFromTyped } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { ConfirmDialog } from '../screens/confirm-dialog';
 import { FailureMessage } from '../screens/failure';
-import { useLeaveGuard } from '../screens/leave-guard';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 import {
   claimChanged,
   newLine,
@@ -42,8 +40,8 @@ type LineProblem = 'amount' | 'description' | 'spentOn';
  * The form of a claim not sent yet (My expenses): a new one, a saved draft or the copy of one
  * turned down. A new claim or copy is made on its first save and changed from then on. Leaving it
  * with something unsaved asks first, by its own button, a link of the app or the browser's Back.
- * That question comes with the form, never fetched when it is asked: with no signal it could not
- * arrive, and the claim would be lost to the error page.
+ * That question is fetched as the form opens, not when it is asked: with no signal it could not
+ * arrive then, and the claim would be lost to the error page.
  */
 export function ClaimEditor({
   editing,
@@ -63,7 +61,6 @@ export function ClaimEditor({
   const t = useTranslations('expenses');
   const files = useTranslations('files');
   const errors = useTranslations('errors');
-  const router = useRouter();
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);
   const [problems, setProblems] = useState<ReadonlyMap<string, LineProblem>>(new Map());
@@ -78,12 +75,7 @@ export function ClaimEditor({
     heading.current?.focus();
   }, []);
   const unsaved = uploading > 0 || claimChanged(lastSaved, draft);
-  /** The question before leaving: for the page of `href`, or back to the person's claims. */
-  const [leaving, setLeaving] = useState<{ href: string | undefined } | undefined>();
-  useLeaveGuard(unsaved, (href) => {
-    setLeaving({ href });
-  });
-  const backButton = useRef<HTMLButtonElement>(null);
+  const guard = useLeaveGuard(unsaved);
   const addButton = useRef<HTMLButtonElement>(null);
   const removeButtons = useFocusTargets<string>();
 
@@ -394,37 +386,15 @@ export function ClaimEditor({
           {t('saveDraft')}
         </Button>
         <Button
-          ref={backButton}
           variant="ghost"
           onClick={() => {
-            if (unsaved) setLeaving({ href: undefined });
-            else onClose();
+            guard.ask(onClose);
           }}
         >
           {t('backToList')}
         </Button>
       </div>
-      {leaving === undefined ? null : (
-        <ConfirmDialog
-          title={t('leaveDialog.title')}
-          submitLabel={t('leaveDialog.submit')}
-          cancelLabel={t('leaveDialog.keep')}
-          closeLabel={t('leaveDialog.close')}
-          danger
-          returnFocusTo={() => [backButton.current]}
-          onConfirm={() => {
-            setLeaving(undefined);
-            // The page replaces the entry the guard holds in the history.
-            if (leaving.href === undefined) onClose();
-            else router.replace(leaving.href);
-          }}
-          onClose={() => {
-            setLeaving(undefined);
-          }}
-        >
-          {t('leaveDialog.intro')}
-        </ConfirmDialog>
-      )}
+      {guard.question}
     </section>
   );
 }

@@ -179,6 +179,8 @@ export const ProjectBoardInput = z
     /** Projects whose current step has this key; a rooftop's stage is its step. */
     step: StepKeySchema.optional(),
     flow: ProjectFlowSchema.optional(),
+    /** The lane without a step: every step done, or a rooftop's subsidy steps not started. */
+    noStep: z.literal(true).optional(),
     cursor: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })

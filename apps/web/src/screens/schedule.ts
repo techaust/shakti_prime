@@ -65,6 +65,17 @@ export function bookVisitHref(entityId: number, projectId: string): Route {
   return `/projects/schedule?${q.toString()}` as Route;
 }
 
+/** The day a visit is on, on the board of its company. */
+export function visitDayHref(entityId: number, startsAt: string): Route {
+  return scheduleHref({
+    entityId,
+    tab: 'board',
+    day: istDay(new Date(startsAt)),
+    range: 'day',
+    view: 'engineer',
+  });
+}
+
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
 export function isDay(value: string | undefined): value is string {
   if (value === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
