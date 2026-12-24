@@ -110,8 +110,8 @@ async function seed(createdBy: string): Promise<void> {
 }
 
 /**
- * A customer of company 4 two people share, with 100 leads, 500 notes and 200 tasks nothing shows
- * whose they are, beside three notes on each of the 5,000 made-up customers; and the erasure
+ * A customer of company 4 two people share, with 100 leads, three repeat enquiries on each, 500
+ * notes and 200 tasks nothing shows whose they are, beside three notes on each of the 5,000 made-up customers; and the erasure
  * request in hand of one of the two.
  */
 async function seedShared(createdBy: string): Promise<string> {
@@ -142,6 +142,12 @@ async function seedShared(createdBy: string): Promise<string> {
       await tx`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, kind, title, due_at, created_by)
         select app.uuid_v7(), ${ENTITY}, o.id, ${account}, ${createdBy}, 'follow_up', ${PREFIX} || 'task', now(), ${createdBy}
           from opportunities o cross join generate_series(1, 2) where o.account_id = ${account}`;
+      // Three repeat enquiries on each lead, which name either of the two or nobody.
+      await tx`insert into activities (id, entity_id, account_id, opportunity_id, type, actor_principal_id, payload_json)
+        select app.uuid_v7(), ${ENTITY}, ${account}, o.id, 'enquiry_repeated', ${createdBy},
+               case g when 1 then jsonb_build_object('contactId', ${asker}::uuid)
+                      when 2 then jsonb_build_object('contactId', ${other}::uuid) else '{}'::jsonb end
+          from opportunities o cross join generate_series(1, 3) g where o.account_id = ${account}`;
       await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
                  received_on, due_on, state, handled_by, created_by)
         values (${requestId}, ${ENTITY}, 'erasure', 'contact', ${asker}, ${`${PREFIX}asked`}, '2026-01-01',
