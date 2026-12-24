@@ -514,3 +514,6 @@ By checklist point 10 (9 or more) only the edit page and the two dealer screens 
 
 #### Not checked
 The whole security suite, the journeys as a run, Lighthouse, a real voice reader and a real phone. `/api/v1`, exports, prints and the audit view were looked for in the code only: none reads the new queries. This database is filled with test rows and needs to be made fresh before the next run.
+
+### 24-12-2026, seat 1 (lane 879), Opus 5.6 at high: the check of the fixes, work in progress
+The whole diff since `6571ba94d` is read, the merge apart. The scenarios of findings 1 to 12 and those of the new rules are written and wait for the machine. To be tried, from the reading alone: a price in doubt kept in sight under another search, where the row read again is not found; the slips of a draft in Price changes once the list is approved.
