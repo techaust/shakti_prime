@@ -81,6 +81,12 @@ The voice worker, the Tally connector and the scripts reach no file store. `apps
 
 The row held while its bytes go, and the bytes proved before a row is ready: that is the shape. Go straight on. Three things to show in `done`: the first round on a new environment counts and deletes nothing, seen in a test; a page of the listing that cannot be read ends the round with nothing deleted from it; and in one line whether the role of `infra/aws` may list the bucket as the round needs, read from the file, since the owner sees that one. #490 (with `LeaveDecidedDto`) is on `main` now: take it in at the end.
 
+### 25-12-2026, the lead: one round over the store, and it is yours
+
+`fix/fu-phone-keeps` had built a pass over the keys of printed papers with no row; it takes it out, since your round covers every kind. Read its two suites before yours is done (`packages/db/tests/security/unnamed-files.test.ts`, `apps/web/tests/unnamed-sweep.test.ts` at `c42683dd2`) and take over the cases yours has not: the shape of a key the worker writes, a key that is the original of another file, a key asked again by itself just before it goes, a run out of time that goes on where it stopped, a row in any state. It keeps the other half: photos and signatures that have a row and that no record names, after 60 days.
+
+It also brings a **legal hold**, the flag `files.legal_hold` of a company or the whole group: your round deletes nothing under a hold. Until that branch is on `main`, ask the flag by its name and treat it as off when it does not exist.
+
 ### 24-12-2026, seat 15: done
 Every point is built but the half of point 6 that was mended already. Skills loaded: none was named by the brief; `add-command` was followed line by line.
 
