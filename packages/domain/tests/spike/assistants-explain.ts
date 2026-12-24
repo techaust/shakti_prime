@@ -1,12 +1,12 @@
 // The plans of the assistants' pages (docs/runs/phase7/vs-settings-systems.md points 4, 6 and 7):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/assistants-explain.ts`. Fills the local
-// database with made-up rows and prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement `loadAgentSpendSummary()`,
-// `loadAgentWeeks()` and `listAgentRuns()` run, as an Executive and a General Manager under the
-// policies: 160,000 runs of four agents in four companies over 62 days, 40,000 of company 2's with
-// a trace about one of its 3,000 leads, and in company 2 over 92 days 9,000 practised proposals
-// each of the Triage agent and the Co-pilot and 9,000 decisions on the Co-pilot's. Everything it
-// made is removed at the end. Local database only (prepareDatabase refuses any other host). Not
-// part of CI.
+// database with made-up rows and prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement
+// `loadAgentSpendSummary()`, `loadAgentWeeks()` and `listAgentRuns()` run, as an Executive and a
+// General Manager under the policies: 400,000 runs of four agents in four companies over a year,
+// 100,000 of them company 2's with a trace about one of its 3,000 leads, and in company 2 over 92
+// days 9,000 practised proposals each of the Triage agent and the Co-pilot and 9,000 decisions on
+// the Co-pilot's. Everything it made is removed at the end. Local database only (prepareDatabase
+// refuses any other host). Not part of CI.
 import { AGENT_PRINCIPAL_IDS, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
@@ -78,14 +78,14 @@ async function fill(by: string): Promise<void> {
   if (!pipeline) throw new Error('no pipeline');
   await asMigrator((m) =>
     m.begin(async (tx) => {
-      // Rows straight in, without the triggers and foreign keys that slow a bulk load.
+      // The ids the reads answer with are of version 7, as the app makes them. Rows straight in, without the triggers and foreign keys that slow a bulk load.
       await tx`set local session_replication_role = replica`;
       await tx`insert into accounts (id, type, name, created_by)
         select gen_random_uuid(), 'farm', 'EXPLA account ' || g, ${by} from generate_series(1, 3000) g`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by)
         select gen_random_uuid(), a.id, ${E}, ${by} from accounts a where a.name like 'EXPLA %'`;
       await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by, created_at)
-        select gen_random_uuid(), ${E}, a.id, ${pipeline.id}, ${stageId(1, 1)}, ${by},
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, ${E}, a.id, ${pipeline.id}, ${stageId(1, 1)}, ${by},
                now() - random() * interval '92 days'
           from accounts a where a.name like 'EXPLA %'`;
       await tx`create temporary table expla_leads on commit drop as
@@ -93,14 +93,16 @@ async function fill(by: string): Promise<void> {
           join accounts a on a.id = o.account_id where a.name like 'EXPLA %'`;
       await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome,
                                        cost_paise, request_id, created_at)
-        select gen_random_uuid(), 1 + g % 4,
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, 1 + g % 4,
                (array['agent:copilot', 'agent:triage', 'agent:concierge', 'agent:sizing'])[1 + (g / 4) % 4],
                ${COPILOT}, ${PURPOSE}, 'crm.task.create', 'nothing_to_do', 3, 'explain',
-               now() - random() * interval '62 days'
-          from generate_series(1, 160000) g`;
+               now() - random() * interval '365 days'
+          from generate_series(1, 400000) g`;
       await tx`insert into agent_run_traces (id, entity_id, run_id, agent, subject_type, subject_id,
                                              calls_json, created_at)
-        select gen_random_uuid(), r.entity_id, r.id, r.agent, 'opportunity', l.id, '[]'::jsonb, r.created_at
+        select gen_random_uuid(), r.entity_id, r.id, r.agent, 'opportunity', l.id,
+               jsonb_build_array(jsonb_build_object('model', 'claude-haiku-5-5', 'system', 'Rules',
+                 'prompt', repeat('A masked prompt. ', 120), 'answer', '{}')), r.created_at
           from (select r.*, 1 + (row_number() over ()) % 3000 as n from agent_runs r
                  where r.purpose = ${PURPOSE} and r.entity_id = ${E}) r
           join expla_leads l on l.n = r.n`;
@@ -150,7 +152,6 @@ async function main(): Promise<void> {
   const gm = await createTestPrincipal('general_manager', [E]);
   await fill(exec.id);
   try {
-    // The 31st of next month reads the most: the whole of a month before and the month so far.
     await explained('spend, every company, the Executive', exec, (c) => loadAgentSpendSummary(c));
     await explained('spend, one company, the General Manager', gm, (c) => loadAgentSpendSummary(c));
     const day = (back: number) =>
