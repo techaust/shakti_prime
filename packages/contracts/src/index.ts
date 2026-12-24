@@ -74,6 +74,7 @@ export * from './dto/item';
 export * from './dto/price';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';
@@ -84,6 +85,8 @@ export * from './dto/quote';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
+// An order without its prices, for whoever dispatches it.
+export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
@@ -119,6 +122,7 @@ export * from './commands/catalogue/items';
 export * from './commands/tax/set-tax';
 export * from './commands/admin/users';
 export * from './commands/admin/roles';
+export * from './commands/admin/teams';
 // F1 field app foundation.
 export * from './commands/admin/feature-flags';
 export * from './commands/field/devices';

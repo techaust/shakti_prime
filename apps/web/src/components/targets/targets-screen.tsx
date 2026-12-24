@@ -2,6 +2,7 @@
 
 import type { TargetDto, TargetMetric, TargetPeriod, TargetsScreenDto } from '@shakti/contracts';
 import { Button, CardList, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
@@ -20,19 +21,46 @@ import { useCommand } from '../screens/use-command';
  * period it starts in until a newer one is set; 0 takes it away. The figures are the client's:
  * nothing is filled in, so the page starts empty.
  */
-export function TargetsScreen({ data }: { data: TargetsScreenDto }) {
+export function TargetsScreen({
+  data,
+  nobody,
+}: {
+  data: TargetsScreenDto;
+  /** Why there is nobody to set a target for, when there is nobody. */
+  nobody: NobodyToTarget;
+}) {
   return (
     <div className="flex flex-col gap-8">
-      <SetTargetForm data={data} />
+      <SetTargetForm data={data} nobody={nobody} />
       <CurrentTargets data={data} />
       <History data={data} />
     </div>
   );
 }
 
+/** A target is set only for a team or a caller in one; who may make teams is told where. */
+type NobodyToTarget = 'make_team' | 'ask_executive' | 'not_in_team';
+
+function NobodyHere({ why }: { why: NobodyToTarget }) {
+  const t = useTranslations('targets.form');
+  const common = useTranslations('common');
+  if (why === 'not_in_team') return <EmptyState message={common('notInTeam')} />;
+  if (why === 'ask_executive') return <EmptyState message={t('noSubjects')} />;
+  return (
+    <EmptyState
+      message={t('noSubjectsMake')}
+      action={
+        <Button asChild>
+          <Link href="/admin/teams">{t('openTeams')}</Link>
+        </Button>
+      }
+    />
+  );
+}
+
 const FORM_ID = 'set-target';
 
-function SetTargetForm({ data }: { data: TargetsScreenDto }) {
+function SetTargetForm({ data, nobody }: { data: TargetsScreenDto; nobody: NobodyToTarget }) {
   const t = useTranslations('targets.form');
   const metrics = useTranslations('targets.metric');
   const periods = useTranslations('targets.period');
@@ -50,7 +78,7 @@ function SetTargetForm({ data }: { data: TargetsScreenDto }) {
   const teams = data.subjects.filter((s) => s.scope === 'team');
   const callers = data.subjects.filter((s) => s.scope === 'caller');
 
-  if (data.subjects.length === 0) return <EmptyState message={t('noSubjects')} />;
+  if (data.subjects.length === 0) return <NobodyHere why={nobody} />;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -333,7 +361,7 @@ function CurrentTargets({ data }: { data: TargetsScreenDto }) {
         {t('heading')}
       </h2>
       {data.current.length === 0 ? (
-        <EmptyState message={t('empty')} />
+        <EmptyState message={t(data.subjects.length === 0 ? 'emptyNobody' : 'empty')} />
       ) : (
         <Table caption={t('caption')} rows={data.current} withSetBy />
       )}

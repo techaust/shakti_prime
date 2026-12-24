@@ -27,6 +27,7 @@ import { setFeatureFlag } from '../commands/admin/set-feature-flag';
 import { revokeMobileDevice } from '../commands/field/revoke-device';
 import { setRolePermissions } from '../commands/admin/set-role-permissions';
 import { setUserRoles } from '../commands/admin/set-user-roles';
+import { archiveTeam, createTeam, renameTeam } from '../commands/admin/teams';
 import { resetTwoFactor } from '../commands/admin/two-factor-reset';
 import { reactivateUser, suspendUser } from '../commands/admin/user-status';
 import { dialCall } from '../commands/calls/dial-call';
@@ -96,6 +97,7 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
+import { expirePackageLabels } from '../commands/files/expire-package-labels';
 import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../commands/files/retire-rendered';
 import {
@@ -104,6 +106,7 @@ import {
   reindexKnowledgeFile,
 } from '../commands/knowledge/files';
 import { recordKnowledgeIndex } from '../commands/knowledge/record-index';
+import { viewKnowledgeFile } from '../commands/knowledge/view-file';
 import {
   correctKnowledgeTranscript,
   recordKnowledgeTranscript,
@@ -693,6 +696,9 @@ export const commands = Object.freeze({
   [setCompositeRule.name]: setCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
+  [createTeam.name]: createTeam,
+  [renameTeam.name]: renameTeam,
+  [archiveTeam.name]: archiveTeam,
   [setRolePermissions.name]: setRolePermissions,
   [suspendUser.name]: suspendUser,
   [reactivateUser.name]: reactivateUser,
@@ -731,6 +737,7 @@ export const commands = Object.freeze({
   [recordRenderedFile.name]: recordRenderedFile,
   [retireRenderedFiles.name]: retireRenderedFiles,
   [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,
+  [expirePackageLabels.name]: expirePackageLabels,
   [requestPrintProof.name]: requestPrintProof,
   [setAccountTier.name]: setAccountTier,
   [createQuote.name]: createQuote,
@@ -772,6 +779,7 @@ export const commands = Object.freeze({
   [addKnowledgeFile.name]: addKnowledgeFile,
   [reindexKnowledgeFile.name]: reindexKnowledgeFile,
   [archiveKnowledgeFile.name]: archiveKnowledgeFile,
+  [viewKnowledgeFile.name]: viewKnowledgeFile,
   [recordKnowledgeIndex.name]: recordKnowledgeIndex,
   [recordKnowledgeTranscript.name]: recordKnowledgeTranscript,
   [correctKnowledgeTranscript.name]: correctKnowledgeTranscript,

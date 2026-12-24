@@ -148,7 +148,7 @@
 | 5.1.2 | Mass assignment | met | every write names its columns; Zod drops what the contract does not list |
 | 5.1.3 | Allow-list validation | met | a contract per command and route (`packages/contracts`) |
 | 5.1.4 | Structured data strongly typed | met | Zod schemas with formats (UUIDv7, money, dates) |
-| 5.1.5 | Redirects to allowed places only | met | `safeReturnPath()` (`apps/web/src/session-gate.ts`); Better Auth's origin check on the set-password link |
+| 5.1.5 | Redirects to allowed places only | met | `safeReturnPath()` and `safeReturnAddress()` (`apps/web/src/session-gate.ts`), which judge the address as a browser folds it; Better Auth's origin check on the set-password link |
 | 5.2.1 | Untrusted HTML sanitised | met | the BOS accepts no HTML; no `dangerouslySetInnerHTML` in `apps/web/src` or `packages/ui/src` |
 | 5.2.2 | Unstructured data sanitised | met | free text is stored as text and rendered escaped |
 | 5.2.3 | Mail input sanitised | met | Amazon SES's API with fixed recipients and catalogue text (`apps/web/src/mail`) |

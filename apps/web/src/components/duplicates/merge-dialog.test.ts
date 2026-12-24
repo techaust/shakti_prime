@@ -41,6 +41,7 @@ function row(kind: 'customer' | 'lead', first: LeadState, second: LeadState): Du
     createdAt: '2026-10-06T04:30:00.000Z',
     first: side(1, first),
     second: side(2, second),
+    mergeByManager: false,
   });
 }
 
@@ -59,7 +60,7 @@ describe('openLeadOf', () => {
 
 describe('countsShown', () => {
   const none = {
-    contacts: 0,
+    contacts: 1,
     sites: 0,
     relationships: 0,
     leads: 1,
@@ -68,7 +69,30 @@ describe('countsShown', () => {
     tags: 0,
     consents: 0,
     activities: 0,
+    quotes: 0,
+    orders: 0,
+    projects: 0,
+    documents: 0,
+    products: 0,
+    claims: 0,
   };
+
+  it('never says a customer has no projects or documents to a person who may just not see them', () => {
+    expect(countsShown(none)).toEqual([
+      'leads',
+      'contacts',
+      'sites',
+      'relationships',
+      'consents',
+      'tasks',
+      'tags',
+      'activities',
+    ]);
+    expect(countsShown({ ...none, projects: 1, documents: 2 }).slice(-2)).toEqual([
+      'projects',
+      'documents',
+    ]);
+  });
 
   it('names archived leads beside the leads, only where there are any', () => {
     expect(countsShown(none)).not.toContain('archivedLeads');

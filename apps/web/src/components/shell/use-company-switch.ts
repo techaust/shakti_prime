@@ -6,7 +6,9 @@ import { unstable_rethrow } from 'next/navigation';
 import { useEffect, useTransition, type RefObject } from 'react';
 import { switchEntity } from '../../actions/auth';
 import type { FormState } from '../../actions/auth';
-import type { ErrorKey } from '../../i18n/types';
+import { errorWords } from '../../i18n/error-words';
+import { useSayError } from '../../i18n/use-error-words';
+import { connectionDropped } from '../screens/settle';
 import { leavePage } from './leave-page';
 
 /**
@@ -21,7 +23,8 @@ async function answered(answer: Promise<FormState>): Promise<FormState> {
     return await answer;
   } catch (error) {
     unstable_rethrow(error);
-    return { error: 'internal' };
+    // A press whose answer got lost is said too; the way to the new page is not a failure.
+    return { error: connectionDropped(error) ? 'connection_lost' : 'internal' };
   }
 }
 
@@ -51,7 +54,7 @@ export function useCompanySwitch(): {
   pending: boolean;
   switchTo: (entityId: number | undefined, returnTo: string) => void;
 } {
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   const [pending, startTransition] = useTransition();
   function switchTo(entityId: number | undefined, returnTo: string) {
@@ -63,10 +66,10 @@ export function useCompanySwitch(): {
       startTransition(async () => {
         const result = await answered(switchEntity(form));
         if (result.error === undefined) return;
+        await errorWords.ready(result.error);
         onItsWay = undefined;
         stayed();
-        const key = result.error as ErrorKey;
-        toast.error(errors(errors.has(key) ? key : 'internal'), {
+        toast.error(sayError(result.error, result.reference), {
           ...(result.reference === undefined
             ? {}
             : { description: app('reference', { reference: result.reference }) }),

@@ -1,27 +1,34 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { listItems, readCatalogueWrite } from '../../../actions/catalogue';
 import { CatalogueTabs } from '../../../components/catalogue/catalogue-tabs';
 import { ItemsScreen } from '../../../components/catalogue/items-screen';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
+import { navAnyOf, navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('catalogue'), (await getTranslations('catalogue'))('title'));
+  return screenTitle(
+    navRequires('catalogue'),
+    (await getTranslations('catalogue'))('title'),
+    navAnyOf('catalogue'),
+  );
 }
 
 /**
  * Catalogue › Items (INV-01): the items every company sells; the kits have a page of their own
- * beside it, so each loads only its own grid. Anyone who reads prices opens it; adding and
+ * beside it, so each loads only its own grid. Anyone who reads prices or keeps the catalogue
+ * opens it; adding and
  * changing items needs `catalogue.write`, which the commands check as well.
  */
 export default async function CataloguePage() {
   const { can } = await screenAccess(navRequires('catalogue'));
+  if (!navAnyOf('catalogue').some((g) => can(g.key, g.scope))) notFound();
   const t = await getTranslations('catalogue');
 
   const first = await listItems({ limit: 50 });

@@ -25,6 +25,7 @@ import { orderHref } from './orders';
 import { wordsFor } from './palette-words';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** How long typing must pause before the palette searches, so each key press is not a read. */
 export const PALETTE_DEBOUNCE_MS = 250;
@@ -100,11 +101,6 @@ export type SearchReach = 'customers' | 'records' | 'pages';
 export function searchText(query: string): string | undefined {
   const text = query.trim().slice(0, SEARCH_MAX_CHARS).trim();
   return text.length >= SEARCH_MIN_CHARS ? text : undefined;
-}
-
-/** The address a team member found opens: Team members, narrowed to them. */
-export function personHref(userId: string): Route {
-  return `/admin/users?person=${userId}` as Route;
 }
 
 /** The address a vendor found opens: the vendor list with their sheet open. */

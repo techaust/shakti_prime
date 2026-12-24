@@ -322,6 +322,14 @@ export interface WorkshopDefaults {
      * (`chief-briefings-purge`, whose days a security test keeps equal to this). At least 1.
      */
     readonly chiefBriefingDays: number;
+    /**
+     * Days the file of a dispatch's package labels, which name the customer and the place, is kept
+     * after it was stored; then the hourly files sweep removes its bytes and keeps its row
+     * (`files.package_label.expire`). The database holds the same days as a floor
+     * (`app.package_labels_due()` and `app.package_labels_gone()`, which a test on real Postgres
+     * keeps equal to this), so a smaller figure here removes nothing sooner.
+     */
+    readonly packageLabelDays: number;
   };
   /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
   readonly briefing: {
@@ -345,6 +353,11 @@ export interface WorkshopDefaults {
     readonly incidentBoardHours: number;
     /** Hours after an incident was found by which the people affected are to be told. */
     readonly incidentPeopleHours: number;
+    /**
+     * The day the public privacy notice is in force since, `YYYY-MM-DD`; null until the client
+     * approves its text (LAW-3), and the notice then shows no date.
+     */
+    readonly noticeInForceOn: string | null;
   };
 }
 
@@ -989,6 +1002,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
      */
     chiefBriefingDays: 90,
+    /** The lead's ruling, told to the owner on 23-12-2026: 30 days from the day they were printed. */
+    packageLabelDays: 30,
   },
   // AG3: no floor until the client names one (point 2, check 6).
   briefing: {
@@ -1001,5 +1016,6 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     exportExpiryDays: 7,
     incidentBoardHours: 72,
     incidentPeopleHours: 72,
+    noticeInForceOn: null,
   },
 };

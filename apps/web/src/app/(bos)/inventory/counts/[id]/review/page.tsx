@@ -9,6 +9,7 @@ import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { companyParam } from '../../../../../../screens/customers';
 import { firstFailure } from '../../../../../../screens/result';
+import { PageErrorSentences } from '../../../../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,7 +51,9 @@ export default async function CountReviewPage({
       description={t('intro')}
     >
       {review.ok ? (
-        <ReviewScreen review={review.data} canCount={can('inventory.count.record', 'entity')} />
+        <PageErrorSentences keys={review.data.lines.map((l) => l.postRefusal)}>
+          <ReviewScreen review={review.data} canCount={can('inventory.count.record', 'entity')} />
+        </PageErrorSentences>
       ) : (
         <FailureMessage failure={firstFailure(review)} />
       )}

@@ -156,6 +156,14 @@ export const RooftopSizingResultSchema = z
   .strict();
 export type RooftopSizingResult = z.infer<typeof RooftopSizingResultSchema>;
 
+/**
+ * Why nobody was there to review a sizing outside its limits, as things stand now: somebody may
+ * review it by now; the lead has no team, so no team lead may; the person who worked it out is the
+ * only one who may; or nobody in the company may.
+ */
+export const SizingReviewGapSchema = z.enum(['someone_now', 'no_team', 'only_recorder', 'nobody']);
+export type SizingReviewGap = z.infer<typeof SizingReviewGapSchema>;
+
 const SizingBase = {
   id: IdSchema,
   entityId: EntityIdSchema,
@@ -165,6 +173,8 @@ const SizingBase = {
   reasons: z.array(SizingReasonSchema),
   engineVersion: z.string().min(1),
   createdAt: z.iso.datetime(),
+  /** Why, for a sizing outside its limits that nobody was there to review; left out otherwise. */
+  nobodyToReview: SizingReviewGapSchema.optional(),
 };
 
 /** A recorded sizing. Strict. */

@@ -171,7 +171,7 @@ beforeAll(async () => {
       for (const p of [x, y, z]) {
         await tx`insert into principals (id, kind, display_name) values (${p.id}, 'user', 'read through leads')`;
       }
-      await tx`insert into teams (id, entity_id, name) values (${team}, 1, 'read through leads 1'), (${t2}, 2, 'read through leads 2')`;
+      await tx`insert into teams (id, entity_id, name) values (${team}, 1, ${`read through leads ${team}`}), (${t2}, 2, ${`read through leads ${t2}`})`;
       const write = async (c: Customer, label: string, links: [number, Principal][]) => {
         await tx`insert into contacts (id, name, created_by) values (${c.contact}, ${label}, ${x.id})`;
         await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)

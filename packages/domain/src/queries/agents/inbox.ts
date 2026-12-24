@@ -1,14 +1,17 @@
 import {
   AgentRoleKeySchema,
+  CONCIERGE_ACTION_TYPES,
   DomainError,
   hasGrant,
   IdSchema,
   INBOX_COUNT_LIMIT,
   InboxItemDto,
-  ORCHESTRATOR_ACTION_TYPES,
   ListInboxInput,
+  type InboxAnsweredMessageDto,
   type InboxCountDto,
   type InboxPageDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
@@ -21,8 +24,12 @@ import {
   templateLabelKey,
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
+import { repliesOfEndedVisits } from './visit-replies';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -50,41 +57,21 @@ export function inboxScope(ctx: Ctx): SQL | undefined {
     : mine;
 }
 
-/**
- * AG2: the alert of a late step is never for the owner it is about (the run file's point 8), so
- * an alert suggestion about a project the caller runs is left out of their inbox.
- */
-export function notOwnAlert(ctx: Ctx): SQL {
-  const i = schema.inboxItems;
-  return sql`not (${i.subjectType} = 'project' and exists (
-    select 1 from agent_actions oa join projects op on op.id::text = oa.input_json ->> 'projectId'
-     where oa.id = ${i.agentActionId} and oa.action_type = ${ORCHESTRATOR_ACTION_TYPES.sla}
-       and op.owner_id = ${ctx.principal.id}::uuid))`;
-}
-
 const InboxCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
-/**
- * The caller's open inbox items in the request's companies, newest first, keyset on
- * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
- * (`inbox_items_read`). A suggestion shows its agent, its action type, what it does that a person
- * cannot change (who the work is for, its kind) and the fields a person may change under Needs
- * approval; and the customer's name when the caller reads the lead.
- */
-export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
-  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
-  checkInbox(ctx);
-  const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
-  if (after !== undefined && !PG_TIME.test(after.t)) {
-    throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
-  }
+/** The list's statement: one page and one row more, after the cursor's row. */
+export function inboxPageQuery(
+  ctx: Ctx,
+  input: { subjectId?: string | undefined; agent?: string | undefined; limit: number },
+  after: z.infer<typeof InboxCursor> | undefined,
+) {
   const i = schema.inboxItems;
   const a = schema.agentActions;
   const o = schema.opportunities;
   const acc = schema.accounts;
   const subjectAccount = alias(schema.accounts, 'subject_account');
-  const rows = await ctx.tx
+  return ctx.tx
     .select({
       item: i,
       agent: a.agent,
@@ -109,7 +96,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
-        notOwnAlert(ctx),
+        decidable(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
         after === undefined
@@ -119,8 +106,83 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     )
     .orderBy(desc(i.createdAt), desc(i.id))
     .limit(input.limit + 1);
+}
+
+/**
+ * The caller's open inbox items in the request's companies, newest first, keyset on
+ * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
+ * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion
+ * shows its agent, its action type, what it does that a person cannot change (who the work is for,
+ * its kind) and the fields a person may change under Needs approval; and the customer's name when
+ * the caller reads the lead.
+ */
+export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
+  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(input, [await readInbox(ctx, input)]);
+}
+
+/**
+ * The inbox of a whole request (`/inbox`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it holds their teams' items of each.
+ */
+export async function listInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<InboxPageDto> {
+  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(
+    input,
+    await readAcrossCompanies(principal, inboxGrants(), undefined, read, (ctx) =>
+      readInbox(ctx, input),
+    ),
+  );
+}
+
+/**
+ * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
+ * (`decidable()`), and those of the customer and the chat its card names. The list and its count
+ * go by the same ones.
+ */
+const inboxGrants = (): readonly PermissionKey[] => [
+  'agents.inbox.act',
+  'crm.account.read',
+  'crm.lead.read',
+  ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
+    type.requirements.map((r) => r.permission),
+  ),
+];
+
+const INBOX_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type InboxInput = z.output<typeof ListInboxInput>;
+
+interface ListedItems {
+  rows: { place: RowPlace; item: InboxItemDto }[];
+  more: boolean;
+}
+
+function inboxPage(input: InboxInput, parts: readonly ListedItems[]): InboxPageDto {
+  const { rows, more } = mergeParts(INBOX_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of open items after the cursor, in order. */
+async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
+  checkInbox(ctx);
+  const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
+  if (after !== undefined && !PG_TIME.test(after.t)) {
+    throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
+  }
+  const rows = await inboxPageQuery(ctx, input, after);
   const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   const typed = page.map((r) => ({
     row: r,
     type:
@@ -173,9 +235,26 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         input: proposed,
       })),
   );
+  const visitEnded = await repliesOfEndedVisits(
+    ctx.tx,
+    page
+      .filter((r) => r.actionType === CONCIERGE_ACTION_TYPES.reply)
+      .map((r) => r.item.agentActionId),
+  );
+  const answered = await answeredMessages(
+    ctx,
+    typed
+      .filter(({ row }) => row.actionType === CONCIERGE_ACTION_TYPES.reply)
+      .map(({ row, proposed }) => ({
+        item: row.item,
+        threadId: proposed.threadId,
+        readMessageId: proposed.readMessageId,
+      })),
+  );
   return {
-    items: typed.map(({ row: r, type, proposed }) => {
-      return InboxItemDto.parse({
+    rows: typed.map(({ row: r, type, proposed }) => ({
+      place: { value: r.createdText, id: r.item.id },
+      item: InboxItemDto.parse({
         id: r.item.id,
         entityId: r.item.entityId,
         kind: r.item.kind,
@@ -188,7 +267,9 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
         refusalReason: r.refusalReason,
+        visitEnded: visitEnded.has(r.item.agentActionId ?? ''),
         project: projects.get(r.item.id) ?? null,
+        answers: answered.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
@@ -196,13 +277,96 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         note: r.item.note,
         consentChannel: r.item.consentChannel,
         createdAt: r.item.createdAt.toISOString(),
-      });
-    }),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.createdText, id: last.item.id })
-        : null,
+      }),
+    })),
+    more: rows.length > input.limit,
   };
+}
+
+/** How long Meta goes on trying to deliver a message: one that comes late keeps when it was sent. */
+const LATE_DELIVERY_DAYS = 7;
+
+/**
+ * The message each draft answers, and the time of the newest one the customer has sent since; the
+ * spike reads its plan. A draft names the last message the assistant had read (`read`): each with a
+ * higher id reached the chat after it. A draft without one (filed before it was kept) goes by the
+ * moment it was filed. The chat is read first, once, so one the caller may not read has
+ * none of its messages looked at.
+ */
+export function answeredMessagesSql(
+  drafts: readonly { item: string; entity: number; thread: string; read: string | null }[],
+): SQL {
+  return sql`
+    select w.item, t.id as thread, asked.body_masked as body, asked.created_at as sent_at,
+           since.created_at as wrote_again_at
+      from jsonb_to_recordset(${JSON.stringify(drafts)}::jsonb)
+             as w(item uuid, entity smallint, thread uuid, read uuid)
+      join inbox_items i on i.id = w.item
+      join whatsapp_threads t on t.id = w.thread and t.entity_id = w.entity
+      cross join lateral (
+        select m.body_masked, m.created_at from whatsapp_messages m
+         where m.thread_id = t.id and m.entity_id = t.entity_id
+           and m.direction = 'inbound'
+           and case when w.read is null then m.created_at <= i.created_at else m.id <= w.read end
+         order by m.created_at desc, m.id desc limit 1) asked
+      left join lateral (
+        select m.created_at from whatsapp_messages m
+         where m.thread_id = t.id and m.entity_id = t.entity_id
+           and m.direction = 'inbound'
+           and m.created_at > case when w.read is null then i.created_at
+                                   else asked.created_at - ${`${String(LATE_DELIVERY_DAYS)} days`}::interval end
+           and (w.read is null or m.id > w.read)
+         order by m.created_at desc limit 1) since on true`;
+}
+
+/**
+ * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
+ * its chat that the assistant had read, with when the customer last wrote since. Read under the
+ * caller's own policies, so a chat they may not read shows neither; by the chat's
+ * `(thread_id, created_at)` index, one row a draft.
+ */
+async function answeredMessages(
+  ctx: Ctx,
+  drafts: readonly {
+    item: { id: string; entityId: number };
+    threadId: unknown;
+    readMessageId: unknown;
+  }[],
+): Promise<Map<string, InboxAnsweredMessageDto>> {
+  const wanted = drafts.flatMap(({ item, threadId, readMessageId }) => {
+    const thread = IdSchema.safeParse(threadId);
+    const read = IdSchema.safeParse(readMessageId);
+    return thread.success
+      ? [
+          {
+            item: item.id,
+            entity: item.entityId,
+            thread: thread.data,
+            read: read.data ?? null,
+          },
+        ]
+      : [];
+  });
+  if (wanted.length === 0) return new Map();
+  const rows = (await ctx.tx.execute(answeredMessagesSql(wanted))) as unknown as {
+    item: string;
+    thread: string;
+    body: string | null;
+    sent_at: Date | string;
+    wrote_again_at: Date | string | null;
+  }[];
+  const time = (at: Date | string) => new Date(at).toISOString();
+  return new Map(
+    rows.map((r) => [
+      r.item,
+      {
+        threadId: r.thread,
+        body: r.body,
+        sentAt: time(r.sent_at),
+        wroteAgainAt: r.wrote_again_at === null ? null : time(r.wrote_again_at),
+      },
+    ]),
+  );
 }
 
 /** The labels of the WhatsApp templates a page of suggestions names, by `templateLabelKey()`. */
@@ -237,23 +401,47 @@ async function peopleNames(ctx: Ctx, ids: readonly string[]): Promise<Map<string
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-/** How many open items the caller has, counted up to `INBOX_COUNT_LIMIT`, for the top bar. */
-export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
-  checkInbox(ctx);
+/** The count's statement (the spike `tests/spike/inbox-explain.ts` explains this same one). */
+export function inboxCountQuery(ctx: Ctx) {
   const i = schema.inboxItems;
+  const a = schema.agentActions;
   const open = ctx.tx
     .select({ one: sql`1` })
     .from(i)
+    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(
       and(
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
-        notOwnAlert(ctx),
+        decidable(ctx),
       ),
     )
     .limit(INBOX_COUNT_LIMIT)
     .as('open_items');
-  const [row] = await ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);
+  return ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);
+}
+
+/**
+ * How many open items the caller may decide (`decidable()`), counted up to `INBOX_COUNT_LIMIT`,
+ * for the top bar.
+ */
+export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
+  checkInbox(ctx);
+  const [row] = await inboxCountQuery(ctx);
   return { open: row?.open ?? 0 };
+}
+
+/** The same count for a whole request: a team reader's is the sum of their companies' counts. */
+export async function countInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+): Promise<InboxCountDto> {
+  const counts = await readAcrossCompanies(principal, inboxGrants(), undefined, read, countInbox);
+  return {
+    open: Math.min(
+      counts.reduce((sum, c) => sum + c.open, 0),
+      INBOX_COUNT_LIMIT,
+    ),
+  };
 }

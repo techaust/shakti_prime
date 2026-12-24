@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { checkPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
+import { orderIsHereWithoutPrices, seesOrdersWithoutPrices } from '../sales/orders-without-prices';
 
 interface Place {
   table: PgTable;
@@ -51,7 +52,9 @@ function placeOf(table: PgTable & { id: PgColumn; entityId: PgColumn }) {
 /**
  * Whether the caller reads this record in the company, or one of the companies, of the request:
  * row security alone answers, so a record they may not read and one that does not exist are the
- * same answer. For the page that says a record belongs to another of the person's companies.
+ * same answer. An order is the one exception: whoever sends the goods and reads no lead opens every
+ * order without its prices, which row security does not show them, so its own read answers.
+ * For the page that says a record belongs to another of the person's companies.
  */
 export async function recordIsHere(
   ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
@@ -59,6 +62,9 @@ export async function recordIsHere(
 ): Promise<boolean> {
   const { kind, id } = parseQueryInput(RecordPlaceInput, rawInput, 'shell.recordPlace');
   checkPerson(ctx.principal, 'shell.recordPlace');
+  if (kind === 'order' && seesOrdersWithoutPrices(ctx.principal)) {
+    return orderIsHereWithoutPrices(ctx, id);
+  }
   const place = PLACES[kind];
   const rows = await ctx.tx
     .select({ id: place.id })

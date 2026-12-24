@@ -29,7 +29,7 @@ import {
   isStalled,
   screenKind,
 } from '../../screens/import-wizard';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 import { useCorrectionsDownload } from './download-corrections';
 import { checkProgress } from './progress-check';
@@ -147,7 +147,6 @@ export function CommitPanel({
   onDone: () => void;
 }) {
   const t = useTranslations('imports.check');
-  const errors = useTranslations('errors');
   const { run, pending, failure } = useCommand(commitImportJob);
   const corrections = useCorrectionsDownload(job);
   const left = job.invalidRows + job.skippedRows;
@@ -155,7 +154,9 @@ export function CommitPanel({
     <Panel title={t('title')} intro={t('intro')}>
       <Counts job={job} />
       {job.validRows === 0 ? (
-        <p className="text-danger text-sm">{errors('import_nothing_to_commit')}</p>
+        <p className="text-danger text-sm">
+          <ErrorFact reason="import_nothing_to_commit" />
+        </p>
       ) : left > 0 ? (
         <p className="text-text-muted text-sm">
           {t('commitHelper', { count: left, shown: formatCount(left) })}
