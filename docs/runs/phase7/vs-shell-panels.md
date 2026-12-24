@@ -328,9 +328,10 @@ The code judged is `92cf82fb3`, before the fix round of lane 1021. **No critical
 - **Not found:** for 28 pairs of a role and a page, an id that does not exist, one of another company and one of the person's own company that they may not read gave the same words, the same payload size and the same second look, and the same HTML but for 458 bytes that now and then are missing whichever the id. Timed 60 times each for four pairs, the three lie within each other's spread.
 - Nobody signed in gets "unauthorized"; no route of `/api/v1` answers a search or a person's notices.
 
-**Weight, the branch beside its base** (`831cac5fe`; `vs-kit-rows` is in the figures)
-- Script: most pages rose by 0.3 to 0.7 kB, an order's page by 1.0, a quote's 1.2, a project's 1.6, `/settings/notifications` 4.3; `/settings/profile` fell by 0.8.
-- The first HTML of ten pages rose by 0.1 to 0.5 kB, the settings of the notices by 0.9; the payload by 0 to 0.5.
+**Weight, the branch beside its base** (`831cac5fe`)
+- **Script, this slice alone** (over `vs-kit-rows`, built too): 0.2 to 0.5 kB on nearly every page, 0.2 of it in a script all signed-in pages share; `/settings/lead-sources` 0.7, `/settings/notifications` 4.2; `/settings/profile` 0.9 less.
+- `vs-kit-rows` adds 0 to 0.5 on most pages, 0.7 on an order's, 0.9 on a quote's and 1.3 on a project's. Of the 1.0 kB that an order's page rose, 0.7 is that slice's.
+- Both together: the first HTML of ten pages rose by 0.1 to 0.5 kB, the settings of the notices by 0.9; the payload by 0 to 0.5.
 - **Pages with under 1 kB left:** an order's page 0.1, `/settings/notifications` 0.1, `/calling` 0.2, `/settings/payment-terms` 0.2, `/customers/[accountId]` 0.4, `/settings/lead-sources` 0.4, `/admin/integrations/tally` 0.6, `/admin/teams` 0.8, `/converting` 0.9, `/inventory/surplus` 0.9.
 
 **What can be given back** (tried in a throwaway copy, built; the first HTML of the six pages held the same words before and after, and they opened in a browser with no error; no typecheck or journey was run on it)
