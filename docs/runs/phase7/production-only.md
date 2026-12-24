@@ -562,3 +562,18 @@ comment on schema public is 'shakti live: the group works here';
 It is read back with `select obj_description('public'::regnamespace);`, which must answer those words. From then on the clean start, the demo data and the load test refuse, whatever other mark is there. Any other words stop them too, so a slip of the pen does no harm; an empty comment does not stop them.
 
 ## Review
+
+### 24-12-2026, seat 18 (lane 992): review of the early check
+
+Reviewer: Opus 5.6 at high. Read at `14636e1c6`; the code reviewed is the early check, `bc6b77273`. Trials ran on databases of the slice's own bench inside this worktree's Postgres (54332), with no AWS name in the shell and no request leaving the VM. Findings are added below as they are found.
+
+**H1, high. The emptying removes rows that the copy does not hold** (`packages/db/src/clean-start/run.ts`, `firstTime`; `database.ts`, `countIn`; `copy.ts`, `checkCopy`).
+`written-since-copy` compares one time only: the newest `created_at` anywhere with the time in the copy's head. The copy's rows are never counted, so "is in no copy" is not established. *Tried, whole tool, each one went through to the end:*
+- three rows added after the copy was started to `stock_movements`, which has no `created_at`. On the migrated database 36 of 229 tables have none, among them `stock_movements`, `documents`, `webhook_inbox`, `tally_vouchers`, `eway_bills` and `salary_sheet_lines`;
+- a customer whose transaction began before the copy's snapshot and ended after it (`now()` is the start of the transaction, for its line in the activity log too): an import or a worker that was still running when the site was shut;
+- a customer written now, with a copy whose maker's clock runs 100 seconds fast (two minutes are allowed);
+- a release that migrated while the question stood and rewrote rows.
+
+For whom: the owner, on the one day when the copy is the only way back. Left behind each time: an ended clean start, no mark, 0 rows, and a copy without the rows.
+A copy of a scratch database that was itself restored from an earlier copy passes `copy-other-project` for the same reason (*read*): a restore keeps the companies' `created_at`, so "no two databases share these times" (`copy.ts`, `companiesIn`) does not hold.
+*Smallest fix:* `checkCopy` already streams the whole archive to nowhere. Count the rows of each `COPY … FROM stdin` block in that stream, and refuse unless every table has exactly the number that `countIn` finds, again inside the emptying. For changes that add no row, read each table's `n_tup_ins + n_tup_upd + n_tup_del` before the copy is asked for and again with the tables held.
