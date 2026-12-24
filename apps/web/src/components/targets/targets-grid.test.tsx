@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { TargetMetric, TargetsGridDto } from '@shakti/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acted, click, heldAction, mount, settled, unmount } from '../../testing/mount';
 import { TargetsGrid } from './targets-grid';
@@ -11,6 +11,16 @@ import { TargetsGrid } from './targets-grid';
 const setTarget = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/targets', () => ({ setTarget }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+// jsdom lays nothing out, so there is no size to watch.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  },
+);
 
 const CALLER = '01990000-0000-7000-8000-000000000001';
 
@@ -43,11 +53,24 @@ const grid = (targets: Partial<Record<TargetMetric, number>> = {}): TargetsGridD
 });
 
 let save: ReturnType<typeof heldAction>;
-let readAgain: (data: TargetsGridDto) => void;
+
+/** The page is read again and the grid is given what it says now. */
+const readAgain = (data: TargetsGridDto) =>
+  acted(() => {
+    window.dispatchEvent(new CustomEvent('read-again', { detail: data }));
+  });
 
 function Page() {
   const [data, setData] = useState(() => grid());
-  readAgain = setData;
+  useEffect(() => {
+    const read = (event: Event) => {
+      setData((event as CustomEvent<TargetsGridDto>).detail);
+    };
+    window.addEventListener('read-again', read);
+    return () => {
+      window.removeEventListener('read-again', read);
+    };
+  }, []);
   return (
     <TargetsGrid
       data={data}
@@ -105,9 +128,7 @@ describe('the Targets grid while its boxes are saved', () => {
     expect(box('orders').getAttribute('aria-invalid')).toBe('true');
     await type('orders', '');
     expect(saveButtons()).toEqual([]);
-    await acted(() => {
-      readAgain(grid({ qualified: 60, kw: 12.5 }));
-    });
+    await readAgain(grid({ qualified: 60, kw: 12.5 }));
     expect(saveButtons()).toEqual([]);
     expect([box('qualified').value, box('kw').value, box('orders').value]).toEqual([
       '60',
@@ -128,16 +149,12 @@ describe('the Targets grid while its boxes are saved', () => {
 
   it('keeps a saved target when the grid was read between two of the saves', async () => {
     await saved(0);
-    await acted(() => {
-      readAgain(grid({ qualified: 60 }));
-    });
+    await readAgain(grid({ qualified: 60 }));
     await saved(1);
     await settled();
     expect(box('kw').value).toBe('12.5');
     // The read that follows is the one that counts, whatever it says.
-    await acted(() => {
-      readAgain(grid({ qualified: 60, kw: 15 }));
-    });
+    await readAgain(grid({ qualified: 60, kw: 15 }));
     expect(box('kw').value).toBe('15');
   });
 });
