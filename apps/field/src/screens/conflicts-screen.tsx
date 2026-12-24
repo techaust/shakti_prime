@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { giveUpClaimChange, openRefusedClaim, refusedClaim } from '../capture/claims';
+import {
+  isClaimCommand,
+  keepTheirs,
+  openRefusedClaim,
+  refusedClaim,
+  takeOffClaim,
+} from '../capture/claims';
 import { useCaptureRecords } from '../capture/records';
 import {
   Actions,
@@ -134,8 +140,7 @@ export function ConflictsScreen({
         // The office changed one as the button was pressed: the page asks again.
         if (sides.some(([, side]) => side === undefined)) continue;
         const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
-        // The office's claim kept, the receipts of the other that nothing names leave the phone.
-        if (mine.length === 0 && isClaim(item)) await giveUpClaimChange(engine, item);
+        if (mine.length === 0 && isClaimCommand(item.name)) await keepTheirs(engine, item);
         else await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
@@ -179,7 +184,9 @@ export function ConflictsScreen({
           }}
           onTakeOff={() => {
             act(item.id, () =>
-              isClaim(item) ? giveUpClaimChange(engine, item) : engine.resolve(item.id, 'theirs'),
+              isClaimCommand(item.name)
+                ? takeOffClaim(engine, item)
+                : engine.resolve(item.id, 'theirs'),
             );
           }}
           onOpenClaim={

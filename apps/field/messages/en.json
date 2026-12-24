@@ -397,6 +397,7 @@
     "turnedDownWhy": "Why: {reason}",
     "askWhy": "Ask your manager why.",
     "claimOf": "Claim of {day}",
+    "twoVersions": "It was also changed on the website. Open it to see both and choose.",
     "typedAfter": "What you typed here is not in it. Open it to see both.",
     "crossedTitle": "This claim was sent without what you typed here",
     "crossedWhy": "It was sent for approval from the website. What the office has stands below what you typed.",
@@ -474,6 +475,7 @@
     "removeNo": "Keep it",
     "unsent": {
       "onPhone": "On this phone only",
+      "toChoose": "Choose which one to keep",
       "toSend": "Waits to be sent"
     },
     "states": {

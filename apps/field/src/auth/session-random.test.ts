@@ -13,7 +13,7 @@ const SHORT = '1-2000';
 
 /**
  * Seeds that fail on the session with each defect put back, played every time. Each order has its
- * own case in `session.test.ts` or `owed-sign-out.test.ts`. A change to how the days are played, or
+ * own case in `session.test.ts`, `owed-sign-out.test.ts` or `empty-phone.test.ts`. A change to how the days are played, or
  * to what the session keeps and when, moves the seeds: they are then found again, defect by defect.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [

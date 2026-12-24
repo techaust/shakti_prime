@@ -11,11 +11,13 @@ import {
   claimRows,
   claimWork,
   dropReceipt,
-  giveUpClaimChange,
   handOverClaim,
+  keepTheirs,
   openRefusedClaim,
   refusedClaim,
   sendClaim,
+  takeOffClaim,
+  waitingClaims,
   type OfficeClaim,
 } from './claims';
 import { keptDrafts } from './drafts';
@@ -116,12 +118,7 @@ function phone() {
     office: (await database.get(SYNC_TABLES.expenseClaims).query().fetch()).map(
       (r) => ({ ...(r as unknown as { record: object }).record, id: r.id }) as OfficeClaim,
     ),
-    waiting: (await engine.unseenCommands()).map(({ name, input, photos, status }) => ({
-      name,
-      input,
-      photos,
-      sent: status === 'sent',
-    })),
+    waiting: await waitingClaims(engine),
     drafts: (await keptDrafts(engine)).map((d) => d.value as ClaimWork),
   });
   const openAgain = async () => {
@@ -416,7 +413,7 @@ describe('the receipts of a claim nobody goes on with', () => {
     await p.engine.syncOnce();
     const [item] = await p.engine.toCheck();
     if (item === undefined) throw new Error('nothing was refused');
-    await giveUpClaimChange(p.engine, item);
+    await takeOffClaim(p.engine, item);
     expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
     expect((await gone(p)).map((x) => x.id)).toEqual(work.localPhotos);
     // The other claim's receipt is its own.
@@ -441,6 +438,41 @@ describe('the receipts of a claim nobody goes on with', () => {
       expect((await gone(p)).map((x) => x.id)).toEqual(when === 'during' ? [] : [receipt]);
     },
   );
+
+  it('leave with the phone’s version when the office’s is chosen, but not one a spend typed since names', async () => {
+    const p = phone();
+    const work = await p.typed(await p.line('640', 'Diesel'));
+    const id = work.claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: true });
+    await p.engine.syncOnce();
+    const add = async (what: string) => {
+      const more = await p.line('90', what);
+      const base = claimWork(id, await p.sources());
+      if (base === undefined) throw new Error('no claim');
+      changeClaim(p.engine, base, (now) => ({
+        ...now,
+        claim: now.claim === null ? null : { ...now.claim, lines: [...now.claim.lines, more] },
+        localPhotos: [...now.localPhotos, more.receiptFileId ?? ''],
+      }));
+      await handOverClaim(p.engine, id, { left: true });
+      return more.receiptFileId ?? '';
+    };
+    p.office.setOnline(false);
+    const tea = await add('Tea');
+    const [stored] = sentClaims(p);
+    if (stored === undefined) throw new Error('no claim at the office');
+    p.office.put('expense_claims', id, { ...stored.record, lines: [] });
+    p.office.setOnline(true);
+    await p.engine.syncOnce();
+    const [item] = await p.engine.toCheck();
+    if (item === undefined) throw new Error('nothing to choose');
+    const parking = await add('Parking');
+    await keepTheirs(p.engine, item);
+    const left = (await gone(p)).map((x) => x.id);
+    expect(left).toContain(tea);
+    expect(left).not.toContain(parking);
+    expect((await p.workOf(id))?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
+  });
 
   it('stay while a change already handed over names them', async () => {
     const p = phone();

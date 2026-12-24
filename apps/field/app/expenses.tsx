@@ -11,6 +11,9 @@ export default function ExpensesRoute() {
       onOpened={() => {
         router.setParams({ claim: undefined });
       }}
+      onChoose={() => {
+        router.navigate('/conflicts');
+      }}
     />
   );
 }
