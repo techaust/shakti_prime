@@ -1,0 +1,2 @@
+ALTER TABLE "opportunities" DROP CONSTRAINT "opportunities_retention_kept_reason_check";--> statement-breakpoint
+ALTER TABLE "opportunities" ADD CONSTRAINT "opportunities_retention_kept_reason_check" CHECK ("opportunities"."retention_kept_reason" is null or "opportunities"."retention_kept_reason" in ('won', 'qualified', 'quote', 'order', 'commission', 'product', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer')) NOT VALID;

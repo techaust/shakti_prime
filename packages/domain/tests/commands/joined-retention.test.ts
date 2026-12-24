@@ -101,10 +101,12 @@ interface CleanUp {
 const list = (ids: readonly string[]) => `{${ids.join(',')}}`;
 
 /** One night's clean-up given these leads alone, each both to go and to be marked if kept. */
-async function clean(...leads: string[]): Promise<string[]> {
+const clean = (...leads: string[]): Promise<string[]> => cleanAndMark(leads, leads);
+
+async function cleanAndMark(leads: string[], kept: string[]): Promise<string[]> {
   const [row] = (await asPrincipal(workers, ({ tx }) =>
     tx.execute(sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, ${list(leads)}::uuid[],
-                                                    ${list(leads)}::uuid[]) as result`),
+                                                    ${list(kept)}::uuid[]) as result`),
   )) as unknown as { result: CleanUp }[];
   expect(row?.result).toMatchObject({ failed: 0, error: null });
   return (row?.result.leads ?? []).map((l) => l.id).sort();
@@ -681,9 +683,12 @@ describe('a newer contact with any of them', () => {
         answer: 'Told them by letter',
       });
       // Answered, and logged this month.
-      await asMigrator(async (m) => {
-        await m`update privacy_requests set created_at = now() where id = ${requestId}`;
-      });
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update privacy_requests set created_at = now() where id = ${requestId}`;
+        }),
+      );
       expect(await clean(lead)).toEqual([]);
       await age(...ids);
       expect(await clean(lead)).toEqual(byId(...group.map((c) => c.lead)));
@@ -876,7 +881,8 @@ describe('a join, an undo or a write that is running at the same time', () => {
     );
     try {
       const session = await holding(`select pg_advisory_xact_lock(${String(GATE)})`);
-      const job = clean(lead);
+      // With none to mark, the first question of the group is the loop's own.
+      const job = cleanAndMark([lead], []);
       try {
         let waiting = false;
         for (let tries = 0; tries < 100 && !waiting; tries += 1) {

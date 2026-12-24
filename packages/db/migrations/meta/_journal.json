@@ -3242,6 +3242,20 @@
       "when": 1798065843501,
       "tag": "0462_fu_erase_own_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1798099810790,
+      "tag": "0463_fu_joined_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1798099823481,
+      "tag": "0464_fu_joined_retention_rls",
+      "breakpoints": true
     }
   ]
 }
