@@ -100,4 +100,12 @@ From the review of the stock area: at 320 px "Customers" and "Converting" touch 
 
 `ListFilters`: a long choice is cut off ("Commercial solar projects", at 1280 px), and the search box is too narrow for its hint. Both are mended for every list.
 
+### 24-12-2026, the lead: the filter row, once more
+
+From Projects: with five filters at 1280 and 1440 px, *Clear them* stands alone on a second line, and the search box's hint is cut there too. At 320 px and with large text the row of tabs scrolls without showing that there is more.
+
+### 24-12-2026, the lead: a real fault of the filter row, first
+
+From `feat/vs-settings` (its report, "For the lead, first", 2, has the case and the proof): **a link pressed within 300 ms of the last letter typed is undone.** `ListFilters` sends what was typed after `TYPING_REST_MS`; a link pressed in that time starts its page, and then the row's own `router.replace()` takes the person back to the list. The wait ends when the person goes anywhere, by link, key or button, and never moves a page that is on its way. A test that presses a row's link right after typing. Every list has this row, so it comes before the rest.
+
 ## Review
