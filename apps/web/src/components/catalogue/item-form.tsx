@@ -3,6 +3,7 @@
 import type { ItemCategory, ItemDetailDto, ItemUnit, SpecField } from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
+import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -402,21 +403,30 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             }}
           />
           {serialTracked ? (
-            <Field
-              id="item-serial-pattern"
-              label={t('serialPattern')}
-              helper={t('serialPatternHelper')}
-              error={fieldError('serialPattern')}
-            >
-              <Input
-                name="serialPattern"
-                maxLength={SERIAL_PATTERN_MAX}
-                autoComplete="off"
-                spellCheck={false}
-                defaultValue={item?.serialPattern ?? ''}
-                className="font-mono"
-              />
-            </Field>
+            <div className="flex flex-col gap-1">
+              <Field
+                id="item-serial-pattern"
+                label={t('serialPattern')}
+                helper={t('serialPatternHelper')}
+                error={fieldError('serialPattern')}
+              >
+                <Input
+                  name="serialPattern"
+                  maxLength={SERIAL_PATTERN_MAX}
+                  autoComplete="off"
+                  spellCheck={false}
+                  defaultValue={item?.serialPattern ?? ''}
+                  className="font-mono"
+                />
+              </Field>
+              <Fold title={t('serialRules.name')}>
+                <ul className="text-text-muted text-body-dense flex list-disc flex-col gap-1 pl-5">
+                  {(['plain', 'times', 'most', 'not'] as const).map((rule) => (
+                    <li key={rule}>{t(`serialRules.${rule}`)}</li>
+                  ))}
+                </ul>
+              </Fold>
+            </div>
           ) : null}
           {mayBeService && !serialTracked ? (
             <CheckField

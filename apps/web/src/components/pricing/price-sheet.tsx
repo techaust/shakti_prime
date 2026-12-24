@@ -91,8 +91,10 @@ export function SheetGap() {
 }
 
 /** How a price differs from today's: the amount is the server's, never worked out here. */
-function Change({ row }: { row: PriceSheetRowDto }) {
+function Change({ row, typing }: { row: PriceSheetRowDto; typing: boolean }) {
   const t = useTranslations('priceMaster.sheet');
+  // Where prices are only read, the column before this one says it.
+  if (row.price === null && !typing) return null;
   if (row.price === null) return <span className="text-danger">{t('noPrice')}</span>;
   if (row.today === null) return t('first');
   if (row.change === null) return null;
@@ -169,7 +171,7 @@ export function PriceSheet({
       header: t('columns.change'),
       align: 'end',
       numeric: true,
-      cell: (row) => <Change row={row} />,
+      cell: (row) => <Change row={row} typing={typing} />,
     },
   ];
   return (

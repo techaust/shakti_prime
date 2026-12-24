@@ -2318,6 +2318,7 @@
       "knowledgeFile": "This file belongs to {company}",
       "lead": "This lead belongs to {company}",
       "order": "This order belongs to {company}",
+      "priceList": "This price list belongs to {company}",
       "privacyCase": "This privacy case belongs to {company}",
       "privacyIncident": "This incident belongs to {company}",
       "project": "This project belongs to {company}",
@@ -6641,6 +6642,13 @@
       "purchaseUnitFactorHelper": "In the stock unit ({stocked}). A coil of 100 metres holds 100. At least 1.",
       "serialPattern": "Shape of its serial numbers",
       "serialPatternHelper": "For serial numbers of SP and eight digits, such as SP12345678, write SP[0-9]'{8}'. Leave it empty if you are unsure.",
+      "serialRules": {
+        "name": "More about the shape",
+        "plain": "Letters and digits stand for themselves; [0-9] or [A-Z] is one character from a set.",
+        "times": "After a character or a set you may write '{8}' for exactly eight, '{2,4}' for two to four, ? for one or none, + for one or more, or * for any number.",
+        "most": "Use + or * once at most, and +, *, ? and ranges like '{2,4}' twice at most in all.",
+        "not": "Round brackets and the sign | are not allowed."
+      },
       "isStocked": "Kept in stock (leave this off for a service or labour)",
       "monthsWrong": "Enter whole months from 0 to {max}, or leave it empty.",
       "factorWrong": "Enter how many stock units one bought unit holds, 1 or more, with at most three decimal places.",

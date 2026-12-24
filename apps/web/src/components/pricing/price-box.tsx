@@ -57,7 +57,7 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
           <Input
             data-price-box
             aria-label={t('box', { name: row.name })}
-            aria-invalid={box?.state === 'wrong' || box?.state === 'failed' || undefined}
+            invalid={box?.state === 'wrong' || box?.state === 'failed'}
             aria-describedby={problem === undefined ? undefined : note}
             inputMode="decimal"
             autoComplete="off"

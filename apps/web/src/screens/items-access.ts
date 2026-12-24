@@ -22,15 +22,20 @@ export interface PricesAccess extends ScreenAccess {
 }
 
 /**
- * A page of prices: for whoever reads them. Whoever keeps the catalogue without reading prices is
- * led to the same page under `/catalogue`; anyone else finds nothing.
+ * Leads whoever keeps the catalogue without reading prices from a page of prices to the same page
+ * under `/catalogue`. Whoever does neither finds nothing.
  */
-export async function pricesAccess(path = '', params: AddressParams = {}): Promise<PricesAccess> {
+export async function leadKeeperToCatalogue(path = '', params: AddressParams = {}): Promise<void> {
   const screen = await screenAccess();
-  if (!readsPrices(screen)) {
-    if (!screen.can('catalogue.write', 'entity') || path.startsWith('/lists')) notFound();
-    redirect(sameUnder(CATALOGUE, path, params));
-  }
+  if (readsPrices(screen)) return;
+  if (!screen.can('catalogue.write', 'entity') || path.startsWith('/lists')) notFound();
+  redirect(sameUnder(CATALOGUE, path, params));
+}
+
+/** A page of prices, for whoever reads them. */
+export async function pricesAccess(path = '', params: AddressParams = {}): Promise<PricesAccess> {
+  await leadKeeperToCatalogue(path, params);
+  const screen = await screenAccess(navRequires('price-master'));
   const setsPrices = screen.can('pricing.write', 'all');
   const [covers, write] = await Promise.all([
     setsPrices ? readCoversAllCompanies() : undefined,
