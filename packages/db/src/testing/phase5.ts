@@ -1451,7 +1451,17 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'tally-checks',
     requires: [g('finance.recon.write', 'entity')],
   },
+  'tally-checks/[snapshotId]': {
+    slice: 'TC2',
+    nav: 'tally-checks',
+    requires: [g('finance.recon.write', 'entity')],
+  },
   'finance/reconciliation': {
+    slice: 'TC3',
+    nav: 'reconciliation',
+    requires: [g('finance.recon.write', 'entity')],
+  },
+  'finance/reconciliation/[voucherId]': {
     slice: 'TC3',
     nav: 'reconciliation',
     requires: [g('finance.recon.write', 'entity')],
@@ -1462,7 +1472,17 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     requires: [g('finance.payment.write', 'all')],
   },
   'finance/ageing': { slice: 'FN3', nav: 'finance-ageing', requires: [g('finance.read', 'own')] },
+  'finance/ageing/[accountId]': {
+    slice: 'FN3',
+    nav: 'finance-ageing',
+    requires: [g('finance.read', 'own')],
+  },
   'finance/stock-valuation': {
+    slice: 'FN4',
+    nav: 'stock-valuation-checks',
+    requires: [g('finance.recon.write', 'entity'), g('finance.cost.read', 'entity')],
+  },
+  'finance/stock-valuation/new': {
     slice: 'FN4',
     nav: 'stock-valuation-checks',
     requires: [g('finance.recon.write', 'entity'), g('finance.cost.read', 'entity')],
