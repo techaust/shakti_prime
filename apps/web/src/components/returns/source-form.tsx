@@ -13,7 +13,8 @@ import { withQuery } from '../../screens/grown-list';
 import { lineQty, returnHref, RETURNS_PATH, sourceLines, stockQty } from '../../screens/returns';
 import { ScanField } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
-import { SaveFailure, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
+import { FormFailure } from '../inventory/form-failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -201,7 +202,7 @@ export function SourceForm({
       <div className="flex flex-wrap gap-x-4 gap-y-3">
         <Field
           id={`${FORM}-qty-${line.id}`}
-          className="w-40 max-w-full"
+          className="w-48 max-w-full"
           label={
             <>
               {t(`qty.${purpose}`)}
@@ -228,7 +229,7 @@ export function SourceForm({
         {purpose === 'supplier' && source.bins.length > 0 ? (
           <Field
             id={`${FORM}-bin-${line.id}`}
-            className="w-40 max-w-full"
+            className="w-48 max-w-full"
             label={
               <>
                 {t('fromBin')}
@@ -284,16 +285,10 @@ export function SourceForm({
       }
     >
       <form ref={form} id={FORM} onSubmit={submit} className="flex flex-col gap-5" noValidate>
-        <fieldset
-          aria-describedby={`${FORM}-note`}
-          className="border-border min-w-0 rounded-xl border px-4 pb-1"
-        >
-          <legend className="text-h3 px-1">{t(`what.${purpose}`)}</legend>
+        <fieldset aria-describedby={`${FORM}-note`} className="min-w-0">
+          <legend className="text-h3 pb-1">{t(`what.${purpose}`)}</legend>
           {read.map((each) => (
-            <div
-              key={each.line.id}
-              className="border-border flex flex-col gap-2 border-b py-3 last:border-b-0"
-            >
+            <div key={each.line.id} className="border-border flex flex-col gap-2 border-b py-3">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="font-semibold">{each.line.itemName}</span>
                 <span className="text-text-muted text-body-dense">{each.line.sku}</span>
@@ -327,7 +322,7 @@ export function SourceForm({
             }}
           />
         </Field>
-        <SaveFailure failure={formFailure} />
+        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

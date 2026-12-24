@@ -12,7 +12,8 @@ import { listCustomers } from '../../actions/crm';
 import { listCustomerProducts } from '../../actions/return-work';
 import { raiseWarrantyClaim } from '../../actions/warranty';
 import { CLAIMS_PATH, warrantyClaimHref } from '../../screens/warranty';
-import { FailureWords, SaveFailure, useFieldFailure } from '../screens/failure';
+import { FailureWords, useFieldFailure } from '../screens/failure';
+import { FormFailure } from './form-failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -266,7 +267,7 @@ export function NewClaimForm({
             }}
           />
         </Field>
-        <SaveFailure failure={formFailure} />
+        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>
