@@ -5,8 +5,8 @@
 | Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`); lane 724: `main` at `1d9eade01`, `809114a64` and `e5d2ea37d` |
 | Tier | B: the call log, the import worker and its undo |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 15 (lanes 695 and 724), Opus 5.6 at high |
-| State | done: built, journeys and the full security run green |
-| Next step | the review; then the prep, from `main` at `e5d2ea37d`, with the pictures in the Linux image |
+| State | the review's findings 1 to 7 fixed (seat 6, lane 799); 8 is `vs-leads`' |
+| Next step | the whole `pnpm test:security` and the journeys on GitHub; then the prep, from `main` at `4ca005c5c`, with the pictures in the Linux image |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -237,6 +237,70 @@ That comparison ran without seeding again, and four other cases failed in it. Al
 ### 24-12-2026, the lead: a text the secret scan takes for a key
 
 A made-up village name in a field called key in `import-names.test.ts:68` (7568db1a7) fails the secret scan on every branch, because it follows the word `key`. The lead asks the owner for the exception for that one commit. **Change the line on this branch now, in your next commit,** so that it is not added again anywhere: name the field `same` (or anything but key, token, secret, password, auth, credential, api), and never write a new line with such a word before a long text of letters and digits. Do not rebase or rewrite the commit.
+
+### 24-12-2026, seat 6 (lane 799), cloud: the review's findings 1 to 7
+
+Another builder than the one who built the slice. Finding 8 is `vs-leads`' and is not touched.
+
+| # | Now | Where |
+|---|---|---|
+| 1 | The undo leaves a vendor a person archived as it is: neither deleted nor marked with the import. The file sent again refuses it by its GSTIN; with no GSTIN its name is shown on the row (6). | `app.import_vendors_undo()`, `imports/vendors.ts` |
+| 2 | Each batch looks its own rows up again, under one lock, before it writes. A row that may be somebody who came since is held back (`import_rows.held_back`) and the rest go in. When only held rows are left they are checked again and the job goes back to its check, with the matches shown as those found at the start are. | `commit-job.ts`, `preview-job.ts`, `shared.ts` |
+| 3, 4 | The leads' question, answer and page say "except any in use since". The items' question no longer says it cannot be reversed: adding the same file again puts the items back on sale. The customers', items' and serials' short answers had the same gap and say their exception too. | `en.json` |
+| 5 | A person's archive of an undone item or vendor takes the undo's mark off, so it stays out. Its sheet says so and has a button for it: "Keep out of sale", "Keep archived". | `catalogue/items.ts`, `procurement/vendors.ts`, the two sheets |
+| 6 | An archived vendor of the same name is shown on the row as a warning, and the row stays ready. The Add a vendor form still names vendors in use only. | `vendor-read.ts`, `row-sentences.ts` |
+| 7 | The digits of every script are 0 to 9, in `matchKey()` and in `app.match_key()`. | `imports/leads.ts`, the migration |
+
+**The page of a job that came back part way** says how many rows were added and that the rest may be people or vendors who came meanwhile. It opens on those rows, offers to add them or to undo the import, and no longer offers to change the columns.
+
+**The lock**
+- **Key:** `pg_advisory_xact_lock(hashtextextended('import-adding:…', 0))`. For leads and customers files it is `customers:<company>`, one for each company the job's rows name, taken by ascending company id. For vendors it is `vendors`.
+- **Wider than the answer says, in two places.** Leads and customers files share a lock, since both make customers: a lead and a customer of one name are twins too. Vendors have one lock for the group, since the vendor list is the group's: two companies' files could otherwise add the same firm. Both have their 25 rounds.
+- **Order in a batch:** the job's own row, then this lock, then the records.
+- **No deadlock:** the lock is only ever asked for by a batch that holds nothing but its own job's row. The other holders never ask for it: the check and the undo take the job's row and then records; the start of adding takes the job's row and then the lock on the file's content; the lead form takes the lock on its phone number, which a batch never takes; the item and vendor commands lock their own row. So nobody a holder waits for is waiting for it. This is by reading the code; the 25 rounds met no deadlock.
+- **How long:** until the batch commits. The whole batch of 500 rows took 0.8 to 1.1 s for leads, 0.5 to 0.8 s for customers and 1.0 to 1.1 s for vendors (six batches each, on a database with few records). A batch is cut off at 20 s. One that waits over 10 s gets 55P03 and is tried again by the worker, as for any lock.
+- **Only imports take it.** A person who adds a lead or a vendor by hand in the moment a batch runs can still make a twin.
+
+**Tests, each seen to fail on the old code first**
+- `import-names`, `import-vendors`, `item-import` on real Postgres: 18 of 86 failed on the old code, only the new cases: the digits (7), the 25 rounds (5 kinds), a file added while another goes in (2), the vendors (3), the item (1). All 86 passed on the new code.
+- **The reviewer's 25 rounds** are `describe('two people who press Add at the same moment')`: leads, customers and vendors by name, leads and customers by phone, each red on the old code; now one record in 25 of 25. Two more kinds came with the wider lock and were written after it, so they were not seen to fail: a lead beside a customer, and vendors from two companies.
+- The words: the new sentences are not in the old catalogue. The tests of the two sheets, the page that came back part way and the worker's run id were written with the code, and were not run against the old one.
+- **Expectations changed, none loosened:** the P45 vendor test now expects the archived namesake; `procurement.test.ts` names the two new fields (`archived`, `takenOffByUndo`; neither is a rate); the worker's test takes the time instead of a count.
+
+**Decisions the review did not settle**
+- The undo's mark on an item moved from `import_rows.undo_json` to `items.archived_by_import`, as vendors have it, and `imports/item-restore.ts` is gone. The person who may take an item out of sale (`catalogue.write`) may not read the import's rows.
+- New moves of a job: `committing` to `previewed`, and `previewed` to `rolled_back` once some rows are in. Such a job cannot be mapped again, and the same file cannot be started beside it.
+- The queue's id of a run is the job and its last change, not its count of rows: a run that added nothing has the same count, and the queue would drop the next.
+
+**Found on the way and mended:** turning the digits in a function of its own made `app.match_key()` eight times slower (192 µs a name; 38 s for 200,000). They are turned inside it now (23 µs), and one stored key of 200,000 names is written again in 5 s with its index.
+
+**Merges:** `main` at `4ca005c5c`, which holds #474 and #475, by a merge commit; `fix/fu-orders-without-prices` had merged by then. The migrations are `0455` to `0458`, with later journal times; `pnpm db:generate` finds no change. Compared by data on the migrated database: nothing in `main`'s 0447 to 0454 redefines a function, check or stored column this slice does, and every foreign key onto `vendors` and `serials` is asked for in the two undo functions.
+
+**For the lead to know**
+- The slice's own migrations changed after they had run here. I took them back by hand on this worktree's local database (a script in the scratchpad), and the migrator applied them again. No other database was touched.
+- The merge of the lead's first note (`Merge remote-tracking branch…`) has no attribution lines; it was pushed before I saw that.
+- `app.person_name_key()`, new in `main` for erasing a person, keeps a digit in the script it was typed in. It decides who is erased, so it was left alone.
+- The secret scan's line is changed as asked: the field is `same`. The older commit still holds the text.
+
+**Checks**
+
+| Check, on the merged tree | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12; `web` again after the last change |
+| `pnpm lint`, whole; `format:check`; `copy-lint` | clean |
+| Unit tests | domain 4,426, contracts 382, db 240 passed; web 2,808 passed, 1 skipped |
+| Domain on real Postgres: the catalogue, import, item-import and procurement files | 232 passed and 2 failed of 234: the two exact-shape checks named above, passed once corrected. `import-names` ran again after the change to `app.match_key()` and passed; the other files did not, since both forms gave one answer for 20,000 names |
+| Db on real Postgres: catalogue-scope, enum-sync, grants, imports, import-purge, installed-base-remove, phase4-sweep, phase3-isolation, vendors | 919 passed |
+| Web on real Postgres: `tests/imports.test.ts` | 38 passed |
+| `pnpm build`, `js-budget` | passed; all 137 pages within budget |
+| Journeys imports, catalogue, procurement, desktop-light and phone | 69 passed with the pictures not compared (`--ignore-snapshots`) |
+
+**Not run, for the lead**
+- **The whole `pnpm test:security`** (28 minutes). It is due: a definer, two tables and several commands changed.
+- **The whole journeys**, the other projects, and calling, converting, copilot and messages, whose code this round does not change.
+- **The pictures.** The journeys first ran with them: 45 passed and 24 stopped at a picture, since this is not the Linux image and the database held the suites' rows and was not a fresh one. I looked at one, the page to match columns, which was taller only by the suites' saved layout. The words of the undo question changed; no new picture was made.
+- **No journey** opens the page of a job that came back part way, an archived vendor's row, or the two new buttons: tests on jsdom and the domain tests cover them, not a browser.
+- The new migration on full tables: only one stored key of 200,000 names, in a table of its own.
 
 ## Review
 
