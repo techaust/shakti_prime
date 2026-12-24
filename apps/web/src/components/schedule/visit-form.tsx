@@ -156,6 +156,12 @@ export function VisitForm({
   }
 
   const clashing = conflicts !== undefined && conflicts.length > 0;
+  // A visit keeps its person in the list, by the name the board gives, though they are no engineer.
+  const own = target.mode === 'move' ? target.slot.engineerId : null;
+  const engineers =
+    own === null || assignees.engineers.some((p) => p.id === own)
+      ? assignees.engineers
+      : [...assignees.engineers, { id: own, name: nameOf(own) }];
   return (
     <Dialog
       open
@@ -183,9 +189,9 @@ export function VisitForm({
               }}
             >
               <option value="">{t('whoChoose')}</option>
-              {assignees.engineers.length > 0 ? (
+              {engineers.length > 0 ? (
                 <optgroup label={t('engineers')}>
-                  {assignees.engineers.map((p) => (
+                  {engineers.map((p) => (
                     <option key={p.id} value={`e:${p.id}`}>
                       {p.name}
                     </option>
