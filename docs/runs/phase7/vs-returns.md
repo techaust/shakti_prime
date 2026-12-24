@@ -140,7 +140,7 @@ Then the screens. `feat/vs-stock` goes on beside you: agree with its parts, and 
 
 ### 24-12-2026, seat 10 (lane 840), in the cloud: the slice to its end
 
-**Stands on** `feat/vs-stock` at b0fc45c88, which holds `feat/vs-shell` at b53d380c0, and `main` at 4ca005c5c. Neither had anything newer when the final checks began. Skills loaded: `add-command`, `vercel-react-best-practices`, `web-design-guidelines`. The last one reads its rules from a site this session may not reach, so I went by the design system and by axe.
+**Stands on** `feat/vs-stock` at 668891de8, its finished state, which holds `feat/vs-shell` at b53d380c0, and `main` at 4ca005c5c. `main` had nothing newer when the final checks began. Skills loaded: `add-command`, `vercel-react-best-practices`, `web-design-guidelines`. The last one reads its rules from a site this session may not reach, so I went by the design system and by axe.
 
 #### The commands and the policy, by the lead's answers
 | | What it does now | Refuses |
