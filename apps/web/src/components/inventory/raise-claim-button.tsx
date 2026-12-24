@@ -1,30 +1,29 @@
 'use client';
 
-import type { CustomerSiteDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { warrantyClaimHref } from '../../screens/warranty';
+import type { RaiseClaimOn } from './raise-claim-dialog';
 
 // The dialog loads on first use, so Account 360 and the serial's page ship only the button.
-const RaiseClaimDialog = dynamic(() =>
-  import('./warranty-dialogs').then((m) => m.RaiseClaimDialog),
+const RaiseClaimDialog = dynamic(
+  () => import('./raise-claim-dialog').then((m) => m.RaiseClaimDialog),
+  { loading: () => null },
 );
 
 /**
- * Raise a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
- * customer, on a serial's page for that serial. The new claim's sheet opens once it is raised.
+ * Start a warranty claim (R3, docs/03-roadmap-appendix/phase3.md §7.5): on Account 360 for the
+ * customer, on a serial's page for that serial. The new claim's sheet opens once it is started.
  */
 export function RaiseClaimButton({
   entityId,
   on,
 }: {
   entityId: number;
-  on:
-    | { kind: 'customer'; accountId: string; sites: readonly CustomerSiteDto[] }
-    | { kind: 'serial'; serialId: string; serialNo: string };
+  on: RaiseClaimOn;
 }) {
   const t = useTranslations('warranty');
   const router = useRouter();
