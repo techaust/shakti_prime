@@ -59,7 +59,8 @@ const Count = z.number().int().min(0);
 
 /**
  * What one batch of `crm.lead.anonymise` did: the leads it looked at, those it anonymised (each
- * customer with all its leads), the leads it found kept for good (which the window passes by
+ * customer with all its leads), the customers joined into theirs whose details went with them, the
+ * leads it found kept for good (which the window passes by
  * from then on), the customers whose anonymisation failed (each changed nothing and is recorded
  * in `retention_runs`; the others went on), and where the next batch starts (null when the
  * company is done).
@@ -69,6 +70,7 @@ export const LeadAnonymiseBatchDto = z
     entityId: EntityIdSchema,
     examined: Count,
     anonymised: Count,
+    joinedCustomers: Count,
     kept: Count,
     failedCustomers: Count,
     next: LeadRetentionCursorSchema.nullable(),

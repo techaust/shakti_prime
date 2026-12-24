@@ -625,7 +625,13 @@ describe('the anonymisation', () => {
     });
     try {
       const result = await run([target.lead]);
-      expect(result).toEqual({ leads: [], kept: 0, failed: 1, error: 'failed with code P0001' });
+      expect(result).toEqual({
+        leads: [],
+        joined: [],
+        kept: 0,
+        failed: 1,
+        error: 'failed with code P0001',
+      });
       expect(await lastRun()).toEqual({
         rows_affected: 0,
         error: 'failed with code P0001 for 1 customer',
@@ -799,7 +805,7 @@ describe('the anonymisation', () => {
         select id, updated_at from opportunities where id = any(${all()}::uuid[]) order by id`,
     );
     const result = await run(all(), all());
-    expect(result).toEqual({ leads: [], kept: 0, failed: 0, error: null });
+    expect(result).toEqual({ leads: [], joined: [], kept: 0, failed: 0, error: null });
     expect(await lastRun()).toEqual({ rows_affected: 0, error: null });
     const after = await asMigrator(
       (m) => m<{ id: string; updated_at: Date }[]>`

@@ -77,8 +77,9 @@ const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
  * which marks the kept ones with their reason, checks each customer, with every one joined into it,
  * again under lock, removes their personal details with those of all their leads in every company
  * and their audit rows, skips a customer that fails (recording it) and records the batch in
- * `retention_runs`. One audit row per anonymised lead records the time and no personal value; no
- * event is sent, since nothing waits on it.
+ * `retention_runs`. One audit row per anonymised lead, and one per customer joined into
+ * theirs that went with them, records the time and no personal value; no event is sent, since
+ * nothing waits on it.
  */
 export const anonymiseStaleLeads = defineCommand({
   name: 'crm.lead.anonymise',
@@ -98,12 +99,14 @@ export const anonymiseStaleLeads = defineCommand({
     )) as unknown as {
       result: {
         leads: { id: string; entityId: number }[];
+        /** The customers joined into theirs, whose details went with them. */
+        joined: string[];
         kept: number;
         failed: number;
         error: string | null;
       };
     }[];
-    const result = answer?.result ?? { leads: [], kept: 0, failed: 0, error: null };
+    const result = answer?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: null };
     const at = ctx.now.toISOString();
     for (const lead of result.leads) {
       // A lead of another company, anonymised with the customer the companies share, is
@@ -117,10 +120,21 @@ export const anonymiseStaleLeads = defineCommand({
         after: { anonymisedAt: at },
       });
     }
+    for (const customerId of result.joined) {
+      // It has no lead of its own to be found by: its leads went to the customer it was joined into.
+      ctx.audit({
+        aggregateType: 'customer',
+        aggregateId: customerId,
+        entityId: input.entityId,
+        before: { anonymisedAt: null },
+        after: { anonymisedAt: at },
+      });
+    }
     return LeadAnonymiseBatchDto.parse({
       entityId: input.entityId,
       examined: window.examined,
       anonymised: result.leads.length,
+      joinedCustomers: result.joined.length,
       kept: result.kept,
       failedCustomers: result.failed,
       next: window.next,

@@ -16,8 +16,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
+import { runCommand } from '../../src/command/run-command';
 import { beginUpload } from '../../src/commands/files/begin-upload';
+import { anonymiseStaleLeads } from '../../src/commands/crm/anonymise-stale-leads';
 import { answerPrivacyRequest } from '../../src/commands/privacy/requests';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { countStaleLeads } from '../../src/queries/crm/stale-leads';
 import {
   accounts,
   claimOf,
@@ -93,6 +98,7 @@ async function age(...accountIds: string[]): Promise<void> {
 
 interface CleanUp {
   leads: { id: string; entityId: number }[];
+  joined: string[];
   kept: number;
   failed: number;
   error: string | null;
@@ -103,13 +109,17 @@ const list = (ids: readonly string[]) => `{${ids.join(',')}}`;
 /** One night's clean-up given these leads alone, each both to go and to be marked if kept. */
 const clean = (...leads: string[]): Promise<string[]> => cleanAndMark(leads, leads);
 
-async function cleanAndMark(leads: string[], kept: string[]): Promise<string[]> {
+const cleanAndMark = async (leads: string[], kept: string[]): Promise<string[]> =>
+  (await answerOf(leads, kept)).leads.map((l) => l.id).sort();
+
+/** The whole of what the clean-up answers. */
+async function answerOf(leads: string[], kept: string[] = []): Promise<CleanUp> {
   const [row] = (await asPrincipal(workers, ({ tx }) =>
     tx.execute(sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, ${list(leads)}::uuid[],
                                                     ${list(kept)}::uuid[]) as result`),
   )) as unknown as { result: CleanUp }[];
   expect(row?.result).toMatchObject({ failed: 0, error: null });
-  return (row?.result.leads ?? []).map((l) => l.id).sort();
+  return row?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: 'no answer' };
 }
 
 /** What the window says of a lead (`app.stale_leads()`), or that it passes the lead by. */
@@ -376,6 +386,7 @@ describe('a customer and the ones joined into it go together', () => {
       )) as unknown as { result: CleanUp }[];
       expect(row?.result).toEqual({
         leads: [],
+        joined: [],
         kept: 0,
         failed: 1,
         error: 'failed with code P0001',
@@ -542,6 +553,104 @@ describe('what is already erased does not hold the rest', () => {
     expect(await theirs()).toEqual(before);
     expect((await accounts(stays.account))[0]).toMatchObject({ name: '', anonymised: true });
     expect(await placesOf(allOf(stays, asks))).toEqual([]);
+  });
+});
+
+describe('what the record says of the ones joined', () => {
+  it('names each joined customer it cleaned: not the one kept, nor one never joined', async () => {
+    const [top, middle, last, alone] = [
+      await customer(),
+      await customer(),
+      await customer(),
+      await customer(),
+    ];
+    await join(middle.account, last.account);
+    await join(top.account, middle.account);
+    await age(top.account, middle.account, last.account, alone.account);
+    const answer = await answerOf([top.lead, alone.lead]);
+    expect(answer.leads.map((l) => l.id).sort()).toEqual(
+      byId(top.lead, middle.lead, last.lead, alone.lead),
+    );
+    expect([...answer.joined].sort()).toEqual(byId(middle.account, last.account));
+  });
+
+  it('nor one an erasure blanked before, nor anybody of a group that is kept', async () => {
+    const [stays, asks, idle] = [await customer(), await customer(), await customer()];
+    await join(stays.account, asks.account);
+    await erase({ kind: 'contact', id: asks.person });
+    await join(stays.account, idle.account);
+    expect((await answerOf([stays.lead], [stays.lead])).joined).toEqual([]);
+    await age(stays.account, asks.account, idle.account);
+    expect((await answerOf([stays.lead])).joined).toEqual([idle.account]);
+  });
+
+  it('writes one audit row for each, with the time alone, and counts leads as leads', async () => {
+    const [kept, joined, plain] = [await customer(), await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account, plain.account);
+    // The period ended for these an hour ago, so the window from two hours before it is theirs.
+    const [from] = await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update opportunities
+                    set updated_at = now() - make_interval(months => ${MONTHS}) - interval '1 hour'
+                  where id = any (${[kept.lead, joined.lead, plain.lead]}::uuid[])`;
+        return tx<{ at: string }[]>`
+          select to_char((now() - make_interval(months => ${MONTHS}) - interval '2 hours')
+                           at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`;
+      }),
+    );
+    const input = { entityId: 1, after: { at: from?.at ?? '', id: newId() } };
+    const mine = byId(kept.lead, joined.lead, plain.lead);
+    const before = await everyRow(kept, joined, plain);
+    const dry = await asPrincipal(workers, (context) => countStaleLeads(context, input));
+    expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, next: null });
+    expect(await everyRow(kept, joined, plain)).toEqual(before);
+
+    let requestId = '';
+    const batch = await asPrincipal(workers, (context) => {
+      requestId = context.requestId;
+      return runCommand(anonymiseStaleLeads, { context, audit, outbox }, input);
+    });
+    expect(batch).toEqual({
+      entityId: 1,
+      examined: 3,
+      anonymised: 3,
+      joinedCustomers: 1,
+      kept: 0,
+      failedCustomers: 0,
+      next: null,
+    });
+    const rows = await asMigrator(
+      (m) => m<{ type: string; id: string; entity: number; before: unknown; after: object }[]>`
+        select aggregate_type as type, aggregate_id as id, entity_id as entity, before_json as before,
+               after_json as after
+          from audit_logs where request_id = ${requestId}`,
+    );
+    expect(rows.map((r) => `${r.type} ${r.id}`).sort()).toEqual(
+      [...mine.map((id) => `opportunity ${id}`), `customer ${joined.account}`].sort(),
+    );
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        entity: 1,
+        before: { anonymisedAt: null },
+        after: { anonymisedAt: expect.any(String) as string },
+      });
+      expect(Object.keys(row.after)).toEqual(['anonymisedAt']);
+    }
+    const [night] = await asMigrator(
+      (m) => m<{ leads: number }[]>`
+        select rows_affected::int as leads from retention_runs
+         where job = 'leads-anonymise' order by started_at desc, id desc limit 1`,
+    );
+    expect(night?.leads).toBe(3);
+    // Another night finds nobody, and records nothing more.
+    expect(
+      await asPrincipal(workers, (context) =>
+        runCommand(anonymiseStaleLeads, { context, audit, outbox }, input),
+      ),
+    ).toMatchObject({ examined: 0, anonymised: 0, joinedCustomers: 0 });
+    expect(await placesOf(allOf(kept, joined, plain))).toEqual([]);
   });
 });
 

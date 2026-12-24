@@ -348,9 +348,10 @@ revoke execute on function app.retention_papers(uuid[], uuid[]) from public, app
 --     Customers whose anonymisation fails change nothing and are counted; the others go on. Every
 --     call is one row of retention_runs (job leads-anonymise): the leads anonymised and, when a
 --     customer failed, how many and the last failure's code and constraint, never a value.
---     Answers `{ leads: [{ id, entityId }], kept, failed, error }`: a customer several companies
---     know is anonymised by the call of whichever company finds it first, so a lead may be of
---     another company than the call's.
+--     Answers `{ leads: [{ id, entityId }], joined: [id], kept, failed, error }`: a customer several
+--     companies know is anonymised by the call of whichever company finds it first, so a lead may
+--     be of another company than the call's; `joined` are the customers joined into theirs whose
+--     details went with them.
 create or replace function app.anonymise_stale_leads(p_entity smallint, p_months integer,
                                                      p_leads uuid[], p_kept uuid[])
   returns jsonb
@@ -376,6 +377,9 @@ declare
   v_held bigint;
   v_audit record;
   v_done uuid[] := '{}';
+  -- The joined customers whose details went, for a record of each.
+  v_joined uuid[];
+  v_joined_done uuid[] := '{}';
   v_kept integer := 0;
   v_failed integer := 0;
   v_state text;
@@ -570,6 +574,9 @@ begin
          and (pg_catalog.num_nonnulls(x.address, x.village, x.pin, x.lat, x.lng) > 0
               or x.technical_json <> '{}'::jsonb or x.archived_at is null);
 
+      v_joined := array(select x.id from public.accounts x
+                         where x.id = any (v_ids) and x.id <> v_account and x.anonymised_at is null
+                         order by x.id);
       update public.accounts x
          set name = '', gstin = null, anonymised_at = pg_catalog.now(),
              archived_at = coalesce(x.archived_at, pg_catalog.now()), updated_by = v_actor
@@ -665,6 +672,7 @@ begin
 
       delete from app.lead_anonymise_scope s where s.tx = v_tx;
       v_done := v_done || v_leads;
+      v_joined_done := v_joined_done || v_joined;
     exception when others then
       get stacked diagnostics v_state = returned_sqlstate, v_constraint = constraint_name;
       v_failed := v_failed + 1;
@@ -684,6 +692,7 @@ begin
     'leads', coalesce((select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                                 'id', o.id, 'entityId', o.entity_id) order by o.id)
                          from public.opportunities o where o.id = any (v_done)), '[]'::jsonb),
+    'joined', pg_catalog.to_jsonb(v_joined_done),
     'kept', v_kept,
     'failed', v_failed,
     'error', case when v_failed = 0 then null else v_error end);
