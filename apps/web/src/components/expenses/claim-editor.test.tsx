@@ -3,6 +3,7 @@ import type { ExpenseClaimDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import { askBeforeLeaving } from '../screens/unsaved';
 import { ClaimEditor } from './claim-editor';
 import type { Editing } from './claim-lines';
 
@@ -118,6 +119,16 @@ async function choosePhoto(n: number): Promise<void> {
 const MISSING = en.errors.expense_receipt_missing;
 const ON_FILE = en.expenses.receiptOnFile;
 
+/** Types into a box, as a person does. */
+const type = async (id: string, value: string) => {
+  const box = document.getElementById(id) as HTMLInputElement;
+  await acted(() => {
+    // Past React's own setter, so that it sees the box change as it does for a person typing.
+    Reflect.set(HTMLInputElement.prototype, 'value', value, box);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
 describe('a claim that cannot be saved', () => {
   it('asks for another photo only once Replace is pressed, and goes to choosing it', async () => {
     expect([1, 2, 3].map(chooseButton)).toEqual([null, null, null]);
@@ -175,10 +186,15 @@ describe('a claim that cannot be saved', () => {
     expect([2, 3].map((n) => says(n, ON_FILE))).toEqual([false, false]);
   });
 
-  it('leaves the address of the page alone when the answer comes after it was left', async () => {
+  it('leaves the address alone when the answer comes after the person chose to leave', async () => {
     window.history.replaceState(null, '', '/my-work/claims');
+    await type(`${spend(1)}-amount`, '640');
     await save();
-    await unmount();
+    const go = vi.fn();
+    askBeforeLeaving(go);
+    await settled();
+    await click(button(en.unsaved.leave));
+    expect(go).toHaveBeenCalledTimes(1);
     await create.answer(0, { ok: true, data: saved });
     await settled();
     expect(window.location.pathname).toBe('/my-work/claims');
@@ -305,14 +321,6 @@ describe('a claim that cannot be saved', () => {
 });
 
 describe('a claim that still lacks something', () => {
-  const type = async (id: string, value: string) => {
-    const box = document.getElementById(id) as HTMLInputElement;
-    await acted(() => {
-      // Past React's own setter, so that it sees the box change as it does for a person typing.
-      Reflect.set(HTMLInputElement.prototype, 'value', value, box);
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-  };
   const P = en.expenses.problems;
 
   it('says everything at once, each at its own spend, and goes to the first', async () => {

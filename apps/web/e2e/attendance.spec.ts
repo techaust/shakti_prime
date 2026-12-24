@@ -157,7 +157,7 @@ test.describe('as a tele-caller, her team lead and HR', () => {
       const accept = lead.getByRole('button', { name: 'Accept', exact: true });
       await (await hydrated(accept)).click();
       const question = lead.getByRole('alertdialog');
-      await expect(question).toContainText(`Correct ${named(days.absent)} for ${ASKER}?`);
+      await expect(question).toContainText(`Correct ${dmy(days.absent)} for ${ASKER}?`);
       await question.getByRole('button', { name: 'Not now' }).click();
       await expect(accept).toBeFocused();
       await accept.click();
