@@ -44,6 +44,11 @@ A run of GitHub takes some 25 minutes, and one test that fails by chance costs t
 
 Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product code, no migration, no vitest or Playwright config. Skills named by the brief: none. `origin/fix/fu-team-day` was taken in first, then `origin/main` with #485, #486 and #487, each by a merge commit.
 
+**For the lead, before 31-12 and before the first of each month:** rows 17, 18 and 20 are tests that can fail on those dates until this branch is on `main`.
+- Rows 17 and 18: a run whose domain suite stands across 18:30 UTC (India's midnight), about 1 in 60 on any night and 1 in 55 on 31-12. Until then, start no run that would cross it.
+- Row 20: the first run of a month on a used database, every time. CI's new databases are safe.
+- 27-12 itself, a Sunday, brings nothing of its own.
+
 **How it was looked for**
 - By reading and by script, in every suite of db, domain and web (413 files) and the 107 journey files: figures and words looked for in text; numbers and names cut from an id (75 places) or drawn at random; `limit 1` with no order (84); days, months and moments computed from the clock (147) and dates of the next months written out; waits, polls and time limits (51 and 21); first presses after `goto` (142 with no `hydrated()`).
 - By measuring: while each suite ran once, every "this text does not hold" check redrew the ids, numbers and times in its own text 20,000 times and noted how often the check would then have failed. That gave the odds below, and named three checks the reading had missed.
