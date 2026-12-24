@@ -172,3 +172,35 @@ The five lines with a difference include the found serial's two lines (−1 in i
 - **The two Finished lists sort what they find** (8,000 returns, 7,500 claims, about 6 ms of the time). That grows with the years: at ten times as many it is about 60 ms, still far under the target. An index by the time they ended would take it away when it is needed.
 - **A search of receipts reads a company's receipts from the newest until the page is full,** and all 6,000 of them when nothing is found (52 ms). At ten times as many, a search that finds nothing would come near the target.
 - **A search of deliveries is the search of dispatches of the section above,** asked for its 200 closest, since it finds transfers too and those are left out after.
+
+**The searches over the three lists and over a customer's products** were measured later the same day with the same data, the same way, on the code of 691f6d100:
+
+| Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
+|---|---|---|---|---|
+| Returns, To do, searched by a customer | an Inventory Manager | 93.9, 98.9 | 108.7, 114.6 | met |
+| Returns, Finished, searched by a customer | an Inventory Manager | 101.2, 99.3 | 113.9, 111.2 | met |
+| Returns, Finished, searched by a word 2,000 customers have | an Inventory Manager | 101.4, 97.6 | 117.7, 112.6 | met |
+| Returns, Finished, searched by a word 2,000 customers have, while hubs are counted | a Store Manager | 153.6, 164.1 | 178.1, 201.0 | met |
+| Returns, Finished, searched by a serial number | an Inventory Manager | 73.3, 74.6 | 94.6, 88.4 | met |
+| Returns, Finished, searched by a return's number | an Inventory Manager | 71.0, 62.2 | 83.3, 69.2 | met |
+| Returns, Finished, searched, nothing found | an Inventory Manager | 67.1, 69.0 | 77.3, 80.6 | met |
+| Returns, Finished, searched, nothing found, while hubs are counted | a Store Manager | 134.6, 128.2 | 151.0, 151.3 | met |
+| Leftovers, searched by a customer | an Inventory Manager | 130.0, 131.9 | 147.0, 148.1 | met |
+| Leftovers, searched by a customer, while hubs are counted | a Store Manager | 139.9, 141.1 | 152.4, 152.5 | met |
+| Leftovers, searched by an item | an Inventory Manager | 73.7, 80.9 | 81.2, 88.7 | met |
+| Leftovers, searched, nothing found | an Inventory Manager | 82.4, 89.2 | 96.1, 96.3 | met |
+| Leftovers that were used, searched, nothing found | an Inventory Manager | 143.8, 149.3 | 159.3, 168.9 | met |
+| Leftovers, searched, nothing found, while hubs are counted | a Store Manager | 101.7, 100.1 | 128.9, 109.7 | met |
+| Claims, With us, searched by a customer | an Inventory Manager | 14.4, 14.4 | 16.6, 19.3 | met |
+| Claims, Finished, searched by a customer | an Inventory Manager | 75.4, 73.3 | 80.9, 78.5 | met |
+| Claims, Finished, searched by a word 2,000 customers have | an Inventory Manager | 66.1, 65.0 | 73.0, 71.7 | met |
+| Claims, Finished, searched by a serial number | an Inventory Manager | 71.2, 70.1 | 76.7, 79.8 | met |
+| Claims, Finished, searched by a claim's number | an Inventory Manager | 68.0, 68.6 | 77.8, 77.6 | met |
+| Claims, Finished, searched, nothing found | an Inventory Manager | 65.9, 65.2 | 75.7, 73.6 | met |
+| Claims, Finished, searched, nothing found, while hubs are counted | a Store Manager | 129.2, 129.5 | 139.7, 139.3 | met |
+| The products of a dealer with 3,000, searched by a serial number | an Inventory Manager | 12.6, 12.7 | 16.2, 16.3 | met |
+| The same, nothing found | an Inventory Manager | 12.5, 12.1 | 14.2, 14.3 | met |
+
+- **A search goes over the rows of the open tab only,** which its list index finds, and asks three things of each: is its number, its serial or its customer the one looked for. The rows a serial or a customer leads to are found once for the whole list.
+- **The serials of a return are looked up one by one by their key.** Read the other way round, every serial of the companies was asked whether a count hides it, for whoever counts: 541 to 613 ms at p95 before, 151 to 201 ms after.
+- **Two indexes nothing reads were dropped** (`stock_returns_entity_created_idx`, `warranty_claims_entity_created_idx`): the plans of the lists and of their numbers are the ones above without them.

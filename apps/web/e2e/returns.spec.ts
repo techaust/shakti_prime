@@ -122,7 +122,7 @@ test.describe('returns and leftover stock', () => {
       // The second item can go first; its button says which one it is.
       const other = page.getByRole('region', { name: starter });
       await page.getByRole('button', { name: `Decide this first: ${starter}` }).click();
-      await asked(page).getByRole('button', { name: 'Discard' }).click();
+      await asked(page).getByRole('button', { name: 'Leave' }).click();
       await expect(other.getByText('Where does it go?')).toBeVisible();
       await page.getByRole('button', { name: `Decide this first: ${pump}` }).click();
       await item.getByLabel('Write it off').check();
