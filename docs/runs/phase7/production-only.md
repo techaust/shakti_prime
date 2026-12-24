@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
-| State | brief drafted |
+| State | building: part one's early check is reported (seat 12, lane 962, Opus 5.6 at high, 24-12-2026) |
 | Next step | the lead reads the brief and settles the points marked **(lead to confirm)**; the owner answers point 8; the build lane opens once every other slice but G7 has merged |
 
 **Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
@@ -426,51 +426,117 @@ A change to a workflow is in commits of its own, for the owner's `checks-ok`. No
 
 **What the tool does not do.** It never shuts or opens the site, never sets a mark, and touches nothing but the database. The schedules, the files bucket, the Redis store, the secrets and the vendors' values are the owner's steps around it, and come with the next stage.
 
-#### Each refusal taken out once (being filled)
+#### What was built
+Seat 12, Opus 5.6 at high, 24-12-2026 UTC, in the cloud. This is part one as far as the early check: the refusals, the mark with its reader, and the order that holds them.
 
-One line of the code lets the refusal named pass, everything else as it is, and the tests run: how many fail, and what stopped the run instead ("went on": nothing did).
+**The seat session's three points** (one real session, the rights checked first, what is not the app's) are built in. They came from the seat session, not from the lead, whom the subject of `e8146d7f3` wrongly names: they are for the lead to confirm.
 
-| Refusal | Tests that fail without it | What happens instead |
+- `packages/db/src/database-marks.ts`: the pre-launch mark's words, the place of the mark of go-live, and their reader, for the clean start now and for the demo data and the load test next.
+- `packages/db/src/clean-start/`: `refusal.ts` (every reason, in words that say what is so, what to do and what stands in the database), `starter.ts`, `address.ts`, `site.ts`, `copy.ts` with `copy-store.ts` and `pg-tools.ts`, `known.ts` (what the app has made), `database.ts` (session, lock, count, rights, logins, note) and `run.ts` (the order).
+- `packages/db/src/project-address.ts`: what an address names, moved out of `demo-data-target.ts`, which now takes it from there; `login-roles.ts`, moved out of `migrate.ts`. Neither changes what those two do.
+- `packages/contracts/src/api/health.ts`: `ClosedResponse`, the maintenance answer's exact form.
+
+No migration, table, command, screen, workflow or other checks file changed. `packages/db/package.json` gained one line under `exports`.
+
+#### The refusals: 40, each taken out once
+Each stands in a test that runs the whole tool with everything else in order and checks that nothing was emptied; the pure parts have unit tests besides. For this table one line of the code let the refusal named pass, all else as it was, and the tests ran. Where another refusal stopped the run instead, two stand behind each other.
+
+| | Refusal | The case | Tests that fail without it | What stopped the run instead |
+|---|---|---|---|---|
+| Who starts it | `no-person` | No person at a terminal: a pipe, a file, another program | 1 | `address-unreadable` |
+|  | `automated` | A sign of CI, a build, a hosted runtime, a test run or an assistant (20 names), at a terminal too | 27 | nothing stopped it |
+| The environment | `environment-named` | `BOS_ENVIRONMENT` set, whatever it says | 4 | `app-settings` |
+|  | `app-settings` | A settings file copied whole; certificate checks switched off | 5 | nothing stopped it |
+|  | `address-missing` | No database address | 1 | `database-unreadable` |
+|  | `address-unreadable` | Not the owner's session address: two hosts, settings of its own, another login or server | 2 | nothing stopped it |
+|  | `address-pooled` | The transaction pooler, port 6543 | 2 | `address-mixed`, `address-unreadable` |
+|  | `address-mixed` | A local run that would reach a hosted address, a hosted run a local one | 2 | `address-unreadable`, nothing stopped it |
+|  | `project-not-typed` | No reference typed | 2 | `project-differs` |
+|  | `project-differs` | Mistyped, or not the project of every address | 5 | `database-unreadable`, `not-agreed`, nothing stopped it |
+| The database | `database-unreadable` | Not reached, not signed in to, or an answer that failed | 1 | nothing stopped it |
+|  | `not-the-owner` | A login that the policies hide rows from | 1 | `rights-missing` |
+|  | `session-not-one` | Another session for each transaction | 1 | nothing stopped it (a unit test) |
+|  | `rights-missing` | A right the run will need is not there | 3 | `database-unreadable` |
+|  | `stranger` | Something neither the app nor Supabase made, also when it appears behind the question | 7 | `copy-incomplete`, `work-failed`, nothing stopped it |
+|  | `not-the-app` | The app's tables are not there | 1 | `database-unreadable` |
+|  | `someone-else` | Two people at once | 1 | `connection-changed` |
+|  | `release-running` | A release migrates now | 1 | nothing stopped it |
+|  | `connection-changed` | The connection was lost and made again behind the question | 1 | nothing stopped it |
+|  | `database-busy` | Something holds a table | 1 | `database-unreadable` |
+| The marks | `live` | A mark of go-live, the pre-launch mark beside it or not | 3 | `other-mark`, nothing stopped it |
+|  | `no-mark` | No mark; a second run after the end | 3 | `other-mark` |
+|  | `other-mark` | Another mark, a letter off, or a note that is not whole | 2 | `database-unreadable` |
+| The site | `site-serves` | It serves: at the start, behind the question, before the end, or in one of three answers | 5 | `site-unreadable` |
+|  | `site-unreadable` | An answer that cannot be read, is a minute old, or does not come | 1 | `site-serves` |
+| The copy | `copy-not-named` | None named, or a line no copy printed | 1 | `work-failed` |
+|  | `copy-too-old` | Kept or started over an hour ago, also when the hour passes behind the question | 2 | nothing stopped it |
+|  | `copy-missing` | Not there | 1 | `work-failed` |
+|  | `copy-does-not-open` | No right to it, a key that does not open, other bytes, damaged further in, from the future | 3 | `work-failed`, nothing stopped it |
+|  | `copy-other-project` | Of another database | 1 | nothing stopped it |
+|  | `copy-incomplete` | A table missing from it | 1 | nothing stopped it |
+|  | `written-since-copy` | Something written after it was started | 2 | nothing stopped it |
+|  | `tools-missing` | No PostgreSQL 17 tools | 1 | nothing stopped it |
+| The question | `not-agreed` | Any words but the ones asked for | 1 | nothing stopped it |
+|  | `still-changing` | The numbers changed three times | 1 | `other-mark` |
+| In the middle and at the end | `records-came-back` | A second run finds records: a copy was put back | 1 | nothing stopped it |
+|  | `records-left` | The emptying left a record | 1 | `not-first-day` |
+|  | `logins-open` | A login not barred, or a session that stays | 1 | nothing stopped it (a unit test) |
+|  | `not-first-day` | Not as on the first day, or a record there already | 1 | nothing stopped it |
+|  | `work-failed` | A step of the work failed | 2 | nothing stopped it |
+
+`database-unreadable`, `not-the-owner`, `logins-open` and `work-failed` had no test that noticed at the first run of this table; they have one now, and it was run again for them.
+
+**In the wrong order.** 14 checks of `run.ts` were taken out one at a time in the same way: the site after the answer (first and second run) and before the end; the marks, the unknown objects, the copy's age and the count again inside the emptying; the tables held while they are counted; the logins barred; the records before and inside a second run; the sessions ended; the marks and the records at the end. Six of them were noticed by no test at first; each of the 14 is noticed now.
+
+**Stopped in the middle.** Seven points, each by ending the tool's process with SIGKILL: at the answer; inside the emptying; after its commit; after the sessions end; after the migrations; after the seed; inside the last transaction. At the first two nothing has changed. At the other five the app's logins cannot sign in, the pre-launch mark is gone, and a second run ends it without asking for a copy.
+
+**The repository.** `clean-start-repository.test.ts` reads every file, new ones too, and runs with the security suite, which Turbo never replays. By list: the mark's words are in the reader and this page alone; a comment on a database is written in one file, twice (the note, and its end); a comment on a schema in none; the tool is named in its folder and this page alone, so by no workflow, action, script, seed, migration or setting; no file of it drops, truncates or deletes, reads its arguments or loads a `.env`.
+
+#### The checks
+| Check | On | Result |
 |---|---|---|
-| `no-person` | 1 | address-unreadable |
-| `automated` | 27 | undefined, went on |
-| `environment-named` | 4 | app-settings |
-| `app-settings` | 5 | undefined, went on |
-| `address-missing` | 1 | database-unreadable |
-| `address-unreadable` | 2 | other, went on |
-| `address-pooled` | 2 | address-mixed, address-unreadable |
-| `address-mixed` | 2 | address-unreadable, undefined |
-| `project-not-typed` | 2 | project-differs |
-| `project-differs` | 5 | database-unreadable, not-agreed, undefined, went on |
-| `database-unreadable` | 0 | no test notices: one is being added |
-| `not-the-owner` | 0 | no test notices: one is being added |
-| `session-not-one` | 1 | other |
-| `rights-missing` | 3 | database-unreadable |
-| `stranger` | 7 | copy-incomplete, went on, work-failed |
-| `not-the-app` | 1 | database-unreadable |
-| `someone-else` | 1 | connection-changed |
-| `release-running` | 1 | went on |
-| `connection-changed` | 1 | went on |
-| `database-busy` | 1 | database-unreadable |
-| `live` | 3 | other-mark, went on |
-| `no-mark` | 3 | other-mark |
-| `other-mark` | 2 | database-unreadable |
-| `site-serves` | 5 | site-unreadable |
-| `site-unreadable` | 1 | site-serves |
-| `copy-not-named` | 1 | work-failed |
-| `copy-too-old` | 2 | went on |
-| `copy-missing` | 1 | work-failed |
-| `copy-does-not-open` | 3 | went on, work-failed |
-| `copy-other-project` | 1 | went on |
-| `copy-incomplete` | 1 | went on |
-| `written-since-copy` | 2 | went on |
-| `tools-missing` | 1 | went on |
-| `not-agreed` | 1 | went on |
-| `still-changing` | 1 | other-mark |
-| `records-came-back` | 1 | went on |
-| `records-left` | 1 | not-first-day |
-| `logins-open` | 0 | no test notices: one is being added |
-| `not-first-day` | 1 | went on |
-| `work-failed` | 0 | no test notices: one is being added |
+| `pnpm test:security` in full, run by the seat session on `adc09c256`, each part on a fresh database of its own | db | 125 files, 4,055 passed |
+| | domain | 214 files, 3,635 passed |
+| | web | 80 files, 918 passed, 3 skipped (the three STATUS already counts) |
+| The clean start's own three files, part of the db count | 54331 | 92 passed |
+| Unit tests | `@shakti/db`, `@shakti/contracts` | 287 and 382 passed |
+| Unit tests: scripts, lint fences, release workflows, error catalogue | web | 117 passed |
+| Typecheck | every workspace | 12 of 12 |
+| ESLint, no warnings | `packages/db`, `packages/contracts/src/api`, `apps/web/scripts` | clean |
+| Prettier | `packages/db`, `packages/contracts/src`, `apps/web/scripts` | clean |
+| Links of the documents | all | one bad link, in `fu-label-files.md`, which came with `main` |
+
+This lane's own run of the db part counted 4,018: it was ended on the seat session's word inside its last file, `role-editor.test.ts` (124 of 125 done), so the count above is the one that holds. The rights trial and the count also ran once against the whole migrated schema on 54331 (229 tables, 0.2 s), and left every login and comment as it was. Not run: the whole-repository lint, a build, the journeys (no screen or route changed). No list or search is new, so there is no `EXPLAIN`.
+
+#### What it cannot promise
+- **A person.** A program can open a terminal and clear its environment. What stands against it is the reference typed, the copy's line and the number in the question; no code proves a person.
+- **A mark built from pieces.** The repository test finds words, not a text put together while a program runs. Behind it stands a test that the migrated and seeded database carries no mark.
+- **A change that leaves no trace.** The count sees records added and removed, and the activity log's lines for every command. A record changed by hand in the SQL editor, after the copy and with no line in the log, is not seen before the question. Once the tables are held nothing can change.
+- **A real copy, not yet.** The tests read a copy through stand-ins for `pg_restore` and the AWS command line, which answer in the form their documents and `restore-drill.sh` show. It can be proved in this VM in the next stage, through the seat session: the slot's containers hold PostgreSQL 17.6's own `pg_dump` and `pg_restore`. The AWS side stays a stand-in until the bucket exists.
+
+#### For the lead to read back on the pre-launch database, before the clean start is needed
+Nothing here can be established without the hosted project; each one fails closed if it is otherwise.
+1. `select rolname from pg_roles where rolcanlogin` and `select nspname from pg_namespace`: a login or schema of Supabase's that is not on the lists of `known.ts` is refused as unknown until it is added.
+2. `select datdba::regrole from pg_database where datname = 'postgres'`, and the owner of `public`: the mark can be set and taken off only by the database's owner.
+3. `select pg_has_role('pg_signal_backend', 'usage')` as `postgres`: needed to end the app's sessions.
+4. That `postgres` may change `app_user` and the other four logins to `nologin` and back (inside `begin` and `rollback`).
+5. That two statements through the session pooler have one `pg_backend_pid()`, and that the lock lasts while a question stands for some minutes.
+6. `obj_description('public'::regnamespace)`: "standard public schema" or nothing; any other words count as a mark of go-live.
+
+#### Open
+**For the owner or the lead** (each built in the reading that refuses):
+1. *The hour.* The owner's rule is a copy made within the hour. Built stricter: it must also be started after the last thing written, or up to an hour of work would be in no copy. **Confirm.**
+2. *The mark of go-live* is a comment on the schema `public`, any words, set by the owner by hand at go-live. **Confirm the place;** the step belongs to G7's go-live list.
+3. *The files bucket.* A copy holds the database, not the files. Proposed: it is emptied after the database, while the site is still shut, and the tool does not end while a file is left. The brief's older text empties it before. **The lead decides** before the next stage.
+4. *The unknown.* A table or login made by hand on the pre-launch database stops the clean start until it is taken away or listed. Meant so; it can cost an hour on the day.
+
+**Not there yet, so the tool refuses everywhere today:** the app has no maintenance answer, no code empties, and there is no command.
+
+**Assumptions.** The address given is the owner's session pooler address alone, not `db.<ref>.supabase.co`. A local run names its site and copies in `CLEAN_START_LOCAL_SITE` and `CLEAN_START_LOCAL_COPIES`. Words on the terminal stand in the code, as the demo loader's do.
+
+**Skills:** none is named by the brief, and none of the listed ones covers a tool like this.
+
+#### Next
+The maintenance answer in the app, on every route; the part that empties, migrates and seeds, with its rehearsal against a fresh database table by table; the command and the owner's steps around it; section 2, points 1 to 5, with the demo data and the load test behind the mark. Then `report: production-only part one`.
 
 ## Review
