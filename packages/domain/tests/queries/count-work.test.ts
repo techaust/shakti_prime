@@ -281,6 +281,28 @@ describe('the count stays blind', () => {
     ]);
   });
 
+  it('reads every count of the page in one go', async () => {
+    const statements: string[] = [];
+    const answer = await asPrincipal(manager, (ctx) => {
+      const tx = new Proxy(ctx.tx, {
+        get(target, key, receiver) {
+          const value: unknown = Reflect.get(target, key, receiver);
+          if (key !== 'execute') return value;
+          return (...args: Parameters<typeof target.execute>) => {
+            statements.push(String(key));
+            return target.execute(...args);
+          };
+        },
+      });
+      return readCountDifferences(
+        { ...ctx, tx },
+        { countIds: [ids.review, ids.two, ids.counting] },
+      );
+    });
+    expect(answer.counts).toEqual([{ countId: ids.review, itemsDiffer: 2 }]);
+    expect(statements).toHaveLength(1);
+  });
+
   it('holds back a result while another count of the hub hides the ledger from a counter', async () => {
     const corrected = async (who: Principal) =>
       mine((await list(who, { view: 'finished', state: 'posted' })).items)[0]?.itemsCorrected;

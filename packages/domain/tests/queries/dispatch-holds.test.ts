@@ -16,6 +16,7 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
@@ -178,7 +179,7 @@ describe('what keeps a ready dispatch from leaving', () => {
       'eway_bill_required',
       'payment_milestone_open',
     ]);
-    expect(await holdsFor(store, dispatchId)).toEqual(['eway_bill_required']);
+    expect(await holdsFor(store, dispatchId)).toEqual(['eway_bill_required', 'accounts_to_clear']);
     const onReader = await asPrincipalOn(w.manager, 'app_reader', (ctx) =>
       readDispatchHolds(ctx, { entityId: E, dispatchId }),
     );
@@ -186,6 +187,23 @@ describe('what keeps a ready dispatch from leaving', () => {
       dispatchId,
       holds: ['eway_bill_required', 'payment_milestone_open'],
     });
+  });
+
+  it('says on the sheet that Accounts sees to something, to who may not know what', async () => {
+    const gates = (who: Principal, dispatchId: string) =>
+      asPrincipal(who, (ctx) => readDispatchGates(ctx, { entityId: E, dispatchId }));
+    // Before it is ready as well, so nobody packs goods that cannot go.
+    const { orderId, dispatchId } = await dispatchOf('1000.00', false);
+    expect(await gates(store, dispatchId)).toMatchObject({ accounts: false });
+    await balanceDue(orderId);
+    expect(await gates(store, dispatchId)).toMatchObject({
+      accounts: true,
+      payment: null,
+      loan: null,
+    });
+    // Whoever is told what it is needs no other word for it.
+    expect(await gates(w.manager, dispatchId)).toMatchObject({ accounts: false, payment: 'open' });
+    expect(await gates(accounts, dispatchId)).toMatchObject({ accounts: false, payment: 'open' });
   });
 
   it('is not there for another company, and refuses one outside the request', async () => {

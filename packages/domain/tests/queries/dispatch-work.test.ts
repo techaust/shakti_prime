@@ -28,7 +28,9 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { cancelStockCount, startStockCount } from '../../src/commands/inventory/counts';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import { readInventoryHome } from '../../src/queries/inventory/home';
 import { listLapsingDispatches } from '../../src/queries/inventory/dispatch';
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
@@ -242,6 +244,27 @@ describe('To do', () => {
     });
   });
 
+  it('takes the bills that run out alone, as the overview counts them', async () => {
+    const who = await both();
+    const { items } = await list(who, { view: 'on_the_road', billEnds: true });
+    expect(names(items)).toEqual(['roadSooner', 'roadSoon']);
+    const counted = async (entityId: number) =>
+      (
+        await asPrincipal(who, (ctx) =>
+          readInventoryHome(ctx, { entityId, figures: ['ewayLapsing'] }),
+        )
+      ).figures.ewayLapsing;
+    for (const entityId of [ONE, TWO]) {
+      const listed = await asPrincipal(who, (ctx) =>
+        listDispatchWork(ctx, { entityId, view: 'on_the_road', billEnds: true, limit: 100 }),
+      );
+      expect(listed.items).toHaveLength((await counted(entityId)) ?? -1);
+    }
+    await expect(list(who, { view: 'to_do', billEnds: true })).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+  });
+
   it('takes to pick or ready alone, as Home’s lines open them', async () => {
     const manager = worldOf(ONE).manager;
     const pick = await list(manager, { view: 'to_do', kind: 'to_pick' });
@@ -286,7 +309,19 @@ describe('To do', () => {
       expect(all.includes('payment_milestone_open'), role).toBe(
         sends || hasGrant(who.permissions, 'finance.read', 'entity'),
       );
-      if (role === 'store_manager') expect(all).toEqual(['eway_bill_required']);
+      // The Store Manager is told that Accounts sees to something, and never what it is.
+      if (role === 'store_manager') {
+        expect(items.map((r) => [names([r])[0], r.holds])).toEqual([
+          ['toPick', []],
+          ['all', ['eway_bill_required', 'accounts_to_clear']],
+          ['noBill', ['eway_bill_required']],
+          ['noVehicle', ['vehicle_required']],
+          ['future', ['eway_bill_not_yet_valid']],
+          ['payment', ['accounts_to_clear']],
+          ['free', []],
+          ['transfer', []],
+        ]);
+      }
       if (role === 'inventory_manager') {
         expect(items.map((r) => [names([r])[0], r.holds])).toEqual([
           ['toPick', []],
@@ -301,6 +336,7 @@ describe('To do', () => {
       }
     }
     expect([...seen].sort()).toEqual([
+      'accounts_to_clear',
       'eway_bill_not_yet_valid',
       'eway_bill_required',
       'loan_gate_pending',
@@ -504,7 +540,7 @@ describe('the bins to pick from', () => {
     const { manager, s } = worldOf(ONE);
     const [line] = await dispatchLinesOf(ids.toPick ?? '');
     expect((await bins(manager, ids.toPick)).lines).toEqual([
-      { lineId: line?.id, bins: [{ binId: s.binA, code: 'A1', qty: '1.000' }] },
+      { lineId: line?.id, bins: [{ binId: s.binA, code: 'A1', qty: '1.000' }], counted: false },
     ]);
     expect((await bins(manager, ids.transfer)).lines[0]?.bins).toEqual([
       { binId: s.binB, code: 'B1', qty: '9.000' },
@@ -562,9 +598,10 @@ describe('the holds that take a loan turned down, panels not checked or a day go
         [panels]: ['dcr_serials_unvalidated'],
         [lapsed]: ['eway_bill_expired'],
       },
-      // He reads no loan; the bill and the panels are the store's own work.
+      // He reads no loan, and is told who sees to it; the bill and the panels are the store's own
+      // work.
       store_manager: {
-        [refused]: [],
+        [refused]: ['accounts_to_clear'],
         [panels]: ['dcr_serials_unvalidated'],
         [lapsed]: ['eway_bill_expired'],
       },
@@ -580,6 +617,28 @@ describe('the holds that take a loan turned down, panels not checked or a day go
         expect(sheet.holds, role).toEqual(holds);
       }
     }
+  });
+});
+
+describe('while its hub is counted', () => {
+  it('says of a line that its bins are being counted, to whom the count is blind', async () => {
+    const { manager, s } = worldOf(ONE);
+    const store = await createTestPrincipal('store_manager', [ONE]);
+    const linesFor = async (who: Principal, dispatchId: string | undefined) =>
+      (await asPrincipal(who, (ctx) => readPickBins(ctx, { entityId: ONE, dispatchId }))).lines;
+    const count = await run<{ id: string }>(manager, startStockCount, {
+      entityId: ONE,
+      hubId: s.hub,
+      scope: 'hub',
+    });
+    for (const dispatchId of [ids.toPick, ids.transfer]) {
+      expect(await linesFor(store, dispatchId)).toMatchObject([{ bins: [], counted: true }]);
+      const [line] = await linesFor(manager, dispatchId);
+      expect(line?.bins).not.toEqual([]);
+      expect(line?.counted).toBe(false);
+    }
+    await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Not today' });
+    expect((await linesFor(store, ids.toPick))[0]?.counted).toBe(false);
   });
 });
 

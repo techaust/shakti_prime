@@ -668,3 +668,42 @@ describe('hubs by name, and one hub with its bins', () => {
     });
   });
 });
+
+describe('what the overview counts', () => {
+  it('is the list each figure opens: running low, not moved, in quarantine', async () => {
+    // The ledger is append-only, so the days pass here instead of the movements.
+    const later = new Date(Date.now() + 366 * 86_400_000);
+    const quarantine = newId();
+    await asMigrator(
+      (m) => m`insert into bins (id, warehouse_id, code, kind, created_by)
+        values (${quarantine}, ${w.s.otherHub}, ${`Q${TAG}`}, 'quarantine', ${exec.id})`,
+    );
+    const broken = await namedItem(TAG, 'india');
+    await stockIn(exec, ONE, quarantine, broken, '2');
+    const items = async (only: string, by: Date, search?: string) =>
+      everyPage((cursor) =>
+        read(manager, (ctx) =>
+          listStockItems(ctx, { entityId: ONE, limit: 100, only, cursor, search }, by),
+        ),
+      );
+    expect(named(await items('no_movement', new Date(), TAG))).toEqual([]);
+    expect(named(await items('no_movement', later, TAG))).toContain('india 1');
+    expect(named(await items('in_quarantine', later, TAG))).toEqual(['india 1']);
+
+    const low = await everyPage((cursor) =>
+      read(manager, (ctx) => listRunningLow(ctx, { entityId: ONE, limit: 100, cursor }, later)),
+    );
+    const { figures } = await read(manager, (ctx) =>
+      readInventoryHome(
+        ctx,
+        { entityId: ONE, figures: ['belowReorder', 'noMovement', 'inQuarantine'] },
+        later,
+      ),
+    );
+    expect(figures).toEqual({
+      belowReorder: low.length,
+      noMovement: (await items('no_movement', later)).length,
+      inQuarantine: (await items('in_quarantine', later)).length,
+    });
+  });
+});
