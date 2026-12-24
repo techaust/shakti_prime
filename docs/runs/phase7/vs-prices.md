@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the review's 12 findings are mended (24-12-2026); the security suite is green on a fresh database; the journeys wait for the next one |
+| State | the review's 12 findings are mended (24-12-2026); the security suite is green on a fresh database; the journeys run once more on the final code |
 | Next step | the journeys, then seat 1's check of the fixes, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
@@ -356,7 +356,7 @@ What keeps each from 10:
 **Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`. `web-design-guidelines` and `writing-guidelines` only fetch their rules from a site outside the registries, which a builder may not reach, so they were not applied.
 
 ### 24-12-2026, seat 9: the fix round (in the cloud, worktree `vs-prices`)
-Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each with a test. For 1 to 8, 11 and 12 the test was seen to fail; 9 and 10 are measured in a journey that waits for a fresh database.
+Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each with a test. Every one of them was seen to fail.
 
 **A command takes one more, optional field:** `pricing.price.set` may be told `draftOnly`. It then holds the list's row against an approval in the same transaction, and refuses a list that is a draft no longer (`price_list_not_draft`; `price_list_closed` when it was withdrawn). The typed list sends it, and Set a price for a draft. Without it the command does what it did, for every other caller. Tests: denied, wrong company, saved, approved or withdrawn meanwhile, a shared list, and two sessions at once in both orders.
 
@@ -372,10 +372,12 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | 6 | `listPriceChanges()`, `listPrices()` and `listKitPrices()` ask `app.require_price_reader()`; `countUnpriced()`, which nothing called, is gone | `views`: "is never the Inventory Manager, whatever the role is granted, nor another role without" and "is refused by the database too, on both pools, with no check of the query's". `apps/web/tests/list-actions.test.ts`: "refuse an Inventory Manager whose customised role kept pricing.read, each by its action" (the changes were answered) |
 | 7 | A change names its list, its version and the day it counts from; one on a draft, or on a list withdrawn before its start, is no change | `catalogue`: "names the version of the list and the day a change counts from, and no price that never counted" (no day, and the draft's change listed) |
 | 8 | A draft whose start day has passed is left out of Set a price and What waits; its own page says so | `views`: "show one item's price today and on each list that may still change" (nine lists, not eight). `apps/web/src/app/(bos)/price-master/lists/[id]/page.test.tsx`: "is no longer typed on once the start day of the draft has passed, and says so" (fails with the rule taken out) |
-| 9 | A name of several lines no longer runs into the line under it | `journey`: "opens the items, the kits, the lists, one list and one item with their prices", at 320 px. **Not run yet.** The same measure in a browser: 6 px with the old markup put back, 0 now |
-| 10 | Saved, Saving and Checking stand under the box on a phone | `journey`: "types the prices down by keyboard, mends one, approves it and withdraws it", at 320 px. **Not run yet.** The same measure: 49 px past the card with the old markup, inside it now |
+| 9 | A name of several lines no longer runs into the line under it | `journey`: "sets a price on a list in use, told that new quotes use it at once", which ends on the price lists at 320 px (with the old markup built, 6 px of overlap) |
+| 10 | Saved, Saving and Checking stand under the box on a phone | `journey`: "types the prices down by keyboard, mends one, approves it and withdraws it", at 320 px (with the old markup built, 48.8 px past the card) |
 | 11 | The effect is gone; the typed state is written in one place | `sheet`: "marks every price that did not leave, and leaves none on its way", thirty prices with no signal and no pause (fails with the effect put back, which proves the cause the review read from the code) |
 | 12 | Approve waits for what is being saved and looks again when it is confirmed | `sheet`: "waits for a price being saved, and refuses when that fails" (the question was open) |
+
+**The journeys found a fault of this round's own, now mended.** With what is being saved counted as unsaved (3), another view or page pressed at once after a price was held, and forgotten when the save ended: the press did nothing. Now the page opens as soon as the price is saved, and nothing is asked. The question comes when the save fails, or after a second of waiting, and goes away by itself if the save then ends well; a list approved meanwhile keeps the page. For this the shared `components/screens/use-leave-guard.tsx` takes one option, `goOnceSaved`, which only the typed list passes; its 12 other callers are unchanged. `sheet`, "another page chosen while a price is being saved", 4 cases, of which "opens once the price is saved, and nothing is asked" and "is asked about when the save takes long, and opens by itself if it ends well" were seen to fail; and the journey of 10 presses a view at once.
 
 **The same fault elsewhere in the slice:** Set a price, both forms of Dealer credit, the item's form, the kit's form and the pump curve's form now read again what stands after a lost answer, and ask before they are left (`components/sales-lists/after-lost.ts`; `after-lost.test.tsx`, 5 cases, all seen to fail).
 
@@ -398,14 +400,22 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | Check | Result |
 |---|---|
 | Lint of the whole repository, typecheck of the 12 packages, `format:check`, `copy-lint` | clean |
-| Unit tests, all packages, forced | green; `web` 3,219 passed and 1 skipped, `domain` 4,431, `db` 242, `contracts` 382 |
+| Unit tests, all packages, forced | green; `web` 3,223 passed and 1 skipped (run again after the last change), `domain` 4,431, `db` 242, `contracts` 382 |
 | `pnpm build` | passes |
 | `js-budget` | **fails: 13 pages over by 0.1 to 1.2 kB**; see below |
-| `pnpm test:security` on `65f6682c7`, a fresh database with nothing run before it | **green**: `db` 123 files, 3,924 tests; `domain` 211 files, 3,459; `web` 79 files, 874, and 3 skipped. No product code or test has changed since |
-| Journeys | wait for a fresh database |
+| `pnpm test:security` on `65f6682c7`, a fresh database with nothing run before it | **green**: `db` 123 files, 3,924 tests; `domain` 211 files, 3,459; `web` 79 files, 874, and 3 skipped. Changed since, by what the journeys found: `price-sheet.tsx`, `use-typed-prices.ts` and `use-leave-guard.tsx`, all three the browser's own, which no suite on Postgres reads |
+| Journeys, first run on a fresh database, on `80810c179` (six specs and `purchase-orders`, which the name `orders.spec.ts` takes in) | 59 passed and 3 failed in each of the three projects; see below |
+| Journeys on the final code | wait for a fresh database |
 | Document links | the one broken link is `main`'s (`fu-label-files.md`) |
 
 **An earlier run of the suite, on a used database, found one real fault:** `web`, `settings-page.test.ts` did not know the line Teams, a miss of my merge that `feat/vs-shell` had made good in its own. Its other failures (`alert-counts`, `attendance-review`, `order-views`, `quote-views`, `sync`) came from the journeys' seed and the plan script's 5,000 items on that database, and none came back on the fresh one. So the suite does not pass on a database the journeys were seeded on.
+
+**The three failures of the first journey run,** the same in each project:
+- `price-master`, typing the prices down: the held press above. Mended in the page; then green in the three projects.
+- `price-master`, the look at a wrapped name: no name wrapped where the journey looked. It now looks where one does; green in the three.
+- `purchase-orders`, "saves it once for that company, and is told when it has moved on": the shell asks before the company is changed, since my merge of `main` took the shell as `feat/vs-shell` has it. That branch's own version of the journey is taken in; green in the three.
+
+`e2e:seed` cannot run again once the catalogue's journeys have: they add items, the sizing run of the seed then takes another first choice and is refused (`quantity_out_of_bounds`), and the half-done seed leaves nobody able to sign in. It was so before this slice; a second run needs a fresh database.
 
 **`js-budget`: 13 pages are over, and no limit was moved.** Kilobytes of JavaScript a page first loads, compressed:
 
@@ -423,7 +433,7 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | `/admin/integrations/tally` | 190.4 | 190 |
 | `/admin/privacy/[id]` | 189.1 | 189 |
 | `/settings/payment-terms` | 188.6 | 188 |
-| `/admin/roles/[roleKey]` | 186.3 | 186 |
+| `/admin/roles/[roleKey]` | 186.4 | 186 |
 
 The weight is the frame's, from the merge: `main` and the new shell both added to it. `feat/vs-shell` met the same on eleven pages after its own merge, and took 1.4 to 2.2 kB out of the shell. **Advice to the lead on the order:** `feat/vs-shell` goes to `main` first; this branch then takes `main` in and is measured again, before its pull request. The other way round this branch fails its own check. No page is over by more than the shell gave back.
 

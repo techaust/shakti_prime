@@ -243,16 +243,10 @@ test.describe('as an Executive with a new price list', () => {
     await expect(box(panel)).toHaveValue('12500');
     await context.setOffline(false);
     await again.click();
-    // Until it is saved, leaving the view would ask about it.
-    await expect(
-      page
-        .locator('li, tr')
-        .filter({ has: page.getByRole('textbox', { name: `New price of ${panel}` }) })
-        .filter({ visible: true }),
-    ).toContainText('Saved');
     await expect(again).toBeHidden();
 
-    // Opened again, the two are changes and wait under Not priced no more.
+    // Another view pressed at once opens when the price is saved, and nothing is asked. There the
+    // two are changes, and wait under Not priced no more.
     await views.getByRole('link', { name: /^Changed/ }).click();
     await expect(page).toHaveURL(/view=changed/);
     await expect(box(panel)).toHaveValue('12500');
