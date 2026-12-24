@@ -23,13 +23,13 @@ import { SNAPSHOT_TEAM } from './support/users';
 const DAILY_TARGET = '40';
 
 /**
- * The box of a person's or a team's target. On a phone a measure with no target waits behind "Add a
- * target", which is pressed first.
+ * The box of a person's or a team's target. Where the measures stand under the name (a phone, a
+ * tablet), one with no target waits behind "Add a target", which is pressed first.
  */
 async function box(page: Page, name: string, metric: string): Promise<Locator> {
   const input = page.locator(`input[aria-label="${name}, ${metric}: target"]`);
   await input.waitFor({ state: 'attached' });
-  if (projectName() === 'phone' && !(await input.isVisible())) {
+  if (!(await input.isVisible())) {
     await (
       await hydrated(page.getByRole('button', { name: `Add a target for ${name}`, exact: true }))
     ).click();
@@ -43,6 +43,45 @@ async function box(page: Page, name: string, metric: string): Promise<Locator> {
 const save = (page: Page, count: number) =>
   page.getByRole('button', {
     name: count === 1 ? 'Save 1 change' : `Save ${String(count)} changes`,
+  });
+
+/**
+ * What in the grid has no room of its own: words that lie under a box or on each other, that are
+ * broken inside a word, or that leave the page.
+ */
+const crowded = (page: Page) =>
+  page.getByRole('list', { name: 'Targets for each person and team' }).evaluate((grid) => {
+    const shown = (el: HTMLElement) => el.offsetParent !== null && el.closest('.sr-only') === null;
+    const meet = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+    const boxes = [...grid.querySelectorAll('input')]
+      .filter(shown)
+      .map((el) => el.getBoundingClientRect());
+    const lines: { text: string; at: DOMRect }[] = [];
+    const wrong: string[] = [];
+    const nodes = document.createTreeWalker(grid, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode;
+      const text = node.textContent?.trim() ?? '';
+      if (text === '' || node.parentElement === null || !shown(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const own = [...range.getClientRects()].filter((at) => at.width > 0);
+      if (own.length > text.split(/\s+/).length) wrong.push(`broken: ${text}`);
+      lines.push(...own.map((at) => ({ text, at })));
+    }
+    boxes.forEach((a, i) => {
+      if (boxes.some((b, j) => j > i && meet(a, b))) wrong.push('a box on another');
+    });
+    lines.forEach(({ text, at }, i) => {
+      if (boxes.some((b) => meet(at, b))) wrong.push(`under a box: ${text}`);
+      if (lines.some((other, j) => j > i && other.text !== text && meet(at, other.at))) {
+        wrong.push(`under other words: ${text}`);
+      }
+      if (at.right > document.documentElement.clientWidth + 1) wrong.push(`off the page: ${text}`);
+    });
+    return wrong;
   });
 
 /** Takes away every target of a person on the open page, so a run begins and ends with none. */
@@ -400,6 +439,32 @@ test.describe('the snapshot company’s team lead sets targets', () => {
     await snap(page, 'targets', {
       mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
     });
+  });
+
+  test('every box and word has its room on a tablet, in half a window and with large text', async ({
+    page,
+  }) => {
+    await page.goto('/targets?each=day');
+    const calls = await box(page, 'Snapshot Tracked Caller', 'Calls');
+    for (const width of [320, 400, 768, 820, 900, 960, 1024, 1280, 1360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(calls).toBeVisible();
+      await expect.poll(() => crowded(page), `${String(width)} px`).toEqual([]);
+    }
+    // At 820 px beside the menu the measures stand under the name.
+    await page.setViewportSize({ width: 820, height: 900 });
+    await expectNoAxeViolations(page);
+    if (projectName() !== 'phone') {
+      await snap(page, 'targets-tablet', {
+        mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
+      });
+    }
+    // The text at twice its size, as a browser's own setting makes it.
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const width of [400, 820, 1024, 1280, 1360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => crowded(page), `${String(width)} px, large text`).toEqual([]);
+    }
   });
 });
 

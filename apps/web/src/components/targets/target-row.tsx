@@ -17,8 +17,10 @@ export type RefusedBoxes = Readonly<Partial<Record<TargetMetric, ErrorKey | 'wro
 export const boxId = (rowId: string, metric: TargetMetric) => `target-${rowId}-${metric}`;
 
 /**
- * One person or team of the grid: a box for each measure with what was done so far. On a phone the
- * measures stand under the name as a list, and those with no target wait behind "Add a target".
+ * One person or team of the grid: a box for each measure with what was done so far. Where the grid
+ * has no room for four measures side by side (its own width against the size of the text, never the
+ * screen's), they stand under the name as a list, and those with no target wait behind "Add a
+ * target".
  */
 export const TargetRow = memo(function TargetRow({
   row,
@@ -43,13 +45,13 @@ export const TargetRow = memo(function TargetRow({
     !open && target === null && edits?.[metric] === undefined;
   const firstShut = row.cells.find(shut);
   return (
-    <li className="border-border grid gap-x-5 gap-y-3 border-b py-3 md:grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(0,1.25fr))]">
+    <li className="border-border grid gap-x-5 gap-y-3 border-b py-3 @4xl:grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(0,1.25fr))]">
       <div className="min-w-0">
         <h2 className="text-body font-semibold break-words">{row.name}</h2>
         <p className="text-text-muted text-body-dense">{under}</p>
       </div>
       {row.cells.map((cell) => (
-        <div key={cell.metric} className={shut(cell) ? 'max-md:hidden' : undefined}>
+        <div key={cell.metric} className={shut(cell) ? '@max-4xl:hidden' : undefined}>
           <TargetBox
             row={row}
             cell={cell}
@@ -72,7 +74,7 @@ export const TargetRow = memo(function TargetRow({
               document.getElementById(boxId(row.id, firstShut.metric))?.focus();
             });
           }}
-          className="-ml-3 justify-self-start md:hidden"
+          className="-ml-3 justify-self-start @4xl:hidden"
         >
           <AddIcon aria-hidden />
           {t('add')}
@@ -103,8 +105,9 @@ function TargetBox({
   const changed = isChanged(text, target);
   const name = t(`metric.${metric}`);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_5rem] items-start gap-x-3 gap-y-1 md:grid-cols-[5rem_minmax(0,1fr)]">
-      <span aria-hidden className="pt-2.5 md:hidden">
+    // With large text on a phone the measure's name takes a line of its own.
+    <div className="grid grid-cols-[minmax(0,1fr)_5rem] items-start gap-x-3 gap-y-1 @3xs:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_5rem] @4xl:grid-cols-[5rem_minmax(0,1fr)]">
+      <span aria-hidden className="pt-2.5 @max-3xs:col-span-full @4xl:hidden">
         {name}
       </span>
       <Input
@@ -118,16 +121,16 @@ function TargetBox({
         onChange={(event) => {
           onType(row.id, metric, event.target.value);
         }}
-        className={`px-2.5 text-right tabular-nums max-md:order-1 ${
+        className={`px-2.5 text-right tabular-nums @max-4xl:order-1 ${
           changed ? 'border-accent bg-accent-soft font-semibold' : ''
         }`}
       />
-      <div id={`${id}-note`} className="text-body-dense min-w-0 max-md:contents md:pt-0.5">
-        <div className="min-w-0 max-md:pt-1.5">
+      <div id={`${id}-note`} className="text-body-dense min-w-0 @max-4xl:contents @4xl:pt-0.5">
+        <div className="min-w-0 @max-4xl:pt-1.5">
           {target === null ? <p className="text-text-muted pt-1.5">{t('noTarget')}</p> : bar}
         </div>
         {changed && target !== null ? (
-          <p className="text-text-muted max-md:order-2 max-md:col-span-3">
+          <p className="text-text-muted @max-4xl:order-2 @max-4xl:col-span-full">
             {t('was', { value: boxText(target) })}
           </p>
         ) : null}
@@ -135,7 +138,7 @@ function TargetBox({
       {refused === undefined ? null : (
         <p
           id={`${id}-error`}
-          className="text-danger text-body-dense max-md:order-3 max-md:col-span-3 md:col-span-2"
+          className="text-danger text-body-dense col-span-full @max-4xl:order-3"
         >
           {refused === 'wrong' ? t('wrong') : errorWords(refused)}
         </p>

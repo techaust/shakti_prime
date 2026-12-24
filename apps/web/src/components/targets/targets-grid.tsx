@@ -265,7 +265,8 @@ export function TargetsGrid({
       {rows.length === 0 ? (
         nobody
       ) : (
-        <div className="flex min-w-0 flex-col gap-2">
+        // The rows go by the room this box has, so a tablet beside its menu and large text both stack.
+        <div className="@container flex min-w-0 flex-col gap-2">
           {gone === null || !drawn ? null : (
             <p className="text-text-muted flex items-center gap-2">
               <span aria-hidden className="bg-text inline-block h-4 w-0.5 shrink-0" />
@@ -281,7 +282,7 @@ export function TargetsGrid({
           ) : null}
           <div
             aria-hidden
-            className="border-border text-text-muted text-caption hidden gap-x-5 border-b py-2 font-medium md:grid md:grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(0,1.25fr))]"
+            className="border-border text-text-muted text-caption hidden gap-x-5 border-b py-2 font-medium @4xl:grid @4xl:grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(0,1.25fr))]"
           >
             <span>{t('for')}</span>
             {rows[0]?.cells.map(({ metric }) => (
@@ -289,7 +290,7 @@ export function TargetsGrid({
             ))}
           </div>
           {/* The first row stands as close to the headings as the others to each other. */}
-          <ul aria-label={t('grid')} className="flex flex-col md:-mt-2">
+          <ul aria-label={t('grid')} className="flex flex-col @4xl:-mt-2">
             {rows.map((row) => (
               <TargetRow
                 key={row.id}
