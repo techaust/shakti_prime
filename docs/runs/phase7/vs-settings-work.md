@@ -655,3 +655,7 @@ Saving a score all companies share took 3.1 s when it reached all 26,009 leads, 
 - The commits of the fix round after `017756c12`.
 
 **This slot's database is used up:** it holds the made-up rows above, and needs to be new before any journey runs on it.
+
+## 24-12-2026, the check of the fixes, seat 3 (lane 1043)
+
+In progress; the verdict comes here. Judged: `73aa7d1b2`. Done so far, on this slot's Postgres and in the browser on the production build: all eight saves by two people in both orders and 25 times at once, the website's key, the last day of a commission rule. Three findings so far: a partner's code of twelve digits can no longer be changed, a website whose form names its line still shows no last lead, and the words under a commission rule's last day are untrue where a default rule counts.
