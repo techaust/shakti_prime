@@ -194,7 +194,7 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     const leaver = `E2E team leaver ${projectName()}`;
     await page.goto('/converters');
     // Whoever takes no qualified leads stands in the fold under those who do.
-    await (await hydrated(page.getByText('Do not take them'))).click();
+    await (await hydrated(page.locator('summary').filter({ hasText: 'Do not take them' }))).click();
     const move = async () => {
       await page.getByRole('button', { name: `More for ${leaver}` }).click();
       await page.getByRole('menuitem', { name: 'Move all leads' }).click();

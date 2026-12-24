@@ -61,7 +61,7 @@ test('sees the customers of both teams, loads more and opens one', async ({ page
   await expect(rowOf(customers, acrossCustomer(57))).toContainText(ACROSS_COMPANIES.one.name);
   await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
 
-  await customers.getByRole('link', { name: acrossCustomer(60) }).click();
+  await customers.getByRole('link', { name: acrossCustomer(60), exact: true }).click();
   await expect(page.getByRole('heading', { name: acrossCustomer(60), level: 1 })).toBeVisible();
   await expect(page.getByText(ACROSS_CALLERS.two.name).first()).toBeVisible();
   await expectNoAxeViolations(page);
