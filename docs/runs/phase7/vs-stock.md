@@ -456,6 +456,10 @@ Then your scores again, with what keeps each from 10.
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a count posted after another count (tried: 90 metres taken out in place of 2), a dispatch marked ready after somebody picked more, an adjustment recorded twice.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 24-12-2026, the lead: the camera is opened on `main` already
+
+`fix/fu-camera-microphone` gives the site's own pages the camera and the microphone (Talk to Shakti needs it) and merges before this slice. At the join this branch's line in `next.config.ts` and in `asvs-l2.md` gives way to it; the sentence in SECURITY names the microphone too.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
