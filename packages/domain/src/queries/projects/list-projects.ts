@@ -476,17 +476,16 @@ export async function listProjectTemplates(
  * The people with a role in one company, by name: whom a Project Manager may name on a project, and
  * whom a person who books visits may send, put on a crew or record as away. Whoever only books
  * visits is given the names, and which of them are Field Engineers, as the schedule itself shows.
+ * For people only: an agent's right to write projects is for its own commands.
  */
 export async function listProjectPeople(
   ctx: ProjectReadContext,
   rawInput: unknown,
 ): Promise<ProjectPeopleDto> {
   const input = parseQueryInput(ProjectPeopleInput, rawInput, 'projects.people.list');
+  if (!isPerson(ctx.principal)) throw new DomainError('forbidden', 'people only');
   const writes = hasGrant(ctx.principal.permissions, 'projects.write', 'entity');
-  if (!writes) {
-    if (!isPerson(ctx.principal)) throw new DomainError('forbidden', 'people only');
-    checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
-  }
+  if (!writes) checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
   requireCompany(ctx, input.entityId);
   const r = schema.userEntityRoles;
   const who = schema.principals;

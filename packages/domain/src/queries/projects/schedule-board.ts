@@ -468,7 +468,7 @@ export async function findVisitProjects(
 
 /**
  * How much waits in each company of the request: the same steps counted, the times away not over
- * yet and the crews on the board. Unexecuted, so its plan can be read.
+ * yet, approved leave under way among them, and the crews on the board. Unexecuted, so its plan can be read.
  */
 export function scheduleCountsQuery(entityIds: readonly number[]): SQL {
   return sql`
@@ -479,7 +479,10 @@ export function scheduleCountsQuery(entityIds: readonly number[]): SQL {
            (select count(*)::int from unavailability u
              where u.entity_id = e.id and u.ends_at > now()
                -- The longest time away is 90 days, so the index by start finds it.
-               and u.starts_at > now() - interval '91 days') as away,
+               and u.starts_at > now() - interval '91 days'
+               -- Leave is counted from today on, as listUnavailability() lists it.
+               and (u.leave_request_id is null or u.starts_at >= app.start_of_today()))
+             + (select count(*)::int from app.leave_under_way(e.id)) as away,
            (select count(*)::int from crews c
              where c.entity_id = e.id and c.archived_at is null) as crews
       from unnest(${`{${entityIds.join(',')}}`}::smallint[]) as e(id)
