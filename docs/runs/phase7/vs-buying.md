@@ -352,6 +352,10 @@ Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying 
 
 S9 joins the round, every small thing in it: goods for checking are said as held and not as *Into stock*; a reversed receipt shows who and why; *1,000* is a number everywhere; the archive's question names the open orders. And one test for each of its planted faults that nothing caught, as for seat 15's seven.
 
+### 24-12-2026, the lead: the helper for what a person read changes once more
+
+The review of the helper (`fix/fu-read-then-done`) found that a second press can agree to a change nobody was shown, when the fact is held by a mark (`markOf()`) or by the row's time alone. Until `report: fu-read-then-done helper mends` stands on that branch: hold a press to facts the page shows, never to a mark or a time alone. Before your own report, take that commit in and follow the recipe of AGENTS §5 as it then stands: `by` from the newest row that was read, no optional fact, and every question's words from what the press sends.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
