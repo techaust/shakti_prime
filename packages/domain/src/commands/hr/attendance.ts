@@ -225,7 +225,8 @@ const CHECK_IN_AUDIT_FIELDS = [
 
 /**
  * `hr.attendance.check_in`: one check-in or check-out of the caller's own, at the time and place
- * the device recorded, the place left out when it had none. The client's `id` makes it once: sent
+ * the device recorded, the place left out when it had none. A phone gives the office's time as it
+ * last measured it, and its own clock's beside it, which only the audit row keeps. The client's `id` makes it once: sent
  * again, it answers the check-in already recorded. The audit row records no position.
  */
 export const checkIn = defineCommand({
@@ -247,6 +248,7 @@ export const checkIn = defineCommand({
     entityId: input.entityId,
     type: input.type,
     at: input.at,
+    ...(input.phoneAt === undefined ? {} : { phoneAt: input.phoneAt }),
     selfieFileId: input.selfieFileId,
     siteId: input.siteId ?? null,
     projectId: input.projectId ?? null,

@@ -108,7 +108,7 @@ function phone() {
     office: (await database.get(SYNC_TABLES.expenseClaims).query().fetch()).map(
       (r) => ({ ...(r as unknown as { record: object }).record, id: r.id }) as OfficeClaim,
     ),
-    waiting: (await engine.waitingCommands()).map(({ name, input, photos }) => ({
+    waiting: (await engine.unseenCommands()).map(({ name, input, photos }) => ({
       name,
       input,
       photos,
@@ -325,6 +325,7 @@ describe('a refused claim opened again', () => {
       reason: 'expense_receipt_missing',
       input: { id: 'claim', entityId: ENTITY, lines: [] },
       photos: [],
+      server: null,
       ...more,
     });
     const none = { office: [], waiting: [] };
@@ -394,7 +395,8 @@ describe('the receipts of a claim nobody goes on with', () => {
       await p.engine.uploader.runOnce(true);
       expect(p.office.uploads.size).toBe(when === 'before' ? 0 : 1);
       expect(p.engine.uploader.getStatus().waiting).toBe(0);
-      expect((await gone(p)).map((x) => x.id)).toEqual([receipt]);
+      // One already on its way lands, and nothing at the office names it: the files sweep takes it.
+      expect((await gone(p)).map((x) => x.id)).toEqual(when === 'during' ? [] : [receipt]);
     },
   );
 

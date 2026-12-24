@@ -1,5 +1,7 @@
 import { SITE_EDIT_FIELDS } from '@shakti/contracts';
-import type { MessageKey } from '../i18n';
+import { moneyText, rupees, sumOf } from '../capture/capture';
+import { t, type MessageKey } from '../i18n';
+import type { OutboxStatus } from './models';
 
 /** One field of a change, theirs beside the office's. */
 export interface ConflictRow {
@@ -74,6 +76,7 @@ const REASONS: Readonly<Record<string, MessageKey>> = {
 };
 
 const REFUSALS: Readonly<Record<string, MessageKey>> = {
+  expense_day_to_come: 'conflicts.refused.expense_day_to_come',
   forbidden: 'conflicts.refused.forbidden',
   not_found: 'conflicts.refused.not_found',
   validation_failed: 'conflicts.refused.validation_failed',
@@ -249,13 +252,30 @@ function surveyRows(
   }));
 }
 
+/** A claim in a line: its total, and each spend by what was paid for and its amount. */
+function claimWords(claim: Record<string, unknown>): Shown {
+  const lines = (claim.lines ?? []) as { description: string; amount: string }[];
+  if (lines.length === 0) return { key: 'conflicts.noSpends' };
+  const amounts = lines.map(({ amount }) => moneyText(amount) ?? '0.00');
+  return {
+    text: t('conflicts.claimWords', {
+      total: rupees(sumOf(amounts)),
+      spends: lines
+        .map(({ description }, i) =>
+          t('conflicts.spendWords', { what: description, amount: rupees(amounts[i] ?? '0.00') }),
+        )
+        .join(', '),
+    }),
+  };
+}
+
 /** When the person changed a field, as the edit dates it. */
 const editedAt = (input: Record<string, unknown>, field: string): string | undefined =>
   (input.editedAt as Record<string, string | undefined> | undefined)?.[field];
 
 export function describeConflict(item: {
   name: string;
-  status: 'pending' | 'conflict' | 'rejected';
+  status: OutboxStatus;
   reason: string | null;
   input: Record<string, unknown>;
   server: Record<string, unknown> | null;
@@ -270,7 +290,9 @@ export function describeConflict(item: {
   const why = alreadyDone
     ? 'conflicts.reasons.step_already_done'
     : item.status === 'conflict'
-      ? (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
+      ? item.name.startsWith('finance.expense.claim.') && item.reason === 'field_newer_on_server'
+        ? 'conflicts.reasons.claim_changed'
+        : (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
       : ((item.name === 'finance.expense.claim.update'
           ? CLAIM_CHANGE_REFUSALS[item.reason ?? '']
           : undefined) ??
@@ -306,6 +328,16 @@ export function describeConflict(item: {
   }
   if (item.status === 'conflict' && item.name === 'projects.survey.save') {
     rows.push(...surveyRows(item.input, server, item.kept ?? []));
+  }
+  const claim = item.status === 'conflict' && item.reason === 'field_newer_on_server';
+  if (claim && item.name.startsWith('finance.expense.claim.')) {
+    rows.push({
+      field: 'lines',
+      label: 'conflicts.fields.claim',
+      mine: claimWords(item.input),
+      office: server === null ? GONE : claimWords(server),
+      asked: true,
+    });
   }
   const step = item.input.milestoneKey;
   return {

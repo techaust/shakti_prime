@@ -185,6 +185,39 @@ describe('Changes to check', () => {
     expect(engine.getStatus()).toMatchObject({ waiting: 0 });
   });
 
+  it('sets the choice beside what the phone knows of the office now, and asks afresh', async () => {
+    const { engine, office, siteId, surveyId } = await phoneWithConflicts();
+    await show(engine);
+    await screen.findByText(t('conflicts.sub', { count: 3 }));
+    await choose(/^Silora/);
+    for (const side of [/^45,/, /^5,/]) await choose(side);
+    // Before the choice is sent the office changes both again, and the phone hears of it.
+    office.advance(HOUR);
+    office.editSite(siteId, { village: 'Sursura' });
+    const survey = office.records.get(surveyId);
+    office.put('surveys', surveyId, {
+      ...survey?.record,
+      answers: { staticLevelM: 47, drawdownM: 5, remarks: 'Gate at the back' },
+    });
+    await act(async () => {
+      await engine.syncOnce();
+    });
+    expect(await screen.findByRole('radio', { name: /^Sursura/ })).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { name: /^Rupangarh/ })).toBeNull();
+    expect(screen.getByRole('radio', { name: /^47,/ })).toBeOnTheScreen();
+    // The choice was between Silora and Rupangarh; the answer the office left alone keeps its own.
+    expect(screen.getAllByRole('radio', { selected: true })).toHaveLength(1);
+    await press(t('conflicts.send'));
+    expect(screen.getByText(t('conflicts.chooseFirst'))).toBeOnTheScreen();
+    expect(office.records.get(siteId)?.record.village).toBe('Sursura');
+    await choose(/^Sursura/);
+    await choose(/^47,/);
+    await press(t('conflicts.send'));
+    await screen.findByText(t('conflicts.sub', { count: 1 }));
+    await engine.syncOnce();
+    expect(office.records.get(siteId)?.record.village).toBe('Sursura');
+  });
+
   it('leads to the checklist that was sent back, where that stopped a step', async () => {
     const office = fakeOffice();
     const [siteId, projectId, stepId, checklistId] = [

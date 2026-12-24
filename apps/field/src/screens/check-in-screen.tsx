@@ -4,8 +4,8 @@ import { measure, type Place } from '../capture/capture';
 import { recordCheckIn } from '../capture/check-in';
 import { cameIn, checkInsOf, ofDay, type CheckIn } from '../capture/check-ins';
 import { deviceCapture, type Capture } from '../capture/device';
-import type { CheckInDraft } from '../capture/draft-kinds';
 import { useDraftsOf } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { usePosition, type Reading } from '../capture/position';
 import { useCaptureRecords, type CaptureRecords } from '../capture/records';
 import { DayLine, DayNow, DayStop } from '../components/day-line';
@@ -32,12 +32,14 @@ import { todaysVisits, useJobRecords, type JobRecords } from '../jobs/job-record
 import { jobName, visitName } from '../jobs/names';
 import { usePhoneBack } from '../navigation/use-phone-back';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { useNow } from '../use-now';
+import { useOfficeNow } from '../use-now';
 
 /** Where a check-in is made: at an office of a company, or at the site of a job. */
 interface Where {
   entityId: number;
   projectId?: string;
+  /** The job's site where the person checked in there: they check out of that one. */
+  siteId?: string;
 }
 type Project = JobRecords['projects'][number];
 
@@ -50,6 +52,10 @@ const VISIT_RADIUS_M = 200;
 const JOBS_IN_SIGHT = 3;
 
 const same = (a: Where, b: Where) => a.entityId === b.entityId && a.projectId === b.projectId;
+
+/** Whether the office has the site of a visit's job. */
+const hasSite = ({ project }: ReturnType<typeof todaysVisits>[number]): boolean =>
+  typeof project?.siteId === 'string';
 
 /** The places the phone measures itself against for a choice. */
 function placesOf(where: Where, jobs: JobRecords, records: CaptureRecords): Place[] {
@@ -96,8 +102,8 @@ export function CheckInScreen({
   const { running } = useSyncStatus(engine);
   const records = useCaptureRecords(engine);
   const jobs = useJobRecords(engine);
-  const drafts = useDraftsOf(engine, 'check-in').values as CheckInDraft[];
-  const now = useNow(capture.now);
+  const drafts = useDraftsOf(engine, 'check-in');
+  const now = useOfficeNow(engine, capture.now);
   const { position, locate, here } = usePosition(engine, capture, shown);
   const [chosen, setChosen] = useState<Where | undefined>(undefined);
   /** Already in, and checking in at another place. */
@@ -131,7 +137,7 @@ export function CheckInScreen({
   const checkIns = checkInsOf({
     office: records.events,
     waiting: records.waitingCheckIns,
-    drafts,
+    drafts: records.checkInDrafts,
   });
   const today = ofDay(checkIns, now, 0);
   const last = today.at(-1);
@@ -139,19 +145,28 @@ export function CheckInScreen({
   const visits = todaysVisits(jobs, now).filter((v) => v.project?.state === 'active');
   const left = visits.filter((v) => !v.done);
   const next = left.find((v) => v.slot.projectId !== present?.projectId);
+  // A job whose site the office has not recorded is no place to check in at: it takes a check-in at
+  // a job by its site, and one made there is never recorded as made at the office.
+  const [reachable, siteless] = [visits.filter(hasSite), visits.filter((v) => !hasSite(v))];
+  const nextPlace = left.find((v) => v.slot.projectId !== present?.projectId && hasSite(v));
   const nextWhere: Where | undefined =
-    next === undefined
+    nextPlace === undefined
       ? undefined
-      : { entityId: next.slot.entityId, projectId: next.slot.projectId };
+      : { entityId: nextPlace.slot.entityId, projectId: nextPlace.slot.projectId };
   const where = chosen ?? nextWhere ?? { entityId: firstCompany.entityId };
 
   const shoot = (photo: Parameters<typeof recordCheckIn>[1]['photo'], out: boolean, at: Where) => {
     const project = jobs.projects.find((p) => p.id === at.projectId);
-    const siteId = project?.siteId ?? undefined;
+    // Out of a job is out of that job, also when the office has since taken it away.
+    const siteId = project?.siteId ?? at.siteId;
     const visit =
       at.projectId === undefined || siteId === undefined
         ? undefined
         : { projectId: at.projectId, siteId };
+    if (at.projectId !== undefined && visit === undefined) {
+      setCamera(undefined);
+      return;
+    }
     setCamera(undefined);
     setSaving(true);
     setFailed(false);
@@ -175,7 +190,7 @@ export function CheckInScreen({
   // person, and the camera does not open by itself; whoever is in there can still check out.
   const isGone = (at: Where | undefined) =>
     at?.projectId !== undefined &&
-    !jobs.projects.some((p) => p.id === at.projectId && p.state === 'active');
+    !jobs.projects.some((p) => p.id === at.projectId && p.state === 'active' && p.siteId !== null);
   if (isGone(chosen)) setChosen(undefined);
   if (camera !== undefined && !camera.out && isGone(camera.where)) setCamera(undefined);
 
@@ -216,12 +231,17 @@ export function CheckInScreen({
       records={records}
     />
   );
-  const notKept = failed ? <Notice>{t('drafts.notDone')}</Notice> : null;
+  const notKept = failed ? (
+    <Notice>{t('drafts.notDone')}</Notice>
+  ) : (
+    <NotKept draft={{ unkept: drafts.unkept }} />
+  );
 
   if (present !== undefined && !again) {
     const at: Where = {
       entityId: present.entityId,
       ...(present.projectId === null ? {} : { projectId: present.projectId }),
+      ...(present.siteId === null ? {} : { siteId: present.siteId }),
     };
     const place = placeWords(present, jobs, records);
     return (
@@ -320,7 +340,8 @@ export function CheckInScreen({
       <WhereChoice
         jobs={jobs}
         records={records}
-        visits={visits}
+        visits={reachable}
+        siteless={siteless}
         where={where}
         onChoose={setChosen}
       />
@@ -346,12 +367,15 @@ function WhereChoice({
   jobs,
   records,
   visits,
+  siteless,
   where,
   onChoose,
 }: {
   jobs: JobRecords;
   records: CaptureRecords;
+  /** Today's visits to jobs with a site, and those the office has recorded none for. */
   visits: ReturnType<typeof todaysVisits>;
+  siteless: ReturnType<typeof todaysVisits>;
   where: Where;
   onChoose: (where: Where) => void;
 }) {
@@ -409,6 +433,11 @@ function WhereChoice({
         })}
         {folded ? null : others.map((project) => atJob(project, { number: project.projectNo }))}
       </ChoiceGroup>
+      {[...new Set(siteless.map(({ project }) => jobName(project)))].map((job) => (
+        <Body key={job} muted>
+          {t('checkIn.noSite', { job })}
+        </Body>
+      ))}
       {folded ? (
         <Button
           variant="quiet"

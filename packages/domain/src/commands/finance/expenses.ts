@@ -14,6 +14,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
 import { ownEmployee } from '../../hr/own-employee';
+import { istDay } from '../../projects/schedule';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { transition } from '../../state-machines/define-machine';
 import { expenseClaimMachine } from '../../state-machines/machines/expense-claim';
@@ -110,13 +111,20 @@ async function ownClaim(
   return { claim, employeeId: employee.id, claimantId: employee.userId };
 }
 
-/** Every receipt the caller uploaded for a claim, and every project one they read. */
+/** Every day one that has come, every receipt the caller's own, and every project one they read. */
 async function checkLineRefs(
   ctx: CommandContext,
   entityId: number,
   lines: readonly ExpenseClaimLineInput[],
 ): Promise<void> {
+  const today = istDay(ctx.now);
   for (const line of lines) {
+    // A day still to come is a slip, in the year or the month: nobody has paid it yet.
+    if (line.spentOn > today) {
+      throw new DomainError('validation_failed', `a spend of ${line.spentOn} is still to come`, {
+        reason: 'expense_day_to_come',
+      });
+    }
     if (line.receiptFileId !== null) {
       await assertOwnUpload(
         ctx,

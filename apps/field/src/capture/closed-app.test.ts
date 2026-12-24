@@ -2,7 +2,12 @@ import type { Database } from '@nozbe/watermelondb';
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { Stroke } from '../jobs/png';
+import type * as Engine from '../sync/engine';
 import type { SyncEngine } from '../sync/engine';
+import type * as Uploads from '../test/with-uploads';
+import type * as Actions from '../jobs/job-actions';
+import type * as CheckIn from './check-in';
+import type * as Drafts from './drafts';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { ENTITY, fakeOffice, officeId, PERSON } from '../test/fake-office';
@@ -69,17 +74,17 @@ function closeAt(database: Database, last: number) {
 }
 
 /** The modules as a new run of the app has them: nothing of the last run is in memory. */
-async function nextRun() {
+function nextRun() {
   jest.resetModules();
   return {
-    checkIn: await import('./check-in'),
-    drafts: await import('./drafts'),
-    engine: await import('../sync/engine'),
-    actions: await import('../jobs/job-actions'),
-    uploads: await import('../test/with-uploads'),
+    checkIn: jest.requireActual('./check-in') as typeof CheckIn,
+    drafts: jest.requireActual('./drafts') as typeof Drafts,
+    engine: jest.requireActual('../sync/engine') as typeof Engine,
+    actions: jest.requireActual('../jobs/job-actions') as typeof Actions,
+    uploads: jest.requireActual('../test/with-uploads') as typeof Uploads,
   };
 }
-type Run = Awaited<ReturnType<typeof nextRun>>;
+type Run = ReturnType<typeof nextRun>;
 
 function phone() {
   n += 1;
@@ -105,7 +110,7 @@ describe('the app closed at each step of a check-in', () => {
       const seen: string[] = [];
       for (const last of everyWrite) {
         const { office, database, engineOf } = phone();
-        const run = await nextRun();
+        const run = nextRun();
         const app = closeAt(database, last);
         let kept = false;
         void run.checkIn
@@ -131,7 +136,7 @@ describe('the app closed at each step of a check-in', () => {
         await pass();
         app.open();
 
-        const next = await nextRun();
+        const next = nextRun();
         const engine = next.uploads.withUploads(engineOf(next), office.transport().photos, {
           now: office.now,
         });
@@ -165,7 +170,7 @@ describe('the app closed at each step of a signature', () => {
         const [projectId, stepId] = [officeId(), officeId()];
         const form = { kind: 'signature', projectId };
         // Drawn and named, as the screen keeps it; then Save, which gives it its id first.
-        const run = await nextRun();
+        const run = nextRun();
         const engine = engineOf(run);
         const signatureId = engine.newRecordId();
         run.drafts.changeDraft<SignatureDraft>(engine, form, () => ({
@@ -176,7 +181,7 @@ describe('the app closed at each step of a signature', () => {
 
         const app = closeAt(database, last);
         const sign = (by: SyncEngine, id: string) =>
-          recordSignature(by, files, {
+          run.actions.recordSignature(by, files, {
             entityId: ENTITY,
             projectId,
             signatureId: id,
@@ -203,7 +208,7 @@ describe('the app closed at each step of a signature', () => {
         await pass();
         app.open();
 
-        const next = await nextRun();
+        const next = nextRun();
         const again = next.uploads.withUploads(engineOf(next), office.transport().photos, {
           now: office.now,
         });

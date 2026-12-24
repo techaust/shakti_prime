@@ -72,11 +72,15 @@ function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> 
   });
 }
 
-/** The person's commands not sent yet, oldest first. */
+/** The person's commands not sent yet, or whose record the phone has yet to see, oldest first. */
 async function waitingOf(database: Database, owner: string) {
   const rows = await database
     .get<OutboxModel>(SYNC_TABLES.outbox)
-    .query(Q.where('owner', owner), Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+    .query(
+      Q.where('owner', owner),
+      Q.where('status', Q.oneOf(['pending', 'sent'])),
+      Q.sortBy('seq', Q.asc),
+    )
     .fetch();
   return rows.map((r) => ({ name: r.name, input: r.input }));
 }

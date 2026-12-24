@@ -11,6 +11,8 @@ export interface CheckIn {
   at: string;
   /** The job of the visit it was made at, or null at an office. */
   projectId: string | null;
+  /** The site of that job, which a check-out there names, whatever became of the job. */
+  siteId: string | null;
   /** The office or hub the office measured it against, once it has. */
   placeId: string | null;
   /** The office has it; until then it waits on this phone. */
@@ -36,7 +38,8 @@ export function checkInsOf({
   const all = new Map<string, CheckIn>();
   for (const { id, entityId, type, at, visit } of drafts) {
     const projectId = visit?.projectId ?? null;
-    all.set(id, { id, entityId, type, at, projectId, placeId: null, sent: false });
+    const siteId = visit?.siteId ?? null;
+    all.set(id, { id, entityId, type, at, projectId, siteId, placeId: null, sent: false });
   }
   for (const input of waiting) {
     const id = String(input.id);
@@ -46,17 +49,19 @@ export function checkInsOf({
       type: input.type as CheckInType,
       at: String(input.at),
       projectId: typeof input.projectId === 'string' ? input.projectId : null,
+      siteId: typeof input.siteId === 'string' ? input.siteId : null,
       placeId: null,
       sent: false,
     });
   }
-  for (const { id, entityId, type, occurredAt, projectId, attendanceSiteId } of office) {
+  for (const { id, entityId, type, occurredAt, projectId, siteId, attendanceSiteId } of office) {
     all.set(id, {
       id,
       entityId,
       type,
       at: occurredAt,
       projectId,
+      siteId,
       placeId: attendanceSiteId,
       sent: true,
     });

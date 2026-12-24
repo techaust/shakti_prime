@@ -230,3 +230,122 @@ The other reads are in the early check.
 **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 
 ## Review
+
+### 24-12-2026, seat 10 (lane 851): the review of part two
+Opus 5.6 at high, seat 10 (lane 851), in the cloud worktree `vs-field-2` (Postgres 54332). Read against `origin/feat/vs-field` (merge base `f99657b5d`) at `2c877ac7b`; after it only this file changed.
+
+**Verdict: not ready to be prepared for the merge.** Findings 1 and 2 are high and block it: money a person typed is lost without a word, and a check-in the office has is shown as not made and is made twice. Finding 2 also fails the field app's own suite in half its runs. Findings 3 and 4 write over a value nobody saw; I would mend them in the same round, 3 with 1. The rest are follow-ups or small mends. The server's reads are sound.
+
+**How it was tried.** My own tests with the real app, router, lock, sync and store, and the office in memory (`src/test/open-app.tsx`), as the check of part one did; and one suite of mine through the real pull and push on Postgres. All were untracked files and are gone; each scenario below says enough to write the test again. Not tried on a phone.
+
+#### Findings
+
+| # | Rank | Where | What is wrong |
+|---|---|---|---|
+| 1 | **High**, confirmed | `expenses-screen.tsx` (`work`, `onTaken`), `capture/claims.ts:99` and `handOverClaim`, `sendClaim` | A claim the office already has is sent again as a new one; the office answers "applied" and ignores its lines, so a spend or a receipt is lost |
+| 2 | **High**, confirmed | `sync/engine.ts` (`settle`), `capture/check-in.ts` (`send`), `capture/records.ts:85-105` | A check-in, and a claim, leaves the page between two of its keepers; the person reads "You are not checked in yet today" and checks in twice |
+| 3 | Medium, confirmed | `capture/claims.ts:99`, `handOverClaim({ left: false })` | A claim's draft with nothing unsaved in it hides the office's later claim, and the next change writes over it |
+| 4 | Medium, confirmed | `sync/describe.ts:272`, `conflicts-screen.tsx`, `engine.resolve()` | Changes to check compares with the office's answer as it was at the push, not as the phone knows it now; "mine" writes over one nobody saw |
+| 5 | Medium, confirmed | `check-in-screen.tsx:161`, `:100` | A check-in carries the phone's own clock, though the engine knows the office's |
+| 6 | Medium, confirmed | `check-in-screen.tsx:150-159` | A visit to a job with no site is offered, chosen first, and recorded as a check-in at the office |
+| 7 | Medium, confirmed | `check-in-screen.tsx:150-159` | Checking out of a job the office has since taken away is recorded as "out of the office" |
+| 8 | Low, confirmed | `capture/check-in.ts:85` | When the phone cannot keep the change after the place is found, the check-in is thrown away: its comment says the screen still holds the photo, and it does not |
+| 9 | Low, confirmed | `capture/claim-list.tsx:151-160` | At 320 px, normal text and two companies, the day of a claim breaks inside the year ("19-12-20", "26") beside "Approved by the manager" |
+| 10 | Low, confirmed | `capture/records.ts`, the spend's day | A day to come is taken, by the phone and by the office (01-12-2099 was applied); a slip in the year reaches the approver |
+| 11 | Low, confirmed | `capture/claims.ts` (`sendClaim`) | Two presses of Send for approval in one instant leave two creates and two submits; the second submit is a conflict and comes back in To check. The office's claim is right |
+| 12 | Low, confirmed | `capture/claims.ts` | A claim half typed here and sent from the website meanwhile stays "On this phone only", can be sent, and only then goes to To check |
+| 13 | Low, by reading | `capture/claim-list.tsx:42-43` | Two comments over `isOpen` say the same |
+
+**1. A spend or a receipt lost.** The page learns that the office knows a claim (`known`) from its draft; `handOverClaim` takes the draft away, and what is left on the page, `begun` or the `work` the camera closed over, still says `known: false`. The next change makes a draft from it, and the phone sends `create`. `createExpenseClaim` answers a second `create` of the same id with the claim as it stands (`packages/domain/src/commands/finance/expenses.ts:204-205`); on Postgres the second one was "applied" with ₹640.00 and one line, whatever it held. Four ways, each run:
+
+| Way | What the person did | What the office has |
+|---|---|---|
+| a | A claim of ₹640 handed over; the push arrives, the pull after it is lost. The open page is empty. They type Lunch, ₹180, with its receipt, and send | ₹640 only |
+| b | A second spend begun with its photo; an alert opens another job while the photo is being kept. They come back, finish it: the phone shows ₹640 and ₹180, together ₹820, and they send | ₹640 only, submitted; nothing in To check |
+| c | The same with one spend: the photo is on its way as an alert opens a job | The spend, with no receipt |
+| d | Send for approval fails half-way (the phone is full: the create is kept, the submit is not). They add Tea, ₹90, and send | ₹640 only, submitted |
+
+The claim is then waiting for approval, so the person cannot put it right. **Mend:** `known` must not live in the draft alone. Take it from what the phone has of the claim (the office's record, a command in the outbox) and, for the time between, from a note kept when its `create` is enqueued, which outlives the draft; drop `begun` once the claim was handed over; `onTaken` must start from the claim as it now is, not from the `work` it closed over. Beside it, the server should refuse or apply a second `create` whose lines differ, not answer "applied"; that command is outside this slice, so it is a follow-up. Tests for a, b and d.
+
+**2. A check-in that vanishes.** A check-in is held by its draft, then by the outbox, then by the office's record, and there is a gap at each change of hands.
+- *The outbox to the office's record:* `settle` destroys the applied command, and the record comes only with the next pull. While that pull runs, and for as long as it fails, the page says "You are not checked in yet today" with the button to check in. Run: push answered, pull lost, the person presses again: two `office_in` at the office. On a weak signal this is an ordinary morning. A claim leaves My claims in the same way.
+- *The draft to the outbox:* `send` takes the draft away at once, while the page reads the outbox again in its own time, so the page goes from "You are checked in" back to "You are not checked in yet today" and forward again.
+
+The second is what fails `capture-screens.test.tsx`, "says how far the office is, and the shutter checks the person in", at the line for "At the office since 10:00": **5 of 10 runs by itself failed**, and it failed in my one run of the whole suite. The report's 659 passes were the other half. **Mend:** keep what was applied until a pull brings its record (leave the row marked as sent, or write the record from what was sent), and take the draft away only once the page can read the command. Not a longer wait in the test.
+
+**3. The website's change written over.** The app goes to the background with a claim open: `handOverClaim({ left: false })` sends it and keeps the draft. Android closes the app. On the website the person adds a spend of ₹500. The phone still shows ₹640, since `claimWork` takes any draft before the office's record; they add Tea and the ₹500 is gone. On Postgres the update left Diesel and Tea only. Sent from the website instead, the list shows ₹640 with 1 spend beside "To be paid back" ₹1,140, and the draft never goes. **Mend:** a draft that holds nothing unsaved (`claimUnsaved` false) gives way to the outbox's or the office's claim; and drop it when the claims are next read.
+
+**4. A choice against an old answer.** The village was changed by both; the choice shows Kishangarh and the office's Rupangarh. The office then changes it to Sursura, and the pull brings it. The page still shows Rupangarh; "mine" is dated now and writes over Sursura, which nobody was shown. **Mend:** show the office's side from the store's record where the phone has one, and ask afresh when it changes while the page is open, as the page already does for an answer sent again.
+
+**5. A wrong clock.** The place's age is measured by `engine.officeTime`, and every edit is dated by it; the check-in's `at` is `capture.now()`. Two hours behind: recorded two hours early, unmarked. Two days behind: it leaves the page once sent and can be made again. More than 5 minutes ahead the office only marks it for review (`attendance.ts:284`, read, not run). The old screen did the same. **Mend:** the engine's time for `at` and for the day the page shows.
+
+**6 and 7. A check-in at a job recorded at the office.** `shoot` falls back to `office_in` or `office_out` when it has no site.
+- 6: `projects.site_id` may be null. A visit today to such a job stood first and chosen as "Bhanwar Lal, Kishangarh, Survey at 11:53"; what was sent was `office_in` with no project, and the page said "At the office since 11:53". The screen before this slice left such visits out. **Mend:** leave them out, as Other jobs does, or say that the job has no site yet.
+- 7: in at a job, the job is taken away, Check out: `office_out`, listed as "Out at the office". **Mend:** check out with the job and site of the check-in itself.
+
+**8.** With the store full after the place was found, the notice shows and nothing is kept: no draft, no command. **Mend:** keep the draft; `sendLeftCheckIns` already sends it later. The comment and the early check's assumption on this are of the old screen.
+
+#### The cameras, questions and sheets, by the ways they can be left
+Eight things (the question of check out; the camera for in, out, and in again; More for a spend; remove a spend; take a receipt off; the receipt's camera) by fifteen ways, 120 runs. In each, the button of what was open was pressed where the person then stood, and again once back.
+
+| Ways | What happened |
+|---|---|
+| An alert of another job; three alerts, B, A, B; two at once; the phone's Back; the bar to Today and to another place; the app locked and opened; an alert while locked; signed out from elsewhere; an alert under the code page | All 80 closed, and stayed closed on the way back; nothing written |
+| The screen off and on; the code asked and then given | All 16 stayed open and wrote to their own job, claim or spend |
+| The office takes job A away; takes it away and gives it back; puts it on hold | The two cameras for coming in at A close, as mended. The question of check out, and the five of claims that hang on no job of today, stay and write to their own. **The camera for out of A writes `office_out`** when A is taken away: finding 7 |
+
+Nothing went to another job, claim or spend. Beside them, and sound: a selfie still being kept when an alert opens another job, or when the app locks, gives one check-in, at its own job, with its time and place; the camera open for a job taken away closes; a claim gone, or sent from the website, goes back to the list when nothing of it is typed.
+
+**Two people on one phone.** The first checks in and types a claim with no signal, and signs out; the second signs in and opens every page: nothing of the first is seen, their own check-in goes to their own office's list. The first comes back: the one check-in goes once, with its own time, and the claim is there as typed.
+
+#### Who gets what, on Postgres
+A suite of mine through the real routes, 14 of 14: each of the 11 staff roles, beside a colleague of the same role in another company and a person of their own company, each with jobs, visits, a survey, check-ins and claims.
+- Every role syncs, and gets its own check-ins and claims and nobody else's.
+- No role gets a job, site, visit, survey, customer's name, amount or turned-down reason of another company; nor does a person who holds two roles in two companies and asks for one of them, the other or both.
+- A role that reads no projects gets no job, step, site or survey.
+- No answer holds a key of cost or price.
+
+`customer_sites` relies on the planner to look at `projects.read` first; the report's `EXPLAIN` shows it does, and the suite would fail with a 500 if it did not.
+
+#### The pictures
+The eight screens in 16 states, at 360 by 780 and 320 by 568, at 1, 1.3 and 2 times the text, in light, dark and higher contrast of both: 384 pictures drawn in Chromium from the app's own trees and styles. I measured the 96 layouts, looked at about 40 pictures, and set Checked in and My claims beside the drawing on the builder's sheets of `0eafce329`.
+
+**"Take my photo and check in" stands on one line at 320 px, so it stays:**
+
+| | 1 time | 1.3 times | 2 times |
+|---|---|---|---|
+| 320 px | one line, 44 px high | two lines, 73 px | two lines, 104 px |
+| 360 px | one line, 44 px | one line, 45 px | two lines, 104 px |
+
+No text is cut or off the edge, nothing to press is under 44 px, and at twice the text each main button stands under the title. The one fault is finding 9; the report's "no broken word" came from claims with one company. The example day in the spend's help also breaks at 320 px and 1.3 times, which reads well enough. The differences from the drawing are those the report lists.
+
+#### Checks
+
+| Check | Exit | Result |
+|---|---|---|
+| The field app's whole suite, once | **1** | 658 passed, 1 failed (finding 2) |
+| That test by itself, ten times | | 5 passed, 5 failed |
+| `field-day`, `sync`, `field-jobs`, `phase4-sweep` on 54332, migrated and seeded by the run | 0 | 60 passed |
+| My suite on Postgres | 0 | 14 passed |
+
+- **`warranty.test.ts`: I agree that it is chance, by reading.** Line 572 refuses `/12000/` in rows that hold random ids, and the report's id ends in `812000`. The slice touches nothing of it. It is a follow-up of its own.
+- **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2, `07-security.md` and `09-testing.md` match the code. `phase4.md`'s "a check-in is kept from the photo on" is true but for finding 8.
+- **Known and as the report says:** a change that names a photo waits for the loop's next round, up to 5 minutes, with the app open. It holds for every check-in and receipt, so it makes the gaps of findings 1 and 2 longer in the day. Worth its own slice soon.
+
+**Not run or not checked:** any journey (no sign-in in this session). This slice changes no web page and adds no Playwright spec; its journeys are `day-journeys.test.tsx`, which ran in the suite. Nor the full security suite, lint and typecheck (the report has them); the app on a phone or emulator, with TalkBack, the real camera and SQLite; the field app's native build; `EXPLAIN` again.
+
+#### Scores
+I agree with the report's count but for the points where a finding stands: 5 (its states and words), 8 (its journeys) and 10 (the critique). Points 6 and 7 have none, as before.
+
+| Screen | 1 | 2 | 3 | 4 | 5 | 8 | 9 | 10 | Why it differs from the report |
+|---|---|---|---|---|---|---|---|---|---|
+| Check in | 10 | 9 | 10 | 10 | 8 | 7 | 8 | 7 | findings 2, 5 and 6; its test is red half the time |
+| Checked in | 10 | 10 | 10 | 10 | 8 | 7 | 8 | 7 | findings 2 and 7: it says "not checked in" to one who is |
+| The selfie | 9 | 9 | 10 | 10 | 10 | 8 | 8 | 8 | finding 8 |
+| My claims | 10 | 10 | 10 | 10 | 8 | 8 | 9 | 8 | findings 2, 9 and 12: a sent claim leaves the list |
+| One claim | 10 | 10 | 10 | 10 | 10 | 7 | 9 | 7 | findings 1 and 3 |
+| A spend | 10 | 9 | 10 | 10 | 9 | 7 | 9 | 7 | findings 1 and 10 |
+| Kept on this phone | 10 | 10 | 10 | 10 | 10 | 9 | 8 | 9 | the same |
+| Changes to check | 10 | 10 | 10 | 10 | 8 | 8 | 9 | 8 | finding 4 |
+
+**Before the merge:** 1 and 2, each with a test that fails first, and the whole field suite green several times over; 3 and 4 in the same round. 5 to 9 are small and near the same lines. 10 to 13 can follow. Then a re-check of the fixes only.

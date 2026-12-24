@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { SyncEngine } from './sync/engine';
 
 const MINUTE_MS = 60_000;
 
@@ -14,4 +15,29 @@ export function useNow(now: () => Date): Date {
     };
   }, []);
   return now();
+}
+
+/**
+ * The hour now on the office's clock, as the phone last measured it: what the person's day is told
+ * by, on a phone whose own clock is wrong too.
+ */
+export function useOfficeNow(
+  engine: Pick<SyncEngine, 'officeTime' | 'subscribe' | 'getStatus'>,
+  now: () => Date,
+): Date {
+  const [ahead, setAhead] = useState(0);
+  const { lastSyncedAt } = useSyncExternalStore(
+    (listener) => engine.subscribe(listener),
+    () => engine.getStatus(),
+  );
+  useEffect(() => {
+    let live = true;
+    void engine.officeTime(0).then((offset) => {
+      if (live) setAhead(offset);
+    });
+    return () => {
+      live = false;
+    };
+  }, [engine, lastSyncedAt]);
+  return new Date(useNow(now).getTime() + ahead);
 }

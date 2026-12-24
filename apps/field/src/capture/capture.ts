@@ -210,14 +210,18 @@ export const toBePaidBack = (claims: readonly { state: string; total: string }[]
 /** What a spend can still lack, in the order of its boxes. */
 export type LineGap = 'amount' | 'receipt' | 'category' | 'description' | 'day';
 
-/** What a spend still lacks before the office takes it; a receipt may follow until it is sent. */
-export function lineGaps(line: DraftLine): LineGap[] {
+/**
+ * What a spend still lacks before the office takes it; a receipt may follow until it is sent. With
+ * `today` (`2026-12-23`), a day still to come is none: it is a slip, in the year or the month.
+ */
+export function lineGaps(line: DraftLine, today?: string): LineGap[] {
+  const day = dayTyped(line.spentOn);
   const missing: Record<LineGap, boolean> = {
     amount: moneyText(line.amount) === undefined,
     receipt: line.receiptFileId === null,
     category: line.category === null,
     description: line.description.trim().length < 2,
-    day: dayTyped(line.spentOn) === undefined,
+    day: day === undefined || (today !== undefined && day > today),
   };
   return (Object.keys(missing) as LineGap[]).filter((gap) => missing[gap]);
 }
@@ -234,9 +238,10 @@ export const untouched = (line: DraftLine): boolean =>
 export function draftProblem(
   { lines }: { lines: readonly DraftLine[] },
   submit: boolean,
+  today?: string,
 ): DraftProblem | undefined {
   if (submit && lines.length === 0) return 'noLines';
-  const gaps = lines.flatMap(lineGaps);
+  const gaps = lines.flatMap((line) => lineGaps(line, today));
   if (gaps.includes('amount')) return 'amountInvalid';
   if (gaps.some((gap) => gap !== 'receipt')) return 'detailsMissing';
   return submit && gaps.length > 0 ? 'receiptMissing' : undefined;
@@ -261,7 +266,12 @@ export const claimLines = (lines: readonly DraftLine[]) =>
 export async function saveClaim(
   engine: SyncEngine,
   draft: DraftClaim,
-  options: { submit: boolean; localPhotos: ReadonlySet<string> },
+  options: {
+    submit: boolean;
+    localPhotos: ReadonlySet<string>;
+    /** The spends the person began from, of a claim the office has (`NewCommand.from`). */
+    from?: readonly DraftLine[];
+  },
 ): Promise<void> {
   const problem = draftProblem(draft, options.submit);
   if (problem !== undefined) throw new Error(`the draft is not ready: ${problem}`);
@@ -275,13 +285,22 @@ export async function saveClaim(
     name: draft.known ? 'finance.expense.claim.update' : 'finance.expense.claim.create',
     input: { id: draft.id, entityId: draft.entityId, lines },
     photos,
+    ...(draft.known && options.from !== undefined
+      ? { from: { lines: claimLines(options.from) } }
+      : {}),
   });
-  if (options.submit) {
-    await engine.enqueue({
-      recordId: draft.id,
-      collection: 'expense_claims',
-      name: 'finance.expense.claim.submit',
-      input: { id: draft.id, entityId: draft.entityId },
-    });
-  }
+  if (options.submit) await submitClaim(engine, draft);
+}
+
+/** Queues the claim as it was last saved for approval, behind that save. */
+export function submitClaim(
+  engine: SyncEngine,
+  { id, entityId }: Pick<DraftClaim, 'id' | 'entityId'>,
+): Promise<string> {
+  return engine.enqueue({
+    recordId: id,
+    collection: 'expense_claims',
+    name: 'finance.expense.claim.submit',
+    input: { id, entityId },
+  });
 }

@@ -1,6 +1,7 @@
 import { Q } from '@nozbe/watermelondb';
 import type { SyncExpenseClaimRecord } from '@shakti/contracts';
 import { PHOTO_MISSING } from '../auth/api';
+import { dayKey } from '../dates';
 import type { SyncEngine } from '../sync/engine';
 import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
@@ -11,6 +12,7 @@ import {
   draftProblem,
   moneyText,
   saveClaim,
+  submitClaim,
   sumOf,
   typedDay,
   untouched,
@@ -29,7 +31,7 @@ import { changeDraft, draftsWritten, idsStillNamed, keptDrafts } from './drafts'
 
 export type OfficeClaim = SyncExpenseClaimRecord & { id: string };
 
-/** A claim's command that waits to be sent. */
+/** A claim's command that the office does not have, or whose record the phone does not yet. */
 export interface WaitingClaim {
   name: string;
   input: Record<string, unknown>;
@@ -52,13 +54,18 @@ export interface ClaimRow {
   standing: ClaimStanding;
   /** Why it was turned down, in the words of who did. */
   reason: string | null;
+  /** It was sent from elsewhere without what is typed of it here: the person sees the two. */
+  crossed: boolean;
 }
 
 export interface ClaimSources {
   office: readonly OfficeClaim[];
-  /** The person's claim commands not sent yet, oldest first. */
+  /** The person's claim commands whose record the phone does not have yet, oldest first. */
   waiting: readonly WaitingClaim[];
+  /** What is typed of them now. */
   drafts: readonly ClaimWork[];
+  /** What was typed as `office` and `waiting` were read: one on its way from there to here. */
+  before?: readonly ClaimWork[];
 }
 
 const SAVES: ReadonlySet<string> = new Set([
@@ -100,9 +107,25 @@ function handedOver(id: string, { office, waiting }: ClaimSources): ClaimWork | 
     : { claim, saved: claim, localPhotos: [...(last?.photos ?? [])] };
 }
 
-/** A claim to go on with: what is typed of it, or as it was last handed over. */
+/** Whether a draft says more than what was handed over: what is typed, or what the office refused. */
+const saysMore = (work: ClaimWork): boolean => claimUnsaved(work) || work.refused !== undefined;
+
+/** What is typed of a claim and not handed over; a draft that says no more than that is none. */
+const typedOf = (id: string, drafts: readonly ClaimWork[]): ClaimWork | undefined =>
+  drafts.find((d) => d.claim?.id === id && saysMore(d));
+
+/**
+ * A claim to go on with: what is typed of it, or as it was last handed over. A draft with nothing
+ * unsaved in it gives way to the outbox's and the office's claim, which may have changed since.
+ */
 export function claimWork(id: string, sources: ClaimSources): ClaimWork | undefined {
-  return sources.drafts.find((d) => d.claim?.id === id) ?? handedOver(id, sources);
+  const { drafts, before = [] } = sources;
+  return (
+    typedOf(id, drafts) ??
+    handedOver(id, sources) ??
+    drafts.find((d) => d.claim?.id === id) ??
+    before.find((d) => d.claim?.id === id && d.claim.lines.length > 0)
+  );
 }
 
 /** The total of the spends that have an amount. */
@@ -111,9 +134,9 @@ export const totalOf = (lines: readonly Pick<DraftLine, 'amount'>[]): string =>
 
 /** Every claim of the person's, the last begun first. */
 export function claimRows(sources: ClaimSources): ClaimRow[] {
-  const { office, waiting, drafts } = sources;
+  const { office, waiting, drafts, before = [] } = sources;
   const ids = new Set([
-    ...drafts.flatMap((d) => (d.claim === null ? [] : [d.claim.id])),
+    ...[...drafts, ...before].flatMap((d) => (d.claim === null ? [] : [d.claim.id])),
     ...waiting.map((w) => String(w.input.id)),
     ...office.map((c) => c.id),
   ]);
@@ -123,19 +146,26 @@ export function claimRows(sources: ClaimSources): ClaimRow[] {
       const claim = work?.claim;
       const record = office.find((c) => c.id === id);
       if (work === undefined || claim === undefined || claim === null) return [];
+      const sending = waiting.some((w) => w.input.id === id && w.name === SUBMIT);
+      // Sent already, the office's claim is the one that counts, whatever is typed of it here.
+      const over = record !== undefined && record.state !== 'draft' && !sending;
+      const { lines } = over ? record : claim;
       return [
         {
           id,
           entityId: claim.entityId,
           at: record === undefined ? madeAt(id) : Date.parse(record.createdAt),
-          spends: claim.lines.length,
-          total: totalOf(claim.lines),
-          standing: waiting.some((w) => w.input.id === id && w.name === SUBMIT)
+          spends: lines.length,
+          total: totalOf(lines),
+          standing: sending
             ? 'toSend'
-            : claimUnsaved(work)
-              ? 'onPhone'
-              : (record?.state ?? 'draft'),
+            : over
+              ? record.state
+              : claimUnsaved(work)
+                ? 'onPhone'
+                : (record?.state ?? 'draft'),
           reason: record?.rejectionReason ?? null,
+          crossed: over && drafts.some((d) => d.claim?.id === id && claimUnsaved(d)),
         },
       ];
     })
@@ -151,7 +181,10 @@ export function changeClaim(
   update: (now: ClaimWork) => ClaimWork,
 ): void {
   if (base.claim === null) return;
-  changeDraft<ClaimWork>(engine, formOf(base.claim.id), (now) => update(now ?? base));
+  changeDraft<ClaimWork>(engine, formOf(base.claim.id), (now) =>
+    // A draft that says no more than what was handed over may be older than what `base` is.
+    update(now !== undefined && saysMore(now) ? now : base),
+  );
 }
 
 /** The claims being handed over, one after another, by store: none is handed over twice. */
@@ -169,18 +202,68 @@ const readWork = async (engine: SyncEngine, id: string): Promise<ClaimWork | und
   return (await keptDrafts(engine)).find((d) => d.kind === kind)?.value as ClaimWork | undefined;
 };
 
-/** Keeps the claim's command, and notes what it holds: what is typed meanwhile stays typed. */
+const isClaimCommand = (name: string) => SAVES.has(name) || name === SUBMIT;
+
+/** What the phone has of the person's claims besides what is typed: as `useCaptureRecords` reads. */
+async function readHandedOver(
+  engine: SyncEngine,
+): Promise<Pick<ClaimSources, 'office' | 'waiting'>> {
+  const waiting = await engine.unseenCommands();
+  const records = await engine.database.get(SYNC_TABLES.expenseClaims).query().fetch();
+  return {
+    waiting: waiting.filter((c) => isClaimCommand(c.name)),
+    office: records.map((r) => ({
+      ...(JSON.parse(String(r._getRaw('record'))) as SyncExpenseClaimRecord),
+      id: r.id,
+    })),
+  };
+}
+
+/** Today by the office's clock. */
+const todayAtOffice = async (engine: SyncEngine) => dayKey(await engine.officeTime(engine.now()));
+
+/**
+ * Changes a claim from work that ends in its own time, a photo being kept: from the claim as it is
+ * by then, wherever it is, and from `begun` when nothing of it was kept yet.
+ */
+export function reviseClaim(
+  engine: SyncEngine,
+  begun: ClaimWork,
+  update: (now: ClaimWork) => ClaimWork,
+): Promise<void> {
+  return inTurn(engine, async () => {
+    if (begun.claim === null) return;
+    const base = handedOver(begun.claim.id, { ...(await readHandedOver(engine)), drafts: [] });
+    changeClaim(engine, base ?? begun, update);
+  });
+}
+
+/**
+ * Keeps the claim's command, and notes what it holds: what is typed meanwhile stays typed. A claim
+ * the office has, or is about to, is changed and never made again: that is read from what the phone
+ * has of it, since what a page or a draft knew of it may be older.
+ */
 async function save(engine: SyncEngine, work: ClaimWork): Promise<boolean> {
-  const { claim, localPhotos } = work;
+  const { claim, saved, localPhotos } = work;
   if (claim === null || claim.entityId === null) return false;
-  const { entityId } = claim;
-  if (draftProblem(claim, false) !== undefined) return false;
+  const { entityId, id } = claim;
+  if (draftProblem(claim, false, await todayAtOffice(engine)) !== undefined) return false;
+  const { office, waiting } = await readHandedOver(engine);
+  const known =
+    claim.known ||
+    office.some((c) => c.id === id) ||
+    waiting.some((w) => w.input.id === id && SAVES.has(w.name));
   await saveClaim(
     engine,
-    { ...claim, entityId },
-    { submit: false, localPhotos: new Set(localPhotos) },
+    { ...claim, entityId, known },
+    {
+      submit: false,
+      localPhotos: new Set(localPhotos),
+      // Never seen as the office has it: whatever is there is set beside what is typed.
+      from: saved?.lines ?? [],
+    },
   );
-  changeDraft<ClaimWork>(engine, formOf(claim.id), (now) => {
+  changeDraft<ClaimWork>(engine, formOf(id), (now) => {
     if (now === undefined || now.claim === null) return now;
     const { claim: open, localPhotos } = now;
     // Put right and handed over: what was refused is past.
@@ -216,6 +299,9 @@ export function handOverClaim(
     }
     const work = await readWork(engine, id);
     if (work === undefined || work.claim === null) return;
+    // Sent from elsewhere meanwhile: nothing of it changes any more, and what is typed stays here.
+    const { office } = await readHandedOver(engine);
+    if (office.some((c) => c.id === id && c.state !== 'draft') && claimUnsaved(work)) return;
     const empty = !work.claim.known && work.claim.lines.length === 0;
     // Sent again as it was refused it would come back: it stays on the phone until it is put right.
     if (claimUnsaved(work) && !empty && !asRefused(work)) await save(engine, work);
@@ -233,8 +319,6 @@ const sameSpends = (a: readonly DraftLine[], b: readonly DraftLine[]) =>
 const asRefused = ({ claim, refused }: ClaimWork): boolean =>
   claim !== null && refused !== undefined && sameSpends(claim.lines, refused.lines);
 
-const isClaimChange = (name: string) => SAVES.has(name) || name === SUBMIT;
-
 /** Reasons that no office claim has the spends of a change to it. */
 const NOT_AT_OFFICE: ReadonlySet<string> = new Set(['expense_claim_missing', 'record_removed']);
 
@@ -244,10 +328,10 @@ const NOT_AT_OFFICE: ReadonlySet<string> = new Set(['expense_claim_missing', 're
  * is already sent, which nothing changes any more, nor where no spend of it is left.
  */
 export function refusedClaim(
-  item: Pick<OutboxModel, 'name' | 'status' | 'reason' | 'input' | 'photos'>,
+  item: Pick<OutboxModel, 'name' | 'status' | 'reason' | 'input' | 'photos' | 'server'>,
   { office, waiting }: Pick<ClaimSources, 'office' | 'waiting'>,
 ): ClaimWork | undefined {
-  if (!isClaimChange(item.name)) return undefined;
+  if (!isClaimCommand(item.name)) return undefined;
   const id = String(item.input.id);
   const record = office.find((c) => c.id === id);
   if (record !== undefined && record.state !== 'draft') return undefined;
@@ -256,10 +340,17 @@ export function refusedClaim(
   const last = [item, ...waiting.filter((w) => w.input.id === id)]
     .filter((change) => SAVES.has(change.name))
     .at(-1);
+  // What the person began their change from, so that one the website made since is still seen.
+  const began = SAVES.has(item.name) ? item.server?.lines : undefined;
   const saved: OpenClaim | null =
     record === undefined
       ? null
-      : { id, entityId: record.entityId, known: true, lines: typedLines(record.lines) };
+      : {
+          id,
+          entityId: record.entityId,
+          known: true,
+          lines: typedLines((began as DraftLine[] | undefined) ?? record.lines),
+        };
   if (last === undefined && saved === null) return undefined;
   const lines =
     last === undefined ? (saved?.lines ?? []) : typedLines(last.input.lines as DraftLine[]);
@@ -340,22 +431,53 @@ export async function giveUpClaimChange(engine: SyncEngine, item: OutboxModel): 
   }
 }
 
-/** Sends a complete claim for approval, and takes away what was typed of it. */
+/**
+ * Sends a complete claim for approval, and takes away what was typed of it. Once: a second press in
+ * the same instant finds it on its way.
+ */
 export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<void> {
   return inTurn(engine, async () => {
     const id = work.claim?.id;
     if (id === undefined) return;
+    const { waiting } = await readHandedOver(engine);
+    if (waiting.some((w) => w.input.id === id && w.name === SUBMIT)) return;
     // One handed over since is known to the office by now.
-    const { claim, localPhotos } = (await readWork(engine, id)) ?? work;
+    const now = (await readWork(engine, id)) ?? work;
+    const { claim } = now;
     if (claim === null || claim.entityId === null) return;
-    const { entityId } = claim;
-    await saveClaim(
-      engine,
-      { ...claim, entityId },
-      { submit: true, localPhotos: new Set(localPhotos) },
-    );
+    const problem = draftProblem(claim, true, await todayAtOffice(engine));
+    if (problem !== undefined) throw new Error(`the claim is not ready: ${problem}`);
+    // Two commands: were the phone full between them, the draft knows that the first is kept.
+    await save(engine, now);
+    await submitClaim(engine, { id, entityId: claim.entityId });
     changeDraft<ClaimWork>(engine, formOf(id), () => undefined);
   });
+}
+
+/** Takes away the drafts that say no more than what was handed over, but the one that is open. */
+export async function dropSpentDrafts(engine: SyncEngine, open: string | undefined): Promise<void> {
+  const sources = await readHandedOver(engine);
+  for (const { value } of (await keptDrafts(engine)).filter((d) => d.kind.startsWith('claim:'))) {
+    const { claim } = value as ClaimWork;
+    if (claim === null || claim.id === open || saysMore(value as ClaimWork)) continue;
+    if (handedOver(claim.id, { ...sources, drafts: [] }) === undefined) continue;
+    changeDraft<ClaimWork>(engine, formOf(claim.id), (now) =>
+      now !== undefined && saysMore(now) ? now : undefined,
+    );
+  }
+}
+
+/** The spends typed here that the office's claim does not have, by what they say. */
+export function onlyTyped(work: ClaimWork, office: Pick<OfficeClaim, 'lines'>): DraftLine[] {
+  const at = new Set(office.lines.map((l) => l.id));
+  return (work.claim?.lines ?? []).filter((l) => !at.has(l.id) && !untouched(l));
+}
+
+/** Gives up what is typed of a claim, with its receipts that nothing else names. */
+export async function giveUpTyped(engine: SyncEngine, work: ClaimWork): Promise<void> {
+  if (work.claim === null) return;
+  changeDraft<ClaimWork>(engine, formOf(work.claim.id), () => undefined);
+  for (const photoId of work.localPhotos) await dropReceipt(engine, photoId);
 }
 
 /**
@@ -363,6 +485,6 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<void> {
  * is on its way to have that one.
  */
 export async function dropReceipt(engine: SyncEngine, photoId: string): Promise<void> {
-  const named = (await engine.waitingCommands()).some((c) => c.photos.includes(photoId));
+  const named = (await engine.unseenCommands()).some((c) => c.photos.includes(photoId));
   if (!named) await engine.removePhoto(photoId);
 }

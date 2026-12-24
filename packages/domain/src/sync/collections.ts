@@ -431,7 +431,7 @@ const attendanceEvents: SyncCollectionSpec = {
   source: () => sql`
     select ev.id, ev.created_at as since, ev.created_at as changed_at,
            ev.entity_id::int as entity_id, ev.type, ${isoText(sql`ev.occurred_at`)} as occurred_iso,
-           ev.attendance_site_id, ev.project_id
+           ev.attendance_site_id, ev.project_id, ev.customer_site_id
       from public.employees e
       join public.attendance_events ev on ev.employee_id = e.id and ev.entity_id = e.entity_id
      where e.user_id = (select app.user_id())
@@ -445,6 +445,7 @@ const attendanceEvents: SyncCollectionSpec = {
         occurredAt: r.occurred_iso,
         attendanceSiteId: text(r.attendance_site_id),
         projectId: text(r.project_id),
+        siteId: text(r.customer_site_id),
       })),
     ),
   conflict: 'none',

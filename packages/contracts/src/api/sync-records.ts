@@ -172,6 +172,8 @@ export const SyncAttendanceEventRecord = z
     occurredAt: Instant,
     attendanceSiteId: IdSchema.nullable(),
     projectId: IdSchema.nullable(),
+    /** The customer's site of that job, by its id alone: a check-out from there names it too. */
+    siteId: IdSchema.nullable(),
   })
   .strict();
 export type SyncAttendanceEventRecord = z.infer<typeof SyncAttendanceEventRecord>;

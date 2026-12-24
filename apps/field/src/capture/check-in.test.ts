@@ -124,7 +124,7 @@ describe('a check-in under way', () => {
     expect((await outbox(database)).map((r) => r.input.geo)).toEqual([HERE]);
   });
 
-  it('keeps two apart, and leaves none behind when the phone refuses to keep the command', async () => {
+  it('keeps two apart, and the draft of one the phone cannot keep as a command, with its place', async () => {
     let blocked = false;
     const { database, engineOf } = phone(() => blocked);
     const engine = engineOf();
@@ -135,9 +135,17 @@ describe('a check-in under way', () => {
     await made[0];
     blocked = true;
     second.found(HERE);
-    await expect(made[1]).rejects.toBeInstanceOf(AppUpdateRequiredError);
-    expect(await keptDrafts(engine)).toEqual([]);
+    const id = await made[1];
+    const [left, ...more] = await keptDrafts(engine);
+    expect(more).toEqual([]);
+    expect(left?.value).toMatchObject({ id, at: AT, position: HERE });
     expect(await outbox(database)).toHaveLength(1);
+    // It goes when the phone can, as it was: once, with the place found then.
+    blocked = false;
+    expect(await sendLeftCheckIns(engine)).toBe(1);
+    expect(await sendLeftCheckIns(engine)).toBe(0);
+    expect((await outbox(database)).map((r) => r.input.geo)).toEqual([HERE, HERE]);
+    expect(await keptDrafts(engine)).toEqual([]);
   });
 
   it('stays for the next time when the app must be updated first', async () => {
