@@ -3,7 +3,7 @@
 // whole). It fills the four companies with made-up rows, each with 50,000 leads over two years
 // (about 100,000 calls and 55,000 callbacks), 10,000 quotes, 8,000 orders with their payments, 4,000
 // projects with nine steps, 10,000 visits, 8,000 dispatches, 2,000 purchase orders, 10,000 chats and
-// 250 people with 60 days of check-ins, takes statistics, and runs each read as the app does: as
+// 250 people with 60 days of check-ins and 2,000 claims, takes statistics, and runs each read as the app does: as
 // `app_user`, through `withRequestContext()`, so every policy applies. For each it prints the time
 // of the read, and for each statement of it `EXPLAIN (ANALYZE, BUFFERS)`: its time, the buffers and
 // what was scanned. `--indexes` makes the indexes the brief weighs (I1, I2) and runs the reads they
@@ -15,6 +15,7 @@ import { newId, type Principal, type StaffRoleKey } from '@shakti/contracts';
 import { withRequestContext, type RequestTx } from '@shakti/db';
 import { asMigrator, closeDb, principalFor, tierId, type MigratorTx } from '@shakti/db/testing';
 import { istCalendarDate } from '../../src/numbering/financial-year';
+import { homeClaimsToCheck, homeLeaveToDecide } from '../../src/queries/home/answers';
 import * as calls from '../../src/queries/home/calls';
 import * as converter from '../../src/queries/home/converter';
 import * as goods from '../../src/queries/home/goods';
@@ -243,6 +244,28 @@ async function seedCompany(tx: MigratorTx, e: number, staff: Staff, by: string):
     select pg_temp.hx_id(), ${e}::smallint, p.id, pg_temp.hx_id(), (${now}::timestamptz)::date - n * 40,
            (${now}::timestamptz)::date - n * 40 + 1, 2, 'approved', ${by}::uuid, ${by}::uuid, ${now}::timestamptz
       from person_rows p cross join generate_series(0, 7) n where p.g % 10 = 0 or n > 0`;
+  // Thirty more ask for leave now; eight claims a person over two years, 40 to check and 20 to verify.
+  await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state,
+                                       requested_by)
+    select pg_temp.hx_id(), ${e}::smallint, p.id, pg_temp.hx_id(), (${now}::timestamptz)::date + 5,
+           (${now}::timestamptz)::date + 6, 2, 'requested', ${by}::uuid
+      from person_rows p where p.g <= 30`;
+  await tx`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at,
+                                       manager_approved_by, manager_approved_at, approved_by, approved_at, created_by)
+    select pg_temp.hx_id(), ${e}::smallint, p.id, c.state, 640, ${now}::timestamptz - n * interval '90 days',
+           case when c.state <> 'submitted' then ${by}::uuid end,
+           case when c.state <> 'submitted' then ${now}::timestamptz - n * interval '89 days' end,
+           case when c.state = 'approved' then ${by}::uuid end,
+           case when c.state = 'approved' then ${now}::timestamptz - n * interval '88 days' end, ${by}::uuid
+      from person_rows p cross join generate_series(0, 7) n
+      cross join lateral (select case when n = 0 and p.g <= 40 then 'submitted'
+                                      when n = 0 and p.g <= 60 then 'manager_approved'
+                                      else 'approved' end as state) c`;
+  // Forty orders the vendors are late with, 12 days past the day they were expected.
+  await tx`update purchase_orders
+              set state = 'approved', expected_at = (${now}::timestamptz)::date - 12
+            where entity_id = ${e}::smallint and created_by = ${by}::uuid
+              and split_part(po_no, '/', 3)::int between 26 and 65`;
   await tx`drop table lead_rows, dealer_rows, order_rows, project_rows, po_rows, person_rows`;
 }
 
@@ -271,6 +294,7 @@ const TABLES = [
   'employees',
   'attendance_events',
   'leave_requests',
+  'expense_claims',
   'items',
   'price_lists',
   'price_list_items',
@@ -327,6 +351,7 @@ const REMOVALS = [
   'delete from price_list_items where price_list_id in (select id from price_lists where created_by = $1)',
   'delete from price_lists where created_by = $1',
   "delete from items where sku like 'HX-%' and $1::uuid is not null",
+  'delete from expense_claims where created_by = $1',
   'delete from leave_requests where requested_by = $1',
   'delete from attendance_events where created_by = $1',
   'delete from employees where created_by = $1',
@@ -533,6 +558,12 @@ async function readAll(here: Staff): Promise<void> {
   await measure('homePurchaseOrdersToApprove', exec, (c) =>
     goods.homePurchaseOrdersToApprove(c, {}, NOW),
   );
+  await measure('homePurchaseOrdersLate', gm, (c) => goods.homePurchaseOrdersLate(c, {}, NOW));
+  await measure('homeLateCallbacks', cc, (c) => calls.homeLateCallbacks(c, {}, NOW));
+  await measure('homeNewLeads', cc, (c) => calls.homeNewLeads(c, {}, NOW));
+  await measure('homeLeaveToDecide', gm, (c) => homeLeaveToDecide(c));
+  await measure('homeClaimsToCheck', gm, (c) => homeClaimsToCheck(c));
+  await measure('homeClaimsToCheck', accounts, (c) => homeClaimsToCheck(c));
   await measure('homeWeek', gm, (c) => homeWeek(c, NOW));
   await measure('homePeople', hr, (c) => homePeople(c, {}, NOW));
   if (!process.argv.includes('--indexes')) return;
