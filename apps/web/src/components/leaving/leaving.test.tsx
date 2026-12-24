@@ -12,8 +12,12 @@ import { LeftSignIns } from './left-sign-ins';
 import { ReinstateQuestion } from './reinstate-question';
 import { StandingSection } from './standing';
 
-vi.mock('../../actions/hr', () => ({}));
-vi.mock('../../actions/admin', () => ({}));
+vi.mock('../../actions/hr', () => ({
+  cancelLeaving: vi.fn(),
+  deactivateEmployee: vi.fn(),
+  reinstateEmployee: vi.fn(),
+}));
+vi.mock('../../actions/admin', () => ({ reactivateUser: vi.fn(), suspendUser: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 // The dialog is fetched when it is asked; what it is given to say is what these read.
 vi.mock('@shakti/ui/question', () => ({
@@ -187,7 +191,7 @@ describe("HR's question before Mark as left", () => {
     const html = ask({
       standing: { ...nothing, leaveToDecide: [{ entityId: 1, count: 2 }], openLeads: null },
     });
-    expect(html).toContain('2 leave requests to decide: First');
+    expect(html).toContain('2 leave decisions to make: First');
     expect(html).toContain('An Executive sees the rest');
   });
 

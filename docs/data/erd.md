@@ -1648,6 +1648,8 @@ erDiagram
     date joined_on
     boolean active
     date left_on "null"
+    uuid former_user_id FK "null"
+    date former_user_on "null"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -1840,6 +1842,7 @@ erDiagram
   attendance_events }o--o| attendance_sites : "attendance_site_id, entity_id"
   attendance_sites }o--|| entities : "entity_id"
   employees }o--|| entities : "entity_id"
+  employees }o--o| users : "former_user_id"
   employees }o--o| employees : "manager_id, entity_id"
   employees }o--o| shifts : "shift_id"
   employees }o--o| users : "user_id"

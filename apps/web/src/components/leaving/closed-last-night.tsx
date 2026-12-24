@@ -66,7 +66,7 @@ export function ClosedLastNight({
               title={row.name}
               detail={
                 row.backOnStaff
-                  ? t(canOpen ? 'back' : 'backAsk')
+                  ? t(canOpen ? 'returned' : 'returnedAsk')
                   : t('left', { company: companies[row.entityId] ?? '' })
               }
               action={

@@ -43,7 +43,12 @@ export function LeftSignIns({
       case 'roles':
         return (
           <Button asChild variant="secondary">
-            <Link href={personHref(person.userId)}>{t('changeRoles')}</Link>
+            <Link
+              href={personHref(person.userId)}
+              aria-label={t('changeRolesLabel', { name: person.name })}
+            >
+              {t('changeRoles')}
+            </Link>
           </Button>
         );
       case 'suspend':
@@ -78,7 +83,7 @@ export function LeftSignIns({
           : t('takenOff', { date: formatDate(leftOn) })
         : person.onStaffElsewhere
           ? t('elsewhere', { where })
-          : t('open', { where }),
+          : t('hasRole', { where }),
       ...(step === 'every_company' ? [t('everyCompany')] : []),
     ].join(' ');
   };

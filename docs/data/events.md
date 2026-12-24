@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-147 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+148 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -145,6 +145,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`hr.leave.changed`](#hrleavechanged) | HR cancelled approved leave, all of it or its last days: the request and the person on the staff. | `hr.leave.withdraw` | `POST /api/v1/workers/outbox/hr.leave.changed` (QStash URL group `evt-hr.leave.changed`) |
 | [`hr.employee.sign_in_changed`](#hremployeesign_in_changed) | The sign-in on a person's staff record was linked, changed or taken away. | `hr.employee.update` | `POST /api/v1/workers/outbox/hr.employee.sign_in_changed` (QStash URL group `evt-hr.employee.sign_in_changed`) |
 | [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
+| [`hr.employee.reinstated`](#hremployeereinstated) | HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed. | `hr.employee.leaving.cancel`, `hr.employee.reinstate` | none |
 
 ### projects
 
@@ -501,6 +502,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `employeeId` | id |
 
 ### hr.employee.left
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
+### hr.employee.reinstated
 
 | Field | Type |
 |---|---|

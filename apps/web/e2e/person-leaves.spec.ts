@@ -152,7 +152,7 @@ test.describe('HR and an Executive', () => {
 
   test('HR puts the person back on the staff list, with the day and why', async ({ page }) => {
     await openPerson(page, true);
-    await (await hydrated(page.getByRole('button', { name: 'Put back on the staff list' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Put back on the list' }))).click();
     const back = question(page, `Put ${name} back on the staff list?`);
     await expect(back).toContainText('an Executive reactivates it on Team members');
     await expectNoAxeViolations(page, { include: '[role="alertdialog"], [role="dialog"]' });

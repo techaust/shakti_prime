@@ -44,7 +44,7 @@ export function ReinstateQuestion({
       title={t('title', { name })}
       detail={
         <>
-          <span className="block">{t('record')}</span>
+          <span className="block">{t('sameRecord')}</span>
           <span className="mt-2 block">{t('daysBetween')}</span>
           {leaveNotBack.length === 0 ? null : (
             <span className="mt-2 block">

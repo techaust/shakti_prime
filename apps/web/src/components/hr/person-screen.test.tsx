@@ -7,7 +7,7 @@ import en from '../../../messages/en.json';
 import { LeaveRequestFields } from './leave-request-form';
 import { PersonScreen } from './person-screen';
 
-vi.mock('../../actions/hr', () => ({}));
+vi.mock('../../actions/hr', () => ({ cancelLeaving: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 // A person's page and the fields of asking for leave, rendered with the catalogue: HR's "Ask for
@@ -78,7 +78,7 @@ describe("asking for leave on a person's page", () => {
 });
 
 describe('leaving and coming back', () => {
-  const BACK = 'Put back on the staff list';
+  const BACK = 'Put back on the list';
   it('offers HR Mark as left for a person on the staff, and Put back for one who left', () => {
     expect(page(true, true)).toContain('Mark as left');
     expect(page(true, true)).not.toContain(BACK);
