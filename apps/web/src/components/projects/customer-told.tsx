@@ -9,6 +9,11 @@ import { settle } from '../screens/settle';
 /** What the line can say: the queue's own answer, that it is being read, or that it could not be. */
 export type CustomerTold = VisitCancelAnswer | 'reading' | 'unknown';
 
+/** Whether the sentence asks whoever cancels to call the customer. */
+export function customerToBeCalled(told: CustomerTold): boolean {
+  return told !== 'queued' && told !== 'reading' && told !== 'unknown';
+}
+
 /** Whether the customer of a cancelled visit is told on WhatsApp, or is to be called. */
 export function CustomerToldSentence({ told }: { told: CustomerTold }) {
   const t = useTranslations('projects.customerTold');
@@ -27,22 +32,28 @@ export function CustomerToldLine({
   entityId,
   projectId,
   slotId = null,
+  onAnswer,
 }: {
   entityId: number;
   projectId: string;
   /** The visit about to be cancelled; none when the project ends with its visits. */
   slotId?: string | null;
+  /** Told the answer when it comes, for what the question shows beside the line. */
+  onAnswer?: (told: CustomerTold) => void;
 }) {
   const [told, setTold] = useState<CustomerTold>('reading');
   useEffect(() => {
     let gone = false;
     void settle(() => visitCancelCheck({ entityId, projectId, slotId })).then((result) => {
-      if (!gone) setTold(result.ok ? result.data.answer : 'unknown');
+      if (gone) return;
+      const answer = result.ok ? result.data.answer : 'unknown';
+      setTold(answer);
+      onAnswer?.(answer);
     });
     return () => {
       gone = true;
     };
-  }, [entityId, projectId, slotId]);
+  }, [entityId, projectId, slotId, onAnswer]);
   return (
     <p role="status" className="text-sm">
       <CustomerToldSentence told={told} />

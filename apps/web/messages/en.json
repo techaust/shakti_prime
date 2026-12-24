@@ -12447,6 +12447,7 @@
       "phone": "Phone",
       "noPhone": "No number saved",
       "noCalls": "{phone} (asked not to be called)",
+      "noCallsButVisit": "{phone} (asked not to be called; you may call once, about this visit only)",
       "phoneLoading": "Getting the number"
     },
     "queue": {
