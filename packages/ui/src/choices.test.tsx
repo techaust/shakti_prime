@@ -407,6 +407,51 @@ describe('Question', () => {
   });
 });
 
+describe('a question whose facts changed since it was opened', () => {
+  const asked = html(
+    <QuestionDialog
+      open
+      onOpenChange={nothing}
+      title="Send the pumps?"
+      detail="The store is told."
+      confirmLabel="Send the pumps"
+      keepLabel="Not yet"
+      changed={{
+        attempt: 1,
+        title: 'This changed',
+        detail: 'Last changed by Meera.',
+        wasLabel: 'When you opened it',
+        nowLabel: 'Now',
+        facts: [
+          { id: 'pumps', label: 'Pumps', values: { was: '10', now: '60' } },
+          { id: 'prices', label: 'Prices' },
+        ],
+      }}
+      reason={{ label: 'Why', required: false, maxLength: 50, missingText: 'Say why' }}
+      onConfirm={nothing}
+      failed="It did not open."
+    />,
+  );
+
+  it('is a group named by what happened and described by who and what', () => {
+    const [, name = '-', words = '-'] =
+      /role="group" tabindex="-1" aria-labelledby="([^"]+)" aria-describedby="([^"]+)"/.exec(
+        asked,
+      ) ?? [];
+    expect(asked).toMatch(new RegExp(`id="${name}"[^>]*>This changed<`));
+    expect(asked).toMatch(new RegExp(`id="${words}"[^>]*><p[^>]*>Last changed by Meera.<`));
+    // The focus reads it out, so it is no alert as well.
+    expect(asked).not.toContain('role="alert"');
+  });
+
+  it('shows each fact as it was and as it is, or names it alone, above the box of the reason', () => {
+    expect(asked).toMatch(/>Pumps<.*When you opened it<.*>10<.*>Now<.*>60</);
+    expect(asked.match(/<dl/g)).toHaveLength(1);
+    expect(asked.indexOf('Prices')).toBeGreaterThan(asked.indexOf('60'));
+    expect(asked.indexOf('Prices')).toBeLessThan(asked.indexOf('<textarea'));
+  });
+});
+
 describe('PhoneSort and the ticks of a phone card', () => {
   it('names every order, the current one chosen, below md only', () => {
     const sort = html(

@@ -2,6 +2,7 @@
 
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import type { ChangedFactsProps } from './changed-facts';
 import type { ReturnFocusTo } from './return-focus';
 import { toast } from './toast';
 
@@ -45,6 +46,11 @@ export interface QuestionProps {
   pending?: boolean;
   /** Why the act was refused; the question stays open. */
   error?: ReactNode;
+  /**
+   * In place of `error`, when what the question is about changed since it was opened: what is
+   * different now. What was written stays, and the next press is of the facts shown here.
+   */
+  changed?: ChangedFactsProps | undefined;
   /** Runs the act, with the reason without the spaces around it (empty when none is asked). */
   onConfirm: (reason: string) => void;
   /** Stands above the reason. The question opens on it, unless the act is serious. */

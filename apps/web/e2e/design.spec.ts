@@ -572,6 +572,48 @@ test('in a question the search stays whole, and Escape closes the list before th
   await expect(question).toBeHidden();
 });
 
+test('a question about something that changed says what is new, and keeps what was typed', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openMore(page);
+  const send = light(page).getByRole('button', { name: 'Send the pumps' });
+  await send.press('Enter');
+  const question = page.getByRole('alertdialog', { name: 'Send the pumps of SO-1184?' });
+  const reason = question.getByRole('textbox', { name: 'Reason' });
+  await reason.fill('Before the rain');
+  const yes = question.getByRole('button', { name: 'Send the pumps' });
+  await yes.press('Enter');
+  const changed = question.getByRole('group', { name: 'This changed while it was open' });
+  await expect(changed).toBeFocused();
+  await expect(changed).toHaveAccessibleDescription(
+    /^Last changed 24-12-2026 16:50 by Meera Shekhawat\. .*Pumps When you opened it 10 Now 60 Goes to/,
+  );
+  await expect(changed).toBeInViewport();
+  await expect(reason).toHaveValue('Before the rain');
+  // A hurried second Enter agrees to nothing that was not read.
+  await page.keyboard.press('Enter');
+  await expect(question).toBeVisible();
+  await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+  for (const text of ['100%', '200%']) {
+    await page.addStyleTag({ content: `html { font-size: ${text} }` });
+    for (const width of [320, 430]) {
+      await page.setViewportSize({ width, height: 700 });
+      const sizes = `${String(width)} px, text at ${text}`;
+      for (const part of [question, changed]) {
+        const over = () => part.evaluate((el) => el.scrollWidth - el.clientWidth);
+        await expect.poll(over, sizes).toBeLessThanOrEqual(0);
+      }
+      await yes.scrollIntoViewIfNeeded();
+      await expect(yes, sizes).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await yes.press('Enter');
+  await expect(question).toBeHidden();
+  await expect(light(page).getByText('The store has the order for 60 pumps.')).toBeVisible();
+  await expect(send).toBeFocused();
+});
+
 test('a question takes the one thing it needs, and says all that is missing at once', async ({
   page,
 }) => {
