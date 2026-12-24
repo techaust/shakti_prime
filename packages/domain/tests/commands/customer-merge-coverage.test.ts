@@ -150,6 +150,7 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'whatsapp_messages.provider_message_id': null,
   'whatsapp_milestone_sends.message_id': null,
   'whatsapp_milestone_sends.subject_id': null,
+  'whatsapp_milestone_sends.visit_ids': null,
   'whatsapp_threads.wa_id': null,
 };
 
