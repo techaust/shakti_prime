@@ -5,9 +5,9 @@
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lane 746), Opus 5.6 at high |
-| State | the early check of part A is built and reported (24-12-2026); no screen |
-| Next step | the lead reads the early check; the screens wait for vs-shell |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high |
+| State | part A is built and reported (24-12-2026): the reads and the screens |
+| Next step | its review; then `main` and vs-shell's later pushes, and the pictures on Linux |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives the stock area its drawn screens. It is work done standing up, with a phone in one hand: picking, counting and receiving come before the desk.
@@ -319,5 +319,120 @@ Approved: the reads, the definer and the three indexes stand.
 2. and 3. Good; `feat/vs-home` takes the index from here, and the later of the two leaves its own out.
 4. Mend the report too: while a hub is counted, a counter's report leaves its levels out and says so, as the new lists do.
 - **`main` has moved (#475):** the Inventory Manager now opens every order of their companies, without prices. So an order's number and customer are no longer empty for them, also where it came from a lead; no line's value and no loan's amount is told. Your tests say so.
+
+### 24-12-2026, seat 17 (lane 806), in the cloud: done
+The screens of stock, dispatch, counts and hubs, with their journeys, on the reads of the early check. `origin/main` (4ca005c5c) and `origin/feat/vs-shell` up to its second fixes (b53d380c0) are merged in, each by a merge commit; the two migrations are now 0455 and 0456. No command, permission, policy or package changed, and no limit was raised.
+
+**For the lead first**
+1. **The camera cannot open on any screen.** `apps/web/next.config.ts` sends `Permissions-Policy: camera=(), microphone=()`, so the browser refuses both, whatever the person allows. The phase 3 design (question 8a) counts on the camera. With the header taken off in a throwaway browser script, a code held before the phone's camera was read, added, and the camera closed. It is a security header and not this slice's, so I did not touch it: it needs `camera=(self)`. The voice room asks for the microphone, so look at that part too. **Until then only a handheld scanner and typing work.**
+2. **One unit test fails on this branch, and will on every branch that has both vs-shell and #475:** `page-actions.test.ts` finds `components/orders/order-without-prices-screen.tsx` still handing its Back button over as `actions`. The screen is vs-sales'. I neither edited it nor added it to the test's exceptions. Either is one line.
+3. **The whole security suite is clean** on the final code and on a database that held nothing but the migrations.
+4. **The pictures (`e2e:snap`) need the Linux image, so they are the preparation's.** The journeys here ran with the comparison off, and I looked at pictures of my own instead. The baselines on the branch are the old screens'.
+5. **vs-shell's pushes after b53d380c0 are not taken in.** They carry `fix/fu-customers-across` and `fix/fu-teams`, which are not on `main`: 877 files and migrations 0455 to 0458, whose first two numbers are this slice's. Taking them would tie this slice to theirs. Git finds conflicts in 17 files; the ones that need thought are `counts/[id]/review/page.tsx`, `dispatch-actions.tsx`, `home-stock-health.tsx`, `nav.ts` and `en.json`, and `counts/review-screen.tsx`, which is gone here. Best done once those slices are on `main`; if you want it sooner, say so.
+6. **My journeys on the development server, up to 00:41 UTC, did not go through the heavy lock.** My script lacked it, and vs-buying's suite ran beside them. It is mended, and everything after went through the lock. If a test of vs-buying ran out of time before 00:41, run it again before believing it.
+
+**Your two answers**
+- **The older report** leaves a counted hub's levels out for a counter, and says so.
+- **#475:** the Inventory Manager reads the number and the customer of every order that waits for or holds an item, also one that came from a lead. The tests say so, and that no line's value and no loan's amount is told.
+
+**What a person sees now** (`apps/web/src`; pages under `app/(bos)/inventory`)
+
+| Screen | What it is | Main files |
+|---|---|---|
+| Stock | *Running low* (opens first for whoever orders) and *All items*, filters at once, lists that grow by a link | `stock/page.tsx`; `components/inventory/{stock-tabs,stock-lists}`; `screens/grown-list.ts` |
+| An item | what to do next in a band; free, due in, waiting; holds with Extend; who waits; who supplies it; hubs, levels, value for a cost reader; all movements on a page of their own | `stock/[entityId]/[itemId]`; `item-parts`, `item-tasks`, `item-movements`, `level-dialogs`, `stock-dialogs`, `hold-change-dialog` |
+| A serial | where it is, its movements, its warranty, its label under More | `serials/[id]`; `serial-screen`, `serial-more`, `serial-dcr` |
+| Dispatch | *To do*, *On the road*, *Delivered*, each row with what it waits for and its next step; search by customer, number or order | `dispatch/page.tsx`; `components/dispatch/dispatch-work-list` |
+| A dispatch | the next step in a band, the four steps, what it carries, what it still needs, the trip | `dispatch/[id]`; `dispatch-{band,sheet,gates,tasks,dialogs}` |
+| Picking | one item at a time in the order of the bins, scanned or typed | `picking-screen`; `components/inventory/bin-work` |
+| Stock counts | *Open* and *Finished*, each with its next step | `counts/page.tsx`; `components/inventory/counts/*` |
+| Counting, the review | one item at a time, blind; then the differences, *Count again* and *Post the count* | the same folder |
+| Hubs and bins | one hub at a time with its bins | `hubs/page.tsx`; `hub-{forms,tasks,bins}` |
+| Overview, value | each figure keeps its place, zeros muted; the value as before in the new frame | `home*`, `valuation-*` |
+
+The old addresses of Dispatch and of Stock counts lead on. The six help pages, the as-built lines of the phase 3 design, two sections of INCIDENTS and the stock audit pack name the new screens.
+
+**Seen with my own eyes** (development server, seeded and journey rows): every screen above in light at 1280 and 400 px and most in dark, picking, counting, Dispatch and the lists at 320 px. Much (the 40 items of the seed), little, a filter that finds nothing, and a company with nothing. A list of 600 made for the purpose: it grows to 300 by *Load more*, then says to search or filter. The stronger contrast, light and dark, on Stock, an item, Dispatch, hubs and counts. A read that fails (the right to read was taken off in my own database): a sentence, a reference and *Try again*. Text at double size. Not seen: a real phone, its keyboard, a screen reader.
+- **With no signal:** what was scanned stays, and the screen now says "The answer did not arrive. Check your connection, then try again. Nothing is saved twice." It used to say that something went wrong on our side. The dispatch journey does this in each project. The sentence is on the saving forms of this area only; `use-command.ts`, which 174 files use, is unchanged and other areas still blame us for a lost signal.
+
+**Beside the drawing**
+
+| Differs | Why |
+|---|---|
+| Two more tabs on Stock, *Hubs and bins* and *Overview*, and *Value* for a cost reader | the screens exist and need a way in; the drawing puts hubs in the settings and leaves that page undrawn |
+| The review's band that waits for you is violet, not yellow | the kit's rule: violet is yours to do, yellow waits for another |
+| The band stands under the tabs on the review | the frame puts tabs in the header |
+| Picking has no unit after a quantity and no *take off* for an item already picked | the dispatch's line does not carry the unit; no command takes a pick back |
+| Who picked, and who posted a count, is not shown | neither is recorded where these reads look |
+| *Send off* and *Mark it ready* open a form, not a question | they ask for the vehicle, the driver, the weight |
+| One dialog for a first label and a new one, with an optional reason | the system does not know whether a label was printed |
+| The item's band does not name the vendor | the read does not say it |
+| A phone shows the lists as bordered cards | the kit's plain table does |
+
+**One function is gone:** a list of serials can no longer be pasted into *Adjust stock*; they are taken one at a time, and a scanner sends them that way.
+
+**The 10/10 checklist** (my own scores; the critique skill is not in this session)
+
+| Point | Stock, an item | Dispatch, picking | Counts, review | Hubs, overview, value |
+|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 10 | 10 | 10 | 9: *Hubs* is a settings page standing in Stock |
+| 3 Actions | 10 | 10 | 10 | 10 |
+| 4 Menu and way back | 9: the menu's *Stock* line opens as `menu.ts` has it, see below | 10 | 10 | 9 |
+| 5 Words and states | 10 | 10 | 10 | 10 |
+| 6 Accessibility | 8: axe is clean, but with doubled text *Running low* moves 46 px sideways at 400 px (the kit's badge does not wrap) | 9: no screen reader tried | 9: the same | 9: the same |
+| 7 Weight | 10 | 10 | 9: counting is 0.7 kB under its limit | 10 |
+| 8 Journeys and pictures | 7: baselines not made | 7 | 7 | 7 |
+| 9 Beside the drawing | 9: the table above | 9 | 10 | not drawn |
+| 10 Critique | 9: an item's page is long on a phone | 8: the camera (first point) | 8: the same | 8: the overview is a page of zeros on a quiet day |
+
+**What the shell and the kit lack** (nothing changed there but my own lines in `page-actions.test.ts`)
+- `menu.ts`: *Stock* names `inventory-home` first; `inventory-stock` should stand first.
+- At 320 px "Customers" and "Converting" touch in the phone's bar of a Store Manager.
+- `PageMore` takes no `buttonRef`, so a dialog opened from it cannot give the focus back by itself; `Section` has no place for a button; there is no scan icon (the photo icon stands in).
+- With text at double size, `StatusBadge` does not wrap and pushes the phone's *Running low* 46 px sideways, and a button's words run out of it at 320 px.
+
+**Tests**
+- **Weight:** the first production build put counting at 209.1 kB (limit 190) and picking at 207.6 kB (limit 206). The camera, the scanning of serial numbers and the last question are now fetched when they are needed; counting is 189.3 kB and picking 192.0 kB. Counting and *Dispatch* (181.9 of 184) are close to their limits, so the next thing added there needs a look.
+- Journeys rewritten for the new screens: `inventory` (8), `dispatch` (4), `dispatch-gates` (7), `stock-counts` (5), `labels` (5), `reservations` (3), `inventory-home` (5).
+- Unit tests, new or grown: `screens/{dispatch,stock-counts,tab-count,grown-list}`, `screens/scan/scan-state`, `components/screens/failure`, `components/dispatch/{dispatch-work-list,dispatch-gates}`. Other slices' journeys that walk through these screens follow the new words: `returns`, `warranty`, `orders-without-prices`, `field-jobs`; what they check is unchanged. `dispatch-list.test.tsx` went with its component; `dispatch-work-list.test.tsx` stands in its place.
+- Domain: `count-work` (an item found in a second bin counts twice, as on the review; the list used to say 2 where the review said 3), `stock-work` and `orders-without-prices` for your two answers.
+
+**Checks**
+
+On b0fc45c88, the last commit with code, each through the lock:
+
+| Check | Result |
+|---|---|
+| `pnpm --filter web build`, `js-budget` | passed; all 138 pages within their limits |
+| `pnpm typecheck` | passed |
+| `pnpm lint` | passed |
+| `pnpm format:check`, `pnpm copy-lint` | passed |
+| `pnpm db:generate` | nothing to migrate |
+| Unit tests | contracts 382, db 240, domain 4,423, ui 253, tokens 218, copy-lint 20 passed; web 2,929 passed, 1 skipped, **1 failed** (point 2) |
+| `pnpm test:security`, whole, on `postgres` | db 3,904 in 120 files, domain 3,371 in 205 files, web 873 passed | 3 skipped in 80 files; none failed |
+| Document links | one finding, `main`'s own: `fu-label-files.md` names `docs/status-23-12` |
+
+**Journeys** on the production build, pictures not compared:
+
+| Project | Result |
+|---|---|
+| phone, the whole suite of 633, on 6bcbdc03c | 587 passed, 40 skipped, 1 failed, 5 did not run after it. The failure was a step in `orders-without-prices` that still used the old link; mended, that spec, `dispatch` and `stock-counts` then passed (35) |
+| desktop dark, 14 specs of this area and its neighbours, after the shell's fixes | 141 passed, 13 skipped |
+| desktop light, the same | 143 passed, 10 skipped, 1 failed: `inventory` checked the page before its search had answered. It waits for the answer now, and passed 3 times out of 3 in light and once each on the phone and in dark |
+
+The other computer journeys of the suite were not run.
+
+**The reads changed since the early check, not measured again at volume:** `listRunningLow` takes one item (`itemId`), the older report leaves counted levels out, and the count of differences goes by item and bin. The figures of the early check are from before them.
+
+**Assumptions**
+- *Order* at a vendor opens `/procurement/orders/new?company=&vendor=&item=`; the form ignores the last two until vs-buying reads them. The overview's purchasing figures open the reports until vs-buying's list has those views.
+- The overview's *Below reorder level* opens the report that counts the same rows, not *Running low*, which also lists what orders wait for.
+- Whoever may order opens Stock on *Running low*, everyone else on *All items*.
+- A count with nothing listed says so, instead of "Every item is counted".
+
+**Skills:** `vercel-react-best-practices` and `vercel-composition-patterns` were loaded and followed. `web-design-guidelines` was loaded, but it fetches its rules from a site outside the package registries, which the rules forbid, so its rules were **not** applied.
+
+**Databases:** I made `vs_dev` and `vs_base` on this slot's own Postgres for the screens and journeys, by changing the address in my own shell only, and dropped them at the end. `postgres` was only migrated before the whole suite ran on it.
 
 ## Review
