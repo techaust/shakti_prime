@@ -63,6 +63,19 @@
   }
 }
 
+/* The figure's name under it: the values of the line flow beside it. */
+@utility phone-end-name {
+  @apply text-text-muted float-right ml-3;
+}
+
+/* The box that chooses the row keeps its place; the space of the row around it can be pressed too. */
+@utility phone-tick {
+  @apply -mx-3.5 -my-3 flex cursor-pointer px-3.5 py-3;
+  & > span {
+    @apply flex h-lh items-center;
+  }
+}
+
 /* The buttons share the line they have; several may stand in one box of the caller's. A sign alone,
    such as More, stands at the right of a figure too. */
 @utility phone-actions {
@@ -79,12 +92,22 @@
   }
 }
 
-/* The box and a heading of a `DataGrid`'s table, for the same reason. */
+/* The box, a heading and its sorting of a `DataGrid`'s table, for the same reason. */
 @utility datagrid-box {
   @apply border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
 }
 @utility datagrid-head {
   @apply bg-surface-2 text-text-muted border-border text-caption sticky top-0 z-10 h-9 border-b px-3 font-medium whitespace-nowrap;
+}
+@utility datagrid-sort {
+  @apply hover:text-text inline-flex h-full items-center gap-1 rounded-sm font-medium;
+  & > svg {
+    @apply size-3.5 shrink-0 transition-opacity;
+  }
+  /* The chevron of a column that is not in force shows where the pointer or the focus is. */
+  &:is(:hover, :focus-visible) > svg.opacity-0 {
+    @apply opacity-60;
+  }
 }
 
 @keyframes ui-fade-in {

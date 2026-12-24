@@ -147,21 +147,13 @@ function SortButton<T>({
         onSortChange(nextSort(sort, column.id));
       }}
       className={cn(
-        'group hover:text-text inline-flex h-full items-center gap-1 rounded-sm font-medium',
+        'datagrid-sort',
         column.align === 'end' && 'flex-row-reverse',
         active && 'text-text',
       )}
     >
       {column.header}
-      <Chevron
-        aria-hidden
-        className={cn(
-          'size-3.5 shrink-0 transition-opacity',
-          active
-            ? 'opacity-100'
-            : 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-60',
-        )}
-      />
+      <Chevron aria-hidden className={active ? undefined : 'opacity-0'} />
     </button>
   );
 }
@@ -429,8 +421,8 @@ export function DataGrid<T>({
                       selectable === undefined ? undefined : (
                         // The box keeps its place; the space of the row around it can be pressed
                         // too, 44 px each way (docs/08-design-system.md §9).
-                        <label className="-mx-3.5 -my-3 flex cursor-pointer px-3.5 py-3">
-                          <span className="flex h-lh items-center">{selectRow(row, key)}</span>
+                        <label className="phone-tick">
+                          <span>{selectRow(row, key)}</span>
                         </label>
                       )
                     }

@@ -135,7 +135,7 @@ export function PhoneRow({
           <div className="text-body-dense flow-root font-normal">
             {end === undefined || end.labelHidden === true ? null : (
               // Its name under the figure, where the eye looks for it; the values flow beside it.
-              <span aria-hidden className="text-text-muted float-right ml-3">
+              <span aria-hidden className="phone-end-name">
                 {end.label}
               </span>
             )}

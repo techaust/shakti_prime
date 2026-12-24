@@ -1,5 +1,7 @@
 import type * as DialogPrimitive from '@radix-ui/react-dialog';
 import type * as MenuPrimitive from '@radix-ui/react-dropdown-menu';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -443,9 +445,9 @@ describe('PhoneSort and the ticks of a phone card', () => {
       />,
     );
     const card = grid.slice(grid.indexOf('<ul'));
+    expect(card).toMatch(/<label class="phone-tick"><span><input type="checkbox"/);
     // 12 px over and under a line of 22 px, and 14 px each side of a box of 16 px.
-    expect(card).toMatch(
-      /<label class="[^"]*-my-3 [^"]*px-3.5 py-3[^"]*"><span class="flex h-lh items-center"><input type="checkbox"/,
-    );
+    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    expect(styles).toMatch(/@utility phone-tick \{\s*@apply [^;]*-my-3 [^;]*px-3.5 py-3;/);
   });
 });

@@ -108,7 +108,6 @@ export const classConfig = (): Config<string, string> => ({
     'object-fit': [{ object: ['contain', 'cover', 'fill', 'none', 'scale-down'] }],
     ...named(['overflow', 'overflow-x', 'overflow-y'], overflow),
     ...named(['overscroll'], ['auto', 'contain', 'none']),
-    ...named(['float'], ['left', 'right', 'none']),
     position: ['static', 'fixed', 'absolute', 'relative', 'sticky'],
     ...named(['inset', 'inset-x', 'inset-y', 'top', 'right', 'bottom', 'left'], inset),
     visibility: ['visible', 'invisible', 'collapse'],
