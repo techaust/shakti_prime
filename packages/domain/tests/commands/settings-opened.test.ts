@@ -311,9 +311,13 @@ describe('projects.template.publish', () => {
     const version = await newest();
     const input = { entityId: E, segment, openedVersion: version, steps: [step('survey')] };
     const met = await meets(await heldCommand(other, publishProjectTemplate, input), () =>
-      save(me, version, [step('install')]),
+      refused(save(me, version, [step('install')])),
     );
-    expect(met).toMatchObject({ waited: true, refused: 'project_template_changed' });
+    // The second is told who and what too, as if it had come a minute later.
+    expect(met).toMatchObject({
+      waited: true,
+      other: { reason: 'project_template_changed', changed: { by: [OTHER] } },
+    });
     expect(await newest()).toBe(version + 1);
   });
 });
@@ -493,6 +497,22 @@ describe('documents.requirement.set', () => {
     const met = await meets(first, () => set(me, 'move', 'agreement', { opened, by: 'down' }));
     expect(met).toMatchObject({ waited: true, refused: 'document_requirements_changed' });
     expect(await order()).toEqual(['bank_proof', 'agreement', 'property_papers']);
+  });
+
+  it('two added at the same moment each have a place of their own', async () => {
+    const first = await heldCommand(other, setDocumentRequirement, {
+      ...step,
+      stepKey,
+      mode: 'add',
+      requirementKey: 'electricity_bill',
+      ...rule('electricity_bill'),
+    });
+    const met = await meets(first, () => set(me, 'add', 'identity_proof', rule('identity_proof')));
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect((await stored()).slice(3).map((r) => [r.key, r.position])).toEqual([
+      ['electricity_bill', 4],
+      ['identity_proof', 5],
+    ]);
   });
 
   it('numbers two papers with the same place afresh, in the order the page shows them', async () => {
