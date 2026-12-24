@@ -40,6 +40,13 @@ vi.mock('../src/auth/current-principal', () => ({
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
   currentSession: () => Promise.resolve(undefined),
+  // The callers hold the same role in every company they view.
+  currentPrincipalIn: (entityId: number) =>
+    Promise.resolve(
+      request.principal?.entityIds.includes(entityId) === true
+        ? { ...request.principal, entityIds: [entityId] }
+        : undefined,
+    ),
 }));
 
 const attendance = await import('../src/actions/attendance');
@@ -103,6 +110,7 @@ async function person(
   entityId: number,
   userId: string,
   managerId: string | null,
+  paid = true,
 ): Promise<Person> {
   const n = people.length + 1;
   const one: Person = {
@@ -124,7 +132,7 @@ async function person(
       photo: newId(),
     },
   };
-  people.push(one);
+  if (paid) people.push(one);
   const s = one.secrets;
   const [byCalls, byQualified] = METRICS.map((x) => rules.get(`${String(entityId)}/${x}`) ?? '');
   await asMigrator((m) =>
@@ -132,6 +140,7 @@ async function person(
       await tx`insert into employees (id, entity_id, user_id, name, phone, manager_id, joined_on, created_by)
                values (${one.employeeId}, ${entityId}, ${userId}, ${`Pay ${TAG} ${label}`}, ${s.phone},
                        ${managerId}, '1986-01-01', ${maker})`;
+      if (!paid) return;
       await tx`set local session_replication_role = replica`;
       await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
                  days, state, note, requested_by, decided_by, decided_at, withdrawn_by, withdrawn_at,
@@ -297,6 +306,7 @@ async function everyAnswer(who: Principal): Promise<unknown[]> {
       }),
       await sheets.listSalarySheets({ entityId }),
       await sheets.listSalarySheetVersions(month),
+      await sheets.readSalarySheetElsewhere(month),
       await pages((c) => sheets.checkSalarySheetMonth({ ...month, cursor: c ?? null })),
     );
   }
@@ -402,5 +412,56 @@ describe('pay and personal details, in what the server answers', () => {
         expect(missing).toMatchObject({ ok: false, error: 'forbidden' });
       }
     }
+  });
+
+  it('gives the sums of the question before a sheet only to who makes it, and in no other company', async () => {
+    const paise = (of: Secret) =>
+      people
+        .filter((p) => p.entityId === OWN)
+        .reduce((sum, p) => sum + Math.round(Number(p.secrets[of]) * 100), 0);
+    const totals = {
+      incentives: (paise('released') / 100).toFixed(2),
+      claims: (paise('claim') / 100).toFixed(2),
+    };
+    for (const role of STAFF_ROLE_KEYS) {
+      const makes = role === 'executive' || role === 'hr_admin' || role === 'accounts';
+      for (const scope of [[OWN], [OTHER]]) {
+        request.principal = await createTestPrincipal(role, scope, { id: callers.get(role) ?? '' });
+        const check = await sheets.checkSalarySheetMonth({ entityId: OWN, month: MONTH });
+        const both = await sheets.readSalarySheetElsewhere({ entityId: OWN, month: MONTH });
+        if (makes && scope[0] === OWN) {
+          expect(check, role).toMatchObject({ ok: true, data: { totals } });
+          expect(both, role).toMatchObject({ ok: true, data: { count: 0 } });
+        } else {
+          expect(check, role).toMatchObject({ ok: false, error: 'forbidden' });
+          expect(both, role).toMatchObject({ ok: false, error: 'forbidden' });
+          expect(JSON.stringify([check, both])).not.toContain(totals.incentives);
+        }
+      }
+    }
+  });
+
+  it('names who is on another company’s staff too only to who makes the sheets of both', async () => {
+    const [mine] = people.filter((p) => p.entityId === OWN);
+    if (mine === undefined) throw new Error('nobody is on the staff');
+    // The same sign-in on the other company's staff, in the same month.
+    const there = await person('both', OTHER, mine.userId, null, false);
+    const names = async (role: StaffRoleKey, scope: number[]) => {
+      request.principal = await createTestPrincipal(role, scope, { id: callers.get(role) ?? '' });
+      const answer = await sheets.readSalarySheetElsewhere({ entityId: OWN, month: MONTH });
+      return answer.ok ? answer.data : answer.error;
+    };
+    const one = {
+      count: 1,
+      people: [{ employeeId: mine.employeeId, name: `Pay ${TAG} ${mine.label}` }],
+    };
+    for (const role of ['executive', 'hr_admin', 'accounts'] as const) {
+      const both = await names(role, [OWN, OTHER]);
+      expect(both, role).toEqual(one);
+      // Nothing of the other company: not its record, nor that there is one, to who works here alone.
+      expect(JSON.stringify(both)).not.toContain(there.employeeId);
+      expect(await names(role, [OWN]), role).toEqual({ count: 0, people: [] });
+    }
+    expect(await names('general_manager', [OWN, OTHER])).toBe('forbidden');
   });
 });

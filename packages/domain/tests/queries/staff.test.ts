@@ -323,6 +323,17 @@ describe('listStaff', () => {
     const one = await createTestPrincipal('hr_admin', [SECOND], { id: hr.principal.id });
     expect(ids(await all(one, { view: 'here' }))).toEqual([hrOtherCompany]);
   });
+
+  it('is of one company when it is asked for, its counts too, and of no other', async () => {
+    const second = await list(hr.principal, { view: 'here', entityId: SECOND });
+    expect(ids(second.rows)).toEqual([hrOtherCompany]);
+    expect(second.counts).toMatchObject({ here: 1, left: 0, missing: { any: 1 } });
+    expect(labels(await all(hr.principal, { view: 'here', entityId: E }))).toEqual(HERE);
+    expect(await refusal(list(exec.principal, { view: 'here', entityId: SECOND }))).toEqual({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
+  });
 });
 
 const ids = (rows: readonly { id: string }[]) => rows.map((r) => r.id);

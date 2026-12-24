@@ -441,7 +441,12 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
     leaveTypes,
-    balances,
+    balances: balances.map(({ employeeId, leaveTypeId, leaveTypeName, days }) => ({
+      employeeId,
+      leaveTypeId,
+      leaveTypeName,
+      days,
+    })),
     requests,
     toDecide: await decisionFacts(ctx, waiting),
   });

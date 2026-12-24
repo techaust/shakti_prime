@@ -151,7 +151,7 @@ describe('a month of incentives', () => {
 
   it('gives Confirm the month the whole bar of a phone, with the file under More', async () => {
     expect(await page()).toMatch(
-      /<div class="mr-2 max-md:hidden"><button[^>]*>Download file<\/button><\/div><button[^>]*>Confirm the month</,
+      /<div class="mr-2 max-md:hidden"><button[^>]*><span[^>]*>Download file<\/span><\/button><\/div><button[^>]*><span[^>]*>Confirm the month</,
     );
     actions.readIncentiveMonthSummary.mockReturnValue(ok(summary({ confirmed: true })));
     const confirmed = await page();

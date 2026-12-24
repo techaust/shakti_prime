@@ -175,7 +175,8 @@ describe('Staff', () => {
       found([row({ joinedOn: '2027-01-20' }), row({ today: 'in' })]),
     );
     const html = await page({ view: 'here' });
-    expect(html.split('Joins on 20-01-2027')).toHaveLength(2);
+    // Once in the table, once in the same row on a phone.
+    expect(html.split('Joins on 20-01-2027')).toHaveLength(3);
     expect(html).toContain('In, on time');
     expect(await one(sheet({ joinedOn: '2027-01-20' }))).toContain('Joins on 20-01-2027.');
   });
