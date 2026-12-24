@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the review's 12 findings are mended and reported (24-12-2026); the security suite and the journeys are green on fresh databases |
-| Next step | seat 1's check of the fixes; then `feat/vs-shell` on `main` first, and the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | the last round is built (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights. It waits for the mended helper of `fix/fu-read-then-done`, and for the suite and the journeys on fresh databases after it |
+| Next step | the mended helper is merged here, the last checks run once on the final code, then `report: vs-prices last`; after it the prep with the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -455,6 +455,64 @@ The weight is the frame's, from the merge: `main` and the new shell both added t
 ### 24-12-2026, the lead: the check is accepted; the last mends
 
 13, 14, 16 and 17 now; 15 with the helper of `fix/fu-read-then-done`, which is this seat's own: when it stands, the screens of this area send `seen` for all six rows of its list (the approval, a dealer's terms, a kit's lines, the withdrawal of a list, an item, a pump's curve). 18 stays. `feat/vs-shell` is on `main` since 17:48 and `feat/vs-kit-rows` is reported: take both in, choose what stands where on a phone (its table names the Catalogue: the HSN code is no figure), measure the weights again, and give the list of pictures. Then `report: vs-prices last`; no further look but the lead's.
+
+### 24-12-2026, seat 9: the last round (lane 961, in the cloud, worktree `vs-prices`)
+
+**`seen` is built on both sides here, for all six rows of this area:** `pricing.list.approve`, `pricing.list.archive`, `sales.dealer_terms.set`, `catalogue.kit.update`, `catalogue.item.update`, `catalogue.pump_curve.set`, each command with its screen. `fix/fu-read-then-done` leaves these six out. `seen` may be left out for now, as the lead ruled there; who sends none (the item import, the journeys' seed) works as before, and no assistant holds one of these rights.
+
+**The findings**
+| # | What is so now | Held by |
+|---|---|---|
+| 13 | A change that never came into force is not told as one: a price's history holds what quotes used, and its first price is the one its list was made with | `catalogue-queries.test.ts`, `price-views.test.ts` |
+| 14 | The counts of Not priced, Changed and All follow each saved price | `price-sheet.test.tsx` |
+| 15 | Set a price, the dealers' forms, the item's, the kit's and the curve's say done only when what is read again is what was sent; after a lost answer they read first | `after-lost.test.tsx` |
+| 16 | A row read for one search is never put under another | `price-sheet.test.tsx` |
+| 17 | The command itself refuses a price on a list that was approved or withdrawn meanwhile, with its own sentence, before the database does | `as-read-prices.test.ts` |
+| 18 | Stays, as ruled | |
+
+Each mend, and each rule of `seen` below, was taken out once and its test was seen to fail.
+
+**What each press is held to, and what it does when that moved** (`as-read-prices.test.ts`, 20 cases on two connections; `as-read-forms.test.tsx`)
+| Press | What the page showed |
+|---|---|
+| Approve a list | how many have no price, and the last price another person set on each of up to five items or kits, the newest first |
+| Withdraw a list | its state |
+| A dealer's limit and days | both figures |
+| Save a kit | its name, code and lines |
+| Save an item, save a curve | every box of the form; every point |
+
+The press is refused, nothing is saved, the form or the question stays open with what was typed, and the notice says what stood and what stands. A box nobody touched follows what stands. An approver's own prices never hold up their own approval. Who may read no prices is refused with nothing told.
+
+**The approval, found while looking at it:** a price typed wrong and put right by the same person was shown as two prices. Only the last one of each item or kit is told now.
+
+**The review of the helper, on this side**
+- **H1:** no press here goes by a mark or by the time alone; every fact is written out. Where more than five prices were set since, the notice cannot show them all: the question closes, the page is read again and says so, and a second press without that look is refused (its test).
+- **M1:** the facts are those of the moment the question or the form opened, and the question's count comes from them. **M2:** `by` is taken from the newest row the facts were read from (a price, a kit's line, a point of the curve); where that row is not known, nobody is named. **M3:** the only transform is a sort. **M4:** no `Set`, no `Map`, no fact left optional. **L6:** `seen` holds names, selling prices and limits; no person's words, and no supplier rate.
+- **The lock:** new terms and the confirmation of an order could pass each other, each under a lock of its own. Terms and dues now wait under `lockDealerCredit()`, as the confirmation does; `orders.test.ts` holds it on two connections.
+
+**On a phone** (`feat/vs-kit-rows` taken in at `786c191b8`): the price stands at the right of its row and the HSN code in the line under it; with several tiers the first one leads. A dealer shows what is left at the right, how they stand, and *Enter dues* across the row. On a typed list the box has a line of its own, with the change at the right.
+
+**Weights:** every page is within its limit and none was raised. `/catalogue/kits` was 0.3 kB over: the two kept lists shared a page file and each downloaded the other's table. Now 194.1 of 195, and `/catalogue` 195.0 of 196.
+
+**Plans** (`EXPLAIN (ANALYZE)` as the application's role, 5,000 items): the prices others set last on a list 6.1 and 6.5 ms as the Executive who approves (60 and 67 ms as a Lead Converter, who never does); priced lists as before; the change log of one item 2.2 ms.
+
+**Decisions the brief did not settle**
+- A price a new list only copied, or one typed back to what it was, is not shown as a change.
+- At most five of the others' prices are shown (`PRICES_BY_OTHERS_SHOWN`); the page holds the rest.
+- When only the name of an item inside a kit changed, the notice names nobody: the kit's own rows did not change.
+
+**Known and left:** counts of a page whose reading began before a save was committed can be one behind until the next save.
+
+**Pictures for the prep,** each in `desktop-light`, `desktop-dark` and `phone`. None of this VM's is in a commit.
+- **To make:** `price-master-{executive,read-only,item,kits-empty}`, `price-list-{in-use,typed-down,approve}` (`price-master.spec.ts`); `catalogue-{items,item,add-item}`, `imports-new-items`, `tax-rates`, `tax-rates-one-company` (`catalogue.spec.ts`); `dealer-credit`, `dealer-credit-{dealer,nobody,attention,held,no-limit}` (`dealer-credit.spec.ts`); `order-without-prices`.
+- **To delete:** nothing more; the 12 no journey takes were deleted in the earlier round.
+- **To look at first:** on the phone `price-master-executive`, `price-master-item`, `price-list-typed-down` and `dealer-credit-attention`, whose rows are new; in light and dark `price-list-approve`.
+- **With `feat/vs-kit-rows`:** its own list holds here too, nearly every list on a phone and `/design`.
+
+**For the prep, besides**
+- `main` has moved past what is taken in here (`f5185a817`) and holds migrations up to 0476, so our three (0472 to 0474) move after its last one, with later journal times, and what they define is compared with `main`'s latest again.
+- `feat/vs-kit-rows` is held at `786c191b8`. Its later mend of a badge that breaks over two lines on a computer is not in; the Status of Items and Kits shows it.
+- `js-budget.json` still needs the owner's `checks-ok`.
 
 ## Review
 
