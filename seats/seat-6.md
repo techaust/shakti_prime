@@ -1,7 +1,15 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 17:21 UTC
+updated: 24-12-2026 17:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1026
+role: review
+branch: fix/fu-read-then-done
+run_file: docs/runs/phase7/fu-read-then-done.md
+wait_for: none
+done_when: review: fu-read-then-done helper mends
+note: Moved here from seat 15 (its account waits until 00:10): start now. The review you follow is not yours: it stands in the run file with its scenarios, take them one by one. The mends of your review alone, each by the way you found it, and the 12 faults you did not come to. Urgent: 75 commands wait for it.
 
 lane: 907
 role: review
