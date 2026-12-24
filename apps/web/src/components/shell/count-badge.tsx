@@ -1,7 +1,7 @@
 /**
  * How many things wait, beside the corner of an icon in the top bar (docs/08-design-system.md §5):
  * the icon stays whole, and up to 99+ fits before the next one. The button's own name says it in
- * words. `data-dynamic`: the count moves as things arrive, so pictures mask it.
+ * words. `data-dynamic`: the count moves as things arrive, so pictures leave it out (`snap.css`).
  */
 export function CountBadge({ children, testId }: { children: string; testId?: string }) {
   return (
