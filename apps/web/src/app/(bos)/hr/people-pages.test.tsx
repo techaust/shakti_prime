@@ -397,7 +397,8 @@ describe('Leave to decide', () => {
     );
     expect(page).toContain('2 people wait for an answer.');
     expect(page).toContain('2 of 4');
-    expect(page).toContain('Neha Saini and 1 more');
+    // As words that wrap: in a badge a long name made a phone's page wider than its screen.
+    expect(page).toMatch(/wrap-anywhere">Neha Saini and 1 more</);
     expect(page).toContain('1 day more than left');
     expect(page).not.toContain('still wait');
     expect(page).toContain('Approve the leave of Vikram Yadav');

@@ -1,6 +1,7 @@
 import {
   newId,
   type AttendanceDayDto,
+  type ExpenseApprovalLineDto,
   type ExpenseClaimDto,
   type ExpenseClaimProgressDto,
   type LeaveRequestRowDto,
@@ -619,7 +620,11 @@ describe('My work, Leave', () => {
 
 describe('My work, Claims', () => {
   const claims = async () => pageMarkup(await ClaimsPage());
-  const one = async (claim: ExpenseClaimDto, others: ExpenseClaimDto[] = []) => {
+  const one = async (
+    claim: ExpenseClaimDto,
+    others: ExpenseClaimDto[] = [],
+    lines: ExpenseApprovalLineDto[] = [],
+  ) => {
     actions.expenses.getMyExpenses.mockReturnValue(ok(expenses({ claims: [claim, ...others] })));
     actions.approval.readExpenseClaim.mockReturnValue(
       ok({
@@ -642,7 +647,7 @@ describe('My work, Claims', () => {
         reimbursedAt: null,
         mine: true,
         can: { managerApprove: false, accountsApprove: false, reject: false },
-        lines: [],
+        lines,
       }),
     );
     return pageMarkup(await ClaimPage({ params: Promise.resolve({ id: claim.id }) }));
@@ -671,6 +676,25 @@ describe('My work, Claims', () => {
     expect(await claims()).toContain('href="/my-work/claims/new"');
     actions.expenses.getMyExpenses.mockReturnValue(failed());
     expect(await claims()).toContain('Try again');
+  });
+
+  it('says of a spend that it has a receipt, where the claim is read', async () => {
+    const spend = (receiptFileId: string | null): ExpenseApprovalLineDto => ({
+      id: newId(),
+      category: 'fuel',
+      spentOn: '2026-12-21',
+      amount: '640.00',
+      description: 'Petrol, visits in Chomu',
+      receiptFileId,
+      project: null,
+      overLimit: false,
+      policyLimit: null,
+      overBy: null,
+    });
+    const signs = async (...lines: ExpenseApprovalLineDto[]) =>
+      (await one(claimOf(), [], lines)).match(/<\/svg>Receipt<\/span>/g)?.length ?? 0;
+    expect(await signs(spend(newId()), spend(null), spend(newId()))).toBe(2);
+    expect(await signs(spend(null))).toBe(0);
   });
 
   it('copies a claim turned down, until another claim holds its receipts', async () => {
