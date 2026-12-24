@@ -1,79 +1,73 @@
 'use client';
 
 import type {
-  AskSourceLabelDto,
   VoiceCommandDto,
   VoiceDraft,
-  VoiceFault,
   VoiceRoomMessage,
   VoiceSessionResponse,
-  VoiceState,
 } from '@shakti/contracts';
-import { Button, cn, Field, Select, Textarea } from '@shakti/ui';
+import { Button, cn } from '@shakti/ui';
+import { ICON_SIZE, TalkIcon } from '@shakti/ui/icons';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { draftDirective } from '../../actions/playbook';
+import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
-import { sourceHref } from '../../screens/ask';
+import type { SourceReader } from '../../screens/ask';
+import {
+  dayMinutesLeft,
+  microphoneProblem,
+  withCommands,
+  withSources,
+  type MicrophoneProblem,
+  type TalkLine,
+  type TalkMode,
+} from '../../screens/talk';
 import { FailureMessage } from '../screens/failure';
-import { signInAfter, useCommand, type CommandFailure } from '../screens/use-command';
-import { TypedQuestion } from './typed-question';
+import { signInAfter, type CommandFailure } from '../screens/use-command';
+import { Page } from '../shell/page';
+import type { Live } from './live-talk';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
-import { VoiceCommands, withCommands } from './voice-commands';
 
-type Mode = 'ask' | 'teach' | 'command';
+// The first page is light: what a talk, a request to confirm, a drafted rule or a typed question
+// needs is loaded when there is one (docs/03-roadmap-appendix/phase2.md §7.5). A start loads what
+// its talk shows before it joins the room.
+const loadTalk = () => import('./live-talk');
+const loadCommands = () => import('./voice-commands');
+const loadDrafts = () => import('./talk-drafts');
+const loadEnded = () => import('./talk-ended');
+const LiveTalk = dynamic(() => loadTalk().then((m) => m.LiveTalk));
+const VoiceCommands = dynamic(() => loadCommands().then((m) => m.VoiceCommands));
+const TalkDrafts = dynamic(() => loadDrafts().then((m) => m.TalkDrafts));
+const TalkEnded = dynamic(() => loadEnded().then((m) => m.TalkEnded));
+const TypedQuestion = dynamic(() => import('./typed-question').then((m) => m.TypedQuestion));
 
-/** The modes the start form offers, in its order (VC1 adds Command). */
-const MODES: readonly Mode[] = ['ask', 'teach', 'command'];
+/** The talks the first page offers, in its order (VC1 adds Command). */
+const TALKS: readonly TalkMode[] = ['ask', 'command', 'teach'];
+
 /** Why a talk ended: the worker's reasons, or the connection lost. */
 type EndReason = Extract<VoiceRoomMessage, { type: 'ended' }>['reason'] | 'lost';
 
-interface Caption {
-  id: number;
-  speaker: 'person' | 'shakti';
-  text: string;
-}
-
-interface Live {
-  room: VoiceRoom;
-  mode: Mode;
-  state: VoiceState;
-  /** What is wrong now, as the worker says: each has its own sentence. */
-  faults: readonly VoiceFault[];
-  /** The room is finding its way back after the network dropped. */
-  reconnecting: boolean;
-  /** The browser holds Shakti's voice until the person turns sound on. */
-  soundBlocked: boolean;
-  /** The minutes left in this talk, as the worker reports them. */
-  minutesLeft: number;
-  /** The day's minutes left when the talk started, and the talk's own longest length. */
-  dayMinutesAtStart: number;
-  talkMinutes: number;
-  captions: Caption[];
-  cards: AskSourceLabelDto[];
-  drafts: VoiceDraft[];
-}
-
-/** The longest typed question (`VoicePageMessage.text`). */
-const TEXT_MAX = 2000;
-
-/** The day's minutes left during a talk: those at its start, less the talk's minutes so far. */
-export function dayMinutesLeft(
-  live: Pick<Live, 'dayMinutesAtStart' | 'talkMinutes' | 'minutesLeft'>,
-) {
-  return Math.max(0, live.dayMinutesAtStart - (live.talkMinutes - live.minutesLeft));
+interface Ended {
+  reason: EndReason;
+  mode: TalkMode;
+  minutes: number;
+  recorded: boolean;
+  lines: readonly TalkLine[];
+  drafted: boolean;
 }
 
 /**
- * `/voice` (docs/03-roadmap-appendix/phase2.md §7.5): the recording question before each talk,
- * then the listening light, the captions, the cited records of an answer, Teach's drafts with a
- * Save on each, push-to-talk and a text box when speech does not work, with a sentence for what is
- * wrong (the person's connection, or which service). In a Command talk that box says that what is
- * typed is a request like a spoken one, waiting for the person's Confirm. When a talk cannot be held at all (not set up,
- * stopped for everyone, no minutes left today, a start that failed, a talk that broke off), a text
- * box asks Ask the Business instead (`TypedQuestion`). The minutes left today and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
- * come from the server again after every talk. The recording answer is cleared after every talk
- * and every failed start, so it is asked before each one.
+ * `/voice` (docs/03-roadmap-appendix/phase2.md §7.5): the three talks and the recording question,
+ * asked before each one with no answer filled in; the talk, with what Shakti is doing as the
+ * page's title; and what is left of it afterwards. What waits for the person, a spoken request to
+ * confirm (VC1) or a drafted rule to check, stands above the talk and stays when it ends.
+ *
+ * When a talk cannot be held at all (not set up, stopped for everyone, no minutes left today, a
+ * start that failed, a talk that broke off), a text box asks Ask the Business instead
+ * (`TypedQuestion`). The minutes left today and the minutes left in the talk are kept apart: the
+ * worker reports the talk's, and the day's come from the server again after every talk.
  */
 export function VoiceScreen({
   setUp,
@@ -82,6 +76,7 @@ export function VoiceScreen({
   minutesLeft,
   sessionMaxMinutes,
   companies,
+  reader,
   openCommands = [],
 }: {
   setUp: boolean;
@@ -92,25 +87,32 @@ export function VoiceScreen({
   minutesLeft: number;
   sessionMaxMinutes: number;
   companies: readonly { id: number; name: string }[];
+  reader: SourceReader;
   /** VC1: the person's open proposals of the last minutes, read under their sign-in. */
   openCommands?: readonly VoiceCommandDto[];
 }) {
   const t = useTranslations('voice');
-  const [mode, setMode] = useState<Mode>('ask');
+  const [mode, setMode] = useState<TalkMode>('ask');
   const [record, setRecord] = useState<'yes' | 'no' | undefined>();
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
+  const [microphone, setMicrophone] = useState<MicrophoneProblem | undefined>();
   const [live, setLive] = useState<Live | undefined>();
-  const [ended, setEnded] = useState<EndReason | undefined>();
+  const [ended, setEnded] = useState<Ended | undefined>();
   const [stopped, setStopped] = useState(stoppedAtFirst);
   /** A talk could not be held: the text box shows until one is. */
   const [typing, setTyping] = useState(false);
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
-  const [commands, setCommands] = useState<VoiceCommandDto[]>([...openCommands]);
-  const captionId = useRef(0);
-  // The room of the talk under way, left when the talk ends or the page closes.
+  const [commands, setCommands] = useState<readonly VoiceCommandDto[]>(openCommands);
+  const [drafts, setDrafts] = useState<readonly VoiceDraft[]>([]);
+  const body = useRef<HTMLDivElement>(null);
+  // The room of the talk under way, left when the talk ends or the page closes; the talk as it
+  // stands, for what its end keeps; and whether the button to talk is held now.
   const roomRef = useRef<VoiceRoom | undefined>(undefined);
+  const talk = useRef<{ live: Live; recorded: boolean; drafted: boolean } | undefined>(undefined);
+  const lineId = useRef(0);
+  const holding = useRef(false);
 
   useEffect(
     () => () => {
@@ -119,6 +121,15 @@ export function VoiceScreen({
     },
     [],
   );
+
+  // The buttons that began or ended a talk go with it: the focus goes to what took their place.
+  const phase = live !== undefined ? 'talk' : ended !== undefined ? 'ended' : 'start';
+  const shownPhase = useRef(phase);
+  useEffect(() => {
+    if (shownPhase.current === phase) return;
+    shownPhase.current = phase;
+    body.current?.focus();
+  }, [phase]);
 
   function fail(error: string) {
     const to = signInAfter(error, window.location.pathname);
@@ -136,19 +147,42 @@ export function VoiceScreen({
   }
 
   /** A start that did not become a talk: the recording question is asked again, or typing helps. */
-  function failStart(error: string) {
+  function notStarted() {
     setRecord(undefined);
     setTyping(true);
+  }
+  function failStart(error: string) {
+    notStarted();
     fail(error);
   }
 
-  /** Leaves the room, if this talk still holds it, and shows the start form with the reason. */
+  /** Changes the talk under way, if this room is still its room. */
+  function change(room: VoiceRoom, next: (live: Live) => Live) {
+    if (roomRef.current !== room || talk.current === undefined) return;
+    const now = next(talk.current.live);
+    talk.current = { ...talk.current, live: now };
+    setLive(now);
+  }
+
+  /** Leaves the room, if this talk still holds it, and shows what is left of the talk. */
   function finish(room: VoiceRoom, reason: EndReason) {
     if (roomRef.current !== room) return;
     roomRef.current = undefined;
     void room.leave();
+    const last = talk.current;
+    talk.current = undefined;
     setLive(undefined);
-    setEnded(reason);
+    if (last !== undefined) {
+      setEnded({
+        reason,
+        mode: last.live.mode,
+        minutes: Math.max(1, Math.round((Date.now() - last.live.startedAt) / 60_000)),
+        // Only a Teach talk is ever kept, and only with a yes.
+        recorded: last.recorded && last.live.mode === 'teach',
+        lines: last.live.lines,
+        drafted: last.drafted,
+      });
+    }
     if (reason === 'failed' || reason === 'lost') setTyping(true);
     // Asked again before the next talk; the day's minutes as the server now counts them.
     setRecord(undefined);
@@ -157,72 +191,68 @@ export function VoiceScreen({
 
   function onMessage(room: VoiceRoom, message: VoiceRoomMessage) {
     if (roomRef.current !== room) return;
-    if (message.type === 'ended') {
-      finish(room, message.reason);
-      return;
+    switch (message.type) {
+      case 'ended':
+        finish(room, message.reason);
+        return;
+      case 'command':
+        // VC1: a filing names its group only; its proposals are read under the person's sign-in.
+        void readVoiceCommands({ groupId: message.groupId })
+          .then((read) => {
+            if (read.ok) setCommands((current) => withCommands(current, read.data));
+          })
+          .catch(() => undefined);
+        return;
+      case 'draft':
+        if (talk.current !== undefined) talk.current.drafted = true;
+        setDrafts((all) =>
+          all.some((draft) => draft.id === message.draft.id) ? all : [...all, message.draft],
+        );
+        return;
+      case 'state':
+        // A weak connection: the microphone is on only while the button is held. A reply can end
+        // while the person already holds it for the next question.
+        if (message.state === 'push_to_talk' && !holding.current)
+          void room.setMicrophone(false).catch(() => undefined);
+        change(room, (now) => ({
+          ...now,
+          state: message.state,
+          byHand: message.state === 'push_to_talk' || (now.byHand && message.state !== 'listening'),
+        }));
+        return;
+      case 'faults':
+        change(room, (now) => ({ ...now, faults: message.faults }));
+        return;
+      case 'minutes':
+        change(room, (now) => ({ ...now, minutesLeft: message.minutesLeft }));
+        return;
+      case 'caption':
+        lineId.current += 1;
+        change(room, (now) => ({
+          ...now,
+          lines: [
+            ...now.lines,
+            { id: lineId.current, speaker: message.speaker, text: message.text, sources: [] },
+          ],
+        }));
+        return;
+      case 'cards':
+        change(room, (now) => ({ ...now, lines: withSources(now.lines, message.cards) }));
     }
-    // VC1: a filing names its group only; its proposals are read under the person's own sign-in.
-    if (message.type === 'command') {
-      void readVoiceCommands({ groupId: message.groupId })
-        .then((read) => {
-          if (read.ok) {
-            setCommands((current) => withCommands(current, read.data));
-          }
-        })
-        .catch(() => undefined);
-      return;
-    }
-    // A weak connection: the microphone is on only while the hold button is held.
-    if (message.type === 'state' && message.state === 'push_to_talk') {
-      void room.setMicrophone(false);
-    }
-    setLive((current) => {
-      if (current === undefined) return current;
-      switch (message.type) {
-        case 'state':
-          return { ...current, state: message.state };
-        case 'faults':
-          return { ...current, faults: message.faults };
-        case 'minutes':
-          return { ...current, minutesLeft: message.minutesLeft };
-        case 'caption':
-          captionId.current += 1;
-          return {
-            ...current,
-            captions: [
-              ...current.captions,
-              { id: captionId.current, speaker: message.speaker, text: message.text },
-            ],
-          };
-        case 'cards':
-          return { ...current, cards: message.cards };
-        case 'draft':
-          return { ...current, drafts: [...current.drafts, message.draft] };
-      }
-    });
   }
 
   function onConnection(room: VoiceRoom, connection: VoiceConnection) {
-    if (roomRef.current !== room) return;
     if (connection === 'lost') {
       finish(room, 'lost');
       return;
     }
-    setLive((current) =>
-      current === undefined ? current : { ...current, reconnecting: connection === 'reconnecting' },
-    );
+    change(room, (now) => ({ ...now, reconnecting: connection === 'reconnecting' }));
   }
 
-  function onSoundBlocked(room: VoiceRoom, soundBlocked: boolean) {
-    if (roomRef.current !== room) return;
-    setLive((current) => (current === undefined ? current : { ...current, soundBlocked }));
-  }
-
-  async function start(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function start() {
     if (record === undefined || starting) return;
     setFailure(undefined);
-    setEnded(undefined);
+    setMicrophone(undefined);
     // A browser that cannot hold a talk: nothing is started on the BOS either.
     if (!voiceSupported()) {
       failStart('voice_browser');
@@ -231,6 +261,13 @@ export function VoiceScreen({
     const connector = voiceRoomConnector();
     setStarting(true);
     try {
+      // What the talk shows comes first: without it, no talk is begun that nobody could follow.
+      await Promise.all([
+        loadTalk(),
+        loadEnded(),
+        ...(mode === 'command' ? [loadCommands()] : []),
+        ...(mode === 'teach' ? [loadDrafts()] : []),
+      ]);
       const response = await fetch('/api/v1/voice/session', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -253,22 +290,27 @@ export function VoiceScreen({
         return;
       }
       roomRef.current = room;
+      holding.current = false;
       setLeft(session.limits.minutesRemainingToday);
       setTyping(false);
-      setLive({
+      setEnded(undefined);
+      const begun: Live = {
         room,
         mode,
+        startedAt: Date.now(),
         state: 'listening',
+        asking: true,
+        byHand: false,
         faults: [],
         reconnecting: false,
         soundBlocked: false,
         minutesLeft: session.limits.maxSessionMinutes,
         dayMinutesAtStart: session.limits.minutesRemainingToday,
         talkMinutes: session.limits.maxSessionMinutes,
-        captions: [],
-        cards: [],
-        drafts: [],
-      });
+        lines: [],
+      };
+      talk.current = { live: begun, recorded: record === 'yes', drafted: false };
+      setLive(begun);
       // After the talk is shown: the room hands each handler what came before it.
       room.onMessage((message) => {
         onMessage(room, message);
@@ -276,25 +318,30 @@ export function VoiceScreen({
       room.onConnection((connection) => {
         onConnection(room, connection);
       });
-      // The worker hears the person through the same connection, so it is told, and goes on with the
-      // button and typed questions.
+      // The worker hears the person through the same connection, so it is told, and goes on with
+      // the button and typed questions.
       room.onWeakConnection(() => {
-        if (roomRef.current === room) void room.send({ type: 'weak_connection' });
+        if (roomRef.current === room)
+          void room.send({ type: 'weak_connection' }).catch(() => undefined);
       });
-      room.onSoundBlocked((blocked) => {
-        onSoundBlocked(room, blocked);
+      room.onSoundBlocked((soundBlocked) => {
+        change(room, (now) => ({ ...now, soundBlocked }));
       });
       try {
         await room.setMicrophone(true);
-      } catch {
-        // The person said no to the microphone, or the browser has none.
-        if (roomRef.current === room) {
-          roomRef.current = undefined;
-          void room.leave();
-          setLive(undefined);
-          failStart('voice_microphone');
-          void refreshToday();
-        }
+        change(room, (now) => ({ ...now, asking: false }));
+      } catch (error) {
+        // The person or the browser said no to the microphone, or there is none.
+        if (roomRef.current !== room) return;
+        roomRef.current = undefined;
+        talk.current = undefined;
+        void room.leave();
+        setLive(undefined);
+        notStarted();
+        const problem = microphoneProblem(error);
+        if (problem === undefined) fail('voice_microphone');
+        else setMicrophone(problem);
+        void refreshToday();
       }
     } catch {
       failStart('voice_connection');
@@ -303,39 +350,138 @@ export function VoiceScreen({
     }
   }
 
-  function end() {
-    const room = roomRef.current;
-    if (room !== undefined) finish(room, 'ended');
-  }
+  const canTalk = setUp && !stopped;
+  const instead = live === undefined && canAsk && (typing || !canTalk || left === 0);
+  const today = t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) });
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <p className="text-text-muted text-sm" role="status">
-        {t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) })}
-      </p>
-      {live !== undefined ? (
-        <LiveTalk live={live} companies={companies} onEnd={end} />
-      ) : !setUp || stopped ? (
-        <p role="status">{t(setUp ? 'stopped' : 'notSetUp')}</p>
-      ) : (
-        <StartForm
-          mode={mode}
-          record={record}
-          starting={starting}
-          sessionMaxMinutes={talkLength}
-          noMinutes={left === 0}
-          ended={ended}
-          failure={failure}
-          onMode={setMode}
-          onRecord={setRecord}
-          onStart={(e) => void start(e)}
-        />
-      )}
-      {live === undefined && canAsk && (typing || stopped || !setUp || left === 0) ? (
-        <TypedQuestion />
-      ) : null}
-      <VoiceCommands commands={commands} onChange={setCommands} />
-    </div>
+    <Page
+      width="detail"
+      title={live !== undefined ? <TalkState live={live} /> : t(ended ? 'ended.title' : 'title')}
+      description={
+        live !== undefined
+          ? `${live.asking ? `${t('live.asking.detail')} ` : ''}${t('live.talkMinutesLeft', { minutes: live.minutesLeft })}. ${today}.`
+          : ended !== undefined
+            ? [
+                ended.reason === 'ended' ? '' : t(`ended.${ended.reason}`),
+                t('ended.lasted', { minutes: ended.minutes }),
+                t(ended.recorded ? 'ended.recording' : 'ended.noRecording'),
+              ]
+                .filter((sentence) => sentence !== '')
+                .join(' ')
+            : t('intro')
+      }
+      {...(ended !== undefined && live === undefined && canTalk && left > 0
+        ? {
+            primary: (
+              <Button
+                onClick={() => {
+                  setEnded(undefined);
+                }}
+              >
+                <TalkIcon aria-hidden />
+                {t('ended.againButton')}
+              </Button>
+            ),
+          }
+        : {})}
+    >
+      <div
+        ref={body}
+        tabIndex={-1}
+        role="group"
+        aria-label={t(
+          phase === 'start' ? 'title' : phase === 'talk' ? 'live.heading' : 'ended.title',
+        )}
+        className="flex min-w-0 flex-col gap-6 outline-none"
+      >
+        {live !== undefined || canTalk ? null : (
+          <NoticeBand
+            tone="plain"
+            title={setUp ? t('stopped.title') : t('notSetUp')}
+            {...(setUp || canAsk
+              ? {
+                  detail: [setUp ? t('stopped.detail') : '', canAsk ? t('write') : '']
+                    .filter((sentence) => sentence !== '')
+                    .join(' '),
+                }
+              : {})}
+          />
+        )}
+        {commands.length === 0 ? null : (
+          <VoiceCommands commands={commands} onChange={setCommands} />
+        )}
+        {drafts.length === 0 ? null : <TalkDrafts drafts={drafts} companies={companies} />}
+        {live !== undefined ? (
+          <LiveTalk
+            live={live}
+            reader={reader}
+            onHold={(held) => {
+              holding.current = held;
+              void live.room.setMicrophone(held).catch(() => undefined);
+              void live.room.send({ type: 'push_to_talk', held }).catch(() => undefined);
+            }}
+            onEnd={() => {
+              finish(live.room, 'ended');
+            }}
+          />
+        ) : ended !== undefined ? (
+          <TalkEnded
+            mode={ended.mode}
+            lines={ended.lines}
+            drafted={ended.drafted}
+            reader={reader}
+          />
+        ) : canTalk ? (
+          <StartForm
+            mode={mode}
+            record={record}
+            starting={starting}
+            noMinutes={left === 0}
+            failure={failure}
+            microphone={microphone}
+            onMode={setMode}
+            onRecord={setRecord}
+            onStart={() => void start()}
+          />
+        ) : null}
+        {live === undefined ? (
+          <p className="text-text-muted" role="status">
+            {today}
+            {canTalk && left > 0 ? `. ${t('sessionLength', { minutes: talkLength })}` : '.'}
+          </p>
+        ) : null}
+        {instead ? <TypedQuestion reader={reader} /> : null}
+      </div>
+    </Page>
+  );
+}
+
+/** What Shakti is doing, in words, as the title of a talk; read out as it changes. */
+function TalkState({ live }: { live: Live }) {
+  const t = useTranslations('voice.live');
+  const state = live.asking && live.state === 'listening' ? 'asking' : live.state;
+  const moves = state === 'listening' || state === 'speaking';
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        aria-hidden
+        className={cn(
+          'size-3 shrink-0 rounded-full',
+          moves && 'animate-pulse motion-reduce:animate-none',
+          state === 'listening'
+            ? 'bg-success'
+            : state === 'speaking'
+              ? 'bg-accent'
+              : state === 'thinking'
+                ? 'bg-warning'
+                : 'bg-text-muted',
+        )}
+      />
+      <span role="status" className="min-w-0">
+        {state === 'asking' ? t('asking.title') : t(state)}
+      </span>
+    </span>
   );
 }
 
@@ -343,406 +489,84 @@ function StartForm({
   mode,
   record,
   starting,
-  sessionMaxMinutes,
   noMinutes,
-  ended,
   failure,
+  microphone,
   onMode,
   onRecord,
   onStart,
 }: {
-  mode: Mode;
+  mode: TalkMode;
   record: 'yes' | 'no' | undefined;
   starting: boolean;
-  sessionMaxMinutes: number;
   noMinutes: boolean;
-  ended: EndReason | undefined;
   failure: CommandFailure | undefined;
-  onMode: (mode: Mode) => void;
+  /** The last start had no microphone, and why. */
+  microphone: MicrophoneProblem | undefined;
+  onMode: (mode: TalkMode) => void;
   onRecord: (record: 'yes' | 'no') => void;
-  onStart: (e: SyntheticEvent<HTMLFormElement>) => void;
+  onStart: () => void;
 }) {
   const t = useTranslations('voice');
+  const waitsFor = starting
+    ? t('start.starting')
+    : noMinutes
+      ? t('start.noMinutes')
+      : record === undefined
+        ? t('start.answerFirst')
+        : '';
   return (
     <form
-      onSubmit={onStart}
-      aria-labelledby="voice-start"
-      className="flex max-w-2xl flex-col gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onStart();
+      }}
+      className="flex min-w-0 flex-col gap-6"
     >
-      <h2 id="voice-start" className="text-h3">
-        {ended === undefined ? t('start.heading') : t('ended.again')}
-      </h2>
-      {ended === undefined ? null : (
-        <p role="status" className="text-text-muted text-sm">
-          {t(`ended.${ended}`)}
-        </p>
+      {microphone === undefined ? null : (
+        <NoticeBand
+          tone="failed"
+          title={t(`microphone.${microphone}.title`)}
+          detail={t(`microphone.${microphone}.detail`)}
+        />
       )}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-medium">{t('start.mode')}</legend>
-        {MODES.map((m) => (
-          <label key={m} className="flex items-start gap-3">
-            <input
-              type="radio"
-              name="mode"
-              value={m}
-              checked={mode === m}
-              onChange={() => {
-                onMode(m);
-              }}
-              className="accent-accent mt-1 size-4 shrink-0"
-            />
-            <span className="flex flex-col">
-              <span>{t(`start.${m}`)}</span>
-              <span className="text-text-muted text-sm">{t(`start.${m}Hint`)}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className="flex flex-col gap-2" aria-describedby="voice-recording-hint">
-        <legend className="mb-1 font-medium">{t('start.recording')}</legend>
-        <p id="voice-recording-hint" className="text-text-muted text-sm">
-          {t('start.recordingHint')}
-        </p>
-        {(['yes', 'no'] as const).map((r) => (
-          <label key={r} className="inline-flex min-h-8 items-center gap-3">
-            <input
-              type="radio"
-              name="record"
-              value={r}
-              checked={record === r}
-              required
-              onChange={() => {
-                onRecord(r);
-              }}
-              className="accent-accent size-4"
-            />
-            {r === 'yes' ? t('start.recordYes') : t('start.recordNo')}
-          </label>
-        ))}
-      </fieldset>
-      <p className="text-text-muted text-sm">
-        {t('sessionLength', { minutes: sessionMaxMinutes })}
-      </p>
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <RadioField
+          legend={t('start.mode')}
+          name="mode"
+          value={mode}
+          onValueChange={onMode}
+          options={TALKS.map((talk) => ({
+            value: talk,
+            label: <span className="font-medium">{t(`start.${talk}`)}</span>,
+            detail: t(`start.${talk}Hint`),
+          }))}
+        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <RadioField
+            legend={t('start.recording')}
+            name="record"
+            look="chips"
+            value={record}
+            onValueChange={onRecord}
+            options={[
+              { value: 'yes', label: t('start.recordYes') },
+              { value: 'no', label: t('start.recordNo') },
+            ]}
+          />
+          <p className="text-text-muted text-body-dense">{t('start.recordingHint')}</p>
+        </div>
+      </div>
       <FailureMessage failure={failure} />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={record === undefined || starting || noMinutes}>
+          <TalkIcon aria-hidden className={ICON_SIZE.inline} />
           {t('start.startButton')}
         </Button>
-        <p role="status" aria-live="polite" className="text-text-muted text-sm">
-          {starting ? t('start.starting') : record === undefined ? t('start.answerFirst') : ''}
+        <p role="status" className="text-text-muted">
+          {waitsFor}
         </p>
       </div>
     </form>
-  );
-}
-
-export function LiveTalk({
-  live,
-  companies,
-  onEnd,
-}: {
-  live: Live;
-  companies: readonly { id: number; name: string }[];
-  onEnd: () => void;
-}) {
-  const t = useTranslations('voice');
-  const [text, setText] = useState('');
-  const pushToTalk = live.state === 'push_to_talk';
-
-  function hold(on: boolean) {
-    void live.room.setMicrophone(on);
-    void live.room.send({ type: 'push_to_talk', held: on });
-  }
-
-  function send(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const words = text.trim();
-    if (words === '') return;
-    void live.room.send({ type: 'text', text: words });
-    setText('');
-  }
-
-  return (
-    <section aria-labelledby="voice-live" className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="voice-live" className="text-h3">
-          {t('live.heading')}
-        </h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-text-muted text-sm">
-            {t('live.talkMinutesLeft', { minutes: live.minutesLeft })}
-          </p>
-          <Button variant="secondary" onClick={onEnd}>
-            {t('live.end')}
-          </Button>
-        </div>
-      </div>
-      <p role="status" aria-label={t('live.light')} className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={cn(
-            'inline-block size-3 rounded-full',
-            live.state === 'listening' && 'bg-success animate-pulse',
-            live.state === 'thinking' && 'bg-warning',
-            live.state === 'speaking' && 'bg-accent',
-            live.state === 'push_to_talk' && 'bg-text-muted',
-          )}
-        />
-        <span className="font-medium">{t(`live.${live.state}`)}</span>
-      </p>
-      <p role="status" className="text-sm empty:hidden">
-        {live.reconnecting ? t('live.reconnecting') : ''}
-      </p>
-      <div role="status" className="flex flex-col gap-1 empty:hidden">
-        {live.faults.map((fault) => (
-          <p key={fault} className="text-sm">
-            {t(`live.fault.${fault}`)}
-          </p>
-        ))}
-      </div>
-      {live.soundBlocked ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">{t('live.soundBlocked')}</p>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void live.room.startSound();
-            }}
-          >
-            {t('live.turnOnSound')}
-          </Button>
-        </div>
-      ) : null}
-
-      <section aria-label={t('live.captions')} className="flex flex-col gap-2">
-        {live.captions.length === 0 ? (
-          <p className="text-text-muted text-sm">{t('live.noCaptions')}</p>
-        ) : (
-          <ol aria-live="polite" className="flex flex-col gap-2">
-            {live.captions.map((c) => (
-              <li
-                key={c.id}
-                className={cn(
-                  'max-w-prose rounded-md px-3 py-2 break-words',
-                  c.speaker === 'person' ? 'bg-surface-2 self-end' : 'border-border border',
-                )}
-              >
-                <span className="text-text-muted block text-xs">
-                  {c.speaker === 'person' ? t('live.you') : t('live.shakti')}
-                </span>
-                {c.text}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      {live.cards.length === 0 ? null : <Cards cards={live.cards} />}
-
-      {pushToTalk ? (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm">{t('live.holdOrType')}</p>
-          <div>
-            <Button
-              onPointerDown={() => {
-                hold(true);
-              }}
-              onPointerUp={() => {
-                hold(false);
-              }}
-              onPointerLeave={() => {
-                hold(false);
-              }}
-              onKeyDown={(e) => {
-                if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) hold(true);
-              }}
-              onKeyUp={(e) => {
-                if (e.key === ' ' || e.key === 'Enter') hold(false);
-              }}
-            >
-              {t('live.holdToTalk')}
-            </Button>
-          </div>
-          <form onSubmit={send} className="flex max-w-2xl flex-col gap-3">
-            <Field
-              id="voice-text"
-              // In a Command talk typed words are filed like spoken ones, so the box says so.
-              {...(live.mode === 'command'
-                ? { label: t('live.typeRequest'), helper: t('live.typeRequestHint') }
-                : { label: t('live.typeLabel') })}
-            >
-              <Textarea
-                rows={2}
-                maxLength={TEXT_MAX}
-                value={text}
-                onChange={(e) => {
-                  setText(e.target.value);
-                }}
-              />
-            </Field>
-            <div>
-              <Button type="submit" variant="secondary" disabled={text.trim() === ''}>
-                {t('live.send')}
-              </Button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-
-      {live.mode === 'teach' ? (
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void live.room.send({ type: 'make_drafts' });
-            }}
-          >
-            {t('live.makeDrafts')}
-          </Button>
-        </div>
-      ) : null}
-      {live.drafts.length === 0 ? null : <Drafts drafts={live.drafts} companies={companies} />}
-    </section>
-  );
-}
-
-/** The records an answer comes from, each a link to its screen where it has one. */
-function Cards({ cards }: { cards: readonly AskSourceLabelDto[] }) {
-  const t = useTranslations('voice');
-  const ask = useTranslations('ask');
-  return (
-    <section aria-label={t('live.cards')} className="flex flex-col gap-2">
-      <h3 className="text-text-muted text-sm font-medium">{t('live.cards')}</h3>
-      <ul className="flex flex-wrap gap-2">
-        {cards.map((card) => {
-          const href = sourceHref(card);
-          const words = card.label ?? ask(`kind.${card.kind}`);
-          return (
-            <li
-              key={card.id}
-              className="border-border bg-surface flex min-w-40 flex-col rounded-md border px-3 py-2 text-sm"
-            >
-              <span className="text-text-muted text-xs">{ask(`kind.${card.kind}`)}</span>
-              {href === undefined ? (
-                <span>{words}</span>
-              ) : (
-                <a href={href} className="text-accent-text underline-offset-2 hover:underline">
-                  {words}
-                </a>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-/** Teach's drafts: each saved by the person, through the Playbook's own command. */
-function Drafts({
-  drafts,
-  companies,
-}: {
-  drafts: readonly VoiceDraft[];
-  companies: readonly { id: number; name: string }[];
-}) {
-  const t = useTranslations('voice');
-  return (
-    <section aria-labelledby="voice-drafts" className="flex flex-col gap-3">
-      <h3 id="voice-drafts" className="text-h3">
-        {t('drafts.heading')}
-      </h3>
-      <p className="text-text-muted text-sm">{t('drafts.intro')}</p>
-      <ul className="flex flex-col gap-3">
-        {drafts.map((draft) => (
-          <li key={draft.id}>
-            <DraftCard draft={draft} companies={companies} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function DraftCard({
-  draft,
-  companies,
-}: {
-  draft: VoiceDraft;
-  companies: readonly { id: number; name: string }[];
-}) {
-  const t = useTranslations('voice');
-  const playbook = useTranslations('playbook');
-  const save = useCommand(draftDirective);
-  const [company, setCompany] = useState(companies[0]?.id ?? 1);
-  const [saved, setSaved] = useState(false);
-  return (
-    <article
-      aria-label={draft.title}
-      className="border-border bg-surface flex flex-col gap-2 rounded-md border p-4"
-    >
-      <p className="text-text-muted text-xs">
-        {t('drafts.kind', {
-          type: playbook(`type.${draft.type}`),
-          audience: playbook(`audience.${draft.audience}`),
-        })}
-      </p>
-      <h4 className="font-medium break-words">{draft.title}</h4>
-      <p className="break-words whitespace-pre-line">{draft.text}</p>
-      {saved ? (
-        <p role="status" className="text-sm">
-          {t('drafts.saved')}
-        </p>
-      ) : (
-        <form
-          className="flex flex-wrap items-center gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.run(
-              {
-                entityId: company,
-                type: draft.type,
-                audience: draft.audience,
-                title: draft.title,
-                text: draft.text,
-              },
-              () => {
-                setSaved(true);
-              },
-            );
-          }}
-        >
-          {companies.length > 1 ? (
-            <Field
-              id={`voice-draft-company-${draft.id}`}
-              label={t('drafts.company')}
-              actions={
-                <Button type="submit" disabled={save.pending}>
-                  {t('drafts.save')}
-                </Button>
-              }
-            >
-              <Select
-                value={company}
-                onChange={(e) => {
-                  setCompany(Number(e.target.value));
-                }}
-              >
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : (
-            <Button type="submit" disabled={save.pending}>
-              {t('drafts.save')}
-            </Button>
-          )}
-          <FailureMessage failure={save.failure} />
-        </form>
-      )}
-    </article>
   );
 }

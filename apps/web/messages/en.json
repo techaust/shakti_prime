@@ -9936,105 +9936,156 @@
   },
   "voice": {
     "title": "Talk to Shakti",
-    "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet.",
-    "stopped": "Talking to Shakti is stopped for everyone right now.",
+    "intro": "Speak as you like, in Hindi or English. Shakti answers aloud, and the words appear on the screen.",
+    "notSetUp": "Talking to Shakti is not set up yet",
+    "stopped": {
+      "title": "Talking to Shakti is stopped for everyone right now",
+      "detail": "An Executive can start it again."
+    },
+    "write": "You can still ask in writing below.",
     "typed": {
-      "heading": "Type your question instead",
+      "heading": "Ask in writing instead",
       "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
     },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
     "sessionLength": "A talk lasts at most {minutes, plural, one {# minute} other {# minutes}}.",
     "start": {
-      "heading": "Start a talk",
       "mode": "What would you like to do?",
       "ask": "Ask about the business",
-      "askHint": "Shakti answers from the records you can see, and shows where each answer comes from.",
-      "teach": "Teach Shakti how we work",
-      "teachHint": "Shakti asks you questions, then drafts Playbook rules for you to check and save.",
-      "recording": "May Shakti keep a recording of this talk?",
-      "recordingHint": "A recording is kept only for a Teach talk, in the Knowledge Vault, for the Executive only.",
-      "recordYes": "Yes, keep a recording",
-      "recordNo": "No recording",
-      "answerFirst": "Answer the recording question to start.",
-      "startButton": "Start talking",
-      "starting": "Starting the talk…",
+      "askHint": "“Which orders are not sent yet?” The answer comes from the records you can see.",
       "command": "Tell Shakti what to set up",
-      "commandHint": "Say a callback, a follow-up or who should take a lead. You confirm each one on the screen before it is done."
+      "commandHint": "“Give this lead to Rohit.” Nothing is done until you confirm it on the screen.",
+      "teach": "Teach Shakti how we work",
+      "teachHint": "Shakti asks, you explain. Rules for the Playbook come out of it, for you to check.",
+      "recording": "May Shakti keep a recording of this talk?",
+      "recordingHint": "Only a talk that teaches is ever kept, in Files, for Executives only.",
+      "recordYes": "Yes, keep it",
+      "recordNo": "No recording",
+      "answerFirst": "Answer the question about the recording first.",
+      "noMinutes": "Today’s minutes are used up. You can talk again tomorrow.",
+      "startButton": "Start talking",
+      "starting": "Starting the talk…"
+    },
+    "microphone": {
+      "refused": {
+        "title": "The browser did not let Shakti use the microphone",
+        "detail": "Press the sign beside the page’s address at the top of the browser, set Microphone to Allow, and start again. On a phone, also check in the phone’s settings that the browser may use the microphone."
+      },
+      "none": {
+        "title": "No microphone was found",
+        "detail": "Connect a headset or a microphone, or use your phone, and start again."
+      },
+      "busy": {
+        "title": "The microphone is in use",
+        "detail": "Close the other call or app that uses it, and start again."
+      }
     },
     "live": {
       "heading": "Your talk",
-      "light": "What Shakti is doing",
-      "listening": "Listening",
-      "thinking": "Thinking",
-      "speaking": "Speaking",
+      "listening": "Shakti is listening",
+      "thinking": "Shakti is thinking",
+      "speaking": "Shakti is speaking",
       "push_to_talk": "Hold the button to speak",
+      "talkMinutesLeft": "{minutes, plural, =0 {No time left in this talk} one {# minute left in this talk} other {# minutes left in this talk}}",
       "captions": "What was said",
       "you": "You",
       "shakti": "Shakti",
-      "noCaptions": "Start speaking. Your words and Shakti's answers appear here.",
+      "noCaptions": "Speak, or type below. Your words and Shakti’s answers appear here.",
       "holdToTalk": "Hold to talk",
-      "holdOrType": "Hold the button to speak, or type below.",
+      "holdOrType": "Hold the button while you speak, or type. Your talk goes on.",
       "fault": {
         "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
         "voice": "Shakti cannot speak right now, so read the answers here.",
         "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
         "network": "Your connection has been weak in this talk."
       },
-      "typeLabel": "Type instead",
-      "typeRequest": "Type what to set up",
-      "typeRequestHint": "What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.",
+      "typeLabel": "Or type it here",
+      "typeRequest": "Or type what to set up",
+      "typeRequestHint": "Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
-      "end": "End talk",
+      "makeDraftsHint": "Shakti writes the rules it has heard so far. The talk goes on.",
+      "end": "End the talk",
       "cards": "Where this comes from",
-      "reconnecting": "The connection dropped. Joining the talk again…",
-      "soundBlocked": "Your browser has paused Shakti's voice. Turn on sound to hear the answers.",
+      "reconnecting": {
+        "title": "The connection dropped",
+        "detail": "Joining the talk again…"
+      },
+      "soundBlocked": {
+        "title": "Your browser has paused Shakti’s voice",
+        "detail": "Turn on sound to hear the answers."
+      },
       "turnOnSound": "Turn on sound",
-      "talkMinutesLeft": "{minutes, plural, =0 {No time left in this talk} one {# minute left in this talk} other {# minutes left in this talk}}"
+      "asking": {
+        "title": "Waiting for the microphone",
+        "detail": "If the browser asks, allow it."
+      },
+      "holding": "Let go when you have finished",
+      "notSent": "This was not sent. Send it again."
     },
     "drafts": {
-      "heading": "Drafts to check",
-      "intro": "Check each draft. Saving adds it to the Playbook as a draft for the Executive to approve.",
-      "company": "Company",
-      "save": "Save draft",
-      "saved": "Saved to the Playbook as a draft.",
-      "kind": "{type} for {audience}"
+      "heading": "{count, plural, one {One rule to check} other {# rules to check}}",
+      "intro": "A rule you keep goes to the Playbook, where an Executive approves it. A rule you do not keep is gone when you leave this page.",
+      "name": "Short name",
+      "text": "The rule",
+      "nameMissing": "Give the rule a short name.",
+      "textMissing": "Write the rule.",
+      "company": "For",
+      "kind": "{type} for {audience}",
+      "keep": "Keep this rule",
+      "leaveOut": "Leave it out",
+      "kept": "“{title}” waits in the Playbook.",
+      "open": "Open the rule",
+      "leftOut": "“{title}” is left out.",
+      "allChecked": "Every rule is checked"
     },
     "ended": {
+      "title": "The talk has ended",
       "time_up": "This talk reached its time.",
-      "day_limit": "Today's time for talking is used up. You can talk again tomorrow.",
-      "ended": "This talk has ended.",
-      "failed": "This talk stopped because something went wrong. Please start again.",
-      "lost": "The connection was lost, so this talk ended. Start again when your network is back.",
-      "again": "Start another talk"
+      "day_limit": "Today’s time for talking is used up. You can talk again tomorrow.",
+      "failed": "It stopped because something went wrong on our side.",
+      "lost": "The connection was lost. Start again when your network is back.",
+      "lasted": "It lasted {minutes, plural, one {about a minute} other {about # minutes}}.",
+      "noRecording": "No recording was kept.",
+      "recording": "You allowed a recording. Once it is ready it is in Files, for Executives only.",
+      "asked": "What you asked",
+      "said": "What you said",
+      "gone": "This page is not kept. It is gone when you leave it.",
+      "nothing": "Nothing was asked in this talk.",
+      "againButton": "Start another talk",
+      "noRules": "No rules were written in this talk."
     },
     "recording": {
       "fileName": "Teach session {date}.wav",
       "title": "Teach session of {date}"
     },
     "command": {
-      "heading": "Waiting for you to confirm",
-      "intro": "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm.",
-      "cardLabel": "Spoken task",
-      "chooseLabel": "Spoken task with a choice",
       "choose": "Which one did you mean?",
-      "chooseFirst": "Choose one, then tap Confirm.",
       "confirmCommand": "Confirm",
-      "discard": "Discard",
-      "confirmed": "Confirmed. It is done.",
-      "discarded": "Put aside. Nothing was done.",
-      "expired": "This was not confirmed in time, so nothing was done.",
       "callback": "A callback",
       "followUp": "A follow-up",
       "you": "you",
       "unknownLead": "a lead you can no longer see",
       "unknownPerson": "a person you can no longer see",
-      "task": "{kind} for {person} on {customer}'s lead, {day} at {time}.",
-      "taskInVillage": "{kind} for {person} on {customer}'s lead in {village}, {day} at {time}.",
-      "giveLead": "Give {customer}'s lead to {person}.",
-      "assignInVillage": "Give {customer}'s lead in {village} to {person}."
-    }
+      "heading": "Waiting for you to confirm",
+      "intro": "Nothing is done until you tap Confirm.",
+      "more": "{count, plural, one {One more after this.} other {# more after this.}}",
+      "cardLabel": "Spoken task",
+      "chooseLabel": "Spoken task with a choice",
+      "chooseFirst": "Choose one, then tap Confirm.",
+      "leaveIt": "Leave it",
+      "doneHeading": "Done",
+      "notDoneHeading": "Not done",
+      "openLead": "Open the customer",
+      "confirmed": "Confirmed. It is done.",
+      "discarded": "Left alone. Nothing was done.",
+      "expired": "It was not confirmed in time, so nothing was done.",
+      "task": "{kind} for {person} on {customer}’s lead, {day} at {time}.",
+      "taskInVillage": "{kind} for {person} on {customer}’s lead in {village}, {day} at {time}.",
+      "giveLead": "Give {customer}’s lead to {person}.",
+      "assignInVillage": "Give {customer}’s lead in {village} to {person}."
+    },
+    "newTab": " (opens in a new tab)"
   },
   "procurement": {
     "title": "Procurement",
