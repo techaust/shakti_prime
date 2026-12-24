@@ -207,4 +207,7 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 | `feat/vs-kit-rows` at `39ff1a927` (work in progress) | `docs/08-design-system.md` |
 | `fix/fu-two-tabs` at `09845ece6` (not reported done) | `profile.spec.ts`, `en.json`, `actions/notifications.ts`, `(bos)/layout.tsx`, `settings/profile/page.tsx`, `theme.tsx`, `first-load.test.ts` |
 
+### 24-12-2026, 20:47 IST, seat 14 (lane 984): alive
+Lane 873 (`vs-shell-panels`): code finished with `vs-kit-rows` in it; the full security suite runs on a fresh database (db 3,906 and domain 3,480 passed, web running); then its journeys on a second fresh database and the done report, waiting for nobody. Lane 929 (`vs-settings-work`, the first review's fourteen and the second's six): code in its last touches, 45 journeys passed on it at 20:16 IST; its next build and journeys wait for this VM's one heavy lock, then its own full suite and journeys. Lane 909 waits for `report: vs-customers done`. The seat stood still from 18:32 to 19:17 IST on the 5-hour usage limit; the next window should end about 00:10 IST.
+
 ## Review
