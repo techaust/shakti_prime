@@ -125,4 +125,8 @@ I found no separate path for service messages.
 - Auto mode refused one command, the first commit of the early check. Its text said every new case had been seen to fail, which was not true. The text was corrected before it was committed; nothing else was refused.
 - Skills: `add-command`, read as a file.
 
+### 24-12-2026, the lead: the clean database
+
+Not blocked: the seat's own session makes it (`fresh-db.sh` on this slot's database, `seats/readme.md`) and starts the agent again. Beside that a run on GitHub is started for this commit, where every suite and every journey has an empty database of its own; its pictures differ for now and say nothing. Whichever is there first counts; then the done report.
+
 ## Review
