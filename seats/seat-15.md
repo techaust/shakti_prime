@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 17:42 UTC
+updated: 24-12-2026 18:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 974
@@ -26,14 +26,6 @@ run_file: docs/runs/phase7/fu-field-server.md
 wait_for: none
 done_when: review: fu-field-server done
 note: The office's side of the phone's true words, against the real push and pull on Postgres: two phones, answers lost at each place, an engineer taken off the job on the road, a claim changed on both sides in the same second; what a colleague, another company or a stranger can send in somebody's name.
-
-lane: 1018
-role: review
-branch: feat/vs-money
-run_file: docs/runs/phase7/vs-money.md
-wait_for: report: vs-money fixes
-done_when: review: vs-money check
-note: Moved here from seat 5. Your sixteen findings by the ways you found them, your 719 sums again, then every command of the area with something changed between the page and the press, the three searches by each role, and your scores. An outstanding review.
 
 lane: 1032
 role: review
