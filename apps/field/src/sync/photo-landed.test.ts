@@ -150,7 +150,10 @@ describe('a photo that lands while a sync runs', () => {
     });
     await p.claim(1);
     await p.uploader.runOnce(true);
+    // The sync its landing asked for is refused too, and is over.
+    await Promise.all(p.asked);
     p.asked.length = 0;
+    Object.assign(p.calls, { pull: 0, push: 0 });
     expect(await p.engine.syncOnce()).toMatchObject({ kind: 'done', sent: 0 });
     expect(p.calls).toEqual({ pull: 1, push: 1 });
     expect(p.engine.getStatus().waiting).toBe(1);
@@ -163,6 +166,8 @@ describe('a photo that lands while a sync runs', () => {
     const [create] = await p.engine.waitingCommands();
     // A later change of the same claim, whose photo the office has, behind the first.
     await p.uploader.runOnce(true);
+    await Promise.all(p.asked);
+    Object.assign(p.calls, { pull: 0, push: 0 });
     const [first] = create?.photos ?? [];
     const second = await keepReceipt(p.engine, {
       entityId: ENTITY,
@@ -183,9 +188,9 @@ describe('a photo that lands while a sync runs', () => {
       input: { ...create?.input, lines: [] },
       photos: [first ?? ''],
     });
-    expect(await p.engine.syncOnce()).toMatchObject({ kind: 'done', sent: 1 });
+    expect(await p.engine.syncOnce()).toMatchObject({ kind: 'done', sent: 0 });
     expect(p.engine.getStatus().waiting).toBe(2);
-    expect(p.calls.push).toBe(1);
+    expect(p.calls).toEqual({ pull: 1, push: 0 });
   });
 });
 

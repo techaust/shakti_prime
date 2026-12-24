@@ -15,6 +15,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  ENTITY_MATRIX_FIXTURE_PREFIX,
   entityMatrixFixture,
   FILE_COLUMNS,
   NOT_FILE_COLUMNS,
@@ -67,17 +68,24 @@ interface Made {
   age?: string;
   checked?: string;
   scan?: Record<string, unknown> | null;
+  /** The store and the folder of its key, when not this test's and its purpose's. */
+  store?: string;
+  key?: string;
 }
 
 /** A file as an upload and its checks leave it. */
 async function file(purpose: FilePurpose, made: Made = {}): Promise<string> {
   const { entityId = 1, status = 'ready', age = '60 days 1 minute', scan = null } = made;
+  const { store = bucket, key = `${String(entityId)}/${purpose}` } = made;
   const checked = made.checked ?? age;
   const id = newId();
   const account =
     purpose === 'customer_document'
       ? ((
-          await asMigrator((m) => m<{ id: string }[]>`select id from accounts order by id limit 1`)
+          await asMigrator(
+            (m) => m<{ id: string }[]>`select id from accounts
+              where id::text not like ${`${ENTITY_MATRIX_FIXTURE_PREFIX}%`} order by id limit 1`,
+          )
         )[0]?.id ?? null)
       : null;
   await asMigrator(
@@ -85,7 +93,7 @@ async function file(purpose: FilePurpose, made: Made = {}): Promise<string> {
       m,
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
                               scan_result, account_id, created_by, created_at, updated_at)
-      values (${id}, ${entityId}, ${purpose}, ${bucket}, ${`${String(entityId)}/${purpose}/${id}.pdf`}, 'file',
+      values (${id}, ${entityId}, ${purpose}, ${store}, ${`${key}/${id}.pdf`}, 'file',
               'image/jpeg', 10, ${SHA}, ${status}, ${scan === null ? null : m.json(scan as never)}, ${account},
               ${person.id}, now() - ${age}::interval, now() - ${checked}::interval)`,
   );
@@ -414,12 +422,8 @@ describe('the keys of printed papers no file row names', () => {
     const deleted = await file('print_proof', { status: 'rejected' });
     await asMigrator((m) => m`update files set deleted_at = now() where id = ${deleted}`);
     rows.push(`1/print_proof/${deleted}.pdf`);
-    // Kept under another store's name, and one a live file was made from.
-    const elsewhere = await file('quote_pdf');
-    await asMigrator(
-      (m) => m`update files set bucket = 'elsewhere', key = ${`moved/${elsewhere}`}
-                               where id = ${elsewhere}`,
-    );
+    // Kept in another store under another key, with the id this one carries.
+    const elsewhere = await file('quote_pdf', { store: 'elsewhere', key: 'moved' });
     rows.push(`1/quote_pdf/${elsewhere}.pdf`);
     await file('quote_pdf', { scan: { originalKey: key('quote_pdf', id) } });
     rows.push(key('quote_pdf', id));

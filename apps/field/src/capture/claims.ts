@@ -182,9 +182,13 @@ async function save(engine: SyncEngine, work: ClaimWork): Promise<boolean> {
   );
   changeDraft<ClaimWork>(engine, formOf(claim.id), (now) => {
     if (now === undefined || now.claim === null) return now;
+    const { claim: open, localPhotos } = now;
     // Put right and handed over: what was refused is past.
-    const { refused: _, ...rest } = now;
-    return { ...rest, claim: { ...now.claim, known: true }, saved: { ...claim, known: true } };
+    return {
+      claim: { ...open, known: true },
+      saved: { ...claim, known: true },
+      localPhotos,
+    };
   });
   return true;
 }

@@ -468,8 +468,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           // Null is an answer the person emptied: it leaves the answers, and its time is kept.
           const value = sent[field] ?? undefined;
           if (value !== answers[field]) fieldStamps.set(field, { at: clock, by });
-          if (value === undefined) delete answers[field];
-          else answers[field] = value;
+          answers[field] = value;
         }
         stamps.set(id, fieldStamps);
         const record = {
@@ -477,7 +476,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           projectId: input.projectId,
           kind: 'pump',
           state: 'open',
-          answers,
+          answers: Object.fromEntries(Object.entries(answers).filter(([, v]) => v !== undefined)),
           answeredAt: Object.fromEntries(
             [...fieldStamps].map(([f, st]) => [f, new Date(st.at).toISOString()]),
           ),

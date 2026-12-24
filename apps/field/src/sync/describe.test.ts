@@ -111,9 +111,9 @@ describe('a check-in or a claim the office refused', () => {
     const says = (command: string, reason: string) =>
       t(refused(`finance.expense.claim.${command}`, {}, reason).why);
     for (const reason of ['expense_receipt_missing', 'expense_project_missing']) {
-      // A new claim is gone once it is refused; one the office has is there to open again.
-      expect(says('create', reason)).toContain('Make the claim again');
-      expect(says('update', reason)).toContain('Open the claim under Claims');
+      // Its spends are what was refused, so both open again from here with everything in them.
+      expect(says('create', reason)).toContain('Open the claim again');
+      expect(says('update', reason)).toContain('Open the claim again');
     }
   });
 });

@@ -277,6 +277,85 @@ describe("a person's own day", () => {
   );
 
   it(
+    'a refused claim opened again beside another one, put right and sent',
+    async () => {
+      const { office, phone } = await opened();
+      office.setOnline(false);
+      const beside = createSyncEngine(mockPhone.database, office.transport(PERSON), {
+        owner: PERSON,
+        now: office.now,
+      });
+      const id = beside.newRecordId();
+      // Its receipt is one the office no longer has.
+      const spend = { spentOn: '2026-11-27', projectId: null, receiptFileId: officeId() };
+      await beside.enqueue({
+        recordId: id,
+        collection: 'expense_claims',
+        name: 'finance.expense.claim.create',
+        input: {
+          id,
+          entityId: ENTITY,
+          lines: [
+            {
+              ...spend,
+              id: beside.newRecordId(),
+              category: 'fuel',
+              amount: '1240.50',
+              description: 'Diesel for the van',
+            },
+          ],
+        },
+      });
+      await beside.enqueue({
+        recordId: id,
+        collection: 'expense_claims',
+        name: 'finance.expense.claim.submit',
+        input: { id, entityId: ENTITY },
+      });
+      await phone.wake();
+      // Another claim is being filled, with its amount alone typed.
+      await tab('expenses');
+      await press(t('expenses.newClaim'));
+      await type(t('expenses.amount'), '95');
+      office.setOnline(true);
+      await phone.wake();
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+      });
+      await tab('conflicts');
+      expect(await screen.findByText(t('conflicts.refused.expense_receipt_missing'))).toBeTruthy();
+      await press(t('conflicts.openClaim'));
+
+      expect(await screen.findByRole('header', { name: /^Claim of/ })).toBeTruthy();
+      expect(said()).toContain(t('expenses.refusedTitle'));
+      expect(said()).toContain(t('conflicts.refused.expense_receipt_missing'));
+      await press(/^Fuel, .*₹1,240\.50/);
+      await press(t('photos.removeNamed', { photo: t('expenses.receiptPhoto') }));
+      await press(t('photos.removeYes'));
+      await press(t('expenses.photograph'));
+      await press('shutter');
+      await press(t('expenses.saveSpend'));
+      await press(t('expenses.send'));
+      expect(await screen.findByText(t('expenses.sent'))).toBeTruthy();
+      await phone.wake();
+      // The other claim stands as it was typed.
+      expect(said()).toContain('₹95.00');
+      await waitFor(
+        () => {
+          expect(office.records.get(id)?.record).toMatchObject({
+            state: 'submitted',
+            total: '1240.50',
+          });
+        },
+        { timeout: 20_000 },
+      );
+      await tab('conflicts');
+      expect(await screen.findByText(t('conflicts.emptyTitle'))).toBeTruthy();
+    },
+    TEST_MS,
+  );
+
+  it(
     'keeps its names, one main button, and no place or id in its words, at every size of text',
     async () => {
       const { office, projectId, phone } = await opened();

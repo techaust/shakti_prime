@@ -76,6 +76,7 @@ declare global {
     function requireActual(moduleName: string): unknown;
     function spyOn(object: object, method: string): Mock;
     function clearAllMocks(): void;
+    function resetModules(): void;
     function useFakeTimers(): void;
     function useRealTimers(): void;
     function advanceTimersByTimeAsync(ms: number): Promise<void>;

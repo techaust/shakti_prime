@@ -63,7 +63,7 @@ function phone() {
                     id: c.id,
                     idempotencyKey: c.idempotencyKey,
                     status: 'held' as const,
-                    behind: refused.idempotencyKey,
+                    blockedBy: refused.idempotencyKey,
                   },
             ),
         ],
@@ -153,52 +153,55 @@ const REASONS = [
 ];
 
 describe('a refused claim opened again', () => {
-  it.each(REASONS)('comes back whole after %s, is put right and is sent once', async (reason) => {
-    const p = phone();
-    const [diesel, toll] = [await p.line('640.50', 'Diesel'), await p.line('80', 'Toll')];
-    const work = await p.typed(diesel, toll);
-    await sendClaim(p.engine, work);
-    p.refusals.push({ name: 'create', reason });
-    await p.engine.syncOnce();
-    // Refused, the claim is in no list: only what was sent still holds it.
-    expect(await p.workOf(work.claim?.id)).toBeUndefined();
-    expect(p.engine.getStatus()).toMatchObject({ toCheck: 1, waiting: 1 });
+  it.each(REASONS.map((reason) => [reason]))(
+    'comes back whole after %s, is put right and is sent once',
+    async (reason) => {
+      const p = phone();
+      const [diesel, toll] = [await p.line('640.50', 'Diesel'), await p.line('80', 'Toll')];
+      const work = await p.typed(diesel, toll);
+      await sendClaim(p.engine, work);
+      p.refusals.push({ name: 'create', reason });
+      await p.engine.syncOnce();
+      // Refused, the claim is in no list: only what was sent still holds it.
+      expect(await p.workOf(work.claim?.id)).toBeUndefined();
+      expect(p.engine.getStatus()).toMatchObject({ toCheck: 1, waiting: 1 });
 
-    const id = await p.openAgain();
-    expect(id).toBe(work.claim?.id);
-    const again = await p.workOf(id);
-    expect(again?.claim).toEqual({
-      id,
-      entityId: ENTITY,
-      known: false,
-      lines: [{ ...diesel, amount: '640.50' }, toll],
-    });
-    expect(again?.refused).toMatchObject({ name: 'finance.expense.claim.create', reason });
-    expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
-    expect(claimRows(await p.sources())).toMatchObject([
-      { id, standing: 'onPhone', total: '720.50' },
-    ]);
+      const id = await p.openAgain();
+      expect(id).toBe(work.claim?.id);
+      const again = await p.workOf(id);
+      expect(again?.claim).toEqual({
+        id,
+        entityId: ENTITY,
+        known: false,
+        lines: [{ ...diesel, amount: '640.50' }, toll],
+      });
+      expect(again?.refused).toMatchObject({ name: 'finance.expense.claim.create', reason });
+      expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
+      expect(claimRows(await p.sources())).toMatchObject([
+        { id, standing: 'onPhone', total: '720.50' },
+      ]);
 
-    // Left as it was refused, it is not sent to be refused again: it stays to be put right.
-    await handOverClaim(p.engine, id ?? '', { left: true });
-    expect(await p.commands()).toEqual([]);
-    expect((await p.workOf(id))?.refused).toBeDefined();
+      // Left as it was refused, it is not sent to be refused again: it stays to be put right.
+      await handOverClaim(p.engine, id ?? '', { left: true });
+      expect(await p.commands()).toEqual([]);
+      expect((await p.workOf(id))?.refused).toBeDefined();
 
-    // Put right, and sent.
-    changeClaim(p.engine, again ?? work, (now) => ({
-      ...now,
-      claim: now.claim === null ? null : { ...now.claim, lines: [diesel] },
-    }));
-    const put = await p.workOf(id);
-    if (put === undefined) throw new Error('the claim is gone');
-    await sendClaim(p.engine, put);
-    await p.engine.syncOnce();
-    const [claim, ...more] = sentClaims(p);
-    expect(more).toEqual([]);
-    expect(claim).toMatchObject({ id, record: { state: 'submitted', total: '640.50' } });
-    expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
-    expect(await keptDrafts(p.engine)).toEqual([]);
-  });
+      // Put right, and sent.
+      changeClaim(p.engine, again ?? work, (now) => ({
+        ...now,
+        claim: now.claim === null ? null : { ...now.claim, lines: [diesel] },
+      }));
+      const put = await p.workOf(id);
+      if (put === undefined) throw new Error('the claim is gone');
+      await sendClaim(p.engine, put);
+      await p.engine.syncOnce();
+      const [claim, ...more] = sentClaims(p);
+      expect(more).toEqual([]);
+      expect(claim).toMatchObject({ id, record: { state: 'submitted', total: '640.50' } });
+      expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
+      expect(await keptDrafts(p.engine)).toEqual([]);
+    },
+  );
 
   it('opens a second time when it is refused again, with what was put right since', async () => {
     const p = phone();
@@ -377,7 +380,7 @@ describe('the receipts of a claim nobody goes on with', () => {
     expect((await p.photos()).map((x) => x.id)).toEqual(expect.arrayContaining(kept.localPhotos));
   });
 
-  it.each(['before', 'during', 'after'] as const)(
+  it.each([['before'], ['during'], ['after']])(
     'leave it %s their upload, and none is sent that had not begun',
     async (when) => {
       const p = phone();

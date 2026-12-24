@@ -847,7 +847,7 @@
     "removeShort": "Remove",
     "removeNamed": "Remove {photo}",
     "number": "Photo {number}",
-    "askRemoveWhy": "It is taken off this phone and does not go to the office.",
+    "askRemoveWhy": "It is taken off this phone. A copy that has already reached the office is cleared there after 60 days.",
     "askRemoveSent": "The office no longer counts it as a photo of this site.",
     "removeYes": "Remove the photo",
     "removeNo": "Keep it",

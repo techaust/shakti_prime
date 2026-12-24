@@ -389,7 +389,7 @@ function JobSurvey({
     ...Object.values(typed).map(({ at }) => at),
     survey.savedAt === null ? 0 : Date.parse(survey.savedAt),
   );
-  const started = survey.id !== null || Object.keys(surveyReady(typed)).length > 0;
+  const started = survey.id !== null || Object.keys(surveyReady(survey, typed)).length > 0;
 
   return (
     <WorkPage

@@ -23,7 +23,7 @@ create or replace function app.files_held(p_entity smallint) returns boolean
                     and (f.entity_id is null or f.entity_id = p_entity))
 $$;
 --> statement-breakpoint
-revoke execute on function app.files_held(smallint) from public, readonly_reporter;
+revoke execute on function app.files_held(smallint) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
 -- The check the definers below start with: the worker's grant and a company of the request.
@@ -39,7 +39,7 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.require_files_process(smallint) from public, readonly_reporter;
+revoke execute on function app.require_files_process(smallint) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
 -- 1. Of the files named, those a record names: any foreign key to files(id) and any WhatsApp message
@@ -57,7 +57,7 @@ create or replace function app.files_named(p_files uuid[]) returns setof uuid
    where q.photo_file_ids operator(pg_catalog.&&) p_files and p.id = any (p_files)
 $$;
 --> statement-breakpoint
-revoke execute on function app.files_named(uuid[]) from public, readonly_reporter;
+revoke execute on function app.files_named(uuid[]) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
 -- 2. One step of the pass over a company's checked photos and signatures, in the order they came: it
@@ -264,7 +264,7 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.refuse_unused_file() from public, readonly_reporter;
+revoke execute on function app.refuse_unused_file() from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 create trigger refuse_unused_file before insert or update of selfie_file_id on attendance_events
   for each row execute function app.refuse_unused_file('selfie_file_id');
