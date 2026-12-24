@@ -513,16 +513,19 @@ The new read is Home's dearest for a team lead. It runs in its own part of the p
 
 | Check | Result |
 |---|---|
-| `pnpm lint`, whole | two errors and a warning, all in `screens/home-day.ts`, mended; that folder and Home's parts linted again, clean |
+| `pnpm lint`, whole, on `d43f67a62` | passed; it had named three faults in `screens/home-day.ts` and two in `queries/home/calls.ts`, all mended |
 | `format:check`; `copy-lint` | passed |
-| Typecheck of `web` and `@shakti/domain` | passed |
-| Unit tests | web 3,530 passed, 1 skipped; domain 4,472; contracts 382. After the lint's mend, web's screens and Home's parts again: 730 passed |
+| `pnpm typecheck`, whole, on `d43f67a62` | passed |
+| `pnpm test`, every package, on `d43f67a62` | passed: web 3,530 (1 skipped), domain 4,472, contracts 382, ui 271, db 249 and the rest |
 | On Postgres: `home-day`, `reader-parity`, `several-company-reads`; web's `home-day` | 112 passed; 24 passed (the second before the merge) |
 | `pnpm build`; `js-budget` | passed; `/home` 183.6 of 185 kB |
 | Journeys `home`, `inventory-home`, `targets`, `teams`, pictures not compared, after the merge | 60 of 60 in each of desktop-light, phone and desktop-dark |
 | Journeys `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, before the merge | passed in each of the three projects |
 | `check-doc-links.py` | the one known finding, `fu-label-files.md` |
-| `pnpm test:security`, whole | waits for an empty database |
+| `pnpm test:security`, whole, on an empty database, on `e88e387e9` | db 3,964 and domain 3,751 passed; web 996 passed, 3 skipped, 1 failed, the same as in GitHub's run 51622027675. **The one:** the clean-up of "the late calls of a team lead are those of the queue each line opens" left its caller in the record of who was in which team, which came with `main`. It clears that record by `clearTeamChanges()` now; what it checks is unchanged, and the file passes again, 24 of 24. The whole suite has not run since |
+| Journeys `home`, `inventory-home`, `targets` on `d43f67a62`, on the database the security suite had used | 54 of 56 in each project. The two that failed, the General Manager's and the group Executive's, count late projects: the suites had left the company 61, and a list shows 50 a page. On an empty database they passed on GitHub |
+
+**GitHub's run 51622027675** (`a5ebc5d62`), read journey by journey: every first try that failed did so on a picture, but one (`dispatch-gates.spec.ts` on the phone, which passed on its second try). Of its other three findings the class table's was settled in the page and not in the kit: the phone's order is written `[order:2]`, a form the table knows, so `cn-classes.ts` is untouched and its test passes.
 
 **Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, `home-team-changed` (`targets.spec.ts`, whose page is new), and all the pictures of Home the report of `done` names, since the parts and links moved.
 
