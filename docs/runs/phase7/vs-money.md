@@ -556,30 +556,150 @@ Light and dark score the same.
 The database on 54332 holds rows named `R876`, paid months and a recorded month from this review: make it fresh before any picture is taken.
 
 ### 24-12-2026, seat 16 (lane 1039): the second look
-**Under way: no verdict yet.** Made on `3a448b63c` (the code is `6d350baeb`), with a new database, the production build on 3031 and people made for this review. "Ran" means tried with the real commands, the database or the browser; "read" means from the code only.
+**All sixteen findings are mended, and I found no critical or high one.** No sum was paid twice or matched twice, and no month was paid for another sum than the page named, in anything I tried. **Two medium findings (N1, N2) break the lead's rule for this round,** "exactly what stood on the page, or the person is shown what changed", so I would mend both before the merge; both are small. The rest can follow.
 
-**Tried so far**
-- **Findings 1, 2, 5 and 9 are mended** (ran, with the commands on two connections and in the browser). Pay a month: the question named 3,555.50 for 2 claims, a colleague paid September under it, and the press was refused with "1 claim of ₹1,333.50 was paid by <name>. Nothing was paid now." A double press, two people at the same instant, and the same press after a lost answer each paid once.
-- **Matching:** a record altered in Tally, an order that owes less, an order with a payment waived, two people on one record, one record to two orders, an undo pressed twice and from an old page: nothing is paid or taken back twice, and no sum nobody saw.
-- **Month-end stock:** another value, a double press, a colleague who records first, two corrections of one version: one is kept each time, and what was typed stays on the form.
+Also needed before it merges:
+- `main` taken in: on 24-12-2026 it is 643 commits ahead, and 23 pictures and nine other files conflict (`reconciliation.spec.ts`, `stock-valuation.spec.ts`, `snap.ts`, `en.json`, `actions/result.ts`, `date-time.tsx`, `use-command.ts`, `whole-sentences.test.tsx`, `copy-lint.config.json`).
+- The whole security suite once on the joined code. It has not passed whole since the fix round: on 0bad19c4c the domain part had 10 failures, and after 6d350baeb only the three files concerned ran again. The last whole pass was on 24e1c4ce3, before the round.
+- Pictures from a fresh database: 54331 holds my rows (listed at the end).
 
-- **Findings 3, 4, 6, 7, 8, 10, 11, 12, 14, 15 and 16 are mended** (ran, each made again as it was found; 16 read).
-- **The sums:** about 192,000 comparisons of my own sums over the raw rows with what the reads answer (Payments due, claims, months and their files, job costs, the Executive's home, the variance report, Tally work, the month's stock), for one, two and all companies and on the edge days. One sum differs, the known nine seed records of company 3.
-- **Between the page and the press:** no signal, a page of the older version and a right taken away while the question stood open: nothing is paid. The neighbours' commands (waive, proforma, plan, terms, dealer's outstanding): nothing happens twice; terms published from an old page replace a colleague's newer version without a word, as on `main`.
+Made on `3a448b63c` (the code is `6d350baeb`), with a new database, the production build on 3031 and people made for this review. "Ran" means tried with the real commands, the database or the browser; "read" means from the code only. Paths without a folder are under `apps/web/src`.
 
-- **The three searches by role:** 18,480 asks (eleven roles, people of one, two and four companies): nobody was told of a record they may not open. Odd input (`%`, `_`, quotes, Hindi, 80 letters) finds what the rows hold; slashes left out find nothing.
-- **Who sees what:** 21 addresses by eleven roles, the page and its data searched for another company's names and sums and for cost figures: none. The assistants and system principals get a refusal or an empty answer from 25 reads.
-- **The neighbours' commands of incentives and salary sheets:** nothing happens twice; an incentive rule is overwritten from an old page, as on `main`.
-- **The screens:** 119 pictures of 17 screens at 1280, 400 and 320 px, light, dark and with the text doubled, looked at; axe on 85 of them has no finding. Finding 13 is mended. Keyboard: the question opens on Not now, Escape gives the focus back.
+#### New findings, the worst first
 
-**Found so far** (numbers and order may change)
+| # | Severity | Where | What happens, and to whom | On `main` | Smallest mend |
+|---|---|---|---|---|---|
+| N1 | **Medium**, ran, also in the browser | `packages/domain/src/commands/tally/ingest.ts:647` (`confirmTallySnapshot`); `packages/contracts/src/commands/tally/ingest.ts:110` | **A daily check can change an order its page never named.** The press is held to two counts (records, payments), not to the records and orders listed. The page said one order owes 900.00 again; a colleague moved that match to another order; Accounts pressed, it was accepted, and the 900.00 came off the other order. The record is gone from Tally, so the books end right, but the person agreed to something else | Compares nothing at all | Send a fingerprint of the records with their matches and orders, as Pay a month does |
+| N2 | **Medium**, ran in the browser | `packages/domain/src/commands/finance/reconciliation.ts` (`linkVoucher`) | **Match does not say what changed when the record is already matched or gone from Tally.** Accounts reads "This Tally entry can't do that in its current status. Refresh the page to see where it stands.": not who, not which order, and the question still offers Match. Nothing moves | The same sentence | Look at the record's state before the state machine, and answer as a change with the order and the person |
+| N3 | Low, ran | `packages/domain/src/finance/job-cost.ts:174` | A job credited to zero or below reads "Not billed yet", which is untrue. Its credit and costs also go into "2 of 9 jobs are billed … with a margin of ₹7,099.67 on those", though it is not one of the two: those two alone make 8,400.00 on 10,500.00, not on 9,500.00. A job credited to exactly zero has its costs in no margin | Other words, true ones | Count revenue and costs of the same jobs that are counted as billed, and say "Credited in full" |
+| N4 | Low, ran | `components/finance/claim-questions.tsx:73` (`TurnDownClaim`) | After a refusal the typed reason is gone, though the claim can still be turned down | Not compared | Keep the words when the question opens again |
+| N5 | Low, ran | `components/finance/month-payments.tsx:123` and `:167` | The list to pay from is refused rightly, but says only that the claims changed. The answer holds the sum and the person, and the page drops them | No such list | Show `failure.changed`, as the payment does |
+| N6 | Low, ran | `components/finance/month-stock-form.tsx` | After a colleague's correction the form says to refresh and try again: every further press is refused, and the refresh loses what was typed. A month a colleague recorded is refused without a name or figure | Not compared | Show the new figure and take its version |
+| N7 | Low, ran | several refusals | Without who or what: a daily check a colleague has confirmed, two presses at the same instant on one month or one match. A record altered in Tally with the same sum reads "is now ₹700.00", which is what it was. A page of the older version reads "Some details are missing or incorrect", not that it must be opened again | Not compared | Words, one by one |
+| N8 | Low, ran | `components/finance/tally-work-page.tsx:52` | The tabs' counts do not follow the search, and changing the tab drops it, although the empty list says "It may be under Matched" and the report says the counts follow | No search there | Keep `q` in the tabs' links and pass it to the counts |
+| N9 | Low, ran | the search of matched records | A first name that a fifth of 60,000 matched records hold takes 341 to 379 ms at p95 (three runs of 40), over the 300 ms line. The record of 24-12-2026 gives 154.2 ms as the worst; rarer words do stay under 170 ms | No search there | Name the case in `finance.md`, or read the newest first and stop at the page |
+| N10 | Low, seen | the Executive's home, the table of margins | "Cost of jobs" is of all jobs and stands beside the margin of the billed ones (cost 9,92,719.33, revenue 1,02,800.00, margin 53,323.94). The text above explains it, the column does not | The margin of all | Say "all jobs" in the column's name |
+| N11 | Low, seen | Expense claims, 400 px with the text doubled | The page is 46 px wider than its window: "1 spend over the limit" leaves its card | Not compared | Let the chip wrap |
+| N12 | Low, ran | the four searches | "202627" does not find 2026-27, and one space does not find a name kept with three. A NUL character in the address gives "Something went wrong on our side"; Customers copes with it | No such searches, but Payments due | Take the NUL out before the read |
 
-| Severity | Where | What happens |
+**Not this slice's, the same on `main`: for the lead**
+- With no signal, typing in a search built on the shared `ListFilters` loses the page to the browser's own error screen (ran on all four money lists); Customers keeps its page. `components/shell/list-filters.tsx`.
+- The year's totals of job costs take 758 to 907 ms at p95 with 30,000 jobs in one company; `main`'s own code took 758 to 805 ms on the same rows. A month takes 91 to 157 ms.
+- Payment terms and incentive rules published from an old page replace a colleague's newer version without a word.
+- The question to waive a payment names no sum, and waives what is left after a part paid meanwhile. The question of the incentive month names no sum. A salary sheet compares the version seen, not the sums.
+
+#### 1. The sixteen
+
+| # | Now | What I did and saw |
 |---|---|---|
-| Medium, ran, also in the browser | `packages/domain/src/commands/tally/ingest.ts` (`confirmTallySnapshot`), `queries/tally/connector.ts` (`readHeldEffect`) | A daily check is held to two counts, not to the records and orders its page listed. The page said order A owes 900.00 again; a colleague moved that match to order B under the open question; the press was accepted and took the 900.00 off order B, which the page had never named |
-| Medium, ran, seen | `packages/domain/src/commands/finance/reconciliation.ts` (`linkVoucher`) | A record a colleague has matched meanwhile, or one gone from Tally, is refused with "This Tally entry can't do that in its current status. Refresh the page to see where it stands." It says neither who nor what, and the question still offers Match. Nothing moves |
-| Low, ran | the month's stock form | After a colleague's correction the form says "Refresh the page and try again": the refresh loses what was typed, and pressing again is always refused |
-| Low, ran | `components/finance/month-payments.tsx` (`DownloadToPay`) | The refused list says only that the claims changed, not which sum or who, though the answer holds both |
-| Low, ran | `packages/domain/src/finance/job-cost.ts` (`rollupJobCosts`) | A job credited to zero or below is called "Not billed yet", and "2 of 9 jobs are billed, with a margin on those" counts its credit and costs though it is not one of the two |
-| Low, ran | `components/finance/claim-questions.tsx` (`TurnDownClaim`) | The typed reason is gone after a refusal |
-| Low, ran | `components/finance/tally-work-page.tsx` | The tabs' counts do not follow the search, and changing the tab drops it |
+| 1 | Mended, ran, browser too | The question named 3,555.50 for 2 claims, a colleague paid September under it: "1 claim of ₹1,333.50 was paid by Meena Joshi. Nothing was paid now." |
+| 2 | Mended, ran, browser too | "This record is now ₹1,400.00 in Tally. Nothing was matched." and "This order now owes ₹1,100.00. Nothing was matched." |
+| 3 | Mended, ran | A job with a part budget of 100.00 and 50,000.00 of material is no longer in "over"; "4 jobs have no budget for some of their items" stands beside it. The home and the report say the same |
+| 4 | Mended, ran; its edge is N3 | 80,000 of cost not billed no longer touches the sentence |
+| 5 | Mended, ran | The loser reads the state and by whom; the audit says failed by a conflict, not denied |
+| 6 | Mended, ran | "It owes ₹2,000.00, so ₹1,300.00 stays to be paid." |
+| 7 | Mended, ran | One book silent five days is named with its time; a book never read is named |
+| 8 | Mended, ran | "Owes ₹433.33 to Shakti Supreme on the orders you see." |
+| 9 | Mended, ran, browser too | "This claim was approved by Usha Nair, as its manager. Nothing was changed now." |
+| 10 | Mended, seen | "No reminder went" |
+| 11 | Mended, seen | "Nothing is owed on it any more.", with only Find the order |
+| 12 | Mended, seen | "No phone number", "Not to be called", or Call |
+| 13 | Mended, seen at 320 px | "24-12-2026 23:06" on one line |
+| 14 | Mended, seen | "Shakti Supreme. 1 claim, ₹2,222.00, paid on 25-12-2026." |
+| 15 | Mended, seen | "Download the full list" |
+| 16 | Mended, read | The words are gone |
+
+#### 2. The sums
+About 192,000 comparisons of my own SQL and sums on the raw rows with what the reads answer. **Three differ, all from one known cause:** nine records of company 3 from the journeys' seed are marked matched with no match behind them ("Matched 17", 8 in the list, seen by three people). No command can leave a record so.
+
+| Figures | Comparisons | Differ |
+|---|---|---|
+| Payments due: totals, tabs, search, ages, each customer's page, the file's rows | 76,174 | 0 |
+| Job costs: each job, over budget, by line, engineer and company; the home; the variance report | 110,979 | 0 |
+| Claims, months, lists to pay and paid; Tally work; held checks; the month's stock | 4,817 | 3 |
+
+- **Why not 719:** the first review counted distinct figures; I count a figure again for each person, company, tab, order and clock.
+- **Edge days and cases:** 18:29:59 and 18:30 UTC, 29-02-2024, 31-03 and 01-04; paise, part paid, waived, cancelled orders, returns, credit notes, matches undone and records gone from Tally.
+- **Files opened from the browser:** Payments due of all four companies (213,124.88, 20,159.60, 14,961.68 and 19,461.72), a list to pay and a paid month equal their rows. Only the Executive gets totals of all companies.
+
+#### 3. Every command a person starts from a money page
+"Changed under it" means that another person or Tally changed something between the page and the press.
+
+| Command | What I tried | What came of it |
+|---|---|---|
+| Pay a month | A claim paid, one more, one fewer, another sum; two people at once; double press; the same press after a lost answer; no signal; older page; the right taken away | Paid once or not at all, and never another sum |
+| The list to pay from | Claims changed under it | Refused, nothing saved; N5 |
+| A paid month's file | Opened and added up | Right |
+| Approve as manager, approve for Accounts, turn down | Decided by another, both at once, an older step | One decision stands, the other is told by whom; N4 |
+| Match | Sum altered in Tally, order owes less, payment waived, already matched, gone from Tally; two people on one record; one record to two orders | Never twice, never another sum; N2 |
+| Undo a match | Twice at once, from an old page | Once; the other is refused without a name |
+| Mark a daily check's records as removed | One more, one fewer, a match moved, already confirmed, replaced by a newer check | Refused, but for the moved match: N1 |
+| Record or correct a month's stock | Another value, double press, a colleague first, two corrections of one version | One is kept, the typed words stay; N6 |
+| Download Payments due | Read fresh at the press | Right |
+
+**Neighbours' commands started from pages about money, the same on `main`:**
+
+| Command | Result |
+|---|---|
+| Waive a payment; plan the payments; issue or cancel a proforma | Two at once: one is done, the other refused. A paid part cannot be waived |
+| Publish payment terms; publish or archive an incentive rule | At once: one is refused. Publishing from an old page: the newer version is replaced |
+| Record what a dealer owes | Two at once: both are kept, the newest counts, by design |
+| Confirm an incentive month; cancel an incentive; issue a salary sheet | Twice: once done. An incentive not settled cannot be cancelled |
+| Read a book again from Tally; write, change or send one's own claim | **Only read**: none moves money |
+
+I found no page that starts `sales.dealer_terms.set`. The commands the platform runs by itself were not part of this.
+
+#### 4. The searches
+18,480 asks: eleven roles, people of one, two and four companies, three searches. **Nobody was told of a record they may not open,** by row, count or message; I did not measure whether the time of an answer differs.
+- **Job costs and Tally records:** only the Executive and Accounts; every other role is refused. **Claims:** also the General Manager and the project manager. The other roles found none. Another company is always refused.
+- **Odd input:** `%`, `_`, quotes, a backslash, Hindi, small letters, spaces at the ends and 80 letters find exactly what the rows hold. One letter asks for two. See N12 for the rest.
+- **Time at volume, measured again** on my own rows (10,000 customers, 30,000 orders, 65,000 Tally records, 40,000 claims), 40 to 60 runs a read, with other work on the VM. Worst p95: job costs 120 ms, over budget 186 ms, claims 101 ms, records to match 45 ms, matched records 379 ms (N9). I timed the reads and read no plan.
+
+#### 5. Who sees what
+- 21 addresses by eleven roles and five more people, the page and its data searched for other companies' names, sums and ids and for cost figures: **none found**. The refused report page holds only the word "cost" from the message catalogue.
+- Six assistants, the workers and the connector, 25 reads each: refused or empty.
+- Supplier rates need `procurement.rate.read` and costs `finance.cost.read`, in the rows and in the answers. The files put a mark before a value that a spreadsheet would run (read).
+
+#### 6. The round's own code
+- No migration, and no change to the schema, `docs/data` or the state machines. The security lists grew by the new pages and reads; the tests taken out were replaced by stronger ones, and `page-actions.test.ts` lost two exceptions.
+- `js-budget` ran: 143 pages within their limits, the money pages I saw listed at 179.0 to 184.7 kB.
+- Ran on this code: web, 80 files of money and `screens`, 719 tests passed. Domain, eleven files of the area with the agents' refusals: 317 passed and 1 failed. The failure, `reconciliation.test.ts` "counts Tally work's tabs as their lists hold them" (35 against 26), is the nine seed records of part 2: `apps/web/e2e/setup/tally-checks.ts:34` writes them as matched, and my database holds the journeys' seed. It says nothing against the code, but the suites need a database without that seed.
+- The action `searchReconTargets` is gone, but its query is still exported and nothing uses it.
+
+#### 7. The screens
+119 pictures of 17 screens at 1280, 400 and 320 px, light, dark and with the text doubled, looked at on contact sheets, and the main ones beside the drawing. axe on 85 of them: no finding. By keyboard: every control in order with its ring, a question opens on Not now, Escape gives the button back, and after "See it now" the focus is on the page.
+
+**Beside the drawing:** the same layout, tabs, sums and places for actions. The differences are real sums with paise, a company filter, "Open" where a claim has no limit set, and no amounts in the daily check's rows, which the builder explains.
+
+| Screen | Computer | Phone | What keeps it from 10 |
+|---|---|---|---|
+| Payments due | 9 | 8 | On a phone the first customer stands below the first screen |
+| One customer's dues | 9 | 9 | At 320 px "…" takes a row of its own |
+| Expense claims | 9 | 9 | N11 |
+| One claim | 9 | 8 | N4; the viewer's buttons take two rows; no real receipt seen |
+| Pay a month | 9 | 9 | N5 |
+| To match | 8 | 8 | N2, N8 |
+| Matched | 9 | 9 | N8, N9 |
+| Find the order | 8 | 8 | N2 |
+| Daily check, one check | 8 | 8 | N1; the sums taken back are not shown |
+| Month-end stock, its form | 9 | 9 | N6 |
+| Job costs: over budget, all jobs | 9 | 9 | N3 |
+| Job costs: by line, engineer, company | 9 | 8 | N3; on a phone each card is six facts long |
+| One job | 9 | 9 | N3; long where there are many costs |
+
+With N1 and N2 mended, the three 8s on the computer become 9. Light and dark score the same.
+
+#### What I did not check
+- **Journeys:** none run. I read the changes to `collections`, `expense-approval`, `job-costs`, `margins`, `reconciliation`, `stock-valuation` and `tally` only in part.
+- The whole security suite, Lighthouse, the query plans, and a receipt from the hosted file store.
+- Server actions called by hand with a forged input; I ran the queries and commands behind them as each role.
+- Where the table says "Not compared", I did not open `main`'s own page.
+
+#### Rows left in the database on 54331
+Make it fresh before any picture is taken. It holds:
+- people, customers, orders and Tally records whose names begin with `R1039`, `R9`, `M9`, `C9`, `S9`, `Q9`, `Z9`, `B6` or `V9`, and five people with ordinary names (Meena Joshi, Farida Khan, Om Prakash Soni, Usha Nair, Vikram Rathore);
+- paid months: company 1 September and November, company 2 November, company 4 September and November 2026;
+- stock checks of company 1 (November) and company 2 (September), and extra Tally books and daily checks;
+- two proformas of company 1; payment terms, an incentive rule and a salary sheet of company 4; one incentive month of company 1; dealers' outstanding sums and extra claims of Neha Saini.
+
+One right was changed outside a rolled-back transaction: Meena Joshi's role, one of my own test people, was changed through Settings and put back by SQL. The large company made for the times was taken out again.
