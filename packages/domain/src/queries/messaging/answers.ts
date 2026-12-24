@@ -1,5 +1,6 @@
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import type { MessagedVisit } from '../../projects/visits';
 
 type Ctx = Pick<RequestContext, 'tx'>;
 
@@ -55,6 +56,8 @@ export interface SendExtras {
     /** The person whose action brought it (a quote's sender); null for none. */
     requestedBy: string | null;
   } | null;
+  /** The visit a visit's milestone is about, as it stands now; null for any other message. */
+  visit: MessagedVisit | null;
   /** The purpose of its template (`acceptance_code` gets its code); null for none. */
   templatePurpose: string | null;
   /** The file it carries (a quote's PDF), with the file's state; null for none. */
@@ -73,7 +76,8 @@ export interface SendExtras {
 export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendExtras | null> {
   const [r] = (await ctx.tx.execute(sql`
     select milestone, subject_kind, subject_id, template_purpose, file_bucket, file_key,
-           file_name, file_status, requested_by, template_header
+           file_name, file_status, requested_by, template_header, visit_id, visit_state,
+           visit_starts_at, visit_with, visit_replaced
       from app.whatsapp_send_extras(${messageId}::uuid)`)) as unknown as {
     milestone: string | null;
     subject_kind: string | null;
@@ -85,6 +89,11 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
     file_status: string | null;
     requested_by: string | null;
     template_header: string | null;
+    visit_id: string | null;
+    visit_state: string | null;
+    visit_starts_at: Date | string | null;
+    visit_with: string | null;
+    visit_replaced: boolean | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -96,6 +105,16 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
             subjectKind: r.subject_kind,
             subjectId: r.subject_id,
             requestedBy: r.requested_by,
+          },
+    visit:
+      r.visit_id === null || r.visit_state === null || r.visit_starts_at === null
+        ? null
+        : {
+            slotId: r.visit_id,
+            state: r.visit_state,
+            startsAt: new Date(r.visit_starts_at),
+            with: r.visit_with ?? '',
+            replaced: r.visit_replaced === true,
           },
     templatePurpose: r.template_purpose,
     file:

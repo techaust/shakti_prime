@@ -1,4 +1,5 @@
-import { VISIT_OFFER_MAX } from '@shakti/contracts';
+import { VISIT_OFFER_MAX, WHATSAPP_VISIT_MILESTONES } from '@shakti/contracts';
+import { maskIdentityNumbers } from '../privacy/identity-numbers';
 import { istDay, type SlotSuggestion } from './schedule';
 
 /**
@@ -69,10 +70,59 @@ export function visitOfferLine(position: number, startsAt: Date): string {
   return `${String(position)}. ${visitTimeWords(startsAt)}`;
 }
 
+/** How many days of visits cancelled together their one message names; the rest are counted. */
+const CANCELLED_DAYS_NAMED = 3;
+
+/**
+ * The starts of the visits one act cancelled as their customer reads them, in one line:
+ * `Thursday 03-12-2026, 10:30 am and Friday 04-12-2026, 2:00 pm`; beyond three, the first three
+ * and how many more.
+ */
+export function cancelledVisitWords(starts: readonly Date[]): string {
+  const days = [...starts].sort((a, b) => a.getTime() - b.getTime()).map(visitTimeWords);
+  const named = days.slice(0, CANCELLED_DAYS_NAMED);
+  const rest = days.length - named.length;
+  const last = rest > 0 ? `${String(rest)} more` : (named.pop() ?? '');
+  return named.length === 0 ? last : `${named.join(', ')} and ${last}`;
+}
+
 /**
  * The values of a visit's milestone (`visit_booked`, `visit_reminder`), in the order
  * `WHATSAPP_MILESTONE_VALUES` names them: who comes (the engineer's name, or the crew's) and when.
  */
 export function visitMilestoneValues(visit: { with: string; startsAt: Date }): string[] {
   return [visit.with, visitTimeWords(visit.startsAt)];
+}
+
+/** The visit a waiting milestone message is about, as it stands when the message would go. */
+export interface MessagedVisit {
+  slotId: string;
+  state: string;
+  startsAt: Date;
+  /** Who comes now: the engineer's name, or the crew's. */
+  with: string;
+  /** Another visit of the project is confirmed for the same start. */
+  replaced: boolean;
+}
+
+/**
+ * Whether a visit's message still says what is so, just before it goes. A booking or a reminder
+ * does while its visit is confirmed for the time and the person its values name (compared as they
+ * were stored, with long numbers masked); a cancellation does unless somebody comes at that time
+ * after all. Every other milestone always does.
+ */
+export function visitMessageStands(
+  milestone: string,
+  values: readonly string[],
+  visit: MessagedVisit | null,
+): boolean {
+  if (!(WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(milestone)) return true;
+  if (visit === null) return false;
+  if (milestone === 'visit_cancelled') return !visit.replaced;
+  const now = visitMilestoneValues(visit).map((v) => maskIdentityNumbers(v).text);
+  return (
+    visit.state === 'confirmed' &&
+    now.length === values.length &&
+    now.every((v, i) => v === values[i])
+  );
 }

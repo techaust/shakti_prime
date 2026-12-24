@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -18,11 +19,16 @@ import { seededUsers, VISIT_JOURNEY } from './support/users';
 // mapped. The Project Manager finds the waiting project under Book a visit, chooses one of its free
 // times and books it in the one press; the schedule holds the assistant's proposal, still waiting
 // for a person; the customer's chat then holds the confirmation once, and the assistant's offer
-// with the customer's pick. No name or number here is client data.
+// with the customer's pick. The Project Manager then cancels the booked visit: the question says
+// that the customer is told on WhatsApp, and the chat holds that message once. No name or number
+// here is client data.
 
 const COMPANY = VISIT_JOURNEY.entityId;
 
 test.describe.configure({ mode: 'serial' });
+
+/** The page of the visit the first journey books, which a later one cancels. */
+let bookedVisit = '';
 
 test.describe('as the Project Manager, booking a visit', () => {
   test.use(signedInAs('projectManager'));
@@ -64,6 +70,7 @@ test.describe('as the Project Manager, booking a visit', () => {
     await page.getByRole('button', { name: 'Book the visit' }).click();
     await expect(page.getByText('The visit is booked.')).toBeVisible();
     await expect(page.getByText('Booked', { exact: true })).toBeVisible();
+    bookedVisit = page.url();
 
     // The assistant's proposal, on the customer's day, not booked until a person confirms it.
     await page.goto(scheduleOf(COMPANY, day));
@@ -92,6 +99,13 @@ test.describe('as the Project Manager, booking a visit', () => {
   });
 });
 
+/** The customer's messages made from one template, in their open chat. */
+const sentOf = (page: Page, label: string) =>
+  page
+    .getByRole('list', { name: /messages/i })
+    .getByRole('listitem')
+    .filter({ hasText: label });
+
 test.describe('as an Executive, the customer’s chat', () => {
   test.use(signedInAs('executive'));
 
@@ -102,11 +116,7 @@ test.describe('as an Executive, the customer’s chat', () => {
     const threadId = seededUsers().visits.threads[project];
     const company = String(COMPANY);
     const chat = `/messages?company=${company}&thread=${threadId}`;
-    const confirmation = (p: typeof page) =>
-      p
-        .getByRole('list', { name: /messages/i })
-        .getByRole('listitem')
-        .filter({ hasText: VISIT_JOURNEY.template.label });
+    const confirmation = (p: Page) => sentOf(p, VISIT_JOURNEY.template.label);
     // The confirmation is queued by the event worker after the booking's commit.
     await expect
       .poll(
@@ -124,5 +134,48 @@ test.describe('as an Executive, the customer’s chat', () => {
     await expect(offers).toContainText('Waiting for a person');
     await expectNoAxeViolations(page);
     await snap(page, 'visit-chat-offer-and-confirmation', { element: offers });
+  });
+});
+
+test.describe('as the Project Manager, cancelling it', () => {
+  test.use(signedInAs('projectManager'));
+
+  test('reads that the customer is told on WhatsApp, and cancels the visit', async ({ page }) => {
+    await page.goto(bookedVisit);
+    const more = await hydrated(page.getByRole('button', { name: /^More for the visit to / }));
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Cancel the visit' }).click();
+    const cancel = page.getByRole('alertdialog', { name: /^Cancel the visit to / });
+    await expect(cancel.getByText('The customer is told on WhatsApp.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'visit-cancel-customer-told', { element: cancel, screenHeight: 1400 });
+    await cancel.getByLabel('Why is it cancelled?').fill('The engineer is on leave');
+    await cancel.getByRole('button', { name: 'Cancel the visit' }).click();
+    await expect(page.getByText('The visit is cancelled.')).toBeVisible();
+    await expect(page.getByText('This visit is cancelled')).toBeVisible();
+    await expect(more).toHaveCount(0);
+  });
+});
+
+test.describe('as an Executive, the customer’s chat after it', () => {
+  test.use(signedInAs('executive'));
+
+  test('holds the cancellation once, with the visit’s day and never the reason', async ({
+    page,
+  }) => {
+    const threadId = seededUsers().visits.threads[projectName()];
+    const chat = `/messages?company=${String(COMPANY)}&thread=${threadId}`;
+    const cancellation = sentOf(page, VISIT_JOURNEY.cancelTemplate.label);
+    await expect
+      .poll(
+        async () => {
+          await page.goto(chat);
+          return cancellation.count();
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(1);
+    await expect(cancellation).toContainText(/\d{2}-\d{2}-\d{4}, \d{1,2}:\d{2} (am|pm)/);
+    await expect(cancellation).not.toContainText('on leave');
   });
 });

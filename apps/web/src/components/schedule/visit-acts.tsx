@@ -11,6 +11,7 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { ActButton, ActQuestion } from '../projects/act-question';
+import { CustomerToldLine } from '../projects/customer-told';
 import { PageMore } from '../shell/page-more';
 import { useClashAtSave } from './use-clash-at-save';
 import { useVisitName } from './use-visit-words';
@@ -24,7 +25,15 @@ export interface ActedVisit {
   entityId: number;
   visit: Pick<
     BoardSlotDto,
-    'id' | 'state' | 'customerName' | 'village' | 'startsAt' | 'endsAt' | 'engineerId' | 'crewId'
+    | 'id'
+    | 'projectId'
+    | 'state'
+    | 'customerName'
+    | 'village'
+    | 'startsAt'
+    | 'endsAt'
+    | 'engineerId'
+    | 'crewId'
   >;
   /** The engineer or the crew. */
   who: string;
@@ -150,7 +159,7 @@ export function VisitMore({
   const t = useTranslations('schedule.visit');
   const nameOf = useVisitName();
   const place = useRef<HTMLSpanElement>(null);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<'toCome' | 'begun' | undefined>();
   const name = nameOf(visit);
   const items: MoreItem[] = [];
   if (move) {
@@ -168,7 +177,7 @@ export function VisitMore({
       icon: <CloseIcon />,
       serious: true,
       onSelect: () => {
-        setAsking(true);
+        setAsking(Date.parse(visit.startsAt) > Date.now() ? 'toCome' : 'begun');
       },
     });
   }
@@ -176,16 +185,29 @@ export function VisitMore({
   return (
     <span ref={place} className="contents">
       <PageMore label={t('more', { name })} items={items} />
-      {asking ? (
+      {asking !== undefined ? (
         <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
           open
-          onOpenChange={setAsking}
+          onOpenChange={(open) => {
+            if (!open) setAsking(undefined);
+          }}
           // The menu's item that opened the question has gone by then: back to the menu's button.
           returnFocusTo={() => [place.current?.querySelector('button')]}
           action={cancelSlot}
           input={(reason) => ({ entityId, slotId: visit.id, reason })}
           title={t('cancel.title', { name })}
-          detail={t(visit.state === 'confirmed' ? 'cancel.booked' : 'cancel.kept', { who })}
+          detail={
+            visit.state !== 'confirmed' ? (
+              t('cancel.kept')
+            ) : asking === 'begun' ? (
+              t('cancel.begun', { who })
+            ) : (
+              <span className="flex flex-col gap-2">
+                <span>{t('cancel.booked', { who })}</span>
+                <CustomerToldLine entityId={entityId} projectId={visit.projectId} />
+              </span>
+            )
+          }
           reason={{
             label: t('cancel.reason'),
             helper: t('cancel.reasonHelper'),

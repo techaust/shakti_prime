@@ -1,10 +1,12 @@
 import {
   idTime,
+  VisitCancelledPayload,
   type DeliveredEvent,
   type WhatsAppMilestoneOutcome,
   type WhatsAppMilestoneSubject,
 } from '@shakti/contracts';
 import {
+  cancelledVisitWords,
   executeCommand,
   executeQuery,
   notifyEvent,
@@ -82,15 +84,16 @@ async function sendMilestone(
   return sent.outcome;
 }
 
-/** The outcomes of a quote's milestone that leave the customer without it. */
-const NOT_SENT: readonly WhatsAppMilestoneOutcome[] = [
+/** The outcomes that leave the customer untold of something that is so. */
+const NOT_TOLD: readonly WhatsAppMilestoneOutcome[] = [
   'held',
   'not_mapped',
-  'not_due',
   'no_chat',
   'opted_out',
   'no_consent',
 ];
+/** The outcomes of a quote's milestone that leave the customer without it. */
+const NOT_SENT: readonly WhatsAppMilestoneOutcome[] = [...NOT_TOLD, 'not_due'];
 
 /**
  * `sales.quote.sent`: a quote sent by WhatsApp goes as the `quote_sent` milestone on its chat.
@@ -132,7 +135,7 @@ export async function handleQuoteSent(
  * confirmed or moved once confirmed, goes to the customer as the `visit_booked` milestone of its
  * project: who comes and when (`visitMilestoneValues()`), once per visit and confirmed time. The
  * values are made from the visit as it stands; a visit moved since its event is not due here, and
- * its own move tells the customer. A cancelled visit sends nothing.
+ * its own move tells the customer; a cancelled one is `handleVisitCancelled()`'s.
  */
 export async function handleVisitBooked(
   event: DeliveredEvent,
@@ -177,6 +180,73 @@ export async function handleVisitBooked(
     subjectId: projectId,
     outcome: sent.outcome,
   });
+  return sent.outcome;
+}
+
+/**
+ * `projects.visit.cancelled`, a confirmed visit a person or the end of its project cancelled: the
+ * customer is told once of every visit of that act still to come, which its last event lists, as
+ * the `visit_cancelled` milestone of the last of them. A visit whose time has come is not told,
+ * nor one somebody else comes for at that time after all (`not_due`). When the customer cannot be
+ * told, whoever cancelled is, or the project's people when the platform did, once
+ * (`visit_cancel_not_told`), so somebody calls them; the milestone keeps who it was, so a refusal
+ * by the messaging worker later tells them too (`send.ts`).
+ */
+export async function handleVisitCancelled(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  log: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'none_to_come'> {
+  // Without the version every stored payload carries.
+  const { projectId, cancelledBy, visits } = VisitCancelledPayload.strip().parse(event.payload);
+  const toCome = visits.filter((visit) => new Date(visit.startsAt) > ctx.now);
+  const last = toCome.at(-1);
+  if (last === undefined) return 'none_to_come';
+  const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
+  const subject = await executeQuery(
+    ctx.principal,
+    scope,
+    (tx) =>
+      readMilestoneSubject(tx, {
+        entityId: event.entityId,
+        milestone: 'visit_cancelled',
+        subjectKind: 'project',
+        subjectId: projectId,
+        threadId: null,
+        slotId: last.slotId,
+      }),
+    { name: 'messaging.milestone.subject' },
+  );
+  if (subject?.visit == null) return 'not_found';
+  const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
+    entityId: event.entityId,
+    milestone: 'visit_cancelled',
+    subjectKind: 'project',
+    subjectId: projectId,
+    threadId: null,
+    values: [cancelledVisitWords(toCome.map((visit) => new Date(visit.startsAt)))],
+    requestedBy: cancelledBy,
+    slotId: last.slotId,
+    visitAt: last.startsAt,
+    visitWho: subject.visit.who,
+  });
+  log.log('info', 'messaging.milestone', {
+    requestId: ctx.requestId,
+    milestone: 'visit_cancelled',
+    subjectId: projectId,
+    outcome: sent.outcome,
+  });
+  if (NOT_TOLD.includes(sent.outcome)) {
+    const batch = await executeCommand(ctx.principal, scope, notifyEvent, {
+      event: 'projects.visit.cancel_not_told',
+      entityId: event.entityId,
+      eventId: event.id,
+      projectId,
+      slotId: last.slotId,
+      cancelledBy,
+    });
+    await deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId });
+  }
   return sent.outcome;
 }
 

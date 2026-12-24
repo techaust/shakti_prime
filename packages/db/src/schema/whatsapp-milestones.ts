@@ -47,7 +47,7 @@ export const whatsappMilestones = pgTable(
     }),
     check(
       'whatsapp_milestones_milestone_check',
-      sql`${t.milestone} in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'installed', 'payment_due', 'handover_kit')`,
+      sql`${t.milestone} in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'visit_cancelled', 'installed', 'payment_due', 'handover_kit')`,
     ),
     index('whatsapp_milestones_template_idx').on(t.templateId),
   ],
@@ -78,12 +78,12 @@ export const whatsappMilestoneSends = pgTable(
     /**
      * Which time of the subject the milestone was for, when a subject has one more than once (J9):
      * a visit's confirmation names the visit and its confirmed start, its reminder the visit and
-     * its day in India. Empty for a quote's or an order's milestone, which goes once.
+     * its day in India, its cancellation the last visit of the act and its start. Empty for a quote's or an order's milestone, which goes once.
      */
     occasion: text('occasion').notNull().default(''),
     /**
-     * The person whose action brought the milestone (a quote's sender), told when its message is
-     * refused later; null for a milestone no person asked for.
+     * The person whose action brought the milestone (a quote's sender, whoever cancelled a visit), told
+     * when its message is refused later; null for a milestone no person asked for.
      */
     requestedBy: uuid('requested_by').references(() => principals.id),
     createdBy: uuid('created_by')
@@ -105,7 +105,7 @@ export const whatsappMilestoneSends = pgTable(
     }),
     check(
       'whatsapp_milestone_sends_milestone_check',
-      sql`${t.milestone} in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'installed', 'payment_due', 'handover_kit')`,
+      sql`${t.milestone} in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'visit_cancelled', 'installed', 'payment_due', 'handover_kit')`,
     ),
     check(
       'whatsapp_milestone_sends_subject_kind_check',

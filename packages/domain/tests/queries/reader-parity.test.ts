@@ -465,6 +465,7 @@ import { listProjectStaff } from '../../src/queries/projects/project-staff';
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
@@ -1187,6 +1188,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       startsAt: '2099-01-05T04:00:00.000Z',
       endsAt: '2099-01-05T05:00:00.000Z',
     }),
+  // Asked by people alone; its answers to them are compared in visit-cancelled.test.ts.
+  visitCancelCheck: (ctx) => visitCancelCheck(ctx, { entityId: 1, projectId: newId() }),
   suggestScheduleSlots: (ctx) =>
     suggestScheduleSlots(
       ctx,

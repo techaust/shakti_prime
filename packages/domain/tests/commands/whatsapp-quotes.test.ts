@@ -1047,6 +1047,7 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
     const extras = await asPrincipal(workers(), (context) => readSendExtras(context, codeId));
     expect(extras).toEqual({
       milestone: null,
+      visit: null,
       templatePurpose: 'acceptance_code',
       file: null,
       templateHeader: 'none',
@@ -1273,6 +1274,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         subjectId: quote.id,
         requestedBy: lc.id,
       },
+      visit: null,
       templatePurpose: null,
       file: {
         bucket: 'local',

@@ -714,7 +714,17 @@ describe('projects.slot.confirm, .move and .cancel', () => {
         (p) => p<{ payload: unknown }[]>`select payload_json as payload from outbox_events
           where aggregate_id = ${id} and type = 'projects.visit.cancelled'`,
       );
-    expect(await cancels(slot.id)).toEqual([{ payload: { projectId: project.projectId, v: 1 } }]);
+    // With who cancelled it and, while it is still to come, its time, for the customer's message.
+    expect(await cancels(slot.id)).toEqual([
+      {
+        payload: {
+          projectId: project.projectId,
+          cancelledBy: manager.id,
+          visits: [{ slotId: slot.id, startsAt: confirmed.startsAt }],
+          v: 1,
+        },
+      },
+    ]);
     expect(await cancels(proposed.id)).toEqual([]);
   });
 });
