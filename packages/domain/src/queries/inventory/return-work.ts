@@ -87,7 +87,7 @@ const returnFound = (find: WorkSearch): SQL => sql`and (
                ? sql``
                : sql`r.id in (select rs.return_id from stock_return_serials rs
                        join serials s on s.id = rs.serial_id
-                      where rs.entity_id = r.entity_id and s.serial_no ilike ${find.serial}) or`
+                      where s.serial_no ilike ${find.serial}) or`
            }
            ${fromCustomer('dispatch', sql`r.dispatch_id`, find)}
            or exists (select 1 from goods_receipts g
