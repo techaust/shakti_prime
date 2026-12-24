@@ -10,22 +10,20 @@ import type {
 } from '@shakti/contracts';
 import {
   Button,
-  DataGrid,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   Field,
   Select,
   StatusBadge,
   Textarea,
   toast,
-  type DataGridColumn,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState, type SyntheticEvent } from 'react';
@@ -38,8 +36,10 @@ import {
 import { formatDate, formatDateTime } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { plainQuantity } from '../../screens/quotes';
+import { moreButton } from '../sales-lists/use-refusal';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { PageMore } from '../shell/page-more';
 import { useCommand, useQuery } from '../screens/use-command';
 
 type Change = 'extend' | 'release' | 'move';
@@ -87,11 +87,11 @@ export function ReservationsPanel({
     load(() => listReservations({ entityId, ...scope }), setList);
   }
 
-  function ask(change: Change, row: ReservationRowDto, button: HTMLButtonElement) {
-    setOpen({ change, row, returnFocusTo: () => [button] });
+  function ask(change: Change, row: ReservationRowDto, label: string) {
+    setOpen({ change, row, returnFocusTo: moreButton(label) });
   }
 
-  const columns: DataGridColumn<ReservationRowDto>[] = [
+  const columns: PlainTableColumn<ReservationRowDto>[] = [
     byOrder
       ? {
           id: 'item',
@@ -142,52 +142,12 @@ export function ReservationsPanel({
       ),
     },
   ];
-  if (extendAuthority !== null || canAdjust) {
-    columns.push({
-      id: 'actions',
-      header: t('columns.actions'),
-      cell: (r) => (
-        <span className="flex flex-wrap gap-2">
-          {extendAuthority !== null && !r.extended ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              aria-label={t('extendLabel', { item: r.itemName })}
-              onClick={(e) => {
-                ask('extend', r, e.currentTarget);
-              }}
-            >
-              {t('extend')}
-            </Button>
-          ) : null}
-          {canAdjust ? (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label={t('moveLabel', { item: r.itemName })}
-                onClick={(e) => {
-                  ask('move', r, e.currentTarget);
-                }}
-              >
-                {t('move')}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-label={t('releaseLabel', { item: r.itemName })}
-                onClick={(e) => {
-                  ask('release', r, e.currentTarget);
-                }}
-              >
-                {t('release')}
-              </Button>
-            </>
-          ) : null}
-        </span>
-      ),
-    });
-  }
+  /** What the reader may change of a hold, behind one button in its row. */
+  const changes = (r: ReservationRowDto): Change[] => [
+    ...(extendAuthority !== null && !r.extended ? (['extend'] as const) : []),
+    ...(canAdjust ? (['move', 'release'] as const) : []),
+  ];
+  const more = (r: ReservationRowDto) => t('changeLabel', { item: r.itemName, where: r.binCode });
 
   const done = (message: string) => {
     setOpen(undefined);
@@ -197,18 +157,41 @@ export function ReservationsPanel({
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="reservations-heading">
-      <h2 id="reservations-heading" className="text-lg font-semibold">
+      <h2 id="reservations-heading" className="text-h3">
         {t('heading')}
       </h2>
       <p className="text-text-muted text-sm">{byOrder ? t('orderIntro') : t('itemIntro')}</p>
       <FailureMessage failure={failure} />
-      <DataGrid
-        caption={t('caption')}
-        columns={columns}
-        rows={list.items}
-        rowKey={(r) => r.id}
-        empty={<EmptyState message={t('empty')} />}
-      />
+      {list.items.length === 0 ? (
+        <p className="text-text-muted">{t('empty')}</p>
+      ) : (
+        <PlainTable
+          caption={t('caption')}
+          columns={columns}
+          rows={list.items}
+          rowKey={(r) => r.id}
+          {...(extendAuthority === null && !canAdjust
+            ? {}
+            : {
+                actions: {
+                  label: t('columns.actions'),
+                  cell: (r) => (
+                    <PageMore
+                      label={more(r)}
+                      items={changes(r).map((change) => ({
+                        id: change,
+                        label: t(change),
+                        serious: change === 'release',
+                        onSelect: () => {
+                          ask(change, r, more(r));
+                        },
+                      }))}
+                    />
+                  ),
+                },
+              })}
+        />
+      )}
       {list.more ? <p className="text-text-muted text-sm">{t('more')}</p> : null}
       {open === undefined ? null : (
         <ChangeDialog
@@ -404,7 +387,7 @@ export function BackordersPanel({ entityId, list }: { entityId: number; list: Ba
   ];
   return (
     <section className="flex flex-col gap-2" aria-labelledby="backorders-heading">
-      <h2 id="backorders-heading" className="text-lg font-semibold">
+      <h2 id="backorders-heading" className="text-h3">
         {t('heading')}
       </h2>
       <p className="text-text-muted text-sm">{t('intro')}</p>

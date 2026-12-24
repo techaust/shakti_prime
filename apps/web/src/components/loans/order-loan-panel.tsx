@@ -75,10 +75,7 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
   };
 
   return (
-    <section
-      aria-labelledby="order-loan"
-      className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="order-loan" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="order-loan" className="text-h3">
           {t('tab.title')}

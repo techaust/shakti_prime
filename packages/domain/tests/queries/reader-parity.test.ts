@@ -296,7 +296,11 @@ import {
   readOrderPaid,
   readOrderPapers,
 } from '../../src/queries/sales/order-record';
-import { listOrderView, listOrderViewWithoutPrices } from '../../src/queries/sales/order-views';
+import {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from '../../src/queries/sales/order-views';
 import { listOrderDealers } from '../../src/queries/sales/order-dealers';
 import { listSalespeople } from '../../src/queries/sales/salespeople';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
@@ -642,6 +646,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCommissionRules: (ctx) => listCommissionRules(ctx),
   listCodedReferralPartners: (ctx) => listCodedReferralPartners(ctx),
   readOrderHistory: (ctx) => readOrderHistory(ctx, { entityId: 1, orderId: newId() }),
+  readOrderWait: (ctx) => readOrderWait(ctx, { entityId: 1, orderId: newId() }),
   readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
   readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
   readDealerOrderCredit: (ctx) =>

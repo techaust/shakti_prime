@@ -8879,35 +8879,41 @@
       "cancelled": "Cancelled"
     },
     "hold": {
-      "heading": "This order is held for credit.",
-      "overLimit": "With this order the dealer would owe {exposure}, over their credit limit of {limit}. Collect a payment first, or ask an Executive to release the order.",
-      "overdue": "Invoice {invoice} is {days} days old and still unpaid, past the dealer's {creditDays} credit days. Collect that payment first, or ask an Executive to release the order.",
-      "noLimit": "This dealer has no credit limit yet. Ask Accounts to set one, or ask an Executive to release the order.",
-      "heldAt": "Held on {time}."
+      "overLimit": "With this order {name} would owe {exposure}. Their credit limit is {limit}.",
+      "overdue": "{name} has not paid invoice {invoice}, which is {days} days old. Their credit days are {creditDays}.",
+      "noLimit": "No credit limit is set for {name}. Accounts can set one."
     },
     "page": {
-      "company": "Company",
-      "source": "Made from",
-      "fromDealer": "Dealer's own order",
-      "back": "All orders",
-      "madeOn": "Made on",
-      "goesTo": "Goes to",
-      "madeBy": "Made by",
+      "about": "Order {number} of {day}, {company}, by {name}.",
+      "aboutNobody": "Order {number} of {day}, {company}.",
+      "fromQuote": "From quote",
+      "more": "More for order {number}",
+      "viewsLabel": "Views of this order",
+      "views": {
+        "items": "Items",
+        "dispatch": "Dispatch",
+        "payments": "Payments",
+        "papers": "Papers",
+        "history": "History"
+      },
+      "atAGlance": "The order at a glance",
+      "withGst": "Total with GST",
+      "paid": "Paid",
+      "toPay": "Still to pay",
       "tier": "Price list",
-      "confirmedOn": "Confirmed on",
-      "released": "Credit hold released",
-      "releasedBy": "By {name}: {reason}",
-      "cancelledBecause": "Cancelled because",
-      "linesCaption": "Items on this order",
+      "customer": "Customer",
+      "goesTo": "Goes to",
+      "items": "Items",
       "confirmOrder": "Confirm the order",
-      "confirmIntro": "Confirming checks the dealer's credit. An order of a lead also marks the lead as won.",
+      "makeDispatch": "Make a dispatch",
+      "cancel": "Cancel this order",
       "confirmed": "Order confirmed.",
-      "release": "Release the hold",
-      "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
       "releasedToast": "Credit hold released. Confirm the order now.",
-      "cancel": "Cancel the order",
       "cancelled": "Order cancelled.",
-      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed."
+      "questionFailed": "The question could not open. Check your internet connection and try again.",
+      "failedTitle": "We could not show this order",
+      "failedDetail": "It is safe. Check your internet connection, then try again.",
+      "viewFailedTitle": "We could not show this part"
     },
     "waits": {
       "heading": "What this order waits for",
@@ -8919,16 +8925,20 @@
       "stock": "Some of the goods are not in stock yet. The items below show which."
     },
     "release": {
-      "title": "Release the credit hold",
-      "intro": "The order can then be confirmed once, even though it is over the credit check. Your name and reason are kept.",
+      "title": "Release order {number}?",
+      "intro": "The order can then be confirmed once. Your name and the reason are kept.",
       "reason": "Why it is released",
-      "submit": "Release the hold"
+      "reasonMissing": "Say why it is released.",
+      "submit": "Release the hold",
+      "keep": "Keep it held"
     },
     "cancel": {
-      "title": "Cancel this order",
+      "title": "Cancel order {number}?",
       "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
-      "submit": "Cancel the order"
+      "reasonMissing": "Say why it is cancelled.",
+      "submit": "Cancel the order",
+      "keep": "Keep the order"
     },
     "accept": {
       "open": "Record acceptance",
@@ -8973,6 +8983,100 @@
       "nothingTitle": "No dealer matches here",
       "nothingDetail": "Check the spelling, or clear the search. Only dealers can order without a quote.",
       "failedTitle": "We could not show the dealers"
+    },
+    "band": {
+      "anExecutive": "an Executive",
+      "release": "Release the hold",
+      "held": {
+        "title": "This order waits for a credit decision",
+        "who": "An Executive decides"
+      },
+      "holdLifted": {
+        "title": "The credit is in order now",
+        "detail": "This order was held for credit. It can be confirmed."
+      },
+      "confirm": {
+        "title": "This order is not confirmed yet",
+        "detail": "Confirming checks the dealer's credit, sets the stock aside and marks its lead as won.",
+        "released": "The hold was released by {name}: {reason}. Confirm the order."
+      },
+      "notConfirmed": {
+        "title": "This order is not confirmed yet",
+        "detail": "Its stock is set aside once it is.",
+        "who": "The salesperson confirms it"
+      },
+      "payment": {
+        "title": "A payment due before dispatch is awaited",
+        "detail": "The goods can leave once it is recorded, or an Executive waives it.",
+        "who": "Accounts records it",
+        "step": "Open payments"
+      },
+      "loan": {
+        "title": "This order waits for the customer's loan",
+        "detail": "The goods can leave once the loan is through. The salesperson follows it up.",
+        "step": "Open the loan"
+      },
+      "stock": {
+        "title": "Some of its goods are not in stock yet",
+        "detail": "The items below show which.",
+        "who": "The store orders it"
+      },
+      "ready": {
+        "title": "A dispatch is ready to leave",
+        "detail": "The goods are packed.",
+        "who": "The store sends it",
+        "step": "Open the dispatch"
+      },
+      "clear": {
+        "title": "Nothing stops this order",
+        "detail": "The store sends the goods.",
+        "partly": "Some of it has arrived. The store sends the rest."
+      },
+      "done": {
+        "title": "All its goods have arrived",
+        "dispatched": "Its invoice in Tally is not linked yet.",
+        "invoiced": "Its invoice in Tally is linked.",
+        "closed": "Nothing is left to do."
+      },
+      "cancelled": {
+        "title": "This order was cancelled",
+        "detail": "Its goods are not sent."
+      }
+    },
+    "papers": {
+      "caption": "Papers of this order",
+      "columns": {
+        "paper": "Paper",
+        "number": "Number",
+        "day": "Made on",
+        "open": "Open"
+      },
+      "kinds": {
+        "quote": "Quotation",
+        "signed_quote": "Signed copy of the quotation",
+        "proforma": "Proforma invoice",
+        "challan": "Delivery challan"
+      },
+      "cancelled": "Cancelled",
+      "open": "Open",
+      "openNamed": "Open {paper} {number}",
+      "emptyTitle": "No paper yet",
+      "emptyDetail": "The quotation, proformas and challans of this order show here once they are made."
+    },
+    "history": {
+      "title": "What happened",
+      "by": "{what} by {name}",
+      "because": "{what}: {reason}",
+      "what": {
+        "made": "Order made",
+        "held": "Held for credit",
+        "released": "Credit hold released",
+        "confirmed": "Order confirmed",
+        "sent": "Dispatch {number} left",
+        "delivered": "Dispatch {number} arrived",
+        "returned": "Return {number} received",
+        "cancelled": "Order cancelled"
+      }
     }
   },
   "dealerCredit": {
@@ -12187,7 +12291,8 @@
       "moveSubmit": "Move hold",
       "extendedToast": "Hold extended.",
       "released": "Hold released.",
-      "moved": "Hold moved."
+      "moved": "Hold moved.",
+      "changeLabel": "Change the hold of {item} in {where}"
     },
     "backorders": {
       "heading": "Orders waiting for this item",

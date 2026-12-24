@@ -53,10 +53,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   }
 
   return (
-    <section
-      aria-labelledby="order-payments"
-      className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="order-payments" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="order-payments" className="text-h3">
           {t('tab.title')}

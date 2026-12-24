@@ -15,10 +15,7 @@ import { RowsTable } from './rows-table';
 export async function OrderRemindersPanel({ reminders }: { reminders: PaymentReminderDto[] }) {
   const t = await getTranslations('collections.reminders');
   return (
-    <section
-      aria-labelledby="order-reminders"
-      className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="order-reminders" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id="order-reminders" className="text-h3">
           {t('heading')}

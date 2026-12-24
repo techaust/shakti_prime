@@ -113,7 +113,9 @@ describe('who a dealer’s order may be for', () => {
   });
 
   it('are found by name or village', async () => {
-    expect(await names(caller, { q: `${tag} bala` })).toEqual(['Balaji Pumps']);
+    // The search also takes a name spelt almost so; one nothing like it finds none.
+    expect(await names(caller, { q: `${tag} balaji` })).toContain('Balaji Pumps');
+    expect(await names(caller, { q: 'xqzwvk' })).toEqual([]);
   });
 
   it('are refused to whoever makes no order, an agent’s kind and another company', async () => {

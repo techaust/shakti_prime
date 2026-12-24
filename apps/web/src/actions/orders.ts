@@ -22,8 +22,12 @@ import {
   type DealerTermsDto,
   type OrderWithoutPricesDto,
   type OrderDealersDto,
+  type OrderHistoryDto,
+  type OrderPaidDto,
+  type OrderPapersDto,
   type OrderViewPageDto,
   type OrderViewPageWithoutPricesDto,
+  type OrderWaitDto,
   type QuoteDto,
   type PricedSearchDto,
   type SalesOrderBuilderDto,
@@ -49,6 +53,11 @@ import {
   loadSalesOrderForm as loadSalesOrderFormQuery,
   previewSalesOrder as previewSalesOrderQuery,
   readDealerOrderCredit,
+  readOrderHistory,
+  readOrderHistoryWithoutPrices,
+  readOrderPaid,
+  readOrderPapers,
+  readOrderWait,
   recordDealerOutstanding as recordDealerOutstandingCommand,
   releaseCredit as releaseCreditCommand,
   searchOrderItems as searchOrderItemsQuery,
@@ -201,6 +210,83 @@ export async function getOrder(rawInput: unknown): Promise<ActionResult<SalesOrd
       { entityIds: [input.entityId], requestId },
       (context) => getSalesOrderQuery(context, input),
       { name: 'getOrder' },
+    );
+  });
+}
+
+/** What one order waits for and since when, as the lists say it. */
+export async function orderWait(rawInput: unknown): Promise<ActionResult<OrderWaitDto>> {
+  return toResult('orderWait', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderWait(context, input),
+      { name: 'orderWait' },
+    );
+  });
+}
+
+/** What happened to one order, by its own rows. */
+export async function orderHistory(rawInput: unknown): Promise<ActionResult<OrderHistoryDto>> {
+  return toResult('orderHistory', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderHistory(context, input),
+      { name: 'orderHistory' },
+    );
+  });
+}
+
+/** The same for whoever sends its goods, without the reasons people typed. */
+export async function orderHistoryWithoutPrices(
+  rawInput: unknown,
+): Promise<ActionResult<OrderHistoryDto>> {
+  return toResult('orderHistoryWithoutPrices', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderHistoryWithoutPrices(context, input),
+      { name: 'orderHistoryWithoutPrices' },
+    );
+  });
+}
+
+/** What is paid of one order and still to pay, for whoever reads its payments. */
+export async function orderPaid(rawInput: unknown): Promise<ActionResult<OrderPaidDto>> {
+  return toResult('orderPaid', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderPaid(context, input),
+      { name: 'orderPaid' },
+    );
+  });
+}
+
+/** The papers one order has, of those the caller may open. */
+export async function orderPapers(rawInput: unknown): Promise<ActionResult<OrderPapersDto>> {
+  return toResult('orderPapers', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderPapers(context, input),
+      { name: 'orderPapers' },
     );
   });
 }

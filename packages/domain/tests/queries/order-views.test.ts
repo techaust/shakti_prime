@@ -10,7 +10,11 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { homeCredit } from '../../src/queries/home/home';
-import { listOrderView, listOrderViewWithoutPrices } from '../../src/queries/sales/order-views';
+import {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from '../../src/queries/sales/order-views';
 
 // The views of /orders. The rows are inserted as they stand (their making has its own suites),
 // named by the fy they carry; the counts of a view are checked against its own list.
@@ -220,6 +224,25 @@ describe('the views of the orders list', () => {
       expect(since(name), name).toBe(CONFIRMED_AT);
     }
     expect(since('ready')).toBe(READY_AT);
+  });
+
+  it('say the same on the page of one order, to whoever reads it', async () => {
+    const { rows } = await view(maker, 'all');
+    expect(rows.length).toBeGreaterThan(10);
+    for (const { id, wait, since } of rows) {
+      const own = await withRequestContext(maker, {}, (ctx) =>
+        readOrderWait(ctx, { entityId: 1, orderId: id }),
+      );
+      expect(own).toEqual({ wait, since });
+    }
+    const colleague = { entityId: 1, orderId: ids.colleague };
+    await expect(
+      withRequestContext(maker, {}, (ctx) => readOrderWait(ctx, colleague)),
+    ).rejects.toMatchObject({ details: { reason: 'order_missing' } });
+    const manager = await createTestPrincipal('inventory_manager', [1]);
+    await expect(
+      withRequestContext(manager, {}, (ctx) => readOrderWait(ctx, colleague)),
+    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
   it('put every other order on the way, among the delivered or in all', async () => {
