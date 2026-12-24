@@ -147,7 +147,7 @@ async function fill(by: string): Promise<void> {
       await tx`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
                                           signature_ok, attempts, received_at, processed_at, failed_at,
                                           error_code)
-        select gen_random_uuid(), 'google_leadform', ${PURPOSE} || g,
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, 'google_leadform', ${PURPOSE} || g,
                jsonb_build_object('form_id', case when g % 100 = 0 then ${FORM}::bigint else 799990002 end),
                encode(sha256(convert_to(${PURPOSE} || g, 'UTF8')), 'hex'), true, 1, d.at,
                case when g % 100 <> 0 then d.at end, case when g % 100 = 0 then d.at end,

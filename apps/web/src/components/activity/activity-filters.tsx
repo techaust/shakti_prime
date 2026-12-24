@@ -71,6 +71,7 @@ export function ActivityFilters({
         {box('to', to)}
         <ListFilters
           label={t('filters.label')}
+          wraps
           filters={[
             {
               param: ACTIVITY_PARAMS.outcome,

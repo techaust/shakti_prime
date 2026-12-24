@@ -596,9 +596,7 @@ const UPDATES: Rule[] = [
     id: 'round_sent_nothing',
     shows: ({ health }) => {
       const run = health.outbox.lastPublisherRun;
-      return run !== null && run.published === 0 && run.failed + run.deadLettered > 0
-        ? { at: run.at }
-        : undefined;
+      return run?.published === 0 && run.failed + run.deadLettered > 0 ? { at: run.at } : undefined;
     },
   },
   {

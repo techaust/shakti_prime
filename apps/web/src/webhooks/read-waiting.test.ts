@@ -20,7 +20,7 @@ function world(ms: number, qstash?: QStashConfig) {
   const publish = vi.fn(() => Promise.resolve([]));
   const deps: Partial<ReadWaitingDeps> = {
     qstash: () => qstash,
-    publish: publish as unknown as ReadWaitingDeps['publish'],
+    publish,
     later: (task) => {
       later.push(task);
     },

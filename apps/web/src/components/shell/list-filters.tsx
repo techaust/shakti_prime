@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Input, Select } from '@shakti/ui';
+import { Button, cn, Input, Select } from '@shakti/ui';
 import { FilterToggle } from '@shakti/ui/filter-toggle';
 import { SearchIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
@@ -53,13 +53,14 @@ const TYPING_REST_MS = 300;
 /**
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
- * of company keep what was chosen. On a phone the row slides sideways inside itself.
+ * of company keep what was chosen. On a phone the row slides sideways inside itself, or `wraps`.
  */
 export function ListFilters({
   label,
   search,
   filters,
   startsOver = [],
+  wraps = false,
 }: {
   /** What the row filters, for screen readers: "Find orders". */
   label: string;
@@ -70,6 +71,8 @@ export function ListFilters({
    * keeps its place there, since a list with other rows starts at its first.
    */
   startsOver?: readonly string[];
+  /** For a few choices on a page of their own: each stands in sight on a phone, on a second line. */
+  wraps?: boolean;
 }) {
   const t = useTranslations('shell.filters');
   const router = useRouter();
@@ -125,7 +128,12 @@ export function ListFilters({
     <div role="search" aria-label={label} className="flex min-w-0 flex-col">
       <div
         ref={row}
-        className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
+        className={cn(
+          'flex min-w-0 items-center gap-2',
+          wraps
+            ? 'flex-wrap'
+            : 'max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0',
+        )}
       >
         {search === undefined ? null : (
           <span className="relative flex w-60 max-md:w-52">
