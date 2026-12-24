@@ -415,7 +415,7 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 - `price-master`, the look at a wrapped name: no name wrapped where the journey looked. It now looks where one does; green in the three.
 - `purchase-orders`, "saves it once for that company, and is told when it has moved on": the shell asks before the company is changed, since my merge of `main` took the shell as `feat/vs-shell` has it. That branch's own version of the journey is taken in; green in the three.
 
-`e2e:seed` cannot run again once the catalogue's journeys have: they add items, the sizing run of the seed then takes another first choice and is refused (`quantity_out_of_bounds`), and the half-done seed leaves nobody able to sign in. It was so before this slice; a second run needs a fresh database.
+`e2e:seed` failed when run again after the journeys: its sizing run was refused (`quantity_out_of_bounds`), most likely because the catalogue's journeys add items and the agent's first choice is then another. The half-done seed leaves seven of the journeys' people unable to sign in, so another run needs a fresh database.
 
 **`js-budget`: 13 pages are over, and no limit was moved.** Kilobytes of JavaScript a page first loads, compressed:
 
