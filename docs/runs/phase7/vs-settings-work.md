@@ -496,6 +496,18 @@ From pictures of my own: the changed pages at 1440 and 400 px in light and dark,
 
 Seat 3 looks at the fixes; beside it this branch is made ready for `main`, so that nothing waits afterwards: `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; the page budgets; typecheck, lint, unit tests, build. `changed-meanwhile.ts` stays the one copy: `feat/vs-projects` takes it whole from here. What the check finds comes on top, by the same lane, medium and more before the merge. The suites and journeys run on GitHub: no database is waited for. The report lists the pictures that are new or changed. `report: vs-settings-work ready`, once the check stands and its points are in.
 
+### 25-12-2026, the lead: the last mends, after seat 10's check
+
+- **1:** `/settings/lead-sources` comes back under 190 kB by loading the key form's leave question when a key is first shown. The limit stays.
+- **2:** the command is told the key's website apart from the line the enquiry names, and notes the last lead by that website. A test with an enquiry that names the website's own line, and one that names another.
+- **3:** a form opened again by the browser's Back reads the page anew before it can be changed; one shared part for the five forms.
+- **4:** the help says the mark stays until the page is left or reloaded, and what to look for after that.
+- **7 and 8 of the second review:** the two sentences are written now, since they are one line each.
+- **"Material dispatched"** fits its box on a phone with twice the text.
+- **5** goes on the list for later, as the review proposes.
+
+Then lint, types, the unit tests, the suites of the area, the build and `js-budget`, and `report: vs-settings-work ready`. No further review: the lead reads the difference, and GitHub runs every check.
+
 ## Review
 
 24-12-2026, seat 2 (lane 913), Opus 5.6 at high. Branch at `e67ec7bfc`, read against `feat/vs-shell`. Nothing but this section was changed.
