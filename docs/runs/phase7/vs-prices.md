@@ -515,5 +515,57 @@ By checklist point 10 (9 or more) only the edit page and the two dealer screens 
 #### Not checked
 The whole security suite, the journeys as a run, Lighthouse, a real voice reader and a real phone. `/api/v1`, exports, prints and the audit view were looked for in the code only: none reads the new queries. This database is filled with test rows and needs to be made fresh before the next run.
 
-### 24-12-2026, seat 1 (lane 879), Opus 5.6 at high: the check of the fixes, work in progress
-The whole diff since `6571ba94d` is read, the merge apart. The scenarios of findings 1 to 12 and those of the new rules are written and wait for the machine. To be tried, from the reading alone: a price in doubt kept in sight under another search, where the row read again is not found; the slips of a draft in Price changes once the list is approved.
+### 24-12-2026, seat 1 (lane 879), Opus 5.6 at high: the check of the fixes, on `35a9a002a`
+
+**Verdict: it may go to the prep.** No high finding is open and none is new; the four that cost money are closed. New findings 13 and 14 are small and are mended before the merge, since One item and the typed list stand at 8 with them and the checklist asks for 9. The script budget, not this review, sets the order: `feat/vs-shell` goes to `main` first.
+
+Seen in the production build on a fresh database: each finding found the way it was found the first time, on a slow line, with answers lost and with two people, and what stood on the screen held against the row in the database.
+
+#### The old findings
+| # | | How it was seen |
+|---|---|---|
+| 1 | closed | Answer lost, the page reads and says Saved: 777 and 777. Answer and read both lost: marked, and it asks before leaving; Escape then changes nothing; the old price typed back is sent and stored (100, 100). Escape once the line is back shows what is stored (889, 889). A price typed over one that never left on a slow line: the later one is stored |
+| 2 | closed | 901 lost, 902, 901 again: 901 on the screen and in the database, also after the mark has gone. 901 lost, another person sets 950, Try again: "not saved", and Escape shows 950 |
+| 3 | closed | Ten prices on their way with 3 s a call: closing the tab asks; a link waits, asks after a second, and goes by itself once all ten are stored (28 s) |
+| 4 | closed | Three prices on their way while another person approves, starting today: none stored, no box left, who approved and when, the three named with what was typed, the badge In use, the keyboard on the notice. The same when the list is withdrawn. Leaving is free |
+| 5 | closed | Cells one under another or side by side, "24 750", "1.250,50": wrong, nothing stored. "₹ 1,250" is 1250.00. Set a price refuses the same |
+| 6 | closed | The Inventory Manager whose customised role kept `pricing.read` is refused by every price read, on both pools; so is the sizing agent |
+| 7 | in part | A draft's prices, and those of a list withdrawn before its start, are left out; version and day are named. Once the draft is approved its slips come in: finding 13 |
+| 8 | closed | A draft of 20-12-2026 stands neither in Set a price nor in What waits; its own page says why |
+| 9 | closed | Kits, a kit and the price lists at 400 and 320 px: no line touches the one under it (measured) |
+| 10 | closed | Saved stands whole under the box at 400, 360 and 320 px |
+| 11 | closed | 80 prices with no signal and no pause: 80 marked (27 hung before). Signal gone and back: 6 marked, none unmarked and not stored |
+| 12 | closed | Approve pressed over a save that fails: no question, and it says why. Over one that ends well: the question comes after the price is stored |
+
+**The Low list:** closed are the untested rules, the days of one dealer, the 36 px link (44 now) and `countUnpriced()`; the differences from the drawing are named. Left with a reason given: the rows of 40 px, a day that breaks in a sentence on a phone, the definer before the first statistics.
+
+#### New findings
+| # | Rank | Where | What is wrong, and how it was seen | Fix |
+|---|---|---|---|---|
+| 13 | medium | `packages/domain/src/queries/pricing/price-history.ts`, `priceChangesQuery()` | **A draft's slips become price changes when it is approved, and each says it counts.** 100, then 100200300, then 120 typed on a draft, then approved for 01-02-2027: One item shows "from ₹10,02,00,300.00 to ₹120.00" and "from ₹100.00 to ₹10,02,00,300.00", both "Counts from 01-02-2027". Only 120 ever will. Everyone who reads prices sees it, a tele-caller too | Of the changes made before a list starts, show the last one only, or name the others as typed on the draft; with a test |
+| 14 | medium | `components/pricing/use-typed-prices.ts`, `readRow()` | **The counts of the search before stand over the new one.** The search is not held while a price is saved. A price typed under "Review", the search cleared at once: the page says "Not priced 0, Changed 20, All 22" and the yellow notice is gone; true were 95, 20 and 119, and "95 items and kits have no price yet". It stays until the page is read again. Approve counts afresh, so its question is right | Take the counts only while the search they were asked for is still the page's |
+| 15 | medium | `components/pricing/set-price.tsx`, and every form on `after-lost.ts` | **Set a price can still say a price that does not stand:** 661 lost, another person sets 950, the same pressed again: "Review valve 16 is now ₹661.00", and 950 is stored. The key is replayed, as in finding 2. The table behind shows 950. By the code the dealers' forms and the item's say Saved the same way | Belongs with `seen` on `fix/fu-read-then-done`; until then, say done only when what is read again is what was sent |
+| 16 | low | `use-typed-prices.ts`, `readRow()` | A price in doubt stays in sight under another search, but the row is asked for within that search and not found. Try again then says "This changed while you were working on it" though 727 is stored; a second press says Saved. Escape takes the row away without a word | Ask for the row alone, without search and category |
+| 17 | low | tests | Four new rules no test holds; each was taken out and all stayed green: a box that is checking counts as unsaved; Approve looks again when the question is confirmed; the database's own check in `listPriceChanges()` and in `listPrices()`. The report names a test for the last two, but it asks other functions | One case each |
+| 18 | low | the same page | A price that reaches the server only after its connection broke (sent 2.5 s late by hand) and after Escape has read the row: the page shows 950, 616 is stored, no mark. Rare, and no page can know it | None now; what is read at the approval (`seen`) catches it |
+
+#### `fix/fu-read-then-done`
+The lead's section is right: that branch's list has the three high rows of this area (the approval, a dealer's terms, a kit's lines) and gives them to this slice's screens; its helper was not there when the round ended (`478fba1b4` is work in progress). It also has the withdrawal of a list, an item's details and a pump's curve, below high, which the section leaves out. What is missing is seat 9's word: the lead's answer came in after the report was written, so neither the report nor "Next step" at the top says that this part is left for the last round there. The prep adds that line; until that branch is on `main`, an approval can still put in use a price changed after it was read.
+
+#### Rules taken out
+20 in the web app and 8 in the domain, one at a time, all put back: 23 were caught by a test. Four were not (finding 17). For one more, that Approve looks again after it has counted, the look before the counting covers the case the tests have.
+
+#### Scores
+| Screen | Before | Now | What takes points |
+|---|---|---|---|
+| Prices and items | 8 | 9 | tight rows; two notices over the list |
+| One item | 7 | 8 | finding 13; stock far down on a phone |
+| Its edit page | 9 | 9 | a long form |
+| A kit | 8 | 9 | the same history as an item |
+| The draft being typed | 5 | 8 | findings 14 and 16 |
+| The approval question | 8 | 9 | does not say what changed since it was read (`fu-read-then-done`) |
+| Dealer credit | 9 | 9 | the third view cut on a phone |
+| One dealer | 9 | 9 | what is left said three times |
+
+#### Also seen, and not seen
+Eight pages in light and dark at 1280 and 400 px and in light at 320: axe clean, nothing slides sideways. The suites of the touched files are green (164 in the web app, 38 and 51 in the domain). `js-budget` fails on the 13 pages the report names and on no other. Not run: the whole security suite and the journeys (seat 9's are green on the same code), Lighthouse, a real phone, a voice reader. The database on 54331 holds review rows and wants to be made fresh.
