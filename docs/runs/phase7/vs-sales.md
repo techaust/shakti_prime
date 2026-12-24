@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), both Opus 5.6 at high |
-| State | the early check passed; the screens are built, and their checks run (seat 18, lane 856) |
-| Next step | before `report: vs-sales done`, on a fresh database: `order-views.test.ts`; the area's journeys in the three projects, the fourteen others in groups, `shell` and `leave-guard`; the pictures beside the drawing in dark and on a phone. Then the whole lint, `format:check`, the links and the scores. After it the review |
+| State | built: the early check, then the screens and the journeys (seat 18, lane 856). `report: vs-sales done`, 24-12-2026 |
+| Next step | the review; then the fix round, with the open points of the report; the pictures of the Linux image at integration |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -80,7 +80,7 @@ None of them was on `main` on 23-12-2026. If `customer_search_ranked` is not the
 **4. A quote** (`/quotes/[entityId]/[quoteId]`; S23 to S27, S47, S48). The page says who, what it waits for and how much, in that order.
 - **Header:** back to Quotes; the customer as title, the state as badge; number, day, company and maker below. The main action by state:
 
-| State | Main | Beside it | More |
+| State | built: the early check, then the screens and the journeys (seat 18, lane 856). `report: vs-sales done`, 24-12-2026 |
 |---|---|---|---|
 | Not sent | Send | Open document | Quote again, Withdraw |
 | Sent | Record acceptance | Open document | Send again, Quote again, Withdraw |
@@ -412,12 +412,12 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 
 **Open point: a team lead's counts, 197 ms of 200.** The orders are found in some 35 ms; the rest goes to the orders still to send, 1,600 here: the lines of each, and `app.order_dispatch_payment_gate()`, a function asked once for every order that neither stock nor a ready dispatch settled. The time grows with the orders still to send and not with all orders. No cheap way was seen: the gate would have to answer for many orders at once, a definer of its own. The plans of the dealers and of the salespeople are new in the script.
 
-### 24-12-2026, seat 18, lane 856: where it stands at 13:00 UTC
-- `feat/vs-shell` taken in at `6c1708547` ("report: vs-shell pictures"). It has moved since, with `main` and new migrations: that is the integration's, where our two migrations move again.
-- On this code: typecheck of `web` and `@shakti/domain`; `web` unit tests 3,265 passed, 1 skipped; lint of the folders changed; copy-lint; `pnpm build` and every page inside its script limit, none raised (an order 211.2 of 212 kB, a quote 194.9 of 208, `/quotes` 189.2 of 192, `/orders` 188.0 of 193, both forms 182.8 of 190 and 191).
-- `order-views.test.ts` again after a change of form in `order-views.ts`: 11 of 12 on a used database. The twelfth counts the orders of customers named "Gopal", and the journeys' seed has four more there; two others need more than 20 seconds with some 1,300 orders of earlier runs.
-- The journeys mended since the first run, on a computer in light, on the used database: 43 passed, 5 failed, 16 not started behind them. Each failure is a row an earlier run used up: two seeded orders already have their dispatch, the serials are back already, a lender is on the company's list, and the dealers' page is full. They run again on a fresh database.
-- Found in the pictures and mended: the button over a proforma's total, the held stock's button out of sight, a button to the view already open, two buttons on two lines on a phone.
+**Checks on this code**
+- `pnpm test:security` in full, on a fresh database with the two migrations at 0461 and 0462, before any journey: 4 tasks of 4; db 122 files, 3,918 passed; domain 215 files, 3,507 passed; web 80 files, 914 passed and 3 skipped. **It was not run again after the last changes:** those are to screens, words, help and journeys, and in `packages/domain` to the form of two reads (`order-views.ts`, `salespeople.ts`), whose own tests were run again.
+- Typecheck of `web` and `@shakti/domain`; unit tests of `web` 3,265 passed, 1 skipped, and its component and message tests again after the last change; domain 4,442, contracts 382 and db 242 passed before it.
+- `pnpm build`, and every page inside its script limit, none raised: an order 211.2 of 212 kB, a quote 194.9 of 208, `/quotes` 189.2 of 192, `/orders` 188.0 of 193, the two forms 182.8 of 191 and 190. The builder's own part comes with the form.
+- `pnpm lint` over the whole repository, `pnpm format:check`, `pnpm copy-lint`: clean. `check-doc-links.py`: bad 1, in `fu-label-files.md`, another slice's file that came with `vs-shell`.
+- `feat/vs-shell` is taken in at `6c1708547` ("report: vs-shell pictures").
 
 **Journeys on a fresh database, one project a database**
 | Project | Specs | Result |
@@ -428,6 +428,9 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 | | `shell`, `leave-guard` | 76 passed, 10 skipped, 2 failed: the frame's journey looked for an order's number as the page's title, which is now the customer (points 4 and 6). Mended; "changing company" again, 24 passed |
 | | `reconciliation`, `job-costs`, `margins`, `incentives`, `error-words`, outside the list but near an order's page | 45 passed. `reconciliation` was mended before its run: the same title, and the payments now stand in the Payments view |
 | Computer, dark | `quotes`, `orders`, `sales-start` | 38 passed |
+| | the first eight of the fourteen, as above | 64 passed |
+| | the other six and `reconciliation` | 50 passed |
+| Phone | `quotes`, `orders`, `sales-start` | 38 passed |
 | | the first eight of the fourteen, as above | 64 passed |
 | | the other six and `reconciliation` | 50 passed |
 
@@ -470,7 +473,14 @@ The sign-ins of the set-up are in every count. The five failures of the used dat
 | Who an order is for | 9 | a dealer whose price list is not in use says so, and the button to make the order stays |
 | An order | 9 | on a phone the fifth view is partly out of sight; the payments, proformas, reminders and loan make one long view |
 
-**The last checks,** on the code of `5b1ad4653`: `pnpm lint` over the whole repository, `pnpm format:check` and `pnpm copy-lint`, all clean. `check-doc-links.py`: bad 1, in `fu-label-files.md`, another slice's file that came with `vs-shell`.
+**Open points**
+1. **What a person read is what happens** (the lead's note below): the release of a credit hold and the cancelling of an order do not send what the person saw. For this slice's fix round, on `fix/fu-read-then-done`; not built here.
+2. **The two migrations, 0461 and 0462, move again at integration:** `feat/vs-shell` and `main` have gone on since, with new ones of their own.
+3. **A team lead's counts,** 197 ms of the target of 200, with the plans above.
+4. **An order's page has 0.8 kB left** of its limit: what is added to it next has to load when it is used.
+5. **`e2e/support/snap.ts`** (point 5 for the shell and the kit) leaves a table's button out of a picture; until it is mended the pictures of an order's payments hold that.
+6. **The Linux pictures** are to be made at integration: this branch changes no baseline, and the pictures of these screens on `main` show the old ones. New names stand in `quotes`, `orders` and `sales-start`.
+7. **Not run here:** Lighthouse, and a screen reader.
 
 ### 24-12-2026, the lead: what a person read is what happens
 
