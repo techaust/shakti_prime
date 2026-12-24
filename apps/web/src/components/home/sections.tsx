@@ -189,12 +189,13 @@ async function StayLine({ row }: { row: TeamProgressDto['leaderboard'][number] }
 
 /**
  * A name on the leaderboard, with a word beside it why somebody who is in the team shows no target,
- * and the days they came or left below.
+ * and the days they came or left below. The table keeps room for a name and the short word on one
+ * line where the screen has it.
  */
 async function Person({ row }: { row: TeamProgressDto['leaderboard'][number] }) {
   const t = await getTranslations('home.lead.noTarget');
   return (
-    <span className="flex flex-col items-start">
+    <span className="flex flex-col items-start lg:min-w-58">
       <span className="flex flex-wrap gap-x-2">
         <span className="min-w-0 break-words">{row.callerName}</span>
         {row.whyNoTarget === null ? null : (
@@ -293,7 +294,7 @@ async function LeaderboardTable({
             <th scope="col" className="w-16 px-3 py-2 text-left font-medium">
               {t('rank')}
             </th>
-            <th scope="col" className="w-1/3 px-3 py-2 text-left font-medium">
+            <th scope="col" className="px-3 py-2 text-left font-medium">
               {t('caller')}
             </th>
             {TARGET_METRICS.map((metric) => (
