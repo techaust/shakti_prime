@@ -187,12 +187,18 @@ describe('the salary sheets of a company', () => {
     actions.listSalarySheets.mockReturnValue(
       ok({ items: [{ month: '2026-11', current }], nextCursor: null }),
     );
+    actions.checkSalarySheetMonth.mockReturnValue(ok(check({ currentVersion: 1 })));
+    const holds = await list({ company: '3' });
+    expect(actions.listSalarySheets).toHaveBeenCalledWith({ entityId: 3 });
+    expect(holds).toContain(`/hr/salary-sheets/2026-11/file?company=3&sheet=${current.id}`);
+    expect(holds).toContain('href="/hr/salary-sheets/2026-11?company=3"');
+    expect(holds).not.toContain('Check the month');
     actions.checkSalarySheetMonth.mockReturnValue(
       ok(check({ currentVersion: 1, changedCount: 1 })),
     );
     const html = await list({ company: '3' });
-    expect(actions.listSalarySheets).toHaveBeenCalledWith({ entityId: 3 });
-    expect(html).toContain(`/hr/salary-sheets/2026-11/file?company=3&sheet=${current.id}`);
+    expect(html).toContain('Check the month');
+    expect(html).not.toContain('/file?');
     expect(html).toContain('1 person has changed since it was made');
     expect(html).toContain('href="/hr/salary-sheets/2026-11?company=3"');
     expect(html).not.toContain('Earlier months');

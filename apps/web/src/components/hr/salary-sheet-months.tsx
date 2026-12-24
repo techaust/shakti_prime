@@ -28,6 +28,8 @@ export async function MonthDue({
 }) {
   const t = await getTranslations('salarySheet');
   const words = monthName(month);
+  const href = salarySheetMonthHref(param, month);
+  const changed = check !== undefined && check.changedCount > 0;
   return (
     <Section title={words}>
       <PlainTable
@@ -37,7 +39,11 @@ export async function MonthDue({
             id: 'company',
             header: t('company'),
             primary: true,
-            cell: () => <span className="font-medium">{name}</span>,
+            cell: () => (
+              <Link href={href} className="font-medium">
+                {name}
+              </Link>
+            ),
           },
           {
             id: 'people',
@@ -79,24 +85,23 @@ export async function MonthDue({
         rowKey={(m) => m}
         actions={{
           label: t('actions'),
-          cell: () => (
-            <div className="flex flex-wrap justify-end gap-2">
-              {current?.fileStored === true ? (
-                <Button asChild variant="secondary" size="sm">
-                  <a
-                    href={salarySheetFileHref(entityId, month, current.id)}
-                    download
-                    aria-label={t('downloadOf', { month: words })}
-                  >
-                    {t('download')}
-                  </a>
-                </Button>
-              ) : null}
-              <Button asChild variant={current === null ? 'primary' : 'secondary'} size="sm">
-                <Link href={salarySheetMonthHref(param, month)}>{t('check')}</Link>
+          // One button: the file of a sheet that still holds good, else the way to look at it.
+          cell: () =>
+            current?.fileStored === true && !changed ? (
+              <Button asChild variant="secondary" size="sm">
+                <a
+                  href={salarySheetFileHref(entityId, month, current.id)}
+                  download
+                  aria-label={t('downloadOf', { month: words })}
+                >
+                  {t('download')}
+                </a>
               </Button>
-            </div>
-          ),
+            ) : (
+              <Button asChild size="sm">
+                <Link href={href}>{t('check')}</Link>
+              </Button>
+            ),
         }}
       />
     </Section>
