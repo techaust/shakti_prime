@@ -76,7 +76,7 @@ async function firstSignIn(browser: Browser, name: string): Promise<Page> {
   await page.getByLabel('New password').fill(E2E_PASSWORD);
   await page.getByLabel('Type it again').fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Save password' }).click();
-  await expect(page.getByText('Your password is saved. You can sign in now.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your password is saved' })).toBeVisible();
   await signInThroughScreens(page, emailOf(name));
   return page;
 }
