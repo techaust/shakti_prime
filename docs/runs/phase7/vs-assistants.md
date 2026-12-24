@@ -226,4 +226,8 @@ None of these needs an index.
 
 Read, and excellent; the index as you made it stands, with its reason. Nothing is open; the screens wait for `vs-shell`. `fix/fu-told-before` brings its field into the inbox's query: take it in then.
 
+### 24-12-2026, the lead: the screens are open
+
+`feat/vs-shell`, `fix/fu-told-before` and `vs-shared` are on `main`: take `main` in, then build every point's screens on the frame, with the words and the journeys. The shared phone rows come with `feat/vs-kit-rows` within hours: take them in when they are reported. The recording question of point 16 stands as the brief has it, with its sentence, until the owner answers. The browser may use the microphone since `fix/fu-camera-microphone` (pull request 488): before it, no talk could start in a browser at all, so the page says plainly when the browser or the person refuses it, and what to do.
+
 ## Review
