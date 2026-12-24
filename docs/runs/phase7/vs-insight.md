@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
-| State | screens built; journeys, pictures and the last checks under way (seat 19, lane 857) |
-| Next step | the journeys and the comparison with the drawing, then the suites |
+| State | built and checked; the three suites on fresh databases and the Linux pictures are the seat's to run (seat 19, lane 857) |
+| Next step | the suites, the pictures, then `report: vs-insight done` and the review |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings Reports and Targets to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js` and `pages/insight.css` with the report of the lane `insight`, and the audit's `home` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -267,5 +267,98 @@ Written after taking in `feat/vs-shell` (`bfd94f74e`) and `main` (`740c52083`), 
 - A run of the journeys in the three projects, and every screen looked at beside the drawing: wide and phone, light and dark, with much, little and nothing, and with no signal.
 - The weights since the shell's last change; the three suites on fresh databases; the pictures from the Linux image.
 - The checklist with its scores, and the final report.
+
+### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): the screens, ready for the suites
+
+Built on `feat/vs-shell` at `831cac5fe`, which holds `main` to #479. No migration, no table, no new write, no change to an agent's file, none to the kit or to `components/shell` but its test's list of pages still to move, which is four shorter.
+
+**What is built, by the brief's points**
+
+| Point | Where |
+|---|---|
+| 1 One library | `app/(bos)/reports/page.tsx`, `components/reports/find-report.tsx`, `screens/report-library.ts`; the old addresses in `screens/report-addresses.ts` and the two pages under `(bos)/inventory/reports`; the `reports` line of `nav.ts` (`anyOf`). Whoever reads no report and types the address is told "Reports are for managers. Your own figures are on Home." |
+| 2 One way to ask | `components/reports/{report-page,period-report-page,report-choices,report-choices-sheet,report-failed}.tsx`, `screens/report-choices.ts` |
+| 3 to 5 Leads and orders, quotes, delivery, loans, subsidies | `components/reports/{leads,quotes,delivery,standing}-report.tsx`; the sentences in `screens/report-answers.ts`, the days before in `screens/report-differences.ts`, both pure |
+| 6 Project steps | `components/reports/steps-report.tsx` |
+| 7 Job costs against budget | `components/reports/{jobs-report,job-tabs}.tsx`, `screens/job-budget.ts` |
+| 8 The five stock reports | `components/reports/stock-report-page.tsx`, `components/inventory/reports-{download,grid,words}` |
+| 9 Targets | `components/targets/*`, `screens/target-{address,edits}.ts`, `actions/targets.ts` |
+| Reads | the earlier days are a read of their own (`readLeadsAndOrdersBefore()`, `readReportBefore()`), so a page shows its own days first; `targetHistorySql()` gives what each target replaced |
+| Words and documents | `en.json`, the help pages, the two acceptance scripts, `docs/07-security.md` |
+
+**Changed in this lane:** the merges; why nobody is there to set a target for, in the new grid; the empty library; error sentences through `useErrorWords()` and `useSayError()`; a name for each report's timing line; an item's name before its code in the stock reports (the downloaded file keeps its order); a sentence for jobs added up; "No target" on the line of its box; no empty value on a phone's card; jobs as rows that open wherever the money columns do not fit, not only on a phone; the first team's journey in `teams.spec.ts` sets its target in the new box.
+
+**Tests added:** web, unit and component: `reports.test.tsx` 13, `report-answers` 16, `report-choices` 9, `target-edits` 9, `report-addresses` 6, `report-differences` 5, `report-library` 4, `job-budget` 4. `report-screen.test.tsx` (3) and four cases of `reports.test.ts` tested the screen that is gone; the new files hold what they checked. Domain, beside the early check's: `targets.test.ts` holds what a target replaced. Journeys: `reports` 12 (new: a tele-caller's empty library, a report that does not open), `targets` 4, `margins` 1.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, whole; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | pass, on `32a40c5a3`; after it only two test files of the domain and this page changed, and the domain's typecheck, lint of those folders and format pass again |
+| Unit tests: web; domain; contracts | 3,286 passed and 1 skipped (342 files); 4,462 (173); 382 (33) |
+| `pnpm build`; `pnpm --filter web js-budget` | pass; all 139 pages within budget, no limit changed |
+| Journeys `reports margins targets inventory-home phase6-reports`, pictures not compared | desktop-light 46, desktop-dark 46, phone 46 passed |
+| Journeys `shell teams leave-guard design reports help`, desktop-light | 122 passed, 11 skipped by their own rules, 1 failed: `teams` still set its target in the old form. Mended; `teams` and `targets` in desktop-light and phone: 38 passed |
+| `reports margins` once more on `2c1fd226f`, desktop-light and phone | 52 passed |
+| Domain suite, five files on this slot: `targets`, `report-pages`, `margins`; then `targets`, `reader-parity` | 77 of 78, then 35 of 35. The one failure was the grid's own test: a test team's name carries a tag since `main`'s #481. It reads the name now |
+| `pnpm db:docs` | run; its one change committed |
+| `check-doc-links.py` | `bad 1`, `main`'s (below) |
+| The three security suites whole; the Linux pictures; Lighthouse | **not run here** |
+
+**Plans.** The reports' statements are those of the early check, only sent apart, so its figures stand. The one statement that changed is the list "Changed lately", which now says what each target replaced (`spike:targets`, 600 targets, 30 shown):
+
+| Reader | Before this lane | Now |
+|---|---|---|
+| Team lead | 54.4 ms, 8,114 buffers | 14.8 ms, 2,549 buffers |
+| General Manager | 5.2 ms, 3,914 buffers | 0.9 ms, 175 buffers |
+
+It looked up what every target of the company replaced and then kept 30; now it chooses the 30 first, and each one's earlier target comes through `targets_subject_idx`. The team lead's time is the row rule asking of each caller whether they are in the team. The whole grid at p95, `app_user` / `app_reader`: team lead 105 / 109 ms, General Manager 50 / 51, Executive 55 / 57.
+
+**Seen by eye** in this VM's Chromium, on seed rows and on made-up ones since taken out (620 leads over two months, 167 quotes, 62 orders, 60 projects with steps done, 30 jobs with budgets): every report and Targets at 1360 and 400, light and dark in turn, several at 1024 and 320; with much, little and nothing; a wrong date; a failed read; no signal; the choices' sheet; boxes changed and refused. The page itself never scrolls sideways, and the console holds no error.
+
+**Beside the drawing: what differs, and why**
+- **A failed report** is the kit's failed part in the middle of the page; the drawing has a yellow band with a filled button. Download file stays in the header, since the header is sent before the read fails.
+- **The phone's choices** are one line that opens a sheet, as the brief says; the drawing has a row of chips.
+- **The leads' chart** is four totals (leads, qualified, quoted, ordered), as the brief says; the drawing stacks the sources. Job costs have bars, not dots (borders §5).
+- **Figures on a phone** stand one under another; the drawing has two by two. The kit's `Figures` needs 13rem for each.
+- **A bar's name** takes half the width; the drawing gives it a third (the kit, below).
+- **Changed lately** also says how long each target runs and from when, because the grid shows one length at a time.
+- **The stock reports** keep the boxed grid: many columns, fifty rows a page, the kit's own rule for it.
+- **The charts' words** say "line", not "bar": the copy rules ban "bar".
+
+**The 10/10 checklist**
+
+| Point | Score | What stands, and what keeps it from 10 |
+|---|---|---|
+| 1 Tokens and parts | 10 | the kit's parts; `components/reports` and `components/targets` are off the lists of what is still to move |
+| 2 Layout | 10 | one page for every report; Targets is a list with its boxes |
+| 3 Actions | 9 | one main action, the rest under More; taking a target away asks first. Not 10: Download file is offered beside a report that did not open |
+| 4 The way in | 9 | the menu by grants, the way back above the title. Not 10: the HR Admin's library holds one report, and their menu does not open it directly (vs-shell's) |
+| 5 Words and states | 10 | copy-lint clean; empty, reading, failed and wrong states drawn and seen |
+| 6 Accessibility | 9 | axe in every journey, the cursor goes to the mistake, 44 px on the phone. Not 10: no screen reader was used, and at 1024 the jobs added up scroll sideways inside their table with no sign of it |
+| 7 Weight | 9 | every page within its limit, none raised. Not 10: Lighthouse was not run here |
+| 8 Journeys and pictures | 9 | the journeys pass in the three projects. 10 once the Linux pictures are made and looked at |
+| 9 The drawing | 9 | each difference is named above; the last two of the kit's keep it from 10 |
+| 10 Critique, by the audit's nine questions, by the builder's own eyes (the skill is not here) | 9 | Reports 9, Targets 9. Not 10: on a phone four figures stand between the sentence and the chart |
+
+**For the lead: the kit and the shell** (nothing changed here)
+- `BarChart`: the hidden caption and head in its fixed table undo `w-1/3` on the names, so they take half (measured 536 of 1,071 px; 357 without them). A `<colgroup>` with the width mends it.
+- `Figures`: two in a row on a phone, as drawn, needs a smaller least width.
+- `PlainTable`: between a phone and about 1,200 px a table of eight columns scrolls with no sign that more stands at the side.
+- vs-shell: the HR Admin's menu should open Incentive statements directly.
+- `check-doc-links.py` says `bad 1`: the run file of fu-label-files names a path that is not there. It is `main`'s, not this slice's.
+- The web's typecheck takes about ten minutes, most of it at `components/agents/shadow-review-sheet.tsx:285` (`const shadow: Translate = await getTranslations('agents.shadow')`), `main`'s file.
+- The Leads list has no filter by source yet, so a source is plain text in the report (point 3; vs-leads).
+
+**Decided**
+- The library's address answers whoever reads no report with a sentence and a way to Home, as point 1 says; a single report they may not read stays not-found, so its name is not told.
+- A report that fails keeps its choices, and making another choice is a new try.
+- Leads that ordered counts leads marked won, as the funnel does; a seeded order whose lead was never marked won shows as an order and no such lead.
+
+**For the seat to run**
+- The three security suites, each on a fresh database.
+- In the Linux image, in the three projects: `reports margins targets inventory-home phase6-reports teams help`. New pictures: `reports-library`, `reports-funnel`, `reports-wrong-date`, `reports-failed`, `reports-project-steps`, `reports-subsidy`, `job-cost-variance`, `inventory-report-stock-on-hand`, `targets`. `inventory-reports` is removed. Every other one is compared.
+
+**Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`, `writing-guidelines`. The last two read their rules from a site outside this session's reach by the builder's rules, so the design system's §6 and §11 were used in their place. **Database:** the slot has had several journey runs and a spike's people; nothing more should be proved on it.
 
 ## Review
