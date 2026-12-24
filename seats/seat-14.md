@@ -1,7 +1,15 @@
 seat: 14
 max_agents: 2
-updated: 24-12-2026 23:48 UTC
+updated: 24-12-2026 23:53 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1079
+role: fix
+branch: fix/fu-person-leaves
+run_file: docs/runs/phase7/fu-person-leaves.md
+wait_for: none
+done_when: report: fu-person-leaves ready
+note: The last mends after the check of seat 17: the lead's ruling of 25-12-2026 stands at the end of the report.
 
 lane: 909
 role: review

@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 24-12-2026 21:43 UTC
+updated: 24-12-2026 23:53 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1065
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/vs-home.md
 wait_for: report: vs-home ready
 done_when: review: vs-home last look
 note: N1 to N4 and H1 of seat 20's check by the ways they were found, the 20 pairs of roles first, and nothing else; then it merges. You wrote the first review of Home.
-
-lane: 972
-role: review
-branch: fix/fu-person-leaves
-run_file: docs/runs/phase7/fu-person-leaves.md
-wait_for: report: fu-person-leaves done
-done_when: review: fu-person-leaves check
-note: Opens when it is reported done. DR1 to DR16 by the ways you found them, the way back, the night at close with Executives among those who left; then the screens as HR, an Executive of one company and of all, and the person who left, on a computer and a phone. A review that will have saved the group a bad morning.
 
 lane: 1002
 role: fix
