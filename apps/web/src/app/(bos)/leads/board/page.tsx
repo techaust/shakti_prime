@@ -72,7 +72,7 @@ export default async function LeadsBoardPage({
       {...await leadsHeaderActions(principal.permissions)}
       tabs={<BoardTabs kinds={kinds.ok ? kinds.data : []} current={pipeline?.key} query={query} />}
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 max-md:flex-col-reverse max-md:items-stretch">
+      <div className="flex min-w-0 items-start justify-between gap-3 max-md:flex-col-reverse max-md:items-stretch md:flex-wrap">
         <ListFilters
           label={list('filtersLabel')}
           search={{ param: 'q', label: list('find'), least: SEARCH_MIN_CHARS }}

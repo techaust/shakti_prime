@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   Skeleton,
@@ -198,7 +199,8 @@ export function CustomerScreen({
           },
         ]
       : []),
-    ...(rights.claim && call === undefined
+    // Whoever can do nothing else with them comes for this: it is the Inventory Manager's button.
+    ...(rights.claim && call === undefined && quote === undefined && !header.canOrder
       ? [
           {
             id: 'claim',
@@ -288,7 +290,9 @@ export function CustomerScreen({
       back={{ href: '/customers', label: nav('customers') }}
       title={name}
       description={
-        showCompany ? `${line} ${t('inCompany', { company: companies[entityId] ?? '' })}` : line
+        showCompany
+          ? `${line.replace(/\.$/, '')}. ${t('inCompany', { company: companies[entityId] ?? '' })}`
+          : line
       }
       {...(callLeadId !== null && header.callBlock !== null
         ? { badge: <StatusBadge tone="warning">{blocks(header.callBlock)}</StatusBadge> }
@@ -358,12 +362,25 @@ export function CustomerScreen({
           <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
             <DialogHeader>
               <DialogTitle>{name}</DialogTitle>
-              <DialogDescription>{t('opening')}</DialogDescription>
+              <DialogDescription>
+                {t(failure === undefined ? 'opening' : 'notOpened')}
+              </DialogDescription>
             </DialogHeader>
             {failure === undefined ? (
               <Skeleton className="h-40 w-full" />
             ) : (
-              <FailureMessage failure={failure} />
+              <>
+                <FailureMessage failure={failure} />
+                <DialogFooter>
+                  <Button
+                    onClick={() => {
+                      asks.ask(asked, opener.current);
+                    }}
+                  >
+                    {t('tryAgain')}
+                  </Button>
+                </DialogFooter>
+              </>
             )}
           </DialogContent>
         </Dialog>

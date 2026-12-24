@@ -66,7 +66,7 @@ export default async function LeadsPage({
         </Suspense>
       }
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 max-md:flex-col-reverse max-md:items-stretch">
+      <div className="flex min-w-0 items-start justify-between gap-3 max-md:flex-col-reverse max-md:items-stretch md:flex-wrap">
         <ListFilters
           label={t('filtersLabel')}
           search={{ param: 'q', label: t('find'), least: SEARCH_MIN_CHARS }}

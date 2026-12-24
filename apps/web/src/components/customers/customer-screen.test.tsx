@@ -232,7 +232,7 @@ describe('the people of a customer', () => {
 
   it('says how it is read, for whoever may change nothing', () => {
     const html = people(false, false, { canEdit: false, canWorkLeads: false, readsLeads: false });
-    expect(html).toContain(en.customers.account.readOnlyNoLeads);
+    expect(html).toContain(en.customerPage.people.readOnly);
     expect(html).not.toContain('Add a person');
   });
 });

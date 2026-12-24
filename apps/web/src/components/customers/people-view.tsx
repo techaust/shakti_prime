@@ -52,12 +52,11 @@ export function PeopleView({
   joined: AccountDuplicatesDto | undefined;
 }) {
   const t = useTranslations('customerPage.people');
-  const words = useTranslations('customers');
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {header.canEdit ? null : (
         <p className="text-text-muted">
-          {words(header.readsLeads ? 'account.readOnly' : 'account.readOnlyNoLeads')}
+          {t('readOnly')}
         </p>
       )}
       <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
@@ -92,7 +91,8 @@ function People({
   const { ask } = useCustomerAsk();
   return (
     <Section title={t('title')}>
-      <ul>
+      {view.contacts.length === 0 ? <p className="text-text-muted">{t('nobody')}</p> : null}
+      <ul className="empty:hidden">
         {view.contacts.map((contact) => (
           <Person
             key={contact.id}

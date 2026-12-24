@@ -11,7 +11,7 @@ export const EVERY_CUSTOMER = '/customers?view=all';
 export async function findCustomer(page: Page, words: string): Promise<Locator> {
   await page.goto(EVERY_CUSTOMER);
   await (
-    await hydrated(page.getByRole('searchbox', { name: 'Name, village or last 4 digits' }))
+    await hydrated(page.getByRole('searchbox', { name: 'Name, village or last digits' }))
   ).fill(words);
   // The list is searched as the typing rests, and the address keeps the words.
   await expect(page).toHaveURL(/[?&]q=/);

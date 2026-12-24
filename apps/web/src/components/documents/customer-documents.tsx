@@ -8,7 +8,7 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
-import { AddIcon, DocumentsIcon } from '@shakti/ui/icons';
+import { AddIcon, PapersIcon } from '@shakti/ui/icons';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
@@ -65,7 +65,7 @@ export function CustomerDocuments({
         return (
           <TodoItem
             key={row.id}
-            icon={<DocumentsIcon />}
+            icon={<PapersIcon />}
             title={requirement}
             detail={t('section.neededFor', { step: t(`step.${row.stepKey}`) })}
             {...(view.canFile
@@ -164,7 +164,7 @@ export function CustomerDocuments({
               cell: (d) => {
                 const kind = t(`kind.${d.kind}`);
                 return (
-                  <span className="flex justify-end gap-2">
+                  <span className="flex items-center justify-end gap-2 max-md:justify-start">
                     <Button
                       size="sm"
                       variant="secondary"

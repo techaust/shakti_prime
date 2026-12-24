@@ -71,6 +71,9 @@ export function LeadsList({
       <StatusBadge tone={lead.state === 'won' ? 'success' : 'neutral'}>
         {states(lead.state)}
       </StatusBadge>
+    ) : view === 'to_call' && lead.waitsFor === null ? (
+      // Called before and given no time to call back: it stands in this view for its next call.
+      <StatusBadge tone="neutral">{t('callAgain')}</StatusBadge>
     ) : (
       <WaitBadge wait={lead.waitsFor} own={own} />
     );

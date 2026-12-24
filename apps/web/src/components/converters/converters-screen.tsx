@@ -126,7 +126,7 @@ export function ConvertersScreen({
   const actions = {
     label: t('columns.actions'),
     cell: (p: CallerProfilePersonDto) => (
-      <span className="flex justify-end gap-2">
+      <span className="flex items-center justify-end gap-2 max-md:justify-start">
         <Button
           ref={places.ref(p.userId)}
           variant="secondary"

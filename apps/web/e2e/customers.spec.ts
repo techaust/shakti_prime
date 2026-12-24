@@ -52,7 +52,7 @@ test.describe('customers as an Executive', () => {
 
     // Two letters are too few to look for: it says so, and shows nobody as a match.
     const search = await hydrated(
-      page.getByRole('searchbox', { name: 'Name, village or last 4 digits' }),
+      page.getByRole('searchbox', { name: 'Name, village or last digits' }),
     );
     await search.fill('Ra');
     await expect(page.getByRole('status').filter({ hasText: 'at least 3' })).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('customers as an Executive', () => {
       .getByRole('link', { name: /^All/ })
       .click();
     const search = await hydrated(
-      page.getByRole('searchbox', { name: 'Name, village or last 4 digits' }),
+      page.getByRole('searchbox', { name: 'Name, village or last digits' }),
     );
     await search.fill(name);
     await expect(page).toHaveURL(/view=all&q=/);
@@ -293,7 +293,7 @@ test.describe('customers as a tele-caller', () => {
     await page.goto('/leads/new');
     await hydrated(page.getByLabel('Customer name'));
     await openMore(page);
-    const type = page.getByLabel('Type of customer');
+    const type = page.getByLabel('Kind of customer');
     await expect(type.locator('option', { hasText: 'Dealer' })).toHaveCount(0);
     await expect(
       page.getByText(
@@ -307,7 +307,7 @@ test.describe('customers as a tele-caller', () => {
     const { name } = await addCustomer(page, 'Kesar Meena');
     await chooseMore(page, name, 'Edit details');
     const dialog = page.getByRole('dialog');
-    const type = dialog.getByLabel('Type of customer');
+    const type = dialog.getByLabel('Kind of customer');
     await expect(type).toBeEnabled();
     await expect(type.locator('option', { hasText: 'Dealer' })).toHaveCount(0);
     await expect(dialog.getByText('Only an Executive can make a customer a dealer.')).toBeVisible();

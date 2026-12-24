@@ -2946,7 +2946,7 @@
     "more": "More about the customer and the place",
     "moreKnown": "More about the place",
     "moreHelper": "Every box here may stay empty.",
-    "accountType": "Type of customer",
+    "accountType": "Kind of customer",
     "accountTypeImplied": "{kind}, from what they want",
     "accountTypeLater": "From what they want",
     "accountTypeHelper": "Enter a dealer as a business. An Executive makes them a dealer when their credit terms are set.",
@@ -5832,10 +5832,6 @@
     },
     "title": "Customers",
     "notRecorded": "Not recorded",
-    "account": {
-      "readOnlyNoLeads": "You can see this customer but not change their details. Ask the person who looks after them to change anything.",
-      "readOnly": "You can see this customer through your leads. Ask the person who looks after them to change their details."
-    },
     "contacts": {
       "edit": "Edit contact",
       "main": "Main number",
@@ -5856,8 +5852,6 @@
       "pinNeedsReview": "This PIN is not in the PIN code list. Check it, and correct it if it is wrong."
     },
     "leads": {
-      "owner": "With {name}",
-      "noOwner": "Not handed to anyone yet",
       "unreviewedSizing": "{kind} sizing: outside its limits and not reviewed."
     },
     "timeline": {
@@ -5910,10 +5904,10 @@
       }
     },
     "dialogs": {
-      "accountTitle": "Edit customer details",
+      "accountTitle": "Edit details",
       "accountIntro": "These details are shared by every company that deals with this customer.",
       "name": "Customer name",
-      "type": "Type of customer",
+      "type": "Kind of customer",
       "typeDealerLocked": "Only an Executive can change a dealer to another kind of customer, since it changes how their orders are checked for credit.",
       "typeNoDealer": "Only an Executive can make a customer a dealer.",
       "gstin": "GSTIN",
@@ -5952,7 +5946,7 @@
       "taskNote": "Short note",
       "taskNoteHelper": "Optional, up to 80 characters",
       "rescheduleTitle": "Change the time of this task",
-      "noteTitle": "Add a note",
+      "noteTitle": "Write a note",
       "noteIntro": "The note goes on this customer's history. Don't write identity numbers or bank details in it.",
       "noteBody": "Note",
       "noteLead": "About",
@@ -15630,7 +15624,8 @@
       "closed": "No lead is closed yet.",
       "filtered": "No lead matches. Check the spelling, or take a filter off."
     },
-    "seeOpen": "See all open leads"
+    "seeOpen": "See all open leads",
+    "callAgain": "Call again"
   },
   "customerWork": {
     "order": {
@@ -15657,7 +15652,7 @@
     },
     "needYou": "{count, plural, one {# pair needs you} other {# pairs need you}}",
     "filtersLabel": "Find customers",
-    "find": "Name, village or last 4 digits",
+    "find": "Name, village or last digits",
     "with": "Looked after by",
     "anyone": "Anyone",
     "kind": "Kind of customer",
@@ -15841,7 +15836,9 @@
       "where": "Where",
       "noPlace": "No place is recorded yet.",
       "map": "Open map",
-      "mapOf": "Open map: {name}"
+      "mapOf": "Open map: {name}",
+      "with": "{stage}, with {name}",
+      "withNobody": "{stage}, with nobody"
     },
     "orders": {
       "caption": "Quotes and orders",
@@ -15888,7 +15885,9 @@
       "askTagDetail": "It comes off the lead {lead}. You can put it back later.",
       "confirmTag": "Take it off",
       "keepTag": "Keep the tag",
-      "joined": "Joined with this customer"
+      "joined": "Joined with this customer",
+      "nobody": "No person is recorded yet.",
+      "readOnly": "You can see this customer but not change their details. Ask the person who looks after them."
     },
     "history": {
       "filters": "Find in the history",
@@ -15906,6 +15905,8 @@
       "empty": "Nothing is recorded yet.",
       "filtered": "Nothing in the history matches. Try another word, or show everything.",
       "showMore": "Show more"
-    }
+    },
+    "notOpened": "This did not open.",
+    "tryAgain": "Try again"
   }
 }

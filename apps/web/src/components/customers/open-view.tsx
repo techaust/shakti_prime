@@ -153,11 +153,9 @@ function Work({
         ? {
             detail: (
               <>
-                {work.stageName}
-                {', '}
                 {work.ownerName === null
-                  ? words('noOwner')
-                  : words('owner', { name: work.ownerName })}
+                  ? t('open.withNobody', { stage: work.stageName })
+                  : t('open.with', { stage: work.stageName, name: work.ownerName })}
                 {(lead?.unreviewedSizings ?? []).map(({ kind, why }) => (
                   <span key={kind} className="text-warning block">
                     {words('unreviewedSizing', { kind: sizing(`kind.${kind}`) })}{' '}
@@ -168,7 +166,11 @@ function Work({
             ),
           }
         : {})}
-      action={<WorkBadge work={work} />}
+      action={
+        <span className="flex items-center">
+          <WorkBadge work={work} />
+        </span>
+      }
     />
   );
 }
