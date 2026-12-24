@@ -354,6 +354,8 @@ export const PRIVACY_ERASED_RECORDS = [
   'intakes',
   'visit_offers',
   'notices',
+  // fu-erase-assistants: what the assistants suggested about them, in words.
+  'assistant_drafts',
 ] as const;
 export const PrivacyErasedRecordSchema = z.enum(PRIVACY_ERASED_RECORDS);
 export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;

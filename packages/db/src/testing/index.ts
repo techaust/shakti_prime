@@ -107,6 +107,8 @@ export {
 } from './shared-writes';
 export { judge, type Known, type Verdict } from './policy-logic';
 export { sqlTokens, sqlUse, type SqlUse } from './sql-writes';
+// The two ways a person's records go, and what each empties.
+export * from './two-ways';
 export * from './sweep-records';
 // Who was in which team: dated changes for tests, and the way out of the record for fixtures.
 export { clearTeamChanges, writeTeamHistory, type TeamChange } from './team-history';

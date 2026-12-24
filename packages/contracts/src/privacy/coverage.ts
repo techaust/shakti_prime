@@ -259,10 +259,19 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     table: 'agent_actions',
     customer: erased(
-      null,
-      ['input_json.note', 'input_json.title'],
+      'assistant_drafts',
+      [
+        'input_json.body',
+        'input_json.facts',
+        'input_json.note',
+        'input_json.title',
+        'decided_input_json.body',
+        'decided_input_json.facts',
+        'decided_input_json.note',
+        'decided_input_json.title',
+      ],
       out('internal_note'),
-      'the note and title an assistant proposed on an erased lead',
+      'what an assistant wrote about their leads and in their chats (`ASSISTANT_WORDS`)',
     ),
   },
   { table: 'agent_configs', holds: SETTING },
@@ -682,6 +691,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'privacy_requests',
+    keeps: { answer: 'what the person was told of their request, kept with the request' },
     customer: kept('privacy_requests', 'audit_trail', out('work_record'), {
       note: 'the person’s earlier requests and the answers given',
     }),
@@ -945,9 +955,9 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'whatsapp_messages',
     customer: erased(
       'messages',
-      ['body_masked', 'button_payload'],
+      ['body_masked', 'button_payload', 'template_params', 'media_summary.name'],
       part('messages'),
-      'what the person sent',
+      'what the person sent and what we sent',
     ),
     checked: { template_name: 'the name of a message template' },
   },
@@ -1106,6 +1116,14 @@ const PERSON_DATA_NAMES = new Set([
   'e164',
   'narrative',
   'payload_json',
+  // The JSON columns that hold what an assistant read or wrote, and what was said on WhatsApp.
+  'input_json',
+  'decided_input_json',
+  'calls_json',
+  'template_params',
+  'media_summary',
+  'question',
+  'answer',
 ]);
 
 /**
