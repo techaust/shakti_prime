@@ -40,7 +40,7 @@ export const readsDispatches = (principal: Principal): boolean =>
   hasGrant(principal.permissions, 'inventory.stock.read', 'entity') ||
   hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
 
-function requireDispatches(principal: Principal): void {
+export function requireDispatches(principal: Principal): void {
   if (!readsDispatches(principal)) {
     throw new DomainError('forbidden', `${principal.roleKey} reads no dispatch of the company`, {
       permission: 'inventory.stock.read',
@@ -56,7 +56,7 @@ interface DispatchWords {
 }
 
 /** A dispatch's number and where it goes: the order's customer, or the hub a transfer is for. */
-async function dispatchWords(ctx: HomeCtx, ids: readonly string[]) {
+export async function dispatchWords(ctx: HomeCtx, ids: readonly string[]) {
   const wanted = [...new Set(ids)];
   const rows = await byId<{ id: string; dispatch_no: number; hub: string | null }>(
     ctx,
@@ -162,7 +162,7 @@ export async function homeDispatches(
 }
 
 /** The ready dispatches of a company with a further condition, by when each was packed. */
-const readySql = (entityId: number, where: SQL): SQL => sql`
+export const readySql = (entityId: number, where: SQL): SQL => sql`
   select d.id, d.state_changed_at as at from dispatches d
    where d.entity_id = ${entityId} and d.state = 'ready' and ${where}`;
 
@@ -198,7 +198,7 @@ export async function homeDispatchesToCollect(
   return waiting('dispatches_to_collect', entityId, set, words);
 }
 
-function requireOrders(principal: Principal): void {
+export function requireOrders(principal: Principal): void {
   if (!readsOrders(principal)) {
     throw new DomainError('forbidden', `${principal.roleKey} reads no purchase order`, {
       permission: 'inventory.stock.read',

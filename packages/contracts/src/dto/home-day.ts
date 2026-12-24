@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
+import { AttendanceDecisionKindSchema } from '../hr/people-reads';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
 
@@ -40,6 +41,19 @@ export const HOME_WAITING_KINDS = [
   'people_not_in',
   'leave_to_decide',
   'claims_to_check',
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  'dispatches_to_send',
+  'counts_to_check',
+  'claims_at_supplier',
+  'visits_to_book',
+  'checks_to_sign',
+  'approvals_to_send',
+  'papers_to_file',
+  'tally_records_unmatched',
+  'tally_checks_held',
+  'claims_to_pay',
+  'dealers_over_limit',
+  'attendance_to_decide',
 ] as const;
 export const HomeWaitingKindSchema = z.enum(HOME_WAITING_KINDS);
 export type HomeWaitingKind = z.infer<typeof HomeWaitingKindSchema>;
@@ -77,7 +91,9 @@ export type HomeStepDto = z.infer<typeof HomeStepDto>;
 /**
  * One record of a waiting line and the words that name it. `id` is the record the row opens: a
  * lead (callbacks, first calls, leads), a chat, a quote, an order, a customer, a project, a
- * dispatch, a purchase order, a price list, an employee, a leave or a claim, as the kind says. A
+ * dispatch, a purchase order, a price list, an employee, a leave, a claim, a stock count, a
+ * warranty claim, a paper, a record or a check of Tally, a check-in or a correction, as the kind
+ * says. An approval, a quality check and a step without a visit open their project, `projectId`. A
  * field a kind does not have, or the reader may not see, is null.
  */
 export const HomeWaitingRowDto = z
@@ -107,7 +123,15 @@ export const HomeWaitingRowDto = z
     step: HomeStepDto.nullable().default(null),
     /** The customer of a lead, whose page opens it. */
     accountId: IdSchema.nullable().default(null),
-    /** The first and the last day a leave asks for. */
+    /** The project of an approval, a quality check or a step without a visit, whose page opens it. */
+    projectId: IdSchema.nullable().default(null),
+    /** How many items differ in a count that waits for its check; only for who may correct stock. */
+    differ: count.nullable().default(null),
+    /** The credit limit of a dealer who is over it. */
+    creditLimit: MoneySchema.nullable().default(null),
+    /** Which page decides an attendance's row: the check-in's or the correction's. */
+    decision: AttendanceDecisionKindSchema.nullable().default(null),
+    /** The first and the last day a leave asks for, or the one day a check-in or correction is of. */
     from: CalendarDateSchema.nullable().default(null),
     to: CalendarDateSchema.nullable().default(null),
   })

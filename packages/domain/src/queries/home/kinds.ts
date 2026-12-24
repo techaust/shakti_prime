@@ -1,4 +1,10 @@
-import type { HomeWaitingDto, HomeWaitingKind } from '@shakti/contracts';
+import { HomeWaitingDto, type HomeWaitingKind } from '@shakti/contracts';
+import {
+  homeClaimsToPay,
+  homeDealersOverLimit,
+  homeTallyHeld,
+  homeTallyUnmatched,
+} from './accounts';
 import { homeClaimsToCheck, homeLeaveToDecide } from './answers';
 import {
   homeChatsWaiting,
@@ -19,9 +25,17 @@ import {
   homePurchaseOrdersLate,
   homePurchaseOrdersToApprove,
 } from './goods';
+import { homeAttendanceToDecide } from './hr';
+import { homeClaimsAtSupplier, homeCountsToCheck, homeDispatchesToSend } from './inventory';
 import { homeHeldOrders, homeUnpricedLists } from './orders';
 import { homePastDue } from './past-due';
 import { homePeople } from './people';
+import {
+  homeApprovalsToSend,
+  homeChecksToSign,
+  homePapersToFile,
+  homeVisitsToBook,
+} from './project-manager';
 import { homeLateProjects } from './projects';
 import type { HomeCtx } from './waiting';
 
@@ -54,4 +68,19 @@ export const HOME_WAITING_READS: Record<
   people_not_in: async (ctx, input, now) => (await homePeople(ctx, input, now)).notIn,
   leave_to_decide: (ctx, input) => homeLeaveToDecide(ctx, input),
   claims_to_check: (ctx, input) => homeClaimsToCheck(ctx, input),
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  dispatches_to_send: homeDispatchesToSend,
+  counts_to_check: (ctx, input) => homeCountsToCheck(ctx, input),
+  claims_at_supplier: (ctx, input) => homeClaimsAtSupplier(ctx, input),
+  visits_to_book: homeVisitsToBook,
+  checks_to_sign: (ctx, input) => homeChecksToSign(ctx, input),
+  approvals_to_send: (ctx, input) => homeApprovalsToSend(ctx, input),
+  papers_to_file: (ctx, input) => homePapersToFile(ctx, input),
+  tally_records_unmatched: (ctx, input) => homeTallyUnmatched(ctx, input),
+  tally_checks_held: (ctx, input) => homeTallyHeld(ctx, input),
+  claims_to_pay: (ctx, input) => homeClaimsToPay(ctx, input),
+  dealers_over_limit: homeDealersOverLimit,
+  // Without the two counts of its parts, which HR's own part shows.
+  attendance_to_decide: async (ctx, input) =>
+    HomeWaitingDto.strip().parse(await homeAttendanceToDecide(ctx, input)),
 };
