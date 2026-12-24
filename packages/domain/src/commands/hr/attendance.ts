@@ -230,8 +230,7 @@ async function visitPlace(
 /**
  * The caller's own check-in at the project that a check-out at `at` is of, while they are in there
  * (`app.attendance_open_visit()`), with the place of the site it names. It is theirs whatever became
- * of the project or their place on it. One of a person at a time, so that of two check-outs sent
- * at once from two phones the second finds the first.
+ * of the project or their place on it.
  */
 async function openVisit(
   ctx: CommandContext,
@@ -248,7 +247,7 @@ async function openVisit(
     lat: number | null;
     lng: number | null;
   }[];
-  return row === undefined || row.site_id !== siteId
+  return row?.site_id !== siteId
     ? undefined
     : { place: sitePlace(row.site_id, row.lat, row.lng), madeAt: new Date(row.made_at) };
 }
@@ -256,7 +255,8 @@ async function openVisit(
 /**
  * Where a site check-in is measured from. A check-in needs the person on the project. A check-out
  * is also taken as the end of their own check-in there; one dated before it, by a clock put back,
- * is `misdated`, for review.
+ * is `misdated`, for review. A person's check-outs of a project go one at a time, so of two sent at
+ * once from two phones the second finds the first.
  */
 async function measuredFrom(
   ctx: CommandContext,

@@ -1254,7 +1254,7 @@ export function createSyncEngine(
       const again = merges
         ? onlyFields(input, fields, clientTime)
         : claim
-          ? { ...input, seen: claimSeen(row.server ?? {}) }
+          ? { ...input, seen: claimSeen(row.server) }
           : input;
       const own = await keptUntilSent(row);
       await database.write(async () => {

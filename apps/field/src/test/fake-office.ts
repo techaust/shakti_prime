@@ -330,12 +330,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   function notAtJob(
     input: Record<string, unknown>,
   ): ((base: { idempotencyKey: string; id: string }) => SyncCommandResult) | undefined {
-    if (input.projectId === undefined) return undefined;
+    const { projectId } = input;
+    if (typeof projectId !== 'string') return undefined;
     const site = input.siteId ?? null;
-    const job = records.get(String(input.projectId))?.record;
-    if (job !== undefined && job.siteId === site) return undefined;
+    const job = records.get(projectId)?.record;
+    if (job?.siteId === site) return undefined;
     const out = input.type === 'site_out';
-    const last = [...checkIns.values()].filter((c) => c.projectId === input.projectId).at(-1);
+    const last = [...checkIns.values()].filter((c) => c.projectId === projectId).at(-1);
     if (out && last?.type === 'site_in' && (last.siteId ?? null) === site) return undefined;
     const leftOut = job !== undefined && site === null;
     return (base) => ({
