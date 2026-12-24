@@ -668,7 +668,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       'the grievance officer the company publishes, as the client names them',
     ),
   },
-  { table: 'privacy_incidents', holds: 'the privacy incident register, in the staff’s words' },
+  {
+    table: 'privacy_incidents',
+    holds: 'the privacy incident register, in the staff’s words',
+    checked: {
+      mobile_device_id:
+        'the lost phone an incident is about, by its id alone; whose it is stays in the sign-in record',
+    },
+  },
   {
     table: 'privacy_requests',
     customer: kept('privacy_requests', 'audit_trail', out('work_record'), {

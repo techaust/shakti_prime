@@ -254,6 +254,12 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_warranty: { writes: ['job_cost_entries'], reason: JOB_COST },
+  // A phone is its person's, not a company's; the incident is of a company that recorded it.
+  mobile_devices_emptied_incidents: {
+    writes: ['privacy_incidents'],
+    reason:
+      'A lost phone that says it is empty puts that time, and nothing else, on the incidents recorded for it, in every company that recorded one.',
+  },
   subsidy_gates_history: {
     writes: ['subsidy_gate_events'],
     reason: 'The history of the gate just moved, under its company.',

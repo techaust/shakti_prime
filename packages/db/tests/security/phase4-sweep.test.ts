@@ -804,6 +804,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.delivery) }),
   },
+  'app.notice_emptied_phone_people(smallint,uuid)': {
+    of: 'fu-phone-empty, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.lostPhone) }),
+  },
   'app.notice_loan_owner(smallint,uuid)': {
     of: 'J2, the notify worker',
     control: { by: 'system:workers' },

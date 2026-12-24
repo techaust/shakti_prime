@@ -22,6 +22,8 @@ export const SWEEP_RECORDS = {
   /** A Field Engineer of company 1, whom a visit may be offered with. */
   engineer: at(0x09),
   engineerRole: at(0x0a),
+  /** The engineer's lost phone, which the matrix's owner had emptied: not reached yet. */
+  lostPhone: at(0x0b),
   /** Their customer, and its chat. */
   account: at(0x04),
   accountLink: at(0x05),
@@ -147,6 +149,12 @@ export async function addSweepRecords(): Promise<void> {
           refresh_family_id, refresh_expires_at, signed_in_at, push_token, sync_failures, sync_failing_since)
         values (${R.phone}, ${R.person}, ${R.phone}, 'matrix phone', '1.0.0', ${'e'.repeat(64)}, ${R.phone},
           now() + interval '30 days', now(), ${SWEEP_PUSH_TOKEN}, 1, now())`;
+      await tx`insert into mobile_devices (id, user_id, device_id, name, app_version, refresh_token_hash,
+          refresh_family_id, refresh_expires_at, signed_in_at, revoked_at, revoked_reason, revoked_by,
+          empty_asked_at, empty_asked_by)
+        values (${R.lostPhone}, ${R.engineer}, ${R.lostPhone}, 'matrix lost phone', '1.0.0',
+          ${'f'.repeat(64)}, ${R.lostPhone}, now() + interval '30 days', now(), now(), 'revoked',
+          ${owner}, now(), ${owner})`;
       await tx`insert into accounts (id, type, name, created_by)
         values (${R.account}, 'farm', 'matrix sweep account', ${owner})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
