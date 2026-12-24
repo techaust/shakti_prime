@@ -1,0 +1,1004 @@
+import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  PIPELINE_SEED,
+  principalFor,
+  seedCustomerPair,
+  stageId,
+  testPhone,
+  tierId,
+  whatsappChannel,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beginUpload } from '../../src/commands/files/begin-upload';
+import { answerPrivacyRequest } from '../../src/commands/privacy/requests';
+import {
+  accounts,
+  claimOf,
+  customer,
+  erase,
+  erasureExecutive,
+  inHand,
+  join,
+  placesOf,
+  reasonOf,
+  rowsOf,
+  run,
+  undo,
+  valuesOf,
+  type Customer,
+} from './erasure-support';
+
+/**
+ * The clean-up of old customers takes the ones joined into them too (the owner, 23-12-2026;
+ * docs/runs/phase7/fu-joined-retention.md): a customer and everyone joined into it are kept
+ * together or go together. Each case makes its own customers, joins them with the real command,
+ * moves every date back after the join, and judges by its own ids: the definer is called with its
+ * own leads alone, so no other file's old lead is touched.
+ */
+
+afterAll(closeDb);
+vi.setConfig({ testTimeout: 60_000 });
+
+const MONTHS = 24;
+const PIPELINE = PIPELINE_SEED[0]?.id ?? '';
+const LONG_AGO = '2001-06-01T00:00:00Z';
+
+let exec: Principal;
+const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+
+beforeAll(async () => {
+  exec = await erasureExecutive();
+});
+
+/** Every date of these customers, their people, leads and records moved back to 2001. */
+async function age(...accountIds: string[]): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const people = (
+        await tx<{ id: string }[]>`
+          select contact_id as id from account_contacts where account_id = any (${accountIds}::uuid[])`
+      ).map((r) => r.id);
+      const leads = (
+        await tx<{ id: string }[]>`
+          select id from opportunities where account_id = any (${accountIds}::uuid[])`
+      ).map((r) => r.id);
+      const at = LONG_AGO;
+      await tx`update accounts set created_at = ${at}, updated_at = ${at} where id = any (${accountIds}::uuid[])`;
+      await tx`update contacts set created_at = ${at}, updated_at = ${at} where id = any (${people}::uuid[])`;
+      await tx`update contact_phones set created_at = ${at}, updated_at = ${at} where contact_id = any (${people}::uuid[])`;
+      await tx`update account_entities set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
+      await tx`update account_contacts set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
+      await tx`update customer_sites set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
+      await tx`update opportunities set created_at = ${at}, updated_at = ${at}, state_changed_at = ${at}
+                where id = any (${leads}::uuid[])`;
+      await tx`update activities set created_at = ${at} where account_id = any (${accountIds}::uuid[])`;
+      await tx`update tasks set created_at = ${at}, updated_at = ${at}, due_at = ${at}
+                where opportunity_id = any (${leads}::uuid[])`;
+      await tx`update calls set created_at = ${at}, started_at = ${at} where opportunity_id = any (${leads}::uuid[])`;
+      await tx`update sizings set created_at = ${at} where opportunity_id = any (${leads}::uuid[])`;
+      await tx`update whatsapp_threads set last_inbound_at = ${at} where account_id = any (${accountIds}::uuid[])`;
+      await tx`update privacy_requests set created_at = ${at}
+                where opportunity_id = any (${leads}::uuid[]) or contact_id = any (${people}::uuid[])`;
+    }),
+  );
+}
+
+interface CleanUp {
+  leads: { id: string; entityId: number }[];
+  kept: number;
+  failed: number;
+  error: string | null;
+}
+
+const list = (ids: readonly string[]) => `{${ids.join(',')}}`;
+
+/** One night's clean-up given these leads alone, each both to go and to be marked if kept. */
+async function clean(...leads: string[]): Promise<string[]> {
+  const [row] = (await asPrincipal(workers, ({ tx }) =>
+    tx.execute(sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, ${list(leads)}::uuid[],
+                                                    ${list(leads)}::uuid[]) as result`),
+  )) as unknown as { result: CleanUp }[];
+  expect(row?.result).toMatchObject({ failed: 0, error: null });
+  return (row?.result.leads ?? []).map((l) => l.id).sort();
+}
+
+/** What the window says of a lead (`app.stale_leads()`), or that it passes the lead by. */
+async function windowOf(lead: string): Promise<'stale' | 'kept' | 'neither' | 'passed by'> {
+  let after: { at: string; id: string } | undefined;
+  for (;;) {
+    const page = (await asPrincipal(workers, ({ tx }) =>
+      tx.execute(sql`select lead_id, changed_at, stale, kept
+                       from app.stale_leads(1::smallint, ${MONTHS}, ${after?.at ?? null}::timestamptz,
+                                            ${after?.id ?? null}::uuid, 500)`),
+    )) as unknown as { lead_id: string; changed_at: string; stale: boolean; kept: boolean }[];
+    const mine = page.find((r) => r.lead_id === lead);
+    if (mine) return mine.stale ? 'stale' : mine.kept ? 'kept' : 'neither';
+    const last = page.at(-1);
+    if (page.length < 500 || last === undefined) return 'passed by';
+    after = { at: last.changed_at, id: last.lead_id };
+  }
+}
+
+const markOf = async (lead: string): Promise<string | null> =>
+  (
+    await asMigrator(
+      (m) => m<{ reason: string | null }[]>`
+        select retention_kept_reason as reason from opportunities where id = ${lead}`,
+    )
+  )[0]?.reason ?? null;
+
+/** Every value of the customer and its people, its village among them. */
+const allOf = (...customers: Customer[]) =>
+  customers.flatMap((c) => [...valuesOf(c), c.name.replace('Farm', 'Village')]);
+
+const GONE = { name: '', gstin: null, anonymised: true, archived: true, reached: false };
+const byId = (...ids: string[]) => [...ids].sort();
+
+/** Every row of the customers and their people, to show nobody's changed. */
+async function everyRow(...customers: Customer[]): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  for (const c of customers) {
+    rows.push(await rowsOf('accounts', 'id', c.account));
+    rows.push(await rowsOf('contacts', 'id', c.person));
+    rows.push(await rowsOf('contact_phones', 'contact_id', c.person));
+    rows.push(await rowsOf('customer_sites', 'id', c.site));
+    rows.push(await rowsOf('opportunities', 'id', c.lead));
+    rows.push(await rowsOf('activities', 'opportunity_id', c.lead));
+    rows.push(await rowsOf('tasks', 'opportunity_id', c.lead));
+    rows.push(await rowsOf('audit_logs', 'aggregate_id', c.account));
+  }
+  return rows;
+}
+
+/** A paper of the customer: an upload, filed when asked. */
+async function paper(accountId: string, name: string, filed: boolean): Promise<string> {
+  const begun = await run<{ fileId: string }>(exec, beginUpload, {
+    entityId: 1,
+    purpose: 'customer_document',
+    bucket: 'memory',
+    name,
+    contentType: 'image/jpeg',
+    size: 120,
+    sha256: 'b'.repeat(64),
+    accountId,
+  });
+  if (filed) {
+    const document = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into documents (id, entity_id, account_id, kind, file_id, sensitive,
+                                        filed_by_kind, filed_by)
+          values (${document}, 1, ${accountId}, 'identity_proof', ${begun.fileId}, true, 'person', ${exec.id})`;
+        await tx`insert into identity_documents (id, entity_id, account_id, document_id, kind, last4,
+                                                 masked_file_id, created_by)
+          values (${newId()}, 1, ${accountId}, ${document}, 'aadhaar', '4321', ${begun.fileId}, ${exec.id})`;
+      }),
+    );
+  }
+  return begun.fileId;
+}
+
+const fileRows = (...ids: string[]) =>
+  asMigrator(
+    (m) => m<{ name: string; deleted: boolean; pending: boolean }[]>`
+      select f.name, f.deleted_at is not null as deleted, f.bytes_pending as pending
+        from files f where f.id = any (${ids}::uuid[]) order by array_position(${ids}::uuid[], f.id)`,
+  );
+const GONE_FILE = { name: 'Erased file', deleted: true, pending: true };
+
+/** A chat with the customer, and a photo the person sent on it. */
+async function chatOf(c: Customer): Promise<{ thread: string; photo: string }> {
+  const { channelId } = await whatsappChannel(1);
+  const [thread, photo] = [newId(), newId()];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, contact_phone_id,
+                                             opportunity_id, last_inbound_at, created_by)
+        select ${thread}, 1, ${channelId}, ${c.phone.slice(1)}, ${c.account}, p.id, ${c.lead}, now(), ${exec.id}
+          from contact_phones p where p.contact_id = ${c.person}`;
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, created_by)
+        values (${photo}, 1, 'whatsapp_media', 'memory', ${`1/whatsapp_media/${photo}.jpg`},
+                ${`${c.name}.jpg`}, 'image/jpeg', 10, ${'c'.repeat(64)}, 'ready', ${exec.id})`;
+      await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
+                                              provider_message_id, body_masked, file_id)
+        values (${newId()}, 1, ${thread}, 'inbound', 'media', ${`wamid.retention.${thread}`},
+                ${`${c.name} here`}, ${photo})`;
+    }),
+  );
+  return { thread, photo };
+}
+
+describe('a customer and the ones joined into it go together', () => {
+  it('two joined customers go in one call, and nothing of either is left', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    expect((await placesOf(allOf(kept, joined))).length).toBeGreaterThan(5);
+    expect(await windowOf(kept.lead)).toBe('stale');
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await accounts(kept.account, joined.account)).toEqual([GONE, GONE]);
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+  });
+
+  it('through a chain of joins, and with two joined into one', async () => {
+    const [top, middle, last] = [await customer(), await customer(), await customer()];
+    await join(middle.account, last.account);
+    await join(top.account, middle.account);
+    const [one, first, second] = [await customer(), await customer(), await customer()];
+    await join(one.account, first.account);
+    await join(one.account, second.account);
+    for (const group of [
+      [top, middle, last],
+      [one, first, second],
+    ]) {
+      const ids = group.map((c) => c.account);
+      await age(...ids);
+      expect(await clean(group[0]?.lead ?? '')).toEqual(byId(...group.map((c) => c.lead)));
+      expect(await accounts(...ids)).toEqual([GONE, GONE, GONE]);
+      expect(await placesOf(allOf(...group))).toEqual([]);
+    }
+  });
+
+  it('with the same person on both, and not while that person is on a customer outside', async () => {
+    const [kept, joined, outside] = [await customer(), await customer(), await customer()];
+    const link = (account: string, contact: string) =>
+      asMigrator(
+        (m) => m`insert into account_contacts (account_id, contact_id, role, created_by)
+                 values (${account}, ${contact}, 'family', ${exec.id})`,
+      );
+    await link(joined.account, kept.person);
+    await link(outside.account, kept.person);
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account, outside.account);
+    const before = await everyRow(kept, joined, outside);
+    expect(await clean(kept.lead, joined.lead)).toEqual([]);
+    expect(await everyRow(kept, joined, outside)).toEqual(before);
+    await asMigrator(
+      (m) => m`delete from account_contacts
+                where account_id = ${outside.account} and contact_id = ${kept.person}`,
+    );
+    const theirs = await everyRow(outside);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+    expect(await everyRow(outside)).toEqual(theirs);
+  });
+
+  it('though an open card no screen shows still names one joined away', async () => {
+    const card = (entityId: number, a: string, b: string) => {
+      const [low, high] = [a, b].sort();
+      return asMigrator(
+        (
+          m,
+        ) => m`insert into duplicate_candidates (id, entity_id, kind, account_id, other_account_id,
+                                                   reason, confidence, created_by)
+                 values (${newId()}, ${entityId}, 'customer', ${low ?? ''}, ${high ?? ''}, 'phone', 90,
+                         ${exec.id})`,
+      );
+    };
+    // The same pair has a card in a second company too; the join closes only the one it came from.
+    const [kept, joined] = [await customer(), await customer()];
+    await card(2, kept.account, joined.account);
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    // A customer never joined, whose card names one joined into somebody else.
+    const [alone, other, away] = [await customer(), await customer(), await customer()];
+    await card(1, alone.account, away.account);
+    await age(alone.account);
+    // Both sides are live: the card is on the screens, and holds.
+    expect(await clean(alone.lead)).toEqual([]);
+    await join(other.account, away.account);
+    expect(await clean(alone.lead)).toEqual([alone.lead]);
+    expect((await accounts(other.account, away.account)).map((a) => a.anonymised)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it('but never through a lead found on a customer joined away, which no command leaves there', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    const stray = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
+               values (${stray}, 1, ${joined.account}, ${PIPELINE}, ${stageId(1, 1)}, ${exec.id})`,
+    );
+    await age(kept.account, joined.account);
+    expect(await windowOf(stray)).not.toBe('stale');
+    expect(await windowOf(kept.lead)).not.toBe('stale');
+    expect(await clean(stray, kept.lead, joined.lead)).toEqual([]);
+    expect((await accounts(kept.account, joined.account)).map((a) => a.anonymised)).toEqual([
+      false,
+      false,
+    ]);
+  });
+});
+
+describe('a mark that a join ends', () => {
+  it('is cleared for the leads the old rule kept for the join itself', async () => {
+    const folder = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../packages/db/migrations',
+    );
+    const file = readdirSync(folder).find((f) => f.endsWith('_fu_joined_retention_rls.sql'));
+    if (file === undefined) throw new Error('the migration of this slice is missing');
+    const statement = readFileSync(resolve(folder, file), 'utf8')
+      .split('--> statement-breakpoint')
+      .find((s) => /^update public\.opportunities/m.test(s) && s.includes("'merge'"));
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    // As the rows stood before the migration, in a transaction that is taken back.
+    const undone = new Error('taken back');
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`alter table opportunities drop constraint opportunities_retention_kept_reason_check`;
+          await tx`update opportunities set retention_kept_at = now(), retention_kept_reason = 'merge'
+                    where id = ${kept.lead}`;
+          await tx`update opportunities set retention_kept_at = now(), retention_kept_reason = 'won'
+                    where id = ${joined.lead}`;
+          await tx.unsafe(statement ?? '');
+          const rows = await tx<{ reason: string | null; same: boolean }[]>`
+            select retention_kept_reason as reason, updated_at = ${LONG_AGO} as same
+              from opportunities where id = any (${[kept.lead, joined.lead]}::uuid[])
+             order by retention_kept_reason nulls first`;
+          expect(rows).toEqual([
+            { reason: null, same: true },
+            { reason: 'won', same: true },
+          ]);
+          throw undone;
+        }),
+      ),
+    ).rejects.toBe(undone);
+    expect(await markOf(kept.lead)).toBeNull();
+    // Nothing writes the old reason any more.
+    await expect(
+      asMigrator(
+        (m) => m`update opportunities set retention_kept_at = now(), retention_kept_reason = 'merge'
+                  where id = ${kept.lead}`,
+      ),
+    ).rejects.toMatchObject({ constraint_name: 'opportunities_retention_kept_reason_check' });
+    expect(await windowOf(kept.lead)).toBe('stale');
+  });
+
+  it('is cleared when the joined one brings a lead where there was none; a won one stays', async () => {
+    const [kept, joined] = [await customer(), await customer({ entityId: 2 })];
+    const qualified = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into account_entities (id, account_id, entity_id, created_by)
+          values (${newId()}, ${kept.account}, 2, ${exec.id})`;
+        await tx`insert into account_entities (id, account_id, entity_id, created_by)
+          values (${newId()}, ${joined.account}, 1, ${exec.id})`;
+      }),
+    );
+    await age(kept.account);
+    expect(await clean(kept.lead)).toEqual([]);
+    expect(await markOf(kept.lead)).toBe('customer');
+    expect(await windowOf(kept.lead)).toBe('passed by');
+    const own = await customer();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, qualified_at,
+                                            retention_kept_at, retention_kept_reason, created_by)
+          values (${qualified}, 1, ${own.account}, ${PIPELINE}, ${stageId(1, 1)}, now(), now(),
+                  'qualified', ${exec.id})`;
+      }),
+    );
+    await join(own.account, (await customer()).account);
+    expect(await markOf(qualified)).toBe('qualified');
+    await join(kept.account, joined.account);
+    expect(await markOf(kept.lead)).toBeNull();
+    await age(kept.account, joined.account);
+    expect(await windowOf(kept.lead)).toBe('stale');
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+  });
+});
+
+describe('what is already erased does not hold the rest', () => {
+  /** The audit rows about a record as they stand, with the version Postgres gives each row. */
+  const auditOf = (...ids: string[]) =>
+    asMigrator(
+      (m) => m`select id, xmin::text as version, input_json, before_json, after_json from audit_logs
+                where aggregate_id = any (${ids}::text[]) order by id`,
+    );
+
+  it('nor an erased lead of a customer: the idle one goes, the erased one is not written again', async () => {
+    const c = await customer();
+    const erased = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, anonymised_at,
+                                         archived_at, created_by)
+        values (${erased}, 1, ${c.account}, ${PIPELINE}, ${stageId(1, 1)}, now(), now(), ${exec.id})`,
+    );
+    await age(c.account);
+    const before = await rowsOf('opportunities', 'id', erased);
+    expect(await clean(c.lead)).toEqual([c.lead]);
+    expect(await rowsOf('opportunities', 'id', erased)).toEqual(before);
+    expect(await accounts(c.account)).toEqual([GONE]);
+    expect(await placesOf(allOf(c))).toEqual([]);
+  });
+
+  it('nor a joined customer an erasure blanked: the rest goes when due, that part is left as it is', async () => {
+    const [stays, asks] = [await customer(), await customer()];
+    await join(stays.account, asks.account);
+    await erase({ kind: 'contact', id: asks.person });
+    expect((await accounts(asks.account))[0]).toMatchObject({ name: '', anonymised: true });
+    // The erasure is a change like any other: nobody goes before the period is over again.
+    expect(await clean(stays.lead)).toEqual([]);
+    await age(stays.account, asks.account);
+    const theirs = async () => [
+      await rowsOf('accounts', 'id', asks.account),
+      await rowsOf('opportunities', 'id', asks.lead),
+      await rowsOf('customer_sites', 'id', asks.site),
+      await rowsOf('contacts', 'id', asks.person),
+      await auditOf(asks.account, asks.lead, asks.person),
+    ];
+    const before = await theirs();
+    expect(await clean(stays.lead)).toEqual([stays.lead]);
+    expect(await theirs()).toEqual(before);
+    expect((await accounts(stays.account))[0]).toMatchObject({ name: '', anonymised: true });
+    expect(await placesOf(allOf(stays, asks))).toEqual([]);
+  });
+});
+
+describe('what keeps one of them keeps them all', () => {
+  /** Kept whole: nobody blanked, every name still there, the lead marked with the reason. */
+  async function keptWhole(reason: string, ...group: Customer[]): Promise<void> {
+    const ids = group.map((c) => c.account);
+    await age(...ids);
+    const before = await accounts(...ids);
+    const lead = group[0]?.lead ?? '';
+    expect(await windowOf(lead)).toBe('kept');
+    expect(await clean(...group.map((c) => c.lead))).toEqual([]);
+    expect(await markOf(lead)).toBe(reason);
+    expect(await accounts(...ids)).toEqual(before);
+    expect(before.map((a) => [a.name, a.anonymised])).toEqual(group.map((c) => [c.name, false]));
+    for (const c of group) {
+      expect(await rowsOf('contact_phones', 'contact_id', c.person)).toHaveLength(1);
+    }
+  }
+
+  /** The item any product of these tests is; made once, with a pair's own records. */
+  let product: string | undefined;
+  async function productOf(accountId: string): Promise<void> {
+    if (product === undefined) {
+      const pair = await seedCustomerPair();
+      const [row] = await asMigrator(
+        (m) => m<{ item: string }[]>`
+          select item_id as item from serials where account_id = ${pair.kept.accountId} limit 1`,
+      );
+      product = row?.item ?? '';
+    }
+    const item = product;
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into serials (id, entity_id, item_id, serial_no, state, account_id, delivered_at, created_by)
+        values (${newId()}, 1, ${item}, ${`RETAIN-${newId()}`}, 'with_customer', ${accountId}, ${LONG_AGO},
+                ${exec.id})`,
+    );
+  }
+  async function quoteOf(c: Customer): Promise<void> {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        const prices = newId();
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+          select ${prices}, ${tierId('retail')}, 1, coalesce(max(version), 0) + 1, '2090-01-01', now()
+            from price_lists where tier_id = ${tierId('retail')}`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                                     price_list_id, scheme, place_of_supply_state, supply_kind,
+                                     valid_until, state, subtotal, cgst, sgst, igst, tax_total,
+                                     round_off, grand_total, created_by)
+          values (${newId()}, 1, ${`RET/Q/${c.lead}`}, '2000-01', ${c.lead}, ${c.account},
+                  ${tierId('retail')}, ${prices}, 'none', '08', 'intra', '2001-03-01', 'expired',
+                  0, 0, 0, 0, 0, 0, 0, ${exec.id})`;
+      }),
+    );
+  }
+  async function orderOf(accountId: string): Promise<void> {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id, place_of_supply_state,
+                                        supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
+                                        grand_total, created_by)
+        values (${newId()}, 1, ${`RET/SO/${accountId}`}, '2000-01', ${accountId}, ${tierId('retail')}, '08',
+                'intra', 0, 0, 0, 0, 0, 0, 0, ${exec.id})`,
+    );
+  }
+
+  it('a product with a serial number or a warranty claim, joined or not', async () => {
+    const [bought, claimed] = [await customer(), await customer()];
+    await productOf(bought.account);
+    await keptWhole('product', bought);
+    await claimOf(claimed.account);
+    await keptWhole('product', claimed);
+    for (const side of [0, 1]) {
+      const pair = [await customer(), await customer()] as const;
+      await (side === 0 ? productOf(pair[1].account) : claimOf(pair[0].account));
+      await join(pair[0].account, pair[1].account);
+      await keptWhole('product', ...pair);
+    }
+  });
+
+  it('an order or a quote of either', async () => {
+    for (const side of [0, 1] as const) {
+      const ordered = [await customer(), await customer()] as const;
+      await orderOf(ordered[side].account);
+      await join(ordered[0].account, ordered[1].account);
+      await keptWhole('order', ...ordered);
+      const quoted = [await customer(), await customer()] as const;
+      await quoteOf(quoted[side]);
+      await join(quoted[0].account, quoted[1].account);
+      await keptWhole('quote', ...quoted);
+    }
+  });
+
+  it('a dealer’s credit left on the joined one, whose dealer had their own', async () => {
+    const pair = [await customer(), await customer()] as const;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const c of pair) {
+          await tx`update accounts set type = 'dealer' where id = ${c.account}`;
+          await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
+            values (${newId()}, 1, ${c.account}, 100, '2001-01-01', ${exec.id})`;
+        }
+      }),
+    );
+    await join(pair[0].account, pair[1].account);
+    // The kept one is no dealer any more and has no entry of its own.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from dealer_outstanding where account_id = ${pair[0].account}`;
+        await tx`update accounts set type = 'farm' where id in (${pair[0].account}, ${pair[1].account})`;
+      }),
+    );
+    await keptWhole('dealer_credit', ...pair);
+  });
+
+  it('a company that knows any of them and has no lead of any of them', async () => {
+    const pair = [await customer(), await customer()] as const;
+    // Both are known to company 2, so the joined one's relationship stays on it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const c of pair) {
+          await tx`insert into account_entities (id, account_id, entity_id, created_by)
+            values (${newId()}, ${c.account}, 2, ${exec.id})`;
+        }
+      }),
+    );
+    await join(pair[0].account, pair[1].account);
+    await asMigrator(
+      (m) =>
+        m`delete from account_entities where account_id = ${pair[0].account} and entity_id = 2`,
+    );
+    await keptWhole('customer', ...pair);
+  });
+});
+
+describe('a newer contact with any of them', () => {
+  /** Each kind of contact, made today on a lead; the customer it is on now is the kept one. */
+  const CONTACTS: Record<string, (lead: string, person: string) => Promise<unknown>> = {
+    note: (lead) =>
+      asMigrator(
+        (m) => m`insert into activities (id, entity_id, opportunity_id, account_id, type, body,
+                                         actor_principal_id)
+          select ${newId()}, 1, o.id, o.account_id, 'note', 'Asked again', ${exec.id}
+            from opportunities o where o.id = ${lead}`,
+      ),
+    call: (lead) =>
+      asMigrator(
+        (
+          m,
+        ) => m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series,
+                                    disposition_id, attempt_no, started_at)
+          select ${newId()}, 1, ${lead}, ${exec.id}, 'outbound', 'manual', d.id, 1, now()
+            from call_dispositions d where d.entity_id is null and d.segment is null limit 1`,
+      ),
+    chat: async (lead, person) => {
+      const { channelId } = await whatsappChannel(1);
+      return asMigrator(
+        (m) => m`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                               contact_phone_id, opportunity_id, last_inbound_at, created_by)
+          select ${newId()}, 1, ${channelId}, substr(p.e164, 2), o.account_id, p.id, o.id, now(), ${exec.id}
+            from opportunities o join contact_phones p on p.contact_id = ${person}
+           where o.id = ${lead}`,
+      );
+    },
+    task: (lead) =>
+      asMigrator(
+        (
+          m,
+        ) => m`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, kind, due_at,
+                                    created_by)
+          select ${newId()}, 1, o.id, o.account_id, ${exec.id}, 'callback', now(), ${exec.id}
+            from opportunities o where o.id = ${lead}`,
+      ),
+  };
+
+  it.each(Object.keys(CONTACTS))(
+    'a %s of either: nobody goes, nobody’s rows change',
+    async (kind) => {
+      for (const side of [0, 1] as const) {
+        const pair = [await customer(), await customer()] as const;
+        await join(pair[0].account, pair[1].account);
+        await age(pair[0].account, pair[1].account);
+        await CONTACTS[kind]?.(pair[side].lead, pair[side].person);
+        const before = await everyRow(...pair);
+        expect(await windowOf(pair[0].lead)).toBe('neither');
+        expect(await clean(pair[0].lead, pair[1].lead)).toEqual([]);
+        expect(await everyRow(...pair)).toEqual(before);
+      }
+    },
+  );
+
+  it('a change of the joined customer’s own row counts for all', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account);
+    expect(await clean(kept.lead, joined.lead)).toEqual([]);
+    await age(joined.account);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+  });
+
+  it('a person’s request in hand, or logged within the period, joined or not', async () => {
+    const [alone, asked] = [await customer(), await customer()];
+    const pair = [await customer(), await customer()] as const;
+    await join(pair[0].account, pair[1].account);
+    const cases: [Customer[], { kind: string; id: string }][] = [
+      [[alone], { kind: 'contact', id: alone.person }],
+      [[asked], { kind: 'lead', id: asked.lead }],
+      [[...pair], { kind: 'contact', id: pair[1].person }],
+    ];
+    for (const [group, subject] of cases) {
+      const lead = group[0]?.lead ?? '';
+      const ids = group.map((c) => c.account);
+      const requestId = await inHand('grievance', subject);
+      await age(...ids);
+      // Old, and still in hand.
+      expect(await windowOf(lead)).toBe('neither');
+      expect(await clean(lead)).toEqual([]);
+      await run(exec, answerPrivacyRequest, {
+        entityId: 1,
+        requestId,
+        answer: 'Told them by letter',
+      });
+      // Answered, and logged this month.
+      await asMigrator(async (m) => {
+        await m`update privacy_requests set created_at = now() where id = ${requestId}`;
+      });
+      expect(await clean(lead)).toEqual([]);
+      await age(...ids);
+      expect(await clean(lead)).toEqual(byId(...group.map((c) => c.lead)));
+      expect((await accounts(...ids)).every((a) => a.anonymised)).toBe(true);
+    }
+  });
+});
+
+describe('what goes with them, as in an erasure', () => {
+  it('papers with their last four digits, uploads never filed, the consumer number and the sizing', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    const files = [
+      await paper(kept.account, `Bill ${kept.name}.jpg`, true),
+      await paper(kept.account, `Loose ${kept.name}.jpg`, false),
+      await paper(joined.account, `Bill ${joined.name}.jpg`, true),
+      await paper(joined.account, `Loose ${joined.name}.jpg`, false),
+    ];
+    const numbers = [kept, joined].map(() => `CN${testPhone()}`);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const [i, c] of [kept, joined].entries()) {
+          await tx`insert into lead_qualifications (opportunity_id, entity_id, monthly_bill_rupees,
+                                                    discom_consumer_no, updated_by)
+            values (${c.lead}, 1, 2400, ${numbers[i] ?? ''}, ${exec.id})`;
+          await tx`insert into sizings (id, entity_id, opportunity_id, kind, inputs_json, result_json,
+                                        in_bounds, reasons_json, engine_version, created_by)
+            values (${newId()}, 1, ${c.lead}, 'rooftop', ${tx.json({ note: `${c.name} roof` })}, '{}'::jsonb,
+                    true, '[]'::jsonb, 'retention', ${exec.id})`;
+        }
+      }),
+    );
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    // The names go at once; the hourly sweep takes the bytes.
+    expect(await fileRows(...files)).toEqual([GONE_FILE, GONE_FILE, GONE_FILE, GONE_FILE]);
+    for (const c of [kept, joined]) {
+      expect(await rowsOf('documents', 'account_id', c.account)).toEqual([]);
+      expect(await rowsOf('identity_documents', 'account_id', c.account)).toEqual([]);
+      expect(await rowsOf('lead_qualifications', 'opportunity_id', c.lead)).toMatchObject([
+        { row: { discom_consumer_no: null, monthly_bill_rupees: null } },
+      ]);
+      expect(await rowsOf('sizings', 'opportunity_id', c.lead)).toMatchObject([
+        { row: { inputs_json: {} } },
+      ]);
+    }
+    expect(await placesOf([...allOf(kept, joined), ...numbers])).toEqual([]);
+  });
+
+  it('the files the person sent on WhatsApp, as the one named default says', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    const chats = [await chatOf(kept), await chatOf(joined)];
+    const photos = chats.map((c) => c.photo);
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    // The other answer, in a transaction that is taken back: the chat is blanked, its files stay.
+    const undone = new Error('taken back');
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`create or replace function app.retention_takes_chat_files() returns boolean
+                     language sql immutable set search_path = '' as 'select false'`;
+          await tx`select set_config('app.user_id', ${workers.id}, true),
+                          set_config('app.entity_ids', '{1}', true),
+                          set_config('app.permissions', 'crm.retention.run:entity', true)`;
+          const [row] = await tx<{ result: CleanUp }[]>`
+            select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[${kept.lead}]::uuid[],
+                                             array[]::uuid[]) as result`;
+          expect(row?.result).toMatchObject({ failed: 0, leads: [{}, {}] });
+          expect(
+            await tx`select name, deleted_at from files where id = any (${photos}::uuid[]) order by name`,
+          ).toEqual(
+            [`${kept.name}.jpg`, `${joined.name}.jpg`]
+              .sort()
+              .map((name) => ({ name, deleted_at: null })),
+          );
+          throw undone;
+        }),
+      ),
+    ).rejects.toBe(undone);
+    // The one chosen: they go with the customer.
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await fileRows(...photos)).toEqual([GONE_FILE, GONE_FILE]);
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+  });
+
+  it('and the join can never be undone, at any step of a chain', async () => {
+    const group = [await customer(), await customer(), await customer()] as const;
+    const [top, middle, last] = group;
+    const lower = await join(middle.account, last.account);
+    const upper = await join(top.account, middle.account);
+    const ids = group.map((c) => c.account);
+    await age(...ids);
+    await clean(top.lead);
+    const after = await accounts(...ids);
+    expect(after).toEqual([GONE, GONE, GONE]);
+    expect(await reasonOf(undo(upper.id))).toBe('merge_undo_erased');
+    expect(await reasonOf(undo(lower.id))).toBe('merge_undo_erased');
+    expect(await accounts(...ids)).toEqual(after);
+    expect(await placesOf(allOf(...group))).toEqual([]);
+  });
+});
+
+describe('a join, an undo or a write that is running at the same time', () => {
+  interface Session {
+    release: () => Promise<void>;
+  }
+
+  /** A session that ran a statement and keeps what it holds until it is released. */
+  async function holding(statement: string): Promise<Session> {
+    let held: () => void = () => undefined;
+    let open: () => void = () => undefined;
+    const ready = new Promise<void>((done) => {
+      held = done;
+    });
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const session = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx.unsafe(statement);
+        held();
+        await gate;
+      }),
+    );
+    await Promise.race([ready, session]);
+    return {
+      release: async () => {
+        open();
+        await session;
+      },
+    };
+  }
+
+  it.each(['customer', 'person', 'chat'] as const)(
+    'a %s of the joined one held elsewhere: nobody goes, and the next night both do',
+    async (what) => {
+      const [kept, joined] = [await customer(), await customer()];
+      const chat = await chatOf(joined);
+      await join(kept.account, joined.account);
+      await age(kept.account, joined.account);
+      const before = await everyRow(kept, joined);
+      const held = {
+        customer: `select 1 from accounts where id = '${joined.account}' for update`,
+        person: `select 1 from contacts where id = '${joined.person}' for update`,
+        chat: `select 1 from whatsapp_threads where id = '${chat.thread}' for update`,
+      };
+      const session = await holding(held[what]);
+      try {
+        expect(await clean(kept.lead, joined.lead)).toEqual([]);
+        expect(await everyRow(kept, joined)).toEqual(before);
+      } finally {
+        await session.release();
+      }
+      expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+      expect(await placesOf(allOf(kept, joined))).toEqual([]);
+    },
+  );
+
+  const GATE = 24_122_026;
+
+  /**
+   * The clean-up of one lead stopped just after it read the group and before it holds anybody,
+   * while `meanwhile` runs and ends: the function that reads the group waits once, for this test.
+   */
+  async function between(
+    lead: string,
+    top: string,
+    meanwhile: () => Promise<void>,
+  ): Promise<string[]> {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx.unsafe(
+          `alter function app.retention_customers(uuid) rename to retention_customers_read`,
+        );
+        await tx.unsafe(`
+          create function app.retention_customers(p_account uuid) returns uuid[]
+            language plpgsql stable set search_path = '' as $$
+          declare
+            v_ids uuid[] := app.retention_customers_read(p_account);
+          begin
+            if p_account = '${top}'::uuid
+               and coalesce(pg_catalog.current_setting('test.group_read', true), '') = '' then
+              perform pg_catalog.set_config('test.group_read', 'yes', true);
+              perform pg_catalog.pg_advisory_xact_lock(${String(GATE)});
+            end if;
+            return v_ids;
+          end $$`);
+      }),
+    );
+    try {
+      const session = await holding(`select pg_advisory_xact_lock(${String(GATE)})`);
+      const job = clean(lead);
+      try {
+        let waiting = false;
+        for (let tries = 0; tries < 100 && !waiting; tries += 1) {
+          const [seen] = await asMigrator(
+            (m) => m<{ n: number }[]>`
+              select count(*)::int as n from pg_locks
+               where locktype = 'advisory' and objid = ${GATE} and not granted`,
+          );
+          waiting = (seen?.n ?? 0) > 0;
+          if (!waiting) await new Promise((done) => setTimeout(done, 50));
+        }
+        expect(waiting).toBe(true);
+        await meanwhile();
+      } finally {
+        await session.release();
+      }
+      return await job;
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx.unsafe(`drop function app.retention_customers(uuid)`);
+          await tx.unsafe(
+            `alter function app.retention_customers_read(uuid) rename to retention_customers`,
+          );
+        }),
+      );
+    }
+  }
+
+  it('a join that ends in between: the kept one waits for the next night, and both go then', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await age(kept.account, joined.account);
+    const went = await between(kept.lead, kept.account, async () => {
+      await join(kept.account, joined.account);
+      await age(kept.account, joined.account);
+    });
+    expect(went).toEqual([]);
+    expect((await accounts(kept.account, joined.account)).map((a) => a.name)).toEqual([
+      kept.name,
+      joined.name,
+    ]);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+  });
+
+  it('an undo that ends in between: the one it gave back, who has just written, is untouched', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    // Known by its customer alone: no lead of its own, so nothing but the group leads to it.
+    await asMigrator((m) => m`delete from opportunities where id = ${joined.lead}`);
+    const merge = await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    let before: unknown[] = [];
+    const went = await between(kept.lead, kept.account, async () => {
+      await undo(merge.id);
+      await age(kept.account, joined.account);
+      await asMigrator(
+        (m) => m`insert into activities (id, entity_id, account_id, type, body, actor_principal_id)
+                 values (${newId()}, 1, ${joined.account}, 'note', 'Wrote to us today', ${exec.id})`,
+      );
+      before = await everyRow(joined);
+    });
+    expect(went).toEqual([]);
+    expect(await everyRow(joined)).toEqual(before);
+    // On its own the kept one is due, and goes alone.
+    expect(await clean(kept.lead)).toEqual([kept.lead]);
+    expect(await everyRow(joined)).toEqual(before);
+    expect((await accounts(kept.account, joined.account)).map((a) => a.name)).toEqual([
+      '',
+      joined.name,
+    ]);
+  });
+});
+
+describe('who may reach it', () => {
+  const asOwner = (permissions: string[], statement: string) => {
+    const undone = new Error('taken back');
+    return asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.user_id', ${workers.id}, true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', ${permissions.join(',')}, true)`;
+        await tx.unsafe(statement);
+        throw undone;
+      }),
+    ).then(
+      () => 'ended',
+      (e: unknown) => (e === undone ? 'allowed' : (e as { message: string }).message),
+    );
+  };
+  const none = `'{}'::uuid[]`;
+  const papers = `select app.erase_privacy_projects(1::smallint, ${Array(9).fill(none).join(', ')})`;
+
+  it('the papers’ part of an erasure opens for the clean-up and an erasure alone, and to no role', async () => {
+    expect(await asOwner(['privacy.write:entity'], papers)).toBe('allowed');
+    expect(await asOwner(['crm.retention.run:entity'], papers)).toBe('allowed');
+    expect(await asOwner([], papers)).toMatch(/is required/);
+    expect(await asOwner(['crm.lead.write:all', 'files.process:all'], papers)).toMatch(
+      /is required/,
+    );
+    const roles = await asMigrator(
+      (m) => m<{ fn: string; role: string }[]>`
+        select p.proname as fn, r.rolname as role
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          cross join pg_roles r
+         where n.nspname = 'app'
+           and p.proname in ('erase_privacy_projects', 'retention_customers', 'retention_takes_chat_files',
+                             'lead_kept_reason', 'lead_idle', 'customer_idle', 'lead_is_stale')
+           and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
+                             'outbox_publisher', 'webhook_receiver', 'anon', 'authenticated')
+           and has_function_privilege(r.oid, p.oid, 'EXECUTE')`,
+    );
+    expect(roles).toEqual([]);
+  });
+
+  it('and the clean-up’s permission erases no one on request', async () => {
+    const c = await customer();
+    const requestId = await inHand('erasure', { kind: 'lead', id: c.lead });
+    expect(
+      await asOwner(
+        ['crm.retention.run:entity'],
+        `select app.erase_privacy_subject(1::smallint, '${requestId}'::uuid)`,
+      ),
+    ).toBe('privacy.write is required');
+  });
+});
