@@ -409,6 +409,20 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 
 GitHub's run on `f4764f414` has started: every suite and journey has an empty database of its own there. Report `done` now, with what stands; the seat session empties 54331 by `fresh-db.sh` when nothing of its own runs on it, and what GitHub finds comes back here. The review by seat 17 opens on your report. Good work on every figure and its list; the ones marked *not exact* open their area until that area has the filter.
 
+### 24-12-2026, the lead: the review of Home
+
+This is the page everybody sees every morning, so **all nineteen are mended, L11 included,** in one round, H1 to H3 first:
+
+1. **H1:** every period with a target shows, the role's own first. "No target" is said only when no period has one.
+2. **H2:** the page asks only the companies whose section names the kind, for the lists and for the lists behind the figures; the test walks what the page asks, with a person of two roles in two companies.
+3. **H3:** the day line of a team lead never pushes *Needs you* off the first screen, on a phone neither. **On a phone the order is: Needs you, then the team's day.** On the computer the day line has at most six people, whoever has something late first and then what comes next, at most three marks each, "and n more" to the queue; a lane of its own for each caller stands on the queue, not on Home.
+4. **M1, M2, M3, M5, L2 and L3** as the reviewer says. For M3 the figure leads to `/leads` with its filter. For M5 the briefing keeps only what no line above says.
+5. **M4:** by the room there is, in rem, for every column of Home.
+6. **L5:** "Cannot leave", in both places.
+7. The callers' short form on a phone comes with `feat/vs-kit-rows`, which merges first; take it in when it is reported.
+
+GitHub's run showed nothing else but pictures. Then `report: vs-home fixes` with your scores; the same reviewer looks again. **The bar for this page is 9 or more on every one of the five homes.**
+
 ## Review
 
 ### 24-12-2026, seat 17
