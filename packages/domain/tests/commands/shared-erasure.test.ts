@@ -136,7 +136,7 @@ async function note(account: string, body: string, leadId: string | null = null)
   return id;
 }
 
-async function task(account: string, title: string, leadId: string): Promise<string> {
+async function task(account: string, title: string, leadId: string | null): Promise<string> {
   const id = newId();
   await asMigrator(
     (
@@ -2430,13 +2430,18 @@ describe('a copy that leaves something out', () => {
     expect((await copyOf(contact(alone.person))).leftOut).toBe(false);
   });
 
-  it('holds no note and no task of a person erased before, on the enquiry they had', async () => {
+  it.each([
+    ['on the enquiry they had', true],
+    ['on their customer, before it was joined', false],
+  ])('holds no note and no task of a person erased before, %s', async (_, onLead) => {
     const [stays, asked] = [await customer(), await customer()];
-    await join(stays.account, asked.account);
     const words = testTag(10);
-    await note(stays.account, `Kept for the other ${words} ${stays.personName}`, asked.lead);
-    await task(stays.account, `Kept as well ${words} ${stays.personName}`, asked.lead);
+    const leadId = onLead ? asked.lead : null;
+    await note(asked.account, `Kept for the other ${words} ${stays.personName}`, leadId);
+    await task(asked.account, `Kept as well ${words} ${stays.personName}`, leadId);
+    await join(stays.account, asked.account);
     await erase(contact(asked.person), 'keep');
+    expect((await placesOf([words])).length).toBeGreaterThan(1);
     const copy = await copyOf(contact(stays.person));
     expect(JSON.stringify(copy)).not.toContain(words);
     expect(copy.leftOut).toBe(true);
