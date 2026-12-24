@@ -46,7 +46,7 @@ import {
 } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 
 export type { VisitTarget };
 import { ConflictList } from './conflict-list';
@@ -61,8 +61,10 @@ export interface Assignees {
  * Books a visit to a step from the queue, or moves one, by keyboard as well as by mouse: who does
  * it (an engineer or a crew), the day, the start and how long. Before saving, the visit's
  * conflicts are named by the same check the command makes; to save over them the person gives a
- * reason, which the visit keeps and the Activity log records. A new visit can take one of the slot
- * finder's free times.
+ * reason, which the visit keeps and the Activity log records. The save itself may find one more,
+ * approved leave of somebody not on the board so far: it is named in the same list, and a reason
+ * already typed does not carry the save over it. A new visit can take one
+ * of the slot finder's free times.
  */
 export function VisitForm({
   target,
@@ -134,10 +136,16 @@ export function VisitForm({
     const booking = submitter?.getAttribute('value') === 'book';
     setIntent(booking ? 'book' : 'propose');
     const save = (overrideReason: string | null) => {
-      const input = saveInputOf(target, visit, overrideReason);
-      if ('slotId' in input) move.run(input, onDone);
-      else if (booking) book.run(input, onDone);
-      else propose.run(input, onDone);
+      const shown = overrideReason === null ? undefined : conflicts;
+      const input = saveInputOf(target, visit, overrideReason, shown);
+      const options = {
+        onFailed: (failure: CommandFailure) => {
+          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
+        },
+      };
+      if ('slotId' in input) move.run(input, onDone, options);
+      else if (booking) book.run(input, onDone, options);
+      else propose.run(input, onDone, options);
     };
     const step = visitStep(conflicts, reason);
     setReasonMissing(step === 'askReason');

@@ -425,6 +425,15 @@ describe('the copy of someone on the staff', () => {
     expect(unlisted(copy)).toEqual([]);
     const text = JSON.stringify(copy);
     expect(text).not.toContain(fx.controlEmployee.marker);
+    // Their leave says it was cancelled, when and why, and the last day it was approved to.
+    expect(copy.leave).toEqual([
+      expect.objectContaining({
+        state: 'cancelled',
+        approvedToDate: '2098-02-03',
+        cancelledAt: expect.any(String) as string,
+        cancelReason: 'privacy leave cancelled',
+      }),
+    ]);
     expect(text).not.toContain('privacy reviewer note');
     expect(copy.incentives).toHaveLength(1);
     expect(text).not.toMatch(/selfie|receipt|policy_limit|"rate"/i);

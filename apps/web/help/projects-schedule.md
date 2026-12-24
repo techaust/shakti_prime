@@ -12,6 +12,6 @@ Book, move and confirm engineers' visits to project sites, and see who is away.
 
 ## Good to know
 
-- A clash with another visit or time away is shown before you save.
-- Approved leave shows as time away by itself, so there is no need to record it. It stays while HR shows the leave as approved.
+- A clash with another visit or time away is shown before you save. Approved leave of someone new to visits is named when you save, also when you have already given a reason for another clash. Check it, then save again with your reason.
+- Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
 - The travel time between sites is counted when visits are suggested.

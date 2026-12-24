@@ -107,6 +107,8 @@ export {
 export { judge, type Known, type Verdict } from './policy-logic';
 export { sqlTokens, sqlUse, type SqlUse } from './sql-writes';
 export * from './sweep-records';
+// Who was in which team: dated changes for tests, and the way out of the record for fixtures.
+export { clearTeamChanges, writeTeamHistory, type TeamChange } from './team-history';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -449,6 +451,8 @@ export const ENTITY_TABLES = [
   'import_rows',
   // read in the request's companies or as the caller's own rows (0049)
   'user_entity_roles',
+  // who was in which team and since when, read by whoever changes the teams
+  'team_membership_changes',
   // a child of the customer, read with it (ADR 0008)
   'referral_partners',
   'activities',
