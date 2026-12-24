@@ -44,6 +44,10 @@ export const agentConfigs = pgTable(
     // Executive changes the autonomy afterwards, so the agents screen shows the last demotion.
     demotedAt: timestamp('demoted_at', { withTimezone: true }),
     demotionCause: text('demotion_cause'),
+    // Who switched it off, and when, while it is off: written by the table's own trigger, so a
+    // later change of the same row (a daily limit) never passes for the stop.
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stoppedBy: uuid('stopped_by').references(() => principals.id),
     ...timestamps,
     ...actorsRequired,
   },

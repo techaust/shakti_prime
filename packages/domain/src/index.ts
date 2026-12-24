@@ -82,6 +82,7 @@ export {
   listIngestSources,
   listUnownedIngestLeads,
   readLeadQualification,
+  readWaitingLeads,
 } from './queries/crm/ingest-sources';
 export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';

@@ -111,6 +111,8 @@ export const tallyConnectorCompanies = pgTable(
       .notNull()
       .references(() => entities.id),
     reachable: boolean('reachable'),
+    /** Since when Tally is closed there, while the computer says it is; written by a trigger. */
+    unreachableSince: timestamp('unreachable_since', { withTimezone: true }),
     reportedAlterId: bigint('reported_alter_id', { mode: 'number' }),
     /** Tally's own last AlterID for the company, from the heartbeat: the lag is this less the cursor. */
     tallyLastAlterId: bigint('tally_last_alter_id', { mode: 'number' }),

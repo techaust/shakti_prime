@@ -122,6 +122,45 @@ export const IngestSourceDto = z
   .strict();
 export type IngestSourceDto = z.infer<typeof IngestSourceDto>;
 
+/**
+ * `crm.source.set`'s answer: the source, and the messages of its form that had been set aside and
+ * the same transaction put back to be read (oldest first), which the caller then has read. Empty for
+ * a website, and when nothing waited or the change mends nothing that held them up.
+ */
+export const SavedIngestSourceDto = IngestSourceDto.extend({
+  readAgain: z.array(IdSchema).max(1000),
+}).strict();
+export type SavedIngestSourceDto = z.infer<typeof SavedIngestSourceDto>;
+
+/** Why a lead form's message still waits for a person: what the form's connection lacks. */
+export const WAITING_LEAD_CAUSES = ['form_not_matched', 'page_access', 'other'] as const;
+export type WaitingLeadCause = (typeof WAITING_LEAD_CAUSES)[number];
+
+/** `crm.source.waiting.read`: what became of the messages a save put back to be read. */
+export const ReadWaitingLeadsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    sourceId: IdSchema,
+    inboxIds: z.array(IdSchema).min(1).max(1000),
+  })
+  .strict();
+export type ReadWaitingLeadsInput = z.infer<typeof ReadWaitingLeadsInput>;
+
+export const WaitingLeadsDto = z
+  .object({
+    /** Made or joined a lead. */
+    cameIn: z.number().int().min(0),
+    /** A provider's trial leads, which make none. */
+    tests: z.number().int().min(0),
+    /** Still set aside, and for what. */
+    setAside: z.number().int().min(0),
+    causes: z.array(z.enum(WAITING_LEAD_CAUSES)),
+    /** Not read yet: they come in by themselves. */
+    waiting: z.number().int().min(0),
+  })
+  .strict();
+export type WaitingLeadsDto = z.infer<typeof WaitingLeadsDto>;
+
 /** A website key's SHA-256, as `ingest_keys.key_hash` keeps it. */
 export const IngestKeyHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
 /** The last four characters of a key, so the screen tells keys apart. */
