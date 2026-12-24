@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import { Button } from '@shakti/ui';
+import { CallIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
@@ -251,7 +252,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
   const primary: Partial<Record<DaySection, ReactNode>> = {
     caller: (
       <Button asChild>
-        <Link href="/calling">{t('actions.startCalling')}</Link>
+        <Link href="/calling">
+          <CallIcon />
+          {t('actions.startCalling')}
+        </Link>
       </Button>
     ),
     converter: (

@@ -9,7 +9,16 @@ import {
   type HomeDayData,
 } from '@shakti/db/testing';
 import type { HomeWaitingKind, Principal, StaffRoleKey } from '@shakti/contracts';
-import { HOME_WAITING_READS } from '@shakti/domain';
+import {
+  executeQuery,
+  getLeaveScreen,
+  HOME_WAITING_READS,
+  homeCaller,
+  listCallQueue,
+  listExpenseClaims,
+  listTeamQueues,
+  readPurchaseOrderReport,
+} from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // Home's day as its page reads it (docs/runs/phase7/vs-home.md): the actions with a real database
@@ -58,14 +67,22 @@ vi.mock('../src/auth/current-principal', () => {
   };
 });
 
-const { homeDayLanes, homeWaiting, homeWaitingList, homePastDues, homeOrdersMonth } =
-  await import('../src/actions/home-day');
+const {
+  homeDayLanes,
+  homeOrdersMonth,
+  homePastDues,
+  homePeopleToday,
+  homeProjectsLate,
+  homeWaiting,
+  homeWaitingList,
+} = await import('../src/actions/home-day');
 const { listOrders } = await import('../src/actions/orders');
 const { listWaitingThreads } = await import('../src/actions/messaging');
 const { homeSections, daySections } = await import('../src/screens/home');
 const { KINDS_OF_SECTION, LINE_ONLY_KINDS, lineHref, waitingLines } =
   await import('../src/screens/home-waiting');
 const { homeReach } = await import('../src/screens/menu-access');
+const { addPastDue, addPeople } = await import('../src/screens/home-day');
 
 let d: HomeDayData;
 let twin: HomeDayData;
@@ -230,6 +247,116 @@ describe('an area’s own list shows the same number', () => {
     } finally {
       await hand(caller, own);
     }
+  });
+});
+
+describe('a figure shows the number its list holds', () => {
+  /** An area's own read as its page runs it, at the fixture's hour. */
+  const inCompany = <T>(
+    person: Principal,
+    entityId: number,
+    read: Parameters<typeof executeQuery<T>>[2],
+  ) => executeQuery(person, { entityIds: [entityId], requestId: 'home-day-lists' }, read);
+
+  it('money past its date and late projects, for one company, for two and for each', async () => {
+    const one: [number, Principal] = [E, d.people.executive];
+    const two: [number, Principal] = [OTHER, twin.people.executive];
+    for (const people of [[one], [one, two]]) {
+      as(...people);
+      const dues = await data(homePastDues());
+      const late = await data(homeProjectsLate());
+      expect(dues.map((p) => p.entityId).sort()).toEqual(people.map(([id]) => id).sort());
+      let customers = 0;
+      for (const [entityId] of people) {
+        // The two customers of the fixture and whoever else owes there: the list has them all.
+        const owing = await wholeList('customers_past_due', entityId);
+        const due = dues.find((p) => p.entityId === entityId);
+        expect(due?.count).toBe(owing.ids.length);
+        expect(owing.ids).toEqual(
+          expect.arrayContaining(
+            entityId === E
+              ? [d.accounts.farmer, d.accounts.dealer]
+              : [twin.accounts.farmer, twin.accounts.dealer],
+          ),
+        );
+        customers += owing.ids.length;
+        const projects = await wholeList('projects_late', entityId);
+        expect(late.find((p) => p.entityId === entityId)?.count).toBe(projects.ids.length);
+        expect(projects.ids).toContain(entityId === E ? d.projects.late : twin.projects.late);
+      }
+      expect(addPastDue(dues)?.customers).toBe(customers);
+    }
+  });
+
+  it('the people not in yet, by name, for one company and for two', async () => {
+    const one: [number, Principal] = [E, d.people.general_manager];
+    const two: [number, Principal] = [OTHER, twin.people.general_manager];
+    for (const people of [[one], [one, two]]) {
+      as(...people);
+      const figures = addPeople(await data(homePeopleToday()));
+      const listed = await Promise.all(people.map(([id]) => wholeList('people_not_in', id)));
+      const names = listed.flatMap((l) => l.ids);
+      expect(figures.notIn).toBe(names.length);
+      expect(names).toEqual(expect.arrayContaining([d.employees.notIn, d.employees.askedForLeave]));
+      expect(names).not.toContain(d.employees.onLeave);
+    }
+  });
+
+  it('the calls of a caller’s title are the queue Calling opens', async () => {
+    const me = d.people.tele_caller_cc;
+    const queue = await inCompany(me, E, (c) => listCallQueue(c, { limit: 50 }, NOW));
+    const [counts] = await inCompany(me, E, (c) => homeCaller(c, NOW));
+    expect(queue.nextCursor).toBeNull();
+    expect(queue.items.length).toBeGreaterThan(1);
+    expect(counts?.waiting).toBe(queue.items.length);
+  });
+
+  it('the calls due of a team lead are those of the queues each line opens', async () => {
+    const lead = d.people.sales_team_lead;
+    const queues = await inCompany(lead, E, (c) => listTeamQueues(c, {}, NOW));
+    const own = queues.find((q) => q.callerId === d.people.tele_caller_cc.id);
+    expect(own).toBeDefined();
+    const callerId = d.people.tele_caller_cc.id;
+    const queue = await inCompany(lead, E, (c) =>
+      listCallQueue(c, { callerId, entityId: E, limit: 50 }, NOW),
+    );
+    expect(own?.waiting).toBe(queue.items.length);
+    // Callbacks that are due stand first in the queue, with the hour they were due.
+    expect(own?.due).toBe(queue.items.filter((i) => i.dueAt !== null).length);
+  });
+
+  it('purchase orders late and to approve are the rows of their report', async () => {
+    const lineOf = async (kind: HomeWaitingKind) =>
+      waitingLines(await data(homeWaiting())).find((l) => l.kind === kind);
+    const rowsOf = async (person: Principal, view: 'overdue' | 'awaiting_approval') => {
+      const report = await inCompany(person, E, (c) =>
+        readPurchaseOrderReport(c, { entityId: E, view, limit: 50 }, NOW),
+      );
+      expect(report.nextCursor).toBeNull();
+      return report.rows.length;
+    };
+    as([E, d.people.executive]);
+    const toApprove = await lineOf('purchase_orders_to_approve');
+    expect(toApprove?.count).toBeGreaterThanOrEqual(3);
+    expect(await rowsOf(d.people.executive, 'awaiting_approval')).toBe(toApprove?.count);
+    as([E, d.people.general_manager]);
+    const late = await lineOf('purchase_orders_late');
+    expect(late?.count).toBeGreaterThanOrEqual(1);
+    expect(await rowsOf(d.people.general_manager, 'overdue')).toBe(late?.count);
+  });
+
+  it('leave and claims of a team lead are the rows waiting on their screens', async () => {
+    const lead = d.people.sales_team_lead;
+    as([E, lead]);
+    const lines = waitingLines(await data(homeWaiting()));
+    const leave = await inCompany(lead, E, (c) => getLeaveScreen(c));
+    expect(leave.toDecide.map((r) => r.id)).toEqual([d.leaves.asked]);
+    expect(lines.find((l) => l.kind === 'leave_to_decide')?.count).toBe(1);
+    const claims = await inCompany(lead, E, (c) =>
+      listExpenseClaims(c, { entityId: E, view: 'waiting' }),
+    );
+    expect(claims.items.map((r) => r.id)).toEqual([d.claims.team]);
+    expect(lines.find((l) => l.kind === 'claims_to_check')?.count).toBe(1);
   });
 });
 

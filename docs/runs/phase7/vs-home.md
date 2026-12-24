@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | early check built and reported: the reads M1 to M13 and M18, their tests and their plans at volume; no index, no migration, no screen |
-| Next step | the lead reads the early check; the screens wait for `vs-shell` and `vs-kit`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | the reads are approved; the screens of Part A's five roles are built on `vs-shell`, and are being checked against the drawing |
+| Next step | the checks and journeys on the merged branch, then the report `done`. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -282,5 +282,22 @@ Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no 
 **For the merge:** the line has moved by 99 commits since `b71ceea69`; both sides change `packages/domain/src/index.ts` and `reader-parity.test.ts`. No skill was loaded: the brief's reads needed none of this session's.
 
 **Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
+
+### 24-12-2026, seat 6: what stands (being written)
+Opus 5.6 at high. The screens were built by the seat before (23 and 24-12-2026, `7f7fa922b` to `9c2bba84f`); this seat goes on from them.
+
+**Built so far**
+
+| Part | Files in `apps/web/src` |
+|---|---|
+| The page: the title of the day, the header's actions, the tabs *Today*, *Figures*, *Stock*, and `/home?list=` | `app/(bos)/home/page.tsx`, `components/home/home-part.tsx`, `part-failed.tsx`, `list.tsx`, `reads.ts`, `words.ts` |
+| The day line | `components/home/day.tsx`, `screens/home-day.ts` |
+| What waits, and the table of kinds with each sentence, button and address | `components/home/waits.tsx`, `waiting.tsx`, `screens/home-waiting.ts` |
+| The five roles' figures | `components/home/targets.tsx`, `lead.tsx`, `manager.tsx`, `executive.tsx`, `period-choice.tsx`, `briefing-card.tsx` (short) |
+| What Home showed before, on the tab *Figures* | `components/home/figures.tsx`, `sections.tsx` |
+| The actions, one transaction a company | `actions/home-day.ts`, `actions/home.ts` |
+| Tests and journeys | `tests/home-day.test.ts`, `screens/home-day.test.ts`, `screens/home-waiting.test.ts`, `e2e/home.spec.ts` with its seeded day `e2e/setup/home.ts` |
+
+- **`feat/vs-shell` at `bfd94f74e` is in** by a merge commit. Its migrations are its own; this slice still has none. Home took its sentence for a person in no team.
 
 ## Review

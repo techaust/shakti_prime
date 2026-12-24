@@ -271,8 +271,10 @@ export async function HomeWaits({
     stepCount > STEPS_SHOWN ? (
       <Link href="/converting">{t('sections.allSteps', { count: stepCount })}</Link>
     ) : undefined;
+  // How many things there are to decide, as the drawing has it; the other roles' titles say it.
+  const things = sections.length === 1 && only === 'executive' ? lines.length + +(suggestions > 0) : 0;
   return (
-    <Section title={title} {...(link === undefined ? {} : { link })}>
+    <Section title={title} {...total(things)} {...(link === undefined ? {} : { link })}>
       {found + lines.length === 0 && next === null ? null : (
         <TodoList label={t('waiting.label')}>
           {has('lead') ? <CallersDue primary={false} /> : null}
@@ -367,6 +369,7 @@ export async function LateQueueButton() {
         <Link href="/calling">{t('openTeam')}</Link>
       ) : (
         <Link href={callerQueueHref(worst.callerId, worst.entityId)}>
+          <CallIcon />
           {t('openQueue', { name: worst.callerName })}
         </Link>
       )}
