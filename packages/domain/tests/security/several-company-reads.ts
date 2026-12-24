@@ -69,7 +69,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/leads-list.ts': [
         'countBoardKinds companyRead',
         'countLeadViews companyRead',
-        'listLeadHolders companyRead',
         'listLeadRows companyRead',
       ],
       'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],

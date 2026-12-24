@@ -159,7 +159,18 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
   // board and the two forms add their own.
-  '/leads': ['common', 'leads'],
+  '/leads': [
+    'calling.near',
+    'calling.nearDay',
+    'calling.wants',
+    'common',
+    'leadBoard',
+    'leadPage.size',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'signal',
+  ],
   '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
   // A lead's own page: its calls, its size and quote, and its chats.
   '/leads/[entityId]/[opportunityId]': [

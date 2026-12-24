@@ -237,3 +237,17 @@ export function daysSince(since: string, now: Date): number {
 }
 
 export { formatCount } from './format';
+
+/**
+ * The open stages to choose from in a filter, each once however many kinds of work have it, in the
+ * order the first of them has them.
+ */
+export function stageChoices(
+  pipelines: readonly Pick<PipelineDto, 'stages'>[],
+): { value: string; label: string }[] {
+  const stages = new Map<string, string>();
+  for (const stage of pipelines.flatMap((p) => p.stages)) {
+    if (stage.kind === 'open' && !stages.has(stage.key)) stages.set(stage.key, stage.name);
+  }
+  return [...stages].map(([value, label]) => ({ value, label }));
+}

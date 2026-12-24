@@ -2522,7 +2522,9 @@
       "viewSaved": "{name} is saved.",
       "viewUpdated": "{name} now shows what you see.",
       "viewRenamed": "The view is now called {name}.",
-      "viewDeleted": "{name} is deleted."
+      "viewDeleted": "{name} is deleted.",
+      "saveDialogIntroFilters": "A view keeps the search and the filters you see now. Only you see your saved views.",
+      "updateDialogIntroFilters": "The view will keep the search and the filters you see now."
     },
     "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
     "openFailed": "This did not open. Check your connection, then try again or refresh the page."
@@ -2779,7 +2781,7 @@
   "leads": {
     "title": "Leads",
     "intro": "The leads you can see, with the most recent change first.",
-    "add": "Add lead",
+    "add": "New lead",
     "caption": "Leads",
     "empty": "No leads yet. Add the first one to start calling.",
     "emptyReadOnly": "No leads to show yet. New leads appear here as they come in.",
@@ -15710,5 +15712,84 @@
     "privacyNotice": "Privacy notice",
     "footNote": "The business system of the Shakti group, Jaipur.",
     "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
+  },
+  "leadWaits": {
+    "owner": "Someone to call",
+    "firstCall": "Not called yet",
+    "firstCallLate": "First call is late",
+    "callbackDue": "Call back is late",
+    "callSet": "Call {when}",
+    "followUp": "Follow up {when}",
+    "followUpNone": "To follow up later",
+    "quoteReady": "Ready for a quote",
+    "sizeMissing": "Needs a size",
+    "quoteAnswer": "Has our quote",
+    "quoteEnds": "Quote runs out {when}",
+    "orderHeld": "Order held for credit",
+    "nothing": "Nothing now"
+  },
+  "leadsList": {
+    "caption": "Leads",
+    "viewsLabel": "Views of the leads",
+    "view": {
+      "attention": "Needs attention",
+      "to_call": "To call",
+      "unowned": "Nobody has them",
+      "open": "All open",
+      "openOwn": "All my leads",
+      "later": "Follow up later",
+      "closed": "Closed"
+    },
+    "needYou": "{count, plural, one {# needs you} other {# need you}}",
+    "moreThan": "{count}+",
+    "find": "Name, village or last digits",
+    "filtersLabel": "Find leads",
+    "with": "With",
+    "anyone": "Anyone",
+    "stage": "Stage",
+    "anyStage": "Any stage",
+    "work": "Kind of work",
+    "anyWork": "Any kind of work",
+    "workName": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop",
+      "commercial_epc": "Commercial",
+      "dealer_wholesale": "Dealers"
+    },
+    "columns": {
+      "customer": "Customer",
+      "waits": "What it waits for",
+      "with": "With",
+      "stage": "Stage",
+      "since": "Since",
+      "actions": "Actions"
+    },
+    "nobody": "Nobody",
+    "someone": "Someone",
+    "call": "Call",
+    "callName": "Call {name}",
+    "giveOut": "Give out",
+    "giveOutName": "Give out {name}",
+    "cannotCall": {
+      "no_number": "No phone number",
+      "on_dnd": "On the do not disturb list",
+      "consent_withdrawn": "Asked us not to call"
+    },
+    "allShown": "{count, plural, one {The one lead is shown} other {All {shown} are shown}}",
+    "showMore": "Show more",
+    "capped": "This search found many leads, so older ones may be missing. Type more letters.",
+    "onlySource": "Only the leads of one source or campaign are shown.",
+    "everySource": "Show them all",
+    "empty": {
+      "attention": "Nothing needs attention now. New leads and late calls come here.",
+      "to_call": "You have no one to call now. New leads come here as they arrive.",
+      "unowned": "Every lead is with someone.",
+      "open": "No leads yet. Add the first one to start calling.",
+      "openReadOnly": "No leads to show yet. New leads come here as they arrive.",
+      "later": "No lead waits for later.",
+      "closed": "No lead is closed yet.",
+      "filtered": "No lead matches. Check the spelling, or take a filter off."
+    },
+    "seeOpen": "See all open leads"
   }
 }

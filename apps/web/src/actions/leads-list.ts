@@ -12,6 +12,7 @@ import {
 import {
   countBoardKindsAcross,
   countLeadViewsAcross,
+  executeQuery,
   listLeadAssignees,
   listLeadRowsAcross,
 } from '@shakti/domain';
@@ -78,11 +79,13 @@ export async function listLeadHolders(): Promise<ActionResult<{ id: string; name
     const principal = await signedIn();
     if (!hasGrant(principal.permissions, 'crm.lead.assign', 'team')) return [];
     const { requestId } = await requestMeta();
-    const read = companyRead(principal, requestId, 'listLeadHolders');
     const people = new Map<string, string>();
     for (const entityId of principal.entityIds) {
-      const there = await read({ entityIds: [entityId] }, (ctx) =>
-        listLeadAssignees(ctx, { entityId }),
+      const there = await executeQuery(
+        principal,
+        { entityIds: [entityId], requestId },
+        (ctx) => listLeadAssignees(ctx, { entityId }),
+        { name: 'listLeadHolders' },
       );
       for (const person of there) people.set(person.id, person.name);
     }

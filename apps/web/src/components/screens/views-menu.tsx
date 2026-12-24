@@ -54,6 +54,7 @@ export function ViewsMenu({
   standard,
   onApply,
   store = savedViewStore,
+  keeps = 'columns',
 }: {
   screen: SavedViewScreen;
   /** The grid as the person sees it now. */
@@ -61,6 +62,8 @@ export function ViewsMenu({
   standard: SavedViewSettings;
   onApply: (settings: SavedViewSettings) => void;
   store?: ViewStore;
+  /** A list whose filters stand in its address keeps those; a grid its columns, order and height. */
+  keeps?: 'columns' | 'filters';
 }) {
   const t = useTranslations('common.grid');
   const common = useTranslations('common');
@@ -206,6 +209,7 @@ export function ViewsMenu({
           screen={screen}
           current={current}
           store={store}
+          keeps={keeps}
           returnFocusTo={returnFocusTo}
           onStored={stored}
           onDeleted={(view) => {
