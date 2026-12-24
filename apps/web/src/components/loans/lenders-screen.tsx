@@ -5,17 +5,20 @@ import { Button, EmptyState, StatusBadge, toast, useFocusTargets } from '@shakti
 import { AddIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { PageCompany } from '../../screens/company-page';
 import { CompanyTabs } from '../companies/company-tabs';
 import { Page } from '../shell/page';
+import { onDemand } from '../companies/on-demand';
 
 /** The dialog of one lender loads on first use. */
-const LenderDialog = dynamic(() => import('./lender-dialog').then((m) => m.LenderDialog), {
-  loading: () => null,
-});
+const LenderDialog = onDemand(
+  () => import('./lender-dialog').then((m) => m.LenderDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 /**
  * Settings › Lenders (docs/03-roadmap-appendix/phase4.md §6.2): one company's lenders at a time, by

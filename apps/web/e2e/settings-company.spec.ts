@@ -112,6 +112,31 @@ test.describe('a company’s own page, as an Executive', () => {
     await snap(page, 'company-form-error');
   });
 
+  test('with no signal the page and what is typed stay, and it says so', async ({
+    page,
+    context,
+  }) => {
+    await openCompany(page, SNAPSHOT_COMPANY.name);
+    const title = page.getByRole('heading', { name: SNAPSHOT_COMPANY.name, level: 1 });
+    const proof = await hydrated(page.getByRole('button', { name: 'Print a proof page' }));
+    await page.waitForLoadState('networkidle');
+    await context.setOffline(true);
+    await proof.click();
+    await expect(page.getByText(/^This did not open\. Check your connection/)).toBeVisible();
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await context.setOffline(false);
+    await edit(page);
+    const phone = page.getByLabel('Phone', { exact: true });
+    await phone.fill('0141-2345678');
+    await context.setOffline(true);
+    await save(page);
+    await expect(page.getByText('The answer did not arrive.', { exact: false })).toBeVisible();
+    await expect(phone).toHaveValue('0141-2345678');
+    await context.setOffline(false);
+  });
+
   test('a company that is not one of theirs is not found', async ({ page }) => {
     await page.goto('/settings/companies/99');
     await expect(page.getByRole('heading', { name: /We couldn.t find this screen/ })).toBeVisible();

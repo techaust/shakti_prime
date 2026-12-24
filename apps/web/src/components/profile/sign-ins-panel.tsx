@@ -4,20 +4,23 @@ import type { OwnSignInsDto } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { DateTime, momentValues } from '../date-time';
 import { useDeviceName } from '../users/device-name';
 import type { Ending } from './sign-out-form';
+import { onDemand } from '../companies/on-demand';
 
 /**
  * The dialog loads on first use: the profile carries none of its code, nor the dialog's and the
  * toasts' libraries, until a Sign out is pressed (as the shell's menus and toasts load late).
  */
-const SignOutDialog = dynamic(() => import('./sign-out-form').then((m) => m.SignOutDialog), {
-  loading: () => null,
-});
+const SignOutDialog = onDemand(
+  () => import('./sign-out-form').then((m) => m.SignOutDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 const DETAIL = 'text-text-muted text-body-dense block font-normal';
 

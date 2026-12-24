@@ -8,21 +8,27 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { formatDate } from '../../screens/format';
 import { byForce, type TaxView } from '../../screens/tax';
 import { Page } from '../shell/page';
+import { onDemand } from '../companies/on-demand';
 
 /** The two forms, fetched when first opened rather than with the page. */
-const RateDialog = dynamic(() => import('./rate-dialog').then((m) => m.RateDialog), {
-  loading: () => null,
-});
-const RuleDialog = dynamic(() => import('./rule-dialog').then((m) => m.RuleDialog), {
-  loading: () => null,
-});
+const RateDialog = onDemand(
+  () => import('./rate-dialog').then((m) => m.RateDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+const RuleDialog = onDemand(
+  () => import('./rule-dialog').then((m) => m.RuleDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 /**
  * Settings › Prices and tax: the GST rates, and how solar is split between goods and services, each

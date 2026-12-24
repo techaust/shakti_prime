@@ -7,7 +7,6 @@ import { ChangeIcon, PrintIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -22,20 +21,33 @@ import { PageMore } from '../shell/page-more';
 import type { BrandingPurpose, UploadLimitView } from './branding-dialog';
 import { PapersBadge } from './companies-table';
 import { CompanyNumbersSection } from './company-numbers';
+import { onDemand } from './on-demand';
 
 /** Each fetched when it is first opened, rather than with the page. */
-const BrandingDialog = dynamic(() => import('./branding-dialog').then((m) => m.BrandingDialog), {
-  loading: () => null,
-});
-const BankDialog = dynamic(() => import('./bank-dialog').then((m) => m.BankDialog), {
-  loading: () => null,
-});
-const ProofDialog = dynamic(() => import('./proof-dialog').then((m) => m.ProofDialog), {
-  loading: () => null,
-});
-const ChannelsDialog = dynamic(() => import('./channels-dialog').then((m) => m.ChannelsDialog), {
-  loading: () => null,
-});
+const BrandingDialog = onDemand(
+  () => import('./branding-dialog').then((m) => m.BrandingDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+const BankDialog = onDemand(
+  () => import('./bank-dialog').then((m) => m.BankDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+const ProofDialog = onDemand(
+  () => import('./proof-dialog').then((m) => m.ProofDialog),
+  (props) => {
+    props.onClose();
+  },
+);
+const ChannelsDialog = onDemand(
+  () => import('./channels-dialog').then((m) => m.ChannelsDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 type Opened = 'branding' | 'bank' | 'proof' | 'numbers';
 

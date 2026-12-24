@@ -17,7 +17,6 @@ import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -29,11 +28,15 @@ import { useMoveLeadsNotice } from '../users/move-leads';
 import { ArchiveTeamQuestion, NewTeamDialog, RenameTeamDialog } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';
 import { TeamsTable } from './teams-table';
+import { onDemand } from '../companies/on-demand';
 
 /** Fetched when it is first opened. */
-const MoveLeadsForm = dynamic(() => import('../users/user-dialogs').then((m) => m.MoveLeadsForm), {
-  loading: () => null,
-});
+const MoveLeadsForm = onDemand(
+  () => import('../users/user-dialogs').then((m) => m.MoveLeadsForm),
+  (props) => {
+    props.onCancel();
+  },
+);
 
 /** The Add button's key among the places focus returns to; team ids are UUIDs. */
 const ADD = 'add';

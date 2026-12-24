@@ -4,15 +4,18 @@ import type { WhatsAppTemplateDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { PageCompany } from '../../screens/company-page';
+import { onDemand } from '../companies/on-demand';
 
 // Loaded when the form is opened: the page is read far more often than a template is registered.
-const RegisterDialog = dynamic(() => import('./register-dialog').then((m) => m.RegisterDialog), {
-  loading: () => null,
-});
+const RegisterDialog = onDemand(
+  () => import('./register-dialog').then((m) => m.RegisterDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 /** The page's main button, with the form it opens for the company the page shows. */
 export function RegisterButton({

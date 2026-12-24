@@ -6,7 +6,6 @@ import { SearchIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModuleNameKey, PermissionNameKey } from '../../i18n/types';
@@ -27,11 +26,15 @@ import {
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { Page } from '../shell/page';
+import { onDemand } from '../companies/on-demand';
 
 /** The question before a save, fetched when the Executive first saves rather than with the page. */
-const SaveRoleDialog = dynamic(() => import('./save-role-dialog').then((m) => m.SaveRoleDialog), {
-  loading: () => null,
-});
+const SaveRoleDialog = onDemand(
+  () => import('./save-role-dialog').then((m) => m.SaveRoleDialog),
+  (props) => {
+    props.onClose();
+  },
+);
 
 const VIEWS: readonly RoleView[] = ['can', 'not', 'locked'];
 const viewOfHash = (hash: string): RoleView => VIEWS.find((view) => hash === `#${view}`) ?? 'can';

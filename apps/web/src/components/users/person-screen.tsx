@@ -15,7 +15,6 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -31,14 +30,21 @@ import { PersonPhones } from './person-phones';
 import type { PersonAct } from './person-question';
 import { PersonSessions } from './person-sessions';
 import { moveLeadsCompanies, useMoveLeadsNotice } from './move-leads';
+import { onDemand } from '../companies/on-demand';
 
 /** Fetched when each is first opened. */
-const PersonQuestion = dynamic(() => import('./person-question').then((m) => m.PersonQuestion), {
-  loading: () => null,
-});
-const MoveLeadsForm = dynamic(() => import('./user-dialogs').then((m) => m.MoveLeadsForm), {
-  loading: () => null,
-});
+const PersonQuestion = onDemand(
+  () => import('./person-question').then((m) => m.PersonQuestion),
+  (props) => {
+    props.onClose();
+  },
+);
+const MoveLeadsForm = onDemand(
+  () => import('./user-dialogs').then((m) => m.MoveLeadsForm),
+  (props) => {
+    props.onCancel();
+  },
+);
 
 /** What was read, or why it could not be. */
 export interface PartRead<T> {
