@@ -31,6 +31,9 @@ const LOAD = String(Number(J.load));
 const here = () => projectHref(J.entityId, J.projectIds[projectName()]);
 const opened = (page: Page) => onProject(page, NAME, J.projectNo[projectName()]);
 
+/** Who sent the papers and on what day, under the answer's title: the day moves with the run. */
+const handedIn = (page: Page) => page.getByText(/, handed in on \d{2}-\d{2}-\d{4}$/);
+
 /** A day in India as the forms take it, so many days from today. */
 function dayInIndia(days: number): string {
   const at = new Date(Date.now() + (330 + days * 1440) * 60_000).toISOString();
@@ -160,7 +163,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await page.getByLabel('What did they say?').fill(J.returnReason);
     await expect(missing).toBeHidden();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-answer-returned');
+    await snap(page, 'project-answer-returned', { mask: [handedIn(page)] });
     await save.click();
     await expect(page.getByText('It is recorded that the papers came back.')).toBeVisible();
     await opened(page);
@@ -213,7 +216,9 @@ test.describe('as the General Manager again, the approval', () => {
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
     await savedMessagesGone(page);
-    await snap(page, 'project-answer', { mask: [page.getByLabel('Approved on')] });
+    await snap(page, 'project-answer', {
+      mask: [page.getByLabel('Approved on'), handedIn(page)],
+    });
 
     // Leaving with something typed asks first.
     await page.getByLabel('Approved on').fill(dayInIndia(-1));

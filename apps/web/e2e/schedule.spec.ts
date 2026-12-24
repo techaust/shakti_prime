@@ -90,7 +90,16 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await page.getByRole('button', { name: 'Only keep the time' }).click();
     await expect(page.getByText('Say why, or choose another time.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'schedule-book-clash', { element: page.getByRole('main') });
+    // The free times are the next days', whatever day the journey runs on.
+    await snap(page, 'schedule-book-clash', {
+      element: page.getByRole('main'),
+      mask: [
+        page
+          .getByRole('group', { name: 'Free times' })
+          .locator('label > span:last-child')
+          .filter({ hasText: /\d{2}-\d{2}-\d{4}/ }),
+      ],
+    });
     await page.getByLabel('Why this time anyway').fill('The customer can only meet in the morning');
     await page.getByRole('button', { name: 'Only keep the time' }).click();
     await expect(
