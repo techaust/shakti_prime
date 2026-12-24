@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026; the fixes after two reviews on seat 20 (lane 807), Opus 5.6 at high, 23 and 24-12-2026 |
-| State | fixed, 24-12-2026, on `main` as of #475: all seventeen findings of both reviews mended; "Fixes, 24-12-2026" in the Report has the checks, and what was not run |
-| Next step | the lead: the decisions at the end of "Fixes, 24-12-2026", then on GitHub the whole security suite, the journeys on a fresh database and the pictures that changed |
+| State | fixed, 24-12-2026, on `main` as of #475: all seventeen findings of both reviews mended, and the lead's further point of 24-12-2026; "Fixes, 24-12-2026" in the Report has the checks, and what was not run |
+| Next step | the lead: the decisions at the end of "Fixes, 24-12-2026", then on GitHub or a fresh database the whole security suite, the journeys and the pictures that changed |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.
@@ -437,21 +437,55 @@ All seventeen findings of both reviews are mended. The lead's answers stand unde
 | 9 | The figures come with the leave's last day; when it differs from the page's, the dialog says the leave has changed and the press stays off | `cancel-leave-effect.test.tsx`; the old answer had no such day, so it could not run on the old code |
 | 10 | Dates and days stay on one line, on both lists | `person-screen.test.tsx`, `leave-screen.test.tsx`; failed first |
 
+#### The lead's further point, 24-12-2026
+**The end of a project now takes its people's leave off by itself.** The call was already in from the first review's finding 1: `cancelVisitsToCome()`, which every command that ends a project uses, tells of everybody whose visit it cancels, in the same transaction. Added today is the test the lead described, in `schedule.test.ts`: the leave goes with the project's end without the daily run; a visit gone by, a visit in another company and a second end change nothing. With the call taken out, this test and the older one beside it fail.
+
+Every other place that writes a visit, a crew or a role was looked at:
+
+| Place | Finding |
+|---|---|
+| A visit proposed (by a person or the Orchestrator), booked, moved, cancelled or done | tells |
+| A crew saved, its people changed, or archived | tells |
+| A person's roles changed | tells |
+| A visit confirmed; a project put on hold | nobody starts or stops going on visits, so nothing is needed |
+| A customer's pick of an offered time (`projects.visit.propose`) | does not tell, and need not: the pick is refused unless the engineer is a Field Engineer at that moment, whose leave is on the board anyway |
+
+There is no "visit given back" and no bulk change of crews in the code.
+
 #### Migrations and the merge
 - `main` was taken in as of #475. This slice's migrations are now `0455_fu_leave_cancel`, `0456_fu_leave_cancel_rls` (were 0446, 0447) and the new `0457_fu_leave_cancel_fixes`. The third is apart only because my database already had the first two; none is on `main`.
-- Two clashes git did not show: a fixed id in `sweep-records.ts` used by both sides, moved; and `app.privacy_export_records()`, built again from `main`'s 0451 with this slice's three keys.
+- Two clashes git did not show: a fixed id in `sweep-records.ts` used by both sides, moved; and `app.privacy_export_records()`, built again from `main`'s 0451. It adds three keys to each leave request in a person's export: `approvedToDate`, `cancelledAt` and `cancelReason`. **Whichever of this branch and `feat/vs-visits` merges second compares the two bodies.**
+- **`feat/vs-visits` already carries this slice's 0455 and 0456, byte for byte, as its 0457 and 0458, and not this branch's 0457** (seen at `981f67d20`). At the merge the two copies must become one, and 0457 must run after them: 0458 there would otherwise put back the old `leave_requests_guard()`, `unavailability_guard()`, `leave_stretches()`, `sync_leave_unavailability()` and `settle_leave_unavailability()`.
 - DATABASE still named 0447 for four of this slice's functions, which on `main` is another slice's migration; corrected.
 
 #### Checks
 
 | Check | Result |
 |---|---|
-@@CHECKS@@
+| Typecheck, all 12 tasks; `db:generate` with no schema change; whole lint; copy lint; unit suites, all 12 tasks | passed, on `403859339` |
+| Production build | passed, on `403859339` |
+| `format:check` | failed on one file on `403859339`; mended, passed on `ba4ceac62` |
+| Domain typecheck and lint of the folders changed since | passed, on `ba4ceac62` |
+| Domain security suite, whole | on `796eeb31a`: 3,347 passed, 7 failed, 12 skipped, and `tax.test.ts` did not load. See below |
+| Web security suite, whole | on `796eeb31a`: 862 passed, 1 failed, 3 skipped. See below |
+| `schedule.test.ts` and `leave-days-agree.test.ts` again, on `ba4ceac62` | 64 of 64 |
+| db security files (schedule, hr, sweeps, grants, deciders, isolation, project ends) | last run before `90801604c`: 687 passed and 1 failed, mended; `hr.test.ts` then 19 of 19. `packages/db` is unchanged since |
+| Journeys `hr`, `salary-sheet`, `schedule`, pictures not compared, on `403859339` | desktop light: 32 passed, 1 failed on old waiting requests; `hr` again after clearing them: 26 of 26. Desktop dark and phone: 46 passed, 1 failed, see below |
+| Document links | one broken, `main`'s own (point 9 below) |
+
+The eight failures and the file that did not load, each looked at:
+
+| What failed | Why | Shown by |
+|---|---|---|
+| `schedule.test.ts`, 4 cases | more than 200 Field Engineers left by earlier runs; the board reads 200 at most | the file passes, 52 of 52, once they are cleared |
+| `leave-days-agree.test.ts`, the year's end | this lane's own test: its random year met a December sheet an earlier run had made | mended; passes on a year that has such a sheet |
+| `attendance-review.test.ts`, 2 cases | the salary journeys' seed leaves a holiday on 06-10-2026, the test's own day | the row is there; not run again without it |
+| `tax.test.ts` | a journey's quote holds the suites' price list | the database's own message; not run again |
+| `sync.test.ts`, 1 case | it allows 99 pages of 3 records, and this database holds 565 items | it fails alone too; this slice changes no sync code |
 
 #### Not run, or not passed here
-- **The whole security suite:** not run.
-- **The db security files after the last commits:** not run. The journeys left a quote on the suites' own price list, so the db suite can no longer prepare this database. `packages/db` has not changed since they last passed. **A fresh database is needed for this and for the next point.**
-- **`schedule.spec.ts` on the phone:** one journey fails here, twice out of twice: "books a visit from the queue over a named clash". The queue's table is stretched by projects the privacy suite left in this database, its hidden "Actions" heading then widens the page, and the press on "Propose anyway" misses. With only the journeys' own rows the page is 425 px on a 412 px screen, so I expect it to pass on a fresh database, and that is not shown. The table (`queue-panel.tsx`) is `main`'s and unchanged here.
+- **The db security suite, whole:** not run, nor its files after the last commits. The journeys left a quote on the suites' own price list, so the db suite can no longer prepare this database. **A fresh database is needed for this, for the next point and for a clean run of the failures above.**
+- **`schedule.spec.ts` on the phone:** one journey fails here every time, in three runs with a retry each: "books a visit from the queue over a named clash". The queue's table is stretched by projects the privacy suite left in this database, its hidden "Actions" heading then widens the page, and the press on "Propose anyway" misses. With only the journeys' own rows the page is 425 px on a 412 px screen, so I expect it to pass on a fresh database, and that is not shown. The table (`queue-panel.tsx`) is `main`'s and unchanged here.
 - **Every other journey, `js-budget` and Lighthouse:** not run.
 - **Pictures:** none compared or remade. Changed: `leave-cancel-dialog`, `leave-cancelled-sheets-dialog`, `person-leave-cut-short`, `leave-asked-by-approver`, in the three projects. Perhaps changed: other pictures of a person's page and of HR › Leave, through the column "Note" and the unbroken dates.
 - **`EXPLAIN (ANALYZE)`** of the new functions: not measured.
@@ -465,7 +499,7 @@ All seventeen findings of both reviews are mended. The lead's answers stand unde
 6. **The approver's own note is still in the audit row**, as on `main`; only HR's reason for cancelling was asked for. Accounts can read it there.
 7. **The answer kept for a repeated press holds the reason too** (`idempotency_keys`), readable only by whoever sent it.
 8. **`queue-panel.tsx` has the small fault on phones named above**; a `relative` on its scrolling box should end it. Another slice's file, so not changed.
-9. **One broken document link is `main`'s:** `docs/runs/phase7/fu-label-files.md` to `docs/status-23-12`.
+9. **One broken document link is `main`'s:** the run file of fu-label-files names the branch of the status of 23-12 as if it were a file.
 
 **Changed outside "Files owned", each needed by a finding:** the schedule's commands, its board query, `end-visits.ts` and its form, details and board screens (first review 1, 3 and 4; second review 3); `event-emitters.test.ts`, which now follows a helper that calls another.
 
