@@ -53,19 +53,19 @@ function closeAt(database: Database, last: number) {
   };
   let inside = 0;
   // A write inside another is part of it: it is done with it, or not at all.
-  database.write = <T>(work: () => Promise<T>) =>
+  database.write = <T>(work: Parameters<typeof real.write<T>>[0]) =>
     gate(() =>
-      real.write(async () => {
+      real.write<T>(async (writer) => {
         inside += 1;
         try {
-          return await work();
+          return await work(writer);
         } finally {
           inside -= 1;
         }
       }),
     );
-  store.set = ((key: string, value: unknown) =>
-    inside > 0 ? real.set(key, value) : gate(() => real.set(key, value))) as typeof store.set;
+  store.set = (key, value) =>
+    inside > 0 ? real.set(key, value) : gate(() => real.set(key, value));
   return {
     wasClosed: () => closed,
     open() {

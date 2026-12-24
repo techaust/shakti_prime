@@ -110,10 +110,15 @@ describe('a check-in or a claim the office refused', () => {
   it('asks only for what the person can still do with the claim', () => {
     const says = (command: string, reason: string) =>
       t(refused(`finance.expense.claim.${command}`, {}, reason).why);
-    for (const reason of ['expense_receipt_missing', 'expense_project_missing']) {
-      // Its spends are what was refused, so both open again from here with everything in them.
-      expect(says('create', reason)).toContain('Open the claim again');
-      expect(says('update', reason)).toContain('Open the claim again');
+    // Said over the button that opens it and on the claim once it is open: what to do in it.
+    for (const [reason, todo] of [
+      ['expense_receipt_missing', 'Take a new photo of the receipt.'],
+      ['expense_project_missing', 'Choose another job, or office spending.'],
+    ] as const) {
+      for (const command of ['create', 'update']) {
+        expect(says(command, reason)).toContain(todo);
+        expect(says(command, reason)).not.toContain('claim again');
+      }
     }
   });
 });

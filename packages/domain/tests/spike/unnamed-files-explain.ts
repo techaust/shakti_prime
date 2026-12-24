@@ -66,7 +66,7 @@ async function seed(): Promise<void> {
           insert into qc_inspections
           select (jsonb_populate_record(q, jsonb_build_object('id', app.uuid_v7(),
                    'photo_file_ids', to_jsonb(p.ids), 'state', 'rejected', 'reject_reason', 'volume',
-                   'decided_at', now(), 'decided_by', q.submitted_by))).*
+                   'decided_at', now(), 'decided_by', (select id from principals where id <> q.submitted_by order by id limit 1)))).*
             from qc_inspections q,
                  (select array_agg(id) as ids
                     from (select id, row_number() over (order by id) as n from files
