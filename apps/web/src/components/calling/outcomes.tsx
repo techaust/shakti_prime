@@ -8,7 +8,7 @@ import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useRef } from 'react';
-import type { ErrorKey } from '../../i18n/types';
+import { useFailureSentence } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { Key } from './key';
 import { useLoadedAhead } from './loaded-ahead';
@@ -45,7 +45,7 @@ function Effect({ outcome }: { outcome: CallOutcomeDto }) {
 /** Why the call was not saved, where the person pressed; the focus comes here (K2). */
 function NotSaved({ failure }: { failure: CommandFailure }) {
   const t = useTranslations('calling.notSaved');
-  const errors = useTranslations('errors');
+  const sentence = useFailureSentence(failure);
   const app = useTranslations('app');
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -53,7 +53,6 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
     box.current?.scrollIntoView({ block: 'nearest' });
   }, [failure.attempt]);
   const lost = neverAnswered(failure);
-  const key = failure.error as ErrorKey;
   return (
     <div ref={box} tabIndex={-1} className="scroll-my-20 rounded-lg outline-offset-2">
       <NoticeBand
@@ -64,7 +63,7 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
             t('unsureDetail')
           ) : (
             <>
-              {errors(errors.has(key) ? key : 'internal')}
+              {sentence}
               {failure.reference === undefined ? null : (
                 <span className="text-text-subtle text-caption mt-1 block">
                   {app('reference', { reference: failure.reference })}

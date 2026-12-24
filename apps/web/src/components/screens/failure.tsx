@@ -77,6 +77,16 @@ export function useFieldFailure(failure: CommandFailure | undefined, fields: rea
 }
 
 /**
+ * The sentence for a failure, for a place that takes words alone (a question's own alert).
+ * Undefined while there is no failure, or while its sentence is on its way.
+ */
+export function useFailureSentence(failure: CommandFailure | undefined): string | undefined {
+  const words = useErrorWords(failure?.sentence === undefined ? failure?.error : undefined);
+  if (failure === undefined) return undefined;
+  return failure.sentence ?? words(failure.error, { reference: failure.reference });
+}
+
+/**
  * Why a record is as it is, in the catalogue's words (a file that was refused, a suggestion that
  * could not run): part of what the page says, not the answer to a press, so it is no alert. The
  * page sends the ones it opens with (`PageErrorSentences`).
