@@ -20,7 +20,7 @@ const LETTERS = 'abcdefghijklmnop';
 export function claimsFingerprint(claims: readonly CountedClaim[]): string {
   const lines = claims.map((c) => `${c.id} ${moneyFromPaise(toPaise(c.total))}`).sort();
   const digest = createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 12);
-  return [...digest].map((digit) => LETTERS.charAt(parseInt(digit, 16))).join('');
+  return digest.replaceAll(/./g, (digit) => LETTERS.charAt(parseInt(digit, 16)));
 }
 
 /** Claims as a person is shown them: how many, what they come to, and their fingerprint. */

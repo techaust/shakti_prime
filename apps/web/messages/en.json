@@ -15208,7 +15208,7 @@
     "longLateUrgent": "late, call them first",
     "filters": {
       "label": "Find a customer who owes",
-      "searchBy": "Customer, village or order number",
+      "searchBy": "Customer, village or order",
       "sort": "Order of the list",
       "oldest": "Oldest first",
       "largest": "Largest sum first",

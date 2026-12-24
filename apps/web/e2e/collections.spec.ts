@@ -49,7 +49,7 @@ test.describe('as Accounts, payments due', () => {
     const customer = ME();
     const list = await openPaymentsDue(page);
     await (
-      await hydrated(page.getByRole('searchbox', { name: 'Customer, village or order number' }))
+      await hydrated(page.getByRole('searchbox', { name: 'Customer, village or order' }))
     ).fill(customer.name.slice(0, 9));
     await expect(page).toHaveURL(/[?&]q=/);
     const row = rowOf(list, customer.name);
