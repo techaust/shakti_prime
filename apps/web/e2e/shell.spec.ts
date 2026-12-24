@@ -1338,6 +1338,41 @@ test.describe("a page's header", () => {
   });
 });
 
+test.describe('a row of tabs', () => {
+  test.use(signedInAs('executive'));
+
+  test('fades where there is more of it, and nowhere when all of it fits', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/design?view=parts');
+    const tabs = page.getByRole('main').getByRole('navigation').first();
+    await expect(tabs).toBeVisible();
+    const fades = () =>
+      tabs.evaluate((el) => {
+        const look = getComputedStyle(el);
+        return ['--fade-start', '--fade-end'].map((name) =>
+          parseFloat(look.getPropertyValue(name)),
+        );
+      });
+    const slide = (to: 'start' | 'end') =>
+      tabs.evaluate((el, end) => {
+        el.scrollLeft = end ? el.scrollWidth : 0;
+      }, to === 'end');
+    for (const text of ['as it is', 'twice its size']) {
+      if (text !== 'as it is') await doubleTheText(page);
+      await slide('start');
+      await expect.poll(async () => (await fades())[0], text).toBe(0);
+      expect((await fades())[1], text).toBeGreaterThan(16);
+      await slide('end');
+      await expect.poll(async () => (await fades())[1], text).toBe(0);
+      expect((await fades())[0], text).toBeGreaterThan(16);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await expect(tabs).toBeVisible();
+    expect(await fades()).toEqual([0, 0]);
+  });
+});
+
 test.describe('the search box and filters of a list', () => {
   test.use(signedInAs('executive'));
   const FIND_ORDER = 'Find by order number or customer';
@@ -1362,7 +1397,10 @@ test.describe('the search box and filters of a list', () => {
         else el.setAttribute('style', kept);
         return needs - has;
       });
-    for (const width of isPhone() ? [360, 400] : [1280, 1024]) {
+    // Each choice is as wide as what is chosen, so the longest one is.
+    await company.selectOption('Shakti Motor Pumps Limited');
+    await expect(page).toHaveURL(/company=motor/, { timeout: 30_000 });
+    for (const width of isPhone() ? [360, 400] : [1440, 1280, 1024]) {
       await page.setViewportSize({ width, height: 800 });
       const box = row.getByRole('searchbox', { name: FIND_ORDER });
       expect(await cut(box), `the hint at ${String(width)}`).toBeLessThanOrEqual(0.5);
@@ -1406,6 +1444,79 @@ test.describe('the search box and filters of a list', () => {
     await expect(row.getByRole('button', { name: 'My orders', pressed: false })).toBeVisible();
     // The button pressed is gone, so the keyboard's place is the row's first box.
     await expect(box).toBeFocused();
+  });
+
+  test('let a person go who presses something right after typing', async ({ page }) => {
+    const box = page.getByRole('searchbox', { name: FIND_ORDER });
+    const views = page.getByRole('main').getByRole('navigation').first();
+    // The list is asked for once the typing has rested for 0.3 s. Each answer takes longer, so a
+    // page that was pressed for is still on its way then.
+    const open = async () => {
+      await page.unrouteAll({ behavior: 'wait' });
+      await page.goto('/design?view=parts');
+      await hydrated(box);
+      await page.route(/[?&]_rsc=/, async (route) => {
+        await new Promise((answer) => setTimeout(answer, 900));
+        await route.continue();
+      });
+    };
+    const settled = () => page.waitForTimeout(2500);
+
+    await open();
+    await box.fill('pump');
+    // Pressed at once, not after the checks of `click()`, which may take the whole wait.
+    await views.getByRole('link', { name: 'A form' }).evaluate((link: HTMLElement) => {
+      link.click();
+    });
+    await settled();
+    await expect(page, 'by a link').toHaveURL(/\/design\?view=form$/);
+
+    await open();
+    await box.fill('pump');
+    await views.getByRole('link', { name: 'A form' }).focus();
+    await page.keyboard.press('Enter');
+    await settled();
+    await expect(page, 'by the keyboard').toHaveURL(/\/design\?view=form$/);
+
+    // The way back, to a page of the app that the person came from.
+    await open();
+    await views.getByRole('link', { name: 'A form' }).click();
+    await expect(page).toHaveURL(/view=form$/);
+    await views.getByRole('link', { name: 'Shared parts', exact: true }).click();
+    await expect(page).toHaveURL(/view=parts$/);
+    await (await hydrated(box)).fill('pump');
+    await page.evaluate(() => {
+      window.history.back();
+    });
+    await settled();
+    await expect(page, 'by the way back').toHaveURL(/\/design\?view=form$/);
+
+    // A press that opens nothing takes no search away.
+    await open();
+    await box.fill('pump');
+    await page.getByRole('heading', { level: 1 }).click();
+    await expect(page, 'by a press on nothing').toHaveURL(/find=pump$/, { timeout: 30_000 });
+  });
+
+  test('keep the button that clears beside a filter', async ({ page }) => {
+    test.skip(isPhone(), 'on a phone the row slides');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const clear = row.getByRole('button', { name: 'Clear' });
+    const lines = async () => {
+      const top = (await clear.boundingBox())?.y ?? NaN;
+      const others = await row
+        .locator('select, [aria-pressed], input')
+        .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().y));
+      return others.filter((y) => Math.abs(y - top) < 8).length;
+    };
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const chosen of ['mine=1', 'company=motor&work=commercial&step=installation&mine=1']) {
+        await page.goto(`/design?view=parts&${chosen}`);
+        await expect(clear).toBeVisible();
+        expect(await lines(), `${chosen} at ${String(width)}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   test('keep the last choice, when it takes back one still on its way', async ({ page }) => {

@@ -120,6 +120,56 @@ html:has([data-shell]) {
   }
 }
 
+/* A row that slides sideways (the tabs of a page, a list's filters on a phone) fades at the side
+   where there is more of it. A row that fits has nothing to slide, so nothing of it fades. */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes slides {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 2rem;
+  }
+
+  10% {
+    --fade-start: 2rem;
+  }
+
+  90% {
+    --fade-end: 2rem;
+  }
+
+  100% {
+    --fade-start: 2rem;
+    --fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-slides] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--fade-start),
+      black calc(100% - var(--fade-end)),
+      transparent
+    );
+    animation: slides linear both;
+    animation-timeline: scroll(self inline);
+    /* What the keyboard brings into sight stops clear of the fade. */
+    scroll-padding-inline: 2rem;
+  }
+}
+
 /* A device's own contrast theme draws a transparent border like any other, so every line of a menu
    and every tab would look like the open one. The open one alone has a line there. */
 @media (forced-colors: active) {

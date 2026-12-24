@@ -108,27 +108,55 @@ export function ListFilters({
     const words = searchToKeep(typed, search.least);
     if (words !== kept) ask({ [search.param]: words });
   });
+  const follow = useEffectEvent(() => {
+    setTyped(kept);
+  });
+  const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const rest = window.setTimeout(find, TYPING_REST_MS);
-    return () => {
+    let waiting = true;
+    const stop = () => {
+      waiting = false;
       window.clearTimeout(rest);
+    };
+    const rest = window.setTimeout(find, TYPING_REST_MS);
+    // A press or a key anywhere else ends the wait before it does its own work: the words are asked
+    // for at once, and a page that the press opens comes after them and wins. Asked for later, they
+    // would take the person back from the page on its way.
+    const elsewhere = (event: Event) => {
+      if (!waiting || row.current?.contains(event.target as Node)) return;
+      stop();
+      find();
+    };
+    document.addEventListener('click', elsewhere, true);
+    document.addEventListener('keydown', elsewhere, true);
+    // The way back and forward has gone by the time it is heard of: words not asked for are dropped.
+    const gone = () => {
+      if (!waiting) return;
+      stop();
+      follow();
+    };
+    window.addEventListener('popstate', gone);
+    return () => {
+      stop();
+      document.removeEventListener('click', elsewhere, true);
+      document.removeEventListener('keydown', elsewhere, true);
+      window.removeEventListener('popstate', gone);
     };
   }, [typed]);
 
   const names = filters.map((filter) => filter.param);
-  const row = useRef<HTMLDivElement>(null);
   const anyOn = kept !== '' || names.some((name) => chosen(name) !== '');
   const short =
     search !== undefined && typed.trim() !== '' && searchToKeep(typed, search.least) === '';
 
-  return (
-    <div role="search" aria-label={label} className="flex min-w-0 flex-col">
-      <div
-        ref={row}
-        className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
-      >
-        {search === undefined ? null : (
-          <span className="relative flex max-w-full min-w-60 flex-col max-md:min-w-52">
+  const controls = [
+    ...(search === undefined
+      ? []
+      : [
+          <span
+            key={search.param}
+            className="relative flex max-w-full min-w-60 flex-col max-md:min-w-52"
+          >
             {/* Unseen, it makes the box as wide as its hint. The browser's own cross, which keeps
                 its room even while the box is empty, comes with the first letter. */}
             <span aria-hidden className="invisible h-0 pr-4 pl-9 whitespace-nowrap">
@@ -149,42 +177,57 @@ export function ListFilters({
               }}
               className="pl-9 placeholder-shown:[&::-webkit-search-cancel-button]:hidden"
             />
-          </span>
-        )}
-        {filters.map((filter) =>
-          filter.options === undefined ? (
-            <FilterToggle
-              key={filter.param}
-              on={chosen(filter.param) !== ''}
-              onChange={(on) => {
-                ask({ [filter.param]: on ? ON : '' });
-              }}
-            >
-              {filter.label}
-            </FilterToggle>
-          ) : (
-            // As wide as its longest choice, so that none is cut.
-            <span key={filter.param} className="flex w-auto max-w-full">
-              <Select
-                aria-label={filter.label}
-                value={chosen(filter.param)}
-                onChange={(event) => {
-                  ask({ [filter.param]: event.target.value });
-                }}
-              >
-                <option value="">{filter.all}</option>
-                {filter.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </span>
-          ),
-        )}
-        {anyOn ? (
+          </span>,
+        ]),
+    ...filters.map((filter) =>
+      filter.options === undefined ? (
+        <FilterToggle
+          key={filter.param}
+          on={chosen(filter.param) !== ''}
+          onChange={(on) => {
+            ask({ [filter.param]: on ? ON : '' });
+          }}
+        >
+          {filter.label}
+        </FilterToggle>
+      ) : (
+        // As wide as what is chosen, which is never cut; a browser that cannot takes the longest.
+        <span key={filter.param} className="flex w-auto max-w-full">
+          <Select
+            className="field-sizing-content"
+            aria-label={filter.label}
+            value={chosen(filter.param)}
+            onChange={(event) => {
+              ask({ [filter.param]: event.target.value });
+            }}
+          >
+            <option value="">{filter.all}</option>
+            {filter.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </span>
+      ),
+    ),
+  ];
+
+  return (
+    <div role="search" aria-label={label} className="flex min-w-0 flex-col">
+      <div
+        ref={row}
+        data-slides
+        className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
+      >
+        {controls.slice(0, -1)}
+        {/* The last one and the button go to the next line together, so the button never stands alone
+            there. Its place is kept while there is nothing to clear, so the first choice moves none. */}
+        <span className="flex max-w-full min-w-0 items-center gap-2">
+          {controls.at(-1)}
           <Button
             variant="ghost"
+            className={anyOn ? undefined : 'invisible max-md:hidden'}
             onClick={() => {
               setTyped('');
               // This button goes with what it clears; the keyboard's place is then the first box.
@@ -198,7 +241,7 @@ export function ListFilters({
           >
             {t('clear')}
           </Button>
-        ) : null}
+        </span>
       </div>
       {/* Always here, so that a screen reader hears the words arrive. */}
       <div id={note} role="status" className="text-text-muted text-body-dense">

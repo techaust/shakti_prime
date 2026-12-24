@@ -28,6 +28,14 @@ table[data-snap-table] {
 }
 
 /*
+ * The fade of a row that slides follows how far it is slid, as an animation, and a picture is taken
+ * with every animation at its end: the fade would show at the wrong side.
+ */
+[data-slides] {
+  animation: none !important;
+}
+
+/*
  * The counts on the bell and the Agent Inbox stand past the edge of their buttons, which are masked:
  * a sliver of the number would change from run to run, and be there or not. They are left out.
  */

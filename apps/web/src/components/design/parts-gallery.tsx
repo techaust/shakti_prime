@@ -338,6 +338,24 @@ export async function WideParts() {
                 { value: 'motor', label: t('filter.motor') },
               ],
             },
+            {
+              param: 'work',
+              label: t('filter.work'),
+              all: t('filter.anyWork'),
+              options: [
+                { value: 'rooftop', label: t('filter.rooftop') },
+                { value: 'commercial', label: t('filter.commercial') },
+              ],
+            },
+            {
+              param: 'step',
+              label: t('filter.step'),
+              all: t('filter.anyStep'),
+              options: [
+                { value: 'survey', label: t('filter.survey') },
+                { value: 'installation', label: t('filter.installation') },
+              ],
+            },
             { param: 'waiting', label: t('filter.waiting') },
             { param: 'mine', label: t('filter.mine') },
           ]}
