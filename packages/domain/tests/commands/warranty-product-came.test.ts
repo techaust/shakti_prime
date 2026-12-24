@@ -11,12 +11,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memoryAuditSink } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { raiseWarrantyClaim, settleWarrantyClaim } from '../../src/commands/inventory/warranty';
+import { adjustStock } from '../../src/commands/inventory/stock';
+import { pickDispatch } from '../../src/commands/inventory/dispatch';
+import { cancelReturn, createReturn, sendReturn } from '../../src/commands/inventory/returns';
 import { reverseGoodsReceipt } from '../../src/commands/procurement/receipts';
 import { memoryOutboxSink } from '../../src/outbox/sink';
 import { listClaimWork } from '../../src/queries/inventory/claim-work';
 import { getWarrantyClaim } from '../../src/queries/inventory/warranty';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
+  completeDispatch,
+  confirmedOrder,
+  dispatchLinesOf,
+  draftDispatch,
   freshItem,
   gain,
   receivedOrder,
@@ -111,12 +118,12 @@ async function sent(days = 5, at: ReturnsWorld = w, vendor = at.vendor): Promise
 async function came(
   vendor = w.vendor,
   at: ReturnsWorld = w,
-): Promise<{ no: string; receiptId: string }> {
+): Promise<{ no: string; receiptId: string; lineId: string }> {
   const no = next('CN');
-  const { receiptId } = await receivedOrder({ ...at, vendor }, [
+  const { receiptId, receiptLines } = await receivedOrder({ ...at, vendor }, [
     { itemId: pump, qty: '1', rate: '9000.00', serialNos: [no] },
   ]);
-  return { no, receiptId };
+  return { no, receiptId, lineId: receiptLines[pump] ?? '' };
 }
 
 const settle = (claimId: string, supplierSerialNo: string, who = w.manager, entityId = E) =>
@@ -323,6 +330,132 @@ describe('inventory.warranty.settle by the product that came', () => {
       run(w.manager, reverseGoodsReceipt, { receiptId, reason: 'Entered twice' }),
     ).rejects.toMatchObject({ details: { reason: 'goods_receipt_moved_on' } });
     expect((await stateOf(claimId))?.state).toBe('closed');
+  });
+});
+
+describe('a product that is no longer ours, or not free', () => {
+  const notFree = { code: 'conflict', details: { reason: 'warranty_supplier_serial_not_free' } };
+  const writeOff = (no: string) =>
+    run(w.manager, adjustStock, {
+      entityId: E,
+      itemId: pump,
+      binId: w.s.binA,
+      adjustment: 'damage',
+      note: 'Fell from the rack',
+      serialNos: [no],
+    });
+  const backToVendor = async (one: { no: string; receiptId: string; lineId: string }) => {
+    const made = await run<{ returnId: string }>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'supplier',
+      goodsReceiptId: one.receiptId,
+      reason: 'Dead on arrival',
+      lines: [{ sourceLineId: one.lineId, serialNos: [one.no] }],
+    });
+    return made.returnId;
+  };
+  const refused = async (claimId: string, no: string) => {
+    await expect(settle(claimId, no)).rejects.toMatchObject(notFree);
+    expect(await stateOf(claimId)).toEqual(UNTOUCHED);
+  };
+
+  it('ends no claim once it is written off', async () => {
+    const claimId = await sent();
+    const { no } = await came();
+    await writeOff(no);
+    expect((await serialOf(pump, no)).state).toBe('scrapped');
+    await refused(claimId, no);
+  });
+
+  it('ends no claim while it is on a draft return, nor once it went back to the vendor', async () => {
+    const claimId = await sent();
+    const one = await came();
+    const returnId = await backToVendor(one);
+    await refused(claimId, one.no);
+    await run(w.manager, sendReturn, { entityId: E, returnId });
+    expect((await serialOf(pump, one.no)).state).toBe('with_supplier');
+    await refused(claimId, one.no);
+    // A return given up leaves the product free, and it ends the claim.
+    const kept = await came();
+    await run(w.manager, cancelReturn, {
+      entityId: E,
+      returnId: await backToVendor(kept),
+      kind: 'supplier',
+      reason: 'It works after all',
+    });
+    expect((await settle(claimId, kept.no)).state).toBe('closed');
+  });
+
+  it('ends no claim while it is picked for a dispatch, nor once a customer has it', async () => {
+    const claimId = await sent();
+    const { no } = await came();
+    const { orderId } = await confirmedOrder(w, [{ itemId: pump, qty: '1', total: '1000.00' }]);
+    const dispatchId = await draftDispatch(w, orderId);
+    const [line] = await dispatchLinesOf(dispatchId);
+    await run(w.manager, pickDispatch, {
+      entityId: E,
+      dispatchId,
+      lineId: line?.id,
+      serialNos: [no],
+    });
+    await refused(claimId, no);
+    await completeDispatch(w, dispatchId);
+    expect((await serialOf(pump, no)).state).toBe('with_customer');
+    await refused(claimId, no);
+  });
+
+  it('ends no claim as leftover stock that is held for a dispatch', async () => {
+    const claimId = await sent();
+    const { no } = await came();
+    const { orderId } = await confirmedOrder(w, [{ itemId: pump, qty: '1', total: '1000.00' }]);
+    const [line] = await dispatchLinesOf(await draftDispatch(w, orderId));
+    const { id: serialId } = await serialOf(pump, no);
+    const lot = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into surplus_pool (id, entity_id, item_id, serial_id, warehouse_id, bin_id, qty,
+                                         source_kind, state, dispatch_line_id, created_by)
+        values (${lot}, ${E}, ${pump}, ${serialId}, ${w.s.hub}, ${w.s.binA}, 1, 'count', 'held',
+                ${line?.id ?? ''}, ${exec.id})`,
+    );
+    await refused(claimId, no);
+    await asMigrator((m) => m`delete from surplus_pool where id = ${lot}`);
+    expect((await settle(claimId, no)).state).toBe('closed');
+  });
+
+  it('is judged at the write itself, not only by the command', async () => {
+    const claimId = await sent();
+    const { no } = await came();
+    const { id } = await serialOf(pump, no);
+    await writeOff(no);
+    await expect(
+      asPrincipal(w.manager, ({ tx }) =>
+        tx.execute(sql`update warranty_claims
+                          set state = 'closed', settlement = 'replacement', supplier_serial_id = ${id}
+                        where id = ${claimId}`),
+      ),
+    ).rejects.toMatchObject({ cause: { constraint_name: 'warranty_supplier_serial_not_free' } });
+  });
+
+  it('is judged as it stands when it is written off, or sent back, in the same moment', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      const claimId = await sent();
+      const one = await came();
+      const returnId = i % 2 === 0 ? undefined : await backToVendor(one);
+      const [ended, gone] = await Promise.allSettled([
+        settle(claimId, one.no),
+        returnId === undefined
+          ? writeOff(one.no)
+          : run(w.manager, sendReturn, { entityId: E, returnId }),
+      ]);
+      expect(gone).toMatchObject({ status: 'fulfilled' });
+      if (returnId !== undefined) expect(ended.status).toBe('rejected');
+      if (ended.status === 'rejected') {
+        expect(ended.reason).toMatchObject(notFree);
+        expect(await stateOf(claimId)).toEqual(UNTOUCHED);
+      }
+    }
   });
 });
 
