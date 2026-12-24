@@ -42,6 +42,8 @@ export interface FormHeader {
   count: ReactNode;
   /** The same, unseen: it keeps the count's place, so that the first letter typed moves no box. */
   noCount: ReactNode;
+  /** A short line at the buttons; over them on a phone. */
+  note?: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
 }
@@ -138,6 +140,11 @@ export function PageLayout({
                   <span role="status" className="md:hidden">
                     {form.count}
                   </span>
+                  {drawn(form.note) ? (
+                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-64 md:text-right">
+                      {form.note}
+                    </p>
+                  ) : null}
                   <div className="flex items-center gap-2 max-md:items-stretch">{buttons}</div>
                 </>
               ) : (
