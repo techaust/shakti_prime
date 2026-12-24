@@ -216,21 +216,84 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 
 ## Review
 
-### People, seat 16, lane 1000 (in progress, 24-12-2026)
-On the code of `b28dd3d05` (only this page changed since), production build, fresh seed, the eleven roles signed in through the screens, Chromium. *Tried* means I did it; *read* means by the code alone. No verdict yet: searches as a tele-caller are done, and the other roles, the notices, the way back, not found, the slow line and the filter row are still to be tried.
+### People, seat 16, lane 1000, 24-12-2026
+**Verdict: nothing critical or high. It can merge once P7 is mended, and P1 and P3 with it: each is a few lines, and people meet all three every day.** The rest are follow-ups. The lead's worst fault, the link pressed right after typing, is gone.
 
+How: the code of `b28dd3d05` (only this page changed since), production build, a fresh seed, the eleven roles signed in through the screens, Chromium at 320, 390, 400, 1280 and 1440 px. *Tried* means I did it; *read* means by the code alone.
+
+#### Findings, the worst first
 | | Severity | Where | What happens, to whom | How | Main too? | Smallest fix |
 |---|---|---|---|---|---|---|
-| P1 | medium | `packages/domain/src/queries/search-text.ts` (`phoneDigits`) | **A tele-caller types a customer's number as it is dialled, with a 0 in front, and is told that nobody has it.** `09876540053`, `0 98765 40053` and `0091 9876540053` find nothing; `98765 40053`, `+91 98765 40053` and `40053` find Hemraj Yadav. The box then offers *Add as a new lead*, for a customer who is there already | tried | the search is; the button is new here, and makes the miss cost more | Drop a leading `0` or `0091` when more than ten digits are typed |
-| P2 | medium | `apps/web/src/screens/palette-words.ts` (`calling`, `new-lead`) | A tele-caller's own everyday words find nothing: "callback", "call back", "missed call", "my calls", "calls today", "new farmer". Each gets *Nothing matches* and *Add as a new lead*. "add farmer" finds Customers, not *Add a lead* | tried | not compared | Add the words to the two lines |
-| P3 | medium | `apps/web/src/screens/palette.ts` (`pageMatch`), `palette-words.ts` | **A Store Manager who types "walk in" finds nothing,** though *Walk-in customer* is his first job and stands in the empty box: the hyphen decides. A Field Engineer who types "visit", "my visits", "checklist" or "material" finds nothing either, and "add staff" and "new employee" find nothing for HR | tried | not compared | Compare with hyphens as spaces; give *Projects* the engineer's words |
-| P4 | medium | `packages/domain/src/queries/search` | An order, quote or purchase order is found by its whole number with the slashes, or by its last digits alone. "ASH SO 2026-27 0001", "ASH-SO-2026-27-0001", "ASHSO2026270001", "quote 0001" and "PO 0101" find nothing, while "dispatch 98101" and "project 0011" do | tried | yes, read | Compare numbers without their signs; let "quote", "order" and "PO" stand before a number |
-| P5 | low | `apps/web/src/components/shell/list-filters.tsx` | "pump" typed, a row's link pressed within 0.3 s, then Back: the list comes back whole and the box is empty. Typed a moment longer before, the search is kept | tried, 6 of 6 | on main the link itself was undone, which was worse | Accept, or say so in the comment, which now reads as if the words were kept |
-| P6 | low | `en.json` `notifications.types` | In the centre a notice says what happened, not what to do. The alert for the same event does say it ("Tap to open it and share it with them another way"). One whose record is no longer the person's says only "A lead was given to you": no name, and nothing until it is opened | tried, 26 of the 32 kinds | yes | One short line of what to do for the kinds that ask for something |
+| **P7** | medium, mend first | `components/notifications/notification-settings.tsx` (`FailureMessage` at the form's foot) | **A save that fails says so where nobody looks.** Save now stays in sight in the header, or in the phone's bar, but the sentence stands under the whole list: 1,626 px down on a phone 800 px high, 1,147 px at 1280 and 1440. With no signal the caller presses Save, the button stops turning, and nothing seems to happen. What was chosen is kept, "1 change not saved" stays, and a screen reader is told | tried, 3 widths | no: Save stood under the sentence | Show the form's failure beside Save (`FormPage` has the place), or bring it into sight |
+| **P1** | medium, mend first | `packages/domain/src/queries/search-text.ts` (`phoneDigits`) | **A tele-caller types a number as it is dialled, with a 0 in front, and is told that nobody has it.** `09876540053`, `0 98765 40053` and `0091 9876540053` find nothing; `98765 40053`, `+91 98765 40053` and `40053` find Hemraj Yadav. The box then offers *Add as a new lead*, for a customer who is there | tried | the search is; the button is new, and makes the miss cost more | Drop a leading `0` or `0091` when more than ten digits are typed |
+| **P3** | medium, mend first | `screens/palette.ts` (`pageMatch`), `palette-words.ts` | **A Store Manager who types "walk in" finds nothing,** though *Walk-in customer* is his first job: the hyphen decides. A Field Engineer who types "visit", "my visits", "checklist" or "material" finds nothing, nor does HR with "new employee" or "add staff" | tried | not tried there | Compare with hyphens as spaces; give *Projects* the engineer's words |
+| P8 | medium | the search box, the notices and Help on a phone (`useShellPart`; `app-shell.tsx` closes the menu alone) | **A phone's Back does not close what fills the screen.** With the search open over Messages, Back changes the page underneath to Leads and the search stays. Pressed again, it goes further back unseen. The menu does close | tried, 3 panels, phone and computer | yes, read; the search fills the phone only here | Close them when the path changes, as the menu does; better, let Back close them and stay |
+| P9 | medium | `apps/web/help/*.md`, `components/help/help-blocks.tsx` | **Help leads people to screens they may not open, by name.** On Projects a Field Engineer reads "Book engineers' visits on Visit schedule" and "Project steps", both links, and both end on "We couldn't find this screen"; a tele-caller on Leads gets *Duplicates*. The engineer is also told to assign managers and to complete projects. Only `home.md` was sorted by reader | tried | yes | Draw a link only for a screen of the reader's menu, else drop its line; then mark the lines, as in `home.md` |
+| P2 | medium | `palette-words.ts` (`calling`, `new-lead`) | A tele-caller's own words find nothing: "callback", "call back", "missed call", "my calls", "calls today", "new farmer". Each gets *Add as a new lead*. "add farmer" finds Customers, not *Add a lead* | tried | the words are the same there, read | Add the words to the two lines |
+| P4 | medium | `packages/domain/src/queries/search` | A number is found whole with its slashes, or by its last digits. "ASH SO 2026-27 0001", "ASH-SO-2026-27-0001", "ASHSO2026270001", "quote 0001" and "PO 0101" find nothing, while "dispatch 98101" and "project 0011" do | tried | yes, read | Compare numbers without their signs; let "quote", "order" and "PO" stand before one |
+| P10 | low | `components/shell/shell-palette.tsx` | Signed out in another window, the search says "Check your connection and try again", and Try again cannot help. The bell and Save go to sign-in and come back | tried | the search failed there too, in other words | Treat a lost sign-in as the bell does |
+| P11 | low | `shell-part.tsx`, its message | With no signal, "Search didn't open" covers the phone's search, inbox and bell until it is closed | tried at 390 px | not tried there | Under the top bar on a phone |
+| P6 | low | `en.json` `notifications.types` | A notice says what happened, not what to do; the alert of the same event does ("Tap to open it and share it with them another way"). One no longer the person's says only "A lead was given to you", with no name | tried, 31 of the 32 kinds (not a late step) | yes | One short line for the kinds that ask for something |
+| P12 | low | `notification-settings.tsx` | *Undo changes* pressed by key leaves the focus on nothing. On a phone the heads "Under the bell" and "As an alert" scroll away, and two bare boxes a line are left | tried | no; the heads not compared | Focus the first box, as *Clear* does; keep the heads in sight |
+| P13 | low | `phone-bar.tsx`, `globals.css` | At 320 px with doubled text the names in the bar end 1.5 px under the screen's edge: the g of "Converting" is cut. They stay 12 px | tried, 3 roles | the size is, read | Let the bar grow, or the icons not |
+| P14 | low | `list-filters.tsx` on a phone | With five filters on at 320 px only the search is in sight: what narrows the list, and *Clear* 1,230 px along, are not. The fade does show that there is more | tried on `/design` | the row is new | Put the filters that are on first, or their number |
+| P15 | low | `en.json` `help.panelIntro`, `help-panel.tsx` | Help on a phone says "Press ? on any screen to open it"; the way there is the Menu. Feedback half written is gone when the panel is closed | tried | not tried there | Leave the key out under `md`; keep the words |
+| P5 | low | `list-filters.tsx` | "pump" typed, a link pressed within 0.3 s, then Back: the box is empty. After a longer rest the search is kept | tried, 6 of 6 | there the link itself was undone | Accept, or say so in the comment |
 
-**The link pressed right after typing** (the lead's fifth ask): mended. Typed, then pressed 0, 60, 150, 240, 290, 310, 360, 600 and 1,000 ms later, by a tab's link, by Enter on it, by the menu and by the way back, at full speed and with each answer 0.9 s late, on a computer and as a tap on a phone of 400 px: 144 of 144 ended where the person had pressed. So did a page chosen in the search box, and a filter pressed after typing kept both.
+Known, and `fix/fu-two-tabs`'s: a second window chooses Shakti Motor Pumps, the first still says All companies, and its search then finds no order of Agro Solar Hub. Also known: a way on pressed with no signal ends on the browser's own page.
 
-**Notices pressed** (rows written into the test database for 26 kinds, six people of the roles that get them): each opened its own record, and the way back led to the page before. A record that is gone, or no longer theirs, says "We couldn't find this customer" with a way on.
+#### The lead's five asks
+| Ask | |
+|---|---|
+| The link right after typing | **Mended.** Pressed 0, 60, 150, 240, 290, 310, 360, 600 and 1,000 ms after the last letter, by a link, Enter on it, the menu and the way back, at full speed and with answers 0.9 s late, on a computer and by tap on a phone: 144 of 144 ended where the person pressed. A page chosen in the search box won too, 6 of 6, and a filter pressed after typing kept both |
+| The phone's bar at 320 px | Holds for all eleven roles: at least 15 px between names, 13 px with doubled text, none cut sideways. P13 is what is left |
+| Clear | Right for one and for several; never alone on a line at 1280 and 1440 px |
+| The filter row's cut words | None cut at 1280 or 1440 px |
+| Tabs that slide | They fade at the side where there is more. P14 |
+
+#### Searches
+212 words, each typed in the box by the role named. Not found always said what to try; nobody was shown a screen or a record that is not theirs.
+
+| Role | Found | Too low, or beside it | Not found |
+|---|---|---|---|
+| Tele-caller | hemraj, himraj, hem raj, hemraaj yadav, govind jangid, govindram, Kishangarh, kishangadh, kisangarh, hemraj kishangarh, 98765 40053, 98765-40053, +91 and 91 in front, 40053, 0053, holiday, leave, password, order, quotation, petrol, whatsapp, price, attendance, notification | "rate": four customers before Price lists. "help": a customer, not Help. "salary": Incentives. "dark mode": Password and devices, which only says where it is | a 0 or 0091 in front, 98765.40053, the first five digits, salry, passward, chutti, callback, missed call, my calls, new farmer, naya lead, logout, sign out; GST, stock, subsidy (not theirs) |
+| Executive | ASH/SO/2026-27/0001, ASH/Q/2026-27/0002, 0001, dispatch 98101, 98101, JRN/PO/2026-27/0101, salary, holiday, GST, tax, password, stock, godown, e-way, Neha, marudhar, and the old menu's integration health, team members, pipelines, procurement, inventory overview, reconciliation | "theme" as above; "profit": customers first; "cheque", "my profile": likenesses | numbers with other signs, quote 0001, PO 0101, order 1, ledger, backup, training |
+| Store Manager | stock, serial number, bill, invoice, delivery, purchase, price list, warranty, label, transfer | "salary": Incentives | walk in, barcode, scanner; GST (not his) |
+| Field Engineer | project 0011, 0011, its whole number, attendance, petrol, expense, holiday, leave | "phone": a customer first | visit, my visits, today visit, checklist, material, location, subsidy |
+| HR | salary, holiday, leave, attendance, incentive, office, shift, expense, documents | | new employee, add staff, payslip, joining, resign, a colleague's name (the brief leaves staff out) |
+| Accounts | gst, payment, overdue, tally, invoice, receipt, udhaar, expense claim, credit, chomu agro, salary, vendor | "bank": customers of like names first | tds, refund (a likeness only) |
+| Inventory Manager | count, godown, bin, surplus, 0101, vendor, eway, dispatch, return | "PO": customers before Procurement | reorder, low stock (a customer only), order 1 |
+| Project Manager | visit, schedule, subsidy, cmc, documents, aadhaar, material, customer | "discom": a customer first; "quality", "checklist", "late": likenesses only | crew |
+| General Manager | staff, report, target, approval | "late": eight customers of like names; "teams": Team attendance | users, leaderboard, gst; a colleague's name (as for HR) |
+
+#### Sound
+- **Notices:** a due call opens the calling list, an enquiry the Agent Inbox, the briefing Home, feedback its screen, every other its own record or its customer, whose page names the possible duplicate. Back led to the page before, each time. A record gone or no longer theirs: "We couldn't find this customer", with its list. Read in one window, the other follows within 15 s, and a press on the stale row does no harm. 130 unread show 99+ and come 20 at a time. None at all: HR and an empty centre are told why.
+- **The settings are true:** with *A lead was given to you* off under the bell, a team lead gave Neha a lead through the app, and her bell stayed quiet. "2130" and "7" become times; "9 pm", one time alone and two equal times are each told at the box. Leaving unsaved asks, by the bar and by the search. A double press on Save saved once.
+- **Not found and failed,** both provoked: 15 addresses by five roles, each with a way on that opened. Eight pages whose read failed, and one that threw, say so with a reference, and Try again brought each back. No code and no inner name.
+- **Keyboard,** 1280 and 1440 px: the focus is always in sight, search and Help hold it, and all three panels give it back. **Axe:** none on seven screens, 320 and 1440 px, light and dark. No page or panel is wider than 320 px, doubled text too; what is pressed is 44 px at 320 px.
+- **Slow line** (1.2 s each way): the search button shows that it waits, the box opens in 3.2 s, "Looking for matches" stands, found in 2.4 s. Signal back: Try again opens the search, and a save goes through with what was typed.
+- **Tests:** no limit of `js-budget.json` moved. The new skips are for another screen size. The one journey removed, Taking new leads on the profile, has its place in `shell.spec.ts`. The shared parts changed outside the slice's files are the ones its report names.
+
+#### Scores, on the ten points
+| Point | Search | Notices | Settings | Help | The person's page | Not found, failed |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 The one layout | 10 | 9 | 9 | 9 | 10 | 10 |
+| 3 One place for actions | 10 | 9 | 10 | 10 | 9 | 10 |
+| 4 The way in and back | 7 | 8 | 9 | 7 | 9 | 10 |
+| 5 Words and states | 7 | 8 | 7 | 7 | 9 | 9 |
+| 6 Accessibility | 9 | 9 | 8 | 9 | 9 | 9 |
+| 7 Weight | seat 11 | seat 11 | seat 11 | seat 11 | seat 11 | seat 11 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 8 | 8 | 9 | 9 |
+
+What keeps each from 10: **search** P1 to P4, P8, P10; **notices** P6, P8; **settings** P7, P12; **Help** P8, P9, P15; **the person's page** a button in each part, and its new pictures; **not found** "not one you look after" said to an Executive, who looks after none. Point 8 is held down everywhere by the pictures, which are the prep's. Point 9 is weighed against the brief and the report's list of differences, not against the drawing itself.
+
+#### Not checked
+- **No journey was run,** and no suite, lint, typecheck or budget; the whole security suite was not run by me. I read `search.spec.ts` as far as its failed search, and the filter row's part of `shell.spec.ts`; of `notifications`, `help`, `profile` and the rest of `shell` only the titles and what the diff takes away.
+- A late step's question; alerts on a device (no key for them here, so only its sentence was seen); quiet hours against an alert; the printed guide; the last-resort page (read); changing a password.
+- A real phone, its keyboard, sunlight and a real screen reader. The notices pressed were mostly rows I wrote into the test database, not made by their events.
 
 ### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
 Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
