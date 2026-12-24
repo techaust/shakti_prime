@@ -77,11 +77,8 @@ interface StaffCounts {
   leave: number | null;
 }
 
-/**
- * The SQL of a page of Staff with its counts. Exported so the plan can be read
- * (`tests/spike/people-explain.ts`).
- */
-export function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
+/** The SQL of a page of Staff with its counts, one pass over the people found for both. */
+function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
   const settles = settlesStaff(ctx);
   const search = input.q === undefined ? sql`true` : sql`e.name ilike ${containsPattern(input.q)}`;
   const inView: Record<typeof input.view, SQL> = {

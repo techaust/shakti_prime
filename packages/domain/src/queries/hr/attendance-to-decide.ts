@@ -18,7 +18,13 @@ import { checkPermission } from '../../command/run-command';
 import { CHECK_IN_CLOCK_AHEAD_MS } from '../../commands/hr/attendance';
 import type { AttendanceDay } from '../../hr/attendance-day';
 import { loadAttendanceDays } from '../../hr/attendance-load';
-import { assertCompany, ownRecords, peopleOf, siteNames } from '../../hr/attendance-people';
+import {
+  assertCompany,
+  ownRecords,
+  peopleOf,
+  siteNames,
+  wholeRoster,
+} from '../../hr/attendance-people';
 import { checkInReviewCause } from '../../hr/geofence';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -43,14 +49,33 @@ function requireDecider(ctx: Ctx, entityId: number): void {
   assertCompany(ctx, entityId);
 }
 
-/** The condition that the caller decides for the person of a row, by its employee's column. */
+const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
+
+/** Whether the caller decides for anyone on the staff, or only for the people they manage. */
+const decidesForAnyone = (ctx: Ctx) =>
+  hasGrant(ctx.principal.permissions, 'hr.attendance.manage', 'all');
+
+/** The condition that the caller decides for the person of one row, by its employee's column. */
 async function deciderRule(ctx: Ctx): Promise<(employeeId: SQL) => SQL> {
-  const own = `{${(await ownRecords(ctx)).map((o) => o.id).join(',')}}`;
-  const anyone = hasGrant(ctx.principal.permissions, 'hr.attendance.manage', 'all');
+  const own = uuids((await ownRecords(ctx)).map((o) => o.id));
   return (employeeId) =>
-    anyone
-      ? sql`${employeeId} <> all (${own}::uuid[])`
-      : sql`${employeeId} <> all (${own}::uuid[]) and app.attendance_manages(${employeeId})`;
+    decidesForAnyone(ctx)
+      ? sql`${employeeId} <> all (${own})`
+      : sql`${employeeId} <> all (${own}) and app.attendance_manages(${employeeId})`;
+}
+
+/**
+ * The same condition for a whole queue: the people managed are asked for once each, never once for
+ * each check-in a company ever had to look at.
+ */
+async function queueRule(ctx: Ctx, entityId: number): Promise<(employeeId: SQL) => SQL> {
+  const rule = await deciderRule(ctx);
+  if (decidesForAnyone(ctx)) return rule;
+  const roster = await wholeRoster(ctx.tx, entityId, null);
+  const managed = (await ctx.tx.execute(sql`
+    select p.id from unnest(${uuids(roster.map((p) => p.id))}) p(id)
+     where ${rule(sql`p.id`)}`)) as unknown as { id: string }[];
+  return (employeeId) => sql`${employeeId} = any (${uuids(managed.map((m) => m.id))})`;
 }
 
 /** Where a page ended: the day, then check-ins by time before corrections, then the row's id. */
@@ -148,54 +173,33 @@ function toDecideDto(
   };
 }
 
-/**
- * The SQL of a page of the queue with its counts. Exported so the plan can be read
- * (`tests/spike/people-explain.ts`).
- */
-export async function attendanceToDecideSql(
-  ctx: Ctx,
-  entityId: number,
-  limit: number,
-  cursor?: string,
-): Promise<SQL> {
+/** The SQL of a page of the queue with its counts, one pass over what waits for both. */
+async function queueSql(ctx: Ctx, entityId: number, limit: number, cursor?: string): Promise<SQL> {
   const c = cursor === undefined ? undefined : decodeCursor(QueueCursor, cursor);
-  const decides = await deciderRule(ctx);
-  const checkIns = sql`
-    ev.entity_id = ${entityId} and ev.needs_review
-    and not exists (select 1 from attendance_event_reviews rv where rv.event_id = ev.id)
-    and ${decides(sql`ev.employee_id`)}`;
-  const corrections = sql`
-    r.entity_id = ${entityId} and r.state = 'requested'
-    and r.requested_by <> ${ctx.principal.id}::uuid
-    and ${decides(sql`r.employee_id`)}`;
-  const nextDay = sql`(${c?.day ?? null}::date + 1)::timestamp at time zone 'Asia/Kolkata'`;
-  const checkInsAfter =
+  const decides = await queueRule(ctx, entityId);
+  // A correction has no time of its own: it comes after its day's check-ins, by its id.
+  const place = sql`q.day, q.place, coalesce(q.at, 'epoch'::timestamptz), q.id`;
+  const after =
     c === undefined
       ? sql``
-      : c.kind === 'check_in'
-        ? sql`and (ev.occurred_at, ev.id) > (${c.at}::timestamptz, ${c.id}::uuid)`
-        : sql`and ev.occurred_at >= ${nextDay}`;
-  const correctionsAfter =
-    c === undefined
-      ? sql``
-      : c.kind === 'check_in'
-        ? sql`and r.on_date >= ${c.day}::date`
-        : sql`and (r.on_date, r.id) > (${c.day}::date, ${c.id}::uuid)`;
+      : sql`where (${place}) > (${c.day}::date, ${c.kind === 'check_in' ? 0 : 1}::int,
+                    coalesce(${c.at}::timestamptz, 'epoch'::timestamptz), ${c.id}::uuid)`;
   return sql`
-    with queue as (
-      (select ${checkInColumns} from attendance_events ev
-        where ${checkIns} ${checkInsAfter}
-        order by ev.occurred_at, ev.id limit ${limit + 1})
-      union all
-      (select ${correctionColumns} from regularisations r
-        where ${corrections} ${correctionsAfter}
-        order by r.on_date, r.id limit ${limit + 1})),
+    with check_ins as materialized (
+      select ${checkInColumns} from attendance_events ev
+       where ev.entity_id = ${entityId} and ev.needs_review and ${decides(sql`ev.employee_id`)}
+         and not exists (select 1 from attendance_event_reviews rv where rv.event_id = ev.id)),
+    corrections as materialized (
+      select ${correctionColumns} from regularisations r
+       where r.entity_id = ${entityId} and r.state = 'requested'
+         and r.requested_by <> ${ctx.principal.id}::uuid and ${decides(sql`r.employee_id`)}),
     page as (
-      select * from queue order by day, place, at, id limit ${limit + 1})
-    select (select count(*)::int from attendance_events ev where ${checkIns}) as "checkIns",
-           (select count(*)::int from regularisations r where ${corrections}) as corrections,
-           (select coalesce(jsonb_agg(${queueRowJson} order by q.day, q.place, q.at, q.id),
-                            '[]'::jsonb) from page q) as rows`;
+      select q.* from (select * from check_ins union all select * from corrections) q
+       ${after} order by ${place} limit ${limit + 1})
+    select (select count(*)::int from check_ins) as "checkIns",
+           (select count(*)::int from corrections) as corrections,
+           (select coalesce(jsonb_agg(${queueRowJson} order by ${place}), '[]'::jsonb)
+              from page q) as rows`;
 }
 
 /**
@@ -214,7 +218,7 @@ export async function listAttendanceToDecide(
   );
   requireDecider(ctx, input.entityId);
   const [found] = (await ctx.tx.execute(
-    await attendanceToDecideSql(ctx, input.entityId, input.limit, input.cursor),
+    await queueSql(ctx, input.entityId, input.limit, input.cursor),
   )) as unknown as { checkIns: number; corrections: number; rows: QueueRow[] }[];
   if (found === undefined) throw new DomainError('internal', 'the queue was not read');
   const page = found.rows.slice(0, input.limit);

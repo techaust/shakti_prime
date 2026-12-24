@@ -77,11 +77,11 @@ export async function rosterPage(
 /** The most people app.attendance_roster() answers in one call. */
 const ROSTER_BLOCK = 200;
 
-/** Everyone of a company's roster on the staff on or after `staffFrom`, by name. */
+/** Everyone of a company's roster, by name; with a day, only those on the staff on it or after. */
 export async function wholeRoster(
   tx: RequestTx,
   entityId: number,
-  staffFrom: string,
+  staffFrom: string | null,
 ): Promise<RosterRow[]> {
   const all: RosterRow[] = [];
   for (;;) {

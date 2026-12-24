@@ -450,8 +450,6 @@ const NOT_QUERIES = [
   'reconQueueQuery',
   'linkedVouchersQuery',
   'monthAccrualsSql',
-  'attendanceToDecideSql',
-  'staffPageSql',
   'milestoneDto',
   'toReimbursementDto',
   // The review queue's guard, which Tally work's counts ask too.
