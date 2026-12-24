@@ -377,4 +377,8 @@ O1 to O10 are with the owner; nothing of O1 to O3 is built before the owner's an
 
 `O2` to `O10` wait for the owner's word; what they say of the *live project* is read as "after the clean start".
 
+### 24-12-2026, the owner: O2 to O10 as recommended
+
+All as advised, read with one database (above): the load test and the pentest on production behind the mark, before the clean start; named testers of the group on made-up data; no point-in-time recovery; the EC2 fallback decided at the end of stage 3; the kept accounts; Amplify Pro and Small compute from stage 5; the vendors' test accounts in stages 5 to 7; a copy by hand before every release. Rows in DECISIONS, 24-12-2026. Nothing is open for the build but that every other slice merges first.
+
 ## Review
