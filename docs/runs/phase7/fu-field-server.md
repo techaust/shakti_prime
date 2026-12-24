@@ -148,3 +148,19 @@ None so far in the slice itself. **At the merge with `main`** one thing is of th
 - from `app.privacy_export_records()`: **`approvedToDate`, `cancelledAt` and `cancelReason`** of a leave (`0467`). `privacy-coverage.test.ts` on `main` would fail.
 
 Take both from `main`'s text and add this slice's own: `project_site_missing`, and the `withinSite` line. The rest is untouched on `main`: `attendance_events_insert`, `attendance_events_place_check`, `app.notice_project_people()`. `checkLineRefs()` in `expenses.ts` conflicts and takes the whole claim on `main`.
+
+#### The helper: what of its review reaches this slice
+The slice holds the helper as it was at `4c53e997c`; the mends are on `fix/fu-read-then-done` (`799e91bde`, looked at again in lane 1026).
+
+| | Here |
+|---|---|
+| **M5** | **Reaches it, and breaks its tests.** Outside production the mended runner fails a command that was sent `seen` and never held the press to it. `updateExpenseClaim` skips `assertAsRead()` when the office has the claim as wanted (`expenses.ts:302`), so that answer becomes `internal`. In production nothing changes. **Take over:** `ctx.heldToPage?.()` before the comparison |
+| H1, M1, L3, L4, N1, N2 | Not here: they are the web's hook and notice, and no page of this slice uses them. They count when the form of a claim takes `seen` (M4 above): the fact `lines` needs a `show` that says every spend, else it can only be named |
+| M2 | Not here: every change of a spend writes the claim's own row too |
+| M3 | Not here: the sort and the noughts taken off give the same when run twice, and the mended helper takes them |
+| M4 | Not here: `seen` is strict and its lines are required |
+| L1, N3 | Half: an app whose `seen` the office does not know is answered `validation_failed` with no reason, and To check offers only to take the change away. Once `lines` is asked for with one fact more, older phones lose their changes of a claim. A fact added to `SpendFacts` has to be optional in `seen` |
+| L2, L5, L7 | Not here: the fact has a plain name; the changer is the claimant; the lines are read in a second statement after the lock |
+| L6 | Not here: `auditInput` keeps the ids and the number of lines |
+
+`as-read.ts` and `as-read.test.ts` in `packages/domain` conflict (added on both sides): that branch's are the ones to take. The contract's two are the same.
