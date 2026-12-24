@@ -250,11 +250,13 @@ No plan asks for an index, so there is no migration.
 | Unit tests | contracts 383, domain 4,428, web 2,826 (1 skipped), ui 253, copy-lint 20: all pass |
 | `pnpm build`, `js-budget` | built; every page within its budget (137 pages) |
 | `pnpm test:security`, in full, first run | db 3,898 pass; domain 3,333 pass, 1 fails; web did not start, since the run stops at a failure |
-| `pnpm test:security`, in full, second run | db 3,897 pass, 1 fails; domain and web did not start. Being looked at |
+| `pnpm test:security`, in full, second run | db 3,897 pass, 1 fails; domain and web did not start |
 
 The first run's failure is `dealer-orders-without-prices.test.ts` ("the form without prices..."), a file of `main` this slice does not change. It looks for the digits `8642` anywhere in the answer, ids included, and found them; run alone it passes (30 of 30).
 
-The suite takes 20 to 35 minutes and waits its turn at the heavy-command lock, which `vs-shell` shares.
+The second run's failure is `fail-closed.test.ts`, which counts the agent principals: it found 52 for 6. The other 46 are named `test agent:...` and were made in the hour of the first run by suites of `main`; this slice's tests make none. So the suite passes once on a database, and a run in full needs a fresh one.
+
+The suite takes 20 to 35 minutes and waits its turn at the heavy-command lock, which `vs-shell` shares: at 24-12-2026, 03:40 UTC, the web suite waits behind its journeys.
 
 **Not run:** the journeys and the pictures. This lane has no screen, but the new names change the words in journeys and pictures of others, whose baselines need making again at integration.
 
