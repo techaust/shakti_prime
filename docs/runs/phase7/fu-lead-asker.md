@@ -231,4 +231,8 @@ Run 3 ended `INTEGRATION PARTIAL`, security and dbverify rc=0. Runs 2 and 3 ran 
 - A person already on both customers of an earlier join, undone out of order, could leave a lead emptied. No screen can make that today.
 - `seedPrivacySharedCustomer()`'s lead names nobody, since its case is about records that are both people's.
 
+### 24-12-2026, the lead: the early check is approved, go on to done
+
+Thirty rules broken and thirty caught: good. 1. Right, no code needs more; keep one test that the policy's own clause refuses, asked as a role that still holds the column's right in the test alone, so the second wall is proved too. 2 and 3. Yes. 4. Noted for `feat/vs-customers`, which gives *route* the person. Take in `main` (it holds #485 and #486 now: `app.privacy_export_records()` has leave's three keys) and `fix/fu-erase-own` as it stands; then whom to ask for, point 6 and the documents, and `report: fu-lead-asker done`.
+
 ## Review
