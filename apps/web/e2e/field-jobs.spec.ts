@@ -75,7 +75,7 @@ test.describe('a delivery whose arrival was recorded in the field app, read by t
     await page.goto(`/inventory/dispatch/${FIELD_JOBS_JOURNEY.dispatchIds[projectName()]}`);
     await expect(page.getByText('Delivered', { exact: true }).first()).toBeVisible();
     const arrival = page
-      .locator('dt', { hasText: /^Arrival recorded in the field app by$/ })
+      .locator('dt', { hasText: /^Arrival recorded by$/ })
       .locator('xpath=following-sibling::dd[1]');
     await expect(arrival).toBeVisible();
     await expect(
@@ -88,9 +88,7 @@ test.describe('a delivery whose arrival was recorded in the field app, read by t
       mask: [
         page.getByRole('heading', { level: 1 }),
         page.locator('time'),
-        page
-          .locator('dt', { hasText: /^Challan number$/ })
-          .locator('xpath=following-sibling::dd[1]'),
+        page.locator('dt', { hasText: /^Challan$/ }).locator('xpath=following-sibling::dd[1]'),
       ],
     });
   });

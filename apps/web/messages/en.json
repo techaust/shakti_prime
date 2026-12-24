@@ -10408,7 +10408,7 @@
         "empty": "Nothing is listed here",
         "counted": "Counted",
         "recount": "Count this one again",
-        "youEntered": "You entered {qty}",
+        "youEntered": "You entered {unit, select, nos {{count, plural, one {# piece} other {# pieces}}} set {{count, plural, one {# set} other {# sets}}} metre {{count, plural, one {# metre} other {# metres}}} kg {{count, plural, one {# kilogram} other {# kilograms}}} litre {{count, plural, one {# litre} other {# litres}}} kw {{count, number} kW} hour {{count, plural, one {# hour} other {# hours}}} other {{count, number}}}",
         "youFound": "{count, plural, =0 {You found no serial numbers} one {You found # serial number} other {You found # serial numbers}}",
         "countItem": "Count {name}",
         "changeButton": "Change",

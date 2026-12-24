@@ -33,6 +33,8 @@ async function openItem(page: Page, item: { sku: string; name: string }): Promis
   await (await hydrated(page.getByLabel('Item name or code'))).fill(item.sku);
   const row = rowOf(dataGrid(page, 'Stock by item'), item.sku);
   await expect(row).toHaveCount(1);
+  // The page's title comes with the answer to the last letter typed.
+  await expect(page).toHaveTitle(/^Stock/);
   await expectNoAxeViolations(page);
   await row.getByRole('link', { name: item.name }).click();
   await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible();

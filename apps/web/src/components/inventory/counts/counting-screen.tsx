@@ -1,45 +1,33 @@
 'use client';
 
-import type {
-  ItemDto,
-  StockCountBinDto,
-  StockCountSheetDto,
-  StockCountSheetRowDto,
-} from '@shakti/contracts';
-import { Button, EmptyState, Field, Input, Select, StatusBadge, toast } from '@shakti/ui';
-import { AddIcon, DoneIcon, PhotoIcon, SendIcon } from '@shakti/ui/icons';
-import { NoticeBand } from '@shakti/ui/notice-band';
-import { Question } from '@shakti/ui/question';
+import type { ItemDto, StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
+import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
+import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { recordStockCount, submitStockCount } from '../../../actions/stock-counts';
-import { CameraDialog, useScannedCodes } from '../../../screens/scan/scan-field';
-import { newSerialResolver } from '../../../screens/scan/scan-state';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
   countedQtyFromTyped,
   countHref,
   countReviewHref,
   type CountBin,
 } from '../../../screens/stock-counts';
-import { useCatalogueText } from '../../catalogue/use-spec-text';
-import { FailureWords, SaveFailure, useFieldFailure } from '../../screens/failure';
-import { useCommand } from '../../screens/use-command';
+import { SaveFailure } from '../../screens/failure';
 import { Page } from '../../shell/page';
-import { SerialEntry, WorkCard, WorkLines, WorkProgress } from '../bin-work';
+import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountFailure, CountMore } from './count-tasks';
+import { COUNT_FORM, keyOf, useSaveCount, type CountFormProps, type Row } from './use-save-count';
 
+// Most items have no serial numbers, so a sheet of those carries none of the scanning.
+const loadSerialCount = () => import('./serial-count').then((m) => m.SerialCount);
+const SerialCount = dynamic(loadSerialCount);
+const loadSendQuestion = () => import('./send-count-question').then((m) => m.SendCountQuestion);
+const SendCountQuestion = dynamic(loadSendQuestion);
 const UnlistedItemDialog = dynamic(() =>
   import('./unlisted-item-dialog').then((m) => m.UnlistedItemDialog),
 );
-
-/** An item in a bin as the counter counts it: one of the sheet, or one found where none was listed. */
-type Row = StockCountSheetRowDto;
-
-const keyOf = (row: Pick<Row, 'binId' | 'itemId'>) => `${row.binId}/${row.itemId}`;
-const COUNT_FORM = 'count-form';
 
 /**
  * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3): one item in
@@ -54,6 +42,7 @@ export function CountingScreen({
   allBins,
   bins,
   canReview,
+  ended,
 }: {
   /** The count, with the rows of the bin shown (or of every bin). */
   sheet: StockCountSheetDto;
@@ -66,17 +55,17 @@ export function CountingScreen({
   /** The bins of the count's hub a counter may count in, for stock found where none was listed. */
   bins: readonly StockCountBinDto[];
   canReview: boolean;
+  /** What became of a count that is no longer counted. */
+  ended?: ReactNode;
 }) {
   const t = useTranslations('inventory.counts.sheet');
   const list = useTranslations('inventory.counts');
-  const catalogue = useCatalogueText();
   const router = useRouter();
   const { count, rows, progress } = sheet;
   const [chosen, setChosen] = useState<Row | undefined>();
   const [adding, setAdding] = useState(false);
   const [sending, setSending] = useState(false);
   const [saving, setSaving] = useState(false);
-  const submit = useCommand(submitStockCount);
   const card = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
@@ -96,6 +85,16 @@ export function CountingScreen({
     (card.current ?? sendButton.current)?.focus();
   }, [currentKey]);
 
+  // Here before they are needed, with the signal there is now.
+  const hasSerials = live && rows.some((row) => row.isSerialTracked);
+  useEffect(() => {
+    if (hasSerials) loadSerialCount().catch(() => undefined);
+  }, [hasSerials]);
+  const canSend = left === 0 && count.state === 'counting';
+  useEffect(() => {
+    if (canSend) loadSendQuestion().catch(() => undefined);
+  }, [canSend]);
+
   const saved = () => {
     setChosen(undefined);
     // The last one of a bin chosen at the top: on to the next bin that has something left.
@@ -106,7 +105,7 @@ export function CountingScreen({
   const enteredText = (row: Row) =>
     row.isSerialTracked
       ? t('youFound', { count: row.serialNos?.length ?? 0 })
-      : t('youEntered', { qty: catalogue.quantity(row.unit, Number(row.countedQty ?? '0')) });
+      : t('youEntered', { unit: row.unit, count: Number(row.countedQty ?? '0') });
   const howText = (row: Row) =>
     row.state === 'recount'
       ? t('recount')
@@ -181,15 +180,7 @@ export function CountingScreen({
     >
       <WorkProgress done={progress.itemsInBins - left} all={progress.itemsInBins} />
       <CountFailure />
-      {live ? null : (
-        <NoticeBand
-          tone={count.state === 'cancelled' ? 'plain' : 'done'}
-          title={t(
-            `ended.${count.state === 'cancelled' || count.state === 'posted' ? count.state : 'sent'}`,
-          )}
-          {...(count.cancelReason === null ? {} : { detail: count.cancelReason })}
-        />
-      )}
+      {ended}
       {live && binChoices.length > 1 ? (
         <Field id="count-bin" label={t('chooseBin')}>
           <Select
@@ -316,26 +307,16 @@ export function CountingScreen({
           }}
         />
       ) : null}
-      <Question
-        open={sending}
-        onOpenChange={setSending}
-        title={t('sendTitle', { hub: count.hubName })}
-        detail={t('sendDetail')}
-        confirmLabel={t('submit')}
-        keepLabel={t('sendKeep')}
-        pending={submit.pending}
-        {...(submit.failure === undefined
-          ? {}
-          : { error: <FailureWords failure={submit.failure} /> })}
-        failed={t('sendFailed')}
-        onConfirm={() => {
-          submit.run({ entityId: count.entityId, countId: count.id }, () => {
-            toast.success(t('submitted'));
+      {sending ? (
+        <SendCountQuestion
+          entityId={count.entityId}
+          countId={count.id}
+          hubName={count.hubName}
+          onClose={() => {
             setSending(false);
-            router.refresh();
-          });
-        }}
-      />
+          }}
+        />
+      ) : null}
     </Page>
   );
 }
@@ -354,37 +335,6 @@ const unlisted = (bin: StockCountBinDto, item: ItemDto): Row => ({
   countedQty: null,
   serialNos: null,
 });
-
-interface CountFormProps {
-  entityId: number;
-  countId: string;
-  row: Row;
-  /** The page's own button shows that it is saving. */
-  onPending: (pending: boolean) => void;
-  onSaved: () => void;
-}
-
-/** Saves what was counted of one item in one bin. What was typed stays when it fails. */
-function useSaveCount({ entityId, countId, row, onPending, onSaved }: CountFormProps) {
-  const t = useTranslations('inventory.counts.sheet');
-  const record = useCommand(recordStockCount, keyOf(row));
-  const { fieldError, formFailure } = useFieldFailure(record.failure, ['qty', 'serialNos']);
-  useEffect(() => {
-    onPending(record.pending);
-  }, [onPending, record.pending]);
-  return {
-    fieldError,
-    formFailure,
-    save: (what: { qty: string } | { serialNos: readonly string[] }) => {
-      if (record.pending) return;
-      record.run({ entityId, countId, binId: row.binId, itemId: row.itemId, ...what }, () => {
-        onPending(false);
-        toast.success(t('saved', { item: row.itemName }));
-        onSaved();
-      });
-    },
-  };
-}
 
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
@@ -424,67 +374,5 @@ function QuantityCount(props: CountFormProps) {
       </Field>
       <SaveFailure failure={formFailure} />
     </form>
-  );
-}
-
-/** The serial numbers found in the bin, by the camera, a handheld scanner or typed. */
-function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemoved: () => void }) {
-  const t = useTranslations('inventory.counts.sheet');
-  const { row } = props;
-  const { save, fieldError, formFailure } = useSaveCount(props);
-  const [codes, setCodes] = useState<string[]>([...(row.serialNos ?? [])]);
-  const [camera, setCamera] = useState(false);
-  const cameraButton = useRef<HTMLButtonElement>(null);
-  const scan = useScannedCodes({
-    codes,
-    onCodesChange: setCodes,
-    resolve: newSerialResolver(row.serialPattern),
-  });
-  return (
-    <>
-      <SerialEntry
-        id="count-serial"
-        codes={codes}
-        scan={scan}
-        error={fieldError('serialNos')}
-        onRemoved={(left) => {
-          setCodes(left);
-          onRemoved();
-        }}
-      >
-        <div>
-          <Button
-            ref={cameraButton}
-            variant="secondary"
-            onClick={() => {
-              setCamera(true);
-            }}
-          >
-            <PhotoIcon aria-hidden />
-            {t('scan')}
-          </Button>
-        </div>
-      </SerialEntry>
-      <form
-        id={COUNT_FORM}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          save({ serialNos: codes });
-        }}
-      >
-        <p className="text-text-muted">{t('serialsSoFar', { count: codes.length })}</p>
-        <SaveFailure failure={formFailure} />
-      </form>
-      {camera ? (
-        <CameraDialog
-          returnFocusTo={() => [cameraButton.current]}
-          onClose={() => {
-            setCamera(false);
-          }}
-          onCode={(code) => void scan.take(code)}
-        />
-      ) : null}
-    </>
   );
 }
