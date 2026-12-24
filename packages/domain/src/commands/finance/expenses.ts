@@ -14,6 +14,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
 import { ownEmployee } from '../../hr/own-employee';
+import { istDay } from '../../projects/schedule';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { transition } from '../../state-machines/define-machine';
 import { expenseClaimMachine } from '../../state-machines/machines/expense-claim';
@@ -132,8 +133,8 @@ async function receiptsHeldElsewhere(
 }
 
 /**
- * Every receipt one the caller uploaded for a claim and on no other spend, and every project one
- * they read. A refusal names the first line it is about by its place in the input
+ * Every day one that has come, every receipt one the caller uploaded for a claim and on no other
+ * spend, and every project one they read. A refusal names the first line it is about by its place in the input
  * (`lines.2.receiptFileId`), so the form can say which spend; never the file's or the project's id,
  * nor the claim that holds the receipt. Whose the file is comes first, so a receipt on a stranger's
  * claim is refused as any file of theirs.
@@ -145,7 +146,15 @@ async function checkLineRefs(
 ): Promise<void> {
   const { entityId } = claim;
   const used = await receiptsHeldElsewhere(ctx, claim.id, lines);
+  const today = istDay(ctx.now);
   for (const [position, line] of lines.entries()) {
+    // A day still to come is a slip, in the year or the month: nobody has paid it yet.
+    if (line.spentOn > today) {
+      throw new DomainError('validation_failed', `a spend of ${line.spentOn} is still to come`, {
+        reason: 'expense_day_to_come',
+        field: `lines.${String(position)}.spentOn`,
+      });
+    }
     if (line.receiptFileId === null) continue;
     const field = `lines.${String(position)}.receiptFileId`;
     await assertOwnUpload(

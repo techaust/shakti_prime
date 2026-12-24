@@ -16,7 +16,7 @@ export default function TodayRoute() {
         openWork(router, id, section);
       }}
       onOpenKept={() => {
-        router.navigate('/settings');
+        router.navigate({ pathname: '/kept', params: { from: 'today' } });
       }}
     />
   );

@@ -35,6 +35,7 @@ export async function separateSurveyIds(
     .query(
       Q.where('owner', owner),
       Q.where('name', Q.oneOf(SURVEY_COMMANDS)),
+      Q.where('status', Q.notEq('sent')),
       Q.sortBy('seq', Q.asc),
     )
     .fetch();
