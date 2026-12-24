@@ -1,16 +1,21 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, type Principal, type StaffRoleKey } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { closeDb, createTestPrincipal, principalFor } from '@shakti/db/testing';
+import { principalForAll, principalForEntity, type UserAccess } from '@shakti/domain';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The reads of the stock, dispatch and stock count screens as server actions (vs-stock), outside a
 // Next.js request as in list-actions.test.ts: the headers and the signed-in caller are stand-ins;
 // the queries and the database are real. What each read answers is tested in packages/domain.
-const request = vi.hoisted((): { principal: Principal | undefined; headers: Headers } => ({
-  principal: undefined,
-  headers: new Headers(),
-}));
+const request = vi.hoisted(
+  (): {
+    principal: Principal | undefined;
+    /** The caller as they act in one company; undefined where they hold no role or do not view it. */
+    within: (entityId: number) => Principal | undefined;
+    headers: Headers;
+  } => ({ principal: undefined, within: () => undefined, headers: new Headers() }),
+);
 
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(request.headers),
@@ -22,6 +27,7 @@ vi.mock('../src/auth/current-principal', () => ({
   TWO_FACTOR_PENDING_COOKIE: 'shakti.two_factor',
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
+  currentPrincipalIn: (entityId: number) => Promise.resolve(request.within(entityId)),
   currentSession: () => Promise.resolve(undefined),
   forgetPrincipal: () => Promise.resolve(),
 }));
@@ -35,6 +41,11 @@ afterAll(async () => {
 });
 beforeEach(() => {
   request.principal = undefined;
+  // One role in every company they view.
+  request.within = (entityId) =>
+    request.principal?.entityIds.includes(entityId) === true
+      ? { ...request.principal, entityIds: [entityId] }
+      : undefined;
   request.headers = new Headers();
 });
 
@@ -105,5 +116,63 @@ describe('the stock screens’ reads as actions', () => {
       expect((await actions.listStockItems(input)).ok).toBe(false);
     }
     expect((await actions.listStockItems({ entityId: 1 })).ok).toBe(true);
+  });
+});
+
+describe('for a person of one role in one company and another in the next', () => {
+  const ROLES: [number, StaffRoleKey][] = [
+    [1, 'accounts'],
+    [2, 'store_manager'],
+  ];
+  let access: UserAccess;
+  let person: Principal;
+  /** Signs them in with All companies, or with one chosen in the header. */
+  function choose(entityId?: number): void {
+    const all = principalForAll(person, access);
+    if (all === undefined) throw new Error('no company');
+    const viewed = entityId === undefined ? all : principalForEntity(all, access, entityId);
+    request.principal = viewed;
+    request.within = (id) =>
+      viewed === undefined ? undefined : principalForEntity(viewed, access, id);
+  }
+  beforeEach(async () => {
+    person = await createTestPrincipal('accounts', [1, 2]);
+    access = {
+      status: 'active',
+      theme: 'system',
+      contrast: 'standard',
+      name: 'Two roles',
+      email: 'two-roles@example.test',
+      twoFactorEnabled: true,
+      entities: ROLES.map(([entityId, roleKey]) => ({
+        entityId,
+        entityName: `Company ${String(entityId)}`,
+        roleKey,
+        teamId: null,
+        grants: principalFor(roleKey).permissions,
+      })),
+    };
+    choose();
+  });
+
+  it('a read that names a company answers as their role there does, and no more', async () => {
+    const two = { ...item, entityId: 2 };
+    for (const view of [undefined, 1]) {
+      choose(view);
+      expect((await actions.readItemValue(item)).ok).toBe(true);
+    }
+    choose();
+    for (const read of [actions.readItemValue, actions.listItemVendorRates]) {
+      expect(await read(two)).toMatchObject({ ok: false, error: 'forbidden' });
+    }
+    expect((await actions.readDispatchTabs({ entityId: 2 })).ok).toBe(true);
+    expect((await actions.listCountWork({ view: 'open', entityId: 1 })).ok).toBe(true);
+  });
+
+  it('nothing is told of a company they do not view', async () => {
+    choose(1);
+    for (const input of [{ entityId: 2 }, { entityId: 3 }]) {
+      expect(await actions.listStockItems(input)).toMatchObject({ ok: false, error: 'forbidden' });
+    }
   });
 });
