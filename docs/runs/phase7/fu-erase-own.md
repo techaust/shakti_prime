@@ -126,10 +126,13 @@ By seat 1, on `db7c83ae4`, the code of `3df098126`: `pnpm typecheck`, lint of th
 - The answer to the asker starts with what was erased and each kind kept with why, said to them; what may be somebody else's comes first.
 - An erasure by lead on a customer with several people is refused when it is logged, with the sentence that asks for the person; a case logged before others joined says the same on its page.
 
-**Tests added since the early check:** SUITECOUNTS
+**Tests since the early check:** `shared-erasure.test.ts` 25 to 38 cases (the erasure by lead 4, the asker's own copy 7, the choice 2); `privacy.test.ts` one case now in two forms, a join that brings the same person or another; `erasure-choices.test.tsx` 12; `privacy.spec.ts` 7 to 11 journeys. The two new cases of the choice were seen to fail with the old rule put back. Eleven cases that erased two different people by lead are now of one person typed in twice (`joined-erasure`, `privacy`, `privacy-coverage`, and `privacy-export.test.ts` of web), as the lead's answer 3 asks; what each expects is unchanged but in the one named above.
 
-**Checks**
-RESULTS
+**Checks**, on the merge of `main` #475
+- `pnpm test:security` whole, once, on a fresh database, 38 min: db 3,915 passed, domain 3,341 passed, web 858 passed, 3 skipped, 1 failed. The failure was `privacy-export.test.ts`, one of the cases above that erased two people by lead; mended in the test alone, and its file run again: 10 passed.
+- Unit tests: web 2,801 passed and 1 skipped, contracts 382, domain 4,424, db 240. `pnpm typecheck`, lint of every folder touched, `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` with no change, `db:docs`, `machines:docs`.
+- `pnpm build` and `js-budget`: 137 pages within their budget, a case's page 188.5 of 189.
+- Plans (`privacy-explain.ts`): what an erasure asks about, 800 records of a busy customer, 299 ms; every other list of the register under 7 ms, the person finder 60 ms.
 
 **Assumptions**
 - The answer's box starts with the kinds that were kept and the handler may change it; nothing checks what they leave in it.
