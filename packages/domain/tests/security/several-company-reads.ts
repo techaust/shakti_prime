@@ -426,6 +426,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
+      'apps/web/src/workers/hr/left-sign-ins.ts': ['runCloseLeftSignIns.standing companyStanding'],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',

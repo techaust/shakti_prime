@@ -1668,6 +1668,7 @@ export const PHASE5_SERVICE_COMMANDS: Readonly<Record<string, readonly string[]>
   'finance.recon.match': ['system:workers'],
   'finance.proforma.pdf.attach': ['system:workers'],
   'finance.reminder.send': ['system:workers'],
+  'hr.sign_in.close_left': ['system:workers'],
   'hr.incentive.close': ['system:workers'],
   'hr.incentive.release': ['system:workers'],
   'hr.incentive.withdraw': ['system:workers'],

@@ -38,7 +38,7 @@ import { createEmployee, deactivateEmployee } from '../../src/commands/hr/employ
 import { notifyEvent, scanNotices } from '../../src/commands/notifications/notify';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { employeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
+import { readEmployeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { heldCommand, meets } from '../held-command';
@@ -242,7 +242,7 @@ describe('what waits: who left and can still sign in', () => {
 
 describe("HR's question before Mark as left", () => {
   const canSignIn = async (who: Principal, id: string) =>
-    (await asPrincipal(who, (ctx) => employeeSignIn(ctx, { id }))).canSignIn;
+    (await asPrincipal(who, (ctx) => readEmployeeSignIn(ctx, { id }))).canSignIn;
 
   it('says whether the person can sign in to this company', async () => {
     const p = await staff();

@@ -72,7 +72,7 @@ export async function listLeftSignIns(
  * question before *Mark as left* says (`hr.employee.write`, as the command). A person HR may not
  * read, or with no sign-in, answers no.
  */
-export async function employeeSignIn(
+export async function readEmployeeSignIn(
   ctx: QueryContext,
   rawInput: unknown,
 ): Promise<EmployeeSignInDto> {
