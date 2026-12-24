@@ -23,6 +23,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { leadSoldSql } from '../../src/queries/crm/lead-sold';
 import { dealerCreditQuery } from '../../src/queries/sales/dealer-credit';
+import { orderDealersQuery } from '../../src/queries/sales/order-dealers';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
 import {
   orderHistoryQuery,
@@ -36,6 +37,7 @@ import {
   orderViewWithoutPricesQuery,
 } from '../../src/queries/sales/order-views';
 import { orderPageQuery } from '../../src/queries/sales/orders-without-prices';
+import { salespeopleQuery } from '../../src/queries/sales/salespeople';
 
 const ENTITY = 2;
 const LEADS = 2000;
@@ -443,6 +445,36 @@ async function main(): Promise<void> {
   await explainSql('the counts of the four views without prices, Inventory Manager', im, () =>
     orderViewCountsWithoutPricesQuery(ListOrderViewInput.parse({}), null),
   );
+  // Who a dealer's order is for: the first dealers by name, and those a search found.
+  const dealers = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select id from accounts where name like 'EXPLO dealer %' order by id limit 50`,
+  );
+  for (const [who, principal, entityIds] of [
+    ['Executive', exec, [1, 2, 3, 4]],
+    ['Sales Team Lead', lead, [ENTITY]],
+    ['Lead Converter', lc, [ENTITY]],
+  ] as const) {
+    const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
+    await explainSql(`/orders/new, the dealers by name, ${who}`, principal, (ctx) =>
+      orderDealersQuery(scoped(ctx), null),
+    );
+    await explainSql(`/orders/new, 50 dealers found, ${who}`, principal, (ctx) =>
+      orderDealersQuery(
+        scoped(ctx),
+        dealers.map((d) => d.id),
+      ),
+    );
+  }
+  // Whose quotes and orders a list may be kept to, for whoever reads other people's.
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Sales Team Lead', lead],
+  ] as const) {
+    await explain(`the salespeople to choose from, ${who}`, principal, (ctx) =>
+      salespeopleQuery(ctx),
+    );
+  }
   // One order opened: its History, what is paid and its Papers.
   const [sent] = await asMigrator(
     (m) => m<{ id: string }[]>`

@@ -13,6 +13,21 @@ export function seesOthersSales(principal: Principal): boolean {
   return hasGrant(principal.permissions, 'crm.lead.read', 'team');
 }
 
+/** The choice itself, unexecuted so its plan can be read (`tests/spike/orders-explain.ts`). */
+export function salespeopleQuery(ctx: Ctx) {
+  const uer = schema.userEntityRoles;
+  const rp = schema.rolePermissions;
+  const p = schema.principals;
+  return ctx.tx
+    .selectDistinct({ id: p.id, name: p.displayName })
+    .from(uer)
+    .innerJoin(p, and(eq(p.id, uer.userId), eq(p.kind, 'user'), isNull(p.archivedAt)))
+    .innerJoin(rp, and(eq(rp.roleId, uer.roleId), eq(rp.permissionKey, 'sales.quote.create')))
+    .where(and(inArray(uer.entityId, [...ctx.entityIds]), ofTheirTeams(ctx)))
+    .orderBy(asc(p.displayName), asc(p.id))
+    .limit(MOST);
+}
+
 /**
  * Whose quotes and orders a list may be kept to: the people whose role makes quotes in the request's
  * companies, by name; a team reader's are those of the teams they lead. Someone who left stays out of
@@ -24,17 +39,7 @@ export async function listSalespeople(ctx: Ctx): Promise<SalespersonDto[]> {
   if (!seesOthersSales(ctx.principal)) {
     throw new DomainError('forbidden', `${query} needs crm.lead.read for a team or wider`);
   }
-  const uer = schema.userEntityRoles;
-  const rp = schema.rolePermissions;
-  const p = schema.principals;
-  const rows = await ctx.tx
-    .selectDistinct({ id: p.id, name: p.displayName })
-    .from(uer)
-    .innerJoin(p, and(eq(p.id, uer.userId), eq(p.kind, 'user'), isNull(p.archivedAt)))
-    .innerJoin(rp, and(eq(rp.roleId, uer.roleId), eq(rp.permissionKey, 'sales.quote.create')))
-    .where(and(inArray(uer.entityId, [...ctx.entityIds]), ofTheirTeams(ctx)))
-    .orderBy(asc(p.displayName), asc(p.id))
-    .limit(MOST);
+  const rows = await salespeopleQuery(ctx);
   return rows.map((row) => SalespersonDto.parse(row));
 }
 
