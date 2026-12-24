@@ -19,6 +19,7 @@ The decisions that govern day-to-day work now, each with its row below:
 
 | Date | Decision | Decided by | Applied in |
 |---|---|---|---|
+| 24-12-2026 | The texts of WhatsApp messages the company sent a customer are cleared with the customer at 24 months, as what the customer wrote is; the kind of message, its day and its state stay | Lead, from the owner's decision on a customer's files | `fix/fu-joined-retention` |
 | 24-12-2026 | Whoever may make a dealer's order sees that dealer's credit limit and what they owe before making it | Owner | `feat/vs-sales` |
 | 24-12-2026 | The files a customer sent on WhatsApp are deleted with the customer at 24 months, not kept for three years | Owner | `fix/fu-joined-retention` |
 | 24-12-2026 | When a confirmed visit is cancelled and WhatsApp may not be used, the office may call a customer who asked not to be called, once and about that visit alone; the note beside the number stays | Owner | `fix/fu-visit-cancelled` |
