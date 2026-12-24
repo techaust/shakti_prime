@@ -531,3 +531,87 @@ The production build on 3032, signed in as the Project Manager: a computer in li
 - The whole security suite, lint and typecheck were not run again, nor the plans of the reads measured again: the builders' results stand.
 - The message as Meta shows it, and its approval: there is no account.
 - The database on 54332 is used: the tests, a seed and three visits set to confirmed by hand.
+
+### The check of the fixes (24-12-2026, seat 5, lane 946)
+**Verdict: it can go on the merge line. M1 to M4 and L1 to L4 are mended for every case they were found by, and what is left is low.**
+
+Read at `a3c9cdcd2` against `main` at `7ccf03c51` (#485 and #486 in). Shown by running the real commands, event workers, messaging worker and WhatsApp webhook worker on 54332, with WhatsApp stood in for, in a test that is taken away again. Every event was delivered twice.
+
+#### The review's findings
+| | Now | Proof |
+|---|---|---|
+| M1, the wrong day | mended | `app.visits_told()` in 0467, `milestones.ts:236`; the first table below. Three narrow ways are left: N4 |
+| M2, after the visit's time | mended | `visitMessageRefusal()` in `packages/domain/src/projects/visits.ts`; told day 3, moved to day 7 untold, the message waiting past day 3: refused as `visit_time_passed`, one notice |
+| M3, a number out of use | mended | `app.whatsapp_customer_chat()` in 0467; the question answers `no_chat` and one notice comes. A message already waiting when the number is put out of use still hangs: N3 |
+| M4, WhatsApp does not take it | mended | `not-reached.ts`, `send.ts:293`, `webhooks/whatsapp.ts:557`; at once, by a timeout, and reported later (twice): one notice each |
+| L1, one time twice | mended | one message for two visits of one time, also with both cancelled at once and four deliveries at once (6 runs). The mend is silent in one case: N1 |
+| L2, another person of the customer | partly | one visit and one booking message: right. Not when the customer's messages went to two chats: N2 |
+| L3, whoever cancelled has left | mended | `app.notice_visit_cancel_people()`; one notice to the project's owner, also when they left between the sending and WhatsApp's report. That the owner has left too was read, not run: `app.notice_project_people()` then names those who manage the company's projects |
+| L4, an erased customer | mended | the slice's own test with the real erasure commands, run here |
+| L5, a stop between the refusal and the notice | left on purpose | as the lead answered. A failure WhatsApp reports later has no such gap: the report comes again |
+| L6, the client's pack | mended | `exit-gate-actions.md:130`, "approved and chosen for each company" |
+| L7, DATABASE's number | mended, and due again | it says 0466 and 0467, which `main` has given away since: the prep's renumbering |
+
+#### What the customer was told, what the message names, who is told to call
+"Told" is what WhatsApp took and did not report as failed. The visit was told for Sunday and moved to Monday.
+
+| The move's message | Told last | The cancellation names | Office |
+|---|---|---|---|
+| sent | Monday | Monday | nobody |
+| waiting (then refused, `visit_changed`) | Sunday | Sunday | nobody |
+| refused; failed at once; reported failed before the cancel | Sunday | Sunday | nobody |
+| booking template paused, or not chosen | Sunday | Sunday | nobody |
+| the cancel's event handled before the move's | Sunday | Sunday | nobody |
+| moved away and back, all sent | Sunday | Sunday | nobody |
+| **reported failed after the cancellation went** | Sunday | **Monday** (N4) | **nobody** |
+| **sent while the cancel is being handled** | Monday | **Sunday** (N4) | **nobody** |
+
+| Other cases | The customer gets | Office |
+|---|---|---|
+| Project ends: one moved untold, one equal to it, one other, one never told | 1 message, three days, each once | nobody |
+| Project ends after the day told of its first visit has passed | 1 message, the day still ahead | 1 notice, rightly |
+| The same, and the message then fails | nothing | 1 notice, not 2 |
+| Cancellation template not approved, not chosen, or paused while it waits | nothing | 1 notice each |
+| Two people cancel at once (4 runs) | 1 message; one press refused | nobody |
+| One moves while another cancels, two real transactions, both orders (8 runs) | 1 message, always the day told | nobody |
+
+In all 12 runs of two people the crew was told once.
+
+#### New findings
+No critical, high or medium one. All are *confirmed* by a run.
+
+| | Severity | Finding | Failure | Mend |
+|---|---|---|---|---|
+| N1 | low, from L1's mend | **Booked again for its own time, then cancelled again: silence.** `app.visit_times_called_off()` answers `already` when a sent cancellation named that time and no booking message was sent since | A visit is cancelled by mistake and the customer is told. It is booked again for the same time, and the booking message fails, or its template is not chosen, or its event is not handled yet; the office rings instead. It is cancelled again: the question says "The customer is told on WhatsApp.", no message goes, and nobody is told to call. Before the fix round a second message went | A sent cancellation counts only for a visit that was there when it went: compare the visit's `created_at` with the cancellation's `send_attempted_at`. Two visits cancelled together stay one message |
+| N2 | low, what is left of L2 | **Two chats of one customer.** `handleVisitCancelled()` sends one message, to the chat last written to; `app.visits_told()` keeps only the last message of each visit | The booking goes to the farmer, his son writes, and the reminder (or the move) goes to the son. Cancelled: the son is told, the farmer waits. The same when a project ends with one visit told to each, and for two visits of one time. The question says "told", and nobody is asked to call | A message to each chat that was told of a day still ahead; or booking, move and reminder all stay on the visit's first chat. A slice of its own |
+| N3 | low, what is left of M3 | **The number is put out of use while the cancellation waits.** `send.ts:244` throws "WhatsApp is not set up here", and the message stays `queued` | The customer hears nothing and nobody is told. The builder named it as a follow-up, for every message; for this one it breaks "you get a notification" | A template message whose chat's number is out of use is refused and told as other refusals are |
+| N4 | low, what is left of M1 | **The day is judged once, as the message is made.** The last step does not ask `app.visits_told()` again | (a) The move's message is taken and reported failed only after the cancellation went: Monday is named, and the customer knows of Sunday. The same phone will mostly fail the cancellation too, and then the office calls. (b) The move's message is sent in the moment between its check and its claim, while the cancel is handled: Sunday is named, last word Monday. (c) The move's message ends in a timeout, which "does not prove Meta did not deliver it": it counts as not told | For (b), ask again in `app.whatsapp_send_extras()`, and refuse and tell when the day told is no longer among those named. For (a), when a booking reported failed belongs to a cancelled visit, tell the office. For (c), name both days, or leave it |
+| N5 | low | **The question does not know of another visit at the same time.** `app.visit_cancel_check()` does not ask `app.visit_time_taken()`, which the queue does | An engineer and a crew are booked for one time, and one of the two is cancelled. "The customer is told on WhatsApp.", and rightly nothing is sent, since somebody still comes. Only the sentence is untrue | An answer of its own, or no sentence |
+
+**A call though the customer was told** came in one case only: of two visits of one time, the second's event is handled first after that time has come, days late. Not worth a mend.
+
+#### The question before Cancel, against what then happened
+The same in every case above but N1 to N5: `queued` for each message that went, `held`, `not_mapped` and `no_chat` where nothing did, and `not_due` for a visit whose told day had passed. For a project with one such visit and one still ahead it says `queued`, and a message and a notice both come. What happens after the press (a failure, a pause) it cannot know, and then the notice came, but for N3.
+
+#### The two migrations against `main` now
+- **`main` has redefined nothing of this slice's since the merge base `37cee8df4`.** Its new files are 0461 to 0471. None of them names a function, a check or a column that 0466 or 0467 creates, drops or replaces, and none calls one whose arguments change.
+- Found by a search of all of `main`'s migrations: `app.whatsapp_queue_milestone()` is last in 0380, `app.whatsapp_send_extras()` in 0296, `app.field_alert_counts()` in 0401. Compared line by line, only this slice's lines differ; the guards, the company filters and the empty `search_path` stand. The other nine functions are new.
+- **Grants:** the six internal functions are closed to every login role. `app.visit_cancel_check()`, `app.visit_messages_told()` and `app.whatsapp_send_extras()` go to `app_user` and `app_reader`, the queue and `app.notice_visit_cancel_people()` to `app_user`; each is revoked from `public` and `readonly_reporter`. `app.field_alert_counts()` is replaced in place and keeps its grants. The two that are dropped first have theirs written again.
+- **Checks:** the two notice checks were last written in 0387, the refusals in 0182, the two milestone checks in 0200. No value is lost. They gain `visit_cancel_not_told`; `visit_changed` and `visit_time_passed`; `visit_cancelled`.
+
+**For the prep**
+- `main` has its own 0466 and 0467 (`fu_leave_cancel`) and ends at 0471. This slice's two move after it, with DATABASE's lines.
+- A trial merge conflicts in twelve files: the generated ones and the two imports named above, and now also `slot-dialog.tsx`, `en.json`, `help/projects-schedule.md` and `07-security.md`.
+- `slot-dialog.tsx`: both sides stay, this slice's two constants and `main`'s `book()`.
+- `en.json`: `main` moved `noCalls`, `noPhone` and `phoneLoading` of the visit's dialog, and `teamCreate` with its neighbours. Keeping both sides writes those keys twice; keep `main`'s place and add only `noCallsButVisit` there.
+
+#### The tests
+- Run here, all passed: the slice's own two files and the four beside them (`handover-milestones`, `whatsapp-quotes`, `dispatch`, `schedule`), `project-end-visits`, `field-alert-counts`, `grants`, `phase4-sweep`: 740 tests. They hold the new rules for bookings, reminders, quotes, dispatches and the handover on a number out of use.
+- Each of four mends taken out for a moment was caught by `visit-cancelled.test.ts`: the day told (9 tests fail), the clock (3), the failure at once (1), the failure reported later (1).
+- No test holds N1 to N5.
+
+#### Not checked
+- The merged code: `main` is not taken in here. The whole security suite, typecheck, lint, build, journeys and pictures were not run; the fix round's results stand.
+- The screens were not opened. The question was asked through its own query; that its words are drawn was read, in `customer-told.test.tsx`.
+- An assistant's draft reply beside a cancelled visit, and the plans of the reads.
+- The database on 54332 is used: it holds the tests' customers and visits.
