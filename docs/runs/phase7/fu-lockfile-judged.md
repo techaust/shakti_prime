@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lockfile-judged` on GitHub, from `fix/fu-close-out-ci` at `c4cbd0177` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731) and finished by seat 15 (lane 821), Opus 5.6 at high |
-| State | built, both reviews applied, every check run; one point for the lead and two questions for the owner in the report |
-| Next step | the lead's reading, then the owner's `checks-ok` |
+| Usage | briefed by seat 20 (lane 673), Opus 5.6 at high, 23-12-2026; built by seat 10 (lane 685), Opus 5.6 at high; fix round by seat 10 (lane 731) and finished by seat 15 (lane 821), Opus 5.6 at high; the last hole by seat 15 (lane 844), Opus 5.6 at high |
+| State | built, both reviews and seat 6's check applied; two questions for the owner in the report |
+| Next step | a short look at the last change (lane 844), then the owner's `checks-ok` |
 
 ## Brief
 Finding 2 of the last check of [fu-close-out-ci](fu-close-out-ci.md#review). The merge workflow leaves the lockfile out of the checks files (`automerge.yml:107`) because "pnpm checks" it (`:164`). pnpm 12.10.1 does not check enough: with no `package.json` changed, `pnpm install --frozen-lockfile` took a `pnpm-lock.yaml` that puts a committed folder, a committed archive, a git repository, an archive at an address or another registry package in the place of a test runner, and the replacement then ran under the runner's name (the table below). Such a pull request merges today with no label. **Needs:** `fix/fu-close-out-ci` merged first, since this branch starts from it and changes the same definitions. Take `main` in before the first commit, and check the line numbers below again: they are those of `c4cbd0177`.
@@ -426,11 +426,68 @@ The runs over all of `web` and the whole repository are from before the last cha
 
 **For the owner, through the lead** (not answered here)
 1. As before: is the label on this pull request the yes to one more kind of change that waits for `checks-ok`, with a line in DECISIONS by the lead?
-2. Asked again, since the first round's reason for it was untrue ("it is only installed"). With this fix the lockfile alone can no longer put a new command on the path of our scripts. Two things still merge on green with no label:
+2. Asked again, since the first round's reason for it was untrue ("it is only installed"). With this fix the lockfile alone can no longer put a new command on the path of our scripts; on the path of the install scripts it still could, which seat 6 found and the next entry closes, **and the next entry asks this question again.** Two things still merge on green with no label:
    - one more registry package inside another package's entry, at a plain version with its integrity. It runs only if something asks for it by name;
    - **a new direct dependency in a `package.json` at a plain range.** Its commands do go on the path of that package's scripts, before the machine's own programs, `node` among them, so it could answer for each check. That is so on `main` today and is `PACKAGE_KEYS`' matter, which this slice leaves alone. Unlike the lockfile, the `package.json` shows it in one line.
 
    Is each acceptable, or should a new direct dependency wait for the label too? It would then hold back every pull request that adds a package, not Dependabot's bumps.
+
+### 24-12-2026, seat 15 (lane 844): the last hole
+Built in the cloud VM of seat 15, Opus 5.6 at high. Seat 6's two findings are closed as it proposed and the lead decided. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS`, `APPROVED_COMMIT`, the triggers and the permissions are byte for byte `main`'s (`4ca005c5c`), and so are `pnpm-workspace.yaml` and `allowBuilds`.
+
+| # | What was built (`LOCK_KEYS` in `automerge.yml`) |
+|---|---|
+| 1, high | `hasBin` is no plain field any more. A package with commands is listed by its name alone, "`esbuild` has commands", so a bump stays ordinary and a new one waits, before and after the label. Three things beyond the proposal: any value counts, since pnpm took `'true'`, `"true"`, `True` and `yes` too; pnpm's own document is told apart (`document 1 > pnpm has commands`), or an old `pnpm` beside our packages would pass; and a package whose entry is no plain one is not called "gone" |
+| 2, low | A peer pair is listed only where the peer's entry has `hasBin`, whatever its value. Of today's 10 pairs one is left, "`vitest` brings `vite`" |
+
+**The trial with install scripts on,** in a new folder of its own: pnpm 12.10.1 in a network namespace with loopback only, a stand-in registry, an empty store for each run, `allowBuilds` with the four names we allow, and packages made for it under those names whose scripts call `node`, `sh`, `npm` and `pnpm`. Every script and command only writes a line to a file. 65 lockfiles:
+
+| Where the newcomer stands, with a command called `node`, `sh`, `npm` or `pnpm` | What pnpm did | The look |
+|---|---|---|
+| under each of the four allowed packages | the newcomer ran in place of the machine's program; for `node` and `sh` the packages' own scripts never ran | waits |
+| under another package's entry, direct or deeper, and under `optionalDependencies` | the same | waits |
+| as a peer of a direct dependency | the same, and its command came into the workspace `.bin` | waits, by both names |
+| under a workspace package, in the lockfile alone | pnpm refuses it | waits |
+| under a workspace package, named in its `package.json` too | the newcomer ran | waits |
+| the same, `hasBin` left out | nothing ran while installing; the command stood in that package's `.bin` | **merges** (question 2) |
+| anywhere else, `hasBin` left out, empty or `false` | no command anywhere | left out: merges; empty or `false`: waits |
+| a package itself called `node`; `hasBin` in the four other spellings | the newcomer ran | waits |
+
+In every one of the 65 in which a newcomer ran, the look waits. **3,000 random lockfiles** with `hasBin` there, spelled another way or left out: pnpm took 2,832; a command came onto the path of the install scripts in 2,772 and into a workspace `.bin` in 2,284, and the guard named each package and each pair.
+
+**What it costs.** The 32 merged pull requests with a change of the lockfile since 16-10-2026: 24 stay ordinary, 26 before. The two that would now wait too are #315 (maplibre) and #424 (Amplify's adapter), each a new package with commands; none of Dependabot's would. Of the brief's 28, 20 are ordinary and 8 wait. A bump that drops the last version of a package with commands waits as well ("gone"), as any removal does; none of the 32 waits for that alone.
+
+**Each look seen to fail,** one fault at a time in a scratch copy, on the 178 cases that concern the lockfile; none failed with no fault:
+
+| Fault | Failed |
+|---|---|
+| `hasBin` plain again; only where it says `true`; with the package's version | 26; 6; 25 |
+| Scoped names passed over; pnpm's own document not told apart; "gone" for an entry that is no plain one | 5; 2; 11 |
+| A pair for a peer with no commands too; only for one that says `true` | 2; 1 |
+| No pair at all; the optional listed; the direct ones listed; a direct one by its name alone | 16; 2; 3; 2 |
+
+The fault for a peer that says `true` in another way failed nothing at first; its case was missing and is added. The 71 faults of the entry above were not repeated.
+
+**Documents:** SECURITY §8 says what is now true of a package with commands, of one that leaves `hasBin` out and of another version of a package. The sentence in the entry above that seat 6 found untrue is corrected.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `vitest run src/merge-workflows.test.ts` | 537 passed (521 before) |
+| `pnpm typecheck` | 12 of 12 tasks, 11 from the cache |
+| ESLint on the test file | 0 errors, 0 warnings, the error log empty |
+| `pnpm format:check` | clean |
+
+**Not run:** the workflow on GitHub; jq 1.8.1, the runner's; the real registries and our real packages with a newcomer; an install with the store of an earlier one (seat 6 did); Windows; the other tests of `web` and the whole-repository lint, since only the test file and the workflow changed; the security suite and the journeys, which this slice does not touch.
+
+**Follow-up:** a push after the label whose lockfile is byte for byte the approved one still takes the label off when the lockfile cannot be read ("To decide" above: the wider reading, one condition in `PUSH_JUDGE`).
+
+**For the owner, through the lead: question 2 again, as it now stands.** With no label these still merge on green:
+- one more registry package **without a program of its own** inside another package's entry. It runs only if something asks for it by name;
+- a new direct dependency in a `package.json` whose lockfile entry does not say that it has a program. If it has one all the same, that program goes on the path of that package's scripts. The `package.json` shows the name in one line. One that does say so now waits.
+
+Is each acceptable? Recommended: yes.
 
 ## Review
 
