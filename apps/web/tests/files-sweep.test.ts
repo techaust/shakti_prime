@@ -30,7 +30,11 @@ const state = vi.hoisted(
     fails: (name: string, entityId: number) => boolean;
   } => ({ store: undefined, purgeFails: false, fails: () => false }),
 );
-vi.mock('../src/files/store', () => ({ fileStore: () => state.store }));
+vi.mock('../src/files/store', () => ({
+  fileStore: () => state.store,
+  // No S3 here: the store is this test's own.
+  s3Settings: () => undefined,
+}));
 // The import purge is the real one, unless a test has it fail.
 vi.mock('../src/workers/files/purge-imports', async (importOriginal) => {
   const real = await importOriginal<typeof PurgeImports>();
@@ -816,6 +820,33 @@ describe('POST /api/v1/workers/files/sweep', () => {
     expect(answer.packageLabels).toMatchObject({ failed: 0, waiting: 0 });
     expect(Object.keys(answer.retired ?? {}).sort()).toEqual(Object.keys(NONE).sort());
     expect(files.objects.has(sheet.key)).toBe(false);
+  });
+
+  it('holds the store against the rows last of all, and only counts the first time', async () => {
+    const lost = uploadKey(1, 'quote_pdf', newId(), 'application/pdf');
+    files = memoryFileStore(`sweep-${newId().slice(-12)}`);
+    state.store = files;
+    await files.put(lost, PAGE, 'application/pdf');
+    const object = files.objects.get(lost);
+    if (object !== undefined) object.storedAt = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000);
+    const response = await call('{}', sign('{}'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      storedRound: { round: 'finished', deletes: false, listed: 1, deleted: 0, refused: 0 },
+      notDeleted: 0,
+    });
+    expect(files.objects.has(lost)).toBe(true);
+  });
+
+  it('counts the hour as failed when the store does not list its files, every other step done', async () => {
+    files = memoryFileStore(`sweep-${newId().slice(-12)}`);
+    const sheet = await packageLabelsIn(files);
+    state.store = {
+      ...files,
+      list: () => Promise.reject(new Error('the store did not answer a listing')),
+    };
+    expect((await call('{}', sign('{}'))).status).toBe(500);
+    expect(await deletedAt(sheet.id)).toBeInstanceOf(Date);
   });
 
   it('records a sheet the next hour when its bytes went but the record failed', async () => {

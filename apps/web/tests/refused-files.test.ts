@@ -112,7 +112,7 @@ describe('a file the store will not delete', () => {
         daysAgo: 1,
       }),
       'package labels': await file('package_label_sheet', { daysAgo: 31 }),
-      'an upload never finished': await file('expense_receipt', { status: 'pending', daysAgo: 2 }),
+      'an upload never finished': await file('signed_quote', { status: 'pending', daysAgo: 2 }),
       'an import file': await file('import', { daysAgo: 30 }),
       'a call’s recording': await file('call_recording', { daysAgo: 500 }),
       'a call’s transcript': await file('call_transcript', { daysAgo: 500 }),
@@ -278,7 +278,7 @@ describe('a file the store will not delete', () => {
 
 describe('files.file.drop_bytes after a refusal', () => {
   it('leaves the row as it was when the store refuses, for the next hour', async () => {
-    const id = await file('expense_receipt', { status: 'rejected', reason: 'file_infected' });
+    const id = await file('signed_quote', { status: 'rejected', reason: 'file_infected' });
     const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
     const drop = (from: FileStore) =>
       executeCommand(
