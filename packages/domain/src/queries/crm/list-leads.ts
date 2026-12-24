@@ -204,7 +204,7 @@ async function scoreChangers(
  * phone, and whether the number may be offered for a call (not on the do-not-disturb list, and no
  * call consent withdrawn, as Account 360 reads them).
  */
-async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
+export async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
   const a = schema.accounts;
   const ac = schema.accountContacts;
   const c = schema.contacts;

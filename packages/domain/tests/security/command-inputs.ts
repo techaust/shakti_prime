@@ -425,6 +425,14 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // A second person of a customer is added by the person who spoke with them.
+  'crm.contact.add': {
+    entityId: 1,
+    accountId: newId(),
+    name: 'Refused second person',
+    role: 'family',
+    phone: '9800000000',
+  },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',

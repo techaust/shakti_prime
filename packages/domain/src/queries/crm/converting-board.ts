@@ -193,7 +193,7 @@ export async function sizeGapsOf(
  * The leads a quote can be made for now, of those whose size lacks nothing; none for a person who
  * may not make one (`quoteReadinessOf()` asks for these rights).
  */
-async function readyLeads(
+export async function readyLeads(
   ctx: Ctx,
   ids: readonly string[],
   now: Date,
@@ -241,7 +241,7 @@ export function callbacksQuery(ctx: Ctx, ids: readonly string[], ownerId: string
  * Each lead's quote: its newest draft or sent one, else its newest of any state, with the state a
  * person sees (a lapsed draft or sent quote reads as expired).
  */
-async function quotesOf(
+export async function quotesOf(
   ctx: Ctx,
   ids: readonly string[],
   now: Date,
