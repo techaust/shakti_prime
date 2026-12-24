@@ -12957,7 +12957,6 @@
       "giver": {
         "customer": "The customer gives it.",
         "engineer": "The engineer adds it from the site.",
-        "company": "It comes from the electricity company.",
         "team": "Our own team gives it.",
         "authority": "It comes from the electricity company."
       },
@@ -13015,7 +13014,6 @@
       "day": "Approved on",
       "dayHelper": "The day on their letter, as DD-MM-YYYY.",
       "load": "Load they allow (kW)",
-      "loadHelper": "It is fixed once you record the approval.",
       "loadSentWith": "The papers were sent with {load} kW. It is fixed once you record the approval.",
       "reason": "What did they say?",
       "reasonHelper": "Their words, so that the papers can be put right. Between 3 and 300 characters.",
@@ -14232,12 +14230,7 @@
       "busyFor": "{person} already has a visit for {projectNo} at this time.",
       "leave": "{person} is on leave at this time.",
       "training": "{person} is in training at this time.",
-      "other": "{person} is away at this time.",
-      "crew": {
-        "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
-        "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
-        "away": "{person} is away when this crew has a visit ({kind})."
-      }
+      "other": "{person} is away at this time."
     },
     "board": {
       "noEngineers": "People with the Field Engineer role show here once an administrator adds them.",

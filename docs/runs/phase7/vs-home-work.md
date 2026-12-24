@@ -256,4 +256,17 @@ Nineteen reads, each held against the list it opens: this is how a number earns 
 
 The account's 5-hour limit stopped both of this seat's agents until 15:50 UTC; they go on now, and nothing is lost. Lane 952, the six homes: their screens stand and their journeys passed on the computer; next are the phone, the rounds of vs-home and vs-people as they are reported, and the whole suite on a fresh database. It waits for nothing. Lane 880, the review of vs-sales' screens: the app is built and seeded and the drawing's pictures are made; the findings are not written yet. It waits for nothing. Lane 985 was stopped as asked; what it had begun (N1, N2, N4) is on `rescue/seat-1-vs-settings-people`, unfinished.
 
+### 24-12-2026, seat 1: the screens stand; the whole suite and an empty database are asked for (18:35 UTC)
+
+The six homes are on the page and in their journeys, and every check that needs no database has passed on this commit. **Taken in, once each:** `feat/vs-kit-rows` (`786c191b8`, later its review's mends, `86346fe80` and `19c033ca7`), `feat/vs-home` (its fix round, then its reported round, `22b032d6d`), and `feat/vs-visits` (`61116126e`), which was not named: it holds `main` up to #488 with the schedule and the projects already mended against it, so I did not mend them a second time. The areas' own migrations stand after it, 0477 to 0483. **Not taken in:** `feat/vs-people`, whose lane is still at work, and the end of `feat/vs-kit-rows` (`1ce98f083`): what is new there is #489 and `fu-small-ones`, which change the old dispatch page and the old visit form, and those are for `feat/vs-stock` and `feat/vs-visits` to carry over.
+
+| Check | Result |
+|---|---|
+| Typecheck, whole lint, `format:check`, copy lint | passed |
+| Unit tests | contracts 382, db 249, domain 4,663, ui 272, tokens 218, copy-lint 20, voice 51, voice-agent 72, field 591, tally-connector 151 (1 skipped); web 4,044 (1 skipped) and one failure, words nobody says that a merge had brought back, mended and that test run again |
+| Build; `js-budget` | passed; `/home` 183.9 of 185 kB. Five others are over, by the areas meeting (the final report says whose) |
+| On the slot's database before the last merges | `home-day` and `home-work` of the domain, 166 passed; of the web, 56 passed; the six journeys on the computer |
+
+Next: `pnpm test:security` whole on an empty database (54332 holds the migrations under their old numbers), then the journeys on another.
+
 ## Review
