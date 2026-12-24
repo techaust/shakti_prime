@@ -373,7 +373,9 @@ describe('the team in the invitation and Change roles', () => {
   it('says that nobody can say which leads stay where the access goes, to whoever does not see them', () => {
     const current: EntityRoleDto[] = [{ entityId: 1, roleKey: 'sales_team_lead', teamId: TEAM.id }];
     const gone = field({}, { current, openLeads: null });
-    expect(gone).toContain('say if they have open leads in this company. If they do, the leads stay');
+    expect(gone).toContain(
+      'say if they have open leads in this company. If they do, the leads stay',
+    );
     // Not of a company they never worked in, nor to whoever is given the number.
     expect(gone.match(/the leads stay with them/g)).toHaveLength(1);
     expect(field({}, { current, openLeads: [] })).not.toContain('the leads stay with them');
