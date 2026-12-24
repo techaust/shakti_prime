@@ -467,6 +467,8 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
+export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
+export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';

@@ -199,6 +199,7 @@ export const poLines = pgTable(
           and (${t.taxRatePct} is null or ${t.taxRatePct} between 0 and 100)`,
     ),
     index('po_lines_item_idx').on(t.itemId),
+    index('po_lines_tax_rate_idx').on(t.taxRateId),
   ],
 );
 

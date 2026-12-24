@@ -7,13 +7,16 @@ import { PercentSchema } from '../../tax/engine';
 /** A real calendar date, `YYYY-MM-DD`, read in IST like every document date. */
 const EffectiveDate = z.iso.date();
 
-const endsAfterStart = (v: { effectiveFrom: string; effectiveTo?: string | undefined }) =>
-  v.effectiveTo === undefined || v.effectiveTo > v.effectiveFrom;
+/** The last day a rate applies, itself included. A day must follow it, so the last of all is out. */
+const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'a day must follow it' });
+
+const endsOnOrAfterStart = (v: { effectiveFrom: string; lastDay?: string | undefined }) =>
+  v.lastDay === undefined || v.lastDay >= v.effectiveFrom;
 
 /**
  * `tax.rate.set` (design §6, SAL-02): Accounts sets the GST rate of an HSN code or of one item
- * from a date. The rate that was open-ended until then ends where the new one starts; a period
- * that overlaps another rate of the same code or item is refused.
+ * from a date, to its last day or until changed. The rate that applied then ends the day before, and
+ * one still to come follows it; any other overlap with a rate of the same code or item is refused.
  */
 export const SetTaxRateInput = z
   .object({
@@ -21,7 +24,7 @@ export const SetTaxRateInput = z
     itemId: IdSchema.optional(),
     ratePct: PercentSchema,
     effectiveFrom: EffectiveDate,
-    effectiveTo: EffectiveDate.optional(),
+    lastDay: LastDay.optional(),
     /** The notification or circular the rate comes from. */
     sourceRef: z.string().trim().min(1).max(120).optional(),
   })
@@ -30,9 +33,9 @@ export const SetTaxRateInput = z
     error: 'exactly one of hsn or itemId',
     path: ['hsn'],
   })
-  .refine(endsAfterStart, {
-    error: 'the end date must be after the start',
-    path: ['effectiveTo'],
+  .refine(endsOnOrAfterStart, {
+    error: 'the last day must not be before the start',
+    path: ['lastDay'],
   });
 export type SetTaxRateInput = z.infer<typeof SetTaxRateInput>;
 
@@ -48,7 +51,7 @@ export const SetCompositeRuleInput = z
     goodsRatePct: PercentSchema,
     servicesRatePct: PercentSchema,
     effectiveFrom: EffectiveDate,
-    effectiveTo: EffectiveDate.optional(),
+    lastDay: LastDay.optional(),
   })
   .strict()
   .refine(
@@ -57,8 +60,32 @@ export const SetCompositeRuleInput = z
       10_000,
     { error: 'the goods and services shares add up to 100', path: ['servicesSharePct'] },
   )
-  .refine(endsAfterStart, {
-    error: 'the end date must be after the start',
-    path: ['effectiveTo'],
+  .refine(endsOnOrAfterStart, {
+    error: 'the last day must not be before the start',
+    path: ['lastDay'],
   });
 export type SetCompositeRuleInput = z.infer<typeof SetCompositeRuleInput>;
+
+/** Why somebody took a rate or a split back, kept in the activity log. */
+const TakeBackReason = z.string().trim().min(3).max(300);
+
+/**
+ * `tax.rate.take_back`: a rate that no quote, order or purchase order carries is taken away, and the
+ * one before it goes on in its place. One that was used is refused.
+ */
+export const TakeBackTaxRateInput = z
+  .object({ taxRateId: IdSchema, reason: TakeBackReason })
+  .strict();
+export type TakeBackTaxRateInput = z.infer<typeof TakeBackTaxRateInput>;
+
+/** `tax.composite.take_back`: the same for a split of goods and services. */
+export const TakeBackCompositeRuleInput = z
+  .object({ compositeRuleId: IdSchema, reason: TakeBackReason })
+  .strict();
+export type TakeBackCompositeRuleInput = z.infer<typeof TakeBackCompositeRuleInput>;
+
+/** What goes on in the place of what was taken back: null when nothing applies on its first day. */
+export const TakenBackDto = z
+  .object({ id: IdSchema, goesOnId: IdSchema.nullable() })
+  .strict();
+export type TakenBackDto = z.infer<typeof TakenBackDto>;

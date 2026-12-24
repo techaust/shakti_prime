@@ -8,3 +8,6 @@ export type { CompositeParts, CompositeQuery } from './composite';
 export { computeLine } from './compute-line';
 export type { LineInput } from './compute-line';
 export { computeDocument } from './compute-document';
+export { endAfterLastDay, lastDayBefore } from './last-day';
+export { planPeriod, planTakeBack } from './periods';
+export type { PeriodPlan, TakeBackPlan, TaxPeriod } from './periods';

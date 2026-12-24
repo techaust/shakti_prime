@@ -120,7 +120,7 @@ describe('tax.rate.set', () => {
       itemId: null,
       ratePct: '5.00',
       effectiveFrom: day(30),
-      effectiveTo: null,
+      lastDay: null,
     });
     expect(await effectiveTo('tax_rates', first.id)).toBe(day(30));
     expect(recorded.records.map((r) => [r.aggregateId, r.entityId])).toEqual([
@@ -184,7 +184,7 @@ describe('tax.rate.set', () => {
         hsn: code,
         ratePct: '18.00',
         effectiveFrom: day(0),
-        effectiveTo: day(20),
+        lastDay: day(20),
       }),
     ).rejects.toMatchObject({ code: 'validation_failed', details: { reason: 'tax_rate_overlap' } });
     expect(await effectiveTo('tax_rates', open.id)).toBeNull();
@@ -203,9 +203,9 @@ describe('tax.rate.set', () => {
       hsn: code,
       ratePct: '12.00',
       effectiveFrom: day(30),
-      effectiveTo: day(60),
+      lastDay: day(59),
     });
-    expect(bounded).toMatchObject({ effectiveFrom: day(30), effectiveTo: day(60) });
+    expect(bounded).toMatchObject({ effectiveFrom: day(30), lastDay: day(59) });
     const rows = await asMigrator(
       (m) => m<{ rate: string; from: string; to: string | null; source: string | null }[]>`
         select rate_pct::text as rate, effective_from::text as from, effective_to::text as to,
@@ -247,7 +247,7 @@ describe('tax.rate.set', () => {
       { hsn: hsn(), itemId: fx.items.cable, ratePct: '18.00', effectiveFrom: day(0) },
       { hsn: hsn(), ratePct: '118.00', effectiveFrom: day(0) },
       { hsn: hsn(), ratePct: '18.00', effectiveFrom: '2026-02-30' },
-      { hsn: hsn(), ratePct: '18.00', effectiveFrom: day(5), effectiveTo: day(5) },
+      { hsn: hsn(), ratePct: '18.00', effectiveFrom: day(5), lastDay: day(4) },
     ]) {
       await expect(run(accounts, setTaxRate, input)).rejects.toMatchObject({
         code: 'validation_failed',
@@ -287,7 +287,7 @@ describe('tax.composite.set', () => {
       servicesSharePct: '40.00',
       effectiveFrom: day(10),
     });
-    expect(second).toMatchObject({ goodsSharePct: '60.00', effectiveTo: null });
+    expect(second).toMatchObject({ goodsSharePct: '60.00', lastDay: null });
     expect(await effectiveTo('composite_supply_rules', first.id)).toBe(day(10));
     await expect(
       run(accounts, setCompositeRule, { ...split, effectiveFrom: day(10) }),
@@ -296,7 +296,7 @@ describe('tax.composite.set', () => {
       details: { reason: 'composite_rule_overlap' },
     });
     // A bounded split inside the open one: the open split carries on after it (DOM-7).
-    await rule(accounts, { ...split, effectiveFrom: day(20), effectiveTo: day(30) });
+    await rule(accounts, { ...split, effectiveFrom: day(20), lastDay: day(29) });
     expect(await effectiveTo('composite_supply_rules', second.id)).toBe(day(20));
     const after = await asMigrator(
       (m) => m<{ goods: string; services: string; to: string | null }[]>`
@@ -306,7 +306,7 @@ describe('tax.composite.set', () => {
     );
     expect(after).toEqual([{ goods: '60.00', services: '40.00', to: null }]);
     // Close it so no later test of this run meets an open period on this segment.
-    await rule(accounts, { ...split, effectiveFrom: day(40), effectiveTo: day(50) });
+    await rule(accounts, { ...split, effectiveFrom: day(40), lastDay: day(49) });
     await asMigrator(
       (m) => m`delete from composite_supply_rules
                 where segment = ${SEGMENT} and effective_from = ${day(50)}`,
@@ -324,7 +324,7 @@ describe('tax.composite.set', () => {
     };
     const narrow = await createTestPrincipal('accounts', [1]);
     await expect(
-      run(narrow, setCompositeRule, { ...split, effectiveFrom: day(0), effectiveTo: day(5) }),
+      run(narrow, setCompositeRule, { ...split, effectiveFrom: day(0), lastDay: day(4) }),
     ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'tax_group_scope' } });
     await expect(
       asPrincipal(narrow, ({ tx }) =>
@@ -334,7 +334,7 @@ describe('tax.composite.set', () => {
           values (${newId()}, ${SEGMENT}, 70.00, 30.00, 5.00, 18.00, ${day(0)}, ${day(5)}, ${narrow.id})`),
       ),
     ).rejects.toSatisfy(refusedByPolicy);
-    const closed = await rule(accounts, { ...split, effectiveFrom: day(0), effectiveTo: day(5) });
+    const closed = await rule(accounts, { ...split, effectiveFrom: day(0), lastDay: day(4) });
     const changed = await asPrincipal(narrow, async ({ tx }) => {
       const rows = (await tx.execute(sql`
         update composite_supply_rules set goods_rate_pct = 12.00 where id = ${closed.id} returning id
