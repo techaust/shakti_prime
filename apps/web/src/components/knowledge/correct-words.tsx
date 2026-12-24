@@ -72,7 +72,7 @@ export function CorrectWords({
           value={text}
           maxLength={TRANSCRIPT_MAX}
           spellCheck={false}
-          className="field-sizing-content max-h-[60dvh]"
+          className="field-sizing-content max-h-96"
           onChange={(event) => {
             setText(event.target.value);
             onTouched(event.target.value !== before);
