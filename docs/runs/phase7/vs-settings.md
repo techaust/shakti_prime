@@ -460,6 +460,22 @@ A General Manager and a Project Manager open none of these yet: Phones waits for
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a company's bank account overwritten by an older form (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 24-12-2026, the lead: the review of the general settings
+
+A review that looked where money is decided. **All are mended in one round,** H1 first:
+
+1. **H1, the rule in one sentence: a person types and reads the last day a rate applies.** The pages, the dialogs, the help and the trail's words say "Last day"; what the tax engine keeps (the first day it no longer applies) stays as it is and is worked out at one place, both ways. A test on the day itself, the day before and the day after, through the engine and not through the page's own reckoning, for a rate, a split and a rate of a kit; and no two rates stand as applying on one day.
+2. **H2:** by `fix/fu-read-then-done`; the bank account is in this slice's round when its helper is there.
+3. **M1** goes to `fix/fu-person-leaves`, which mends the command; here the sentence, and the way in.
+4. **M2:** the count under *No access* with *Move all leads*. **M3:** the check character is checked, in the one schema everything uses (vendors and customers too; an import says it at the row).
+5. **M4:** each value says what is wrong with it, from the schema; no "some details" where the page knows which.
+6. **M5:** in force first; a start more than a year away is asked about. **M6:** the question names what stops, for whom.
+7. **M7:** a message without a template can be switched off; the command allows it.
+8. **M8:** the one rule of `readUser()` for every read of a person.
+9. **L1 to L7** as the reviewer says. The bank account's and GSTIN's rows of seat 7's second review join this round if they come in time.
+
+Then `report: vs-settings fixes` with your scores and the list of pictures; seat 12 looks again.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
