@@ -11,8 +11,8 @@ import { requireEntity } from './opportunity-shared';
 
 /**
  * How many leads one batch looks at. A lead takes every customer joined into its own with it, so a
- * batch of 250 due leads on groups of three customers stays well under 10 seconds, where 500 did
- * not (docs/runs/phase7/fu-joined-retention.md).
+ * batch of 250 due leads on groups of three customers takes about 7 seconds, where 500 took over
+ * 12 (docs/runs/phase7/fu-joined-retention.md).
  */
 export const LEAD_RETENTION_BATCH = 250;
 
