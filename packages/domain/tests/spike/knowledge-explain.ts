@@ -19,6 +19,7 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import { writeFile } from 'node:fs/promises';
 import { executeQuery } from '../../src/command/execute';
+import { KNOWLEDGE_FARTHEST_MATCH } from '../../src/knowledge/search';
 import { jsonLogger } from '../../src/ports/logger';
 import {
   ITERATIVE_SCAN,
@@ -153,15 +154,27 @@ async function main(): Promise<void> {
     `tele-caller, company 1, iterative scan off: ${String(await found(caller, query, false))}\n`,
   );
 
-  await explain('search, tele-caller, company 1', caller, knowledgeSearchSql(query, 8));
+  await explain(
+    'search, tele-caller, company 1',
+    caller,
+    knowledgeSearchSql(query, 8, KNOWLEDGE_FARTHEST_MATCH),
+  );
   await explain(
     'search, tele-caller, company 1, without the iterative scan',
     caller,
-    knowledgeSearchSql(query, 8),
+    knowledgeSearchSql(query, 8, KNOWLEDGE_FARTHEST_MATCH),
     false,
   );
-  await explain('search, General Manager, company 1', gm, knowledgeSearchSql(query, 8));
-  await explain('search, Executive, all companies', executive, knowledgeSearchSql(query, 8));
+  await explain(
+    'search, General Manager, company 1',
+    gm,
+    knowledgeSearchSql(query, 8, KNOWLEDGE_FARTHEST_MATCH),
+  );
+  await explain(
+    'search, Executive, all companies',
+    executive,
+    knowledgeSearchSql(query, 8, KNOWLEDGE_FARTHEST_MATCH),
+  );
   const list = await asPrincipal(executive, (ctx) => {
     const built = knowledgeListQuery(ctx, undefined).toSQL();
     let text = built.sql;

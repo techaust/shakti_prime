@@ -23,6 +23,7 @@ import {
   VOICE_COMMAND_ACTION_TYPES,
   VOICE_COMMAND_STATES,
   SLA_DISMISS_REASONS,
+  AGENT_ACTION_OVERTAKEN,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -240,6 +241,7 @@ afterAll(closeDb);
 const PAIRS: Record<string, readonly string[]> = {
   agent_actions_autonomy_check: AGENT_AUTONOMY,
   agent_actions_state_check: AGENT_ACTION_STATES,
+  agent_actions_overtaken_by_check: AGENT_ACTION_OVERTAKEN,
   agent_configs_autonomy_check: AGENT_AUTONOMY,
   agent_runs_outcome_check: AGENT_RUN_OUTCOMES,
   // AU1

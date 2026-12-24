@@ -657,10 +657,12 @@ export {
 } from './queries/org/bank-details';
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
-export { customerScope } from './queries/across-companies';
+export { customerScope, readAcrossCompanies } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
+export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
 export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
@@ -677,6 +679,7 @@ export {
   searchQuotes,
 } from './queries/sales/list-quotes';
 export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
   getSalesOrder,
@@ -686,6 +689,15 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  orderSearchWithoutPricesQuery,
+  searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {
   dealerCreditHistory,
@@ -729,6 +741,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -812,6 +825,8 @@ export type {
   SuctionResult,
 } from './sizing';
 export { creditCheck } from './sales/credit-check';
+export { quoteReadiness } from './sales/ready-to-quote';
+export type { QuoteGap, QuoteReadiness, QuoteReadinessFacts } from './sales/ready-to-quote';
 export { commissionAmount } from './sales/commission';
 export type { Commission, CommissionFacts } from './sales/commission';
 export type { CreditFacts, CreditOutcome, CreditRelease } from './sales/credit-check';
@@ -920,12 +935,14 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
   listCompanyFiles,
+  packageLabelsDue,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
@@ -1142,6 +1159,12 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1174,7 +1197,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,
@@ -1581,7 +1604,12 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
-export { projectVisits, projectVisitsQuery, visitContact } from './queries/projects/project-visits';
+export {
+  projectVisits,
+  projectVisitsQuery,
+  visitContact,
+  visitsToCome,
+} from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';

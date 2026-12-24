@@ -20,6 +20,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { conciergeAnswersChats } from '../../ai/concierge/availability';
+import { hideAmounts } from '../../messaging/hidden-amounts';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
 // The WhatsApp reads (docs/03-roadmap-appendix/phase2.md §6.1): the chats waiting for a reply on
 // `/messages`, a customer's chats on Account 360 and the Converting workspace, one chat with a page
@@ -282,10 +284,23 @@ async function shownFiles(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, Sho
   );
 }
 
-function toMessage(row: MessageRow, files: Map<string, ShownFile>): WhatsAppMessageDto {
+/**
+ * A message as the reader sees it. One no person sent (an order's confirmation, a quote, a payment
+ * reminder, an answer) names no amount to a reader of no order's amounts; what a person wrote, the
+ * customer or a colleague, is shown as they wrote it.
+ */
+function toMessage(
+  row: MessageRow,
+  files: Map<string, ShownFile>,
+  noAmounts: boolean,
+): WhatsAppMessageDto {
   const file = row.file_id === null ? undefined : files.get(row.file_id);
+  const shown = (text: string) =>
+    noAmounts && row.direction === 'outbound' && row.sent_by_name === null
+      ? hideAmounts(text)
+      : text;
   const params = Array.isArray(row.template_params)
-    ? row.template_params.filter((p): p is string => typeof p === 'string')
+    ? row.template_params.filter((p): p is string => typeof p === 'string').map(shown)
     : null;
   return WhatsAppMessageDto.parse({
     id: row.id,
@@ -297,7 +312,7 @@ function toMessage(row: MessageRow, files: Map<string, ShownFile>): WhatsAppMess
     templateParams: params,
     isOffer: row.template?.category === 'marketing',
     isHeld: false,
-    body: row.body_masked,
+    body: row.body_masked === null ? null : shown(row.body_masked),
     fileId: row.file_id,
     fileKind: file?.kind ?? null,
     fileState: file?.state ?? null,
@@ -373,9 +388,10 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     purpose: string | null;
   }[];
   const holds = ctx.principal.permissions.some((g) => g.key === 'messaging.send');
+  const noAmounts = readsNoOrderAmounts(ctx.principal);
   return ThreadViewDto.parse({
     thread: toThread(row),
-    messages: page.map((m) => toMessage(m, files)),
+    messages: page.map((m) => toMessage(m, files, noAmounts)),
     nextCursor:
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ t: last.created_text, id: last.id })

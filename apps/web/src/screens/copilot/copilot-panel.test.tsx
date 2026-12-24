@@ -34,12 +34,14 @@ function suggestion(n: number, autonomy: InboxItemDto['autonomy']): InboxItemDto
     accountId: null,
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     summary: [],
     fields: [],
     segment: null,
     note: null,
     consentChannel: null,
+    answers: null,
     createdAt: '2030-03-05T10:00:00.000Z',
   };
 }

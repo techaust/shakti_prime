@@ -224,12 +224,14 @@ const suggestion = (who: Who, n: number): InboxItemDto => ({
   accountId: null,
   assigneeId: null,
   refusalReason: null,
+  visitEnded: false,
   project: null,
   summary: [],
   fields: [],
   segment: null,
   note: null,
   consentChannel: null,
+  answers: null,
   createdAt: NOW,
 });
 const copilotPanel = (who: Who, ...numbers: number[]): CopilotPanelDto => ({

@@ -396,6 +396,12 @@ export const WhatsAppFileStateSchema = z.enum(WHATSAPP_FILE_STATES);
 export type WhatsAppFileState = z.infer<typeof WhatsAppFileStateSchema>;
 
 /**
+ * What stands for an amount of money in a message the platform sent, for a reader who reads no
+ * order's amounts: a private character no message holds, which the web app's server says in words.
+ */
+export const HIDDEN_AMOUNT = '\uE000';
+
+/**
  * A message as the thread shows it: its text masked, a template's name and values, a file
  * (opened only through the file checks), and an outbound one's status and refusal.
  */

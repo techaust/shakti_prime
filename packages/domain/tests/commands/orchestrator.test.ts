@@ -711,7 +711,8 @@ describe('the Orchestrator’s runs', () => {
       ...visitAt(other, '2096-05-05'),
     });
     await run(manager, confirmSlot, { entityId: E, slotId: booked.id });
-    const clash = await propose(VISIT, project, visitAt(project, '2096-05-05'), manager.id);
+    const third = await makeProject();
+    const clash = await propose(VISIT, third, visitAt(third, '2096-05-05'), manager.id);
     expect(clash.outcome).toBe('proposed');
     expect(await actionOf(clash.actionId)).toMatchObject({
       state: 'proposed',

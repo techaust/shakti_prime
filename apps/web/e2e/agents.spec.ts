@@ -83,9 +83,28 @@ test.describe('as a tele-caller', () => {
     await account.goto(href);
     const before = await tasksWithNote(account, note);
 
-    // Keyboard first: focus the card, A approves.
-    await card.focus();
+    // Keyboard first: focus the card, and A asks. Cancel holds the keyboard, so a second A, or
+    // Escape, decides nothing (WCAG 2.2, 2.1.4).
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
+    const question = page.getByRole('dialog', { name: 'Approve this suggestion?' });
+    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    // This suggestion and no other: the list holds several of the same kind for this customer.
+    await expect(question).toContainText('Add a follow-up task. For Kavita Saini.');
+    await expect(question).toContainText(note);
+    await expectNoAxeViolations(page);
+    await page.keyboard.press('a');
+    await expect(question).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(card).toBeFocused();
+    // R asks about rejecting, as A does about approving.
+    await page.keyboard.press('r');
+    await expect(page.getByRole('dialog', { name: 'Reject this suggestion?' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeFocused();
+    await page.keyboard.press('a');
+    await question.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
     await expect(card).toHaveCount(0);
 
@@ -132,10 +151,15 @@ test.describe('as a tele-caller, a suggestion to act on herself', () => {
       const action = request.headers()['next-action'];
       if (request.method() === 'POST' && action !== undefined) sent.push(action);
     });
-    await card.focus();
+    await (await hydrated(card)).focus();
     await page.keyboard.press('a');
     await expect(card).toHaveCount(1);
     await page.keyboard.press('d');
+    const question = page.getByRole('dialog', { name: 'Dismiss this suggestion?' });
+    await expect(question).toContainText('For Kavita Saini.');
+    await expect(question).toContainText(note);
+    expect(sent).toHaveLength(0);
+    await question.getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByText('Dismissed. Nothing was changed.')).toBeVisible();
     await expect(card).toHaveCount(0);
     expect(sent).toHaveLength(1);

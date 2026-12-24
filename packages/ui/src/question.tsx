@@ -1,7 +1,7 @@
 'use client';
 
 import { LoaderCircle } from 'lucide-react';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import type { ReturnFocusTo } from './return-focus';
 import { toast } from './toast';
 
@@ -15,6 +15,19 @@ export interface QuestionReason {
   missingText: string;
 }
 
+/** One thing the act needs, which the caller keeps: a weight, a day, a month, one of a list. */
+export interface QuestionField {
+  label: ReactNode;
+  helper?: ReactNode;
+  /** One control of the kit that takes its name from a `Field`: `Input`, `DateInput`, `Select`. */
+  control: ReactElement;
+  /**
+   * What is wrong with it as it stands, from the first drawing on; nothing when it is right. It is
+   * said after a try, and the act does not run while there is one.
+   */
+  problem?: ReactNode;
+}
+
 export interface QuestionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -24,7 +37,7 @@ export interface QuestionProps {
   detail: ReactNode;
   /** The act in its own words, "Cancel the order", never "Yes". */
   confirmLabel: ReactNode;
-  /** The way out, "Keep the order"; it has the focus when the question opens. */
+  /** The way out, "Keep the order"; it has the focus when the question opens, unless `field` does. */
   keepLabel: ReactNode;
   /** The act cannot be taken back: its button is in the danger colour. */
   serious?: boolean;
@@ -34,6 +47,8 @@ export interface QuestionProps {
   error?: ReactNode;
   /** Runs the act, with the reason without the spaces around it (empty when none is asked). */
   onConfirm: (reason: string) => void;
+  /** Stands above the reason. The question opens on it, unless the act is serious. */
+  field?: QuestionField;
   reason?: QuestionReason;
   /**
    * Where the focus goes after, when what opened the question has gone by then, as a menu's item

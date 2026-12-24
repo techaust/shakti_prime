@@ -1,5 +1,5 @@
 {
-  "id": "6d4dbe7a-94fa-4e9b-a910-d45d9ea5f1bd",
+  "id": "2a61331f-39f7-499d-a798-d0de37061b96",
   "prevId": "23ab0e0a-3874-4011-8e66-2e064784bc07",
   "version": "7",
   "dialect": "postgresql",
@@ -8100,12 +8100,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cancelled_pdf_file_id": {
-          "name": "cancelled_pdf_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -8133,21 +8127,6 @@
           "columns": [
             {
               "expression": "pdf_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "delivery_challans_cancelled_pdf_idx": {
-          "name": "delivery_challans_cancelled_pdf_idx",
-          "columns": [
-            {
-              "expression": "cancelled_pdf_file_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8225,21 +8204,6 @@
           "tableTo": "files",
           "columnsFrom": [
             "pdf_file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "delivery_challans_cancelled_pdf_fk": {
-          "name": "delivery_challans_cancelled_pdf_fk",
-          "tableFrom": "delivery_challans",
-          "tableTo": "files",
-          "columnsFrom": [
-            "cancelled_pdf_file_id",
             "entity_id"
           ],
           "columnsTo": [

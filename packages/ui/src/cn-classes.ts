@@ -55,6 +55,7 @@ const lineStyle = ['solid', 'dashed', 'dotted', 'double', 'hidden', 'none'] as c
 const radius = ['', 'none', 'full', isTshirtSize, ...any] as const;
 const overflow = ['auto', 'hidden', 'clip', 'visible', 'scroll'] as const;
 const align = ['start', 'end', 'center', 'stretch', 'center-safe', 'end-safe'] as const;
+const spread = [...align, 'between', 'around', 'evenly', 'baseline', 'normal'] as const;
 const track = [isInteger, 'none', 'subgrid', ...any] as const;
 const span = ['auto', { span: ['full', isInteger, ...any] }, isInteger, ...any] as const;
 const color = [isAny, ...any] as const;
@@ -105,6 +106,7 @@ export const classConfig = (): Config<string, string> => ({
     'not-sr': ['not-sr-only'],
     'object-fit': [{ object: ['contain', 'cover', 'fill', 'none', 'scale-down'] }],
     ...named(['overflow', 'overflow-x', 'overflow-y'], overflow),
+    ...named(['overscroll'], ['auto', 'contain', 'none']),
     position: ['static', 'fixed', 'absolute', 'relative', 'sticky'],
     ...named(['inset', 'inset-x', 'inset-y', 'top', 'right', 'bottom', 'left'], inset),
     visibility: ['visible', 'invisible', 'collapse'],
@@ -120,14 +122,16 @@ export const classConfig = (): Config<string, string> => ({
     ...named(['col-start'], [isInteger, 'auto', ...any]),
     'row-start-end': [{ row: span }],
     ...named(['gap', 'gap-x', 'gap-y'], space),
-    'justify-content': [
-      { justify: [...align, 'between', 'around', 'evenly', 'baseline', 'normal'] },
-    ],
+    'justify-content': [{ justify: spread }],
+    'align-content': [{ content: spread }],
     'align-items': [{ items: [...align, { baseline: ['', 'last'] }] }],
     ...named(['place-items'], [...align, 'baseline']),
     'align-self': [{ self: ['auto', ...align, { baseline: ['', 'last'] }] }],
     // Space and size
-    ...named(['p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl', 'scroll-mt'], space),
+    ...named(
+      ['p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl', 'scroll-mt', 'scroll-my'],
+      space,
+    ),
     ...named(['m', 'mx', 'my', 'ms', 'me', 'mt', 'mr', 'mb', 'ml'], margin),
     ...named(['size'], sizing),
     ...named(['w'], width),
@@ -232,7 +236,7 @@ export const classConfig = (): Config<string, string> => ({
     'shadow-color': [{ shadow: color }],
     'ring-w': [{ ring: borderWidth }],
     'ring-color': [{ ring: color }],
-    ...named(['opacity'], numbered),
+    ...named(['opacity', 'brightness'], numbered),
     ...named(['filter'], ['', 'none', ...any]),
     ...named(['blur', 'backdrop-blur'], blur),
     ...named(['fill', 'stroke'], ['none', ...color]),
@@ -284,6 +288,7 @@ export const classConfig = (): Config<string, string> => ({
       ],
     ),
     ...named(['pointer-events'], ['auto', 'none']),
+    ...named(['resize'], ['none', '', 'y', 'x']),
     ...named(['select'], ['none', 'text', 'all', 'auto']),
     ...named(['forced-color-adjust'], ['auto', 'none']),
   },
@@ -302,6 +307,7 @@ export const classConfig = (): Config<string, string> => ({
     m: ['mx', 'my', 'ms', 'me', 'mt', 'mr', 'mb', 'ml'],
     mx: ['ms', 'me', 'mr', 'ml'],
     my: ['mt', 'mb'],
+    'scroll-my': ['scroll-mt'],
     size: ['w', 'h'],
     'font-size': ['leading'],
     'line-clamp': ['display', 'overflow'],

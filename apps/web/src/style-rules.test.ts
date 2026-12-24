@@ -1,7 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sunUses, tailwindSizes, tokenBypasses } from '@shakti/ui/class-rules';
+import {
+  sunUses,
+  tailwindSizes,
+  tokenBypasses,
+  tokenNames,
+  unknownTokenClasses,
+} from '@shakti/ui/class-rules';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -13,6 +19,10 @@ function filesUnder(dir: string): string[] {
     return /\.(tsx?|css)$/.test(name) && !name.includes('.test.') ? [path] : [];
   });
 }
+
+const tokens = tokenNames(
+  readFileSync(join(here, '../../../packages/tokens/src/tailwind.css'), 'utf8'),
+);
 
 const sources = filesUnder(here).map((path) => ({
   name: relative(here, path).replaceAll('\\', '/'),
@@ -108,6 +118,14 @@ describe('web source rules', () => {
         (value) => !EXCEPTIONS.some((e) => e.name === name && e.value === value),
       );
       expect({ name, found }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('names no colour or type class a token does not make, which Tailwind drops without a word', () => {
+    for (const { name, text } of sources) {
+      // The design page's contrast table names the tokens themselves, not classes.
+      if (name.endsWith('/contrast-pairs.ts')) continue;
+      expect({ name, found: unknownTokenClasses(text, tokens) }).toEqual({ name, found: [] });
     }
   });
 

@@ -179,12 +179,14 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
       accountId: null,
       assigneeId: null,
       refusalReason: null,
+      visitEnded: false,
       project: null,
       summary: [],
       fields: [{ name: 'title', kind: 'text', value: COPILOT_JOURNEY.followUp, maxLength: 200 }],
       segment: null,
       note: null,
       consentChannel: null,
+      answers: null,
       createdAt: new Date().toISOString(),
     } satisfies CopilotPanelDto['suggestions'][number];
     await signInThroughScreens(page, emailFor(converterKey(projectName())));

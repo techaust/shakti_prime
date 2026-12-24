@@ -41,6 +41,7 @@ export const API_ERROR_REASONS = [
   'file_too_large',
   'files_unavailable',
   'file_missing',
+  'package_labels_deleted',
   'file_upload_mismatch',
   'turnstile_failed',
   'cursor_mismatch',

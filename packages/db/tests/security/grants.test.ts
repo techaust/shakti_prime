@@ -666,6 +666,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
        order by 1
     `);
     expect(rows.map((r) => r.fn)).toEqual([
+      // A customer's orders for whoever dispatches for the company, ids only (beside the four of
+      // `/orders` without prices below).
+      'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
       'app.agent_thread_binding()',
@@ -759,6 +762,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
       'app.job_dispatches(uuid[])',
+      // Where a published vault file of the whole group is kept, signed as its page opens it.
+      'app.knowledge_group_upload(uuid)',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -772,12 +777,20 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // dispatch's payment gate.
       'app.order_dispatch_payment_gate(uuid)',
       'app.order_finance_readable(uuid)',
+      // An order's lines without a price, for whoever dispatches it (with its list and search below).
+      'app.order_lines_without_prices(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
       'app.order_loan_gate(uuid)',
+      'app.order_page_without_prices(smallint,text,boolean,text,timestamp with time zone,uuid,integer)',
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
+      'app.order_search_without_prices(text,integer)',
+      'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
+      // A company's package label files past their 30 days, which the hourly files sweep deletes,
+      // the worker's only.
+      'app.package_labels_due(text,timestamp with time zone,integer)',
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
@@ -788,6 +801,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
+      // What the question before an erasure says of the customers joined into the person's.
+      'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
@@ -877,6 +892,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
+      // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).
+      'app.visit_replies_of_ended_projects(uuid[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).

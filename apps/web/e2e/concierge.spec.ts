@@ -80,6 +80,30 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
   });
 
   test('discards a draft with D, and nothing is sent', async ({ page }) => {
+    // The same draft on the Agent Inbox: beside the message it answers, and edited in a box that
+    // shows all of it.
+    await page.goto('/inbox');
+    const card = page
+      .getByRole('listitem')
+      .filter({ hasText: CONCIERGE_CUSTOMERS[projectName()].discard })
+      .filter({ hasText: 'Reply to a customer on WhatsApp' });
+    await expect(card.getByText('Customer wrote')).toBeVisible();
+    await expect(card.getByText(CONCIERGE_JOURNEY.message)).toBeVisible();
+    await expectNoAxeViolations(page);
+    const edit = await hydrated(card.getByRole('button', { name: 'Edit' }));
+    await edit.click();
+    const dialog = page.getByRole('dialog', { name: 'Change before approving' });
+    await expect(dialog.getByText(CONCIERGE_JOURNEY.message)).toBeVisible();
+    const words = dialog.locator('textarea');
+    await expect(words).toHaveValue(CONCIERGE_JOURNEY.draft);
+    await expect(
+      dialog.getByText('The customer gets these words on WhatsApp.', { exact: false }),
+    ).toBeVisible();
+    expect(await words.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+
     const { chat, draft } = await openDraft(page, 'discard');
     await draft.getByRole('button', { name: 'Discard' }).focus();
     await page.keyboard.press('d');

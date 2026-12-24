@@ -24,7 +24,7 @@ export function AskTurn({
   const cited = [...numbers.keys()];
   return (
     <article className="flex flex-col gap-3">
-      <div className="bg-surface-muted self-end rounded-md px-4 py-2">
+      <div className="bg-surface-2 self-end rounded-md px-4 py-2">
         <p className="sr-only">{t('answer.you')}</p>
         <p className="break-words whitespace-pre-line">{message.question}</p>
       </div>
@@ -51,7 +51,7 @@ export function AskTurn({
                 return (
                   <li
                     key={f.value}
-                    className="border-border bg-surface-muted flex min-w-32 flex-col rounded-md border px-3 py-2"
+                    className="border-border bg-surface-2 flex min-w-32 flex-col rounded-md border px-3 py-2"
                   >
                     <span className="text-lg font-semibold tabular-nums">{f.value}</span>
                     {source?.label === undefined || source.label === null ? null : (

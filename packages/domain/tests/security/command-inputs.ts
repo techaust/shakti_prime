@@ -720,6 +720,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     sensitivity: 'staff_ai_ok',
   },
   'knowledge.file.reindex': { entityId: 1, knowledgeFileId: newId() },
+  'knowledge.file.view': { knowledgeFileId: newId() },
   'knowledge.file.archive': { entityId: 1, knowledgeFileId: newId() },
   // A recording's transcript is corrected by a person (K3).
   'knowledge.transcript.correct': {

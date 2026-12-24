@@ -484,7 +484,10 @@ export const DispatchLineDto = z
     kitName: z.string().nullable(),
     qty: StockQtySchema,
     qtyPicked: StockQtySchema,
-    /** The line's value with GST, for a delivery from `ready` on; never a transfer's. */
+    /**
+     * The line's value with GST, for a delivery from `ready` on, to whoever reads an order's
+     * amounts; never a transfer's.
+     */
     value: z.string().nullable(),
     serials: z.array(z.string()),
   })

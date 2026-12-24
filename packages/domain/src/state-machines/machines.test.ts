@@ -151,6 +151,8 @@ const FIXTURES: Fixture[] = [
     machine: scheduleSlotMachine,
     record: { startsAt: new Date(NOW.getTime() - HOUR) },
     params: { startsAt: new Date(NOW.getTime() + HOUR), reason: 'customer away' },
+    // fu-visits-end: the end of its project cancels a visit still to come.
+    events: { project_end: { record: { startsAt: new Date(NOW.getTime() + HOUR) } } },
   },
   { machine: duplicateCandidateMachine, record: {}, params: {} },
   {
@@ -1131,6 +1133,24 @@ const GUARDS: GuardCase[] = [
     record: { startsAt: new Date(NOW.getTime() + HOUR) },
     code: 'conflict',
     reason: 'slot_not_started',
+  },
+  // fu-visits-end: a visit whose time has come stays when its project ends, and the end says why.
+  {
+    fixture: 'schedule_slot',
+    from: 'confirmed',
+    event: 'project_end',
+    record: { startsAt: NOW },
+    code: 'conflict',
+    reason: 'slot_in_past',
+  },
+  {
+    fixture: 'schedule_slot',
+    from: 'proposed',
+    event: 'project_end',
+    record: { startsAt: new Date(NOW.getTime() + HOUR) },
+    params: { reason: ' ' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   {
     fixture: 'schedule_slot',

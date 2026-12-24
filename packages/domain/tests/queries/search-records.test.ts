@@ -319,6 +319,27 @@ describe('searchRecords: what each role finds in each company', () => {
     expect(found.orders).toEqual([]);
   });
 
+  it('the Inventory Manager finds an order made from a quote, by its number and no more', async () => {
+    const manager = principalFor('inventory_manager', [2], { id: matrix.ownerId });
+    const found = await search(manager, 'MX2');
+    const whole = await search(principalFor('executive', [2], { id: matrix.ownerId }), 'MX2');
+    expect(whole.quotes).not.toEqual([]);
+    expect(found.quotes).toEqual([]);
+    expect(found.orders).not.toEqual([]);
+    expect(found.orders).toEqual(whole.orders);
+    for (const order of found.orders) {
+      expect(Object.keys(order).sort()).toEqual([
+        'customerName',
+        'entityId',
+        'id',
+        'soNo',
+        'state',
+      ]);
+    }
+    const elsewhere = principalFor('inventory_manager', [1], { id: matrix.ownerId });
+    expect((await search(elsewhere, 'MX2')).orders).toEqual([]);
+  });
+
   it('answers quotes, orders and serials as each search alone does', async () => {
     const who = principalFor('executive', ALL_ENTITY_IDS, { id: matrix.ownerId });
     const found = await search(who, 'MX2/Q/2098');

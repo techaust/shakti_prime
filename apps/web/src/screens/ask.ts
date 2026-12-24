@@ -96,3 +96,17 @@ export function answerFigures(answer: string): AnswerFigure[] {
   }
   return out;
 }
+
+const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Ask's address with a conversation open, or with a new one. */
+export const askHref = (conversationId?: string): string =>
+  conversationId === undefined ? '/ask' : `/ask?conversation=${conversationId}`;
+
+/** The conversation an address of Ask names, if it names one. */
+export function askedConversation(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+): string | undefined {
+  const id = params.conversation;
+  return typeof id === 'string' && CONVERSATION_ID.test(id) ? id : undefined;
+}

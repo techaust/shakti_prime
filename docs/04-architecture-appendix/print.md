@@ -10,7 +10,7 @@ Run it with `pnpm spike:print` (once per machine first: `pnpm --filter web exec 
 | Part | Where |
 |---|---|
 | A4 quotation template: the price, how long it holds and whom to ask first, then the lines with a header row repeated on every page, the tax for each rate, the totals, the amount in words, the terms, the bank account and the two places to sign | `apps/web/src/print/quote-template.ts` |
-| The parts every A4 paper is made of: the letterhead and head, the band of answers, the lines, the totals, the cancelled box, the places to sign, and the foot with the company, the paper, its number and "Page 1 of 2" | `apps/web/src/print/paper.ts` |
+| The parts every A4 paper is made of: the letterhead and head, the band of answers, the lines, the totals, the cancelled box, the places to sign, and the foot with the company, the paper, its number, "Page 1 of 2" and, on every page of a cancelled paper, that it is cancelled and the day | `apps/web/src/print/paper.ts` |
 | QR label template, 50 × 25 mm and 100 × 50 mm, one label per page at the stock size | `apps/web/src/print/label-template.ts` |
 | Shared print styles: Inter embedded from local files as data URLs, the light theme's colour tokens generated from `@shakti/tokens`, no dark rules | `apps/web/src/print/styles.ts`, `apps/web/src/print/fonts/` |
 | Rupees with lakh and crore grouping from the money string itself (no floating point), DD-MM-YYYY in IST | `apps/web/src/print/format.ts` |

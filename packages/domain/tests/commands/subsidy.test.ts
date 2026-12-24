@@ -1162,11 +1162,11 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
       await stageAt(projectId, stage);
       expect({ stage, books: (await page()).next?.subsidyStage }).toEqual({ stage, books });
     }
-    // The cancelled project takes no new visit, and still names the two left on the schedule.
+    // The cancelled project takes no new visit, and its end cancelled the two on the schedule.
     await run(manager, cancelSubsidy, { entityId: E, projectId, reason: 'subsidy suite' });
     const ended = await page();
     expect(ended.next).toBeNull();
-    expect(ended.open.map((v) => v.id)).toEqual([booked.id, second.id]);
+    expect(ended.open).toEqual([]);
   });
 
   it('is refused to an engineer and for a request of another company, whose queue never shows it', async () => {
