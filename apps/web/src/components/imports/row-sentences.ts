@@ -3,7 +3,8 @@
 import type { ImplementedImportKind, ImportRowErrorDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { MORE_SITES_MAX } from '../../screens/contract-values';
-import { formatCount, rowProblemKey, type RowFinding } from '../../screens/import-wizard';
+import { formatCount } from '../../screens/format';
+import { rowProblemKey, type RowFinding } from '../../screens/import-wizard';
 import { namesakeWords } from '../../screens/vendor-namesakes';
 
 /**

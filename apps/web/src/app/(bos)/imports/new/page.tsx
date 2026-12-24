@@ -21,16 +21,13 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listImportKinds } from '../../../../actions/imports';
 import { ReadyFileButton, UploadForm } from '../../../../components/imports/upload-form';
-import { ReadAgain } from '../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../components/procurement/read-again';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { addressValue } from '../../../../screens/buying-list';
-import {
-  IMPORT_FIELDS_BY_KIND,
-  isForEveryCompany,
-  REQUIRED_COLUMNS,
-} from '../../../../screens/import-wizard';
+import { isForEveryCompany } from '../../../../screens/import-file';
+import { IMPORT_FIELDS_BY_KIND, REQUIRED_COLUMNS } from '../../../../screens/import-wizard';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';

@@ -32,14 +32,14 @@ import {
   TakenBackStep,
 } from '../../../../../components/imports/end-step';
 import { MatchStep } from '../../../../../components/imports/match-step';
-import { ReadAgain } from '../../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../../components/procurement/read-again';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { addressValue } from '../../../../../screens/buying-list';
 import { addedScreen } from '../../../../../screens/import-added';
+import { mayChange } from '../../../../../screens/import-file';
 import {
-  mayChange,
   rowFilterOf,
   rowParts,
   screenKind,

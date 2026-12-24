@@ -8,7 +8,7 @@ import { notFound } from 'next/navigation';
 import { readPurchaseArrivals } from '../../../../../actions/buying';
 import { getVendor } from '../../../../../actions/procurement';
 import { getPurchaseOrder } from '../../../../../actions/purchase-orders';
-import { ReadAgain } from '../../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../../components/procurement/read-again';
 import {
   OrderBadge,
   OrderBand,

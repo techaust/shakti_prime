@@ -13,7 +13,8 @@ import {
 } from '../../../../actions/buying';
 import { listHubs } from '../../../../actions/inventory';
 import { listVendors } from '../../../../actions/procurement';
-import { MoreRows, ReadAgain } from '../../../../components/procurement/list-parts';
+import { MoreRows } from '../../../../components/procurement/more-rows';
+import { ReadAgain } from '../../../../components/procurement/read-again';
 import { PurchaseList, type PurchaseWorth } from '../../../../components/procurement/purchase-list';
 import { ListFilters, type ListFilter } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';

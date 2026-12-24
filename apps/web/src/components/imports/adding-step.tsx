@@ -6,19 +6,14 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { commitImportJob, getImportJob } from '../../actions/imports';
-import { commitProgress, formatCount, isStalled } from '../../screens/import-wizard';
+import { formatCount } from '../../screens/format';
+import { commitProgress, isStalled } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
-import {
-  ImportSteps,
-  IMPORTS_PATH,
-  PrivacyNotes,
-  useJobLine,
-  useReadAgain,
-  type StepProps,
-} from './job-frame';
+import { ImportSteps, IMPORTS_PATH } from './import-steps';
+import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { checkProgress } from './progress-check';
 
 /** How often the screen asks how far adding has come. */

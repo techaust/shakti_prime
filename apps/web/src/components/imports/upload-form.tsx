@@ -10,14 +10,14 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { getImportReadyFile, startImport } from '../../actions/imports';
 import { sizeParts } from '../../screens/files';
+import { formatCount } from '../../screens/format';
 import {
-  formatCount,
   IMPORT_CONTENT_TYPES,
   importContentType,
   jobHref,
   limitsInWords,
   type UploadLimits,
-} from '../../screens/import-wizard';
+} from '../../screens/import-file';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { saveFile } from '../screens/save-file';
@@ -25,7 +25,7 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { PageProps } from '../shell/page';
-import { ImportSteps, IMPORTS_PATH } from './job-frame';
+import { ImportSteps, IMPORTS_PATH } from './import-steps';
 
 const FORM = 'import-file-form';
 

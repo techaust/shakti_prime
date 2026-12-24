@@ -132,3 +132,6 @@ export function savedLine(
     savedRate: rate == null ? undefined : plainNumber(rate),
   };
 }
+
+/** A line's boxes, named by its item so that a wrong one can take the focus. */
+export const lineBox = (kind: 'qty' | 'rate', itemId: string) => `line-${kind}-${itemId}`;

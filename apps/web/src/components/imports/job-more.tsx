@@ -8,10 +8,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ComponentProps } from 'react';
 import { discardImportJob, rollbackImportJob } from '../../actions/imports';
-import { formatCount } from '../../screens/import-wizard';
+import { formatCount } from '../../screens/format';
 import { useCommand } from '../screens/use-command';
 import { useFailureWords } from '../procurement/failure-words';
-import { IMPORTS_PATH, useReadAgain, type StepProps } from './job-frame';
+import { IMPORTS_PATH } from './import-steps';
+import { useReadAgain, type StepProps } from './job-frame';
 
 /** One line of the menu: the page's own, or one of the two acts that ask first. */
 export type JobMoreItem = MoreItem | 'discard' | 'undo';

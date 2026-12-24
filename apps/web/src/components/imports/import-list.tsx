@@ -4,12 +4,8 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatDateTime } from '../../screens/format';
-import {
-  importStanding,
-  isForEveryCompany,
-  jobHref,
-  screenKind,
-} from '../../screens/import-wizard';
+import { isForEveryCompany, jobHref } from '../../screens/import-file';
+import { importStanding, screenKind } from '../../screens/import-wizard';
 
 /**
  * A tab of Imports: what each file holds, what it still needs or what came of it, whom it is for

@@ -6,7 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listPurchaseWork, readPurchaseOrderWorth } from '../../../../../actions/buying';
 import { getVendor } from '../../../../../actions/procurement';
-import { ReadAgain } from '../../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../../components/procurement/read-again';
 import {
   NewOrderButton,
   VendorOrders,

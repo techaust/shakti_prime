@@ -1,10 +1,16 @@
 import { NextIntlClientProvider } from 'next-intl';
-import type { ComponentProps } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { lazy, type ComponentProps, type ComponentType } from 'react';
+import { text } from 'node:stream/consumers';
+import { prerenderToNodeStream } from 'react-dom/static';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { OrderForm, type VendorSheet } from './order-form';
 
+// As the app loads a part whose code comes on its own: the page waits for it on the server.
+vi.mock('next/dynamic', () => ({
+  default: (load: () => Promise<ComponentType>) =>
+    lazy(() => load().then((part) => ({ default: part }))),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({}) }));
 vi.mock('../../actions/procurement', () => ({ getVendor: vi.fn(), listVendors: vi.fn() }));
 vi.mock('../../actions/purchase-orders', () => ({
@@ -38,8 +44,9 @@ const quotes = [
   },
 ];
 
-function render(props: Partial<ComponentProps<typeof OrderForm>>): string {
-  return renderToStaticMarkup(
+/** The form as the server sends it, with the parts whose code comes on its own. */
+async function render(props: Partial<ComponentProps<typeof OrderForm>>): Promise<string> {
+  const { prelude } = await prerenderToNodeStream(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <OrderForm
         title={words.createTitle}
@@ -51,6 +58,7 @@ function render(props: Partial<ComponentProps<typeof OrderForm>>): string {
       />
     </NextIntlClientProvider>,
   );
+  return text(prelude);
 }
 
 /** The words of the option chosen among the hubs. */
@@ -64,46 +72,47 @@ const draft = (hubId: string) => ({
 });
 
 describe('OrderForm', () => {
-  it('chooses no hub for the person when there is more than one', () => {
-    expect(chosenHub(render({}))).toBe(words.chooseHub);
+  it('chooses no hub for the person when there is more than one', async () => {
+    expect(chosenHub(await render({}))).toBe(words.chooseHub);
   });
 
-  it('takes the only hub there is, and keeps a draft’s own', () => {
-    expect(chosenHub(render({ hubs: [north] }))).toBe('North godown');
-    expect(chosenHub(render(draft('south')))).toBe('South godown');
+  it('takes the only hub there is, and keeps a draft’s own', async () => {
+    expect(chosenHub(await render({ hubs: [north] }))).toBe('North godown');
+    expect(chosenHub(await render(draft('south')))).toBe('South godown');
   });
 
-  it('asks for the hub again when the draft’s own is no longer in use', () => {
-    expect(chosenHub(render(draft('gone')))).toBe(words.chooseHub);
-    expect(chosenHub(render({ hubs: [north], ...draft('gone') }))).toBe(words.chooseHub);
+  it('asks for the hub again when the draft’s own is no longer in use', async () => {
+    expect(chosenHub(await render(draft('gone')))).toBe(words.chooseHub);
+    expect(chosenHub(await render({ hubs: [north], ...draft('gone') }))).toBe(words.chooseHub);
   });
 
-  it('asks which company when there are several, and not when there is one', () => {
+  it('asks which company when there are several, and not when there is one', async () => {
     const companies = [
       { id: 1, name: 'Company one', canRate: true },
       { id: 2, name: 'Company two', canRate: true },
     ];
     const chosen = (html: string) => /<input[^>]*checked=""[^>]*>/.exec(html)?.[0];
-    expect(chosen(render({ companies, entityId: undefined }))).toBeUndefined();
-    expect(chosen(render({ companies, entityId: 2 }))).toContain('value="2"');
-    expect(render({})).not.toContain(words.company);
+    expect(chosen(await render({ companies, entityId: undefined }))).toBeUndefined();
+    expect(chosen(await render({ companies, entityId: 2 }))).toContain('value="2"');
+    expect(await render({})).not.toContain(words.company);
   });
 
-  it('starts with the vendor and the item it is given, with no quantity filled in', () => {
-    const html = render({ sheet, itemId: 'cable' });
+  it('starts with the vendor and the item it is given, with no quantity filled in', async () => {
+    const html = await render({ sheet, itemId: 'cable' });
     expect(html).toContain('value="Rajputana Cables"');
     expect(html).toContain('Cable 6 sq mm');
     expect(/<input[^>]*id="line-qty-cable"[^>]*>/.exec(html)?.[0]).toContain('value=""');
-    expect(render({ sheet, itemId: 'other' })).not.toContain('line-qty');
+    expect(await render({ sheet, itemId: 'other' })).not.toContain('line-qty');
   });
 
-  it('puts the vendor’s quote by the rate for whoever reads rates, and says nothing to others', () => {
-    const quoted = render({ sheet: { ...sheet, quotes } as VendorSheet, itemId: 'cable' });
+  it('puts the vendor’s quote by the rate for whoever reads rates, and says nothing to others', async () => {
+    const quoted = await render({ sheet: { ...sheet, quotes } as VendorSheet, itemId: 'cable' });
     expect(quoted.replaceAll(/<[^>]*>/g, '')).toContain(
       'The quote is ₹68.00, valid until 31-01-2027.',
     );
     expect(/<input[^>]*id="line-rate-cable"[^>]*>/.exec(quoted)?.[0]).toContain('value="68"');
-    const none = render({ sheet, itemId: 'cable', canRate: false });
+    const none = await render({ sheet, itemId: 'cable', canRate: false });
+    expect(none).toContain('Cable 6 sq mm');
     expect(none).not.toMatch(/rate|quote|amount/i);
   });
 });

@@ -11,10 +11,10 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
+import { formatCount } from '../../screens/format';
 import {
   commitProgress,
   failedBatchRange,
-  formatCount,
   rowParts,
   type RowView,
 } from '../../screens/import-wizard';
@@ -24,14 +24,8 @@ import { saveFile } from '../screens/save-file';
 import { Page } from '../shell/page';
 import { Progress } from './adding-step';
 import { hasCorrections, useCorrectionsDownload } from './download-corrections';
-import {
-  ImportSteps,
-  IMPORTS_PATH,
-  LookOnly,
-  PrivacyNotes,
-  useJobLine,
-  type StepProps,
-} from './job-frame';
+import { ImportSteps, IMPORTS_PATH } from './import-steps';
+import { LookOnly, PrivacyNotes, useJobLine, type StepProps } from './job-frame';
 import { JobMore, UndoQuestion, type JobMoreItem } from './job-more';
 import { RowList, RowTabs } from './row-parts';
 

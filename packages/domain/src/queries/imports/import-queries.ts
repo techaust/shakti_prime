@@ -290,8 +290,9 @@ export async function readImportTabs(ctx: QueryContext): Promise<ImportTabsDto> 
 /**
  * The import jobs of one company, or of every company of the request, newest first unless `sort`
  * asks for another column, keyset paginated by the sort value and id (by default on the
- * `(entity_id, created_at)` index); `stage`, `kind` and part of the file's name narrow them. RLS decides the rows; the people who started them are named
- * from `principals`, which every signed-in person reads.
+ * `(entity_id, created_at)` index); `stage`, `kind` and part of the file's name narrow them. RLS
+ * decides the rows; the people who started them are named from `principals`, which every signed-in
+ * person reads.
  */
 export async function listImportJobs(
   ctx: QueryContext,
@@ -307,16 +308,16 @@ export async function listImportJobs(
     column: 'started',
     direction: 'desc',
   });
-  const rows = await ctx.tx
-    .select({
-      job: j,
-      file: { id: f.id, name: f.name, size: f.size, deletedAt: f.deletedAt },
-      sortValue: sortText(order),
-      creator: p.displayName,
-    })
+  // The page's jobs first, from their own table where nothing else is asked: who may read a file is
+  // decided file by file, so the join is kept for the page itself.
+  const sortedBy = input.sort?.column ?? 'started';
+  const jobs = ctx.tx
+    .select({ id: j.id, sortValue: sortText(order) })
     .from(j)
-    .innerJoin(f, eq(f.id, j.fileId))
-    .leftJoin(p, eq(p.id, j.createdBy))
+    .$dynamic();
+  if (input.search !== undefined || sortedBy === 'file') jobs.innerJoin(f, eq(f.id, j.fileId));
+  if (sortedBy === 'startedBy') jobs.leftJoin(p, eq(p.id, j.createdBy));
+  const found = await jobs
     .where(
       and(
         inArray(j.entityId, entityIds),
@@ -332,8 +333,28 @@ export async function listImportJobs(
     )
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+  const ids = found.slice(0, input.limit);
+  const last = ids.at(-1);
+  const rows =
+    ids.length === 0
+      ? []
+      : await ctx.tx
+          .select({
+            job: j,
+            file: { id: f.id, name: f.name, size: f.size, deletedAt: f.deletedAt },
+            creator: p.displayName,
+          })
+          .from(j)
+          .innerJoin(f, eq(f.id, j.fileId))
+          .leftJoin(p, eq(p.id, j.createdBy))
+          .where(
+            inArray(
+              j.id,
+              ids.map((one) => one.id),
+            ),
+          );
+  const byId = new Map(rows.map((row) => [row.job.id, row]));
+  const page = ids.flatMap((one) => byId.get(one.id) ?? []);
   const creators: Record<string, string> = {};
   for (const row of page) {
     if (row.creator !== null) creators[row.job.createdBy] = row.creator;
@@ -343,8 +364,8 @@ export async function listImportJobs(
     creators,
     nextCursor: nextCursor(
       order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.job.id },
+      found.length > input.limit,
+      last === undefined ? undefined : { value: last.sortValue, id: last.id },
     ),
   });
 }

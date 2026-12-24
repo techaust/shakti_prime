@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
-import { ReadAgain } from '../../../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../../../components/procurement/read-again';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';

@@ -9,14 +9,13 @@ import {
   type ImportTemplateDto,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { formatCount } from './format';
+import { fileProblem, fileSize, limitsInWords, mayChange, stepOf, stepStatus } from './import-file';
 import {
   buildMapInput,
   commitProgress,
   draftForFile,
   failedBatchRange,
-  fileProblem,
-  fileSize,
-  formatCount,
   guessColumns,
   IMPORT_FIELDS_BY_KIND,
   initialDraft,
@@ -26,9 +25,7 @@ import {
   importStanding,
   isStalled,
   LEAD_IMPORT_FIELDS,
-  limitsInWords,
   mappingProblems,
-  mayChange,
   ROW_NAMING,
   ROW_VIEWS,
   rowFilterOf,
@@ -38,8 +35,6 @@ import {
   rowParts,
   shownRowState,
   STALL_AFTER_MS,
-  stepOf,
-  stepStatus,
   withDefault,
   withField,
   type MappingDraft,

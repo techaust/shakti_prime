@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { compareQuotes } from '../../../../actions/procurement';
 import { CompareScreen } from '../../../../components/procurement/compare-screen';
-import { ReadAgain } from '../../../../components/procurement/list-parts';
+import { ReadAgain } from '../../../../components/procurement/read-again';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';

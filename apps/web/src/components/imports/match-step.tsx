@@ -11,17 +11,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { mapImportJob, previewImportJob } from '../../actions/imports';
+import { formatCount } from '../../screens/format';
+import { jobHref } from '../../screens/import-file';
 import {
   buildMapInput,
   draftChanges,
   draftForFile,
   fieldOfColumn,
   fittingTemplate,
-  formatCount,
   IMPORT_FIELDS_BY_KIND,
   initialDraft,
   isDefaultable,
-  jobHref,
   mappingProblems,
   REQUIRED_COLUMNS,
   withDefault,
@@ -34,14 +34,8 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import {
-  ImportSteps,
-  IMPORTS_PATH,
-  PrivacyNotes,
-  useJobLine,
-  useReadAgain,
-  type StepProps,
-} from './job-frame';
+import { ImportSteps, IMPORTS_PATH } from './import-steps';
+import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { JobMore } from './job-more';
 
 export interface PipelineChoice {
