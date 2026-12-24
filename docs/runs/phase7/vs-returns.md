@@ -214,4 +214,48 @@ What keeps each from 10:
 - **9:** the table above.
 - **10:** the finder shows deliveries with nothing left to return among the others; and no colour tells an old claim from a new one until the owner sets the days.
 
+#### The figures of the policy
+Measured with the early check's data (10,000 leftovers, a count open at every hub), 100 times each, two rounds; the rows are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
+
+| Read | Who | p95 |
+|---|---|---|
+| `listSurplus` | an Inventory Manager; a Store Manager while hubs are counted | 7.1 ms; 14.2 ms |
+| `listSurplusSuggestions`, 40 items | the same | 8.9 ms; 13.2 ms |
+| the first page of leftovers | the same | 55.4 ms; 94.3 ms, as before |
+
+They go by `surplus_pool_hub_item_idx`, `surplus_pool_suggest_idx` and `surplus_pool_bin_item_idx`; no plan asked for another index.
+
+#### Tests
+- `warranty-product-came` (10), committed failing first: the settlement and the start of a claim by role and company, another vendor's product, one already used, one received too early, two people at once, and the receipt that cannot be reversed.
+- `leftovers-blind` (3), committed failing first: the policy, the two older reads, and who still sees the bin.
+- Web: `screens/returns` (10), `screens/warranty` (5), `returns-screens` (10), `claim-screens` (9). `return-list.test.tsx` went with its component.
+- Journeys: `returns.spec` (8) and `warranty.spec` (5) in each of the three projects, with refusals beside their boxes, a question before unsaved work is lost, a save with no signal, where the keyboard goes after each step, and axe on every page and dialog.
+
+#### Checks
+On 3ba71c518, the last commit with code but the journeys' own, each through the lock:
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`; lint of contracts, db, domain and web, one at a time | passed |
+| `pnpm format:check`, `pnpm copy-lint` | passed |
+| Unit tests | contracts 382, db 240, domain 4,423 passed; web 2,953 passed, 1 skipped, **1 failed, not mine**: `page-actions.test.ts` names `orders/order-without-prices-screen.tsx`, which came with `main`; vs-stock's report has it as its point 2 |
+| `pnpm db:docs`, `machines:docs` | nothing left to commit |
+| Security suite and dbverify by `integrate.sh`, on its own database | INTEGRATION PARTIAL, both rc=0: db 3,904 in 120 files, domain 3,426 in 209, web 878 passed, 3 skipped in 81 |
+| `pnpm --filter web build`, `js-budget` | passed; all 139 pages within their limits |
+| Document links | one finding, `main`'s own: `fu-label-files.md` names `docs/status-23-12` |
+| Lighthouse | not run: CI runs it |
+
+**The final checks found one fault of mine, now mended:** the event of a product found was sent from a helper, so the catalogue named one command where two send it. Both send it themselves now, and `docs/data/events.md` names both.
+
+#### Pictures for the lead's prep
+- **New:** `return-form`, `return-to-decide`, `return-send-dialog`, `leftovers-list`, `warranty-start`, `warranty-send-dialog`, `warranty-answer-dialog`.
+- **To make again:** `returns-list`, `warranty-list`, `warranty-replace-dialog`, `warranty-raise-dialog`, `warranty-claim-closed-gm`.
+- **Deleted, in the three projects:** `returns-sheet-received`, `surplus-list`, `warranty-identify-dialog`, `warranty-settle-dialog`, `warranty-rma-dialog`.
+
+#### Open
+- **For the owner:** after how many days without a vendor's answer does a claim need a person?
+- **For the owner, `checks-ok`:** `js-budget.json` has one new line, `/inventory/warranty/new` at 200 kB: the page is new and weighs 189.7. No other limit changed. `/inventory/returns` stands at 182.7 of 184, so the next thing added there needs a look.
+- **For the lead:** whether the five reads with no screen go; the safeguard on a receipt's reversal; the small helpers `companyOf` and `read`, which `actions/return-work.ts` repeats from `actions/stock-work.ts`.
+- **For vs-stock, seen in passing:** *Adjust stock* asks for a serial number if *Save* is pressed while a scanned one is still being looked up. A page opened with `?act=` drew its form on the server, which React reports as an error in the browser; claims and returns now open it in the browser alone (`use-in-browser.ts`), and dispatch may have the same.
+
 ## Review
