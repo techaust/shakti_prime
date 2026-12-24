@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the review's 12 findings are mended (24-12-2026); the security suite is green on a fresh database; the journeys run once more on the final code |
-| Next step | the journeys, then seat 1's check of the fixes, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | the review's 12 findings are mended and reported (24-12-2026); the security suite and the journeys are green on fresh databases |
+| Next step | seat 1's check of the fixes; then `feat/vs-shell` on `main` first, and the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -360,6 +360,8 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 
 **A command takes one more, optional field:** `pricing.price.set` may be told `draftOnly`. It then holds the list's row against an approval in the same transaction, and refuses a list that is a draft no longer (`price_list_not_draft`; `price_list_closed` when it was withdrawn). The typed list sends it, and Set a price for a draft. Without it the command does what it did, for every other caller. Tests: denied, wrong company, saved, approved or withdrawn meanwhile, a shared list, and two sessions at once in both orders.
 
+**A shared file takes one more option:** `useLeaveGuard(unsaved, { goOnceSaved: true })` in `apps/web/src/components/screens/use-leave-guard.tsx`. A page that saves by itself passes it: what was asked for while something was being saved goes ahead once nothing is unsaved, without an answer. Only the typed list passes it; without it the guard does what it did, for its 12 other callers. Why it was needed stands under the findings.
+
 **The findings.** Short names: `sheet` is `apps/web/src/components/pricing/price-sheet.test.tsx`, `views` and `catalogue` are `price-views.test.ts` and `catalogue-queries.test.ts` in `packages/domain/tests/queries/`, `journey` is `apps/web/e2e/price-master.spec.ts`.
 
 | # | What changed | The test's case, and how it failed before the change |
@@ -377,7 +379,7 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | 11 | The effect is gone; the typed state is written in one place | `sheet`: "marks every price that did not leave, and leaves none on its way", thirty prices with no signal and no pause (fails with the effect put back, which proves the cause the review read from the code) |
 | 12 | Approve waits for what is being saved and looks again when it is confirmed | `sheet`: "waits for a price being saved, and refuses when that fails" (the question was open) |
 
-**The journeys found a fault of this round's own, now mended.** With what is being saved counted as unsaved (3), another view or page pressed at once after a price was held, and forgotten when the save ended: the press did nothing. Now the page opens as soon as the price is saved, and nothing is asked. The question comes when the save fails, or after a second of waiting, and goes away by itself if the save then ends well; a list approved meanwhile keeps the page. For this the shared `components/screens/use-leave-guard.tsx` takes one option, `goOnceSaved`, which only the typed list passes; its 12 other callers are unchanged. `sheet`, "another page chosen while a price is being saved", 4 cases, of which "opens once the price is saved, and nothing is asked" and "is asked about when the save takes long, and opens by itself if it ends well" were seen to fail; and the journey of 10 presses a view at once.
+**The journeys found a fault of this round's own, now mended.** With what is being saved counted as unsaved (3), another view or page pressed at once after a price was held, and forgotten when the save ended: the press did nothing. Now the page opens as soon as the price is saved, and nothing is asked. The question comes when the save fails, or after a second of waiting, and goes away by itself if the save then ends well; a list approved meanwhile keeps the page. This is what the guard's new option is for. `sheet`, "another page chosen while a price is being saved", 4 cases, of which "opens once the price is saved, and nothing is asked" and "is asked about when the save takes long, and opens by itself if it ends well" were seen to fail; and the journey of 10 presses a view at once.
 
 **The same fault elsewhere in the slice:** Set a price, both forms of Dealer credit, the item's form, the kit's form and the pump curve's form now read again what stands after a lost answer, and ask before they are left (`components/sales-lists/after-lost.ts`; `after-lost.test.tsx`, 5 cases, all seen to fail).
 
@@ -404,8 +406,8 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | `pnpm build` | passes |
 | `js-budget` | **fails: 13 pages over by 0.1 to 1.2 kB**; see below |
 | `pnpm test:security` on `65f6682c7`, a fresh database with nothing run before it | **green**: `db` 123 files, 3,924 tests; `domain` 211 files, 3,459; `web` 79 files, 874, and 3 skipped. Changed since, by what the journeys found: `price-sheet.tsx`, `use-typed-prices.ts` and `use-leave-guard.tsx`, all three the browser's own, which no suite on Postgres reads |
-| Journeys, first run on a fresh database, on `80810c179` (six specs and `purchase-orders`, which the name `orders.spec.ts` takes in) | 59 passed and 3 failed in each of the three projects; see below |
-| Journeys on the final code | wait for a fresh database |
+| Journeys on the final code (`1f78258c8`), a fresh database, no retries: `price-master`, `catalogue`, `dealer-credit`, `orders`, `orders-without-prices`, `uat`, `leave-guard`, `purchase-orders` | **green**: 71 passed in light, 71 in dark, 72 on the phone, the signing in of the people included; one journey is for the phone alone and is passed over on the computer |
+| The same but for `leave-guard`, before the last mends (`80810c179`) | 59 passed and 3 failed in each project; see below |
 | Document links | the one broken link is `main`'s (`fu-label-files.md`) |
 
 **An earlier run of the suite, on a used database, found one real fault:** `web`, `settings-page.test.ts` did not know the line Teams, a miss of my merge that `feat/vs-shell` had made good in its own. Its other failures (`alert-counts`, `attendance-review`, `order-views`, `quote-views`, `sync`) came from the journeys' seed and the plan script's 5,000 items on that database, and none came back on the fresh one. So the suite does not pass on a database the journeys were seeded on.
@@ -442,9 +444,9 @@ The weight is the frame's, from the merge: `main` and the new shell both added t
 **The look:** the typed list with a wrong, a saved and a lost price, a list approved while it was typed on, a passed draft, a list in use, the items, the kits, the price lists, one item, Set a price and one dealer, in light and dark at 1280, 400 and 320 px, though not each screen in all six. Two things mended on the way: a lost price no longer leaves an empty line under its box on a phone, and the days above.
 
 **For the prep**
-- `main` has moved to `bbf2ef661` since, with migrations up to 0460, one of them `0460_fu_stock_lists`. Ours stay 0461 to 0463; their journal times must follow it.
+- `main` has moved to `7ccf03c51` since, with migrations up to 0471, and its own 0461 to 0463 among them. Ours (0461 to 0463 here) move after its last one, with later journal times; whatever they define is checked against `main`'s latest first.
 - `js-budget.json` needs the owner's `checks-ok`: new pages, and `/price-master` lower. No limit of a page that existed was raised.
-- `feat/vs-shell` stands at `5935aa194`, not taken in.
+- `feat/vs-shell` stands at `31d8c7713`, not taken in.
 
 ## Review
 
