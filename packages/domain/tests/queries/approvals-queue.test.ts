@@ -551,12 +551,30 @@ describe('the queue of Papers and approvals', () => {
   it('agrees with what each project waits for: the same turn and the same button', async () => {
     // The other two sent approvals stand at a stage that still lacks a paper, which the rule says first.
     expect(await agreesFor(manager)).toBe(11);
-    // What a Field Engineer may do on the page of their own project is what their queue offers.
-    expect(await agreesFor(engineer)).toBe(6);
   });
 
-  /** Each project the reader's list names, said the same by the queue; how many were compared. */
-  async function agreesFor(who: Principal): Promise<number> {
+  it('offers a Field Engineer what the pages of their own projects offer, and never a paper with an identity or bank detail', async () => {
+    // A colleague's check waits for the sign-off: the page says so, and nobody here acts on it.
+    expect(await agreesFor(engineer, [p.checkColleague], [p.sensitive])).toBe(5);
+    // Filing such a paper asks `documents.sensitive.read`, which no Field Engineer holds.
+    const rows = (await queue(engineer, { side: 'waiting' })).rows;
+    expect(rows.find((r) => r.projectId === p.sensitive.id)).toMatchObject({
+      kind: 'paper_to_check',
+      action: null,
+    });
+  });
+
+  /**
+   * Each project the reader's list names, said the same by the queue; how many were compared.
+   * `absent` are those nobody but another person acts on, which the queue leaves out; `apart` are
+   * looked at by the test itself.
+   */
+  async function agreesFor(
+    who: Principal,
+    absent: readonly Made[] = [],
+    apart: readonly Made[] = [],
+  ): Promise<number> {
+    const [without, skipped] = [absent, apart].map((of) => new Set(of.map((one) => one.id)));
     const [todo, waiting] = [await queue(who), await queue(who, { side: 'waiting' })];
     const rows = [...todo.rows, ...waiting.rows];
     const board = await asPrincipalOn(who, 'app_user', (ctx) =>
@@ -573,9 +591,13 @@ describe('the queue of Papers and approvals', () => {
     let compared = 0;
     for (const line of board.rows) {
       const kind = kinds[line.waiting.kind];
-      if (kind === undefined) continue;
-      compared += 1;
+      if (kind === undefined || skipped?.has(line.id)) continue;
       const row = rows.find((r) => r.projectId === line.id && r.kind === kind);
+      if (without?.has(line.id)) {
+        expect([row, line.waiting.action]).toEqual([undefined, null]);
+        continue;
+      }
+      compared += 1;
       expect({ project: line.projectNo, kind, action: row?.action }).toEqual({
         project: line.projectNo,
         kind,

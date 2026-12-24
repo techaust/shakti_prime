@@ -22,9 +22,7 @@ import { useScrolls } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { checkScheduleVisit, moveSlot } from '../../actions/schedule';
-import { formatDate } from '../../screens/format';
-import { istDay } from '../../screens/ist';
+import { checkScheduleVisit } from '../../actions/schedule';
 import {
   bookVisitHref,
   dayOfMonth,
@@ -37,16 +35,14 @@ import {
   visitHref,
   placeOfMove,
   sameMove,
-  weekdayOf,
   type SlotMove,
 } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
-import { ActQuestion } from '../projects/act-question';
 import { useQuery } from '../screens/use-command';
 import { DayColumns, type Ghost } from './day-columns';
+import { MoveQuestion } from './move-question';
 import type { Names } from './use-conflict-words';
 import { useNow } from './use-now';
-import { useClashAtSave } from './use-clash-at-save';
 import { useVisitName } from './use-visit-words';
 import { DraggedVisit } from './visit-card';
 import { WaitingCard, WaitingList, type WaitingCardProps } from './waiting-list';
@@ -334,60 +330,6 @@ function DragWaiting({ entityId, item }: WaitingCardProps) {
       item={item}
       {...listeners}
       className={isDragging ? 'opacity-50' : 'pointer-fine:cursor-grab'}
-    />
-  );
-}
-
-/** The question a free drop asks: where to, when, with whom, and who is told. */
-function MoveQuestion({
-  entityId,
-  visit,
-  to,
-  names,
-  crews,
-  onClose,
-  onMoved,
-  returnFocusTo,
-}: {
-  entityId: number;
-  visit: BoardSlotDto;
-  to: SlotMove;
-  names: Names;
-  crews: Names;
-  onClose: () => void;
-  onMoved: () => void;
-  returnFocusTo: () => readonly (HTMLElement | null | undefined)[];
-}) {
-  const t = useTranslations('schedule.drop');
-  const someone = useTranslations('schedule')('someone');
-  const name = useVisitName()(visit);
-  const clash = useClashAtSave('schedule.form');
-  const who = (to.engineerId === null ? crews[to.crewId ?? ''] : names[to.engineerId]) ?? someone;
-  return (
-    <ActQuestion
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      {...clash.question}
-      action={moveSlot}
-      input={(reason) => ({
-        entityId,
-        slotId: visit.id,
-        ...to,
-        overrideReason: clash.overrideReason(reason),
-      })}
-      title={t('title', {
-        weekday: weekdayOf(istDay(new Date(to.startsAt))),
-        date: formatDate(to.startsAt),
-        time: istTime(to.startsAt),
-        who,
-      })}
-      detail={t(visit.state === 'confirmed' ? 'booked' : 'kept', { name, who })}
-      confirmLabel={t('submitMove')}
-      done={t('done')}
-      onDone={onMoved}
-      returnFocusTo={returnFocusTo}
     />
   );
 }
