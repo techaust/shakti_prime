@@ -728,4 +728,20 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - **8 in part, low:** at 200 % text the card fits, but the sheet still moves sideways, 18 px at 400 px and 98 px at 320 px: the buttons *Add an unlisted item* and *Save and go to the next* do not wrap.
 - **Low, new: "Ready to leave" counts what cannot leave.** The overview's *Ready to leave 1* and the filter of that name hold a dispatch whose row and page say "Cannot leave yet". Call the figure by its state ("Picked"), or count only what nothing holds.
 
-Still to come: the rules taken out one at a time (waits for the lock), the journeys, the scores.
+**Rules taken out one at a time** (20 so far, each put back; the database's on a copy, the code's under the lock; the tests are green before and after):
+
+| Taken out | Who notices |
+|---|---|
+| Picking: the number made whole in the screen or in the box; more than is left let through; the message with the total | `picking-screen`, 1 to 3 cases each |
+| A part of a piece: in picking, counting and adjusting on the screen; in picking and counting on the server | one test each |
+| A new key with each press | 5 cases in 3 files |
+| 0476: my own count told as another's | `stock-counts` (domain) |
+| 0477: any company; the payment left out; the right not asked | 1 to 3 cases of `dispatch-holds` and `dispatch-work` |
+| 0478: what moved during the count left out | 3 cases of `stock-counts` |
+| 0479: the role left out of `blind`, `hidden` or `hides`; the old policy on balances or movements | `stock-two-roles`, 3 to 6 cases |
+| **0479: the old policy on `serials` or on `reservations`** | **nobody, in the six files of the rule; a wider run waits for the lock** |
+| *Save* no longer waits for a code still being looked up | nobody (1,384 cases) |
+
+**Low, a test that depends on the machine's pace:** `counting-screen` ("names the one the records do not know") failed once beside a break that does not touch it: the box is fetched later and `settled()` does not wait for it.
+
+Still to come: the wider run of the breaks nobody noticed, the journeys, the scores.
