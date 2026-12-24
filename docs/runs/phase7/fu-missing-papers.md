@@ -217,4 +217,49 @@ Six files of `packages/domain/tests/commands` write rows out with their random i
 
 ### 24-12-2026, seat 12 (lane 883, cloud): the second review, on `a7389b20f`
 
+**Verdict: it may merge.** No critical, high or medium finding; two low ones, both in tests.
+
+| # | Severity | Where | What is wrong | How confirmed | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | low, this slice | `apps/web/src/workers/outbox.test.ts:30` (the claim's stand-in), for the cases of `nudgeOutbox` | A nudge that never ends hangs the run in place of failing it. With `left > 0` taken out, with the end on an empty claim taken out, or with the hosted return taken out, vitest never answers: the stand-ins give the event loop no turn, so its own time limit cannot fire. In CI the unit job would stand until its time limit and name no test | running: each of the three on a copy of `outbox.ts`, stopped by `timeout` at 45 s | the stand-in throws once `outbox.claims` passes, say, 50, so the named case fails |
+| 2 | low, on `main` before this slice | `0465_fu_missing_papers_project_check.sql:49`, `:52`, `:53`, `:56`, `:61`, `:65` (carried from 0365 unchanged) | Six conditions of the answer, not of the right to ask, can go with no test failing: a paper's company, its requirement, its accepted kind; the survey clause's `site_photos` key, its photo's company, and the photo's removed file. The first matters most: without it a paper a shared customer gave one company would count for another | running: each out alone, on `documents`, `projects`, `subsidy` and (domain) `field-jobs` suites | three cases in `documents.test.ts` for the first three, two in `field-jobs.test.ts` for the key and the removed file; the photo's company repeats its project's |
+
 **Who learns what, before and after** (running, on the slot's database, both texts of the function one after the other, 972 answers of 18 principals): 0465 changes the direct answer of `app.documents_missing()` and nothing else. Every answer of `app.project_missing_documents()`, of the Documents tab's read, of a step marked done, of the ask to the customer and of the Orchestrator's facts is the same as with 0365's text, on `app_user` and, for the reads, `app_reader`.
+
+| Asked straight at the function | Own | A colleague's | Another company's | One that does not exist | Own, with another customer's id |
+|---|---|---|---|---|---|
+| Field Engineer | answered | refused, **was answered** | refused; asked in their own company, **was answered** | refused, **was answered** | refused, **was answered** |
+| Project Manager | answered | answered (the whole company's) | the same | the same | the same |
+| tele-caller, Lead Converter | answered | refused, **was answered**; answered when the customer is theirs, by `documents.read:own`, as the brief says | the same | the same | the same |
+| tele-caller, Cold Caller | refused, as before | refused | refused | refused | refused |
+| Executive | answered | answered | answered in that company; asked in another, refused, **was answered** | refused, **was answered** | refused, **was answered** |
+
+- Nobody lost an answer they had a right to. The only other change is for the General Manager, Accounts, the Orchestrator and the Chief: a project that is not the customer's, or does not exist, is refused.
+- Both pools answer alike.
+
+**Every caller.** SQL: `app.project_missing_documents()` alone, and through it the subsidy triggers (0340, 0359). `packages/domain`: `missingDocuments()` (`queries/documents/documents.ts:136`, called once, with no project, by `actions/documents.ts:62`); through the step's function `move-project.ts:46`, `subsidy.ts:38` (and `subsidy-gates.ts`), `documents/request.ts:97`, `documents/queue.ts:259`, `orchestrator/candidates.ts:208`, `orchestrator-cards.ts:113`. Workers: the Orchestrator's scan and events. The field app: `projects.milestone.complete` through the sync route, the same command. No assistant has a tool that reaches either function; the Orchestrator reads its facts, and may not ask or mark a step done (`people_only`).
+
+**In the browser** (the built app on 3032, seeded, `desktop-light`), the five roles on their own project, a colleague's, another company's and one that does not exist:
+- A page that is not the person's reads "We couldn't find this screen" in every case, and the pages took 170 to 400 ms in no order. An Executive who opens another company's project under the wrong company is told which company it belongs to, which they may read.
+- The ask sent with another project's id in place of their own: "We couldn't find this project. It may belong to another company, or you may not be on it." for a colleague's, another company's and one that does not exist. Naming a company that is not theirs reads "You don't have access to this", whichever project, as on `main`.
+- Straight at the function the refusals are one sentence. A colleague's project with its right customer takes 0.2 ms, the others 0.02 ms: nobody at a screen can tell, and one must already know both ids.
+- The ask: the Field Engineer asked for their own project once; the row names the three papers, one message is queued with the company's template and no provider's id, the earlier ask is closed as replaced, and a second ask that day is refused with "You already asked the customer for this step's documents today". The Cold Caller sees no project; the Lead Converter sees theirs with no ask button.
+- The journeys `projects`, `subsidy`, `documents`, `document-collection` and `field-jobs`, `desktop-light`, pictures not compared: all passed.
+
+**Steps and stages that wait for papers:** the domain suites `projects`, `subsidy`, `documents`, `document-collection`, `field-jobs`, `dcr-loan-gates`, `warranty` and `orchestrator`, 184 passed; web's `sync`, `mobile-sync-record`, `field-jobs`, `customer-documents`, `orchestrator-scan`, `outbox-route`, `outbox-replay` and `handover`, 59 passed, 2 skipped.
+
+**Each condition of the right to ask, out alone** (`documents.test.ts` and the sweep): every one has a named test that fails, 1 to 8 cases each. With 0365's whole text 16 fail, 2 of them the sweep's. After each round the function was put back and its hash compared (`1f31cdc5…`).
+
+**The nudge**, on the real outbox: a worker that always writes another event stopped at 10.3 s (25 events of 0.4 s), one that also always fails at 10.1 s; three nudges at once delivered each event once and left none. With only `QSTASH_TOKEN` set, it delivers here and does nothing hosted, as on `main`; with the queue whole, one call and no claim. A second pass given the whole budget again, one pass only, and no return after the queue's call each fail a named case.
+
+**The brief's Review checklist**
+- Each condition out alone, a named test fails: yes for the right to ask; six of the answer's do not (finding 2).
+- No refusal tells a project that exists from one that does not: holds.
+- Everyone who can finish a step or a stage today still can, the field app's engineer too: holds.
+- From `main`'s latest text, nothing dropped: holds. The text from `return coalesce` on is 0365's byte for byte, the survey photo clause with it; the owner, `security definer`, `stable`, the empty `search_path` and the grants to `app_user` and `app_reader` stand. No other branch on GitHub writes the function.
+- No assertion loosened, only the two named cases have a new limit: holds. Each look has the same pattern as before. `turn-timing` is stricter: a missing step now fails, where it counted as 0. `withoutIds()` takes out only the full shape of an id, so a figure, a key or a phone number stays.
+- The outbox change cannot run hosted, and cannot go on without end: holds.
+
+**Not of this slice:** on a database the suites have run on about twenty times, one paging case of `projects.test.ts` (`:731`) and two of the visits to a Surya Ghar project in `subsidy.test.ts` (`:931`, `:1021`) fail: company 2 then holds more projects (430) than the 100 the paging case and the visits' queue take; the visits' cause is by reading. They passed on the first run.
+
+**Not checked:** the full security suites, the whole lint and typecheck, `desktop-dark` and `phone`, the pictures (no screen changed), the field app itself on a phone, and `channels.spec.ts`. The Orchestrator's cards were read, not opened.
