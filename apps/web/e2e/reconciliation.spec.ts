@@ -319,9 +319,12 @@ test.describe('as Accounts, Tally work', () => {
     await other.close();
 
     await question(page).getByRole('button', { name: 'Undo the match' }).click();
-    await expect(question(page).getByRole('alert')).toContainText('Someone else has changed');
+    await expect(question(page).getByRole('alert')).toContainText(
+      `This record is now matched to ${receipt.soNo} by `,
+    );
+    await expect(question(page).getByRole('alert')).toContainText('Nothing was undone.');
     await expectNoAxeViolations(page);
-    await question(page).getByRole('button', { name: 'Not now' }).click();
+    await question(page).getByRole('button', { name: 'See it now' }).click();
     await expect(question(page)).toHaveCount(0);
     // The list is read again then, and the row of the new match takes the place of the old one, with
     // any menu opened on it meanwhile.

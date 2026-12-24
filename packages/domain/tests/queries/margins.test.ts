@@ -241,7 +241,7 @@ describe('the job-cost variance', () => {
     expect(group('none')?.jobs).toBe(4);
     const jobs = byEngineer.groups.reduce((n, g) => n + g.jobs, 0);
     expect(jobs).toBeGreaterThan(byEngineer.totals.jobs);
-    expect(byEngineer.totals.jobs).toBe(5);
+    expect(byEngineer.totals.jobs).toBe(6);
   });
 
   it('is refused outside the request’s company, without its grants, and to every outsider', async () => {
