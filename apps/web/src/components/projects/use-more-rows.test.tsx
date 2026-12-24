@@ -25,7 +25,12 @@ let next: { first: readonly Row[]; cursor: string | null };
 /** The server draws the first page again. */
 async function draw(first: readonly Row[], cursor: string | null) {
   next = { first, cursor };
+  const asked = reads.action.mock.calls.length;
   await click(button('Drawn again'));
+  // The code that reads the rest again comes when it is first needed.
+  await vi.waitFor(() => {
+    expect(reads.action.mock.calls.length).toBeGreaterThan(asked);
+  });
 }
 
 function List({ first, cursor }: { first: readonly Row[]; cursor: string | null }) {

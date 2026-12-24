@@ -3,10 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
-import { useWaitingWords } from './use-waiting-words';
+import { useBandWords } from './use-band-words';
 
 function Detail({ row }: { row: ProjectBoardRowDto }) {
-  return useWaitingWords().detail(row);
+  return useBandWords().detail(row);
 }
 const detail = (kind: string, reason: string) =>
   renderToStaticMarkup(
