@@ -476,6 +476,10 @@ A review that looked where money is decided. **All are mended in one round,** H1
 
 Then `report: vs-settings fixes` with your scores and the list of pictures; seat 12 looks again.
 
+### 24-12-2026, the lead: the second review, into the same round
+
+4,646 answers and none different; the rest joins the round: **D1 and D3** are H1. **D2:** a rate or a split nobody has used yet (no quote, order, invoice or price that carries it) can be taken back by whoever may set it, with its reason in the trail; one that was used cannot, and the refusal says so; a sooner rate may be set before one that is to come, which then follows it. The command by the recipe of `add-command`, with its denied, wrong-company and happy tests. **D5** is M8, for sign-ins and phones. **D7:** the check character, and a GSTIN another company of the group has is refused by name. **D8:** the trail names what changed of a bank account, never the figures. **D9:** numbers out of use, their reference and the DLT header to `admin.entities.write` alone. **D4 and D6** go to `fix/fu-person-leaves`.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
