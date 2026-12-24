@@ -345,4 +345,9 @@ Read before anything was changed: every commit between the early check and `d709
 | Journeys | `quotes`, `orders` and twelve other specs changed, as `wip` commits | **none was run**; the order held, confirmed and each of its views have no picture; the store's view of an order; a list that fails and comes back |
 | The frame | an earlier `vs-shell` (`739783873`) | `bfd94f74e`: `useSayError()` and `useErrorWords()`, the leave guard's new form, the smaller room for scripts |
 
+### 24-12-2026, seat 18, lane 856: checks so far
+- `pnpm test:security` on the fresh database: `@shakti/db` 122 files, 3,918 tests passed. `@shakti/domain` 212 of 213 files, 3,495 of 3,496 tests passed; the one failure was `several-company-reads.test.ts`, whose list still named the old reads of quotes and orders. The list is mended and that file passes (10). The `web` suite did not start, since the run stops at a failure; it waits for the lock now.
+- `pnpm build` compiled; its script weights, the journeys and the pictures come next.
+- Added meanwhile: `sales-start.spec.ts` (a quote by keyboard alone, a refusal in words, no signal, a quote that ran out, the Store Manager's order) with its fixtures, and `quotes/pages.test.tsx` (a list that could not be read). None of the journeys has run yet.
+
 ## Review
