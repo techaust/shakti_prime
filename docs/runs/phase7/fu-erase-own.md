@@ -222,6 +222,19 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 
 From `fix/fu-joined-retention`, which stands on this branch: `agent-refusals.test.ts` fails nineteen times, since `privacy.request.erase` needs `seen` and `packages/domain/tests/security/command-inputs.ts` does not give it; and `listPrivacyItems` (`actions/privacy.ts`) is missing from `several-company-reads.ts`. Both belong to this fix round, before its report.
 
+### 24-12-2026, the lead: the first review, into this round
+
+Read whole, with every row of 216 tables before and after. Some may be mended by the second review's round already; each is held against the code as it is now, and the report has a row for each. The rulings:
+
+1. **H1:** *Erase what is left* looks at everything of the person again, not at the first run's list; what came meanwhile is asked about like the rest; the case says "all is erased" only after a look that found nothing. While an order is waited for, the customer's page says that this person is to be erased and that nothing new about them is written beyond what the order needs.
+2. **H2:** a record on a number two people have, on whichever lead or customer, is asked about by kind. A number is never a proof of one person when two have it.
+3. **H3:** a paper kept with a joined customer is told in what was kept, in the case and in the answer to the person.
+4. **M1:** a choice stands for the record as it was read; one that changed since is asked again. **M2 and M3:** a GSTIN always raises the question about the customer; a first name of four letters or more, borne by one side only, raises it too; neither ever proves anything.
+5. **L1:** whole words, in audit and import rows too: here, since what it takes is gone for good. **L7:** the counts go with the confirmation (`seen`, as `fix/fu-read-then-done` has it).
+6. **L2 to L6** as the reviewer says.
+
+`feat/vs-shell` is on `main` since 17:48: take `main` in before the last suites. Then `report: fu-erase-own fixes`; both reviewers look once more, each at their own.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 852), Opus 5.6 at high: the first review
