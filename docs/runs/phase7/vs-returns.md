@@ -317,13 +317,23 @@ With them went their contracts, their exports, the helpers only they used and th
 #### Two indexes no read needs now
 - `warranty_claims_entity_created_idx` was made for the claims of every state, and `stock_returns_entity_created_idx` for the returns by time. Neither is in any plan of the early check's figures, and no other read asks for that order. I dropped neither: the lead decides.
 - `surplus_pool_hub_item_idx`, `surplus_pool_entity_state_idx`, `stock_returns_entity_kind_state_idx` and `warranty_claims_list_idx` are each in the plan of a read that stays.
-- No statement of a read that stays was changed, so no plan was made again. The two scripts of plans (`returns-explain`, `warranty-explain`) ask the new reads; I did not run them.
+- No statement of a read that stays was changed. The two scripts of plans now ask the new reads, and both ran to their end on a copy of the test database, as the Inventory Manager under the policies. `returns-explain`, over 60,000 returns and 60,000 leftovers: to do 2.9 ms, the next page 1.6 ms, finished 14.1 ms, leftovers 14.0 ms, of one hub and item 4.3 ms. `warranty-explain`: claims with us 10.4 ms, the next page 12.6 ms, turned down 7.9 ms, a customer's products 3.2 ms. Neither of the two indexes above is in a plan. Another check was running beside them, so the times are not to be read closely.
 
 #### Documents
 [phase3](../../03-roadmap-appendix/phase3.md) and [stock](../../04-architecture-appendix/stock.md) name the removed reads no more, and the two rows of figures of `listSurplus` are out. Run files of earlier slices, and the entries above, keep the names: they say what was so then.
 
 #### Checks
-They are running; the figures follow.
+| Check | Result |
+|---|---|
+| typecheck, format, copy-lint | pass |
+| Lint of contracts, db, domain, web | pass, one package at a time |
+| The 11 test files I touched in domain, on a copy of my database | 141 passed |
+| Unit tests | contracts 382, db 240, domain 4,423 passed; web 2,955 passed (two of them new, for `narrowedRead()`), 1 skipped, **1 failed, not mine**: `page-actions.test.ts`, as in the entry above |
+| `db:docs`, `machines:docs` | no change |
+| build, js-budget | pass, 139 pages within their budget |
+| `returns.spec` and `warranty.spec`, desktop-light, on the empty database, seeded once, no retries | 32 passed |
+| check-doc-links | 1 finding, not mine: `fu-label-files.md` |
+| Security suite in full, dbverify | running; the figures follow |
 
 #### Seen, not touched
 - `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
