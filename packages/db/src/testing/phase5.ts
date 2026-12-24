@@ -1850,7 +1850,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeePageDto: {
     slice: 'HR1',
-    fields: words(`active entityId id items joinedOn leftOn managerName name nextCursor office shiftName
+    fields:
+      words(`active entityId id items joinedOn leftOn managerName name nextCursor office shiftName
       signsIn`),
   },
   EmployeeSheetDto: {

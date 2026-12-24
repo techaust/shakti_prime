@@ -22,10 +22,7 @@ function render(node: ReactNode): string {
 
 const CASUAL = { id: '01990000-0000-7000-8000-00000000d501', name: 'Casual' };
 
-const sheet = (
-  active: boolean,
-  leftOn = active ? null : '2026-11-30',
-): EmployeeSheetDto => ({
+const sheet = (active: boolean, leftOn = active ? null : '2026-11-30'): EmployeeSheetDto => ({
   employee: {
     id: '01990000-0000-7000-8000-00000000d502',
     entityId: 1,
