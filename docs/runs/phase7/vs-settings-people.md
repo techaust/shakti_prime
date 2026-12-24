@@ -445,6 +445,10 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 
 **Pictures that change:** none that is on `main`. At the usual text size no page should look different but for the words of a refusal and *Do not stop* in the menu, which no picture holds. The list for the prep is the one above: seven new, fifteen files removed.
 
+### 24-12-2026, the lead: the check, and the last mends
+
+144 rounds and one winner each time. **N1 to N4 now:** *Do not stop* puts back exactly what stood before the stop, the rule that was coming included, and says so by its amount and month; a rule replaced before it began is never named as gone when it came back. N2 to N4 by the reviewer's fixes, and the two dates that still break come right with the shared rows. Then take `main` in (the menu; `feat/vs-kit-rows` when it is there, else its branch) and `origin/feat/vs-people` as it stands, choose what stands where on a phone, run the suites once and give the list of pictures. `report: vs-settings-people last mends`; it merges behind My people, no further look but the lead's.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
