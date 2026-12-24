@@ -20,6 +20,7 @@ import {
   seedPrivacySharedCustomer,
   seedPrivacySubjects,
   stageId,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -373,7 +374,7 @@ describe('the copy of a customer’s person', () => {
       ['aadhaar', '4321'],
       ['PAN', '5678'],
     ]);
-    expect(text).not.toContain('9012');
+    expect(withoutIds(text)).not.toContain('9012');
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
       expect.arrayContaining(['amount,order,paidOn,source', 'amount,order,remindedOn']),

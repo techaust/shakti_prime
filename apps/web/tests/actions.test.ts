@@ -936,7 +936,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
+      // All twelve random letters: the customer search also finds names spelt alike, and six
+      // letters were spelt like another file's random name about once in a few thousand names.
+      const found = ok(await searchPalette({ q: tag.slice(-12) })).found;
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
       expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);

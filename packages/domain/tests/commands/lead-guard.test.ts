@@ -13,6 +13,7 @@ import {
   principalFor,
   testPhone,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -669,7 +670,7 @@ describe('import batches: their numbers, why one goes row by row, and its time (
         },
       },
     ]);
-    const line = JSON.stringify(log.entries);
+    const line = withoutIds(log.entries);
     expect(line).not.toContain(held.slice(-6));
     expect(line).not.toContain('Logged');
   });

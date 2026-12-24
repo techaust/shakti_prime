@@ -7,7 +7,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { withRequestContext, type RequestContext } from '@shakti/db';
-import { closeDb, principalFor } from '@shakti/db/testing';
+import { closeDb, principalFor, withoutIds } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
 import { executeQuery } from '../../src/command/execute';
@@ -352,7 +352,7 @@ describe('the incentive statements', () => {
       });
       expect([...keys].filter((k) => /phone/i.test(k))).toEqual([]);
       expect(JSON.stringify(report)).not.toContain(data.partnerPhone);
-      expect(JSON.stringify(report)).not.toContain(data.partnerPhone.slice(-4));
+      expect(withoutIds(report)).not.toContain(data.partnerPhone.slice(-4));
     }
   });
 
@@ -477,7 +477,7 @@ describe('no RP1b figure in a log line', () => {
       name: 'homeMargins',
       logger,
     });
-    const text = JSON.stringify(logger.entries);
+    const text = withoutIds(logger.entries);
     expect(logger.entries).toHaveLength(3);
     for (const figure of ['10000', '8000', '14500', '500.00', '300.00', data.tag]) {
       expect(text).not.toContain(figure);

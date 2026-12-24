@@ -12,6 +12,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -578,6 +579,6 @@ describe('hr.attendance.review', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.after).toContain('"decision": "accepted"');
-    expect(rows[0]?.after).not.toMatch(/lat|lng|distance|900/);
+    expect(withoutIds(rows[0]?.after)).not.toMatch(/lat|lng|distance|900/);
   });
 });

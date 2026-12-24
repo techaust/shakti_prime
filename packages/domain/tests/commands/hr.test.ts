@@ -19,6 +19,7 @@ import {
   createTestUser,
   principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -193,10 +194,10 @@ describe('hr.employee.create, .update and .deactivate', () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]?.after).toContain('"phoneOnRecord": true');
-    expect(rows[0]?.after).not.toMatch(/3210|98765/);
+    expect(withoutIds(rows[0]?.after)).not.toMatch(/3210|98765/);
     // What the call was given keeps only whether a phone came, never its last digits (finding 5).
     expect(rows[0]?.input).toContain('"phoneOnRecord": true');
-    expect(rows[0]?.input).not.toMatch(/3210|98765|"phone"/);
+    expect(withoutIds(rows[0]?.input)).not.toMatch(/3210|98765|"phone"/);
   });
 
   it('an edit keeps a shift since archived and a manager who has left (review finding 1)', async () => {

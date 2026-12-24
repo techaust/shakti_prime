@@ -15,6 +15,7 @@ import {
   createTestUser,
   principalFor,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import {
   createSignInGuard,
@@ -1822,11 +1823,12 @@ describe('no token reaches a log, the audit trail or Sentry', () => {
       expect(logs).not.toContain(refreshTokenHash(token));
       expect(trail).not.toContain(refreshTokenHash(token));
     }
-    // Nor any code a phone sent (SR1-M1).
+    // Nor any code a phone sent (SR1-M1): six digits, which an id of the trail may hold.
     expect(codesSent.length).toBeGreaterThan(5);
+    const outsideIds = withoutIds(trail);
     for (const code of codesSent) {
       expect(logs).not.toContain(`"${code}"`);
-      expect(trail).not.toContain(code);
+      expect(outsideIds).not.toContain(code);
     }
   });
 
