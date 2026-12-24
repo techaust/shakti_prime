@@ -13,9 +13,13 @@ export const rupees = (amount: string): string => shortRupees(formatRupees(amoun
 export async function homeWords(now: Date) {
   const t = await getTranslations('home.waiting');
   const steps = await getTranslations('projects.defaultSteps');
+  const isToday = (iso: string) => istDay(new Date(iso)) === istDay(now);
   return {
+    /** A time after "since" or "before": the hour of today, or the date. */
+    time: (iso: string): string => (isToday(iso) ? formatTime(iso) : formatDate(iso)),
+    /** A time that ends a sentence: "at 10:35", "on 22-12-2026". */
     when: (iso: string): string =>
-      istDay(new Date(iso)) === istDay(now)
+      isToday(iso)
         ? t('when.time', { time: formatTime(iso) })
         : t('when.day', { date: formatDate(iso) }),
     who: ({ name, place }: { name: string | null; place: string | null }): string =>

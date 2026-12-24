@@ -9,7 +9,13 @@ import { customerHref } from '../../screens/customers';
 import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatTime } from '../../screens/format';
 import type { DaySection } from '../../screens/home';
-import { callersWithCallsDue, dayFrame, mergeLanes, minutesToday } from '../../screens/home-day';
+import {
+  callersWithCallsDue,
+  dayFrame,
+  hoursBeside,
+  mergeLanes,
+  minutesToday,
+} from '../../screens/home-day';
 import {
   homeListHref,
   lineHref,
@@ -88,10 +94,9 @@ export async function HomeDay({
     isLead ? readTeamQueues() : undefined,
     readNow(),
   ]);
-  if (!day.ok || !waiting.ok) {
-    return <FailedPart part="day" failure={firstFailure(day, waiting)} />;
-  }
-  if (queues?.ok === false) return <FailedPart part="day" failure={queues.failure} />;
+  // What waits and the team's queues say so in their own place when they cannot be read; the day's
+  // own lanes stand without them.
+  if (!day.ok) return <FailedPart part="day" failure={firstFailure(day)} />;
   const t = await getTranslations('home.day');
   const words = await homeWords(now);
   const nowMinute = minutesToday(now.toISOString(), now) ?? 0;
@@ -146,7 +151,7 @@ export async function HomeDay({
     };
   };
 
-  const lines = waitingLines(waiting.data);
+  const lines = waitingLines(waiting.ok ? waiting.data : []);
   const waits = await getTranslations('home.waiting.kind');
   const lanes: DayLane[] = mergeLanes(day.data.lanes).map((lane) => {
     const rule = LANES[lane.lane];
@@ -170,7 +175,7 @@ export async function HomeDay({
   });
   // A caller's late first calls stand on the caller's own lane, where the late call is.
   const first = await getTranslations('home.day');
-  for (const q of callersWithCallsDue(queues?.data ?? [])) {
+  for (const q of callersWithCallsDue(queues?.ok === true ? queues.data : [])) {
     if (q.late === 0) continue;
     const mark: DayMark = {
       id: `late-${q.callerId}`,
@@ -220,7 +225,7 @@ export async function HomeDay({
         label={t('line')}
         from={frame.from}
         to={frame.to}
-        hours={frame.hours.map((at) => ({ at, text: clock(at) }))}
+        hours={hoursBeside(frame.hours, nowMinute).map((at) => ({ at, text: clock(at) }))}
         now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
         lanes={lanes}
         emptyText={t('empty')}

@@ -33,6 +33,8 @@ import { homeWords } from './words';
 
 /** How many of Converting's next steps Home names before it says how many there are. */
 const STEPS_SHOWN = 5;
+/** How far the assistants' open suggestions are counted (`INBOX_COUNT_LIMIT`). */
+const COUNTED_TO = 100;
 
 const sum = (numbers: readonly number[]) => numbers.reduce((n, x) => n + x, 0);
 
@@ -98,7 +100,10 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
             key={`${step.opportunityId}-${step.rule}`}
             icon={late ? <CallIcon /> : <WaitsIcon />}
             title={who}
-            detail={t(step.rule, { when: step.at === null ? '' : words.when(step.at) })}
+            detail={t(step.rule, {
+              when: step.at === null ? '' : words.when(step.at),
+              time: step.at === null ? '' : words.time(step.at),
+            })}
             {...(late ? { lateText: say('late') } : {})}
             action={
               <LineButton
@@ -189,8 +194,8 @@ export async function HomeWaits({
   /** A part whose own read failed says so in its place, so the list is never called empty. */
   const failures = [
     { part: 'calls' as const, failure: caller?.ok === false ? firstFailure(caller) : undefined },
-    { part: 'queues' as const, failure: queues?.ok === false ? queues.failure : undefined },
-    { part: 'steps' as const, failure: steps?.ok === false ? steps.failure : undefined },
+    { part: 'queues' as const, failure: queues?.ok === false ? firstFailure(queues) : undefined },
+    { part: 'steps' as const, failure: steps?.ok === false ? firstFailure(steps) : undefined },
     {
       part: 'suggestions' as const,
       failure: inbox?.ok === false ? firstFailure(inbox) : undefined,
@@ -231,6 +236,11 @@ export async function HomeWaits({
       primary={lead && i === 0}
     />
   );
+  // The count stops at a hundred, as the top bar's does.
+  const asked =
+    suggestions >= COUNTED_TO
+      ? t('waiting.suggestionsMany', { count: COUNTED_TO - 1 })
+      : t('waiting.suggestions', { count: suggestions });
   const late = lines.filter((l) => l.late);
   const other = lines.filter((l) => !l.late);
   const total = (n: number) => (n > 0 ? { note: formatCount(n) } : {});
@@ -308,13 +318,13 @@ export async function HomeWaits({
           {suggestions === 0 ? null : (
             <TodoItem
               icon={<InboxIcon />}
-              title={t('waiting.suggestions', { count: suggestions })}
+              title={asked}
               detail={t('waiting.suggestionsDetail')}
               action={
                 <LineButton
                   href="/inbox"
                   word={t('waiting.button.inbox')}
-                  what={t('waiting.suggestions', { count: suggestions })}
+                  what={asked}
                   primary={primaryHere && lines.length === 0}
                 />
               }

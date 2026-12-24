@@ -40,7 +40,7 @@ import {
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { anyHolds, can, inEach } from './home-support';
-import { requestMeta, sessionSectionEntities, signedIn, signedInIn } from './support';
+import { requestMeta, sessionSectionEntities, signedIn, signedInIn, testNow } from './support';
 
 /**
  * The reads of the home page's sections (docs/03-roadmap-appendix/phase1.md §9): thin wrappers over
@@ -50,13 +50,14 @@ import { requestMeta, sessionSectionEntities, signedIn, signedInIn } from './sup
 
 /** The caller's queue summary and calls today, in the companies where the person is a caller. */
 export async function homeCaller(): Promise<ActionResult<CallerHomeDto[]>> {
-  return toResult('homeCaller', () =>
-    inEach('caller', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeCallerQuery(context), {
+  return toResult('homeCaller', async () => {
+    const now = await testNow();
+    return inEach('caller', (principal, scope) =>
+      executeQuery(principal, scope, (context) => homeCallerQuery(context, now), {
         name: 'homeCaller',
       }),
-    ),
-  );
+    );
+  });
 }
 
 /**

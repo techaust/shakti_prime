@@ -62,8 +62,8 @@ export async function OrdersConfirmed() {
           label={t('count')}
           value={formatCount(month.orders.now)}
           comparison={compare(orders, {
-            up: t('more', { count: orders.by }),
-            down: t('fewer', { count: orders.by }),
+            up: t('more', { count: formatCount(orders.by) }),
+            down: t('fewer', { count: formatCount(orders.by) }),
           })}
         />
       </Figures>
@@ -175,7 +175,8 @@ export async function MoneyToComeIn() {
   const dues = await readPastDue();
   if (!dues.ok) return <FailedPart part="money" failure={firstFailure(dues)} />;
   const due = addPastDue(dues.data);
-  if (due === undefined) return null;
+  const oldest = due?.buckets.at(-1);
+  if (due === undefined || oldest === undefined) return null;
   const t = await getTranslations('home.money');
   return (
     <Section title={t('title')}>
@@ -204,7 +205,11 @@ export async function MoneyToComeIn() {
           </Figures>
           <BarChart
             caption={t('caption')}
-            summary={t('summary')}
+            summary={
+              Number(oldest.amount) > 0
+                ? t('summary', { amount: rupees(oldest.amount), days: oldest.from })
+                : t('summaryNone', { days: oldest.from })
+            }
             nameLabel={t('age')}
             valueLabel={t('amount')}
             bars={due.buckets.map((b) => ({
@@ -243,7 +248,13 @@ export async function LateProjects() {
     <Section
       title={t('title')}
       {...(count > rows.length
-        ? { link: <Link href={homeListHref('projects_late')}>{t('link', { count })}</Link> }
+        ? {
+            link: (
+              <Link href={homeListHref('projects_late')}>
+                {t('link', { count: formatCount(count) })}
+              </Link>
+            ),
+          }
         : {})}
     >
       {count === 0 ? (

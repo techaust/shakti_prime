@@ -65,6 +65,7 @@ async function recordWords(
     from: row.from === null ? '' : formatDate(row.from),
     to: row.to === null ? '' : formatDate(row.to),
     when: words.when(row.at),
+    time: words.time(row.at),
   };
   const detail =
     kind === 'purchase_orders_to_approve' && row.amount !== null
@@ -160,14 +161,34 @@ export async function WaitingLineItem({
       ? [say('nobody', { count: p.count })]
       : [say('people', { name: p.name, count: p.count })],
   );
+  const days = first?.days ?? null;
+  // Who they are, where the line does not already say who has them.
+  const names = [...new Set(line.rows.flatMap((r) => r.name ?? []))].slice(0, 2);
+  const more = count - names.length;
+  const named =
+    names.length === 0 || have.length > 0
+      ? []
+      : [
+          more > 0
+            ? say('namesMore', { names: names.join(', '), count: more })
+            : say('names', { names: names.join(', ') }),
+        ];
   const detail: ReactNode =
     one?.detail ??
     [
-      say(`kind.${kind}.details`, { when: words.when(line.at) }),
+      ...named,
+      // "The oldest is 9 days late" already says since when.
+      ...(line.late && days !== null && days > 0
+        ? []
+        : [
+            say(`kind.${kind}.details`, {
+              when: words.when(line.at),
+              time: words.time(line.at),
+            }),
+          ]),
       ...(have.length === 0 ? [] : [`${have.slice(0, 4).join(', ')}.`]),
       ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
     ].join(' ');
-  const days = first?.days ?? null;
   const late = !line.late
     ? undefined
     : line.past > 0

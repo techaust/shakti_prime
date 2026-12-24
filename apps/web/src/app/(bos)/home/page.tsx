@@ -315,6 +315,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         />
       ) : view === 'figures' ? (
         <>
+          <BriefingPart companies={companies} links={checkLinks(access.principal, [])} />
           {steers.includes('manager') ? <ManagerPart companies={companies} /> : null}
           {steers.includes('executive') ? (
             <>
@@ -344,6 +345,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
                     <BriefingPart
                       companies={companies}
                       links={checkLinks(access.principal, sections)}
+                      short
                     />
                   </HomePart>
                 )}

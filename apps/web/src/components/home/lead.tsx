@@ -54,7 +54,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
     readTeamQueues(),
   ]);
   if (!teams.ok) return <FailedPart part="callers" failure={teams.failure} />;
-  if (!queues.ok) return <FailedPart part="callers" failure={queues.failure} />;
+  if (!queues.ok) return <FailedPart part="callers" failure={firstFailure(queues)} />;
   const t = await getTranslations('home.callers');
   const p = await getTranslations('home.progress');
   const names = await getTranslations('targets.metric');

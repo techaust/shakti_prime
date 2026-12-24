@@ -28,7 +28,7 @@ export async function WeekSoFar() {
     const { by, sense, went } = beside(figure.now, figure.before);
     const text = went === undefined ? 'same' : went === 'up' ? 'more' : 'fewer';
     return {
-      text: t(text, { count: by, weekday }),
+      text: t(text, { count: formatCount(by), weekday }),
       sense,
       ...(went === undefined ? {} : { went }),
     };

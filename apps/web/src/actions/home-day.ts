@@ -2,6 +2,7 @@
 
 import {
   HomeListInput,
+  type ConvertingBoardDto,
   type HomeLaneDto,
   type HomeOrdersByDayDto,
   type HomePastDueDto,
@@ -9,6 +10,7 @@ import {
   type HomeWaitingDto,
   type HomeWaitingRowDto,
   type HomeWeekDto,
+  type TeamQueueDto,
 } from '@shakti/contracts';
 import {
   executeQuery,
@@ -22,6 +24,8 @@ import {
   homeTeamCallbacks,
   homeVisits,
   homeWeek,
+  listTeamQueues,
+  loadConvertingBoard,
 } from '@shakti/domain';
 import { DAY_SECTIONS, type DaySection } from '../screens/home';
 import { KINDS_OF_SECTION, LINE_ONLY_KINDS, type WaitingPart } from '../screens/home-waiting';
@@ -194,6 +198,26 @@ export async function homeProjectsLate(): Promise<ActionResult<HomeWaitingDto[]>
   return toResult('homeProjectsLate', () =>
     eachWhereAllowed('executive', 'homeProjectsLate', (context, now) =>
       HOME_WAITING_READS.projects_late(context, {}, now),
+    ),
+  );
+}
+
+/** The queue of every caller of the lead's teams, as Calling shows them. */
+export async function homeTeamQueues(): Promise<ActionResult<TeamQueueDto[]>> {
+  return toResult('homeTeamQueues', async () =>
+    (
+      await eachWhereAllowed('lead', 'homeTeamQueues', (context, now) =>
+        listTeamQueues(context, {}, now),
+      )
+    ).flat(),
+  );
+}
+
+/** What Converting asks of the converter next, in Converting's own order. */
+export async function homeSteps(): Promise<ActionResult<ConvertingBoardDto[]>> {
+  return toResult('homeSteps', () =>
+    eachWhereAllowed('converter', 'homeSteps', (context, now) =>
+      loadConvertingBoard(context, {}, now),
     ),
   );
 }

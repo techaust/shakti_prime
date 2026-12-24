@@ -48,6 +48,11 @@ export function dayFrame(minutes: readonly number[]): {
   return { from, to, hours };
 }
 
+/** The hours written along the line, without one the sign of the present minute would cover. */
+export function hoursBeside(hours: readonly number[], now: number): number[] {
+  return hours.filter((at) => Math.abs(at - now) >= 30);
+}
+
 /** A lane over every company that answered it: one a kind, or one a person for a team's. */
 export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
   const merged = new Map<string, HomeLaneDto>();
@@ -60,12 +65,28 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
         ? lane
         : {
             ...held,
-            marks: [...held.marks, ...lane.marks].sort(byStart),
+            marks: [...held.marks, ...lane.marks],
             more: held.more + lane.more,
           },
     );
   }
-  return [...merged.values()].filter((lane) => lane.marks.length > 0);
+  return [...merged.values()].filter((lane) => lane.marks.length > 0).map(shortened);
+}
+
+/** How many marks a lane shows before it says how many more there are, as one company's own does. */
+const LANE_MARKS = 12;
+/** What is done goes first when there is no room, then what comes last. */
+const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'done'];
+
+function shortened(lane: HomeLaneDto): HomeLaneDto {
+  const marks = [...lane.marks]
+    .sort((a, b) => KEEP.indexOf(a.tone) - KEEP.indexOf(b.tone) || byStart(a, b))
+    .slice(0, LANE_MARKS);
+  return {
+    ...lane,
+    marks: marks.sort(byStart),
+    more: lane.more + lane.marks.length - marks.length,
+  };
 }
 
 const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Date.parse(b.startsAt);

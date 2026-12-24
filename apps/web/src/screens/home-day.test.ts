@@ -15,6 +15,7 @@ import {
   beside,
   callersWithCallsDue,
   dayFrame,
+  hoursBeside,
   mergeLanes,
   minutesToday,
   shortRupees,
@@ -42,6 +43,11 @@ describe('the day in India', () => {
     expect(early.from).toBe(300);
     expect(early.to).toBe(1260);
     expect(early.hours.length).toBeLessThan(8);
+  });
+
+  it('writes no hour under the sign of the present minute', () => {
+    expect(hoursBeside([540, 660, 780], 645)).toEqual([540, 780]);
+    expect(hoursBeside([540, 660, 780], 700)).toEqual([540, 660, 780]);
   });
 });
 
@@ -84,6 +90,28 @@ describe('mergeLanes', () => {
       ['callbacks', 'A caller', 1, 0],
     ]);
     expect(merged[0]?.marks[0]?.id).toBe(early.id);
+  });
+
+  it('keeps twelve over the companies: what is late and to come before what is done', () => {
+    const done = Array.from({ length: 8 }, () => ({
+      ...mark('2026-12-23T04:30:00Z'),
+      tone: 'done' as const,
+    }));
+    const late = Array.from({ length: 4 }, () => ({
+      ...mark('2026-12-23T05:00:00Z'),
+      tone: 'late' as const,
+    }));
+    const [whole] = mergeLanes([
+      lane({ marks: done, more: 1 }),
+      lane({ entityId: 3, marks: [...late, mark('2026-12-23T09:30:00Z')] }),
+    ]);
+    expect(whole?.marks.map((m) => m.tone)).toEqual([
+      ...Array.from({ length: 7 }, () => 'done'),
+      ...Array.from({ length: 4 }, () => 'late'),
+      'to_come',
+    ]);
+    // One of the done ones had no room, beside the one its company already left out.
+    expect(whole?.more).toBe(2);
   });
 });
 

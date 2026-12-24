@@ -7,6 +7,7 @@ import { checkTimeLine } from '../../screens/briefing';
 import { homeBriefing } from '../../actions/home';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
+import { rupees } from './words';
 import { Section } from '@shakti/ui/section';
 
 // The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), one
@@ -40,11 +41,14 @@ export async function BriefingCard({
   cards,
   companies,
   links,
+  short = false,
 }: {
   cards: readonly BriefingCardDto[];
   companies: Record<number, string>;
   /** Each check's list, where the viewer's menu opens it; a check without one is not linked. */
   links: (check: CountedCheck, entityId: number) => Route | undefined;
+  /** The checks in one line, without their times and limits: those stand on the tab Figures. */
+  short?: boolean;
 }) {
   const t = await getTranslations('home.briefing');
   return (
@@ -55,12 +59,17 @@ export async function BriefingCard({
             c.check !== 'cash_received' && c.count > 0,
         );
         const cash = card.checks.find((c) => c.check === 'cash_received');
+        // Of several companies, one with nothing written and nothing found has nothing to say.
+        if (short && cards.length > 1 && card.narrative === null && found.length === 0) return null;
         return (
-          <div key={card.entityId} className="flex flex-col gap-3">
+          <div
+            key={card.entityId}
+            className={short ? 'flex flex-col gap-1.5' : 'flex flex-col gap-3'}
+          >
             {cards.length > 1 ? (
               <h3 className="font-semibold">{companies[card.entityId]}</h3>
             ) : null}
-            {card.narrative === null ? (
+            {card.narrative === null && short ? null : card.narrative === null ? (
               <p className="text-text-muted">{t('noSummary')}</p>
             ) : (
               <div className="flex flex-col gap-1">
@@ -76,7 +85,10 @@ export async function BriefingCard({
             {found.length === 0 ? (
               <p>{t('nothingWaiting')}</p>
             ) : (
-              <ul aria-label={t('listCaption')} className="flex flex-col gap-2">
+              <ul
+                aria-label={t('listCaption')}
+                className={short ? 'flex flex-wrap gap-x-5 gap-y-1' : 'flex flex-col gap-2'}
+              >
                 {found.map((check) => {
                   const label = t(`checks.${check.check}`, { count: check.count });
                   const href = links(check.check, card.entityId);
@@ -92,15 +104,21 @@ export async function BriefingCard({
                           {label}
                         </Link>
                       )}
-                      <span className="text-text-muted text-sm">
-                        {details(t, check).join(' · ')}
-                      </span>
+                      {short ? null : (
+                        <span className="text-text-muted text-sm">
+                          {details(t, check).join(' · ')}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
               </ul>
             )}
-            {cash?.received === null || cash?.received === undefined ? null : (
+            {cash?.received === null || cash?.received === undefined ? null : short ? (
+              <p className="text-text-muted text-body-dense">
+                {t('cash', { amount: rupees(cash.received) })}
+              </p>
+            ) : (
               <p className="flex flex-col gap-0.5">
                 <span>{t('cash', { amount: formatRupees(cash.received) })}</span>
                 <span className="text-text-muted text-sm">
@@ -126,13 +144,15 @@ export async function BriefingCard({
 export async function BriefingPart({
   companies,
   links,
+  short = false,
 }: {
   companies: Record<number, string>;
   links: React.ComponentProps<typeof BriefingCard>['links'];
+  short?: boolean;
 }) {
   const cards = await homeBriefing();
   if (!cards.ok) return <FailedPart part="briefing" failure={firstFailure(cards)} />;
   return cards.data.length === 0 ? null : (
-    <BriefingCard cards={cards.data} companies={companies} links={links} />
+    <BriefingCard cards={cards.data} companies={companies} links={links} short={short} />
   );
 }
