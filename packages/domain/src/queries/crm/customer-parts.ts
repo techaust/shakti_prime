@@ -206,7 +206,13 @@ export async function contactsWith(ctx: Ctx, accountId: string) {
     ...contact,
     phones: phones
       .filter((phone) => phone.contactId === contact.id)
-      .map(({ contactId: _, ...phone }) => phone),
+      .map(({ id, e164, isPrimary, isWhatsapp, isDnd }) => ({
+        id,
+        e164,
+        isPrimary,
+        isWhatsapp,
+        isDnd,
+      })),
   }));
 }
 

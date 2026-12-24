@@ -26,10 +26,9 @@ import { LastContact, LeadFacts } from './lead-side';
 const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel), {
   loading: () => <Skeleton className="h-96 w-full" />,
 });
-const QuotePanel = dynamic(
-  () => import('../converting/quote-panel').then((m) => m.QuotePanel),
-  { loading: () => <Skeleton className="h-96 w-full" /> },
-);
+const QuotePanel = dynamic(() => import('../converting/quote-panel').then((m) => m.QuotePanel), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
 const WhatsAppChats = dynamic(
   () => import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
   { loading: () => <Skeleton className="h-40 w-full" /> },
@@ -84,7 +83,8 @@ function Stages({ lead }: { lead: LeadPageDto }) {
       })}
       {...(next === undefined ? {} : { nextText: t('next', { name: next.name }) })}
       steps={stages.map((stage) => {
-        const state = stage.current && stage.kind !== 'won' ? 'now' : stage.reached ? 'done' : 'next';
+        const state =
+          stage.current && stage.kind !== 'won' ? 'now' : stage.reached ? 'done' : 'next';
         return {
           id: stage.id,
           name: stage.name,
@@ -203,10 +203,7 @@ export function LeadBody({
           ) : null}
           <div className="grid min-w-0 grid-cols-1 items-start gap-x-9 gap-y-8 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]">
             {/* Each part reads its own data; it is built afresh for another lead and tab. */}
-            <div
-              key={`${lead.opportunityId}:${tab}`}
-              className="flex min-w-0 flex-col gap-8"
-            >
+            <div key={`${lead.opportunityId}:${tab}`} className="flex min-w-0 flex-col gap-8">
               {tab === 'size' ? (
                 <>
                   <SizingPanel

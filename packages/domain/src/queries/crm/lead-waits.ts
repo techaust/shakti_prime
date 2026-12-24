@@ -140,5 +140,5 @@ async function calledLeads(ctx: Ctx, ids: readonly string[]): Promise<Set<string
     .selectDistinct({ id: c.opportunityId })
     .from(c)
     .where(inArray(c.opportunityId, [...ids]));
-  return new Set(rows.flatMap((r) => (r.id === null ? [] : [r.id])));
+  return new Set(rows.map((r) => r.id));
 }
