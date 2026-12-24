@@ -261,6 +261,7 @@ import {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  readLeaveRequest,
   getLeaveWithdrawal,
   listEmployees,
   listHolidays,
@@ -1051,6 +1052,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       fromDate: '2031-03-03',
       toDate: '2031-03-04',
     }),
+  readLeaveRequest: (ctx) => readLeaveRequest(ctx, { id: newId() }),
   readLeaveAway: (ctx) =>
     readLeaveAway(ctx, { entityId: 1, fromDate: '2031-03-01', toDate: '2031-03-31' }),
   listStaff: (ctx) => listStaff(ctx, { view: 'here', limit: 20 }, QUOTES_AT),

@@ -221,18 +221,17 @@ describe('listStaff', () => {
     const inCompany = await createTestPrincipal('hr_admin', [E], { id: hr.principal.id });
     expect(labels(await all(inCompany, { view: 'missing' }))).toEqual([
       'Bare',
-      'Exec',
       'Later',
       'No leave',
     ]);
     expect((await list(inCompany, { view: 'here', limit: 1 })).counts).toEqual({
       here: 9,
       left: 1,
-      missing: { any: 4, shift: 1, manager: 2, leave: 3 },
+      missing: { any: 3, shift: 1, manager: 1, leave: 3 },
     });
     for (const [lacks, names] of [
       ['shift', ['Bare']],
-      ['manager', ['Bare', 'Exec']],
+      ['manager', ['Bare']],
       ['leave', ['Bare', 'Later', 'No leave']],
     ] as const) {
       expect(labels(await all(inCompany, { view: 'missing', lacks }))).toEqual(names);
@@ -249,6 +248,22 @@ describe('listStaff', () => {
     const [gone] = await all(exec.principal, { view: 'left' });
     expect(gone).toMatchObject({ id: left, leftOn: '2026-06-30' });
     expect(Object.keys(gone ?? {})).not.toContain('missing');
+  });
+
+  it('asks for no manager of an Executive, in the company they are one of', async () => {
+    const [atTop] = await all(exec.principal, { view: 'here', q: exec.name });
+    expect(atTop).toMatchObject({ id: exec.id, managerName: null, missing: [] });
+    expect((await figures(hr.principal, exec.id)).missing).toEqual([]);
+    const abroad = await createTestUser(
+      [
+        { entityId: SECOND, roleKey: 'executive' },
+        { entityId: E, roleKey: 'tele_caller_lc' },
+      ],
+      { name: 'Staff of two roles' },
+    );
+    const id = await insertStaff('Staff of two roles', { userId: abroad.id, shiftId: shift });
+    await movement(id, 'grant', 12);
+    expect((await figures(hr.principal, id)).missing).toEqual(['manager']);
   });
 
   it('keeps what is missing to HR and the Executive, absent for anyone else', async () => {

@@ -61,7 +61,7 @@ My work's Overview needs no read of its own: it uses the person's month, leave, 
 | Drawn | Instead |
 |---|---|
 | The kind of leave beside who is away | Only that they are away |
-| A leave approved and then cancelled | No such step; the question is with the owner (fu-hr-leave) |
+| A leave approved and then cancelled | Shown as fu-leave-cancel built it: ended early with its reason, or Cancelled |
 | Customers' names and what they owe, for HR on Incentives | The order's number |
 | All four companies' salary sheets on one page | One company (point 21) |
 

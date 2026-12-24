@@ -35,12 +35,15 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 const settlesStaff = (ctx: Ctx) => hasGrant(ctx.principal.permissions, 'hr.employee.write', 'all');
 
 /**
- * What the record of `e` lacks. Leave is given by a grant or by a correction upwards; days given
- * back are the person's own.
+ * What the record of `e` lacks. An Executive of its company needs no manager. Leave is given by a
+ * grant or by a correction upwards; days given back are the person's own.
  */
 const LACKS: Record<StaffMissing, SQL> = {
   shift: sql`e.shift_id is null`,
-  manager: sql`e.manager_id is null`,
+  manager: sql`e.manager_id is null
+               and not exists (select 1 from user_entity_roles u join roles r on r.id = u.role_id
+                                where u.user_id = e.user_id and u.entity_id = e.entity_id
+                                  and r.key = 'executive')`,
   leave: sql`not exists (select 1 from leave_balances b
                           where b.employee_id = e.id and b.kind in ('grant', 'adjust')
                             and b.days > 0)`,

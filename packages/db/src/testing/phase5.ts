@@ -1904,6 +1904,12 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       leaveTypes leftAfter name names note othersAway own requests state toDate toDecide
       withdrawReason withdrawnAt`),
   },
+  LeaveDecisionDto: {
+    slice: 'HR1',
+    fields: words(`approvedToDate balance canApprove canCancel canDecide canTakeBack count days
+      decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
+      leftAfter mine names note othersAway state toDate withdrawReason withdrawnAt`),
+  },
   // My work and people: leave before it is asked for, who is away, and the staff.
   LeavePreviewDto: { slice: 'HR1', fields: words('balance days leftAfter waitingDays') },
   LeaveAwayDto: {

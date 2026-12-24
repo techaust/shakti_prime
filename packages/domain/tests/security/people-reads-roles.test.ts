@@ -27,6 +27,7 @@ import {
   readIncentiveMonthSummary,
   readOwnIncentiveLines,
 } from '../../src/queries/hr/incentives';
+import { readLeaveRequest } from '../../src/queries/hr/hr';
 import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
 import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
 import { listStaff, readPersonFigures } from '../../src/queries/hr/staff';
@@ -53,6 +54,7 @@ interface One {
   employeeId: string;
   userId: string;
   checkIn: string;
+  leave: string;
 }
 
 interface World {
@@ -80,7 +82,7 @@ async function world(role: StaffRoleKey): Promise<World> {
       label === 'self'
         ? caller.id
         : (await createTestUser([{ entityId, roleKey: 'tele_caller_lc' }], { name })).id;
-    const one = { employeeId: newId(), userId, checkIn: newId() };
+    const one = { employeeId: newId(), userId, checkIn: newId(), leave: newId() };
     people[label] = one;
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -91,7 +93,7 @@ async function world(role: StaffRoleKey): Promise<World> {
         await tx`set local session_replication_role = replica`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
                    to_date, days, state, note, requested_by, decided_by, decided_at)
-                 values (${newId()}, ${entityId}, ${one.employeeId}, ${leaveTypes.get(entityId) ?? ''},
+                 values (${one.leave}, ${entityId}, ${one.employeeId}, ${leaveTypes.get(entityId) ?? ''},
                          ${DAY}, ${DAY}, 1, 'approved', ${`private ${TAG}`}, ${maker}, ${maker}, now())`;
         await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat,
                    lng, accuracy_m, distance_m, within_geofence, needs_review, selfie_file_id,
@@ -205,6 +207,7 @@ async function readsOf(
   const decide: Label[] = [];
   const photo: Label[] = [];
   const preview: Label[] = [];
+  const request: Label[] = [];
   const figures: Record<string, string[]> = {};
   for (const label of here) {
     const one = w.people[label];
@@ -222,6 +225,8 @@ async function readsOf(
       toDate: DAY,
     };
     if (typeof (await ask((ctx) => readLeavePreview(ctx, input))) !== 'string') preview.push(label);
+    const leave = await ask((ctx) => readLeaveRequest(ctx, { id: one.leave }));
+    if (typeof leave !== 'string') request.push(label);
     const f = await ask((ctx) => readPersonFigures(ctx, { employeeId: one.employeeId }, NOW));
     if (typeof f !== 'string') figures[label] = Object.keys(f).sort();
   }
@@ -251,6 +256,7 @@ async function readsOf(
   const inAsked = (labels: Label[]) => labels.filter((l) => here.includes(l));
   return {
     preview,
+    request,
     away: seen(away, (a) =>
       among(
         a.people.map((p) => p.employeeId),
@@ -304,6 +310,7 @@ const NONE = 'forbidden';
 /** What nobody without a grant beyond their own gets: themselves. */
 const ownOnly = {
   preview: ['self'],
+  request: ['self'],
   away: NONE,
   wholeCompany: NONE,
   queue: NONE,
@@ -321,6 +328,7 @@ const ownOnly = {
 
 const everything = {
   preview: all,
+  request: all,
   away: all,
   wholeCompany: true,
   queue: ['managed', 'unmanaged'],
@@ -342,6 +350,7 @@ const IN_OWN: Record<StaffRoleKey, Record<string, unknown>> = {
   hr_admin: everything,
   general_manager: {
     ...ownOnly,
+    request: all,
     away: all,
     wholeCompany: true,
     queue: ['managed'],
@@ -357,6 +366,7 @@ const IN_OWN: Record<StaffRoleKey, Record<string, unknown>> = {
   },
   sales_team_lead: {
     ...ownOnly,
+    request: ['self', 'managed'],
     away: ['self', 'managed'],
     wholeCompany: false,
     queue: ['managed'],
@@ -384,9 +394,10 @@ const IN_OWN: Record<StaffRoleKey, Record<string, unknown>> = {
 
 /** In a company where they manage nobody and are on no staff list. */
 const there: Label[] = ['elsewhere'];
-const nobodyThere = { ...ownOnly, preview: [], staff: [], figures: {} };
+const nobodyThere = { ...ownOnly, preview: [], request: [], staff: [], figures: {} };
 const companyThere = {
   ...nobodyThere,
+  request: there,
   away: there,
   wholeCompany: true,
   queue: [],
@@ -398,6 +409,7 @@ const companyThere = {
 const everythingThere = {
   ...everything,
   preview: there,
+  request: there,
   away: there,
   queue: there,
   decide: there,
@@ -425,6 +437,7 @@ const IN_OTHER: Record<StaffRoleKey, Record<string, unknown>> = {
 /** Asked about a company outside the request: nothing, whatever the role. */
 const OUTSIDE = {
   preview: [],
+  request: [],
   away: NONE,
   wholeCompany: NONE,
   queue: NONE,

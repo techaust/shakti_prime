@@ -31,7 +31,7 @@ import {
 } from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { getLeaveScreen } from '../../src/queries/hr/hr';
+import { getLeaveScreen, readLeaveRequest } from '../../src/queries/hr/hr';
 import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
 
 /**
@@ -474,5 +474,55 @@ describe('the waiting requests of getLeaveScreen', () => {
       count: 5,
       names: [elsewhere.name, ...names.slice(0, 2)],
     });
+  });
+});
+
+describe('readLeaveRequest', () => {
+  const one = (p: Principal, id: string) => asPrincipal(p, (ctx) => readLeaveRequest(ctx, { id }));
+
+  it('says of one request what its row on Leave to decide says, and who may decide it', async () => {
+    const { id } = await run<LeaveRequestDto>(caller, requestLeave, {
+      employeeId: own.id,
+      leaveTypeId: casual.id,
+      fromDate: '2041-04-09',
+      toDate: '2041-04-10',
+      note: NOTE,
+    });
+    await leave(team, '2041-04-10', '2041-04-11');
+    const row = (await asPrincipal(lead, (ctx) => getLeaveScreen(ctx))).toDecide.find(
+      (r) => r.id === id,
+    );
+    expect(row).toMatchObject({ days: 2, othersAway: { count: 1, names: [team.name] } });
+    expect(await one(lead, id)).toEqual({ ...row, mine: false, canDecide: true, canApprove: true });
+    expect(await one(gm, id)).toMatchObject({ canDecide: true, canApprove: true });
+    // The person reads their own, with nobody else in it, and never decides it.
+    expect(await one(caller, id)).toMatchObject({
+      mine: true,
+      canDecide: false,
+      canApprove: false,
+      canTakeBack: true,
+      othersAway: { count: 0, names: [] },
+    });
+    for (const p of [outsider, pm]) {
+      expect(await refusal(one(p, id))).toEqual({
+        code: 'not_found',
+        reason: 'leave_request_missing',
+      });
+    }
+    await run(lead, approveLeave, { id });
+    const decided = await one(lead, id);
+    expect(decided).toMatchObject({ state: 'approved', canDecide: false, canApprove: false });
+    expect(decided.leftAfter).toBe(decided.balance);
+  });
+
+  it('lets whoever asked for the person turn it down and somebody else approve it', async () => {
+    const { id } = await run<LeaveRequestDto>(hr, requestLeave, {
+      employeeId: team.id,
+      leaveTypeId: casual.id,
+      fromDate: '2041-04-23',
+      toDate: '2041-04-23',
+    });
+    expect(await one(hr, id)).toMatchObject({ canDecide: true, canApprove: false });
+    expect(await one(lead, id)).toMatchObject({ canDecide: true, canApprove: true });
   });
 });

@@ -137,6 +137,18 @@ export const LeaveToDecideDto = LeaveRequestRowDto.extend({
 }).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
 
+/** `hr.leave.one`: one request, for the page it is decided on. */
+export const ReadLeaveRequestInput = z.object({ id: IdSchema }).strict();
+export type ReadLeaveRequestInput = z.input<typeof ReadLeaveRequestInput>;
+
+export const LeaveDecisionDto = LeaveToDecideDto.extend({
+  /** The caller's own leave, which somebody else decides. */
+  mine: z.boolean(),
+  /** Whether the caller may turn it down now; `canApprove` whether they may approve it. */
+  canDecide: z.boolean(),
+}).strict();
+export type LeaveDecisionDto = z.infer<typeof LeaveDecisionDto>;
+
 /** The most requests each list of the leave screen shows. */
 export const LEAVE_SCREEN_ROWS = 100;
 

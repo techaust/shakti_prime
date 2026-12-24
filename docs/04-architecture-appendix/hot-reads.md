@@ -67,7 +67,7 @@ Each statement's time is in [results/hot-reads-2026-10-13.txt](results/hot-reads
 | The salary sheet's check, with the names | 182.6 | | |
 
 - **No index was added.** Only small tables are read whole: employees, shifts, holidays, leave types, attendance sites, the leave balances of the staff list.
-- **The queue as HR** is the read to watch: it reads every check-in ever marked for a look in the company (about 12,000 here) against its decisions, so it grows with the years, by about 40 ms for each 12,000. An index cannot leave the decided ones out, because the decision stands in another append-only table. A team lead's queue asks first who they manage, once for each person, and reads only those people's rows.
+- **The queue as HR** is the first thing to change if this is ever slow, and it stays as it is until then (the lead, 24-12-2026): it reads every check-in ever marked for a look in the company (about 12,000 here) against its decisions, so it grows with the years, by about 40 ms for each 12,000. An index cannot leave the decided ones out, because the decision stands in another append-only table. A team lead's queue asks first who they manage, once for each person, and reads only those people's rows.
 - **The salary sheet's check** sends the same six statements as before the names; they come out of the same pass.
 
 ## Still to measure
