@@ -26,14 +26,13 @@ async function untaken(limitMs: number): Promise<string[]> {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   // The listeners of the page's shortcuts are added just after: once the browser has nothing left
-  // to do, they are there.
+  // to do, they are there. A page that never comes to rest is waited for two seconds: by a timer,
+  // since a journey may have taken the page's own word for rest away.
   await new Promise<void>((resolve) => {
-    requestIdleCallback(
-      () => {
-        resolve();
-      },
-      { timeout: 2_000 },
-    );
+    requestIdleCallback(() => {
+      resolve();
+    });
+    setTimeout(resolve, 2_000);
   });
   return [];
 }
