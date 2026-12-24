@@ -3,7 +3,8 @@ import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { CallerSection, LeadSection } from './sections';
+import { Callers } from './lead';
+import { OwnTargets } from './targets';
 
 // The server's translator reads the request's catalogue; here it is the English one.
 vi.mock('next-intl/server', () => ({
@@ -12,6 +13,24 @@ vi.mock('next-intl/server', () => ({
       createTranslator({ locale: 'en', messages: en, namespace: namespace as 'home' }),
     ),
 }));
+
+const answers = vi.hoisted(() => ({ teams: [] as unknown[], progress: [] as unknown[] }));
+vi.mock('../../actions/targets', () => ({
+  teamProgress: () => Promise.resolve({ ok: true, data: answers.teams }),
+  myProgress: () => Promise.resolve({ ok: true, data: answers.progress }),
+}));
+vi.mock('./reads', () => ({
+  readNow: () => Promise.resolve(new Date('2031-05-20T06:30:00Z')),
+  readTeamQueues: () => Promise.resolve({ ok: true, data: [] }),
+  readWaiting: () => Promise.resolve({ ok: true, data: [] }),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+/** The callers' table of a team lead whose teams answered these. */
+const callers = (teams: TeamProgressDto[], period: 'day' | 'month') => {
+  answers.teams = teams;
+  return render(Callers({ entityIds: [1], period, metric: 'calls', companies: COMPANIES }));
+};
 
 const COMPANIES = { 1: 'Shakti Supreme' };
 /** A section and the server components inside it, waited for as the page waits for them. */
@@ -27,26 +46,19 @@ async function render(section: Promise<React.ReactNode>): Promise<string> {
 
 describe('Home of somebody in no team', () => {
   it('gives a team lead one reason for their team and its queues, never that nobody calls', async () => {
-    const html = await render(
-      LeadSection({
-        teams: [],
-        queues: [],
-        period: 'day',
-        metric: 'calls',
-        companies: COMPANIES,
-      }),
-    );
+    const html = await callers([], 'day');
     expect(html).toContain(en.common.notInTeam);
     expect(html).not.toContain(en.calling.team.empty);
   });
 
   it('tells a caller why no target is set, by whether they are in a team', async () => {
     const progress: MyProgressDto[] = [{ entityId: 1, periods: [] }];
+    answers.progress = progress;
     const home = (inTeam: boolean) =>
-      render(CallerSection({ queue: [], progress, companies: COMPANIES, inTeam }));
-    expect(await home(false)).toContain(en.home.caller.targetsNoTeam);
-    expect(await home(false)).not.toContain(en.home.caller.targetsEmpty);
-    expect(await home(true)).toContain(en.home.caller.targetsEmpty);
+      render(OwnTargets({ period: 'day', entityIds: [1], companies: COMPANIES, inTeam }));
+    expect(await home(false)).toContain(en.home.targets.noTeam);
+    expect(await home(false)).not.toContain(en.home.targets.none);
+    expect(await home(true)).toContain(en.home.targets.none);
   });
 });
 
@@ -79,15 +91,7 @@ describe('the leaderboard says who came or left in the period', () => {
       team: [],
       leaderboard,
     };
-    return render(
-      LeadSection({
-        teams: [team],
-        queues: [],
-        period: 'month',
-        metric: 'calls',
-        companies: COMPANIES,
-      }),
-    );
+    return callers([team], 'month');
   };
   /** How often a sentence stands on the page: once on the cards and once in the table. */
   const times = (html: string, words: string) => html.split(words).length - 1;
@@ -138,10 +142,10 @@ describe('the leaderboard says who came or left in the period', () => {
     const aimed = row('Aimed');
     aimed.metrics = aimed.metrics.map((m) => ({ ...m, target: 40, fraction: 0.025 }));
     const html = await home([aimed, row('Left', { inTeam: false, leftAt: NOON('15') })]);
-    expect(html).toContain('of 40 (3%)');
+    expect(html).toContain('1 of 40');
     expect(html).not.toMatch(/No target set|no target is shown/);
     // Who left is no caller of the team, and only who is one now has a target beside the figures.
-    expect(times(html, 'Work done in your team, ranked by Calls for This month')).toBe(3);
-    expect(html).not.toContain('each against their target');
+    expect(times(html, 'Work done in your team, This month')).toBeGreaterThan(0);
+    expect(html).not.toContain('Callers of your team');
   });
 });

@@ -2,7 +2,6 @@ import { Button } from '@shakti/ui';
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { ProjectsIcon } from '@shakti/ui/icons';
-import { join } from '@shakti/ui/join';
 import { LineChart } from '@shakti/ui/line-chart';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
@@ -128,6 +127,7 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
           {
             id: 'orders',
             header: t('orders'),
+            phonePlace: 'end',
             align: 'end',
             numeric: true,
             cell: (id) => {
@@ -270,10 +270,7 @@ export async function LateProjects() {
               key={r.id}
               icon={<ProjectsIcon />}
               title={
-                <Link
-                  href={projectHref(r.entityId, r.id)}
-                  className={join(PRESS, 'underline-offset-4 hover:underline')}
-                >
+                <Link href={projectHref(r.entityId, r.id)} className={PRESS}>
                   {words.who(r)}
                 </Link>
               }

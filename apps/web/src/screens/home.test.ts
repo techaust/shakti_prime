@@ -12,6 +12,7 @@ import {
   sectionEntities,
   subjectValue,
   targetPeriods,
+  teamStay,
   waitsFirst,
 } from './home';
 

@@ -1924,7 +1924,7 @@
     },
     "callers": {
       "title": "Callers",
-      "caption": "Callers of your team, {period}",
+      "caption": "Work done in your team, {period}",
       "caller": "Caller",
       "due": "Late calls",
       "waiting": "Waiting",
@@ -2279,6 +2279,21 @@
       "company": "Company",
       "shift": "Shift began",
       "noRole": "Does not sign in"
+    },
+    "lead": {
+      "stayNote": "Each person's figures here are for the time they were in this team.",
+      "stay": {
+        "joined": "Joined on {date}",
+        "left": "Left on {date}",
+        "between": "In the team from {from} to {to}",
+        "oneDay": "In the team on {date}",
+        "cameBack": "Came back on {date}"
+      },
+      "noTarget": {
+        "not_set": "No target set",
+        "cannot_sign_in": "Can't sign in now, so no target is shown",
+        "logs_no_calls": "Doesn't log calls now, so no target is shown"
+      }
     }
   },
   "profile": {
@@ -14217,7 +14232,15 @@
       "busyFor": "{person} already has a visit for {projectNo} at this time.",
       "leave": "{person} is on leave at this time.",
       "training": "{person} is in training at this time.",
-      "other": "{person} is away at this time."
+      "other": "{person} is away at this time.",
+      "crew": {
+        "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
+        "doubleBooking": "{person} already has a visit when this crew has one.",
+        "doubleBookingProject": "{person} already has a visit for {projectNo} when this crew has one.",
+        "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
+        "away": "{person} is away when this crew has a visit ({kind}).",
+        "awayNoKind": "{person} is away when this crew has a visit."
+      }
     },
     "board": {
       "noEngineers": "People with the Field Engineer role show here once an administrator adds them.",

@@ -5,9 +5,10 @@
 // what a caller, a converter and a team lead see is theirs alone, whatever other journeys do in the
 // company. Every row carries an id of this file, so a run replaces the last; every name, number and
 // amount is made up for these journeys.
-import { asMigrator, tierId } from '@shakti/db/testing';
+import { asMigrator, tierId, writeTeamHistory } from '@shakti/db/testing';
 import { HOME_JOURNEY } from '../support/users';
 import { INSIDE_CALLING_HOURS_MINUTE, shiftToIstMinute } from '../support/clock';
+import { LONG_AGO } from './team-day';
 
 const E = HOME_JOURNEY.entityId;
 const P = '01990000-0000-7000-8000-0000e2e7';
@@ -91,6 +92,7 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
     new Date(at.getTime() + offset * DAY + 330 * MINUTE).toISOString().slice(0, 10);
   let n = 0;
   const next = () => id((n += 1));
+  const teams: { teamId: string; people: string[] }[] = [];
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -107,6 +109,7 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
         }
         await tx`update user_entity_roles set team_id = ${made}
                   where entity_id = ${E} and user_id = any(${people}::uuid[])`;
+        teams.push({ teamId: made, people });
         return made;
       };
       const members = [p.caller, p.converter, p.lead, p.second, p.third];
@@ -490,5 +493,9 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       await chat(failings, failing, null);
     }),
   );
+  // Everybody has been in their team all along: it counts the work of the time they were in it.
+  for (const { teamId, people } of teams) {
+    for (const who of people) await writeTeamHistory(who, E, [{ teamId, from: LONG_AGO }]);
+  }
   return at.toISOString();
 }

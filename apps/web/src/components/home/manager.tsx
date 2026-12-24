@@ -1,7 +1,6 @@
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Facts } from '@shakti/ui/facts';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
-import { join } from '@shakti/ui/join';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -139,7 +138,7 @@ export async function PeopleToday() {
                 ) : (
                   <Link
                     href={homeListHref('people_not_in')}
-                    className={join(LINK, 'max-md:justify-end')}
+                    className={LINK}
                     aria-label={t('notInList', { count: sum.notIn })}
                   >
                     {formatCount(sum.notIn)}

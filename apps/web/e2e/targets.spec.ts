@@ -2,6 +2,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -70,7 +71,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
         'href',
         '/targets',
       );
-      const board = tableOrCards(page, 'Callers of your team, Today').first();
+      const board = tableOrCards(page, 'Work done in your team, Today').first();
       const row = rowOf(board, /Neha Saini/);
       await expect(row).toBeVisible();
       await expect(row).toContainText('of 40');
@@ -101,7 +102,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
         .getByText('This week', { exact: true })
         .click();
       await expect(page).toHaveURL(/period=week/);
-      await expect(tableOrCards(page, 'Callers of your team, This week').first()).toBeVisible();
+      await expect(tableOrCards(page, 'Work done in your team, This week').first()).toBeVisible();
     });
   });
 
@@ -159,12 +160,11 @@ test.describe('the lead of a team people joined and left this month', () => {
   test('sees each person’s work in the team, and the day they came or left', async ({ page }) => {
     const { here, joined, left, passing, back } = TEAM_DAY_JOURNEY.people;
     await page.goto('/home?period=month&metric=calls');
-    const heading = page.getByRole('heading', { name: `Targets of ${TEAM_DAY_JOURNEY.team}` });
-    await expect(heading).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
     await expect(
       page.getByText("Each person's figures here are for the time they were in this team."),
     ).toBeVisible();
-    const board = tableOrCards(page, /^Work done in your team, ranked by Calls for This month/);
+    const board = tableOrCards(page, 'Work done in your team, This month');
     const date = String.raw`\d{2}-\d{2}-\d{4}`;
     for (const [name, words] of [
       [joined, `Joined on ${date}`],
@@ -182,7 +182,12 @@ test.describe('the lead of a team people joined and left this month', () => {
       [passing, '1'],
       [back, '2'],
     ] as const) {
-      await expect(rowOf(board, name).locator('td, dd').nth(1)).toHaveText(calls);
+      // The first figure of the table's row, and the one at the right of a phone's.
+      await expect(
+        rowOf(board, name)
+          .locator(projectName() === 'phone' ? '.phone-end dd' : 'td')
+          .first(),
+      ).toHaveText(calls);
     }
     await expect(rowOf(board, here)).not.toContainText(new RegExp(date));
     // No target is set in this team: said of who is in it now, and nothing of one of who left.
@@ -195,7 +200,11 @@ test.describe('the lead of a team people joined and left this month', () => {
     await expectNoAxeViolations(page);
     // The dates are this month's, and the queues wait on the hour of the day.
     await snap(page, 'home-team-changed', {
-      mask: [page.getByText(new RegExp(date)), tableOrCards(page, 'Team queues')],
+      mask: [
+        page.getByText(new RegExp(date)),
+        page.getByRole('list', { name: 'What waits for you' }),
+        page.getByRole('group', { name: 'Today, hour by hour' }),
+      ],
     });
   });
 });
