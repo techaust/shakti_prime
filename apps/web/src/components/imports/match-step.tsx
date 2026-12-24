@@ -356,7 +356,7 @@ export function MatchStep({
           <div className="flex flex-col gap-3">
             <CheckField
               id="match-again"
-              label={t('again')}
+              label={t('sameNextTime')}
               checked={again}
               onChange={(e) => {
                 setAgain(e.currentTarget.checked);

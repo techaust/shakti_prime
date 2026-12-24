@@ -40,7 +40,20 @@ const OFFICES = /post office|PIN code|\boffices?\b/i;
 
 describe('the words of each kind of import', () => {
   it('finds the matching, the check, the adding, the end and the undo', () => {
-    expect(messages.map(([key]) => key).sort()).toEqual([PLACE]);
+    expect(messages.map(([key]) => key).sort()).toEqual([
+      'imports.addQuestion.title',
+      'imports.check.add',
+      'imports.check.finding.sameAsRow',
+      'imports.check.title',
+      'imports.done.rolledBackIntro',
+      'imports.done.title',
+      'imports.done.titleBoth',
+      'imports.done.viewAdded',
+      'imports.map.title',
+      'imports.progress.title',
+      'imports.rollbackDialog.done',
+      'imports.rollbackDialog.intro',
+    ]);
   });
 
   it.each(IMPLEMENTED_IMPORT_KINDS.map((kind) => [kind]))(

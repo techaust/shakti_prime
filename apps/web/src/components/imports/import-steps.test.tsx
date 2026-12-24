@@ -114,12 +114,14 @@ const draw = (page: ReactElement) =>
     </NextIntlClientProvider>,
   );
 
-function step(over: Partial<ImportJobDto> = {}, rows: ImportRowDto[] = wrong) {
+function plain(over: Partial<ImportJobDto> = {}) {
   const one = { ...job, ...over };
+  return { job: one, kind: screenKind(one.kind), company: 'Shakti Supreme' };
+}
+
+function step(over: Partial<ImportJobDto> = {}, rows: ImportRowDto[] = wrong) {
   return {
-    job: one,
-    kind: screenKind(one.kind),
-    company: 'Shakti Supreme',
+    ...plain(over),
     rows: {
       rows,
       nextAfter: null,
@@ -136,10 +138,9 @@ describe('the matching', () => {
     over: Partial<ImportJobDto>,
     rest: Partial<Parameters<typeof MatchStep>[0]> = {},
   ) => {
-    const { rows: _rows, ...props } = step({ state: 'uploaded', mapping: null, ...over });
     return draw(
       <MatchStep
-        {...props}
+        {...plain({ state: 'uploaded', mapping: null, ...over })}
         templates={[]}
         firstRow={{ Vendor: 'Gupta Electric Stores', Fax: '' }}
         pipelines={[]}
@@ -184,8 +185,8 @@ describe('the matching', () => {
       },
     );
     expect(page).toContain('One column of your file, Vendor, has no place yet.');
-    expect(page).not.toContain(en.imports.map.again);
-    expect(match({})).toContain(en.imports.map.again);
+    expect(page).not.toContain(en.imports.map.sameNextTime);
+    expect(match({})).toContain(en.imports.map.sameNextTime);
   });
 });
 
@@ -349,8 +350,7 @@ describe('the end of an import', () => {
   });
 
   it('says of an import thrown away that nothing was added, with no step, count or undo', () => {
-    const { rows: _rows, ...props } = step({ state: 'discarded', purgedAt: at });
-    const page = draw(<DiscardedStep {...props} />);
+    const page = draw(<DiscardedStep {...plain({ state: 'discarded', purgedAt: at })} />);
     expect(page).toContain(done.discardedTitle);
     expect(page).toContain(done.discardedIntro);
     for (const absent of [en.imports.steps.label, done.whyLeft, 'more:']) {
@@ -359,8 +359,7 @@ describe('the end of an import', () => {
   });
 
   it('starts again an import left too long, and lets it be thrown away', () => {
-    const { rows: _rows, ...props } = step({ state: 'mapped', purgedAt: at });
-    const page = draw(<LeftStep {...props} />);
+    const page = draw(<LeftStep {...plain({ state: 'mapped', purgedAt: at })} />);
     expect(page).toContain(en.imports.privacy.purgedTitle);
     expect(page).toContain('href="/imports/new?kind=vendors"');
     expect(page).toContain('more:discard');

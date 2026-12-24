@@ -1,17 +1,18 @@
 # Imports
 
-Bring in many records at once from a spreadsheet, such as leads, customers, vendors or stock, and see the files brought in before.
+Bring in a file that fills a list in one go: leads, customers, vendors, items or stock.
 
 ## How an import works
 
-1. Choose a spreadsheet and say what it holds.
-2. Match each column of the file to a detail, such as the name or mobile number.
-3. Check the rows. Only the rows that are ready are added.
-4. Leave the page if you like. Adding carries on, and this list shows where it stands.
+1. Choose what the file holds. The page names the columns that must be there, and gives you a file to fill in.
+2. Match each column of your file to a detail. A column without a place is left out.
+3. Check the rows. **To correct** holds the rows that need you, and **On the list already?** those that may be entered twice.
+4. Add the rows that are ready. You can leave the page: adding carries on.
 
 ## Good to know
 
-- The check says when a row may already be on your list. Look at those rows before you add them.
-- Download the rows to correct, correct them in that file, and import it again.
-- Opening stock is added once. Correct every row of its file before you add any.
-- An import can be taken back. The question before it says what is removed and what stays.
+- **To finish** keeps the files you left half done, and **Added** says what came of the others.
+- Get the rows to correct as a file, correct them, and bring that file in.
+- Opening stock is added once for a company. Correct every row of its file before you add any.
+- A wrong file can be thrown away before anything is added: open it, then **More**.
+- An import can be undone after. The question before it says what goes and what stays.

@@ -114,12 +114,13 @@ function useDownloads({ job, reconciliation }: Pick<EndProps, 'job' | 'reconcili
 /** Why rows stayed out, by how many of them did. */
 function WhyLeft({ job, reconciliation }: Pick<EndProps, 'job' | 'reconciliation'>) {
   const t = useTranslations('imports');
-  const reasons = reconciliation.refusedByReason.map((x) => ({
-    id: x.reason as string,
-    label: t(`reconcile.reasons.${x.reason}`),
-    value: formatCount(x.rows),
-    numeric: true,
-  }));
+  const reasons: { id: string; label: string; value: string; numeric: boolean }[] =
+    reconciliation.refusedByReason.map((x) => ({
+      id: x.reason,
+      label: t(`reconcile.reasons.${x.reason}`),
+      value: formatCount(x.rows),
+      numeric: true,
+    }));
   if (job.skippedRows > 0) {
     reasons.push({
       id: 'repeated',

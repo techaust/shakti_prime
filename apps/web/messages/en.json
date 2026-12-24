@@ -5555,7 +5555,7 @@
       "template": "Matched like",
       "templateNone": "No earlier file",
       "templateHelper": "How you matched an earlier file of this kind.",
-      "again": "Match the next file like this one in the same way",
+      "sameNextTime": "Match the next file like this one in the same way",
       "saveAs": "Name for this way of matching",
       "saveAsMissing": "Give it a name of at least 2 letters.",
       "submit": "Check the rows",
