@@ -84,10 +84,7 @@ export default async function DispatchPage({
   const t = await getTranslations('dispatch');
   if (!result.ok) {
     return (
-      <Page
-        title={t('sheet.title')}
-        back={{ href: '/inventory/dispatch', label: t('title') }}
-      >
+      <Page title={t('sheet.title')} back={{ href: '/inventory/dispatch', label: t('title') }}>
         <ReadFailed
           title={t('sheet.failed')}
           failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
@@ -157,7 +154,13 @@ export default async function DispatchPage({
       ? [{ id: 'ready', label: t('more.readyPart'), task: 'ready' as const }]
       : []),
     ...(allowed.eway && !bandBills
-      ? [{ id: 'eway', label: bill === undefined ? t('more.eway') : t('more.ewayNew'), task: 'eway' as const }]
+      ? [
+          {
+            id: 'eway',
+            label: bill === undefined ? t('more.eway') : t('more.ewayNew'),
+            task: 'eway' as const,
+          },
+        ]
       : []),
     ...(allowed.deliver && billEnds && allowed.eway
       ? [{ id: 'deliver', label: t('band.recordArrival'), task: 'deliver' as const }]
@@ -227,7 +230,8 @@ export default async function DispatchPage({
         }
         back={{
           href: withQuery('/inventory/dispatch', {
-            view: state === 'in_transit' ? 'on_the_road' : state === 'delivered' ? state : undefined,
+            view:
+              state === 'in_transit' ? 'on_the_road' : state === 'delivered' ? state : undefined,
           }),
           label: t('title'),
         }}

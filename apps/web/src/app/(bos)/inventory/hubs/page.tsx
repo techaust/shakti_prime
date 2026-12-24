@@ -112,10 +112,7 @@ export default async function HubsPage({
         ) : null}
         {chosen !== undefined && hubs.length > 1 ? (
           <div className="max-w-80">
-            <HubSelect
-              hubs={hubs.map(({ id, name }) => ({ id, name }))}
-              current={chosen.id}
-            />
+            <HubSelect hubs={hubs.map(({ id, name }) => ({ id, name }))} current={chosen.id} />
           </div>
         ) : null}
         {read?.ok === true ? (

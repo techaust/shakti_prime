@@ -62,7 +62,12 @@ function VehicleFields({ id, dispatch }: { id: string; dispatch: DispatchFacts }
   return (
     <>
       <Field id={`${id}-vehicle`} label={t('vehicle')} helper={t('vehicleHelper')}>
-        <Input name="vehicleNo" defaultValue={dispatch.vehicleNo ?? ''} maxLength={20} autoComplete="off" />
+        <Input
+          name="vehicleNo"
+          defaultValue={dispatch.vehicleNo ?? ''}
+          maxLength={20}
+          autoComplete="off"
+        />
       </Field>
       <Field id={`${id}-driver`} label={t('driverName')}>
         <Input
@@ -174,31 +179,29 @@ export function EwayDialog({ dispatch, returnFocusTo, onClose, onDone }: DialogP
           autoComplete="off"
         />
       </Field>
-      <Fold title={t('ewayLink')} open={dispatch.challanNo === null || record.failure !== undefined}>
+      <Fold
+        title={t('ewayLink')}
+        open={dispatch.challanNo === null || record.failure !== undefined}
+      >
         <div className="flex flex-col gap-4 pt-2">
-      <Field id="dispatch-eway-from" label={t('validFrom')}>
-        <Input
-          name="validFrom"
-          type="datetime-local"
-          defaultValue={now}
-          required
-        />
-      </Field>
-      <Field id="dispatch-eway-ref-type" label={t('linkedRefType')}>
-        <Select name="linkedRefType" defaultValue="challan">
-          <option value="challan">{t('refTypes.challan')}</option>
-          <option value="invoice">{t('refTypes.invoice')}</option>
-        </Select>
-      </Field>
-      <Field id="dispatch-eway-ref" label={t('linkedRef')}>
-        <Input
-          name="linkedRef"
-          defaultValue={dispatch.challanNo ?? ''}
-          maxLength={60}
-          required
-          autoComplete="off"
-        />
-      </Field>
+          <Field id="dispatch-eway-from" label={t('validFrom')}>
+            <Input name="validFrom" type="datetime-local" defaultValue={now} required />
+          </Field>
+          <Field id="dispatch-eway-ref-type" label={t('linkedRefType')}>
+            <Select name="linkedRefType" defaultValue="challan">
+              <option value="challan">{t('refTypes.challan')}</option>
+              <option value="invoice">{t('refTypes.invoice')}</option>
+            </Select>
+          </Field>
+          <Field id="dispatch-eway-ref" label={t('linkedRef')}>
+            <Input
+              name="linkedRef"
+              defaultValue={dispatch.challanNo ?? ''}
+              maxLength={60}
+              required
+              autoComplete="off"
+            />
+          </Field>
         </div>
       </Fold>
     </FormDialog>

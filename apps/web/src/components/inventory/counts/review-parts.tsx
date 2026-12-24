@@ -60,11 +60,7 @@ export async function ReviewBand({
   }
   if (refused > 0) {
     return (
-      <WaitBand
-        tone="failed"
-        title={t('refused', { count: refused })}
-        detail={t('refusedNote')}
-      />
+      <WaitBand tone="failed" title={t('refused', { count: refused })} detail={t('refusedNote')} />
     );
   }
   return (

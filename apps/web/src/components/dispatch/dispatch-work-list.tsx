@@ -107,9 +107,17 @@ async function standingOf(
       };
     }
     case 'delivered':
-      return { tone: 'success', badge: t('delivered'), detail: t('fromHub', { hub: row.fromHubName }) };
+      return {
+        tone: 'success',
+        badge: t('delivered'),
+        detail: t('fromHub', { hub: row.fromHubName }),
+      };
     case 'cancelled':
-      return { tone: 'neutral', badge: t('cancelled'), detail: t('fromHub', { hub: row.fromHubName }) };
+      return {
+        tone: 'neutral',
+        badge: t('cancelled'),
+        detail: t('fromHub', { hub: row.fromHubName }),
+      };
   }
 }
 
@@ -190,8 +198,7 @@ export async function DispatchWorkList({
         },
         {
           id: 'day',
-          header:
-            tab === undefined ? t('columns.last') : t(`columns.day.${tab}`),
+          header: tab === undefined ? t('columns.last') : t(`columns.day.${tab}`),
           cell: (row) => (
             <time dateTime={dayOf(row)} className="tabular-nums">
               {day(dayOf(row))}

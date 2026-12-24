@@ -52,7 +52,11 @@ export default async function CountingPage({
   if (!sheet.ok) {
     const t = await getTranslations('inventory.counts');
     return (
-      <Page width="form" title={t('sheet.title')} back={{ href: '/inventory/counts', label: t('title') }}>
+      <Page
+        width="form"
+        title={t('sheet.title')}
+        back={{ href: '/inventory/counts', label: t('title') }}
+      >
         <ReadFailed
           title={t('sheet.failed')}
           failure={firstFailure(sheet) ?? { error: 'internal', attempt: 0 }}

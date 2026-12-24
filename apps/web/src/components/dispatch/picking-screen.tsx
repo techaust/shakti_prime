@@ -129,14 +129,12 @@ export function PickingScreen({
 
   const back = { href: dispatchHref(dispatchId), label: customer };
   const progress = <WorkProgress done={done.length} all={lines.length} />;
-  const picked = done.map(
-    (each): WorkLine => ({
-      id: each.id,
-      bin: each.bins[0],
-      name: each.itemName,
-      detail: t('pickedQty', { qty: plainQty(each.qtyPicked) }),
-    }),
-  );
+  const picked = done.map((each): WorkLine => ({
+    id: each.id,
+    bin: each.bins[0],
+    name: each.itemName,
+    detail: t('pickedQty', { qty: plainQty(each.qtyPicked) }),
+  }));
   if (line === undefined) {
     return (
       <Page

@@ -276,13 +276,10 @@ export function AdjustDialog({
       return;
     }
     setProblem(undefined);
-    run(
-      { entityId, itemId: item.id, binId: place.binId, adjustment, note, ...what.what },
-      () => {
-        toast.success(t('adjusted'));
-        onSaved();
-      },
-    );
+    run({ entityId, itemId: item.id, binId: place.binId, adjustment, note, ...what.what }, () => {
+      toast.success(t('adjusted'));
+      onSaved();
+    });
   }
 
   return (

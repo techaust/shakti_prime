@@ -48,13 +48,7 @@ export function HomeFigures({
 }
 
 /** The figures of zero, in one line. Each still opens its list. */
-export function HomeNothing({
-  figures,
-  label,
-}: {
-  figures: readonly HomeFigure[];
-  label: string;
-}) {
+export function HomeNothing({ figures, label }: { figures: readonly HomeFigure[]; label: string }) {
   if (figures.length === 0) return null;
   return (
     <p className="text-text-muted">

@@ -11,7 +11,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode } from 'react';
 import { archiveBin, archiveHub } from '../../actions/inventory';
-import { FailureMessage } from '../screens/failure';
+import { FailureMessage, FailureWords } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import type { Hub } from './hub-forms';
 import { useHubBins } from './use-hub-bins';
@@ -32,9 +32,7 @@ type Task =
   | { kind: 'print_hub'; hub: Hub }
   | { kind: 'print_bin'; hub: Hub; bin: BinDto };
 
-const OpenTask = createContext<(task: Task, returnFocusTo: ReturnFocusTo) => void>(
-  () => undefined,
-);
+const OpenTask = createContext<(task: Task, returnFocusTo: ReturnFocusTo) => void>(() => undefined);
 
 /**
  * The forms of Hubs and bins, one open at a time, for the buttons anywhere on the page: a hub, a
@@ -171,7 +169,7 @@ function ArchiveQuestion({
       keepLabel={t('archiveKeep')}
       serious
       pending={pending}
-      {...(failure === undefined ? {} : { error: <FailureMessage failure={failure} /> })}
+      {...(failure === undefined ? {} : { error: <FailureWords failure={failure} /> })}
       failed={t('questionFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
@@ -264,14 +262,12 @@ function TaskMenu({
       label={label}
       failed={shell('moreFailed')}
       buttonRef={button}
-      items={lines.map(
-        ({ task, ...line }): MoreItem => ({
-          ...line,
-          onSelect: () => {
-            openTask(task, () => [button.current]);
-          },
-        }),
-      )}
+      items={lines.map(({ task, ...line }): MoreItem => ({
+        ...line,
+        onSelect: () => {
+          openTask(task, () => [button.current]);
+        },
+      }))}
     />
   );
 }
@@ -285,7 +281,13 @@ export function HubMore({ hub, edits, labels }: { hub: Hub; edits: boolean; labe
       label={t('moreOf', { name: hub.name })}
       lines={[
         ...(labels
-          ? [{ id: 'labels', label: words('printLabels'), task: { kind: 'print_hub', hub } as const }]
+          ? [
+              {
+                id: 'labels',
+                label: words('printLabels'),
+                task: { kind: 'print_hub', hub } as const,
+              },
+            ]
           : []),
         ...(edits
           ? [

@@ -60,7 +60,11 @@ export default async function StockCountsPage({
   // A state named alone opens its tab; the filter then keeps to that tab.
   if (state !== undefined && query.view !== view) {
     redirect(
-      withQuery(PATH, { company: asked === undefined ? undefined : String(asked), view, state }) as Route,
+      withQuery(PATH, {
+        company: asked === undefined ? undefined : String(asked),
+        view,
+        state,
+      }) as Route,
     );
   }
   const steps = stepsParam(query.show);

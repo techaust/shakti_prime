@@ -118,9 +118,7 @@ export default async function StockPage({
             primary: (
               <Button asChild>
                 <Link
-                  href={
-                    withQuery('/procurement/orders/new', { company: kept.company }) as Route
-                  }
+                  href={withQuery('/procurement/orders/new', { company: kept.company }) as Route}
                 >
                   <AddIcon aria-hidden />
                   {t('newOrder')}
@@ -129,7 +127,9 @@ export default async function StockPage({
             ),
           }
         : {})}
-      more={<PageMore label={t('more')} items={await moreItems(view, asked ?? soleOf(principal))} />}
+      more={
+        <PageMore label={t('more')} items={await moreItems(view, asked ?? soleOf(principal))} />
+      }
       tabs={
         <StockTabs
           current={view}
@@ -149,7 +149,9 @@ export default async function StockPage({
           companies: several ? principal.entityIds.map((id) => [id, names[id]] as const) : [],
         })}
       />
-      {answer?.ok === true ? <HiddenHubs hubs={answer.data.hiddenHubs} companies={companies} /> : null}
+      {answer?.ok === true ? (
+        <HiddenHubs hubs={answer.data.hiddenHubs} companies={companies} />
+      ) : null}
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {low?.ok === true && low.data.items.length > 0 ? (
         <RunningLowList rows={low.data.items} companies={companies} />

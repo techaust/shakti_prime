@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { GATES_JOURNEY } from './dispatch-gates-fixtures';
 import {
+  chooseMore,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -157,10 +158,7 @@ test.describe('a dispatch waiting for a payment', () => {
     await expectNoAxeViolations(page);
 
     // Taken back, so no other journey's list holds it; it then waits for nothing.
-    await (
-      await hydrated(page.getByRole('button', { name: /^More about dispatch \d+$/ }))
-    ).click();
-    await page.getByRole('menuitem', { name: 'Cancel the dispatch' }).click();
+    await chooseMore(page, /^More about dispatch \d+$/, 'Cancel the dispatch');
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Why', { exact: true }).fill('Waits for the balance');
     await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
@@ -249,6 +247,8 @@ test.describe('made-in-India panels received with their certificate number', () 
     await expect(page).toHaveURL(new RegExp(`/procurement/orders/${order}$`));
 
     await page.goto(`/inventory/stock/${String(g.entityId)}/${g.panel.id}`);
+    // The last few movements stand on the item's page; the serial numbers are with all of them.
+    await page.getByRole('link', { name: 'Show all movements' }).click();
     await page.getByRole('link', { name: serial, exact: true }).first().click();
     await expect(page.getByRole('heading', { name: g.panel.name, level: 1 })).toBeVisible();
     await expect(page.getByText(new RegExp(`\\b${serial}\\b`)).first()).toBeVisible();
@@ -262,10 +262,9 @@ test.describe('made-in-India panels received with their certificate number', () 
     await expectNoAxeViolations(page);
     await snap(page, 'serial-dcr', {
       mask: [
-        page.getByRole('heading', { level: 1 }),
-        page.locator('time'),
+        page.getByText(new RegExp(`^Serial number ${serial}`)),
+        page.locator('main time'),
         fact('DCR certificate number'),
-        page.locator('table'),
       ],
     });
   });

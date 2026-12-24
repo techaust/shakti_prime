@@ -120,9 +120,7 @@ export async function DispatchBand({
         dispatch.driverName === null
           ? t('arrivalNote')
           : t('arrivalNoteDriver', { driver: dispatch.driverName }),
-        allowed.deliver ? (
-          <TaskButton task="deliver">{t('recordArrival')}</TaskButton>
-        ) : undefined,
+        allowed.deliver ? <TaskButton task="deliver">{t('recordArrival')}</TaskButton> : undefined,
         t('storeArrival'),
       );
     }

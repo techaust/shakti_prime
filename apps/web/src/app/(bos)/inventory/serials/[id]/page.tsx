@@ -53,10 +53,7 @@ export default async function SerialPage({
   const failure = firstFailure(serial);
   if (!serial.ok || failure !== undefined) {
     return (
-      <Page
-        title={t('title')}
-        back={{ href: '/inventory/stock', label: t('back') }}
-      >
+      <Page title={t('title')} back={{ href: '/inventory/stock', label: t('back') }}>
         <ReadFailed title={t('failed')} failure={failure ?? { error: 'internal', attempt: 0 }} />
       </Page>
     );

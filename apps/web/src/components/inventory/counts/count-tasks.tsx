@@ -17,9 +17,7 @@ import type { MissingSerial } from './post-count-dialog';
 const CancelCountDialog = dynamic(() =>
   import('./cancel-count-dialog').then((m) => m.CancelCountDialog),
 );
-const PostCountDialog = dynamic(() =>
-  import('./post-count-dialog').then((m) => m.PostCountDialog),
-);
+const PostCountDialog = dynamic(() => import('./post-count-dialog').then((m) => m.PostCountDialog));
 
 /** The count a page is about. */
 interface CountKey {

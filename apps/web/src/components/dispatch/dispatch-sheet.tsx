@@ -1,4 +1,9 @@
-import type { ArrivalRecordDto, DispatchLineDto, DispatchSheetDto, PickBinsDto } from '@shakti/contracts';
+import type {
+  ArrivalRecordDto,
+  DispatchLineDto,
+  DispatchSheetDto,
+  PickBinsDto,
+} from '@shakti/contracts';
 import type { CardField } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';

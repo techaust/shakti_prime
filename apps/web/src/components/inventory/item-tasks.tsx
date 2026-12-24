@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { HoldChange } from './hold-change-dialog';
+import { useKeptPlace } from '../dispatch/use-kept-place';
 import type { BinStock } from './stock-dialogs';
 
 // The forms are loaded only when someone opens one.
@@ -75,7 +76,11 @@ export function ItemTasks({
   const close = () => {
     setOpen(undefined);
   };
+  // Undoing a movement or extending a hold takes its own button away: the keyboard then goes to
+  // the page's first control, never to the top of the window.
+  const { bar: place, acted } = useKeptPlace(stock);
   const saved = () => {
+    acted();
     setOpen(undefined);
     router.refresh();
   };
@@ -88,7 +93,9 @@ export function ItemTasks({
         setOpen({ task: next, returnFocusTo });
       }}
     >
-      {children}
+      <div ref={place} className="contents">
+        {children}
+      </div>
       {task?.kind === 'adjust' ? (
         <AdjustDialog
           {...common}

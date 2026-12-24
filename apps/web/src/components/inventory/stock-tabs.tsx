@@ -49,7 +49,12 @@ export async function StockTabs({
     },
     { key: 'hubs', screen: 'inventory-hubs', href: '/inventory/hubs', count: null },
     { key: 'overview', screen: 'inventory-home', href: '/inventory', count: null },
-    { key: 'value', screen: 'inventory-valuation', href: `/inventory/valuation?${of}`, count: null },
+    {
+      key: 'value',
+      screen: 'inventory-valuation',
+      href: `/inventory/valuation?${of}`,
+      count: null,
+    },
   ] as const;
   return (
     <PageTabs label={t('label')}>

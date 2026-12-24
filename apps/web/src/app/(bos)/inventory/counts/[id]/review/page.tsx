@@ -169,7 +169,11 @@ export default async function CountReviewPage({
         more={
           <CountMore
             label={t('more')}
-            links={review.showsValues ? [{ id: 'value', label: t('atCost'), href: viewHref('value') }] : []}
+            links={
+              review.showsValues
+                ? [{ id: 'value', label: t('atCost'), href: viewHref('value') }]
+                : []
+            }
             cancels={live}
           />
         }

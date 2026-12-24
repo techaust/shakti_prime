@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  chooseMore,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -77,13 +78,8 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
   await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+$/);
 }
 
-/** Opens one of the lines of the dispatch's More. */
-async function chooseMore(page: Page, line: string): Promise<void> {
-  await (
-    await hydrated(page.getByRole('button', { name: /^More about dispatch \d+$/ }))
-  ).click();
-  await page.getByRole('menuitem', { name: line, exact: true }).click();
-}
+/** The button of the dispatch's More. */
+const MORE = /^More about dispatch \d+$/;
 
 /** The labels' PDF, fetched from the signed address the new tab is sent to; answers its store key. */
 async function openedSheet(page: Page, open: () => Promise<void>): Promise<string> {
@@ -169,16 +165,17 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Record the bill' })).toBeVisible();
       await expect(
-        page.getByText(/^It is being printed/).or(
-          page.getByRole('button', { name: 'Open the challan' }),
-        ).first(),
+        page
+          .getByText(/^It is being printed/)
+          .or(page.getByRole('button', { name: 'Open the challan' }))
+          .first(),
       ).toBeVisible();
       await expectNoAxeViolations(page);
       await page.mouse.move(0, 0);
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 
       // INV-07: the label of its one package, before it leaves; printing it again says why.
-      await chooseMore(page, 'Print the label');
+      await chooseMore(page, MORE, 'Print the label');
       const labels = page.getByRole('dialog', { name: /^Package labels for dispatch \d+$/ });
       await expect(labels).toContainText('One label, one for each package.');
       await expectNoAxeViolations(page, DIALOG_ONLY);
@@ -191,8 +188,8 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       );
       await labels.getByRole('button', { name: 'Close' }).first().click();
       await expect(labels).toBeHidden();
-      await expect(page.getByRole('button', { name: /^More about dispatch \d+$/ })).toBeFocused();
-      await chooseMore(page, 'Print the label');
+      await expect(page.getByRole('button', { name: MORE })).toBeFocused();
+      await chooseMore(page, MORE, 'Print the label');
       // Asked for again they are a new file, so the page needs nothing of the first, whose file is
       // deleted 30 days after it was printed. A reason too short for the record is refused.
       await labels.getByLabel('Why it needs a new label').fill('No');
@@ -289,7 +286,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await expect(page.getByText('The store sends it off.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Send off' })).toHaveCount(0);
       // Nor do they print labels.
-      const more = page.getByRole('button', { name: /^More about dispatch \d+$/ });
+      const more = page.getByRole('button', { name: MORE });
       await (await hydrated(more)).click();
       await expect(page.getByRole('menuitem', { name: 'Record a new e-way bill' })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: /^Print/ })).toHaveCount(0);

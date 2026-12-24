@@ -25,7 +25,7 @@ import {
   type CountBin,
 } from '../../../screens/stock-counts';
 import { useCatalogueText } from '../../catalogue/use-spec-text';
-import { FailureMessage, useFieldFailure } from '../../screens/failure';
+import { FailureMessage, FailureWords, useFieldFailure } from '../../screens/failure';
 import { useCommand } from '../../screens/use-command';
 import { Page } from '../../shell/page';
 import { SerialEntry, WorkCard, WorkLines, WorkProgress } from '../bin-work';
@@ -321,7 +321,7 @@ export function CountingScreen({
         pending={submit.pending}
         {...(submit.failure === undefined
           ? {}
-          : { error: <FailureMessage failure={submit.failure} /> })}
+          : { error: <FailureWords failure={submit.failure} /> })}
         failed={t('sendFailed')}
         onConfirm={() => {
           submit.run({ entityId: count.entityId, countId: count.id }, () => {
@@ -387,9 +387,7 @@ function QuantityCount(props: CountFormProps) {
   const catalogue = useCatalogueText();
   const { row } = props;
   const { save, fieldError, formFailure } = useSaveCount(props);
-  const [typed, setTyped] = useState(
-    row.countedQty === null ? '' : String(Number(row.countedQty)),
-  );
+  const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
   const [wrong, setWrong] = useState(false);
   return (
     <form

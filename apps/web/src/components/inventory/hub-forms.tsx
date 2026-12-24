@@ -142,101 +142,101 @@ export function HubForm({
 
   return (
     <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>
-          {hub === undefined ? t('addTitle') : t('editTitle', { name: hub.name })}
-        </DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
-      </DialogHeader>
-      {hub === undefined ? (
-        <Field id="hub-kind" label={t('kind')} helper={t('kindHelper')}>
-          <Select
-            name="kind"
-            value={kind}
-            onChange={(e) => {
-              setKind(e.currentTarget.value);
-            }}
-          >
-            {WAREHOUSE_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {hubKind(k)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : null}
-      <Field
-        id="hub-code"
-        label={t('code')}
-        helper={t('codeHelper')}
-        error={problem === 'code' ? t('codeInvalid') : fieldError('code')}
-      >
-        <Input name="code" maxLength={20} autoComplete="off" defaultValue={hub?.code ?? ''} />
-      </Field>
-      <Field
-        id="hub-name"
-        label={t('name')}
-        error={problem === 'name' ? t('nameInvalid') : fieldError('name')}
-      >
-        <Input name="name" maxLength={80} defaultValue={hub?.name ?? ''} />
-      </Field>
-      <Field id="hub-address" label={t('address')}>
-        <Input name="address" maxLength={300} defaultValue={hub?.address ?? ''} />
-      </Field>
-      <Field
-        id="hub-state"
-        label={t('stateCode')}
-        helper={t('stateCodeHelper')}
-        error={problem === 'state' ? t('stateCodeInvalid') : undefined}
-      >
-        <Input
-          name="stateCode"
-          inputMode="numeric"
-          maxLength={2}
-          autoComplete="off"
-          defaultValue={hub?.stateCode ?? ''}
-        />
-      </Field>
-      <Field
-        id="hub-pin"
-        label={t('pinCode')}
-        error={problem === 'pin' ? t('pinCodeInvalid') : fieldError('pinCode')}
-      >
-        <Input
-          name="pinCode"
-          inputMode="numeric"
-          maxLength={6}
-          autoComplete="postal-code"
-          defaultValue={hub?.pinCode ?? ''}
-        />
-      </Field>
-      {kind === 'transit' ? null : (
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>
+            {hub === undefined ? t('addTitle') : t('editTitle', { name: hub.name })}
+          </DialogTitle>
+          <DialogDescription>{t('intro')}</DialogDescription>
+        </DialogHeader>
+        {hub === undefined ? (
+          <Field id="hub-kind" label={t('kind')} helper={t('kindHelper')}>
+            <Select
+              name="kind"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.currentTarget.value);
+              }}
+            >
+              {WAREHOUSE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {hubKind(k)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field
-          id="hub-pin-codes"
-          label={t('pinCodes')}
-          helper={t('pinCodesHelper')}
-          error={problem === 'pins' ? t('pinCodesInvalid') : fieldError('pinCodes')}
+          id="hub-code"
+          label={t('code')}
+          helper={t('codeHelper')}
+          error={problem === 'code' ? t('codeInvalid') : fieldError('code')}
         >
-          <Textarea
-            name="pinCodes"
+          <Input name="code" maxLength={20} autoComplete="off" defaultValue={hub?.code ?? ''} />
+        </Field>
+        <Field
+          id="hub-name"
+          label={t('name')}
+          error={problem === 'name' ? t('nameInvalid') : fieldError('name')}
+        >
+          <Input name="name" maxLength={80} defaultValue={hub?.name ?? ''} />
+        </Field>
+        <Field id="hub-address" label={t('address')}>
+          <Input name="address" maxLength={300} defaultValue={hub?.address ?? ''} />
+        </Field>
+        <Field
+          id="hub-state"
+          label={t('stateCode')}
+          helper={t('stateCodeHelper')}
+          error={problem === 'state' ? t('stateCodeInvalid') : undefined}
+        >
+          <Input
+            name="stateCode"
             inputMode="numeric"
-            rows={3}
+            maxLength={2}
             autoComplete="off"
-            defaultValue={hub?.pinCodes.join(', ') ?? ''}
+            defaultValue={hub?.stateCode ?? ''}
           />
         </Field>
-      )}
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('notNow')}
-        </Button>
-        <Button type="submit" pending={pending}>
-          {t('submit')}
-        </Button>
-      </DialogFooter>
-    </form>
+        <Field
+          id="hub-pin"
+          label={t('pinCode')}
+          error={problem === 'pin' ? t('pinCodeInvalid') : fieldError('pinCode')}
+        >
+          <Input
+            name="pinCode"
+            inputMode="numeric"
+            maxLength={6}
+            autoComplete="postal-code"
+            defaultValue={hub?.pinCode ?? ''}
+          />
+        </Field>
+        {kind === 'transit' ? null : (
+          <Field
+            id="hub-pin-codes"
+            label={t('pinCodes')}
+            helper={t('pinCodesHelper')}
+            error={problem === 'pins' ? t('pinCodesInvalid') : fieldError('pinCodes')}
+          >
+            <Textarea
+              name="pinCodes"
+              inputMode="numeric"
+              rows={3}
+              autoComplete="off"
+              defaultValue={hub?.pinCodes.join(', ') ?? ''}
+            />
+          </Field>
+        )}
+        <FailureMessage failure={formFailure} />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {common('notNow')}
+          </Button>
+          <Button type="submit" pending={pending}>
+            {t('submit')}
+          </Button>
+        </DialogFooter>
+      </form>
     </Frame>
   );
 }
@@ -286,44 +286,44 @@ export function BinForm({
 
   return (
     <Frame returnFocusTo={returnFocusTo} onClose={onClose}>
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <DialogHeader>
-        <DialogTitle>
-          {bin === undefined
-            ? t('addTitle', { name: hub.name })
-            : t('editTitle', { bin: bin.code })}
-        </DialogTitle>
-        <DialogDescription>{t('intro')}</DialogDescription>
-      </DialogHeader>
-      <Field
-        id="bin-code"
-        label={t('code')}
-        helper={t('codeHelper')}
-        error={problem ? t('codeInvalid') : fieldError('code')}
-      >
-        <Input name="code" maxLength={41} autoComplete="off" defaultValue={bin?.code ?? ''} />
-      </Field>
-      {editableKind ? (
-        <Field id="bin-kind" label={t('kind')} error={fieldError('kind')}>
-          <Select name="kind" defaultValue={bin?.kind ?? 'storage'}>
-            {EDITABLE_BIN_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {binKind(k)}
-              </option>
-            ))}
-          </Select>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <DialogHeader>
+          <DialogTitle>
+            {bin === undefined
+              ? t('addTitle', { name: hub.name })
+              : t('editTitle', { bin: bin.code })}
+          </DialogTitle>
+          <DialogDescription>{t('intro')}</DialogDescription>
+        </DialogHeader>
+        <Field
+          id="bin-code"
+          label={t('code')}
+          helper={t('codeHelper')}
+          error={problem ? t('codeInvalid') : fieldError('code')}
+        >
+          <Input name="code" maxLength={41} autoComplete="off" defaultValue={bin?.code ?? ''} />
         </Field>
-      ) : null}
-      <FailureMessage failure={formFailure} />
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          {common('notNow')}
-        </Button>
-        <Button type="submit" pending={pending}>
-          {t('submit')}
-        </Button>
-      </DialogFooter>
-    </form>
+        {editableKind ? (
+          <Field id="bin-kind" label={t('kind')} error={fieldError('kind')}>
+            <Select name="kind" defaultValue={bin?.kind ?? 'storage'}>
+              {EDITABLE_BIN_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {binKind(k)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <FailureMessage failure={formFailure} />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {common('notNow')}
+          </Button>
+          <Button type="submit" pending={pending}>
+            {t('submit')}
+          </Button>
+        </DialogFooter>
+      </form>
     </Frame>
   );
 }
