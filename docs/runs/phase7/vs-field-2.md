@@ -296,6 +296,10 @@ I looked through the tests this slice added for the same shape, a short number s
 
 A round that ran each new test on the old code first. "For the lead", 1 to 4, go to `fix/fu-field-server`, which stands on this branch. The review begins now with another seat, since the first reviewer has two pieces under way.
 
+### 24-12-2026, the lead: the check, and the last mends
+
+Seventeen scenarios that fail on the old code and pass on the new, and one that the round itself brought: exactly why it is looked at twice. **N1 and N2 now, and what else the check lists as new:** a choice between two versions is part of the claim until the office has it; a later change of the same claim builds on the version chosen, and none is ever sent that the person did not choose. For N2 the phone asks what the office holds when the answer to a first sending was lost, before it changes anything on it. Each with the reviewer's scenario as the test. `report: vs-field-2 last mends`; seat 20 looks at these alone, and then it merges.
+
 ## Review
 
 ### 24-12-2026, seat 10 (lane 851): the review of part two
