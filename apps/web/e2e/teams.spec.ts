@@ -3,6 +3,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   rowOf,
   showCompany,
@@ -175,15 +176,21 @@ test.describe('a company’s first team, made through the screens alone', () => 
     const lead = await firstSignIn(browser, run.lead);
     await lead.goto('/leads');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
-    await lead.goto('/targets');
-    const form = lead.getByRole('region', { name: 'Set a target' });
-    await form.getByLabel('For', { exact: true }).selectOption({ label: run.caller });
-    await form.getByLabel('What to count').selectOption({ label: 'Calls' });
-    await form.getByLabel('Every', { exact: true }).selectOption({ label: 'Day' });
-    await form.getByLabel('Target', { exact: true }).fill('10');
-    await form.getByRole('button', { name: 'Save target' }).click();
+    await lead.goto('/targets?each=day');
+    const target = lead.locator(`input[aria-label="${run.caller}, Calls: target"]`);
+    if (projectName() === 'phone') {
+      const measures = lead.getByRole('button', { name: `Add a target for ${run.caller}` });
+      await (await hydrated(measures)).click();
+    }
+    await (await hydrated(target)).fill('10');
+    await lead.getByRole('button', { name: 'Save 1 change' }).click();
     await expect(lead.getByText('The target is saved.')).toBeVisible();
-    await expect(rowOf(tableOrCards(lead, 'Targets in force today'), run.caller)).toBeVisible();
+    await expect(
+      rowOf(
+        tableOrCards(lead, 'Targets changed lately, newest first'),
+        new RegExp(`${run.caller}, Calls`),
+      ),
+    ).toBeVisible();
     await lead.context().close();
   });
 
