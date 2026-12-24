@@ -49,4 +49,10 @@ By reading on `main`, not yet counted and not yet tried. The registry holds 458 
 - **Silent:** `pricing.list.approve`, `pricing.list.archive`, `sales.credit.release`, `sales.order.cancel`, `sales.quote.accept`, `sales.quote.withdraw`, `sales.quote.send`, `procurement.po.cancel`, `procurement.grn.post`, `inventory.count.post`, `inventory.stock.adjust`, `inventory.dispatch.ready`, `inventory.dispatch.cancel`, `hr.incentive.confirm_month`, `hr.salary_sheet.issue`, `hr.incentive.rule.archive`, `admin.user.invite`, `projects.slot.confirm`, `projects.slot.cancel`, `crm.lead.reassign_all`, `crm.opportunity.assign`, `crm.customer.merge`, `messaging.message.send`; given out: `finance.expense.reimburse`, `finance.recon.link`, `finance.milestone.waive`, `pricing.price.set`, `inventory.count.record`, the return's receive and send.
 - **Wrong words:** `procurement.po.send` when the vendor's people were saved again since.
 
+### 24-12-2026, the lead: rows for the list
+
+- `crm.opportunity.stage.move`: a page read before the lead moved on sends it back without a word (review 2 of `feat/vs-leads`, D7).
+- `projects.project.assign`, `projects.subsidy.application.update` and the gate's answer: given out to `feat/vs-projects`.
+- `crm.disposition.set`, `crm.score_rule.set`, `projects.template.publish`, `projects.checklist.publish`, `documents.requirement.set`: given out to `feat/vs-settings-work`.
+
 ## Review
