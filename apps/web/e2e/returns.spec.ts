@@ -78,6 +78,12 @@ test.describe('returns and leftover stock', () => {
       await page.getByRole('link', { name: 'Another delivery' }).click();
       await asked(page).getByRole('button', { name: 'Keep editing' }).click();
       await expect(page.getByLabel(kept)).toBeChecked();
+      // With no signal it says so and keeps what is filled in; the same press goes through later.
+      await page.context().setOffline(true);
+      await record.click();
+      await expect(page.getByText('The answer did not arrive.')).toBeVisible();
+      await page.context().setOffline(false);
+      await expect(page.getByLabel(kept)).toBeChecked();
       await record.click();
       await expect(page).toHaveURL(/\/inventory\/returns\/[0-9a-f-]+$/);
       await expect(page.getByRole('heading', { level: 1, name: farm })).toBeVisible();

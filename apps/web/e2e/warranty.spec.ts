@@ -117,6 +117,11 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     // What is filled in is not lost without a question.
     await page.getByRole('link', { name: 'Warranty claims' }).first().click();
     await page.getByRole('button', { name: 'Keep editing' }).click();
+    // With no signal it says so and keeps what is filled in; the same press goes through later.
+    await page.context().setOffline(true);
+    await start.click();
+    await expect(page.getByText('The answer did not arrive.')).toBeVisible();
+    await page.context().setOffline(false);
     await start.click();
     await expect(page.getByRole('heading', { name: j.farm, level: 1 })).toBeVisible();
     await expect(page.getByText(`No water since Monday, walk ${run}`).first()).toBeVisible();
