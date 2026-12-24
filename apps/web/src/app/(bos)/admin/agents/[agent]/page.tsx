@@ -253,7 +253,8 @@ async function Views({
 }): Promise<ReactNode> {
   const t = await getTranslations('systems.assistant.tabs');
   return (
-    <div className="print:hidden">
+    // Closer on a phone, so that all three stand in sight at 320 px.
+    <div className="max-md:[&_ul]:gap-3 print:hidden">
       <PageTabs label={t('label')}>
         {views.map((v) => (
           <PageTab key={v} asChild current={v === view}>
