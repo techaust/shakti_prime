@@ -109,7 +109,8 @@ function partsOf(key: string): { entityId: number; kind: FilePurpose } | undefin
  *
  * It deletes files, so it stops short of it whenever something is not certain:
  * - a key a row holds, or whose form the app does not make, is left (`app.stored_keys_standing()`);
- * - nothing is deleted on an answer that does not name every key asked for, and the run fails;
+ * - nothing is deleted of a page the store did not list or the database did not answer for in full,
+ *   and the run fails there;
  * - bytes younger than two days are left, by the store's time and the earlier of two clocks;
  * - an environment's first round only counts, and so does every round of a bucket the environment
  *   does not own, and of one where the last round found more files without a row than with one: that
@@ -182,60 +183,71 @@ export async function runStoredRound(deps: StoredRoundDeps): Promise<StoredRound
     }
   };
 
-  const pages = deps.pages ?? ROUND_PAGES;
-  for (let n = 0; n < pages && !finished && !spent(); n += 1) {
-    const page = await store.list('', {
-      ...(handled === undefined ? {} : { after: handled }),
-      limit: deps.pageSize ?? STANDING_KEYS_MAX,
+  /** Keeps what this run handled, so the next goes on after it. */
+  const keep = () =>
+    executeCommand(platform, nowhere, recordStoredRound, {
+      bucket: store.bucket,
+      startedAt: startedAt.toISOString(),
+      resumeKey: finished ? null : (handled ?? null),
+      counts,
+      deleted: result.deleted,
+      refused: result.refused,
     });
-    const keys = page.keys.map((k) => k.key);
-    const standing =
-      keys.length === 0
-        ? new Map<string, never>()
-        : await executeQuery(
-            systemWorkersPrincipal(null),
-            nowhere,
-            (ctx) => storedKeysStanding(ctx, store.bucket, keys),
-            { name: 'files.round.standing', pool: 'app_user' },
-          );
-    let stopped = false;
-    for (const { key, storedAt } of page.keys) {
-      if (spent()) {
-        stopped = true;
-        break;
-      }
-      counts.listed += 1;
-      result.listed += 1;
-      handled = key;
-      const parts = partsOf(key);
-      const how = standing.get(key);
-      if (how === 'recorded') counts.recorded += 1;
-      else if (how !== 'unrecorded' || parts === undefined) counts.unknown += 1;
-      else if (storedAt.getTime() >= before) counts.young += 1;
-      else {
-        add(counts.unrecorded, parts.kind);
-        // A company whose files the store keeps refusing is left for the next round.
-        const patient = (refusedIn.get(parts.entityId) ?? 0) < REFUSALS_PER_COMPANY;
-        if (result.deletes && patient && deps.countOnly?.has(parts.kind) !== true) {
-          await remove(parts.entityId, parts.kind, key, storedAt);
+  const moved = () => finished || handled !== state.underWay?.resumeKey;
+
+  const pages = deps.pages ?? ROUND_PAGES;
+  try {
+    for (let n = 0; n < pages && !finished && !spent(); n += 1) {
+      const page = await store.list('', {
+        ...(handled === undefined ? {} : { after: handled }),
+        limit: deps.pageSize ?? STANDING_KEYS_MAX,
+      });
+      const keys = page.keys.map((k) => k.key);
+      const standing =
+        keys.length === 0
+          ? new Map<string, never>()
+          : await executeQuery(
+              systemWorkersPrincipal(null),
+              nowhere,
+              (ctx) => storedKeysStanding(ctx, store.bucket, keys),
+              { name: 'files.round.standing', pool: 'app_user' },
+            );
+      let stopped = false;
+      for (const { key, storedAt } of page.keys) {
+        if (spent()) {
+          stopped = true;
+          break;
+        }
+        counts.listed += 1;
+        result.listed += 1;
+        handled = key;
+        const parts = partsOf(key);
+        const how = standing.get(key);
+        if (how === 'recorded') counts.recorded += 1;
+        else if (how !== 'unrecorded' || parts === undefined) counts.unknown += 1;
+        else if (storedAt.getTime() >= before) counts.young += 1;
+        else {
+          add(counts.unrecorded, parts.kind);
+          // A company whose files the store keeps refusing is left for the next round.
+          const patient = (refusedIn.get(parts.entityId) ?? 0) < REFUSALS_PER_COMPANY;
+          if (result.deletes && patient && deps.countOnly?.has(parts.kind) !== true) {
+            await remove(parts.entityId, parts.kind, key, storedAt);
+          }
         }
       }
+      if (stopped) break;
+      // Where a page names no key of its own the store still says where the next begins.
+      if (page.next === undefined) finished = true;
+      else handled = page.next;
     }
-    if (stopped) break;
-    // Where a page names no key of its own the store still says where the next begins.
-    if (page.next === undefined) finished = true;
-    else handled = page.next;
+  } catch (error) {
+    // A page the store or the database did not answer for ends the run with nothing of it touched; the
+    // pages before it are kept, and the next hour asks for this one again.
+    if (moved()) await keep();
+    throw error;
   }
-  if (!finished && handled === state.underWay?.resumeKey) return { ...result, round: 'under_way' };
-
-  await executeCommand(platform, nowhere, recordStoredRound, {
-    bucket: store.bucket,
-    startedAt: startedAt.toISOString(),
-    resumeKey: finished ? null : (handled ?? null),
-    counts,
-    deleted: result.deleted,
-    refused: result.refused,
-  });
+  if (!moved()) return { ...result, round: 'under_way' };
+  await keep();
   result.round = finished ? 'finished' : 'under_way';
   log.log('info', 'files.round_run', { requestId, ...result, counts });
   if (finished && total(counts.unrecorded) > 0 && !trusted(counts)) {

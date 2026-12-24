@@ -338,6 +338,53 @@ describe('it deletes nothing', () => {
     await expect(asked).rejects.toThrow('the rows cannot be read in full');
   });
 
+  it('of a page the store did not list: the run ends there, and the next asks for it again', async () => {
+    const store = await storeWith(9);
+    const [early, late] = [
+      `1/call_recording/${newId()}.mp3`,
+      `1/quote_pdf/ffffffff-ffff-7fff-8fff-${newId().slice(-12)}.pdf`,
+    ];
+    await lay(store, early);
+    await lay(store, late);
+    await round(store);
+    await nextDay(store);
+    const before = await lastCounts(store);
+    // The very first page: nothing is deleted and nothing is recorded.
+    const deaf: FileStore = {
+      ...store,
+      list: () => Promise.reject(new Error('the store did not answer a listing within 8000 ms')),
+    };
+    await expect(round(deaf)).rejects.toThrow('did not answer a listing');
+    expect(store.objects.size).toBe(11);
+    expect(await lastCounts(store)).toEqual(before);
+
+    // The second page: what the first held is done, and nothing of the second is touched.
+    let asked = 0;
+    const failing: FileStore = {
+      ...store,
+      list: (prefix, options) => {
+        asked += 1;
+        return asked === 1
+          ? store.list(prefix, options)
+          : Promise.reject(new Error('the store did not answer a listing within 8000 ms'));
+      },
+    };
+    await expect(round(failing, { pageSize: 5 })).rejects.toThrow('did not answer a listing');
+    expect(await store.get(early)).toBeUndefined();
+    expect(await store.get(late)).toBeDefined();
+    expect(store.objects.size).toBe(10);
+    expect(await round(store, { pageSize: 5 })).toMatchObject({
+      round: 'finished',
+      listed: 6,
+      deleted: 1,
+    });
+    expect(await store.get(late)).toBeUndefined();
+    expect(await lastCounts(store)).toMatchObject({
+      listed: 11,
+      deleted: { call_recording: 1, quote_pdf: 1 },
+    });
+  });
+
   it('in a bucket the environment does not own, however often it counts', async () => {
     const { store, lost } = await ready();
     for (let day = 0; day < 3; day += 1) {
