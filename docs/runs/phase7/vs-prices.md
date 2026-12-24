@@ -448,6 +448,10 @@ The weight is the frame's, from the merge: `main` and the new shell both added t
 - `js-budget.json` needs the owner's `checks-ok`: new pages, and `/price-master` lower. No limit of a page that existed was raised.
 - `feat/vs-shell` stands at `31d8c7713`, not taken in.
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the approval of a price list (tried: read at ₹48,000, live at ₹4,800), a dealer's terms, a kit's lines.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high, on `03265d7b4`
