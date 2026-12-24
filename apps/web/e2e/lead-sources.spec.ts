@@ -102,6 +102,8 @@ test.describe('lead sources as an Executive', () => {
     await expect(row).toContainText('No lead yet');
     await expect(row).toContainText('Connected');
     await row.getByRole('link', { name }).click();
+    // What was chosen stands as it was saved, the question of consent too.
+    await expect(page.getByLabel('Consent question')).toHaveValue('agree');
 
     // It says what stops and asks first; saying no leaves the key as it was.
     const question = page.getByRole('dialog');

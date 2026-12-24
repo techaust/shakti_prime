@@ -246,7 +246,7 @@ export function SourceForm({
 
         <Section title={t('questions')}>
           <p className="text-text-muted">
-            {form.rows.length === 0 ? t('noQuestionsYet') : t('questionsIntro')}
+            {(source?.lastQuestions.length ?? 0) === 0 ? t('noQuestionsYet') : t('questionsIntro')}
           </p>
           {complete ? null : (
             <p role="status" className="text-warning font-medium">

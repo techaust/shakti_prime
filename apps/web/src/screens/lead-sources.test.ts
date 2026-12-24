@@ -59,6 +59,18 @@ describe('the questions of a form', () => {
     expect(fieldMapOf(mapRows(source))).toEqual(source.fieldMap);
     expect(mapIsComplete(source.fieldMap)).toBe(true);
   });
+  it('hold the one that asks for consent, which no map names, so the form shows it as chosen', () => {
+    const consent = {
+      questionKey: 'agree',
+      textVersion: '2026-12',
+      channels: ['call' as const],
+      purpose: 'service' as const,
+    };
+    const rows = mapRows({ ...source, consent });
+    expect(rows.at(-1)).toEqual({ key: 'agree', label: null, target: '' });
+    expect(fieldMapOf(rows)).toEqual(source.fieldMap);
+    expect(mapRows({ ...source, consent: { ...consent, questionKey: 'depth' } })).toHaveLength(4);
+  });
 });
 
 describe('a source changed as a whole', () => {

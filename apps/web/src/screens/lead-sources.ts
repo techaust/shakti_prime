@@ -54,7 +54,8 @@ export interface MapRow {
 
 /**
  * The editor's rows: every question the form asked in its newest lead (the preview), then any
- * question the map names that the newest lead did not carry, in the map's order.
+ * question the map names that the newest lead did not carry, in the map's order, and the one that
+ * asks for consent, which fills nothing in and so stands on no map.
  */
 export function mapRows(source: IngestSourceDto | undefined): MapRow[] {
   if (source === undefined) return [];
@@ -66,6 +67,10 @@ export function mapRows(source: IngestSourceDto | undefined): MapRow[] {
   const seen = new Set(rows.map((r) => r.key));
   for (const [key, target] of Object.entries(source.fieldMap)) {
     if (!seen.has(key)) rows.push({ key, label: null, target });
+  }
+  const asks = source.consent?.questionKey;
+  if (asks !== undefined && !rows.some((r) => r.key === asks)) {
+    rows.push({ key: asks, label: null, target: '' });
   }
   return rows;
 }

@@ -9475,7 +9475,7 @@
       "pageMissing": "Facebook Page not connected"
     },
     "addSource": "Add a source",
-    "ofCompany": "{company}. Where its leads go, and what each question of the form fills in.",
+    "ofCompany": "{company}. Where its leads go, and what each question fills in.",
     "moreFor": "More for {name}",
     "pageHeading": "Facebook Page",
     "keysOff": "Keys turned off",
