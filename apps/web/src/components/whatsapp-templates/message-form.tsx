@@ -17,8 +17,8 @@ import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import { MessageStateBadge } from './message-state-badge';
 import { REVIEW_TONE } from './registered-templates';
-import { MessageStateBadge } from './templates-screen';
 
 const FORM = 'message';
 

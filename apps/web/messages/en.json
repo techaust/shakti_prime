@@ -10967,28 +10967,29 @@
     "lenders": {
       "title": "Lenders",
       "intro": "The banks and schemes customers borrow from, for each company. People choose from this list when they record a loan.",
-      "company": "Company",
-      "add": "Add lender",
+      "add": "Add a lender",
       "empty": "No lenders are listed for this company yet. Until one is added, people type the lender's name when they record a loan.",
-      "caption": "This company's lenders",
       "active": "In use",
-      "inactive": "Switched off",
-      "renameLender": "Rename",
-      "switchOff": "Switch off",
-      "switchOn": "Switch on",
+      "inactive": "Not used",
       "addTitle": "Add a lender",
-      "renameTitle": "Rename the lender",
+      "renameTitle": "Change the lender",
       "nameLabel": "Lender's name",
       "nameInvalid": "Enter a name of 2 to 120 characters.",
-      "submitAdd": "Add lender",
-      "save": "Save name",
+      "submitAdd": "Add the lender",
+      "save": "Save lender",
       "added": "Lender added",
-      "renamed": "Lender renamed",
+      "renamed": "Lender saved",
       "switchedOff": "Lender switched off. It is no longer offered for new loans.",
       "switchedOn": "Lender switched on",
-      "renameAria": "Rename {name}",
-      "switchOffAria": "Switch off {name}",
-      "switchOnAria": "Switch on {name}"
+      "captionOf": "Lenders of {company}",
+      "columns": {
+        "name": "Lender",
+        "state": "State"
+      },
+      "openAria": "Change {name}",
+      "inUse": "Offer it when a loan is recorded",
+      "inUseDetail": "Loans that already name it keep it either way.",
+      "emptyTitle": "No lenders yet"
     }
   },
   "projects": {
@@ -12221,16 +12222,13 @@
     },
     "terms": {
       "title": "Payment terms",
-      "description": "How each company's orders are paid. A change is published as a new version: orders confirmed from then on follow it, and orders already planned keep theirs.",
-      "company": "Company",
+      "description": "The parts an order is paid in. Orders confirmed after a change follow it; orders already planned keep theirs.",
       "segment": "Kind of order",
-      "current": "Current terms",
       "version": "Version {version}, published {date} by {name}",
       "defaultTerms": "This company has published no terms for this kind of order, so its orders follow the standard terms below.",
       "history": "Earlier versions",
-      "noHistory": "There are no earlier versions.",
       "edit": "Change terms",
-      "editTitle": "New version of the payment terms",
+      "editTitle": "Change payment terms",
       "editIntro": "List the payments in the order the customer makes them. Percentages share what is left after any fixed amounts, and must add up to 100. The last payment is a percentage, and takes what is left after rounding.",
       "stepsCaption": "Payments of these terms",
       "label": "Payment name",
@@ -12244,12 +12242,6 @@
       "addStep": "Add payment",
       "remove": "Remove",
       "removeNamed": "Remove payment {number}",
-      "segments": {
-        "farmer_pumps": "Farmer pumps",
-        "residential_rooftop": "Home rooftop solar",
-        "commercial_epc": "Commercial solar projects",
-        "dealer_wholesale": "Dealers and wholesale"
-      },
       "dueRules": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
@@ -12266,6 +12258,14 @@
         "share": "Share",
         "due": "When it is due",
         "loan": "Customer loan"
+      },
+      "backTo": "Payment terms",
+      "versionCaption": "Payments of version {version}",
+      "segments": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "dealer_wholesale": "Dealers and wholesale"
       }
     },
     "expenses": {
@@ -15524,6 +15524,12 @@
     "failedTitle": "This did not load",
     "tryAgain": "Try again",
     "companies": "Companies",
-    "loading": "Loading the page"
+    "loading": "Loading the page",
+    "lines": {
+      "farmer_pumps": "Farmer pumps",
+      "residential_rooftop": "Home rooftop solar",
+      "commercial_epc": "Commercial solar projects",
+      "dealer_wholesale": "Dealers"
+    }
   }
 }

@@ -1,36 +1,17 @@
 import type { WhatsAppTemplateSettingsDto } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge, type StatusTone } from '@shakti/ui';
+import { Button, EmptyState } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { PageCompany } from '../../screens/company-page';
-import {
-  companyMessages,
-  isHeld,
-  type CompanyMessage,
-  type MessageState,
-} from '../../screens/messaging/message-state';
+import { companyMessages, isHeld } from '../../screens/messaging/message-state';
 import { CompanyTabs } from '../companies/company-tabs';
 import { Page } from '../shell/page';
+import { MessageStateBadge } from './message-state-badge';
 import { RegisterButton } from './register-button';
 import { RegisteredTemplates } from './registered-templates';
-
-const STATE_TONE: Record<MessageState, StatusTone> = {
-  on: 'success',
-  off: 'neutral',
-  none: 'danger',
-  waiting: 'warning',
-  refused: 'danger',
-  stopped: 'danger',
-};
-
-/** Whether a message reaches customers, in its badge's words. */
-export function MessageStateBadge({ state }: Pick<CompanyMessage, 'state'>) {
-  const t = useTranslations('whatsappTemplates');
-  return <StatusBadge tone={STATE_TONE[state]}>{t(`state.${state}`)}</StatusBadge>;
-}
 
 /**
  * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): one company at a time, the

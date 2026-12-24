@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { loadWhatsAppTemplateSettings } from '../../../../actions/whatsapp-templates';
+import { CompanyTabs } from '../../../../components/companies/company-tabs';
 import { ReadFailed } from '../../../../components/companies/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { TemplatesScreen } from '../../../../components/whatsapp-templates/templates-screen';
@@ -34,7 +35,18 @@ export default async function WhatsAppTemplatesPage({
   if (!settings.ok) {
     const t = await getTranslations('whatsappTemplates');
     return (
-      <Page title={t('title')} description={t('intro')} width="detail">
+      <Page
+        title={t('title')}
+        description={t('intro')}
+        width="detail"
+        tabs={
+          <CompanyTabs
+            companies={companies}
+            current={company.id}
+            hrefFor={(id) => `/settings/whatsapp-templates?company=${String(id)}`}
+          />
+        }
+      >
         <ReadFailed failure={firstFailure(settings)} />
       </Page>
     );
