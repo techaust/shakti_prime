@@ -33,8 +33,8 @@ import {
 } from './paper';
 
 const css = `
-.whom.three{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,1fr) minmax(130px,auto);}
-.whom.three>div{max-width:none;}
+.whom.three>div:first-child{min-width:200px;}
+.whom.three>div:last-child{min-width:130px;}
 .note{white-space:pre-line;overflow-wrap:anywhere;}
 .sum .aside{margin-top:0;}
 .sum .note+.aside,.sum .aside+.note{margin-top:10px;}

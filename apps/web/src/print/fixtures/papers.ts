@@ -627,10 +627,19 @@ export async function longCancelledPapers(
     state: 'cancelled',
     cancelledAt: '2026-12-07T05:00:00.000Z',
   });
-  const order = purchaseOrder(
-    { state: 'cancelled' },
-    many(60).filter((line) => line.gst !== 'solar'),
-  );
+  const order = {
+    ...purchaseOrder(
+      { state: 'cancelled' },
+      many(60).filter((line) => line.gst !== 'solar'),
+    ),
+    // Long enough to press on the vendor and the place of supply, which stand beside it here.
+    hub: {
+      addressLines: [
+        'Plot 9, Sitapura Industrial Area, behind the Ring Road crossing, Tonk Road, Jaipur',
+        '302022',
+      ],
+    },
+  };
   return [
     {
       on: '07-12-2026',

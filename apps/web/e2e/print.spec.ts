@@ -128,15 +128,22 @@ test.describe('the print templates (ADR 0009), light only', () => {
       await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
       await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
       await expect(tab.getByText(/^Cancelled on \d{2}-\d{2}-\d{4}$/)).toBeVisible();
-      if (paper === 'purchase-order-cancelled') {
-        // Three stand side by side here, and none is squeezed: each of these keeps to one line.
-        for (const words of ['Place of supply', 'Rajasthan (08)', 'GSTIN: 08ABCDE1234F1Z5']) {
-          expect.soft({ words, lines: await linesOf(tab, words) }).toEqual({ words, lines: 1 });
-        }
-      }
       await snap(tab, `print-${paper}`);
     });
   }
+
+  // The vendor, the hub and the place of supply stand side by side on a cancelled order, and a long
+  // address between them squeezes neither side: at the width the paper leaves between its margins
+  // (180 mm) each of these keeps to one line.
+  test('the sides of a cancelled purchase order keep their width', async ({ page: tab }) => {
+    const order = writtenPapers().cancelled.find(({ paper }) =>
+      paper.html.includes('behind the Ring Road crossing'),
+    );
+    await show(tab, order?.paper.html ?? '', { ...A4, width: 680 });
+    for (const words of ['Place of supply', 'Rajasthan (08)', 'GSTIN: 08ABCDE1234F1Z5']) {
+      expect.soft({ words, lines: await linesOf(tab, words) }).toEqual({ words, lines: 1 });
+    }
+  });
 
   test('the company proof page', async ({ page: tab }) => {
     await show(tab, printPage('proof'), A4);
