@@ -1,9 +1,20 @@
 import type { ReactNode } from 'react';
 
-/** A list of projects on a phone, where the computer has its table. */
-export function PhoneRows({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A list of projects on a phone, where the computer has its table; `wide` for a table whose
+ * columns do not fit a tablet or a small window, which gets these lines too.
+ */
+export function PhoneRows({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <ul aria-label={label} className="flex flex-col md:hidden">
+    <ul aria-label={label} className={`flex flex-col ${wide ? 'xl:hidden' : 'md:hidden'}`}>
       {children}
     </ul>
   );

@@ -78,13 +78,11 @@ export function BoardList({
       header: t('columns.customer'),
       primary: true,
       cell: (row) => (
-        <div className="min-w-36">
-          <ProjectName
-            project={row}
-            href={projectHref(row.entityId, row.id, { from: view })}
-            company={companies?.[row.entityId]}
-          />
-        </div>
+        <ProjectName
+          project={row}
+          href={projectHref(row.entityId, row.id, { from: view })}
+          company={companies?.[row.entityId]}
+        />
       ),
     },
     {
@@ -135,7 +133,7 @@ export function BoardList({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="max-md:hidden">
+      <div className="max-xl:hidden">
         <PlainTable
           caption={t(`caption.${view}`)}
           columns={columns}
@@ -151,7 +149,7 @@ export function BoardList({
           }}
         />
       </div>
-      <PhoneRows label={t(`caption.${view}`)}>
+      <PhoneRows wide label={t(`caption.${view}`)}>
         {list.rows.map((row) => (
           <PhoneRow
             key={row.id}
