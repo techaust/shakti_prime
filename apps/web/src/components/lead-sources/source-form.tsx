@@ -26,7 +26,7 @@ import {
   externalIdLabel,
   fieldMapOf,
   mapIsComplete,
-  openedSource,
+  type openedSource,
   sourceChanges,
   sourceDraft,
   sourceInput,
