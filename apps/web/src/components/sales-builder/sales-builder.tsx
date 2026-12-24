@@ -421,11 +421,6 @@ function MakeFailed({ kind, failure }: { kind: 'quote' | 'order'; failure: Comma
   const t = useTranslations('salesBuilder');
   const refusal = useRefusal(failure);
   return (
-    <NoticeBand
-      key={failure.attempt}
-      tone="failed"
-      title={t(`notMade.${kind}`)}
-      detail={refusal}
-    />
+    <NoticeBand key={failure.attempt} tone="failed" title={t(`notMade.${kind}`)} detail={refusal} />
   );
 }

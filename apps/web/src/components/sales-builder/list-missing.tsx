@@ -2,7 +2,6 @@
 
 import { Button } from '@shakti/ui';
 import { WaitBand } from '@shakti/ui/wait-band';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
@@ -32,11 +31,7 @@ export function ListMissing({
         ? {
             action: (
               <Button asChild>
-                <Link
-                  href={
-                    what === 'tier' ? customerHref(accountId, entityId) : ('/price-master' as Route)
-                  }
-                >
+                <Link href={what === 'tier' ? customerHref(accountId, entityId) : '/price-master'}>
                   {t(`${what}.step`)}
                 </Link>
               </Button>

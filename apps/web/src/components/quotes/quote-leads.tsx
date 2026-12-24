@@ -18,7 +18,7 @@ const EXECUTIVES_GAPS: readonly Gap[] = ['price_tier_missing', 'price_list_missi
 /** Where the thing a lead lacks is added. */
 function gapHref(gap: Gap, lead: QuoteLeadRowDto): Route {
   return gap === 'price_list_missing'
-    ? ('/price-master' as Route)
+    ? '/price-master'
     : customerHref(lead.accountId, lead.entityId);
 }
 

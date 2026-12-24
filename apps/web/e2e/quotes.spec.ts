@@ -74,7 +74,7 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
     await expectNoAxeViolations(page);
 
     // While the server works out a change the last total stays, and says that it is being worked out.
-    let answer = () => {};
+    let answer: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });

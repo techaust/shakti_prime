@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 
-const asTime = (at: string) => (words: ReactNode) => (
-  <time dateTime={at} className="whitespace-nowrap tabular-nums">
-    {words}
-  </time>
-);
+const asTime = (at: string) =>
+  function time(words: ReactNode) {
+    return (
+      <time dateTime={at} className="whitespace-nowrap tabular-nums">
+        {words}
+      </time>
+    );
+  };
 
 /** A day as people read it, marked up as a time and never broken at its hyphens. */
 export const Day = ({ at }: { at: string }) => asTime(at)(formatDate(at));
