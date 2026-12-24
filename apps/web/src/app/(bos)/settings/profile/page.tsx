@@ -22,7 +22,7 @@ export default async function ProfilePage() {
   await screenAccess();
   const t = await getTranslations('profile');
   return (
-    <Page width="form" title={t('title')} description={t('intro')}>
+    <Page width="form" title={t('title')} description={t('intro')} className="gap-8">
       <section id="change-password" className="scroll-mt-20">
         <ChangePasswordForm />
       </section>

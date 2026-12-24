@@ -181,7 +181,7 @@ describe('an empty notification centre', () => {
       items: [],
       nextCursor: null,
       empty: {
-        text: 'No notice we send today is for your role. What waits for you is on Home.',
+        text: 'No notice we send today is for your role. Your own screens show what waits for you.',
         choices: false,
       },
     });

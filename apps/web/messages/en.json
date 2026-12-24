@@ -8396,13 +8396,12 @@
     "markReadLabel": "{about, select, none {Mark as read: {notice}} other {Mark as read: {notice}, {about}}}",
     "allRead": "All notices are marked as read.",
     "loadMore": "Show more",
-    "openSettings": "Choose which notices you get",
+    "openSettings": "Choose your notices",
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
     "orderLine": "Order {orderNo}",
     "dispatchLine": "Dispatch {dispatchNo}",
     "poLine": "Purchase order {poNo}",
-    "aboutLine": "{who}, {number}",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
@@ -8463,7 +8462,7 @@
         "orders": "Quotes and orders",
         "stock": "Stock and buying",
         "projects": "Projects",
-        "company": "Briefing, feedback and assistants"
+        "company": "Briefing, feedback and agents"
       },
       "quietNotATime": "Type a time such as 21:30 or 08:00.",
       "undo": "Undo changes",
@@ -8471,7 +8470,7 @@
       "deviceSwitch": "Alerts on this device",
       "deviceDetail": "They come even when Shakti Prime is closed. Turn them on once on each computer and phone you use.",
       "noneTitle": "No notice is sent to you yet",
-      "noneBody": "No notice we send today is for your role. What waits for you is on Home.",
+      "noneBody": "No notice we send today is for your role. Your own screens show what waits for you.",
       "goHome": "Go to Home"
     },
     "agentLine": "{agent}: {action}, in {company}",
@@ -14922,7 +14921,8 @@
     "sendFeedback": "Send feedback",
     "feedbackSent": "Thank you. Your feedback was sent to the Executives.",
     "feedbackEmpty": "Write your feedback before sending it.",
-    "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again."
+    "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again.",
+    "titleFor": "Help: {screen}"
   },
   "returns": {
     "title": "Returns",
@@ -15502,7 +15502,7 @@
   },
   "noticesComing": {
     "line": "What will show here: {kinds}.",
-    "none": "No notice we send today is for your role. What waits for you is on Home.",
+    "none": "No notice we send today is for your role. Your own screens show what waits for you.",
     "kinds": {
       "chief_briefing": "your morning briefing",
       "first_call_late": "new leads nobody called in time",

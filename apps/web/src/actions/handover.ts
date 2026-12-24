@@ -8,7 +8,6 @@ import {
   ReassignAllInput,
   SetCallerProfileInput,
   SetPresenceInput,
-  type CallerPresence,
   type CallerProfileDto,
   type CallerProfilePersonDto,
   type ReassignAllDto,

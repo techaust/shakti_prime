@@ -196,7 +196,7 @@ export function CommandPalette({
       ) : null}
       <Command.List
         className={cn(
-          'max-h-[min(24rem,60dvh)] overflow-y-auto p-2 max-md:max-h-none max-md:flex-1',
+          'max-h-[min(30rem,60dvh)] overflow-y-auto p-2 max-md:max-h-none max-md:flex-1',
           nothing && 'hidden',
         )}
       >
@@ -255,7 +255,7 @@ export function CommandPalette({
         ))}
       </Command.List>
       {keys === undefined ? null : (
-        <p className="border-border text-text-muted text-caption flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t px-4.5 py-2.5 max-md:hidden">
+        <p className="border-border text-text-muted text-caption shrink-0 border-t px-4.5 py-2.5 max-md:hidden">
           {keys}
         </p>
       )}

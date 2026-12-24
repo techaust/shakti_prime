@@ -91,7 +91,7 @@ export function NoticeRow({
   const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
   const unread = notice.readAt === null;
   const Icon = ICONS[notice.type];
-  const about = useAbout(notice);
+  const { who, number } = useAbout(notice);
   const title = t(`types.${notice.type}`);
 
   function read() {
@@ -135,7 +135,14 @@ export function NoticeRow({
         >
           {title}
         </Link>
-        {about === null ? null : <p className="break-words">{about}</p>}
+        {who === null && number === null ? null : (
+          <p className="break-words">
+            {who}
+            {who === null || number === null ? null : ', '}
+            {/* A number is read whole: its hyphens and strokes are no place to break it. */}
+            {number === null ? null : <span className="inline-block">{number}</span>}
+          </p>
+        )}
         {notice.feedback === null ? null : (
           // HP1: what the person wrote, and who wrote it about which screen.
           <>
@@ -188,7 +195,10 @@ export function NoticeRow({
           size="icon"
           variant="ghost"
           className="-my-1 -mr-2"
-          aria-label={t('markReadLabel', { notice: title, about: about ?? 'none' })}
+          aria-label={t('markReadLabel', {
+            notice: title,
+            about: [who, number].filter((part) => part !== null).join(', ') || 'none',
+          })}
           title={t('markRead')}
           pending={mark.pending}
           onClick={read}
@@ -200,8 +210,8 @@ export function NoticeRow({
   );
 }
 
-/** Whose the notice is and its number: "Shree Traders, order SS/SO/2026-27/0042". */
-function useAbout(notice: NoticeView): string | null {
+/** Whose the notice is and its number: "Shree Traders" and "Order SS/SO/2026-27/0042". */
+function useAbout(notice: NoticeView): { who: string | null; number: string | null } {
   const t = useTranslations('notifications');
   const number =
     notice.agentLine ??
@@ -216,7 +226,5 @@ function useAbout(notice: NoticeView): string | null {
             : notice.quoteNo !== null
               ? t('quoteLine', { quoteNo: notice.quoteNo })
               : null);
-  const who = notice.customerName ?? notice.vendorName;
-  if (who === null || number === null) return who ?? number;
-  return t('aboutLine', { who, number });
+  return { who: notice.customerName ?? notice.vendorName, number };
 }

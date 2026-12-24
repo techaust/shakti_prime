@@ -68,12 +68,14 @@ export function HelpPanel({
         side="right"
         closeLabel={t('close')}
         returnFocusTo={returnFocusTo}
-        className="flex w-full max-w-md flex-col gap-5 p-4"
+        className="flex w-full max-w-105 flex-col gap-5 px-5 py-4 max-md:max-w-none max-md:border-0 max-md:px-4 md:rounded-l-xl"
         // HELP_PANEL_ATTRIBUTE: the `?` key closes this panel, and stays out of other dialogs.
         data-help-panel=""
       >
         <SheetHeader>
-          <SheetTitle>{view?.title ?? t('open')}</SheetTitle>
+          <SheetTitle>
+            {view === undefined ? t('open') : t('titleFor', { screen: view.title })}
+          </SheetTitle>
           <SheetDescription>
             {t(usesOwnHelpKey(pathname) ? 'panelIntroOwnKey' : 'panelIntro')}
           </SheetDescription>
