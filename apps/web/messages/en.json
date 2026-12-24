@@ -5046,6 +5046,7 @@
     "label": {
       "serial": "Serial number",
       "hub": "Hub",
+      "challan": "Challan number",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
       "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
@@ -5229,7 +5230,6 @@
         "variance": "Difference",
         "value": "Value"
       },
-      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
       "printedOn": "Printed on {date}",
