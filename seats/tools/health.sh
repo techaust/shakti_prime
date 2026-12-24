@@ -4,3 +4,4 @@ for p in "01C5udm 11-15" "01MRKmT acc" "01VgLMX acc" "01Xti3y acc"; do set -- $p
 python "$(cygpath -w /tmp/push/survey.py)" "$(cygpath -w /tmp/push/seats.json)" > /tmp/push/sv.txt
 awk '/^seat/{s=$2} /started /{n[s]++} END{for(i=1;i<=20;i++)printf "%d:%d ",i,n[i]; print "(lanes under way)"}' /tmp/push/sv.txt
 echo "-- done, still listed"; grep DONE /tmp/push/sv.txt | cut -c1-110; echo "-- free to begin, not begun"; awk '/^seat/{s=$2} /NOT STARTED/&&!/waits:/{print s": "$0}' /tmp/push/sv.txt | cut -c1-140
+python "$(cygpath -w /tmp/push/orphans.py)" "$(cygpath -w /tmp/push/seats.json)"
