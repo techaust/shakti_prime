@@ -137,6 +137,16 @@ Run `51622022245`: one thing failed until now, `src/docs/data-docs.test.ts`: `do
 
 Run `51622022245` is through: all three database suites passed on an empty database, and every journey failed at its first try on a picture alone (the notice settings, the WhatsApp templates, the question of a cancelled visit and the two new ones); the second tries stumble over what the first left. So neither the journeys nor the full suite need a database here any more: `pnpm db:docs`, commit, and `report: fu-told-whatsapp done`. The lead makes the five pictures at the merge.
 
+### 24-12-2026, the lead: the review, and one more round
+
+Sixty lives of a customer walked through, with a correction of its own numbers: a review to trust. **M1 and M2 are mended here,** though both stand on `main`: a farmer who waits for a team that does not come is what this slice is about.
+
+- **M1.** When a confirmed visit leaves a time (cancelled, moved, done, somebody else's), whoever was told of that time for another visit since cancelled, and has had no word, is looked at again: told now, or the office is asked to call. The four ways of the table are the tests.
+- **M2.** The two lines.
+- **L1, L2, L4, L8, L9 and L10** in the same round, each being small. **L3:** yes, a notice when a booking or a move fails after an earlier word to that customer, once. **L5:** the hourly sweep settles what was taken an hour ago with no answer: as not known, the office is asked to call, and nothing is sent again by itself. **L6:** where it is not known which day they read, the message names no day of its own but both. **L7:** the notice says that more than one person was told, and who by role ("the customer and one more person").
+
+Every notice goes once for one visit and one reason, whoever caused it. `report: fu-told-whatsapp fixes`; seat 20 looks at M1 and M2 by its walk.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
