@@ -6,7 +6,7 @@ import { BoardSkeleton, ListSkeleton } from '@shakti/ui/skeletons';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { listProjectPeople } from '../../../../actions/projects';
 import type { ActionResult } from '../../../../actions/result';
@@ -18,7 +18,6 @@ import {
   scheduleMapOn,
   scheduleQueue,
 } from '../../../../actions/schedule';
-import { testNow } from '../../../../actions/support';
 import { ReadFailed } from '../../../../components/projects/read-failed';
 import { Agenda } from '../../../../components/schedule/agenda';
 import { AwayList } from '../../../../components/schedule/away-list';
@@ -35,8 +34,7 @@ import { WaitingList } from '../../../../components/schedule/waiting-list';
 import { Page } from '../../../../components/shell/page';
 import { PageMore } from '../../../../components/shell/page-more';
 import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
+import { companyNames, screenTitle } from '../../../../screens/access';
 import { istDay } from '../../../../screens/ist';
 import { firstFailure } from '../../../../screens/result';
 import {
@@ -54,6 +52,7 @@ import {
   weekStart,
   type ScheduleAddress,
 } from '../../../../screens/schedule';
+import { openSchedule } from '../../../../screens/schedule-company';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,13 +76,7 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('projects-schedule'));
-  const query = await searchParams;
-  const asked = companyParam(query.company);
-  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
-  if (entityId === undefined) notFound();
-  const now = (await testNow()) ?? new Date();
+  const { principal, access, query, entityId, now } = await openSchedule(searchParams);
   const today = istDay(now);
   const address: ScheduleAddress = { entityId, ...scheduleAddress(query, today) };
   if (query.tab === 'queue') {
@@ -234,7 +227,8 @@ async function BoardView({
 }) {
   const { entityId, day, who } = address;
   const week = address.tab === 'week';
-  const [read, queue, crews, counted] = await Promise.all([
+  // The crews' rows hold no engineers, whom the filter still offers.
+  const [read, queue, crews, counted, people] = await Promise.all([
     scheduleBoard({
       entityId,
       firstDay: week ? weekStart(day) : day,
@@ -244,6 +238,7 @@ async function BoardView({
     week ? undefined : scheduleQueue({ entityId }),
     listCrews({ entityId }),
     counts,
+    who === 'crews' ? listProjectPeople({ entityId }) : undefined,
   ]);
   const failed = firstFailure(...[read, queue, crews].filter((r) => r !== undefined));
   if (!read.ok || !crews.ok || queue?.ok === false) return <ReadFailed failure={failed} />;
@@ -273,9 +268,13 @@ async function BoardView({
         days={days}
         today={today}
         engineers={
-          who === 'crews'
-            ? []
-            : read.data.rows.map(({ id, name }) => ({ id, name }))
+          people === undefined
+            ? read.data.rows.map(({ id, name }) => ({ id, name }))
+            : people.ok
+              ? people.data.people
+                  .filter((person) => person.roleKey === 'field_engineer')
+                  .map(({ id, name }) => ({ id, name }))
+              : []
         }
       />
       <ClashBand

@@ -32,6 +32,21 @@ export function VisitAbout({
     : t('aboutCompany', { work, projectNo, company });
 }
 
+/** "Kamla Devi, Sikar: Survey", and where the visit stands now when it is moved. */
+export function StepWords({
+  step,
+  name,
+  now,
+}: {
+  step: Pick<ScheduleVisitDto['visit'], 'stepKey' | 'stepTitle' | 'subsidyStage'>;
+  name: string;
+  now?: { day: string; from: string; to: string; who: string };
+}) {
+  const t = useTranslations('schedule.form');
+  const work = useVisitStepName()(step);
+  return now === undefined ? t('about', { name, work }) : t('aboutNow', { name, work, ...now });
+}
+
 const namesOf = (people: ScheduleVisitDto['people']): Names =>
   Object.fromEntries(people.map((person) => [person.id, person.name]));
 

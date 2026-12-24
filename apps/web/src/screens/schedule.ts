@@ -5,10 +5,8 @@
 import type {
   BoardSlotDto,
   ProjectState,
-  ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
-  SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
@@ -446,24 +444,9 @@ export function whoOf(engineerId: string | null, crewId: string | null): string 
   return engineerId !== null ? `e:${engineerId}` : crewId !== null ? `c:${crewId}` : '';
 }
 
-/**
- * Where the visit form starts: an empty plan for a new visit, else the visit's own place, or the
- * place a drop asked for, with the clashes that drop's check named (a dropped clash is never lost
- * on its way to the form).
- */
-export function startVisitPlan(
-  at:
-    | { engineerId: string | null; crewId: string | null; startsAt: string; endsAt: string }
-    | undefined,
-  today: string,
-): VisitPlan {
-  if (at === undefined) return { who: '', day: today, start: '09:30', length: 60 };
-  return {
-    who: whoOf(at.engineerId, at.crewId),
-    day: istDay(new Date(at.startsAt)),
-    start: istTime(at.startsAt),
-    length: lengthMinutes(at.startsAt, at.endsAt),
-  };
+/** The plan a place gives a form: who, the day and the start, for as long as the visit takes. */
+export function planAt({ who, at }: VisitPlace, length = 60): VisitPlan {
+  return { who, day: at.slice(0, 10), start: at.slice(11), length };
 }
 
 /** What a filled plan asks of the commands: who, and the start and end as instants. */
@@ -483,80 +466,4 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
   if (plan.day === '') return 'day';
   if (!/^\d{2}:\d{2}$/.test(plan.start)) return 'start';
   return undefined;
-}
-
-/**
- * The form's next step on submit: check the plan's clashes first; with clashes named, save only
- * with a reason (ask for one when it is empty); with none, save.
- */
-export function visitStep(
-  clashes: readonly unknown[] | undefined,
-  reason: string,
-): 'check' | 'askReason' | 'saveWithReason' {
-  if (clashes === undefined || clashes.length === 0) return 'check';
-  return reason === '' ? 'askReason' : 'saveWithReason';
-}
-
-/** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
-export type VisitTarget =
-  | {
-      mode: 'propose';
-      entityId: number;
-      projectId: string;
-      milestoneId: string | null;
-      subsidyStage: SubsidyVisitStage | null;
-      /** The project and step, as the dialog's title names them. */
-      label: string;
-    }
-  | {
-      mode: 'move';
-      entityId: number;
-      slot: {
-        id: string;
-        projectId: string;
-        engineerId: string | null;
-        crewId: string | null;
-        startsAt: string;
-        endsAt: string;
-      };
-      label: string;
-      /** A drop's place, already checked, with the conflicts it found. */
-      dropped?: SlotMove & { conflicts: ScheduleConflictDto[] };
-    };
-
-/** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
-export function targetPlan(target: VisitTarget, today: string): VisitPlan {
-  return startVisitPlan(
-    target.mode === 'propose' ? undefined : (target.dropped ?? target.slot),
-    today,
-  );
-}
-
-/** The clashes the form opens with: a drop's, already named; none for anything else. */
-export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | undefined {
-  return target.mode === 'move' ? target.dropped?.conflicts : undefined;
-}
-
-/** The check of a plan: the visit being moved by its id, a new one with none. */
-export function checkInputOf(target: VisitTarget, visit: SlotMove) {
-  return {
-    entityId: target.entityId,
-    slotId: target.mode === 'move' ? target.slot.id : null,
-    projectId: target.mode === 'move' ? target.slot.projectId : target.projectId,
-    ...visit,
-  };
-}
-
-/** The command's input for a plan: a proposal for the step, or a move of the visit. */
-export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason: string | null) {
-  return target.mode === 'propose'
-    ? {
-        entityId: target.entityId,
-        projectId: target.projectId,
-        milestoneId: target.milestoneId,
-        subsidyStage: target.subsidyStage,
-        ...visit,
-        overrideReason,
-      }
-    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason };
 }
