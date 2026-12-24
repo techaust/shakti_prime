@@ -170,7 +170,7 @@ import {
   revokeIngestKey,
   setIngestSource,
 } from '../commands/crm/ingest-sources';
-import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
+import { archiveItem, createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
 // J1 projects
@@ -688,6 +688,7 @@ export const commands = Object.freeze({
   [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
+  [restoreItem.name]: restoreItem,
   [createKit.name]: createKit,
   [updateKit.name]: updateKit,
   [archiveKit.name]: archiveKit,
