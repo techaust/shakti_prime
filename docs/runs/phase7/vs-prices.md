@@ -456,6 +456,10 @@ The weight is the frame's, from the merge: `main` and the new shell both added t
 
 13, 14, 16 and 17 now; 15 with the helper of `fix/fu-read-then-done`, which is this seat's own: when it stands, the screens of this area send `seen` for all six rows of its list (the approval, a dealer's terms, a kit's lines, the withdrawal of a list, an item, a pump's curve). 18 stays. `feat/vs-shell` is on `main` since 17:48 and `feat/vs-kit-rows` is reported: take both in, choose what stands where on a phone (its table names the Catalogue: the HSN code is no figure), measure the weights again, and give the list of pictures. Then `report: vs-prices last`; no further look but the lead's.
 
+### 24-12-2026, the lead: the helper for what a person read changes once more
+
+The review of the helper (`fix/fu-read-then-done`) found that a second press can agree to a change nobody was shown, when the fact is held by a mark (`markOf()`) or by the row's time alone. Until `report: fu-read-then-done helper mends` stands on that branch: hold a press to facts the page shows, never to a mark or a time alone. Before your own report, take that commit in and follow the recipe of AGENTS §5 as it then stands: `by` from the newest row that was read, no optional fact, and every question's words from what the press sends.
+
 ### 24-12-2026, seat 9: the last round (lane 961, in the cloud, worktree `vs-prices`)
 
 **`seen` is built on both sides here, for all six rows of this area:** `pricing.list.approve`, `pricing.list.archive`, `sales.dealer_terms.set`, `catalogue.kit.update`, `catalogue.item.update`, `catalogue.pump_curve.set`, each command with its screen. `fix/fu-read-then-done` leaves these six out. `seen` may be left out for now, as the lead ruled there; who sends none (the item import, the journeys' seed) works as before, and no assistant holds one of these rights.
