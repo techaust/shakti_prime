@@ -1,12 +1,21 @@
-import { DomainError, EntityDto, UpdateEntityInput, type BankDetails } from '@shakti/contracts';
+import {
+  BankAccountAsRead,
+  DomainError,
+  EntityDto,
+  UpdateEntityInput,
+  type BankDetails,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { canonicalJson } from '../../idempotency/hash';
 import type { FieldEnvelope } from '../../privacy/field-cipher';
 import {
   accountEnding,
   openBankDetails,
+  readEntityBankDetails,
   readSealedBankDetails,
   sealBankDetails,
 } from '../../queries/org/bank-details';
@@ -52,14 +61,29 @@ async function auditedBefore(ctx: CommandContext, entityId: number): Promise<str
   }
 }
 
+/** The account recorded now, opened as its form opens it, beside the sealed value it came from. */
+async function recordedBank(
+  ctx: CommandContext,
+  entityId: number,
+): Promise<{ sealed: string; bankDetails: BankDetails | null }> {
+  const sealed = canonicalJson(await readSealedBankDetails(ctx, entityId));
+  if (ctx.fieldCipher === undefined) {
+    throw new DomainError('integration_unavailable', 'no field cipher on this runtime');
+  }
+  const { bankDetails } = await readEntityBankDetails(ctx, ctx.fieldCipher, entityId);
+  return { sealed, bankDetails };
+}
+
 /**
  * `org.entity.update`: an Executive changes the brand name, UPI id, GSTIN, registered address,
  * phone, email, website or bank account of an entity in scope (workshop pack SALE-2, docs/03-roadmap-appendix/phase1.md §6.4). The GSTIN
  * must start with the company's GST state code, checked against the stored value of whichever of
  * the two this call leaves alone. The bank account is sealed by the runtime's field cipher before
  * it is stored (`integration_unavailable` without one) and is audited as the last four digits of
- * its number. RLS hides entities outside the request scope, so the command answers `not_found`
- * there rather than confirming the entity exists.
+ * its number. Its form saves it whole, so it sends the account it opened with (`seen`): one a
+ * colleague put in its place meanwhile is told, never replaced unread. RLS hides entities outside
+ * the request scope, so the command answers `not_found` there rather than confirming the entity
+ * exists.
  */
 export const updateEntity = defineCommand({
   name: 'org.entity.update',
@@ -71,12 +95,17 @@ export const updateEntity = defineCommand({
   unmaskedFields: [
     // A bank account number is a long number by design; it is sealed whole by the field cipher.
     'bankDetails.accountNumber',
+    'seen.bankDetails.accountNumber',
     // A UPI id is often a number before the `@`, printed on documents for payment as it is.
     'upiId',
   ],
-  // The account itself never reaches the audit row: only its last four digits.
-  auditInput: ({ bankDetails, ...rest }) =>
-    bankDetails === undefined ? rest : { ...rest, bankAccount: audited(bankDetails) },
+  // The account itself never reaches the audit row, nor the one its form opened with: only its last
+  // four digits.
+  auditInput: ({ bankDetails, ...rest }) => ({
+    ...rest,
+    seen: undefined,
+    ...(bankDetails === undefined ? {} : { bankAccount: audited(bankDetails) }),
+  }),
   async handler(ctx, input) {
     const patch: Partial<Pick<typeof schema.entities.$inferInsert, (typeof EDITABLE)[number]>> = {};
     for (const field of EDITABLE) {
@@ -109,9 +138,22 @@ export const updateEntity = defineCommand({
         ? await auditedBefore(ctx, input.entityId)
         : undefined;
 
+    // What the form is held to is opened before the lock as well, and stands when the sealed value
+    // is still the same one under it.
+    const early =
+      input.seen !== undefined && ctx.entityIds.includes(input.entityId)
+        ? await recordedBank(ctx, input.entityId)
+        : undefined;
+
     const e = schema.entities;
     const [before] = await ctx.tx
-      .select(ENTITY_COLUMNS)
+      .select({
+        ...ENTITY_COLUMNS,
+        createdBy: e.createdBy,
+        createdAt: e.createdAt,
+        updatedBy: e.updatedBy,
+        updatedAt: e.updatedAt,
+      })
       .from(e)
       .where(eq(e.id, input.entityId))
       .limit(1)
@@ -119,6 +161,17 @@ export const updateEntity = defineCommand({
     if (!before) {
       throw new DomainError('not_found', 'entity not visible in this scope', {
         entityId: input.entityId,
+      });
+    }
+    if (input.seen !== undefined && early !== undefined) {
+      const sealedNow = canonicalJson(await readSealedBankDetails(ctx, input.entityId));
+      // Another account was saved in between: rare enough to open it while the company is locked.
+      const now = sealedNow === early.sealed ? early : await recordedBank(ctx, input.entityId);
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { bankDetails: now.bankDetails },
+        dto: BankAccountAsRead,
+        by: lastChangeOf([before]),
       });
     }
     const gstin = patch.gstin === undefined ? before.gstin : patch.gstin;

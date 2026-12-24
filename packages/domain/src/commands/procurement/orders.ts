@@ -7,14 +7,18 @@ import {
   newId,
   PO_PDF_AS_APPROVED,
   PO_PDF_CANCELLED,
+  PurchaseOrderAsRead,
   PurchaseOrderPdfDto,
   PurchaseOrderRefDto,
+  PurchaseOrderStateAsRead,
+  PurchaseOrderWithRatesAsRead,
   RequestPurchaseOrderPdfInput,
   SendPurchaseOrderInput,
   UpdatePurchaseOrderInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toPaise } from '../../money/paise';
@@ -29,12 +33,14 @@ import {
   lockOrder,
   ORDER_CONSTRAINT_REASONS,
   orderLines,
+  orderRates,
   orderRecord,
   orderRef,
   orderTransition,
   setOrderState,
   writeLines,
   type KeptRate,
+  type LineRow,
 } from './po-shared';
 
 /**
@@ -55,6 +61,68 @@ const ORDER_AUDIT_FIELDS = [
   'cancelReason',
   'closeReason',
 ] as const;
+
+/** A draft's lines as they stand, and their rates where the caller reads them. */
+interface DraftLines {
+  lines: LineRow[];
+  rates: Awaited<ReturnType<typeof orderRates>>;
+}
+
+async function draftLines(ctx: CommandContext, purchaseOrderId: string): Promise<DraftLines> {
+  const lines = await orderLines(ctx, purchaseOrderId);
+  const ids = lines.map((l) => l.id);
+  return { lines, rates: await orderRates(ctx, ids) };
+}
+
+/**
+ * What the trail keeps of a draft whose lines were replaced: the items whose quantity is another
+ * one, new or gone, each with its quantity before and after, and the items whose rate is another
+ * one, by name alone. The rates themselves live only in `po_line_rates`. A caller who does not read
+ * rates writes none, and the trail then says nothing of them.
+ */
+async function auditedLines(
+  ctx: CommandContext,
+  was: DraftLines,
+  now: DraftLines,
+): Promise<{ before: Record<string, unknown>; after: Record<string, unknown> }> {
+  const byItem = ({ lines, rates }: DraftLines) =>
+    new Map(
+      lines.map((l) => [
+        l.itemId,
+        { qty: Number(l.qty), rate: Number(rates.get(l.id)?.unitRate ?? NaN) },
+      ]),
+    );
+  const [before, after] = [byItem(was), byItem(now)];
+  const itemIds = [...new Set([...before.keys(), ...after.keys()])];
+  const requantified = itemIds.filter((id) => before.get(id)?.qty !== after.get(id)?.qty);
+  const rerated = itemIds.filter((id) => {
+    const [old, next] = [before.get(id), after.get(id)];
+    return old !== undefined && next !== undefined && !Object.is(old.rate, next.rate);
+  });
+  if (requantified.length + rerated.length === 0) return { before: {}, after: {} };
+  const i = schema.items;
+  const skus = new Map(
+    (
+      await ctx.tx
+        .select({ id: i.id, sku: i.sku })
+        .from(i)
+        .where(inArray(i.id, [...requantified, ...rerated]))
+    ).map((item) => [item.id, item.sku]),
+  );
+  const named = (itemId: string) => ({ itemId, sku: skus.get(itemId) ?? null });
+  const quantities = (side: typeof before) =>
+    requantified.flatMap((itemId) => {
+      const line = side.get(itemId);
+      return line === undefined ? [] : [{ ...named(itemId), qty: line.qty }];
+    });
+  return {
+    before: requantified.length === 0 ? {} : { poQuantities: quantities(before) },
+    after: {
+      ...(requantified.length === 0 ? {} : { poQuantities: quantities(after) }),
+      ...(rerated.length === 0 ? {} : { poRatesChanged: rerated.map(named) }),
+    },
+  };
+}
 
 /** The company's code, for the order's number. */
 async function entityCode(ctx: CommandContext, entityId: number): Promise<string> {
@@ -157,7 +225,8 @@ export const createPurchaseOrder = defineCommand({
  * `procurement.po.update`: a draft's hub, expected date, notes and lines. Lines given replace the
  * draft's lines as a set; a line whose rate is left out keeps the rate its item had, read under
  * the caller's own `procurement.rate.read` (without it, nothing is read and the rate is not kept).
- * Whoever writes the draft becomes its drafter.
+ * Whoever writes the draft becomes its drafter. The form sends the draft it opened with (`seen`),
+ * since it saves the lines as a set: a draft a colleague changed meanwhile is told first.
  */
 export const updatePurchaseOrder = defineCommand({
   name: 'procurement.po.update',
@@ -166,7 +235,8 @@ export const updatePurchaseOrder = defineCommand({
   peopleOnly: true,
   input: UpdatePurchaseOrderInput,
   output: PurchaseOrderRefDto,
-  auditFields: ORDER_AUDIT_FIELDS,
+  auditFields: [...ORDER_AUDIT_FIELDS, 'poQuantities', 'poRatesChanged'],
+  // Without `seen`, which holds the rates and the notes the form opened with.
   auditInput: (input) => ({
     purchaseOrderId: input.purchaseOrderId,
     deliverToWarehouseId: input.deliverToWarehouseId,
@@ -177,7 +247,20 @@ export const updatePurchaseOrder = defineCommand({
   async handler(ctx, input) {
     assertRatesAllowed(ctx, input.lines ?? []);
     const row = await lockOrder(ctx, input.purchaseOrderId);
-    const before = await orderLines(ctx, row.id);
+    const was = await draftLines(ctx, row.id);
+    const before = was.lines;
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          ...row,
+          lines: before.map((l) => ({ ...l, unitRate: was.rates.get(l.id)?.unitRate ?? null })),
+        },
+        dto: readsRates(ctx.principal) ? PurchaseOrderWithRatesAsRead : PurchaseOrderAsRead,
+        // Every change of a draft's lines writes the order too.
+        by: lastChangeOf([row]),
+      });
+    }
     orderTransition(
       ctx,
       {
@@ -213,26 +296,9 @@ export const updatePurchaseOrder = defineCommand({
     if (input.lines !== undefined) {
       // The rates the caller may keep: read under their own grant, by item.
       const kept = new Map<string, KeptRate>();
-      if (readsRates(ctx.principal) && before.length > 0) {
-        const r = schema.poLineRates;
-        const rates = await ctx.tx
-          .select({ poLineId: r.poLineId, unitRate: r.unitRate, quoteId: r.quoteId })
-          .from(r)
-          .where(
-            and(
-              inArray(
-                r.poLineId,
-                before.map((l) => l.id),
-              ),
-              isNotNull(r.unitRate),
-            ),
-          );
-        const itemOf = new Map(before.map((l) => [l.id, l.itemId]));
-        for (const rate of rates) {
-          const itemId = itemOf.get(rate.poLineId);
-          if (itemId !== undefined)
-            kept.set(itemId, { unitRate: rate.unitRate, quoteId: rate.quoteId });
-        }
+      for (const line of before) {
+        const rate = was.rates.get(line.id);
+        if (rate !== undefined) kept.set(line.itemId, rate);
       }
       await ctx.tx.delete(schema.poLines).where(eq(schema.poLines.poId, row.id));
       lineCount = await writeLines(
@@ -242,6 +308,10 @@ export const updatePurchaseOrder = defineCommand({
         kept,
       );
     }
+    const changed =
+      input.lines === undefined
+        ? { before: {}, after: {} }
+        : await auditedLines(ctx, was, await draftLines(ctx, row.id));
     ctx.audit({
       aggregateType: 'purchase_order',
       aggregateId: row.id,
@@ -251,8 +321,15 @@ export const updatePurchaseOrder = defineCommand({
         expectedAt: row.expectedAt,
         poNotes: row.notes,
         deliverToWarehouseId: row.deliverToWarehouseId,
+        ...changed.before,
       },
-      after: { lineCount, expectedAt, poNotes: notes, deliverToWarehouseId: hub.id },
+      after: {
+        lineCount,
+        expectedAt,
+        poNotes: notes,
+        deliverToWarehouseId: hub.id,
+        ...changed.after,
+      },
     });
     return orderRef(row, 'draft');
   },
@@ -370,7 +447,10 @@ export const sendPurchaseOrder = defineCommand({
   },
 });
 
-/** `procurement.po.cancel`: a draft, approved or sent order, with a reason. */
+/**
+ * `procurement.po.cancel`: a draft, approved or sent order, with a reason. The page sends the state
+ * it showed (`seen`): a draft that went to the vendor meanwhile is not cancelled as one.
+ */
 export const cancelPurchaseOrder = defineCommand({
   name: 'procurement.po.cancel',
   permission: 'procurement.po.write',
@@ -382,6 +462,14 @@ export const cancelPurchaseOrder = defineCommand({
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const row = await lockOrder(ctx, input.purchaseOrderId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: row.state },
+        dto: PurchaseOrderStateAsRead,
+        by: lastChangeOf([row]),
+      });
+    }
     const to = orderTransition(ctx, await orderRecord(ctx, row), 'cancel', {
       reason: input.reason,
     });

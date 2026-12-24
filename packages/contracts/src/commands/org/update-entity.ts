@@ -71,13 +71,17 @@ export const BankDetailsSchema = z
   .strict();
 export type BankDetails = z.infer<typeof BankDetailsSchema>;
 
+/** The bank account the form opened with, whole as the form shows it; null when none was recorded. */
+export const BankAccountAsRead = z.object({ bankDetails: BankDetailsSchema.nullable() });
+export type BankAccountAsRead = z.infer<typeof BankAccountAsRead>;
+
 /**
  * Fields an Executive may change on an entity from Settings › Companies: the brand name, the UPI
  * id, the GSTIN, the registered address (workshop pack SALE-2) and how to reach the company: its
  * phone, email and website, printed on its papers once recorded. The GSTIN starts with the
  * company's GST state code; when only one of the two is sent, the command checks it against the
  * other as stored. `null` clears a field that may be empty. `bankDetails` replaces the bank account
- * as a whole, or clears it with `null`.
+ * as a whole, or clears it with `null`; its form sends the account it opened with (`seen`).
  */
 export const UpdateEntityInput = z
   .object({
@@ -99,6 +103,7 @@ export const UpdateEntityInput = z
     email: EmailSchema.nullable().optional(),
     website: CompanyWebsiteSchema.nullable().optional(),
     bankDetails: BankDetailsSchema.nullable().optional(),
+    seen: BankAccountAsRead.strict().optional(),
   })
   .strict()
   .refine(

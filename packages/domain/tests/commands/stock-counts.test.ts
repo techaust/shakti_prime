@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeQuery } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   cancelStockCount,
@@ -33,6 +33,8 @@ import {
 import { stockMove } from '../../src/stock/move';
 import { transition } from '../../src/state-machines/define-machine';
 import { serialMachine } from '../../src/state-machines/machines/serial';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { countSeen } from '../fixtures/seen';
 import { onHand, serialOf } from '../stock/stock-fixture';
 
@@ -493,6 +495,64 @@ describe('blind counting (owner, question B)', () => {
     expect(after.onHand).toBe('43.000');
     expect(after.hidden.card).toBe(false);
     expect(after.bins.sort()).toEqual([f.binA, f.binB].sort());
+  });
+});
+
+describe('what the review of a count showed (AGENTS.md §5)', () => {
+  it('a line counted again meanwhile is not posted under what was read of it', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '100' });
+    const { id: countId } = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'hub',
+    });
+    const line = { countId, binId: f.binA, itemId: f.cable };
+    await run(counter, recordStockCount, { ...line, qty: '98' });
+    await run(counter, submitStockCount, { countId });
+
+    // Read as two metres short, asked again as it is read, then counted as 10 and sent once more.
+    const page = await readBefore(manager, (ctx) => getStockCountReview(ctx, { countId }), {
+      by: other,
+      command: recountStockCount,
+      input: line,
+    });
+    await run(counter, recordStockCount, { ...line, qty: '10' });
+    const sending = await heldCommand(other, submitStockCount, { countId });
+    const seen = {
+      changes: page.lines
+        .filter((l) => Number(l.variance ?? 0) !== 0)
+        .map((l) => ({ lineId: l.lineId, counted: l.counted ?? '', variance: l.variance ?? '' })),
+    };
+    expect(seen.changes).toMatchObject([{ counted: '98.000', variance: '-2.000' }]);
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, postStockCount, {
+        countId,
+        // Still one line: the number alone lets it through.
+        seenChanges: 1,
+        seen: shown as typeof seen,
+        note: 'Two metres short',
+      });
+
+    // Pressed while the new review is being sent: it is waited for, and then told.
+    expect(await meets(sending, () => press(seen))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['changes'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { changes: [{ counted: '10.000', variance: '-90.000' }] },
+    });
+    expect(await onHand(1, f.binA, f.cable)).toBe('100.000');
+    expect((await review(manager, countId)).count.state).toBe('review');
+
+    // A movement after the count changes nothing that posts, so it is no news.
+    await gain(f.binA, f.cable, { qty: '5' });
+    expect(await press(told.now)).toMatchObject({ count: { state: 'posted' } });
+    expect(await onHand(1, f.binA, f.cable)).toBe('15.000');
   });
 });
 

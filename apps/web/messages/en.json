@@ -4503,6 +4503,8 @@
       "poNo": "Purchase order number",
       "expectedAt": "Expected on",
       "poNotes": "Order notes",
+      "poQuantities": "Quantities changed",
+      "poRatesChanged": "Items whose rate changed",
       "sentVia": "Sent by",
       "closeReason": "Why it was closed",
       "grnNo": "Receipt number",

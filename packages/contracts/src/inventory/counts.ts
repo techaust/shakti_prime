@@ -132,16 +132,31 @@ export type SubmitStockCountInput = z.input<typeof SubmitStockCountInput>;
 
 const CountNote = z.string().trim().min(3).max(300);
 
+/** A quantity that may be below zero: a variance, or what moved during the count. */
+export const SignedStockQtySchema = z.string().regex(/^-?\d{1,9}\.\d{3}$/);
+
+/**
+ * What the review showed whoever posts a count: the lines that change stock, in its order, each with
+ * what was counted and by how much stock changes.
+ */
+export const StockCountAsRead = z.object({
+  changes: z.array(
+    z.object({ lineId: IdSchema, counted: StockQtySchema, variance: SignedStockQtySchema }),
+  ),
+});
+export type StockCountAsRead = z.infer<typeof StockCountAsRead>;
+
 /**
  * Post a reviewed count (`inventory.stock.adjust`): each variance becomes a `count` movement with
  * the note; a serial not found may carry its own reason. `seenChanges` is how many lines the person
  * was told would change stock: a count that would change another number is not posted
- * (`concurrent_change`).
+ * (`concurrent_change`), nor one whose quantities are others than `seen` says.
  */
 export const PostStockCountInput = z
   .object({
     countId: IdSchema,
     seenChanges: z.number().int().min(0),
+    seen: StockCountAsRead.strict().optional(),
     note: CountNote,
     serialNotes: z
       .array(z.object({ lineId: IdSchema, note: CountNote }).strict())
@@ -256,9 +271,6 @@ export const StockCountSheetDto = z
   })
   .strict();
 export type StockCountSheetDto = z.infer<typeof StockCountSheetDto>;
-
-/** A quantity that may be below zero: a variance, or what moved during the count. */
-export const SignedStockQtySchema = z.string().regex(/^-?\d{1,9}\.\d{3}$/);
 
 /**
  * Where the records had a serial that was found somewhere else: the bin its find takes it out of,

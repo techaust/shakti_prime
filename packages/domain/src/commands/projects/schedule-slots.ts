@@ -7,9 +7,11 @@ import {
   newId,
   ProposeSlotInput,
   ScheduleSlotDto,
+  SlotAsRead,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { isAgent } from '../../command/run-command';
@@ -159,7 +161,8 @@ export const proposeSlot = defineCommand({
 
 /**
  * `projects.slot.confirm`: a person books a proposed visit, its conflicts checked again as they
- * stand now (another visit may have been booked since it was proposed). People only (PRJ-04).
+ * stand now (another visit may have been booked since it was proposed). The board sends the time and
+ * the people it showed (`seen`), since the customer is told of them at once. People only (PRJ-04).
  */
 export const confirmSlot = defineCommand({
   name: 'projects.slot.confirm',
@@ -171,6 +174,14 @@ export const confirmSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
+        dto: SlotAsRead,
+        by: lastChangeOf([row]),
+      });
+    }
     const moved = transition(
       scheduleSlotMachine,
       { state: slotState(row), startsAt: row.startsAt },
