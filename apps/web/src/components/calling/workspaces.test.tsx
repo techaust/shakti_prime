@@ -289,6 +289,8 @@ beforeEach(() => {
   );
   atOnce.set('loadBoard', () => board);
   atOnce.set('dialReadiness', () => READY);
+  // The calls the tests before this one left were saved elsewhere meanwhile.
+  atOnce.set('providerCallStatus', () => ({ ...placed('a'), callId: id('b0ff') }));
   atOnce.set('loadCopilotPanel', ({ opportunityId }) => ({
     ...copilotPanel('a'),
     opportunityId,
@@ -589,6 +591,7 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
       await settled();
     });
     root = createRoot(host);
+    atOnce.delete('providerCallStatus');
     await start();
     await toOutcomes();
     // Until the server has said so, no result is taken for its lead beside the call.
@@ -619,6 +622,7 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
       await settled();
     });
     root = createRoot(host);
+    atOnce.delete('providerCallStatus');
     await start();
     await last('providerCallStatus').ok({ ...placed('a'), callId: id('b0ff') });
     await open('b');
