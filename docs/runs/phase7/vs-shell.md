@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
 | State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, both reviews' findings mended (lanes 798 and 809), and put on the line that goes first, `fix/fu-customers-across` (lane 834), 24-12-2026; part two is not begun |
-| Next step | lane 896, seat 18, under way at 09:08 UTC on 24-12-2026: the phone's pictures are made and compared, the computer's two projects run now, about 40 minutes more; then the report commit with every picture, and the merge, behind `fix/fu-customers-across` |
+| Next step | GitHub's run on the report commit of lane 896 (the last pictures), whose entry names the pictures it will still find out of date; then the merge, behind `fix/fu-customers-across` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -639,6 +639,38 @@ Taken from the runs, each looked at: 439 and then 104. `main` to #479 is in. For
 - **`stock-valuation-month` holds the message that something was saved** (a green edge over its first line on the phone, a line at its foot on the computer): the journey waits until it has gone, then the picture. Look for others of the kind among the element pictures.
 - **`project-documents`** (`document-collection.spec.ts:48`) failed again in dark and on the phone with no new picture: see whether it stands still.
 - `support/parts.ts` no longer reads folders that change under it; `settings-page.test.ts` knows Teams; the letter after wrong passwords names the menu as it now is.
+
+### 24-12-2026, seat 18, lane 896: the last pictures (cloud worktree)
+
+**Sixteen pictures,** made in the Linux image one project at a time, each on a fresh database, compared on a second one with nothing changed, and each opened:
+- `menu-executive`: the four daily screens, "All work" with its areas, Stock open at Stock counts, Reports, and Settings at the foot; on the phone also Talk to Shakti, Help for this screen and the person.
+- `menu-tele-caller`: one list of nine screens, Customers marked; on the phone Help and the person under it.
+- `person-menu`: the name and role, the four companies' new leads, the three pages, light or dark, stronger contrast, Sign out.
+- `settings`: the six groups, in three columns on the computer and one on the phone.
+- `phone-bar` (phone): Home marked, Orders, Payments, Leads, Menu.
+- `stock-valuation-month`, made again in the three projects: the month, its figures and its two versions, with no message over them. On the phone its last row still touches the bar at the foot, one pixel, as before.
+
+**The menu's picture was as long as the page behind it** (1,857 pixels for the Executive on the phone, 6,191 for the tele-caller, whose page is the list of customers), so it would have changed with every customer another journey adds. The menu is as tall as any screen, and `snap()` made the screen as tall as the page. A picture with a `screenHeight` keeps that height now, and the two menus are taken at 1,200. The four other pictures with a `screenHeight` are shorter than theirs, so nothing changes for them.
+
+**What did not stand still.**
+- `stock-valuation-month`: the picture came right after "The stock check is corrected", whose message stays four seconds. The journey waits until it has gone (`savedMessagesGone()` in `support/snap.ts`, the wait the loans journey has).
+- `project-documents` stands still. In run 51536677895 it passed, then `documents-to-check`, the next test of the file, was out of date; the file runs one test after the other, so all of it ran again on the same database, where the first try had already asked the customer today. The tab then showed today's ask, and a second ask is refused, so no later try could pass. The journey pictures the tab and asks only while the ask is the seed's of 1 April; the refusal is checked every time. The picture is unchanged.
+
+| Test | Each of the three projects |
+|---|---|
+| `stock-valuation.spec.ts:35` | made once, then compared on 4 fresh databases: 4 of 4 |
+| `document-collection.spec.ts:48` | 5 of 5 on fresh databases with the picture, then 5 of 5 on one where the ask was already made |
+
+**Other element pictures.** Of the 764 pictures on the branch, only `stock-valuation-month` held a message (searched by the message's colours, then the dialogs looked at). Twelve more could: they come within seconds of a saved message on the same page, and wait now: `stock-move-dialog`, `stock-reverse-dialog`, `project-hold-dialog`, `privacy-erase-dialog`, `quote-send-dialog`, `reconciliation-waiting-receipt`, `salary-sheet-versions`, `tally-read-again-row`, and the warranty dialogs identify, replace, rma and settle.
+
+**Nine pictures changed that this lane does not commit,** since it was asked for no others. All nine are out of date, none is a fault: a journey stops at its first picture that differs, so GitHub's two runs never reached them, and its next run will fail on them.
+- Phone: `warranty-identify-dialog`, `warranty-replace-dialog`, `warranty-rma-dialog`, `warranty-settle-dialog`, `stock-reverse-dialog` ("Cancel" is now "Not now", and the labels are larger).
+- `salary-sheet-versions` in the three projects: the label breaks over two lines on the phone; on the computer the table is one pixel narrower, and in light the row is no longer lit under the pointer, which this lane's wait moves away.
+- `documents-to-check` in light still shows the frame from before this slice.
+
+By the same reading, 33 more pictures, not run here, stand after one that the second run replaced and were in neither run, so some or all of them may be out of date too: `stock-hubs` (dark, phone), `order-builder`, `dealer-credit`, `project-page-engineer`, `quote-builder`, `surplus-list`, `concierge-review`, `concierge-review-print` and `copilot-review` (three projects each), `sizing-review` (light, dark), `orchestrator-review` (dark), and on the phone `set-password-saved`, `two-factor-codes`, `schedule-time-away` and `concierge-handoffs`.
+
+**Checks:** the picture runs, 37 passed twice on the phone and 36 twice in light and in dark (`phone-bar` skipped there); typecheck of `web`, the lint of `apps/web/e2e`, its 48 support tests, copy lint and `format:check`, clean; document links, the one false alarm in `fu-label-files.md`. The build is of `5935aa194`: only journeys, pictures and this file changed after it. The security suites and the whole journey suite were not run, since nothing of the app changed.
 
 ## Review
 

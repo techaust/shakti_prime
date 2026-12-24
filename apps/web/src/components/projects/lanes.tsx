@@ -30,32 +30,35 @@ export function Lanes({
 }) {
   const t = useTranslations('projects.lanes');
   return (
-    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 lg:grid-cols-2">
-      {(['surya_ghar', 'standard'] as const).map((flow) => {
-        const own = lanes.filter((lane) => lane.flow === flow);
-        return (
-          <Section
-            key={flow}
-            title={t(flow === 'surya_ghar' ? 'rooftops' : 'others')}
-            note={t('count', { count: own.reduce((sum, lane) => sum + lane.count, 0) })}
-          >
-            {own.length === 0 ? (
-              <p className="text-text-muted">{t('none')}</p>
-            ) : (
-              <ol className="flex flex-col">
-                {own.map((lane) => (
-                  <Lane
-                    key={lane.key ?? ''}
-                    lane={lane}
-                    first={first.filter((row) => row.flow === flow && row.step.key === lane.key)}
-                    query={query}
-                  />
-                ))}
-              </ol>
-            )}
-          </Section>
-        );
-      })}
+    // The columns follow the width the lanes have, in the reader's own text size.
+    <div className="@container">
+      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 @4xl:grid-cols-2">
+        {(['surya_ghar', 'standard'] as const).map((flow) => {
+          const own = lanes.filter((lane) => lane.flow === flow);
+          return (
+            <Section
+              key={flow}
+              title={t(flow === 'surya_ghar' ? 'rooftops' : 'others')}
+              note={t('count', { count: own.reduce((sum, lane) => sum + lane.count, 0) })}
+            >
+              {own.length === 0 ? (
+                <p className="text-text-muted">{t('none')}</p>
+              ) : (
+                <ol className="@container flex flex-col">
+                  {own.map((lane) => (
+                    <Lane
+                      key={lane.key ?? ''}
+                      lane={lane}
+                      first={first.filter((row) => row.flow === flow && row.step.key === lane.key)}
+                      query={query}
+                    />
+                  ))}
+                </ol>
+              )}
+            </Section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -76,7 +79,8 @@ function Lane({
   const name =
     placeName({ flow: lane.flow, step: { ...lane, number: 0, total: 0 } }) ??
     list(lane.flow === 'surya_ghar' ? 'stepsNotStarted' : 'stepsDone');
-  const row = 'border-border grid border-b py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3';
+  const row =
+    'border-border grid border-b py-2 @sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3';
   const head = 'flex min-h-row max-md:min-h-control-phone items-center justify-between gap-3';
   const count = <span className="font-semibold tabular-nums">{formatCount(lane.count)}</span>;
   if (lane.count === 0) {

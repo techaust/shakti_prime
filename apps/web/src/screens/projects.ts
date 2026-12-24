@@ -1,12 +1,13 @@
 // J1's project screens (docs/03-roadmap-appendix/phase4.md §6.1): links, badges, the project page's
-// tabs and the steps editor's keys. Pure functions, so the screens and their tests share them.
+// tabs. Pure functions, so the screens and their tests share them.
 // Browser code: types only from the contracts.
 
 import type { ProjectFlow, ProjectState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
-import { approvalsHref } from './approvals';
+import { approvalsHref } from './approvals-links';
 import type { ProjectView } from './project-list';
+import { addressOf } from './visit-links';
 
 /** Where on a project's page an address opens, and the view of the list its way back returns to. */
 export interface ProjectPlace {
@@ -14,13 +15,8 @@ export interface ProjectPlace {
   from?: ProjectView | undefined;
 }
 
-function withPlace(path: string, { tab, from }: ProjectPlace): Route {
-  const params = new URLSearchParams();
-  if (tab !== undefined) params.set('tab', tab);
-  if (from !== undefined) params.set('from', from);
-  const query = params.toString();
-  return query === '' ? path : `${path}?${query}`;
-}
+const withPlace = (path: string, { tab, from }: ProjectPlace): Route =>
+  addressOf(path, { tab, from });
 
 /** The project page of one project. */
 export function projectHref(entityId: number, projectId: string, place: ProjectPlace = {}): Route {
@@ -80,24 +76,6 @@ export function visibleProjectTabs(flow: ProjectFlow, readsCosts: boolean): read
   return PROJECT_TABS.filter(
     (tab) => (tab !== 'costs' || readsCosts) && (tab !== 'checks' || flow === 'standard'),
   );
-}
-
-/**
- * A new step's key from its name, as the steps editor makes it: lower case letters, digits and
- * `_`, starting with a letter, at most 40 characters, and none the list already has (`_2`, `_3`…).
- */
-export function stepKeyFrom(title: string, taken: ReadonlySet<string>): string {
-  const base =
-    title
-      .toLowerCase()
-      .normalize('NFKD')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^[^a-z]+/, '')
-      .replace(/_+$/, '')
-      .slice(0, 36) || 'step';
-  let key = base;
-  for (let n = 2; taken.has(key); n += 1) key = `${base}_${String(n)}`;
-  return key;
 }
 
 /** A map in a new tab, told the site's point and nothing else. */

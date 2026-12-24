@@ -1,7 +1,7 @@
 'use client';
 
 import type { CmcRegisterLineDto, ListContractsInput } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
+import { CardList, StatusBadge } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { loadContracts } from '../../actions/project-board';
@@ -10,7 +10,6 @@ import { CMC_STATE_TONE, cmcRenewable } from '../../screens/handover';
 import { daysBetween } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { LoadMore } from './load-more';
-import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName, useProjectName } from './project-name';
 import { RenewContract } from './renew-contract';
 import { useMoreRows } from './use-more-rows';
@@ -132,13 +131,29 @@ export function ContractsList({
             : {})}
         />
       </div>
-      <PhoneRows label={words('list.caption.contracts')}>
-        {list.rows.map((line) => (
-          <PhoneRow key={line.id} name={titled(line)} side={state(line)} action={renew(line)}>
-            {ends(line)}
-          </PhoneRow>
-        ))}
-      </PhoneRows>
+      <CardList
+        label={words('list.caption.contracts')}
+        items={list.rows.map((line) => ({
+          key: line.id,
+          title: titled(line),
+          fields: [
+            {
+              id: 'ends',
+              label: t('columns.ends'),
+              labelHidden: true,
+              value: ends(line),
+            },
+            {
+              id: 'state',
+              label: t('columns.state'),
+              labelHidden: true,
+              place: 'end',
+              value: state(line),
+            },
+          ],
+          actions: renew(line),
+        }))}
+      />
       <LoadMore list={list} />
     </div>
   );

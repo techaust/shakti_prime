@@ -1,6 +1,6 @@
 'use client';
 
-import type { CrewDto } from '@shakti/contracts';
+import type { CrewDto, ScheduleConflictDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, Textarea, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { CloseIcon } from '@shakti/ui/icons';
@@ -8,13 +8,16 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { saveCrew } from '../../actions/schedule';
+import { seenAwayIn } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
 import { ActQuestion } from '../projects/act-question';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { PageMore } from '../shell/page-more';
+import { ConflictList } from './conflict-list';
 import { usePageForm } from './use-page-form';
 
 const NAME_MAX = 60;
@@ -53,9 +56,11 @@ export function CrewForm({
     reason: '',
   });
   const { values } = form;
+  const names = Object.fromEntries(people.map((person) => [person.id, person.name]));
   const [wrong, setWrong] = useState<'name' | 'lead' | undefined>();
-  // Someone who joins has a visit when the crew has one: saved only with a reason.
-  const clashing = save.failure?.error === 'crew_schedule_conflict';
+  // Someone who joins has a visit or is away when the crew has a visit: saved only with a reason.
+  const [clashes, setClashes] = useState<readonly ScheduleConflictDto[]>([]);
+  const clashing = clashes.length > 0;
   const set = (next: Partial<typeof values>) => {
     setWrong(undefined);
     form.set(next);
@@ -66,7 +71,10 @@ export function CrewForm({
     const name = values.name.trim();
     const lacks = name === '' ? 'name' : values.lead === '' ? 'lead' : undefined;
     setWrong(lacks);
-    if (lacks !== undefined) return;
+    if (lacks !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const reason = values.reason.trim();
     save.run(
       {
@@ -77,10 +85,16 @@ export function CrewForm({
         memberIds: [...new Set([values.lead, ...values.members])],
         archived: false,
         overrideReason: clashing && reason !== '' ? reason : null,
+        seenAway: seenAwayIn(clashes),
       },
       () => {
         toast.success(t('saved'));
         form.done(back.href);
+      },
+      {
+        onFailed: ({ conflicts }) => {
+          if (conflicts !== undefined) setClashes(conflicts);
+        },
       },
     );
   }
@@ -172,6 +186,7 @@ export function CrewForm({
             );
           })}
         </fieldset>
+        <ConflictList of="crew" conflicts={clashes} names={names} />
         <ActFailure failure={formFailure} />
         {clashing ? (
           <Field id="crew-reason" label={t('clashReason')} helper={t('clashReasonHelper')}>

@@ -770,7 +770,7 @@
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
-    "subsidy_flow_missing": "This project's subsidy steps have not started yet. Start them on the Subsidy tab.",
+    "subsidy_flow_missing": "This project's subsidy steps have not started yet. Start them on the project's page.",
     "subsidy_flow_open": "This project's subsidy steps have already started. Refresh the page to see them.",
     "subsidy_flow_standard": "This project follows the standard steps, so it has no subsidy steps.",
     "subsidy_flow_closed": "The subsidy steps of this project have ended, so nothing more can change.",
@@ -1051,7 +1051,15 @@
     "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
     "price_list_not_draft": "This price was not saved, because the price list has been approved and is no longer a draft. Refresh the page, then use Set a price.",
     "import_job_transition_not_allowed": "This import cannot do that now. Refresh the page to see where it stands.",
-    "answer_lost": "The answer did not arrive. Check your connection, then try again. Nothing is saved twice."
+    "answer_lost": "The answer did not arrive. Check your connection, then try again. Nothing is saved twice.",
+    "milestone_already_done": "Somebody has already marked this step done. Load the page again to see where the project stands now.",
+    "schedule_conflict_unseen": "Someone on this visit is also away at that time. Check the clashes listed here, then book it again if your reason still holds, or choose another time.",
+    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
+    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
+    "crew_schedule_conflict_unseen": "Someone you are adding is also away when this crew has a visit. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
+    "subsidy_date_too_early": "This date can't be before 13-02-2024, the day the PM Surya Ghar scheme began. Check the year.",
+    "subsidy_answer_before_sent": "The answer can't be dated before the day the papers were handed in. Check the day.",
+    "document_request_not_customers": "None of the papers this step still needs comes from the customer, so nothing was sent. File them on the project instead."
   },
   "auth": {
     "signIn": {
@@ -5491,7 +5499,8 @@
         "visit_reminder": "Site visit reminder",
         "installed": "Installed",
         "payment_due": "Payment due",
-        "handover_kit": "Handover documents"
+        "handover_kit": "Handover documents",
+        "visit_cancelled": "Site visit cancelled"
       },
       "quoteSendChannel": {
         "recorded": "Handed over and recorded",
@@ -9430,7 +9439,8 @@
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit"
     },
     "settings": {
       "title": "Notification settings",
@@ -9538,7 +9548,9 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -9734,6 +9746,10 @@
     "chief_briefing": {
       "title": "Your morning briefing is ready",
       "body": "What is waiting on your team this morning. Tap to open your home page."
+    },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
     }
   },
   "orders": {
@@ -9819,7 +9835,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -10600,7 +10616,8 @@
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
-      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
+      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together."
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
@@ -12453,7 +12470,8 @@
         "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
         "open": "Open the kit",
         "prepareAgain": "Prepare the kit again",
-        "asked": "The kit is being prepared again. The customer is not sent it again."
+        "asked": "The kit is being prepared again. The customer is not sent it again.",
+        "slowReader": "The kit is taking longer than usual. Come back later."
       },
       "messages": {
         "title": "Messages to the customer on WhatsApp",
@@ -12482,7 +12500,9 @@
         "years": "{count, plural, one {# year} other {# years}}"
       },
       "signedTitle": "Signed by the customer",
-      "notYetTitle": "Not handed over yet"
+      "notYetTitle": "Not handed over yet",
+      "notSigned": "The customer has not signed for this handover.",
+      "signatureUnread": "The customer's signature could not be read just now. Load the page again."
     },
     "cmc": {
       "noReminder": "None",
@@ -12635,7 +12655,8 @@
         "customer_asked": "Papers from customer",
         "visit_booked": "Visit booked",
         "goods": "The goods",
-        "subsidy": "The subsidy"
+        "subsidy": "The subsidy",
+        "load_missing": "The load"
       },
       "line": {
         "flow_to_start": "Not started yet",
@@ -12655,7 +12676,8 @@
         "goods_waiting": "Not left yet",
         "goods_on_the_way": "On the way",
         "subsidy": "On its way to the customer",
-        "andMore": "{papers} and {count, plural, one {# more} other {# more}}"
+        "andMore": "{papers} and {count, plural, one {# more} other {# more}}",
+        "load_missing": "Not entered yet"
       },
       "title": {
         "on_hold": "This project is on hold",
@@ -12677,7 +12699,8 @@
         "visit_booked": "A visit is booked",
         "goods_waiting": "The goods have not left yet",
         "goods_on_the_way": "The goods are on the way",
-        "subsidy": "The subsidy is on its way to the customer"
+        "subsidy": "The subsidy is on its way to the customer",
+        "load_missing": "The sanctioned load is not entered yet"
       },
       "detail": {
         "on_hold": "Since {date}: {reason}",
@@ -12705,7 +12728,8 @@
         "goods": "The step can be marked done once they have arrived.",
         "subsidy": "Record the day when the money is in the customer's bank.",
         "waited": "{count, plural, one {It has waited for # day.} other {It has waited for # days.}}",
-        "late": "{count, plural, one {It is late by # day.} other {It is late by # days.}}"
+        "late": "{count, plural, one {It is late by # day.} other {It is late by # days.}}",
+        "load_missing": "The papers for the feasibility go with it, and the answer fixes it. Enter it before they are sent."
       },
       "who": {
         "manager": "A project manager does this",
@@ -12732,7 +12756,9 @@
         "checkPapers": "Check the papers",
         "confirmVisit": "Confirm the visit",
         "finish": "Complete the project",
-        "named": "{action}: {name}"
+        "named": "{action}: {name}",
+        "file_missing": "File it",
+        "enter_load": "Enter the load"
       }
     },
     "ask": {
@@ -12740,7 +12766,8 @@
       "detail": "{name} gets one WhatsApp message now, for: {papers}. You can ask again tomorrow.",
       "confirm": "Ask on WhatsApp",
       "done": "The message is on its way.",
-      "customer": "the customer"
+      "customer": "the customer",
+      "notAsked": "The message leaves these out, since they do not come from the customer: {papers}."
     },
     "resume": {
       "title": "Resume the project of {name}?",
@@ -12914,7 +12941,9 @@
       "giver": {
         "customer": "The customer gives it.",
         "engineer": "The engineer adds it from the site.",
-        "company": "It comes from the electricity company."
+        "company": "It comes from the electricity company.",
+        "team": "Our own team gives it.",
+        "authority": "It comes from the electricity company."
       },
       "laterFrom": "{step}. {who}",
       "file": "File it",
@@ -12945,7 +12974,8 @@
         "reasonMissing": "Write why it is taken off.",
         "confirm": "Take it off",
         "done": "The paper is taken off."
-      }
+      },
+      "managerFiles": "A project manager files it."
     },
     "gateSent": {
       "by": "sent by {name}",
@@ -12986,7 +13016,10 @@
         "load": "Enter the load in kW, such as 3 or 5.5.",
         "loadDiffers": "The papers were sent with {load} kW. For another load, record that the papers came back, change the load and send them again.",
         "reason": "Write what they said, at least 3 characters."
-      }
+      },
+      "approvedLoadless": "Not before the papers are sent again with the sanctioned load.",
+      "loadless": "These papers were sent without the sanctioned load",
+      "loadlessDetail": "An approval fixes the load they were sent with. Record that they came back, enter the load under Portal and bill, then send them again."
     },
     "send": {
       "title": "Send to the electricity company",
@@ -12999,7 +13032,7 @@
       "notFiled": "Not filed yet",
       "openPapers": "Open the papers",
       "part": {
-        "papers": "The papers are complete",
+        "papers": "The papers this approval needs",
         "pack": "Look at the pack",
         "day": "Hand it in, then record the day",
         "dayPortal": "Enter it on the portal, then record the day"
@@ -13019,7 +13052,10 @@
       "packs": "What was sent",
       "packsIntro": "The papers of each approval, in one file.",
       "noneTitle": "Nothing has been sent yet",
-      "none": "The pack of each approval stands here once its papers are sent."
+      "none": "The pack of each approval stands here once its papers are sent.",
+      "loadMissing": "The sanctioned load is not entered yet",
+      "loadMissingDetail": "The answer fixes the load these papers were sent with. Enter it first, then send them.",
+      "enterLoad": "Enter the load"
     },
     "details": {
       "title": "On the portal and the bill",
@@ -13065,6 +13101,27 @@
         "title": "This project has ended",
         "message": "Its details can no longer change."
       }
+    },
+    "customerTold": {
+      "reading": "Checking whether the customer can be told on WhatsApp.",
+      "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
+      "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
+      "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
+      "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
+      "not_mapped": "The customer is not told: this company has no approved WhatsApp template for a cancelled visit yet. Please call them.",
+      "unknown": "We could not check whether the customer can be told on WhatsApp. If they are not, you get a notification."
+    },
+    "meanwhile": {
+      "by": "{names} changed this while you had it open.",
+      "byYourself": "You changed this on another page while you had it open here.",
+      "bySomeone": "Someone else changed this while you had it open.",
+      "changed": "Changed: {names}.",
+      "added": "Added: {names}.",
+      "removed": "Taken off: {names}.",
+      "aPerson": "a person",
+      "notSaved": "Nothing of yours is saved yet. See how it is now, then make your change again.",
+      "showNow": "Show how it is now"
     }
   },
   "projectSteps": {
@@ -13331,7 +13388,8 @@
         "rejected": "Leave turned down.",
         "rejectSubmit": "Turn down"
       },
-      "takeBackLabel": "Take back the leave from {from}"
+      "takeBackLabel": "Take back the leave from {from}",
+      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
     },
     "shifts": {
       "title": "Shifts",
@@ -14135,7 +14193,8 @@
     },
     "company": {
       "legend": "Company",
-      "waiting": "{count, plural, =0 {None waiting} one {# waiting} other {# waiting}}"
+      "waiting": "{count, plural, =0 {None waiting} one {# waiting} other {# waiting}}",
+      "option": "{company}, {count, plural, =0 {none waiting} one {# waiting} other {# waiting}}"
     },
     "someone": "Someone",
     "states": {
@@ -14217,9 +14276,9 @@
       "crewOf": "{crew}: {people}",
       "travel": "On the road",
       "travelValue": "{minutes, plural, one {# minute} other {# minutes}} from the visit before",
-      "bookedBy": "Who chose it",
-      "byAssistant": "The customer chose this time on WhatsApp.",
-      "byOrchestrator": "Proposed by the assistant.",
+      "bookedBy": "Chosen by",
+      "byAssistant": "The customer, on WhatsApp",
+      "byOrchestrator": "The assistant",
       "overReason": "Booked over a clash because",
       "customer": "Customer",
       "openCustomer": "Open customer",
@@ -14278,14 +14337,15 @@
       },
       "cancel": {
         "title": "Cancel the visit to {name}?",
-        "booked": "{who} is told in the app. The customer is not told by itself, so call them.",
+        "booked": "{who} is told in the app.",
         "kept": "Nobody was told of this time, so nobody is told now.",
         "reason": "Why is it cancelled?",
         "reasonHelper": "Kept with the visit and in the activity log.",
         "reasonMissing": "Say why the visit is cancelled.",
         "submit": "Cancel the visit",
         "done": "The visit is cancelled."
-      }
+      },
+      "noCallsButVisit": "{phone} asked not to be called. You may call once, about this visit only."
     },
     "away": {
       "empty": "Leave that HR approves shows here by itself. Record training or other time away, and no visit is booked over it unnoticed.",
@@ -14367,6 +14427,15 @@
         "detail": "No new visit can be booked for it. The visits it already has stay as they are.",
         "submit": "Archive the crew",
         "done": "The crew is archived."
+      },
+      "clashes": {
+        "title": "{count, plural, one {This clashes with a visit of the crew} other {# clashes with visits of the crew}}",
+        "busy": "{person} already has a visit when the crew has one.",
+        "busyFor": "{person} already has a visit for {projectNo} when the crew has one.",
+        "travel": "{person} needs {needed} minutes on the road between a visit of the crew and another, and has {gap}.",
+        "leave": "{person} is on leave when the crew has a visit.",
+        "training": "{person} is in training when the crew has a visit.",
+        "other": "{person} is away when the crew has a visit."
       }
     },
     "loading": "The schedule is loading.",
@@ -14459,7 +14528,7 @@
       "freeRoad": "{minutes, plural, one {# minute} other {# minutes}} on the road from the visit before",
       "noFreeTitle": "No free time in the next seven days",
       "noFree": "Choose a shorter visit, or another time below.",
-      "moreFree": "Look a week later",
+      "moreFree": "More free times",
       "anotherTime": "Choose another time",
       "who": "Who goes",
       "whoChoose": "Choose who goes",
@@ -14489,7 +14558,8 @@
       "dayBeside": "{who} on {day}",
       "dayFree": "No other visit that day.",
       "closedTitle": "This visit can no longer be moved",
-      "closed": "It is done, cancelled or its project has ended."
+      "closed": "It is done, cancelled or its project has ended.",
+      "weekLater": "Look a week later"
     }
   },
   "tallyConnectors": {
@@ -16312,7 +16382,8 @@
     "openPack": "Open the pack",
     "prepareAgain": "Prepare again",
     "reading": "The packs are loading.",
-    "earlier": "Earlier packs"
+    "earlier": "Earlier packs",
+    "slowReader": "This pack is taking longer than usual. Check back later."
   },
   "incentives": {
     "title": "Incentives",

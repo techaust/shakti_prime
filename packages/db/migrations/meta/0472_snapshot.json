@@ -1,6 +1,6 @@
 {
-  "id": "0b1c72b3-88f6-444e-836b-617bd1257a7e",
-  "prevId": "4ef0349a-9703-47e0-ae4f-eeeea9d491fb",
+  "id": "86cfb33d-b7da-4ce2-854c-803453aa5973",
+  "prevId": "fef221b3-2e4d-4a59-9a17-255e15d99761",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19881,6 +19881,22 @@
           "method": "btree",
           "with": {}
         },
+        "leave_balances_request_idx": {
+          "name": "leave_balances_request_idx",
+          "columns": [
+            {
+              "expression": "leave_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"leave_balances\".\"leave_request_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "leave_balances_employee_idx": {
           "name": "leave_balances_employee_idx",
           "columns": [
@@ -20001,15 +20017,15 @@
       "checkConstraints": {
         "leave_balances_kind_check": {
           "name": "leave_balances_kind_check",
-          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'adjust')"
+          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'return', 'adjust')"
         },
         "leave_balances_days_check": {
           "name": "leave_balances_days_check",
-          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" <> 'grant' or \"leave_balances\".\"days\" > 0) and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
+          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" not in ('grant', 'return') or \"leave_balances\".\"days\" > 0)\n          and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
         },
         "leave_balances_source_check": {
           "name": "leave_balances_source_check",
-          "value": "(\"leave_balances\".\"kind\" = 'use') = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
+          "value": "(\"leave_balances\".\"kind\" in ('use', 'return')) = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
         },
         "leave_balances_reason_check": {
           "name": "leave_balances_reason_check",
@@ -20098,6 +20114,30 @@
         "decision_note": {
           "name": "decision_note",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_by": {
+          "name": "withdrawn_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdrawn_at": {
+          "name": "withdrawn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "withdraw_reason": {
+          "name": "withdraw_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_to_date": {
+          "name": "approved_to_date",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -20235,6 +20275,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "leave_requests_withdrawn_by_principals_id_fk": {
+          "name": "leave_requests_withdrawn_by_principals_id_fk",
+          "tableFrom": "leave_requests",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "withdrawn_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "leave_requests_updated_by_principals_id_fk": {
           "name": "leave_requests_updated_by_principals_id_fk",
           "tableFrom": "leave_requests",
@@ -20300,6 +20353,14 @@
         "leave_requests_decision_note_check": {
           "name": "leave_requests_decision_note_check",
           "value": "\"leave_requests\".\"decision_note\" is null or char_length(\"leave_requests\".\"decision_note\") <= 500"
+        },
+        "leave_requests_withdrawn_check": {
+          "name": "leave_requests_withdrawn_check",
+          "value": "(\"leave_requests\".\"withdrawn_by\" is null and \"leave_requests\".\"withdrawn_at\" is null and \"leave_requests\".\"withdraw_reason\" is null\n           and \"leave_requests\".\"approved_to_date\" is null)\n          or (\"leave_requests\".\"withdrawn_by\" is not null and \"leave_requests\".\"withdrawn_at\" is not null\n              and \"leave_requests\".\"withdraw_reason\" is not null and \"leave_requests\".\"approved_to_date\" is not null\n              and ((\"leave_requests\".\"state\" = 'cancelled' and \"leave_requests\".\"to_date\" <= \"leave_requests\".\"approved_to_date\")\n                   or (\"leave_requests\".\"state\" = 'approved' and \"leave_requests\".\"to_date\" < \"leave_requests\".\"approved_to_date\")))"
+        },
+        "leave_requests_withdraw_reason_check": {
+          "name": "leave_requests_withdraw_reason_check",
+          "value": "\"leave_requests\".\"withdraw_reason\" is null or char_length(btrim(\"leave_requests\".\"withdraw_reason\")) between 1 and 300"
         }
       },
       "isRLSEnabled": false
@@ -43080,6 +43141,176 @@
           "value": "\"tax_rates\".\"effective_to\" is null or \"tax_rates\".\"effective_to\" > \"tax_rates\".\"effective_from\""
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.team_membership_changes": {
+      "name": "team_membership_changes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_at": {
+          "name": "from_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_by": {
+          "name": "changed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "team_membership_changes_team_idx": {
+          "name": "team_membership_changes_team_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "team_membership_changes_user_idx": {
+          "name": "team_membership_changes_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "team_membership_changes_changed_by_idx": {
+          "name": "team_membership_changes_changed_by_idx",
+          "columns": [
+            {
+              "expression": "changed_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "team_membership_changes_entity_id_entities_id_fk": {
+          "name": "team_membership_changes_entity_id_entities_id_fk",
+          "tableFrom": "team_membership_changes",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_membership_changes_user_id_users_id_fk": {
+          "name": "team_membership_changes_user_id_users_id_fk",
+          "tableFrom": "team_membership_changes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_membership_changes_team_id_teams_id_fk": {
+          "name": "team_membership_changes_team_id_teams_id_fk",
+          "tableFrom": "team_membership_changes",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_membership_changes_changed_by_principals_id_fk": {
+          "name": "team_membership_changes_changed_by_principals_id_fk",
+          "tableFrom": "team_membership_changes",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "changed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "team_membership_changes_person_key": {
+          "name": "team_membership_changes_person_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "user_id",
+            "from_at"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.teams": {

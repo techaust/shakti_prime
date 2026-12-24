@@ -1,7 +1,7 @@
 'use client';
 
 import type { ProjectBoardInput, ProjectBoardRowDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
+import { CardList, StatusBadge } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -10,7 +10,6 @@ import { formatDate } from '../../screens/format';
 import { waitTone, type ProjectView } from '../../screens/project-list';
 import { projectHref } from '../../screens/projects';
 import { istTime } from '../../screens/visit-links';
-import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName, useProjectName } from './project-name';
 import { RowAction } from './row-action';
 import { useMoreRows } from './use-more-rows';
@@ -149,25 +148,38 @@ export function BoardList({
           }}
         />
       </div>
-      <PhoneRows wide label={t(`caption.${view}`)}>
-        {list.rows.map((row) => (
-          <PhoneRow
-            key={row.id}
-            name={
-              <ProjectName
-                project={row}
-                href={projectHref(row.entityId, row.id, { from: view })}
-                company={companies?.[row.entityId]}
-                step={words.placeName(row)}
-              />
-            }
-            side={<Waited row={row} />}
-            action={<RowAction row={row} name={nameOf(row)} from={view} words={words} />}
-          >
-            <WaitsFor row={row} words={words} />
-          </PhoneRow>
-        ))}
-      </PhoneRows>
+      {/* The table's columns do not fit a tablet or a small window, which gets the lines too. */}
+      <CardList
+        className="md:flex xl:hidden"
+        label={t(`caption.${view}`)}
+        items={list.rows.map((row) => ({
+          key: row.id,
+          title: (
+            <ProjectName
+              project={row}
+              href={projectHref(row.entityId, row.id, { from: view })}
+              company={companies?.[row.entityId]}
+              step={words.placeName(row)}
+            />
+          ),
+          fields: [
+            {
+              id: 'waits',
+              label: t('columns.waits'),
+              labelHidden: true,
+              value: <WaitsFor row={row} words={words} />,
+            },
+            {
+              id: 'waiting',
+              label: t('columns.waiting'),
+              labelHidden: true,
+              place: 'end',
+              value: <Waited row={row} />,
+            },
+          ],
+          actions: <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
+        }))}
+      />
       <LoadMore list={list} />
     </div>
   );

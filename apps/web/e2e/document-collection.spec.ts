@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { linesOf, TO_DO, WAITING } from './support/lists';
 import { onProject, tabsOf } from './support/projects';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
@@ -62,7 +63,7 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     const search = page.getByRole('searchbox', { name: 'Customer, village or project number' });
     await (await hydrated(search)).fill(projectNo);
     await expect(page).toHaveURL(/[?&]q=/);
-    const rows = page.getByRole('row').filter({ hasText: customer });
+    const rows = linesOf(page, TO_DO).filter({ hasText: customer });
     await expect(rows).toHaveCount(3);
     await page.reload();
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
@@ -82,7 +83,7 @@ test.describe('Papers and approvals for a Field Engineer', () => {
     await signInThroughScreens(page, emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    await expect(page.getByRole('row').filter({ hasText: customer })).toHaveCount(3);
+    await expect(linesOf(page, TO_DO).filter({ hasText: customer })).toHaveCount(3);
     await expectNoAxeViolations(page);
     // Projects of the same company that they are not on.
     for (const other of [
@@ -124,12 +125,18 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     await snap(page, 'project-papers');
 
     const ask = now.getByRole('button', { name: /^Ask on WhatsApp/ });
-    await (await hydrated(ask)).click();
-    const question = page.getByRole('alertdialog', { name: `Ask ${customer} for papers?` });
-    await expect(question).toContainText('You can ask again tomorrow.');
-    await expectNoAxeViolations(page);
-    await question.getByRole('button', { name: 'Ask on WhatsApp' }).click();
-    await expect(page.getByText('The message is on its way.')).toBeVisible();
+    // A later test of this file that fails runs it again on the same database, where the step has
+    // been asked for today already.
+    if ((await ask.count()) > 0) {
+      await (await hydrated(ask)).click();
+      const question = page.getByRole('alertdialog', { name: `Ask ${customer} for papers?` });
+      await expect(question).toContainText('You can ask again tomorrow.');
+      // Our own photos of the site are not asked of the customer, and the question says so.
+      await expect(question).toContainText('do not come from the customer: Site photos.');
+      await expectNoAxeViolations(page);
+      await question.getByRole('button', { name: 'Ask on WhatsApp' }).click();
+      await expect(page.getByText('The message is on its way.')).toBeVisible();
+    }
     // Once a day: the button is gone, and the page says since when and what comes next.
     await expect(now.getByText(/^Asked on /)).toContainText('You can ask again tomorrow.');
     await expect(ask).toHaveCount(0);
@@ -139,10 +146,7 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
   test('checks three papers one after another: files two and rejects one', async ({ page }) => {
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    const rows = page
-      .getByRole('table', { name: 'For you to do, the longest waiting first' })
-      .getByRole('row')
-      .filter({ hasText: customer });
+    const rows = linesOf(page, TO_DO).filter({ hasText: customer });
     await expect(rows).toHaveCount(3);
     await expect(rows.first()).toContainText('Electricity bill');
     await expect(rows.first()).toContainText('Sent on WhatsApp');
@@ -198,14 +202,25 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
       page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: `Check: ${customer}` })).toHaveCount(0);
+
+    // The paper the customer still owes waits for them, under the other list.
+    await page.goto(`${queueOf(projectNo)}&side=waiting`);
+    const waiting = linesOf(page, WAITING).filter({ hasText: customer });
+    await expect(waiting).toHaveCount(1);
+    await expect(waiting).toContainText('Asked on WhatsApp on');
+    await expectNoAxeViolations(page);
+    await snap(page, 'approvals-waiting', { element: page.getByRole('main') });
   });
 
   test('fits a phone 320 pixels wide', async ({ page }) => {
     test.skip(projectName() !== 'phone', 'the phone’s own check');
     await page.setViewportSize({ width: 320, height: 700 });
-    for (const path of ['/projects/approvals', '/projects/approvals?side=waiting']) {
+    for (const [path, list] of [
+      ['/projects/approvals', TO_DO],
+      ['/projects/approvals?side=waiting', WAITING],
+    ] as const) {
       await page.goto(path);
-      await expect(page.getByRole('table').first()).toBeVisible();
+      await expect(linesOf(page, list).first()).toBeVisible();
       const over = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );

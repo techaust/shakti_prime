@@ -12,6 +12,7 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { ActFailure } from './act-failure';
+import { FormRefusal } from './changed-meanwhile';
 import { useProjectForm } from './use-project-form';
 
 type Person = ProjectStaffDto['people'][number];
@@ -101,6 +102,8 @@ export function PeopleForm({
         ...ref,
         ownerId: form.values.owner === '' ? null : form.values.owner,
         assigneeIds: [...on],
+        // Refused when the people are others by now, with who changed them and whom.
+        shown: { ownerId: project.ownerId, assigneeIds: [...project.assigneeIds] },
       },
       () => {
         toast.success(t('done'));
@@ -164,6 +167,10 @@ export function PeopleForm({
             }}
           >
             <option value="">{t('nobody')}</option>
+            {/* The box never says Nobody of a manager whose name could not be read. */}
+            {form.values.owner !== '' && !names.has(form.values.owner) ? (
+              <option value={form.values.owner}>{t('someone')}</option>
+            ) : null}
             {[...names].map(([id, person]) => (
               <option key={id} value={id}>
                 {person}
@@ -215,7 +222,7 @@ export function PeopleForm({
         <p role="status" className="text-text-muted">
           {shown.length === 0 ? t('none') : searching && list.more ? t('more') : null}
         </p>
-        <ActFailure failure={save.failure} underForm />
+        <FormRefusal failure={save.failure} fieldName={() => t('manager')} />
       </form>
       {form.question}
     </FormPage>

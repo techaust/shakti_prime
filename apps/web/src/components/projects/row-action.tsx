@@ -26,6 +26,10 @@ function actionHref(row: ProjectBoardRowDto, from: ProjectView): Route | undefin
       return projectHref(entityId, id, { tab: 'checks', from });
     case 'file_papers':
       return documentQueueHref(entityId);
+    case 'file_missing':
+      return projectHref(entityId, id, { tab: 'papers', from });
+    case 'enter_load':
+      return projectFormHref(entityId, id, 'details', from);
     case 'confirm_visit':
       return waiting.visit === null ? undefined : visitDayHref(entityId, waiting.visit.startsAt);
     case 'book_visit':
@@ -69,7 +73,7 @@ export function RowAction({
           projectId: row.id,
           stepKey: step.key,
           customer: row.customerName,
-          papers: words.papers(row).join(', '),
+          ...words.askWords(row),
         }}
       />
     );

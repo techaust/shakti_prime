@@ -17,6 +17,7 @@ import { bookVisitHref, visitDayHref } from '../../screens/visit-links';
 import { AskPapers } from './ask-papers';
 import { ResumeProject } from './resume-project';
 import { StepAct } from './step-act';
+import { useBandWords } from './use-band-words';
 import { useWaitingWords } from './use-waiting-words';
 
 type Wait = ProjectBoardRowDto['waiting'];
@@ -49,7 +50,7 @@ export function ProjectBand({
   tab: ProjectTab;
   from: ProjectView | undefined;
 }) {
-  const words = useWaitingWords();
+  const words = useBandWords();
   const { waiting } = row;
   return (
     <WaitBand
@@ -106,10 +107,17 @@ function BandAction({ row, name, move, tab, from }: Parameters<typeof ProjectBan
             projectId: id,
             stepKey: row.step.key,
             customer: row.customerName,
-            papers: words.papers(row).join(', '),
+            ...words.askWords(row),
           }}
         />
       );
+    case 'file_missing':
+      // The tab itself has a button beside each paper.
+      return tab === 'papers'
+        ? null
+        : link(projectHref(entityId, id, { tab: 'papers', from }), t('file_missing'));
+    case 'enter_load':
+      return link(projectFormHref(entityId, id, 'details', from), t('enter_load'));
     case 'confirm_visit':
       return waiting.visit === null
         ? null

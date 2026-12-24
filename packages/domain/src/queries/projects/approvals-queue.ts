@@ -6,6 +6,7 @@ import {
   type ApprovalsSide,
   DomainError,
   hasGrant,
+  PAPER_GIVERS,
   PaperToCheckDto,
   PaperToCheckInput,
   SUBSIDY_GATE_KEYS,
@@ -30,7 +31,8 @@ import { BOARD_SEARCH_LIMIT } from './project-facts';
  *   the one rule reads them (`projects/waiting.ts`): a hold comes first there, so here they wait
  *   for it. Papers stand whatever became of their project, so that none is lost.
  * - Whoever sent an approval or filled in a check never decides it: it stands under *Waiting for
- *   others*, with no action. So does an identity or bank paper for a reader who may not open it.
+ *   others*, with no action. So does a paper the reader may not file: an identity or bank paper
+ *   they may not open, or one of another person's customer (`documents.write` at `own`).
  * - The rows and both counts come from one statement, so a count always equals its list. Row
  *   security decides what is read; the conditions here only ever narrow it.
  */
@@ -47,7 +49,8 @@ interface QueueReader {
   mine: readonly string[];
   approves: boolean;
   signsOff: boolean;
-  filesPapers: boolean;
+  /** `documents.write`: every customer's papers, or those of the customers the reader owns. */
+  filesPapers: 'entity' | 'own' | null;
   readsSensitive: boolean;
 }
 
@@ -91,7 +94,11 @@ export async function approvalsReader(
     mine,
     approves,
     signsOff: company('projects.qc.signoff'),
-    filesPapers: hasGrant(permissions, 'documents.write', writesCompany ? 'entity' : 'own'),
+    filesPapers: company('documents.write')
+      ? 'entity'
+      : hasGrant(permissions, 'documents.write', 'own')
+        ? 'own'
+        : null,
     readsSensitive: company('documents.sensitive.read'),
   };
 }
@@ -122,9 +129,24 @@ function waitingPapersSql(reader: QueueReader, q: string | undefined): SQL {
          and ${writes(reader, sql`i.project_id`)} and ${found(q, sql`i.project_id`)}`;
 }
 
+/** Whether the customer of the paper `i` is one whose papers the reader files, whatever its kind. */
+function filesFor(reader: QueueReader): SQL {
+  if (reader.filesPapers === null) return NEVER;
+  if (reader.filesPapers === 'entity') return ALWAYS;
+  // As `documents.document.file` has it: an `own` right follows the customer, not the project.
+  return sql`exists (select 1 from account_entities ae
+                      where ae.account_id = i.account_id and ae.entity_id = i.entity_id
+                        and ae.owner_id = ${reader.id}::uuid)`;
+}
+
 /** Whether the reader files or rejects the paper `i`. */
 const filesPaper = (reader: QueueReader): SQL =>
-  !reader.filesPapers ? NEVER : reader.readsSensitive ? ALWAYS : sql`not i.sensitive`;
+  reader.readsSensitive ? filesFor(reader) : sql`(not i.sensitive and ${filesFor(reader)})`;
+
+/** The papers a customer gives (`PAPER_GIVERS`); the others are never asked of them. */
+const CUSTOMERS_PAPERS = Object.entries(PAPER_GIVERS)
+  .filter(([, giver]) => giver === 'customer')
+  .map(([key]) => key);
 
 /** The queue's items: a side, a kind, an id, its project and since when, and whether it is acted on. */
 function itemsSql(
@@ -138,7 +160,8 @@ function itemsSql(
   // The approval of the stage each project in progress stands at, not given yet.
   const gates = sql`gates as materialized (
       select g.id, g.entity_id, g.project_id, g.state, g.state_changed_at, g.submitted_at,
-             g.submitted_by, a.state_changed_at as stage_since
+             g.submitted_by, a.state_changed_at as stage_since,
+             (g.gate = 'feasibility' and a.sanctioned_load_kw is null) as load_missing
         from subsidy_applications a
         join subsidy_gates g on g.application_id = a.id and g.gate = a.state and g.state <> 'approved'
         join projects p on p.id = a.project_id and p.state = 'active'
@@ -153,8 +176,7 @@ function itemsSql(
     ),`;
   // The papers asked of the customer that went out, or are about to.
   const asks = sql`asks as materialized (
-      select r.id, r.entity_id, r.project_id, r.step_key, r.requirement_keys, r.requested_at,
-             r.requested_on
+      select r.id, r.entity_id, r.project_id, r.step_key, r.requested_at, r.requested_on
         from document_requests r
         join projects p on p.id = r.project_id and p.state = 'active'
        where r.entity_id = any(${ids}::smallint[]) and r.closed_at is null
@@ -162,9 +184,14 @@ function itemsSql(
          and ${wanted('paper') ? ALWAYS : NEVER}
          and ${writes(reader, sql`r.project_id`)} and ${found(input.q, sql`r.project_id`)}
     ),`;
-  // The papers the current step of those projects still lacks, asked once for both.
+  // The papers the current step of those projects still lacks, asked once for both: those the
+  // customer gives, and the ones an ask leaves out.
   const missing = sql`missing as materialized (
-      select m.project_id, m.step_key, m.missing
+      select m.project_id, m.step_key,
+             array(select k.key from unnest(m.missing) with ordinality as k(key, n)
+                    where k.key = any (${list(CUSTOMERS_PAPERS)}::text[]) order by k.n) as owed,
+             array(select k.key from unnest(m.missing) with ordinality as k(key, n)
+                    where k.key <> all (${list(CUSTOMERS_PAPERS)}::text[]) order by k.n) as left_out
         from app.projects_missing_documents(array(
                select g.project_id from gates g where g.state = 'pending'
                union
@@ -181,7 +208,7 @@ function itemsSql(
     parts.push(sql`
         select 'todo', 'approval_to_send', g.id, g.entity_id, g.project_id, g.stage_since, false, true
           from gates g
-         where g.state = 'pending' and ${writes(reader, sql`g.project_id`)}
+         where g.state = 'pending' and not g.load_missing and ${writes(reader, sql`g.project_id`)}
            and not exists (select 1 from missing m where m.project_id = g.project_id)`);
     parts.push(sql`
         select 'waiting', 'with_authority', g.id, g.entity_id, g.project_id,
@@ -206,7 +233,7 @@ function itemsSql(
                r.requested_on < (now() at time zone 'Asia/Kolkata')::date
           from asks r
           join missing m on m.project_id = r.project_id and m.step_key = r.step_key
-         where (select count(*) from unnest(r.requirement_keys) k where k = any (m.missing))
+         where cardinality(m.owed)
                > (select count(*) from document_intakes i
                    where i.project_id = r.project_id and i.state = 'masked'
                      and i.classified_at is not null)`);
@@ -268,10 +295,7 @@ export function approvalsQueueQuery(
            coalesce(m.key, r.step_key) as step_key,
            coalesce(m.title, (select t.title from project_milestones t
                                where t.project_id = r.project_id and t.key = r.step_key)) as step_title,
-           (select array_agg(k.key order by k.n)
-              from unnest(r.requirement_keys) with ordinality as k(key, n)
-              join missing w on w.project_id = r.project_id and w.step_key = r.step_key
-             where k.key = any (w.missing)) as papers,
+           o.owed as papers, o.left_out,
            w.display_name as by_name
       from (select count(*) filter (where x.side = 'todo')::int as todo,
                    count(*) filter (where x.side = 'waiting')::int as waiting from items x) c
@@ -281,6 +305,7 @@ export function approvalsQueueQuery(
         on g.id = x.id and x.kind in ('approval_returned', 'approval_to_send', 'with_authority')
       left join document_intakes i on i.id = x.id and x.kind = 'paper_to_check'
       left join document_requests r on r.id = x.id and x.kind = 'customer_asked'
+      left join missing o on o.project_id = r.project_id and o.step_key = r.step_key
       left join qc_inspections q on q.id = x.id and x.kind = 'check_to_sign'
       left join project_milestones m on m.id = q.milestone_id
       left join principals w on w.id = coalesce(q.submitted_by, g.submitted_by)
@@ -308,6 +333,7 @@ interface QueueRow {
   step_key: string | null;
   step_title: string | null;
   papers: string[] | null;
+  left_out: string[] | null;
   by_name: string | null;
 }
 
@@ -349,6 +375,7 @@ function detailsOf(row: QueueRow) {
         stepKey: row.step_key,
         stepTitle: row.step_title,
         papers: row.papers,
+        leftOut: row.left_out,
       };
     case null:
       return {};
@@ -408,7 +435,7 @@ export function paperToCheckQuery(
   return sql`
     with ${searchedSql(input.q)}
     this as materialized (
-      select i.*, ${filesPaper(reader)} as may_file from document_intakes i
+      select i.*, ${filesPaper(reader)} as may_file, ${filesFor(reader)} as files_for from document_intakes i
        where i.id = ${input.intakeId}::uuid and i.entity_id = ${input.entityId}::smallint
          and i.state = 'masked' and i.classified_at is not null
          and ${writes(reader, sql`i.project_id`)}
@@ -419,7 +446,7 @@ export function paperToCheckQuery(
     )
     select i.id::text as id, i.entity_id, i.project_id::text as project_id, p.project_no,
            i.created_at, i.suggested_kind, i.confidence, i.review_reason, i.sender_is_customer,
-           i.sensitive, i.may_file, r.step_key, r.requirement_keys,
+           i.sensitive, i.may_file, i.files_for, r.step_key, r.requirement_keys,
            coalesce((select m.missing from app.projects_missing_documents(array[i.project_id]) m),
                     '{}') as needed,
            coalesce((select json_agg(json_build_object('requirementKey', a.requirement_key,
@@ -463,6 +490,7 @@ export async function readPaperToCheck(
     sender_is_customer: boolean;
     sensitive: boolean;
     may_file: boolean;
+    files_for: boolean;
     step_key: string;
     requirement_keys: string[];
     needed: string[];
@@ -495,7 +523,7 @@ export async function readPaperToCheck(
     needed: row.needed,
     accepts: row.accepts.filter((a) => places.has(a.requirementKey)),
     mayFile: row.may_file,
-    mayFileSensitive: reader.filesPapers && reader.readsSensitive,
+    mayFileSensitive: row.files_for && reader.readsSensitive,
     next: row.next,
     left: row.left_to_check,
   });

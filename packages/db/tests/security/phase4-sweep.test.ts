@@ -825,6 +825,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
   },
+  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
+  },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
     control: { by: 'system:workers' },
@@ -914,11 +919,21 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       1: sql`null::real`,
     }),
   },
+  'app.project_changed_by(uuid,text,text[])': {
+    of: 'the project screens',
+    people: true,
+    // No change of the matrix project is recorded, so the control is refused past its checks.
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '22023', message: /unknown part of a project/ },
+    },
+    args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
+  },
   'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
   'app.projects_missing_documents(uuid[])': {
     of: 'the project screens',
-    // The matrix's own project has its survey's photos, which count: one that has none yet.
-    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.unvisitedProject)}]` }),
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
   },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
@@ -1024,6 +1039,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
     }),
   },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
   'app.person_leave_companies(uuid)': {
     of: "J5, HR1's approved leave",
     group: 'company ids alone: a visit of one company moves the person’s leave in each',
@@ -1057,6 +1073,19 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
+  'app.visit_cancel_check(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.visit_messages_told(smallint,uuid,uuid[])': {
+    of: 'fu-visit-cancelled, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.project),
+      2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+    }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
@@ -1142,8 +1171,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
-  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[])':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */

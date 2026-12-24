@@ -3,6 +3,7 @@
 import type { UnavailabilityListItemDto } from '@shakti/contracts';
 import { EmptyState, StatusBadge } from '@shakti/ui';
 import { LeaveIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -78,15 +79,19 @@ export function AwayList({
         {
           id: 'why',
           header: t('why'),
+          phonePlace: 'end',
+          phoneLabel: null,
           cell: (away) => <StatusBadge>{t(`kinds.${away.kind}`)}</StatusBadge>,
         },
         {
           id: 'when',
           header: t('when'),
           numeric: true,
+          phonePlace: 'line',
+          phoneLabel: null,
           cell: (away) => (
             <span className="flex flex-col">
-              <span>{when(away)}</span>
+              <span>{keepDates(when(away))}</span>
               <span className="text-text-muted text-body-dense">
                 {istDay(new Date(away.startsAt)) <= today
                   ? t('now')

@@ -2,6 +2,7 @@
 
 import type { ApprovalsQueueInput, ApprovalsRowDto, ApprovalsSide } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -61,6 +62,7 @@ export function ApprovalsList({
 }) {
   const t = useTranslations('approvals');
   const asks = useTranslations('projects.waiting.button');
+  const documents = useTranslations('documents.requirement');
   const wordsOf = useRowWords();
   const nameOf = useProjectName();
   const list = useMoreRows({ rows: first, cursor }, async (after) => {
@@ -86,16 +88,21 @@ export function ApprovalsList({
     {
       id: 'what',
       header: t('list.what'),
+      phoneLabel: null,
+      phonePlace: 'own',
       cell: (row) => {
-        const { what, badge, tone, about } = wordsOf(row);
+        const { what, badge, tone, about, dated } = wordsOf(row);
         return (
           <span className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-medium">{what}</span>
               <StatusBadge tone={tone}>{badge}</StatusBadge>
             </span>
-            <span className="text-text-muted text-body-dense line-clamp-2" data-dynamic>
-              {about}
+            <span
+              className="text-text-muted text-body-dense line-clamp-2"
+              data-dynamic={dated ? '' : undefined}
+            >
+              {keepDates(about)}
             </span>
           </span>
         );
@@ -105,6 +112,7 @@ export function ApprovalsList({
       id: 'since',
       header: t(side === 'todo' ? 'list.since' : 'list.waited'),
       numeric: true,
+      phoneLabel: null,
       cell: ({ since }) => {
         const days = daysBetween(istDay(new Date(since)), today);
         return (
@@ -134,6 +142,7 @@ export function ApprovalsList({
             stepKey: row.stepKey,
             customer: row.customerName,
             papers: what,
+            notAsked: row.leftOut.map((key) => documents(key)).join(', '),
           }}
         />
       );

@@ -11,7 +11,7 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
-import { useConflictWords, type Names } from './use-conflict-words';
+import { useClashText, type Names } from './use-conflict-words';
 import { useVisitStepName } from './use-visit-step-name';
 import { ConfirmVisit, MoveTo, type ActedVisit } from './visit-acts';
 
@@ -50,11 +50,6 @@ export function StepWords({
 const namesOf = (people: ScheduleVisitDto['people']): Names =>
   Object.fromEntries(people.map((person) => [person.id, person.name]));
 
-/** The clashes of a visit in one text. */
-function useClashText(read: ScheduleVisitDto): string {
-  return read.visit.conflicts.map(useConflictWords(namesOf(read.people))).join(' ');
-}
-
 /** Confirm, with the clashes as they stand when there are any. */
 export function ConfirmButton({
   read,
@@ -62,10 +57,17 @@ export function ConfirmButton({
   ...props
 }: { read: ScheduleVisitDto; clashing: boolean } & Omit<
   ComponentProps<typeof ConfirmVisit>,
-  'clashes'
+  'conflicts' | 'names'
 >) {
-  const words = useClashText(read);
-  return <ConfirmVisit {...props} clashes={clashing ? words : undefined} />;
+  return (
+    <ConfirmVisit
+      // What a refused save found belongs to the time it was refused for.
+      key={`${read.visit.startsAt}:${read.visit.engineerId ?? read.visit.crewId ?? ''}`}
+      {...props}
+      names={namesOf(read.people)}
+      conflicts={clashing ? read.visit.conflicts : []}
+    />
+  );
 }
 
 /** What the visit needs of the person who books, or how it ended. One band, the most pressing. */
@@ -80,7 +82,8 @@ export function VisitBand({
   clashing: boolean;
 }) {
   const t = useTranslations('schedule.visit.band');
-  const clashes = useClashText(read);
+  const names = namesOf(read.people);
+  const clashes = useClashText(names)(read.visit.conflicts);
   const { visit, projectState, passed, moveTo } = read;
   if (visit.state === 'cancelled') {
     return <NoticeBand tone="plain" title={t('cancelled')} detail={read.cancelReason} />;
@@ -109,7 +112,11 @@ export function VisitBand({
               <Link href={moveVisitHref(acted.entityId, visit.id)}>{t('anotherTime')}</Link>
             </Button>
           ) : (
-            <MoveTo {...acted} to={{ startsAt: moveTo.startsAt, endsAt: moveTo.endsAt }} />
+            <MoveTo
+              {...acted}
+              names={names}
+              to={{ startsAt: moveTo.startsAt, endsAt: moveTo.endsAt }}
+            />
           )
         }
       />

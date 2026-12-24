@@ -55,6 +55,10 @@ interface Spec {
   stage?: string;
   /** Days since the stage was reached. */
   since?: number;
+  /** The load is not entered on the application yet. */
+  noLoad?: boolean;
+  /** Whose customer it is in the company; nobody's when not said. */
+  customerOf?: string;
   gate?: { state: 'submitted' | 'rejected'; by?: string; reason?: string; handedInOn?: string };
   on?: string[];
 }
@@ -72,6 +76,10 @@ async function project(spec: Spec): Promise<Made> {
       await tx`set local session_replication_role = replica`;
       await tx`insert into accounts (id, type, name, created_by)
         values (${account}, 'farm', ${`Queue customer ${testTag(6)}`}, ${by})`;
+      if (spec.customerOf !== undefined) {
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, ${entityId}, ${spec.customerOf}, ${by})`;
+      }
       await tx`insert into customer_sites (id, account_id, type, village, created_by)
         values (${site}, ${account}, 'borewell', ${VILLAGE}, ${by})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
@@ -97,8 +105,10 @@ async function project(spec: Spec): Promise<Made> {
         return;
       }
       const application = newId();
-      await tx`insert into subsidy_applications (id, entity_id, project_id, state, state_changed_at, created_by)
-        values (${application}, ${entityId}, ${id}, ${spec.stage ?? ''}, ${since}, ${by})`;
+      await tx`insert into subsidy_applications (id, entity_id, project_id, state, state_changed_at,
+                 sanctioned_load_kw, created_by)
+        values (${application}, ${entityId}, ${id}, ${spec.stage ?? ''}, ${since},
+                ${spec.noLoad === true ? null : 5}, ${by})`;
       for (const [i, key] of ['portal_registration', 'feasibility', 'net_metering'].entries()) {
         const g = spec.stage === key ? spec.gate : undefined;
         const rejected = g?.state === 'rejected';
@@ -198,6 +208,8 @@ let p: Record<
   | 'toSend'
   | 'toSendElse'
   | 'lacking'
+  | 'noLoad'
+  | 'oursToFile'
   | 'paper'
   | 'sensitive'
   | 'colleagues'
@@ -249,8 +261,13 @@ beforeAll(async () => {
     // A colleague's, ready to send and never this engineer's.
     toSendElse: await project({ stage: 'feasibility', since: 18, on: [colleague.id] }),
     lacking: await project({ stage: 'feasibility', since: 19 }),
-    paper: await project({ on }),
-    sensitive: await project({ on }),
+    // Its papers are here, and the load they are sent with is not entered.
+    noLoad: await project({ stage: 'feasibility', since: 17, noLoad: true, on }),
+    // Asked once for a paper that the electricity company gives: nothing is the customer's to send.
+    oursToFile: await project({ stage: 'feasibility', since: 16 }),
+    // The engineer's own customer; the papers of the others on the project are not theirs to file.
+    paper: await project({ on, customerOf: engineer.id }),
+    sensitive: await project({ on, customerOf: engineer.id }),
     colleagues: await project({ on: [colleague.id] }),
     ended: await project({ state: 'completed' }),
     checkEngineer: await project({ step: 'commission', on }),
@@ -264,6 +281,7 @@ beforeAll(async () => {
   };
   await filed(p.toSend, 'sanctioned_load_letter');
   await filed(p.toSendElse, 'sanctioned_load_letter');
+  await filed(p.noLoad, 'sanctioned_load_letter');
   paperIds = {
     paper: await sent(p.paper, 10, { kind: 'electricity_bill' }),
     sensitive: await sent(p.sensitive, 9, { sensitive: true }),
@@ -278,6 +296,7 @@ beforeAll(async () => {
   await asked(p.askedToday, 'agreement', ['agreement'], 0, null);
   await asked(p.notSent, 'agreement', ['agreement'], 2, 'no_consent');
   await asked(p.answered, 'agreement', ['agreement'], 2);
+  await asked(p.oursToFile, 'feasibility', ['sanctioned_load_letter'], 2);
   await sent(p.answered, 1);
   for (const entityId of [1, 3, 4]) {
     elsewhere.set(
@@ -307,6 +326,7 @@ afterAll(async () => {
       await tx`delete from documents where account_id = any(${accounts}::uuid[])`;
       await tx`delete from projects where id = any(${ids}::uuid[])`;
       await tx`delete from sales_orders where id = any(${orders}::uuid[])`;
+      await tx`delete from account_entities where account_id = any(${accounts}::uuid[])`;
       await tx`delete from customer_sites where account_id = any(${accounts}::uuid[])`;
       await tx`delete from accounts where id = any(${accounts}::uuid[])`;
     }),
@@ -417,9 +437,10 @@ describe('the queue of Papers and approvals', () => {
       // The colleague's own project, and nothing of the engineer's.
       expect(said((await queue(colleague, {}, pool)).rows)).toEqual([
         ['approval_to_send', 'toSendElse', 'send'],
-        ['paper_to_check', 'colleagues', 'file_papers'],
       ]);
+      // They are on that project, and its customer is not theirs: somebody else files the paper.
       expect(said((await queue(colleague, { side: 'waiting' }, pool)).rows)).toEqual([
+        ['paper_to_check', 'colleagues', null],
         ['check_to_sign', 'checkColleague', null],
       ]);
     });
@@ -510,6 +531,7 @@ describe('the queue of Papers and approvals', () => {
     expect(of(p.askedBefore, others)).toMatchObject({
       stepKey: 'agreement',
       papers: ['agreement'],
+      leftOut: [],
     });
   });
 
@@ -651,6 +673,13 @@ describe('a paper beside its form', () => {
         left: 1,
       });
       expect(await paper(engineer, paperIds.sensitive, {}, pool)).toMatchObject({ mayFile: false });
+      // On the project, and not the customer's owner: read, and not theirs to file.
+      expect(await paper(colleague, paperIds.colleagues, {}, pool)).toMatchObject({
+        mayFile: false,
+        mayFileSensitive: false,
+        next: null,
+        left: 0,
+      });
       for (const id of [paperIds.colleagues, paperIds.reading, newId()]) {
         await expect(paper(engineer, id, {}, pool)).rejects.toMatchObject({
           code: 'not_found',

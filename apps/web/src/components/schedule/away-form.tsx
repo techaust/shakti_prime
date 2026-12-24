@@ -10,6 +10,7 @@ import { recordUnavailability } from '../../actions/schedule';
 import { UNAVAILABILITY_KINDS } from '../../screens/contract-values';
 import { istInstant } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -22,6 +23,9 @@ const NOTE_MAX = 200;
  * Record training or other time away (docs/runs/phase7/vs-visits.md, point 10): whole days, or the
  * hours of them. Approved leave comes by itself.
  */
+/** Leave is asked for under Leave and comes on the schedule once HR approves it, so it is not typed. */
+const TYPED_KINDS = UNAVAILABILITY_KINDS.filter((kind) => kind !== 'leave');
+
 export function AwayForm({
   entityId,
   people,
@@ -83,7 +87,10 @@ export function AwayForm({
               ? 'ends'
               : undefined;
     setWrong(lacks);
-    if (lacks !== undefined) return;
+    if (lacks !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const note = values.note.trim();
     record.run(
       {
@@ -158,7 +165,7 @@ export function AwayForm({
           onValueChange={(kind) => {
             set({ kind });
           }}
-          options={UNAVAILABILITY_KINDS.map((kind) => ({
+          options={TYPED_KINDS.map((kind) => ({
             value: kind,
             label: t(`kinds.${kind}`),
           }))}

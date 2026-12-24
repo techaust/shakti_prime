@@ -153,3 +153,47 @@ describe('sectionEntities', () => {
     expect(sectionEntities(roles, 'executive')).toEqual([]);
   });
 });
+
+describe('when somebody came into a team or left it, as the leaderboard says it', () => {
+  // 1 AM in India on the 14th is still the 13th in UTC.
+  const at = (day: number, time = '01:00:00') =>
+    new Date(`2031-05-${String(day).padStart(2, '0')}T${time}+05:30`).toISOString();
+
+  it('says nothing of somebody who was there the whole period', () => {
+    expect(teamStay({ joinedAt: null, leftAt: null })).toBeNull();
+  });
+
+  it('names the day in India of who joined, who left, and who did both', () => {
+    expect(teamStay({ joinedAt: at(14), leftAt: null })).toEqual({
+      words: 'joined',
+      date: '14-05-2031',
+    });
+    expect(teamStay({ joinedAt: null, leftAt: at(14) })).toEqual({
+      words: 'left',
+      date: '14-05-2031',
+    });
+    expect(teamStay({ joinedAt: at(12), leftAt: at(14) })).toEqual({
+      words: 'between',
+      from: '12-05-2031',
+      to: '14-05-2031',
+    });
+  });
+
+  it('names one day once, for a stay that began and ended on it', () => {
+    expect(teamStay({ joinedAt: at(14, '09:00:00'), leftAt: at(14, '17:00:00') })).toEqual({
+      words: 'oneDay',
+      date: '14-05-2031',
+    });
+  });
+
+  it('says who left and is back, also on one day', () => {
+    expect(teamStay({ joinedAt: at(16), leftAt: at(14) })).toEqual({
+      words: 'cameBack',
+      date: '16-05-2031',
+    });
+    expect(teamStay({ joinedAt: at(14, '15:00:00'), leftAt: at(14, '11:00:00') })).toEqual({
+      words: 'cameBack',
+      date: '14-05-2031',
+    });
+  });
+});

@@ -2,6 +2,7 @@
 
 import type { SubsidyGateDto } from '@shakti/contracts';
 import { Button, DateInput, Field, toast } from '@shakti/ui';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -53,6 +54,7 @@ export function SendForm({
   project,
   gate,
   papers,
+  enterLoad,
   connection,
   subtitle,
   today,
@@ -61,6 +63,11 @@ export function SendForm({
   project: { entityId: number; id: string };
   gate: Pick<SubsidyGateDto, 'id' | 'gate' | 'state' | 'rejectionReason'>;
   papers: GatePapers;
+  /**
+   * Where the sanctioned load is entered, when the feasibility's papers would go without it: the
+   * answer fixes the load they were sent with.
+   */
+  enterLoad: Route | undefined;
   /** The connection's details as last saved: what the pack lacks is asked again when they change. */
   connection: string;
   subtitle: string;
@@ -76,9 +83,10 @@ export function SendForm({
   const form = useProjectForm<{ day: string | undefined }>({ day: today }, back.href);
   const [problem, setProblem] = useState<'day' | 'future' | undefined>();
   const missing = papers.list.filter((paper) => !paper.filed).length;
+  const notReady = missing > 0 || enterLoad !== undefined;
 
   function save() {
-    if (send.pending || missing > 0) return;
+    if (send.pending || notReady) return;
     const { day } = form.values;
     const wrong = day === undefined ? 'day' : day > today ? 'future' : undefined;
     setProblem(wrong);
@@ -104,7 +112,7 @@ export function SendForm({
         </Button>
       }
       save={
-        <Button pending={send.pending} aria-disabled={missing > 0 || undefined} onClick={save}>
+        <Button pending={send.pending} aria-disabled={notReady || undefined} onClick={save}>
           {t(again ? 'saveAgain' : 'save')}
         </Button>
       }
@@ -129,6 +137,18 @@ export function SendForm({
           })}
         >
           <GatePaperTicks papers={papers} />
+          {enterLoad === undefined ? null : (
+            <NoticeBand
+              tone="failed"
+              title={t('loadMissing')}
+              detail={t('loadMissingDetail')}
+              action={
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={enterLoad}>{t('enterLoad')}</Link>
+                </Button>
+              }
+            />
+          )}
         </NumberedPart>
         <NumberedPart number={2} title={t('part.pack')}>
           <GatePack project={project} gateId={gate.id} canPrepare version={connection} />
@@ -141,7 +161,7 @@ export function SendForm({
             error={problem === undefined ? fieldError('handedInOn') : t(`wrong.${problem}`)}
           >
             <DateInput
-              defaultValue={today}
+              {...(form.values.day === undefined ? {} : { defaultValue: form.values.day })}
               onValueChange={(day) => {
                 setProblem(undefined);
                 form.set({ day });

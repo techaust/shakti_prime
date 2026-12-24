@@ -7,6 +7,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -119,7 +120,12 @@ test.describe('as the Project Manager, a drafted project', () => {
     await installation.getByRole('button', { name: 'Go back' }).click();
     await expect(installation).toBeHidden();
 
-    // On hold with a reason, from More, then resumed.
+    // On hold with a reason, from More, then resumed. The steps marked done above can leave the page
+    // scrolled down, where the masked times of the steps would lie across the dialog in its picture.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await savedMessagesGone(page);
     await (await moreOf(page)).getByRole('menuitem', { name: 'Put on hold' }).click();
     const hold = page.getByRole('alertdialog', { name: `Put the project of ${NAME} on hold?` });
     await expect(hold).toBeVisible();
@@ -242,22 +248,54 @@ test.describe('as the Project Manager, a drafted project', () => {
   });
 });
 
-// The one company whose projects no journey adds to, so its picture holds the seed's row alone.
-test.describe('as the Executive, By step in one company', () => {
+// Found by its number, a project of the seed that no journey moves: it stands alone in the picture.
+test.describe('as the Executive, By step', () => {
   test.use(signedInAs('executive'));
 
-  test('holds each step with its projects', async ({ page, context }) => {
-    const company = PHASE6_REPORTS.company;
-    await page.goto('/projects?view=steps');
-    await context.addCookies([
-      { name: 'entity', value: String(company.entityId), url: new URL('/', page.url()).href },
-    ]);
-    await page.reload();
+  test('holds each step with its projects', async ({ page }) => {
+    await page.goto(`/projects?view=steps&q=${encodeURIComponent(PHASE6_REPORTS.projectNo)}`);
     const pumps = page.getByRole('region', { name: 'Pumps and other projects' });
     await expect(pumps.getByText('1 project', { exact: true })).toBeVisible();
     await expect(pumps.getByText('Site survey')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'PM Surya Ghar rooftops' }).getByText('No projects'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'projects-steps', { mask: [views(page).locator('span')] });
+  });
+
+  test('keeps its words whole at twice the text, the lanes and a project alike', async ({
+    page,
+  }) => {
+    const larger = () => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const widthOf = async (part: Locator) => (await part.boundingBox())?.width ?? 0;
+    await page.goto(`/projects?view=steps&q=${encodeURIComponent(PHASE6_REPORTS.projectNo)}`);
+    await larger();
+    // The columns follow the room there is in the reader's own text size: one beside the other
+    // would leave a letter a line.
+    const pumps = page.getByRole('region', { name: 'Pumps and other projects' });
+    const rooftops = page.getByRole('region', { name: 'PM Surya Ghar rooftops' });
+    await expect
+      .poll(async () => {
+        const [above, below] = [await rooftops.boundingBox(), await pumps.boundingBox()];
+        return above !== null && below !== null && above.y + above.height <= below.y;
+      })
+      .toBe(true);
+    await expectNoAxeViolations(page);
+
+    const id = PROJECT_JOURNEY.ids.managed[projectName()];
+    await page.goto(projectHref(company, id));
+    await larger();
+    const tabs = tabsOf(page);
+    const people = page.getByRole('region', { name: 'People' });
+    // The tabs have the page's whole width, as what stands below them.
+    await expect.poll(async () => (await widthOf(tabs)) >= (await widthOf(people)) - 1).toBe(true);
+    await expectNoAxeViolations(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
   });
 });
 
@@ -313,11 +351,14 @@ test.describe('as the Project Manager, the views of the list', () => {
   test('comes back to the view a project was opened from', async ({ page }) => {
     const projectNo = SUBSIDY_JOURNEY.projectNo[projectName()];
     await page.goto(`/projects?view=going&q=${encodeURIComponent(projectNo)}`);
-    const row = rowOf(dataGrid(page, 'Projects going on'), projectNo);
-    await row
+    const name = rowOf(dataGrid(page, 'Projects going on'), projectNo)
       .getByRole('link', { name: new RegExp(`^${SUBSIDY_JOURNEY.customer}`) })
-      .first()
-      .click();
+      .first();
+    // On a phone the name is the way to the project, so it is as high as a finger needs.
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      expect((await (await hydrated(name)).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await name.click();
     await onProject(page, SUBSIDY_JOURNEY.customer, projectNo);
     await page.getByRole('main').getByRole('link', { name: 'Projects', exact: true }).click();
     await expect(views(page).getByRole('link', { name: /^Going on/ })).toHaveAttribute(

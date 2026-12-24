@@ -159,6 +159,9 @@ const words = en.imports.check.sentBack;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // The rows' list asks how wide the screen is, which jsdom does not know: a computer's.
+  window.matchMedia = () =>
+    ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as never;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

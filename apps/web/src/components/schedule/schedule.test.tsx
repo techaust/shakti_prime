@@ -15,6 +15,7 @@ import en from '../../../messages/en.json';
 import { Agenda } from './agenda';
 import { AwayList } from './away-list';
 import { ClashBand } from './clash-band';
+import { CompanyRow } from './company-row';
 import { ConflictList } from './conflict-list';
 import { CrewList } from './crew-list';
 import { DayColumns } from './day-columns';
@@ -45,8 +46,8 @@ function render(node: ReactNode): string {
 /** What a person reads: the words alone, a space between two parts. */
 const read = (node: ReactNode) =>
   render(node)
-    // A day held together stands in a span inside its sentence.
-    .replace(/<span class="whitespace-nowrap">(\d\d-\d\d-\d{4})<\/span>/g, '$1')
+    // A day is held together inside its sentence.
+    .replace(/<span class="whitespace-nowrap">(\d{2}-\d{2}-\d{4})<\/span>/g, '$1')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, ' ');
@@ -137,6 +138,31 @@ const weekOf = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = 
     <WeekTable entityId={1} board={{ ...board, days: 7, ...over }} days={days} today={DAY} />
   </DndContext>
 );
+
+describe('the company of the schedule', () => {
+  it('is one box on a phone and a row of buttons on a computer, each with what waits there', () => {
+    const html = render(
+      <CompanyRow
+        address={{ entityId: 2, day: DAY, tab: 'day' }}
+        companies={[
+          { id: 1, name: 'Shakti Supreme', waiting: 27 },
+          { id: 2, name: 'Agro Solar Hub', waiting: 0 },
+          { id: 3, name: 'RCREF', waiting: undefined },
+        ]}
+      />,
+    );
+    const [phone = '', computer = ''] = html.split('<div class="max-md:hidden">');
+    expect(phone).toContain('<div class="md:hidden">');
+    expect(phone).toMatch(/<select[^>]*aria-label="Company"/);
+    expect(phone.match(/<option[^>]*>[^<]*/g)?.map((one) => one.replace(/^[^>]*>/, ''))).toEqual([
+      'Shakti Supreme, 27 waiting',
+      'Agro Solar Hub, none waiting',
+      'RCREF',
+    ]);
+    expect(phone).toMatch(/<option[^>]*selected=""[^>]*>Agro Solar Hub/);
+    expect(computer.match(/type="radio"/g)).toHaveLength(3);
+  });
+});
 
 describe('a clash in words', () => {
   it('names whom and with what, for each', () => {
@@ -505,8 +531,8 @@ describe('one visit', () => {
     expect(plain).toContain('Wednesday 02-12-2026, 10:30 to 11:30');
     expect(plain).toContain('25 minutes from the visit before');
     expect(plain).not.toContain('Who chose it');
-    expect(facts({ byAssistant: true })).toContain('The customer chose this time on WhatsApp.');
-    expect(facts({ byOrchestrator: true })).toContain('Proposed by the assistant.');
+    expect(facts({ byAssistant: true })).toContain('The customer, on WhatsApp');
+    expect(facts({ byOrchestrator: true })).toContain('The assistant');
     expect(facts({ overrideReason: 'Next door' })).toContain('Next door');
     expect(
       facts(

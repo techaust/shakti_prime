@@ -11,6 +11,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
+import { changedMeanwhile } from '../../command/changed-meanwhile';
 import { defineCommand } from '../../command/define-command';
 import { projectDcrProblems } from '../../queries/inventory/dispatch-gates';
 import { readGates, readSubsidyFlow, stageMissingDocuments } from '../../queries/projects/subsidy';
@@ -25,7 +26,7 @@ import { requireEntity } from '../crm/opportunity-shared';
 import { cancelVisitsToCome, ENDED_VISIT_AUDIT_FIELDS } from '../../projects/end-visits';
 // J11 handover, warranty and the CMC register
 import { recordHandover } from '../../projects/handover';
-import { lockProject, personActor, writeProject } from './project-shared';
+import { lockProject, personActor, projectChangedBy, writeProject } from './project-shared';
 import {
   lockFlow,
   openSubsidyFlow,
@@ -594,7 +595,8 @@ const APPLICATION_AUDIT_FIELDS = [
  * `projects.subsidy.application.update`: the portal's application number, the consumer number,
  * the DISCOM, the sanctioned load, whether the load must be increased (at the survey only) and the
  * dates the portal shows, as typed by hand. The sanctioned load never changes once feasibility is
- * approved (`sanctioned_load_locked`), here and in the application's guard.
+ * approved (`sanctioned_load_locked`), here and in the application's guard. With what its form was
+ * opened on (`shown`), it is refused when any of it is another by now, with who changed what.
  */
 export const updateSubsidyApplication = defineCommand({
   name: 'projects.subsidy.application.update',
@@ -610,6 +612,21 @@ export const updateSubsidyApplication = defineCommand({
   async handler(ctx, input) {
     const { project, application: app } = await lockFlow(ctx, input.entityId, input.projectId);
     requireRunning(app);
+    // What another person saved while this form was open is never put back.
+    const { shown } = input;
+    if (shown !== undefined) {
+      const changed = APPLICATION_AUDIT_FIELDS.filter((key) =>
+        key === 'sanctionedLoadKw' ? !sameLoad(shown[key], app[key]) : shown[key] !== app[key],
+      );
+      if (changed.length > 0) {
+        throw await changedMeanwhile(
+          ctx,
+          'subsidy_details_changed',
+          await projectChangedBy(ctx, project.id, 'details', changed),
+          changed.map((field) => ({ how: 'changed', field })),
+        );
+      }
+    }
     if (
       app.sanctionedLoadLockedAt !== null &&
       !sameLoad(app.sanctionedLoadKw, input.sanctionedLoadKw)

@@ -128,8 +128,13 @@ export const LeaveWithdrawalDto = z
   .strict();
 export type LeaveWithdrawalDto = z.infer<typeof LeaveWithdrawalDto>;
 
-/** `hr.leave.withdraw`'s answer: the leave as it now stands, and what the cancellation did. */
-export const LeaveWithdrawnDto = LeaveWithdrawalDto.extend({ request: LeaveRequestDto }).strict();
+/**
+ * `hr.leave.withdraw`'s answer: the leave as it now stands, and what the cancellation did. It leaves
+ * the reason out, since the answer is kept for a repeated press: the words stand on the leave alone.
+ */
+export const LeaveWithdrawnDto = LeaveWithdrawalDto.extend({
+  request: LeaveRequestDto.omit({ withdrawReason: true }),
+}).strict();
 export type LeaveWithdrawnDto = z.infer<typeof LeaveWithdrawnDto>;
 
 /**

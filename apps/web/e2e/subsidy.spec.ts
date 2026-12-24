@@ -5,10 +5,12 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  savedMessagesGone,
   snap,
   test,
 } from './support/fixtures';
-import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
+import { linesOf, WAITING } from './support/lists';
+import { moreOf, onProject, projectHref, tabsOf } from './support/projects';
 import { SUBSIDY_JOURNEY } from './support/users';
 
 // A PM Surya Ghar project's approval, from the papers sent to the answer recorded
@@ -28,6 +30,9 @@ const LOAD = String(Number(J.load));
 
 const here = () => projectHref(J.entityId, J.projectIds[projectName()]);
 const opened = (page: Page) => onProject(page, NAME, J.projectNo[projectName()]);
+
+/** Who sent the papers and on what day, under the answer's title: the day moves with the run. */
+const handedIn = (page: Page) => page.getByText(/, handed in on \d{2}-\d{2}-\d{4}$/);
 
 /** A day in India as the forms take it, so many days from today. */
 function dayInIndia(days: number): string {
@@ -140,10 +145,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await expect(
       page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
     ).toBeVisible();
-    const waiting = page.getByRole('table', {
-      name: 'Waiting for others, the longest waiting first',
-    });
-    const row = waiting.getByRole('row').filter({ hasText: projectNo });
+    const row = linesOf(page, WAITING).filter({ hasText: projectNo });
     await expect(row).toContainText('Feasibility');
     await expectNoAxeViolations(page);
 
@@ -161,7 +163,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await page.getByLabel('What did they say?').fill(J.returnReason);
     await expect(missing).toBeHidden();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-answer-returned');
+    await snap(page, 'project-answer-returned', { mask: [handedIn(page)] });
     await save.click();
     await expect(page.getByText('It is recorded that the papers came back.')).toBeVisible();
     await opened(page);
@@ -213,8 +215,10 @@ test.describe('as the General Manager again, the approval', () => {
     await expect(load).toBeFocused();
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
-    await noticeGone(page);
-    await snap(page, 'project-answer', { mask: [page.getByLabel('Approved on')] });
+    await savedMessagesGone(page);
+    await snap(page, 'project-answer', {
+      mask: [page.getByLabel('Approved on'), handedIn(page)],
+    });
 
     // Leaving with something typed asks first.
     await page.getByLabel('Approved on').fill(dayInIndia(-1));
@@ -222,12 +226,21 @@ test.describe('as the General Manager again, the approval', () => {
     const lost = page.getByRole('dialog', { name: 'Leave without saving?' });
     await lost.getByRole('button', { name: 'Keep editing' }).click();
     await expect(page.getByLabel('Approved on')).toHaveValue(dayInIndia(-1));
+    // The papers went today, so an answer of yesterday is a mistyped day: refused at its own box.
+    await save.click();
+    await expect(
+      page.getByText("The answer can't be dated before the day the papers were handed in.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByLabel('Approved on').fill(dayInIndia(0));
     await save.click();
     await expect(page.getByText('The approval is recorded. The project moved on.')).toBeVisible();
     await opened(page);
     await expect(page.getByRole('heading', { name: 'Agreement', level: 2 })).toBeVisible();
     const facts = page.getByRole('region', { name: 'On the portal and the bill' });
-    await expect(facts).toContainText(dayInIndia(-1));
+    await expect(facts).toContainText(dayInIndia(0));
     await expect(page.getByRole('list', { name: 'What has happened' })).toContainText(
       'Answer recorded for the feasibility approval: approved',
     );

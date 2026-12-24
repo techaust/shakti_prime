@@ -4,11 +4,14 @@
 
 import type {
   PermissionKey,
+  ProjectBoardRowDto,
   ProjectDto,
   ProjectMilestoneDto,
+  ProjectPapersDto,
   Scope,
   SubsidyFlowDto,
 } from '@shakti/contracts';
+import { PAPER_GIVERS } from './document-values';
 import { ROOFTOP_STAGES } from './rooftop-stages';
 import { mayMove, stageMove, type StageMove } from './subsidy';
 
@@ -35,8 +38,6 @@ export interface ProjectRights {
   writesCosts: boolean;
   /** Reads the order's figures too. */
   readsMoney: boolean;
-  /** Files papers, or takes one off again. */
-  files: boolean;
   readsCompany: boolean;
 }
 
@@ -62,7 +63,6 @@ export function projectRights(
     readsCosts: can('finance.cost.read'),
     writesCosts: can('projects.cost.write'),
     readsMoney: can('finance.read'),
-    files: can('documents.write', 'own'),
     readsCompany: can('projects.read'),
   };
 }
@@ -140,4 +140,34 @@ export function stageDay(
     default:
       return null;
   }
+}
+
+/** What waits behind a tab: how many things, and whether this person can do any of them. */
+export interface TabWait {
+  count: number;
+  /** Marked for whoever can do something there; for everybody else it is a plain count. */
+  mine: boolean;
+}
+
+/** The papers to file and the check to sign, on their tabs. */
+export function tabWaits(
+  papers: Pick<ProjectPapersDto, 'neededNow' | 'toFile' | 'mayFile'> | undefined,
+  row: { waiting: Pick<ProjectBoardRowDto['waiting'], 'kind' | 'action'> } | null | undefined,
+  rights: Pick<ProjectRights, 'writes'>,
+): Record<'papers' | 'checks', TabWait> {
+  const kind = row?.waiting.kind;
+  return {
+    papers: {
+      count: papers === undefined ? 0 : papers.neededNow.length + papers.toFile,
+      mine:
+        papers !== undefined &&
+        (papers.mayFile ||
+          (rights.writes &&
+            papers.neededNow.some((need) => PAPER_GIVERS[need.requirementKey] === 'customer'))),
+    },
+    checks: {
+      count: kind === 'check_to_sign' || kind === 'check_returned' ? 1 : 0,
+      mine: row !== null && row !== undefined && row.waiting.action !== null,
+    },
+  };
 }

@@ -5,6 +5,7 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -118,6 +119,7 @@ test.describe('as Accounts, Tally work', () => {
     await expect(waiting).toContainText(receipt.dealer);
     await expect(waiting).toContainText(receipt.soNo);
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'tally-to-match', {
       mask: [
         // What waits and what is matched moves with the other projects' journeys.

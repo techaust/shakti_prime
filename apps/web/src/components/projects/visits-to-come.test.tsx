@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { VisitsToComeLine, VisitsToComeSentence, type VisitsToCome } from './visits-to-come';
 
-vi.mock('../../actions/schedule', () => ({ visitsToCome: vi.fn() }));
+vi.mock('../../actions/schedule', () => ({ visitCancelCheck: vi.fn(), visitsToCome: vi.fn() }));
 
 const wrap = (node: React.ReactNode) =>
   renderToStaticMarkup(
@@ -14,7 +14,8 @@ const wrap = (node: React.ReactNode) =>
     </NextIntlClientProvider>,
   );
 const said = (seen: VisitsToComeDto | null) => wrap(<VisitsToComeSentence seen={seen} />);
-const line = (visits: VisitsToCome) => wrap(<VisitsToComeLine visits={visits} />);
+const line = (visits: VisitsToCome) =>
+  wrap(<VisitsToComeLine visits={visits} project={{ entityId: 1, projectId: 'p' }} />);
 
 describe('what the question before a project’s end says of its visits', () => {
   it.each<[string, VisitsToComeDto | null, string]>([
@@ -64,13 +65,13 @@ describe('what the question before a project’s end says of its visits', () => 
     expect(html).not.toContain('2 visits');
   });
 
-  it('says what happens without a number, and why, when it cannot be read', () => {
+  it('says what happens without a number when it cannot be read, of the customer too', () => {
     const html = line({
       seen: null,
       reading: false,
       failure: { error: 'internal', attempt: 1 },
     });
     expect(html).toContain('Visits still to come are cancelled');
-    expect(html).toContain('role="alert"');
+    expect(html).toContain(en.projects.customerTold.unknown);
   });
 });

@@ -7,7 +7,7 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istTime, weekdayOf, type SlotMove } from '../../screens/schedule';
 import { ActQuestion } from '../projects/act-question';
-import { useClashAtSave } from './use-clash-at-save';
+import { useClashAtSave, withClashes } from './use-clash-at-save';
 import type { Names } from './use-conflict-words';
 import { useVisitName } from './use-visit-words';
 
@@ -34,7 +34,7 @@ export function MoveQuestion({
   const t = useTranslations('schedule.drop');
   const someone = useTranslations('schedule')('someone');
   const name = useVisitName()(visit);
-  const clash = useClashAtSave('schedule.form');
+  const clash = useClashAtSave('schedule.form', names);
   const who = (to.engineerId === null ? crews[to.crewId ?? ''] : names[to.engineerId]) ?? someone;
   return (
     <ActQuestion
@@ -48,7 +48,7 @@ export function MoveQuestion({
         entityId,
         slotId: visit.id,
         ...to,
-        overrideReason: clash.overrideReason(reason),
+        ...clash.given(reason),
       })}
       title={t('title', {
         weekday: weekdayOf(istDay(new Date(to.startsAt))),
@@ -56,7 +56,10 @@ export function MoveQuestion({
         time: istTime(to.startsAt),
         who,
       })}
-      detail={t(visit.state === 'confirmed' ? 'booked' : 'kept', { name, who })}
+      detail={withClashes(
+        clash.clashes,
+        t(visit.state === 'confirmed' ? 'booked' : 'kept', { name, who }),
+      )}
       confirmLabel={t('submitMove')}
       done={t('done')}
       onDone={onMoved}

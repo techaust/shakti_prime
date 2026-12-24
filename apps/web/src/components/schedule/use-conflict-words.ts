@@ -4,23 +4,39 @@ import { useTranslations } from 'next-intl';
 /** People by id, as the board and the forms name them. */
 export type Names = Readonly<Record<string, string>>;
 
-/** A clash as a sentence: whom, and with what, as `findScheduleConflicts()` found it. */
-export function useConflictWords(names: Names): (conflict: ScheduleConflictDto) => string {
+/**
+ * The clashes of a visit, or of the people who join a crew with its visits to come (`of`), each in
+ * a sentence: whom, and with what, as `findScheduleConflicts()` found it. One said already is not
+ * said again: a person's leave meets every visit of their crew that day.
+ */
+export function useConflictWords(
+  names: Names,
+  of: 'visit' | 'crew' = 'visit',
+): (conflicts: readonly ScheduleConflictDto[]) => string[] {
   const t = useTranslations('schedule');
-  return ({ kind, personId, projectNo, unavailabilityKind, neededMin, gapMin }) => {
+  const words = useTranslations(of === 'crew' ? 'schedule.crews.clashes' : 'schedule.conflicts');
+  const sentence = (clash: ScheduleConflictDto): string => {
+    const { kind, personId, projectNo, unavailabilityKind, neededMin, gapMin } = clash;
     const person = names[personId] ?? t('someone');
     switch (kind) {
       case 'double_booking':
         // Another company's visit has no number here: the person is busy, and no more is said.
         return projectNo === null
-          ? t('conflicts.busy', { person })
-          : t('conflicts.busyFor', { person, projectNo });
+          ? words('busy', { person })
+          : words('busyFor', { person, projectNo });
       case 'travel_time':
-        return t('conflicts.travel', { person, needed: neededMin ?? 0, gap: gapMin ?? 0 });
+        return words('travel', { person, needed: neededMin ?? 0, gap: gapMin ?? 0 });
       case 'unavailable':
-        return t(`conflicts.${unavailabilityKind ?? 'other'}`, { person });
+        return words(unavailabilityKind ?? 'other', { person });
     }
   };
+  return (conflicts) => [...new Set(conflicts.map(sentence))];
+}
+
+/** The clashes of a visit in one text. */
+export function useClashText(names: Names): (conflicts: readonly ScheduleConflictDto[]) => string {
+  const words = useConflictWords(names);
+  return (conflicts) => words(conflicts).join(' ');
 }
 
 /** The first clash of a visit in the few words that its card on the board has room for. */

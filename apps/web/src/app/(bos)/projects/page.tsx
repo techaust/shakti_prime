@@ -48,6 +48,8 @@ interface Shown {
   query: Query;
   address: ProjectsAddress;
   readsCompany: boolean;
+  /** Writes projects, and renews contracts: the counts of what is to do are marked for them. */
+  acts: Readonly<Record<'projects' | 'contracts', boolean>>;
   board: ReturnType<typeof loadProjectBoard>;
   boardInput: ProjectBoardInput;
   /** Company names by id, when the list holds more than one company's projects. */
@@ -74,6 +76,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const view = address.view ?? (can('projects.write', 'own') && !counted ? 'attention' : 'going');
   if (!visibleViews(readsCompany).includes(view)) notFound();
 
+  const acts = {
+    projects: can('projects.write', 'own'),
+    contracts: can('projects.write', 'entity'),
+  };
   const boardInput: ProjectBoardInput =
     view === 'attention' || view === 'going'
       ? { view, ...filters, ...step }
@@ -86,6 +92,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     query,
     address,
     readsCompany,
+    acts,
     board: loadProjectBoard(boardInput),
     boardInput,
     companies: chosen && filters.entityId === undefined ? own : undefined,
@@ -118,7 +125,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         ) : undefined
       }
       tabs={
-        <Suspense fallback={<ViewTabs view={view} readsCompany={readsCompany} query={query} />}>
+        <Suspense
+          fallback={<ViewTabs view={view} readsCompany={readsCompany} acts={acts} query={query} />}
+        >
           <CountedTabs {...shown} />
         </Suspense>
       }
@@ -140,12 +149,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-async function CountedTabs({ view, query, readsCompany, board }: Shown) {
+async function CountedTabs({ view, query, readsCompany, acts, board }: Shown) {
   const read = await board;
   return (
     <ViewTabs
       view={view}
       readsCompany={readsCompany}
+      acts={acts}
       query={query}
       counts={read.ok ? read.data.counts : undefined}
     />
@@ -188,6 +198,10 @@ function View(props: Shown & { canRenew: boolean }) {
   }
 }
 
+/** What a list is read by: another search is another list, and starts at its first line. */
+const listKey = (input: unknown, companies: Shown['companies']) =>
+  JSON.stringify([input, Object.keys(companies ?? {})]);
+
 /** Whether the address narrows the list, so that an empty one is a search that found nothing. */
 const narrowed = ({ address: { filters, step } }: Shown) =>
   Object.keys(filters).length + Object.keys(step).length > 0;
@@ -214,6 +228,7 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
   const { rows, nextCursor, held, heldCursor } = read.data;
   const t = await getTranslations('projects');
   const list = { read: shown.boardInput, companies: shown.companies };
+  const key = listKey(shown.boardInput, shown.companies);
   if (rows.length === 0 && held.length === 0) {
     if (narrowed({ view, ...shown })) return <NothingFound view={view} />;
     return view === 'attention' ? (
@@ -240,11 +255,11 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
       {rows.length === 0 ? (
         <p className="text-text-muted">{t('empties.goingTitle')}</p>
       ) : (
-        <BoardList view={view} first={rows} cursor={nextCursor} {...list} />
+        <BoardList key={key} view={view} first={rows} cursor={nextCursor} {...list} />
       )}
       {held.length === 0 ? null : (
         <Section title={t('onHold.title')} note={read.data.counts.held}>
-          <HeldList first={held} cursor={heldCursor} {...list} />
+          <HeldList key={key} first={held} cursor={heldCursor} {...list} />
         </Section>
       )}
     </div>
@@ -270,6 +285,7 @@ async function FinishedView(shown: Shown) {
   }
   return (
     <FinishedList
+      key={listKey(input, shown.companies)}
       first={read.data.items}
       cursor={read.data.nextCursor}
       read={input}
@@ -297,6 +313,7 @@ async function ContractsView({ address, companies, canRenew }: Shown & { canRene
   }
   return (
     <ContractsList
+      key={listKey(input, companies)}
       first={read.data.items}
       cursor={read.data.nextCursor}
       read={input}

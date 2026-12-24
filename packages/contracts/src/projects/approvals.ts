@@ -120,8 +120,10 @@ export const ApprovalsRowDto = z.discriminatedUnion('kind', [
       action: z.literal('ask').nullable(),
       stepKey: StepKeySchema,
       stepTitle: z.string().nullable(),
-      /** The papers asked for and not filed yet. */
+      /** The step's papers not filed yet that the customer gives (`PAPER_GIVERS`). */
       papers: z.array(DocumentRequirementKeySchema).min(1),
+      /** Those not filed yet that somebody else gives, which an ask leaves out. */
+      leftOut: z.array(DocumentRequirementKeySchema),
     })
     .strict(),
 ]);

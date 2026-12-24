@@ -119,7 +119,7 @@ export const proposeSlot = defineCommand({
       startsAt,
       endsAt,
     });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const [row] = await ctx.tx
       .insert(schema.scheduleSlots)
       .values({
@@ -179,7 +179,7 @@ export const confirmSlot = defineCommand({
     );
     await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
     const { conflicts } = await checkVisit(ctx, { ...row, slotId: row.id });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const written = await writeSlot(ctx, row, {
       state: moved.to,
       stateChangedAt: ctx.now,
@@ -242,7 +242,7 @@ export const moveSlot = defineCommand({
       startsAt,
       endsAt,
     });
-    const overrideReason = overrideFor(ctx, conflicts, input.overrideReason);
+    const overrideReason = overrideFor(ctx, conflicts, input);
     const changed =
       startsAt.getTime() !== row.startsAt.getTime() ||
       endsAt.getTime() !== row.endsAt.getTime() ||
@@ -321,14 +321,20 @@ export const cancelSlot = defineCommand({
       confirmedAt: null,
       confirmedBy: null,
     });
-    // F5: the people on a confirmed visit are told it is off (`visit_cancelled`, ids only).
+    // F5: the people on a confirmed visit are told it is off (`visit_cancelled`), and so is the
+    // customer (the milestone `visit_cancelled`).
     if (row.state === 'confirmed') {
       ctx.emit({
         type: 'projects.visit.cancelled',
         entityId: written.entityId,
         aggregateType: 'schedule_slot',
         aggregateId: written.id,
-        payload: { projectId: written.projectId },
+        payload: {
+          projectId: written.projectId,
+          cancelledBy: ctx.principal.id,
+          // Listed though its time may have come: the customer can have been told a later one.
+          visits: [{ slotId: written.id, startsAt: written.startsAt.toISOString() }],
+        },
       });
     }
     // AG2: a person cancelling a visit the Orchestrator proposed on its own, before anyone

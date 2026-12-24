@@ -20,6 +20,8 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
   badge: string;
   tone: StatusTone;
   about: string;
+  /** The line under them holds a day, which moves from one journey to the next. */
+  dated: boolean;
 } {
   const t = useTranslations('approvals');
   const gates = useTranslations('subsidy.gates');
@@ -86,5 +88,9 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
         };
     }
   }
-  return (row) => ({ ...words(row), tone: TONE[row.kind] });
+  const dated = (row: ApprovalsRowDto) =>
+    row.kind === 'customer_asked' ||
+    (row.kind === 'with_authority' && !row.own) ||
+    (row.kind === 'check_to_sign' && !row.own && row.by === null);
+  return (row) => ({ ...words(row), tone: TONE[row.kind], dated: dated(row) });
 }

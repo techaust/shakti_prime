@@ -32,6 +32,7 @@ export const PROJECT_WAITING_KINDS = [
   'check_to_sign',
   'papers_to_file',
   'papers_missing',
+  'load_missing',
   'approval_to_send',
   'visit_to_confirm',
   'visit_to_book',
@@ -61,6 +62,8 @@ export const ProjectWaitingActionSchema = z.enum([
   'sign_off',
   'file_papers',
   'ask',
+  'file_missing',
+  'enter_load',
   'send',
   'confirm_visit',
   'book_visit',
@@ -106,6 +109,8 @@ export const ProjectWaitingDto = z
     handedInOn: z.iso.date().nullable(),
     /** The papers of the step not filed yet, for `papers_missing` and `customer_asked`. */
     papers: z.array(DocumentRequirementKeySchema),
+    /** Those of them the customer gives (`PAPER_GIVERS`): the only ones an ask names. */
+    fromCustomer: z.array(DocumentRequirementKeySchema),
     /** What came of today's ask, when it did not go out. */
     askOutcome: DocumentRequestSendOutcomeSchema.nullable(),
     /** How many papers wait to be filed, for `papers_to_file`. */
@@ -325,6 +330,18 @@ export const FiledPaperDto = z
   .strict();
 export type FiledPaperDto = z.infer<typeof FiledPaperDto>;
 
+/** The last ask for the papers of one step. Strict. */
+export const PaperAskDto = z
+  .object({
+    askedAt: z.iso.datetime(),
+    /** Asked today already, so not again before tomorrow. */
+    askedToday: z.boolean(),
+    /** What came of it; null while it is being sent. */
+    outcome: DocumentRequestSendOutcomeSchema.nullable(),
+  })
+  .strict();
+export type PaperAskDto = z.infer<typeof PaperAskDto>;
+
 /** The Papers tab. Strict. */
 export const ProjectPapersDto = z
   .object({
@@ -339,13 +356,17 @@ export const ProjectPapersDto = z
     filed: z.array(FiledPaperDto),
     /** Asked for and filed, but not this reader's to open: that it is filed, and no more. */
     filedUnseen: z.array(DocumentRequirementKeySchema),
-    /** The customer was last asked for this step's papers then; null when nobody has asked. */
-    askedAt: z.iso.datetime().nullable(),
-    /** Asked today already, so not again before tomorrow. */
-    askedToday: z.boolean(),
-    askOutcome: DocumentRequestSendOutcomeSchema.nullable(),
+    /** The last ask for the papers of the current step and of each later one that was asked for. */
+    asks: z.record(StepKeySchema, PaperAskDto),
     /** Papers the customer sent that wait to be filed. */
     toFile: z.number().int().min(0),
+    /**
+     * The reader files this customer's papers, and takes one off: `documents.write` for the
+     * company, or for their own customers when this is one. Being on the project is not enough.
+     */
+    mayFile: z.boolean(),
+    /** Site photos may still come with the project's survey, which is not sent in yet. */
+    surveyOpen: z.boolean(),
   })
   .strict();
 export type ProjectPapersDto = z.infer<typeof ProjectPapersDto>;
@@ -372,7 +393,7 @@ export const ProjectStaffDto = z
           id: IdSchema,
           name: z.string(),
           roleKey: z.string(),
-          /** The company's active projects they run or are on. */
+          /** The company's other active projects they run or are on. */
           projects: z.number().int().min(0),
           /** Away on the day of the next visit; null when the reader may not read the schedule. */
           away: z.boolean().nullable(),

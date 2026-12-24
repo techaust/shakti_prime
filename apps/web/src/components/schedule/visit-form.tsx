@@ -22,9 +22,9 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import {
   addDays,
-  clashAtSave,
   istTime,
   planProblem,
+  seenAwayIn,
   VISIT_LENGTHS,
   visitHref,
   visitOf,
@@ -33,6 +33,7 @@ import {
   type VisitPlan,
 } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
+import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
@@ -91,6 +92,9 @@ export interface VisitFormProps {
   beside: ReactNode;
 }
 
+/** The free times shown first; the rest are one press away. */
+const FIRST_FREE = 3;
+
 /**
  * Book a visit, or move one, on a page of its own (docs/runs/phase7/vs-visits.md, points 6 and 9):
  * the free times to choose from, or any other time, checked before it is saved. A clash is named
@@ -130,10 +134,9 @@ export function VisitForm({
   });
   const { values, set } = form;
   const [free, setFree] = useState({ from: today, times: firstFree });
+  const [allFree, setAllFree] = useState(false);
   const [conflicts, setConflicts] = useState(clashes);
-  // The save alone names approved leave the schedule does not hold yet: it asks the reason too.
-  const [refused, setRefused] = useState(false);
-  const clashing = refused || conflicts.length > 0;
+  const clashing = conflicts.length > 0;
   const [wrong, setWrong] = useState<'who' | 'day' | 'start' | 'pick' | 'reason' | undefined>();
   const [ending, setEnding] = useState<'book' | 'keep'>('book');
   const check = useQuery<VisitCheckDto>();
@@ -150,7 +153,6 @@ export function VisitForm({
   const change = (next: Partial<typeof values>) => {
     set(next);
     setConflicts([]);
-    setRefused(false);
     setWrong(undefined);
   };
 
@@ -166,6 +168,7 @@ export function VisitForm({
         }),
       ({ suggestions }) => {
         setFree({ from, times: suggestions });
+        setAllFree(false);
         // The times before are of another length or week, so none of them stays chosen.
         if (!other) set({ pick: suggestions.map(freeKey)[0] });
       },
@@ -181,7 +184,9 @@ export function VisitForm({
     const typed: VisitPlan = values;
     const lacks = other ? planProblem(typed) : 'pick';
     setWrong(lacks);
-    return lacks === undefined ? visitOf(typed) : undefined;
+    if (lacks === undefined) return visitOf(typed);
+    toFirstWrong();
+    return undefined;
   }
 
   function save(ends: 'book' | 'keep') {
@@ -191,8 +196,10 @@ export function VisitForm({
     setEnding(ends);
     const reason = values.reason.trim();
     if (clashing) {
-      if (reason === '') setWrong('reason');
-      else send(ends, visit, reason);
+      if (reason === '') {
+        setWrong('reason');
+        toFirstWrong();
+      } else send(ends, visit, reason);
       return;
     }
     check.load(
@@ -212,22 +219,28 @@ export function VisitForm({
 
   function send(ends: 'book' | 'keep', visit: SlotMove, overrideReason: string | null) {
     const { entityId } = target;
+    // The reason was given for the clashes shown; the save asks again about any other time away.
+    const over = {
+      overrideReason,
+      seenAway: overrideReason === null ? [] : seenAwayIn(conflicts),
+    };
     const done = (words: 'booked' | 'kept' | 'moved') => (saved: ScheduleSlotDto) => {
       toast.success(t(words));
       form.done(visitHref(entityId, saved.id));
     };
     const options = {
       onFailed: (failure: CommandFailure) => {
-        if (clashAtSave(failure)) setRefused(true);
+        // The save alone names approved leave the schedule does not hold yet.
+        if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
       },
     };
     if (target.mode === 'move') {
       const { slotId } = target;
-      move.run({ entityId, slotId, ...visit, overrideReason }, done('moved'), options);
+      move.run({ entityId, slotId, ...visit, ...over }, done('moved'), options);
       return;
     }
     const { projectId, milestoneId, subsidyStage } = target;
-    const input = { entityId, projectId, milestoneId, subsidyStage, ...visit, overrideReason };
+    const input = { entityId, projectId, milestoneId, subsidyStage, ...visit, ...over };
     if (ends === 'book') book.run(input, done('booked'), options);
     else keep.run(input, done('kept'), options);
   }
@@ -244,8 +257,12 @@ export function VisitForm({
         : length % 60 === 30
           ? t('hoursHalf', { hours: Math.floor(length / 60) })
           : t('minutes', { minutes: length });
+  // Nothing chosen leaves the list, whichever place it had in it.
+  const few =
+    !allFree && free.times.slice(FIRST_FREE).every((time) => freeKey(time) !== values.pick);
+  const shown = few ? free.times.slice(0, FIRST_FREE) : free.times;
   const options: RadioOption<string>[] = [
-    ...free.times.map((time) => ({
+    ...shown.map((time) => ({
       value: freeKey(time),
       label: t('freeAt', {
         weekday: weekdayOf(istDay(new Date(time.startsAt))),
@@ -323,6 +340,7 @@ export function VisitForm({
           <div aria-busy={looking.pending} className="flex min-w-0 flex-col items-start gap-3">
             <RadioField
               legend={t('freeTimes')}
+              look="cards"
               name="visit-time"
               value={values.pick}
               onValueChange={(pick) => {
@@ -341,10 +359,11 @@ export function VisitForm({
               variant="secondary"
               pending={looking.pending}
               onClick={() => {
-                look(addDays(free.from, 7), values.length);
+                if (shown.length < free.times.length) setAllFree(true);
+                else look(addDays(free.from, 7), values.length);
               }}
             >
-              {t('moreFree')}
+              {t(shown.length < free.times.length ? 'moreFree' : 'weekLater')}
             </Button>
             <ActFailure failure={looking.failure} />
           </div>
@@ -421,7 +440,7 @@ export function VisitForm({
           <ActFailure failure={check.failure} />
           <ActFailure
             // The time that was refused is no longer the one chosen.
-            failure={clashAtSave(formFailure) && !refused ? undefined : formFailure}
+            failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
           />
           {/* Enter in a box of the form saves it, as the button in the header does. */}
           <button type="submit" hidden />

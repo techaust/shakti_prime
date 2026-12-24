@@ -21,7 +21,8 @@ export type QuoteWhatsAppReadiness =
 /**
  * Whether a quote of the customer `accountId` in company `entityId` can go by WhatsApp, read as the
  * caller: the customer's chat in the company with the latest message from them (a chat the caller
- * reads under the customer's read rule, with a number), its opt-out, a WhatsApp consent of a
+ * reads under the customer's read rule, with a number, on a number the company uses now), its
+ * opt-out, a WhatsApp consent of a
  * holder of its number among the customer's contacts, and the company's approved `quote_sent`
  * template. The platform checks each again when it queues the message
  * (`app.whatsapp_queue_milestone()`).
@@ -32,9 +33,11 @@ export async function quoteWhatsAppReadiness(
   accountId: string,
 ): Promise<QuoteWhatsAppReadiness> {
   const t = schema.whatsappThreads;
+  const ch = schema.entityChannels;
   const [thread] = await ctx.tx
     .select({ id: t.id, waId: t.waId })
     .from(t)
+    .innerJoin(ch, and(eq(ch.id, t.channelId), eq(ch.isActive, true)))
     .where(and(eq(t.entityId, entityId), eq(t.accountId, accountId), isNotNull(t.waId)))
     .orderBy(sql`${t.lastInboundAt} desc nulls last`, desc(t.id))
     .limit(1);

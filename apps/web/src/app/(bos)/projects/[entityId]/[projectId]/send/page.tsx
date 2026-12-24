@@ -16,7 +16,7 @@ import {
   type ProjectParams,
 } from '../../../../../../screens/open-project';
 import { gateHere, gateSent } from '../../../../../../screens/project-gate';
-import { projectHref } from '../../../../../../screens/projects';
+import { projectFormHref, projectHref } from '../../../../../../screens/projects';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +80,11 @@ export default async function SendPage({ params, searchParams }: Props) {
             })),
           href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
         }}
+        enterLoad={
+          gate.gate === 'feasibility' && flow.sanctionedLoadKw === null
+            ? projectFormHref(ids.entityId, ids.projectId, 'details', from)
+            : undefined
+        }
         connection={connection}
         subtitle={t('subtitle', { gate: gates(gate.gate), name })}
         today={istToday(new Date())}

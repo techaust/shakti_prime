@@ -1,18 +1,20 @@
 'use client';
 
-import type { BoardSlotDto, ScheduleSlotDto } from '@shakti/contracts';
+import type { BoardSlotDto, ScheduleConflictDto, ScheduleSlotDto } from '@shakti/contracts';
 import type { ButtonProps } from '@shakti/ui';
 import { CloseIcon, DateIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { cancelSlot, confirmSlot, doneSlot, moveSlot } from '../../actions/schedule';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatPhone } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { ActButton, ActQuestion } from '../projects/act-question';
+import { customerToBeCalled, CustomerToldLine, type CustomerTold } from '../projects/customer-told';
 import { PageMore } from '../shell/page-more';
-import { useClashAtSave } from './use-clash-at-save';
+import { useClashAtSave, withClashes } from './use-clash-at-save';
+import type { Names } from './use-conflict-words';
 import { useVisitName } from './use-visit-words';
 
 /** The longest note a finished visit keeps, and the longest reason (`DoneSlotInput`, `CancelSlotInput`). */
@@ -24,10 +26,23 @@ export interface ActedVisit {
   entityId: number;
   visit: Pick<
     BoardSlotDto,
-    'id' | 'state' | 'customerName' | 'village' | 'startsAt' | 'endsAt' | 'engineerId' | 'crewId'
+    | 'id'
+    | 'projectId'
+    | 'state'
+    | 'customerName'
+    | 'village'
+    | 'startsAt'
+    | 'endsAt'
+    | 'engineerId'
+    | 'crewId'
   >;
   /** The engineer or the crew. */
   who: string;
+}
+
+/** The people who go, as a clash found when it is saved names them. */
+interface Going {
+  names: Names;
 }
 
 type Look = Pick<ButtonProps, 'size' | 'variant'>;
@@ -37,12 +52,14 @@ export function ConfirmVisit({
   entityId,
   visit,
   who,
-  clashes,
+  names,
+  conflicts,
   ...look
-}: ActedVisit & {
-  /** The clashes as they stand, in words; the reason to go over them is then asked. */
-  clashes: string | undefined;
-} & Look) {
+}: ActedVisit &
+  Going & {
+    /** The clashes as they stand; the reason to go over them is then asked. */
+    conflicts: readonly ScheduleConflictDto[];
+  } & Look) {
   const t = useTranslations('schedule.visit');
   const nameOf = useVisitName();
   const told = t('confirm.detail', {
@@ -51,7 +68,7 @@ export function ConfirmVisit({
     from: istTime(visit.startsAt),
     to: istTime(visit.endsAt),
   });
-  const clash = useClashAtSave('schedule.visit.confirm', clashes !== undefined);
+  const clash = useClashAtSave('schedule.visit.confirm', names, conflicts);
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof confirmSlot>[0]>
       {...look}
@@ -60,10 +77,14 @@ export function ConfirmVisit({
       input={(reason) => ({
         entityId,
         slotId: visit.id,
-        overrideReason: clash.overrideReason(reason),
+        ...clash.given(reason),
       })}
       title={t('confirm.title', { name: nameOf(visit) })}
-      detail={clashes === undefined ? told : `${t('confirm.clash', { clashes })} ${told}`}
+      detail={
+        clash.clashes === undefined
+          ? told
+          : `${t('confirm.clash', { clashes: clash.clashes })} ${told}`
+      }
       confirmLabel={t('confirm.submit')}
       done={t('confirm.done')}
     >
@@ -103,14 +124,15 @@ export function MoveTo({
   entityId,
   visit,
   who,
+  names,
   to,
   ...look
-}: ActedVisit & { to: { startsAt: string; endsAt: string } } & Look) {
+}: ActedVisit & Going & { to: { startsAt: string; endsAt: string } } & Look) {
   const t = useTranslations('schedule');
   const nameOf = useVisitName();
   const [day, time] = [istDay(new Date(to.startsAt)), istTime(to.startsAt)];
   const sameDay = day === istDay(new Date(visit.startsAt));
-  const clash = useClashAtSave('schedule.form');
+  const clash = useClashAtSave('schedule.form', names);
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof moveSlot>[0]>
       {...look}
@@ -122,13 +144,13 @@ export function MoveTo({
         engineerId: visit.engineerId,
         crewId: visit.crewId,
         ...to,
-        overrideReason: clash.overrideReason(reason),
+        ...clash.given(reason),
       })}
       title={t('drop.title', { weekday: weekdayOf(day), date: formatDate(day), time, who })}
-      detail={t(visit.state === 'confirmed' ? 'drop.booked' : 'drop.kept', {
-        name: nameOf(visit),
-        who,
-      })}
+      detail={withClashes(
+        clash.clashes,
+        t(visit.state === 'confirmed' ? 'drop.booked' : 'drop.kept', { name: nameOf(visit), who }),
+      )}
       confirmLabel={t('drop.submitMove')}
       done={t('drop.done')}
     >
@@ -139,6 +161,32 @@ export function MoveTo({
   );
 }
 
+/**
+ * What becomes of the customer of a booked visit that is cancelled. One who asked not to be called
+ * may be called once about their own visit, when WhatsApp does not tell them.
+ */
+function CustomerOfCancelled({
+  entityId,
+  visit,
+  notToCall,
+}: Pick<ActedVisit, 'entityId' | 'visit'> & { notToCall: string | undefined }) {
+  const t = useTranslations('schedule.visit');
+  const [told, setTold] = useState<CustomerTold>('reading');
+  return (
+    <>
+      <CustomerToldLine
+        entityId={entityId}
+        projectId={visit.projectId}
+        slotId={visit.id}
+        onAnswer={setTold}
+      />
+      {notToCall !== undefined && customerToBeCalled(told) ? (
+        <span>{t('noCallsButVisit', { phone: formatPhone(notToCall) })}</span>
+      ) : null}
+    </>
+  );
+}
+
 /** More of a visit: move it, where the header holds no such button, and cancel it. */
 export function VisitMore({
   entityId,
@@ -146,7 +194,13 @@ export function VisitMore({
   who,
   move,
   cancel,
-}: ActedVisit & { move: boolean; cancel: boolean }) {
+  notToCall,
+}: ActedVisit & {
+  move: boolean;
+  cancel: boolean;
+  /** The customer's number, when they asked not to be called on it. */
+  notToCall?: string | undefined;
+}) {
   const t = useTranslations('schedule.visit');
   const nameOf = useVisitName();
   const place = useRef<HTMLSpanElement>(null);
@@ -179,13 +233,24 @@ export function VisitMore({
       {asking ? (
         <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
           open
-          onOpenChange={setAsking}
+          onOpenChange={(open) => {
+            if (!open) setAsking(false);
+          }}
           // The menu's item that opened the question has gone by then: back to the menu's button.
           returnFocusTo={() => [place.current?.querySelector('button')]}
           action={cancelSlot}
           input={(reason) => ({ entityId, slotId: visit.id, reason })}
           title={t('cancel.title', { name })}
-          detail={t(visit.state === 'confirmed' ? 'cancel.booked' : 'cancel.kept', { who })}
+          detail={
+            visit.state !== 'confirmed' ? (
+              t('cancel.kept')
+            ) : (
+              <span className="flex flex-col gap-2">
+                <span>{t('cancel.booked', { who })}</span>
+                <CustomerOfCancelled entityId={entityId} visit={visit} notToCall={notToCall} />
+              </span>
+            )
+          }
           reason={{
             label: t('cancel.reason'),
             helper: t('cancel.reasonHelper'),

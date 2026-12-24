@@ -18,6 +18,7 @@ import {
   stageId,
   testTag,
   tierId,
+  writeTeamHistory,
 } from '@shakti/db/testing';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -503,6 +504,32 @@ describe("a month's close accrues exactly what the slab gives for R1's figures",
     expect(
       await failure(workers(), closeIncentiveMonth, { entityId: E, month: thisMonth }),
     ).toEqual({ code: 'validation_failed', reason: 'incentive_month_open' });
+  });
+
+  it('pays somebody who changed team in the month exactly what it pays one who did not', async () => {
+    const other = await createTestTeam(E, 'Incentive other team');
+    const month = '1997-03';
+    const paid: unknown[] = [];
+    const people: string[] = [];
+    for (const name of ['Incentive stayer', 'Incentive mover']) {
+      const user = await createTestUser([{ entityId: E, roleKey: ROLE, teamId: team }], { name });
+      people.push(user.id);
+      await target(user.id, month, 'orders', '2');
+      for (const day of ['03', '14', '25']) await order(user.id, `${month}-${day}`);
+    }
+    const [stayer, mover] = people as [string, string];
+    await writeTeamHistory(stayer, E, [{ teamId: team, from: '1996-01-01T00:00:00Z' }]);
+    await writeTeamHistory(mover, E, [
+      { teamId: team, from: '1996-01-01T00:00:00Z' },
+      { teamId: null, from: '1997-03-10T06:00:00Z' },
+      { teamId: other, from: '1997-03-20T06:00:00Z' },
+    ]);
+    await close(month);
+    for (const id of [stayer, mover]) {
+      paid.push((await accrualsOf(id, month)).map((r) => [r.outcome, r.amount, r.measure, r.slab]));
+    }
+    expect(paid[0]).toHaveLength(3);
+    expect(paid[1]).toEqual(paid[0]);
   });
 
   it("reads R1's figures: app.incentive_actuals() equals app.target_actuals(), orders and kW", async () => {
