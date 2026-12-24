@@ -272,6 +272,8 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expectNoAxeViolations(page);
     await quote.getByRole('button', { name: 'Save quote' }).click();
     await expect(quote).toBeHidden();
+    // The row's menu is of the quote once the page has been read again.
+    await expect(page.getByText('₹66.00').filter({ visible: true }).first()).toBeVisible();
     await (await hydrated(button(page, `More about ${CABLE}`))).click();
     await expect(page.getByRole('menuitem', { name: 'Open the quote' })).toBeVisible();
 
