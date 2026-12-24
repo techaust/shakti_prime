@@ -78,11 +78,14 @@ export const requestTemplate = defineCommand({
       }
     }
 
-    // The customer's newest chat with the company that still has a number.
+    // The customer's newest chat with the company that still has a number, on one the company uses:
+    // nothing can be sent on a number out of use (`app.whatsapp_customer_chat()`'s rule).
     const t = schema.whatsappThreads;
+    const ec = schema.entityChannels;
     const [thread] = await ctx.tx
       .select({ id: t.id, contactPhoneId: t.contactPhoneId })
       .from(t)
+      .innerJoin(ec, and(eq(ec.id, t.channelId), eq(ec.isActive, true)))
       .where(and(eq(t.entityId, lead.entityId), eq(t.accountId, lead.accountId), isNotNull(t.waId)))
       .orderBy(sql`${t.lastInboundAt} desc nulls last`, desc(t.id))
       .limit(1);

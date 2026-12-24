@@ -200,7 +200,7 @@ export const whatsappMessages = pgTable(
     ),
     check(
       'whatsapp_messages_refusal_check',
-      sql`${t.refusal} is null or ${t.refusal} in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed')`,
+      sql`${t.refusal} is null or ${t.refusal} in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed', 'number_out_of_use')`,
     ),
     // An inbound message carries Meta's id and no status or sender; an outbound one a status and
     // who queued it.

@@ -159,6 +159,9 @@ async function tellOffice(
   }
 }
 
+/** Looks a delivery takes at a message that changes under it, before the queue brings it again. */
+const LOOKS = 3;
+
 /**
  * Checks and sends one queued WhatsApp message (docs/06-api.md §6, design phase2 §6.1) as
  * `system:workers` of its company: the facts through `app.whatsapp_send_facts()`, a visit's message
@@ -170,12 +173,30 @@ async function tellOffice(
  * chat says so. The person whose act brought a message that was refused or held is told
  * (`notReachedNotice()`). A message that may go is taken once
  * (`messaging.message.claim`) and handed to Meta once: a timeout or an error from Meta records it
- * `failed` and it is never sent again, since a timeout does not prove Meta did not deliver it. The
- * claim checks the opt-out again, so a STOP recorded meanwhile is still a refusal.
+ * `failed` and it is never sent again, since a timeout does not prove Meta did not deliver it.
+ *
+ * Taking it checks again what can change meanwhile (the opt-out, the company's number, the visits),
+ * and a refusal that is true no more is not recorded, so a message either finds changed is looked
+ * at afresh, never left waiting; one that keeps changing comes again with the queue.
  * Logs carry ids and codes, never the text or the number.
  */
 export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): Promise<Outcome> {
   const log = deps.logger ?? appLogger;
+  for (let look = 0; look < LOOKS; look += 1) {
+    const outcome = await checkAndSend(job, deps, log);
+    if (outcome !== 'changed') return outcome;
+  }
+  throw new DomainError('conflict', `message ${job.messageId} kept changing as it was sent`, {
+    reason: 'event_in_progress',
+  });
+}
+
+/** One look at the message; `changed` when what it was decided on no longer holds. */
+async function checkAndSend(
+  job: MessagingSendJob,
+  deps: SendDeps,
+  log: Logger,
+): Promise<Outcome | 'changed'> {
   const scope = { entityIds: [job.entityId], requestId: deps.requestId };
   const done = (status: 'failed' | 'skipped'): Outcome => ({
     eventId: job.eventId,
@@ -216,7 +237,8 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
 
   if (decision.kind === 'skip') return done('skipped');
   if (decision.kind === 'refuse') {
-    await record({ status: 'refused', refusal: decision.refusal });
+    const refused = await record({ status: 'refused', refusal: decision.refusal });
+    if (!refused.changed) return 'changed';
     log.log('info', 'messaging.send_refused', {
       requestId: deps.requestId,
       messageId: job.messageId,
@@ -248,27 +270,8 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
     entityId: job.entityId,
     messageId: job.messageId,
   });
-  if (!claimed.claimed) {
-    // Not taken: another delivery took it, or the number opted out after the facts were read
-    // (the claim checks the opt-out again), which is recorded as the refusal it is.
-    const again = await executeQuery(
-      deps.principal,
-      scope,
-      (ctx) => readSendFacts(ctx, job.messageId),
-      { name: 'messaging.send.facts' },
-    );
-    if (
-      again?.status === 'queued' &&
-      !again.sendAttempted &&
-      again.optedOut &&
-      !again.confirmation
-    ) {
-      await record({ status: 'refused', refusal: 'opted_out' });
-      await tellOffice(job, extras, 'opted_out', deps, log);
-      return { eventId: job.eventId, outcome: 'done', status: 'refused', refusal: 'opted_out' };
-    }
-    return done('skipped');
-  }
+  // Another delivery took it, or what it was checked against has changed: the next look says which.
+  if (!claimed.claimed) return 'changed';
   let sent: { messageId: string };
   try {
     sent =

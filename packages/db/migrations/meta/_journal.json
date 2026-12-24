@@ -3319,6 +3319,20 @@
       "when": 1798100350837,
       "tag": "0473_fu_visit_cancelled_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1798116984475,
+      "tag": "0474_fu_told_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1798116998074,
+      "tag": "0475_fu_told_whatsapp_rls",
+      "breakpoints": true
     }
   ]
 }

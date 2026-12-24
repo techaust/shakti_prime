@@ -18,6 +18,7 @@ import {
   visitMilestoneValues,
   type Logger,
   type MilestoneSubject,
+  type VisitsTold,
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { formatDate, formatRupees } from '../../print/format';
@@ -186,17 +187,61 @@ export async function handleVisitBooked(
   return sent.outcome;
 }
 
+/** What the customer knows of an act's visits, as one reading of it. */
+async function visitsTold(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  projectId: string,
+  slotIds: readonly string[],
+): Promise<VisitsTold> {
+  const known = await executeQuery(
+    ctx.principal,
+    { entityIds: [event.entityId], requestId: ctx.requestId },
+    (tx) => readVisitsTold(tx, { entityId: event.entityId, projectId, slotIds }),
+    { name: 'messaging.visits_told' },
+  );
+  if (known.answerWaited)
+    throw comesAgain('WhatsApp has not answered for a message of the visit yet');
+  return known;
+}
+
+const comesAgain = (why: string) =>
+  new DomainError('conflict', why, { reason: 'event_in_progress' });
+
+/** A visit still to come, at the time a person of the customer knows it by. */
+interface VisitToCallOff {
+  slotId: string;
+  at: Date;
+}
+
+/**
+ * The messages of one act: one for each chat that was told of a visit of it still to come, with the
+ * visits told there; a visit nobody was told of goes with the chat last spoken to, or alone to the
+ * customer's latest (null). The chat last spoken to first.
+ */
+function byChat(
+  toCome: readonly (VisitToCallOff & { threadId: string | null })[],
+): [string | null, VisitToCallOff[]][] {
+  const last = toCome.find((visit) => visit.threadId !== null)?.threadId ?? null;
+  const chats = new Map<string | null, VisitToCallOff[]>();
+  for (const { threadId, ...visit } of toCome) {
+    const chat = threadId ?? last;
+    chats.set(chat, [...(chats.get(chat) ?? []), visit]);
+  }
+  return [...chats];
+}
+
 /**
  * `projects.visit.cancelled`, a confirmed visit a person or the end of its project cancelled: the
- * customer is told once of every visit of that act, which its last event lists, as the
- * `visit_cancelled` milestone of the last of them, on the chat its booking went to. The time that
- * counts is the one the customer was last really told (`readVisitsTold()`), so a move that never
- * reached them is not spoken of, nor its new day; a visit they were told nothing of on WhatsApp is
- * named by its own time, since the office often gives it by phone. Nothing is said of a time that
- * has come, nor of one somebody else comes for after all (`not_due`), nor twice of one time
- * (`already`).
+ * customer is told of the visits of that act, which its last event lists, as the
+ * `visit_cancelled` milestone of the last of them. Each person of theirs who was told of one hears
+ * once, on their own chat, of the visits they were told of, each at the time they were last really
+ * told (`readVisitsTold()`), so a move that never reached them is not spoken of, nor its new day; a
+ * visit nobody was told of on WhatsApp is named by its own time, since the office often gives it by
+ * phone. Nothing is said of a time that has come, nor of one somebody else comes for after all
+ * (`not_due`), nor to a person who knows already that nobody comes (`already`).
  *
- * When the customer cannot be told, or a visit's time came before they were, whoever cancelled is
+ * When one of them cannot be told, or a visit's time came before they were, whoever cancelled is
  * told to call them, or the project's people, once (`visit_cancel_not_told`); the milestone keeps
  * who it was, so a message that does not reach the customer later tells them too
  * (`not-reached.ts`). A visit cancelled after its time had come tells nobody but its crew.
@@ -208,58 +253,47 @@ export async function handleVisitCancelled(
 ): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'none_to_come'> {
   // Without the version every stored payload carries.
   const { projectId, cancelledBy, visits } = VisitCancelledPayload.strip().parse(event.payload);
-  // The act's visit that its message and its notice are kept with, however often this runs.
+  // The act's visit that its messages and its notice are kept with, however often this runs.
   const last = visits.at(-1);
   if (last === undefined) return 'none_to_come';
   const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
-  const known = await executeQuery(
-    ctx.principal,
-    scope,
-    (tx) =>
-      readVisitsTold(tx, {
-        entityId: event.entityId,
-        projectId,
-        slotIds: visits.map((visit) => visit.slotId),
-      }),
-    { name: 'messaging.visits_told' },
-  );
-  if (known.visits.length !== visits.length) return 'not_found';
-  if (known.answerWaited) {
-    throw new DomainError('conflict', 'WhatsApp has not answered for a message of the visit yet', {
-      reason: 'event_in_progress',
-    });
-  }
+  const slotIds = visits.map((visit) => visit.slotId);
+  const known = await visitsTold(event, ctx, projectId, slotIds);
+  if (new Set(known.visits.map((visit) => visit.slotId)).size !== visits.length) return 'not_found';
   const cancelledAt = idTime(event.id);
-  const calledOff = new Set(known.calledOff.map((at) => at.getTime()));
   const told = known.visits.map((visit) => {
     const own = new Date(visits.find((v) => v.slotId === visit.slotId)?.startsAt ?? 0);
     const at = visit.toldAt ?? own;
     const ahead = at > ctx.now;
+    const calledOff = visit.calledOff.some((time) => time.getTime() === at.getTime());
     return {
+      slotId: visit.slotId,
       at,
       threadId: visit.threadId,
       ahead,
-      missed: !ahead && (at > cancelledAt || own > cancelledAt) && !calledOff.has(at.getTime()),
+      // The visit's own time counts for whoever was last told of it: the others know their own day.
+      missed: !ahead && !calledOff && (at > cancelledAt || (visit.lastWord && own > cancelledAt)),
     };
   });
-  const toCome = told.filter((visit) => visit.ahead);
 
-  let outcome: WhatsAppMilestoneOutcome | 'none_to_come' = 'none_to_come';
-  if (toCome.length > 0) {
-    const times = distinctTimes(toCome.map((visit) => visit.at));
-    const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
+  const outcomes: WhatsAppMilestoneOutcome[] = [];
+  const chats = byChat(told.filter((visit) => visit.ahead));
+  for (const [threadId, toCallOff] of chats) {
+    const times = distinctTimes(toCallOff.map((visit) => visit.at));
+    const { outcome } = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
       entityId: event.entityId,
       milestone: 'visit_cancelled',
       subjectKind: 'project',
       subjectId: projectId,
-      // The chat last spoken to of them; the customer's latest while none was.
-      threadId: toCome.find((visit) => visit.threadId !== null)?.threadId ?? null,
+      threadId,
       values: [cancelledVisitWords(times)],
       requestedBy: cancelledBy,
       slotId: last.slotId,
       visitTimes: times.map((at) => at.toISOString()),
+      visitIds: [...new Set(toCallOff.map((visit) => visit.slotId))],
+      thisPersonOnly: chats.length > 1,
     });
-    outcome = sent.outcome;
+    outcomes.push(outcome);
     log.log('info', 'messaging.milestone', {
       requestId: ctx.requestId,
       milestone: 'visit_cancelled',
@@ -267,7 +301,16 @@ export async function handleVisitCancelled(
       outcome,
     });
   }
-  if (told.some((visit) => visit.missed) || (NOT_TOLD as readonly string[]).includes(outcome)) {
+  // Not due because somebody else comes, or because WhatsApp reported meanwhile that a message did
+  // not arrive, so the person knows another day than the one asked for.
+  if (outcomes.includes('not_due')) {
+    const now = await visitsTold(event, ctx, projectId, slotIds);
+    const days = (read: VisitsTold) =>
+      JSON.stringify(read.visits.map((visit) => [visit.slotId, visit.threadId, visit.toldAt]));
+    if (days(now) !== days(known)) throw comesAgain('what the customer was told has changed');
+  }
+  const notTold = outcomes.find((outcome) => (NOT_TOLD as readonly string[]).includes(outcome));
+  if (told.some((visit) => visit.missed) || notTold !== undefined) {
     const batch = await executeCommand(ctx.principal, scope, notifyEvent, {
       event: 'projects.visit.cancel_not_told',
       entityId: event.entityId,
@@ -278,7 +321,7 @@ export async function handleVisitCancelled(
     });
     await deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId });
   }
-  return outcome;
+  return notTold ?? outcomes[0] ?? 'none_to_come';
 }
 
 /** `sales.order.confirmed`: the `order_confirmed` milestone on the customer's chat. */

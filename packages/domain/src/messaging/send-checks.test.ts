@@ -25,6 +25,7 @@ function facts(over: Partial<SendFacts> = {}): SendFacts {
     templateCategory: null,
     templateStatus: null,
     sentLastHour: 0,
+    numberInUse: true,
     ...over,
   };
 }
@@ -63,6 +64,27 @@ describe('decideSend: the messaging worker’s checks, in order (docs/06-api.md 
       kind: 'skip',
     });
   });
+
+  it.each(['text', 'template', 'system'])(
+    'refuses any message on a number out of use: a %s, before the visit it is about',
+    (kind) => {
+      const waiting = kind === 'text' ? facts() : template({ kind });
+      const now = { ...waiting, numberInUse: false };
+      const refused = { kind: 'refuse', refusal: 'number_out_of_use' };
+      expect(decideSend(now, budget(), NOW, RULES)).toEqual(refused);
+      expect(decideSend(now, budget({ visitRefusal: 'visit_changed' }), NOW, RULES)).toEqual(
+        refused,
+      );
+      // Never one already handed to WhatsApp, and a STOP is said first.
+      expect(decideSend({ ...now, sendAttempted: true }, budget(), NOW, RULES)).toEqual({
+        kind: 'skip',
+      });
+      expect(decideSend({ ...now, optedOut: true }, budget(), NOW, RULES)).toEqual({
+        kind: 'refuse',
+        refusal: 'opted_out',
+      });
+    },
+  );
 
   it('refuses an opted-out number first, but sends the one confirmation of its STOP', () => {
     const all = facts({

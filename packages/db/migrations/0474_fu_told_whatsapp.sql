@@ -1,0 +1,3 @@
+ALTER TABLE "whatsapp_messages" DROP CONSTRAINT "whatsapp_messages_refusal_check";--> statement-breakpoint
+ALTER TABLE "whatsapp_milestone_sends" ADD COLUMN "visit_ids" uuid[];--> statement-breakpoint
+ALTER TABLE "whatsapp_messages" ADD CONSTRAINT "whatsapp_messages_refusal_check" CHECK ("refusal" is null or "refusal" in ('opted_out', 'window_closed', 'template_not_approved', 'tier_budget_reached', 'output_filter', 'visit_changed', 'visit_time_passed', 'number_out_of_use')) NOT VALID;

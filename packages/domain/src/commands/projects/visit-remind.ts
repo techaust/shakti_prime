@@ -69,6 +69,8 @@ export const remindVisits = defineCommand({
         visitAt: subject.visit.startsAt.toISOString(),
         visitWho: subject.visit.who,
         visitTimes: [],
+        visitIds: [],
+        thisPersonOnly: false,
       });
       if (sent.outcome === 'queued') queued += 1;
       else if (sent.outcome === 'held') held += 1;

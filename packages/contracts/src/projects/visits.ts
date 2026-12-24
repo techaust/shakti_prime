@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { WhatsAppMilestoneOutcomeSchema } from '../whatsapp';
 import { ProposeSlotInput } from './schedule';
 
 /**
@@ -191,17 +190,22 @@ export type VisitCancelCheckInput = z.input<typeof VisitCancelCheckInput>;
 /**
  * Whether the customer would be told on WhatsApp of a project's confirmed visit cancelled now, as
  * the queue would answer (`app.visit_cancel_check()`): `queued`, or why not, and nothing else of
- * them. What the question before a cancel says. `not_due`: the time they were told has passed.
+ * them. What the question before a cancel says. `not_due`: the time they were told has passed;
+ * `time_taken`: another visit of the project is confirmed for that time, so nothing is sent;
+ * `queued_in_part`: of the people who were told of the visit, some can be told and some cannot.
  */
-export const VisitCancelAnswerSchema = WhatsAppMilestoneOutcomeSchema.extract([
+export const VISIT_CANCEL_ANSWERS = [
   'queued',
+  'queued_in_part',
+  'time_taken',
   'not_due',
   'not_mapped',
   'held',
   'no_chat',
   'opted_out',
   'no_consent',
-]);
+] as const;
+export const VisitCancelAnswerSchema = z.enum(VISIT_CANCEL_ANSWERS);
 export type VisitCancelAnswer = z.infer<typeof VisitCancelAnswerSchema>;
 export const VisitCancelCheckDto = z.object({ answer: VisitCancelAnswerSchema }).strict();
 export type VisitCancelCheckDto = z.infer<typeof VisitCancelCheckDto>;

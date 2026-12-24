@@ -87,6 +87,8 @@ afterEach(async () => {
 
 const ANSWERS: readonly [VisitCancelAnswer, string][] = [
   ['queued', words.queued],
+  ['queued_in_part', words.queued_in_part],
+  ['time_taken', words.time_taken],
   ['not_due', words.not_due],
   ['not_mapped', words.not_mapped],
   ['held', words.not_mapped],

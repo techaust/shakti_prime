@@ -1275,6 +1275,7 @@ export {
   whatsappChannelEntity,
   whatsappTemplateEntities,
   type SendFactsRow,
+  waitingOutOfUse,
 } from './queries/messaging/whatsapp';
 export {
   listWhatsAppTemplateSettings,
@@ -1283,6 +1284,7 @@ export {
   readStatusSummary,
   type MilestoneSubject,
   type StatusLine,
+  type VisitsTold,
 } from './queries/messaging/milestones';
 export {
   readInboundFacts,

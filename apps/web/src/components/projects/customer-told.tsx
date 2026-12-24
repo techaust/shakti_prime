@@ -11,7 +11,8 @@ export type CustomerTold = VisitCancelAnswer | 'reading' | 'unknown';
 
 /** Whether the sentence asks whoever cancels to call the customer. */
 export function customerToBeCalled(told: CustomerTold): boolean {
-  return told !== 'queued' && told !== 'reading' && told !== 'unknown';
+  // Another visit at the same time stands, so there is nothing to call off either.
+  return told !== 'queued' && told !== 'time_taken' && told !== 'reading' && told !== 'unknown';
 }
 
 /** Whether the customer of a cancelled visit is told on WhatsApp, or is to be called. */

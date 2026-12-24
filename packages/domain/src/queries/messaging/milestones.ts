@@ -106,18 +106,23 @@ export async function readMilestoneSubject(
 
 /** What the customer was told of the visits one act cancelled, as the visit worker reads it. */
 export interface VisitsTold {
-  /** Each visit named that is the project's, the one last spoken of first. */
+  /**
+   * Each visit named that is the project's and each person of the customer told of it, the one last
+   * spoken of first; one row for a visit nobody was told of.
+   */
   visits: {
     slotId: string;
-    /** The start its last booking or reminder that reached WhatsApp names; null when none did. */
+    /** The start their last booking or reminder that reached WhatsApp names; null when none did. */
     toldAt: Date | null;
-    /** The chat that message went to. */
+    /** The person's chat, one for all the visits they were told of; null with no start. */
     threadId: string | null;
+    /** Nobody was told of the visit after them. */
+    lastWord: boolean;
+    /** The times the act's own cancellations name for this person, once they are queued. */
+    calledOff: Date[];
   }[];
   /** WhatsApp has a message of one of them and its answer is not recorded yet. */
   answerWaited: boolean;
-  /** The times the act's own cancellation names, once it is queued. */
-  calledOff: Date[];
 }
 
 /**
@@ -130,12 +135,13 @@ export async function readVisitsTold(
   input: { entityId: number; projectId: string; slotIds: readonly string[] },
 ): Promise<VisitsTold> {
   const rows = (await ctx.tx.execute(sql`
-    select visit_id, told_at, thread_id, answer_waited, to_json(called_off) as called_off
+    select visit_id, told_at, thread_id, last_word, answer_waited, to_json(called_off) as called_off
       from app.visit_messages_told(${input.entityId}::smallint, ${input.projectId}::uuid,
                                    ${`{${input.slotIds.join(',')}}`}::uuid[])`)) as unknown as {
     visit_id: string;
     told_at: Date | string | null;
     thread_id: string | null;
+    last_word: boolean;
     answer_waited: boolean;
     called_off: string[] | null;
   }[];
@@ -144,9 +150,10 @@ export async function readVisitsTold(
       slotId: r.visit_id,
       toldAt: r.told_at === null ? null : new Date(r.told_at),
       threadId: r.thread_id,
+      lastWord: r.last_word,
+      calledOff: (r.called_off ?? []).map((at) => new Date(at)),
     })),
     answerWaited: rows.some((r) => r.answer_waited),
-    calledOff: rows.flatMap((r) => (r.called_off ?? []).map((at) => new Date(at))),
   };
 }
 

@@ -58,6 +58,12 @@ export interface SendExtras {
   } | null;
   /** The visit a visit's milestone is about, as it stands now; null for any other message. */
   visit: MessagedVisit | null;
+  /**
+   * Of a booking or a reminder WhatsApp did not deliver after all: the cancellation that went to
+   * its person since and names another day than the one they were now told last, by its act's visit
+   * and whoever cancelled. Null for any other message.
+   */
+  miscalled: { slotId: string; cancelledBy: string | null } | null;
   /** The purpose of its template (`acceptance_code` gets its code); null for none. */
   templatePurpose: string | null;
   /** The file it carries (a quote's PDF), with the file's state; null for none. */
@@ -77,7 +83,8 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
   const [r] = (await ctx.tx.execute(sql`
     select milestone, subject_kind, subject_id, template_purpose, file_bucket, file_key,
            file_name, file_status, requested_by, template_header, visit_id, visit_state,
-           visit_starts_at, visit_with, visit_replaced, visit_first_time
+           visit_starts_at, visit_with, visit_replaced, visit_first_time, visit_stands,
+           miscalled_slot_id, miscalled_by
       from app.whatsapp_send_extras(${messageId}::uuid)`)) as unknown as {
     milestone: string | null;
     subject_kind: string | null;
@@ -95,6 +102,9 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
     visit_with: string | null;
     visit_replaced: boolean | null;
     visit_first_time: Date | string | null;
+    visit_stands: boolean | null;
+    miscalled_slot_id: string | null;
+    miscalled_by: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -115,9 +125,14 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
             state: r.visit_state,
             startsAt: new Date(r.visit_starts_at),
             with: r.visit_with ?? '',
+            stands: r.visit_stands === true,
             replaced: r.visit_replaced === true,
             firstTime: new Date(r.visit_first_time ?? r.visit_starts_at),
           },
+    miscalled:
+      r.miscalled_slot_id === null
+        ? null
+        : { slotId: r.miscalled_slot_id, cancelledBy: r.miscalled_by },
     templatePurpose: r.template_purpose,
     file:
       r.file_bucket === null || r.file_key === null

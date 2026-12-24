@@ -17,6 +17,8 @@ export interface SendFacts {
   templateCategory: string | null;
   templateStatus: string | null;
   sentLastHour: number;
+  /** The company uses the number the chat is on. */
+  numberInUse: boolean;
 }
 
 /**
@@ -62,16 +64,17 @@ export const DEFAULT_SEND_RULES = {
  * phase2 §6.1), its checks in the design's order, the first that fails deciding:
  * 1. a message no longer queued, or already handed to Meta once, is skipped (never sent twice);
  * 2. a number that opted out is refused, but for the one confirmation of its STOP;
- * 3. a message about a visit that has changed since is refused, as the change has one of its own,
+ * 3. a message on a number the company put out of use is refused, whatever it is;
+ * 4. a message about a visit that has changed since is refused, as the change has one of its own,
  *    and so is one that comes when the visit's time has;
- * 4. a free-text message outside the customer's 24-hour window is refused;
- * 5. a template Meta has not approved (or the company never registered) is refused;
- * 6. a marketing template waits while the company's number is rated Low, whatever the window: more
+ * 5. a free-text message outside the customer's 24-hour window is refused;
+ * 6. a template Meta has not approved (or the company never registered) is refused;
+ * 7. a marketing template waits while the company's number is rated Low, whatever the window: more
  *    offers would lower it further; replies and service messages go on;
- * 7. a business-initiated message (window closed) needs room in the portfolio's budget: a
+ * 8. a business-initiated message (window closed) needs room in the portfolio's budget: a
  *    marketing template waits once the hold share is used, any other is refused at the limit;
- * 8. the output filter (length, links, identity and bank numbers, phones but the company's);
- * 9. at most `messagesPerThreadHour` on a thread in an hour, or it waits and is tried again.
+ * 9. the output filter (length, links, identity and bank numbers, phones but the company's);
+ * 10. at most `messagesPerThreadHour` on a thread in an hour, or it waits and is tried again.
  * Pure: the worker reads the facts and the budget and acts on the answer.
  */
 export function decideSend(
@@ -84,6 +87,7 @@ export function decideSend(
   if (facts.optedOut && !(facts.kind === 'system' && facts.confirmation)) {
     return { kind: 'refuse', refusal: 'opted_out' };
   }
+  if (!facts.numberInUse) return { kind: 'refuse', refusal: 'number_out_of_use' };
   if (budget.visitRefusal !== null) return { kind: 'refuse', refusal: budget.visitRefusal };
   const windowOpen = facts.windowOpenUntil !== null && facts.windowOpenUntil > now;
   if (facts.kind === 'text' && !windowOpen) return { kind: 'refuse', refusal: 'window_closed' };

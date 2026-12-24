@@ -112,7 +112,13 @@ export interface MessagedVisit {
   startsAt: Date;
   /** Who comes now: the engineer's name, or the crew's. */
   with: string;
-  /** Another visit of the project is confirmed for a time the message names. */
+  /**
+   * What the message says of its visits is so (`app.visit_message_state()`): a booking's or a
+   * reminder's visit is confirmed for the time it names; somebody else comes at no time a
+   * cancellation names, and each is still the one its person was last told.
+   */
+  stands: boolean;
+  /** Somebody else comes at every time a cancellation's person knows of: nothing to call off. */
   replaced: boolean;
   /** The first time the message names, as the customer reads it. */
   firstTime: Date;
@@ -122,7 +128,8 @@ export interface MessagedVisit {
  * Why a visit's message may no longer go, asked just before it does; null when it may.
  * `visit_changed`: it no longer says what is so. A booking or a reminder does while its visit is
  * confirmed for the time and the person its values name (compared as they were stored, with long
- * numbers masked); a cancellation does unless somebody comes at such a time after all.
+ * numbers masked); a cancellation does unless somebody comes at such a time after all, or its
+ * person was last told another one.
  * `visit_time_passed`: the first time it names has come, so it would reach the customer too late.
  * Every other milestone may always go.
  */
@@ -133,10 +140,8 @@ export function visitMessageRefusal(
   now: Date,
 ): Extract<MessagingRefusal, 'visit_changed' | 'visit_time_passed'> | null {
   if (!(WHATSAPP_VISIT_MILESTONES as readonly string[]).includes(milestone)) return null;
-  if (visit === null) return 'visit_changed';
-  if (milestone === 'visit_cancelled') {
-    if (visit.replaced) return 'visit_changed';
-  } else {
+  if (visit?.stands !== true) return 'visit_changed';
+  if (milestone !== 'visit_cancelled') {
     const current = visitMilestoneValues(visit).map((v) => maskIdentityNumbers(v).text);
     const stands =
       visit.state === 'confirmed' &&

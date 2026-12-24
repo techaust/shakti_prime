@@ -931,6 +931,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.whatsapp_template_entities(text,text)',
       // Whether a thread's number opted out, for the thread and the composer (W1).
       'app.whatsapp_thread_opted_out(uuid)',
+      // The messages that wait on a number out of use, which the hourly sweep refuses.
+      'app.whatsapp_waiting_out_of_use(smallint,uuid,integer)',
     ]);
   });
 

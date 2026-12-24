@@ -420,6 +420,17 @@ export const SendWhatsAppMilestoneInput = z
      * the message is not sent once one has come. Empty for every other milestone.
      */
     visitTimes: z.array(z.iso.datetime()).max(200).default([]),
+    /**
+     * The visits of the act a cancellation speaks of, to the chat it goes to; `slotId`'s alone
+     * when none is named. Empty for every other milestone.
+     */
+    visitIds: z.array(IdSchema).max(200).default([]),
+    /**
+     * A cancellation asked for the person of `threadId` alone, while others of the customer were
+     * told of the visits too: with no chat of theirs in use it goes to nobody (`no_chat`), never to
+     * another of those people in their place.
+     */
+    thisPersonOnly: z.boolean().default(false),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -429,7 +440,9 @@ export const SendWhatsAppMilestoneInput = z
       visit !== (v.slotId !== null) ||
       (visit && !cancelled) !== (v.visitAt !== null) ||
       (visit && !cancelled) !== (v.visitWho !== null) ||
-      cancelled !== v.visitTimes.length > 0
+      cancelled !== v.visitTimes.length > 0 ||
+      (!cancelled && (v.visitIds.length > 0 || v.thisPersonOnly)) ||
+      (v.thisPersonOnly && v.threadId === null)
     ) {
       ctx.addIssue({ code: 'custom', path: ['slotId'], message: 'milestone_slot_mismatch' });
     }

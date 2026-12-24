@@ -10,6 +10,7 @@ import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-upl
 // DP1 the removal of expired privacy exports.
 import { sweepErasedFiles } from '../../../../../../workers/privacy/erased-files-event';
 import { sweepPrivacyExports } from '../../../../../../workers/privacy/sweep-exports';
+import { refuseOutOfUse } from '../../../../../../workers/messaging/sweep-out-of-use';
 import { recordJobOutcome } from '../../../../../../workers/job-streak';
 import {
   FILES_SWEEP_PATH,
@@ -30,6 +31,9 @@ export const maxDuration = 60;
  */
 const RETIRED_BUDGET_MS = 5_000;
 
+/** How long a run keeps refusing messages that wait on a number out of use (`refuseOutOfUse`). */
+const OUT_OF_USE_BUDGET_MS = 3_000;
+
 /**
  * How long a run keeps starting import purges after the sweep, well inside `maxDuration`: a call
  * clears at most twenty jobs, and the next hour's run takes the rest.
@@ -46,6 +50,7 @@ const SELFIES_BUDGET_MS = 5_000;
  * The hourly files sweep (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6): first the
  * bytes of replaced proof pages and guides, then of the package labels printed over 30 days ago
  * (`sweepRetiredFiles`, for both), then the abandoned uploads, the
+ * messages to customers that wait on a WhatsApp number out of use (`refuseOutOfUse`), the
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
  * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof
@@ -89,6 +94,7 @@ export async function POST(request: Request): Promise<Response> {
       budgetMs: RETIRED_BUDGET_MS,
     });
     const swept = await sweepAbandonedUploads({ store, requestId });
+    const outOfUse = await refuseOutOfUse({ requestId, budgetMs: OUT_OF_USE_BUDGET_MS });
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
     const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
@@ -107,7 +113,17 @@ export async function POST(request: Request): Promise<Response> {
     }
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
-      { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired, packageLabels },
+      {
+        ...swept,
+        outOfUse,
+        imports,
+        calls,
+        privacyExports,
+        erasedFiles,
+        selfies,
+        retired,
+        packageLabels,
+      },
       { headers },
     );
   } catch (error) {

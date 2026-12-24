@@ -38,7 +38,9 @@ export async function queueMilestone(
                                         ${input.slotId}::uuid,
                                         ${input.visitAt}::timestamptz,
                                         ${input.visitWho},
-                                        ${`{${input.visitTimes.join(',')}}`}::timestamptz[])`)) as unknown as {
+                                        ${`{${input.visitTimes.join(',')}}`}::timestamptz[],
+                                        ${`{${input.visitIds.join(',')}}`}::uuid[],
+                                        ${input.thisPersonOnly})`)) as unknown as {
     outcome: string;
     message_id: string | null;
     thread_id: string | null;

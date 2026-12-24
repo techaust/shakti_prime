@@ -20,8 +20,9 @@ import { maskMessageText, readThread, threadOptedOut } from './shared';
  * a registered, approved template of the thread's company with one value for each of its body
  * values. The text and values are masked before they are stored (`maskMessageText()`). A number
  * that opted out is refused here, by the table's guard, and again by the messaging worker before
- * it sends; the worker also checks the window and the template once more, since either can change
- * while the message waits. The message is sent by the worker, never here: the command writes the
+ * it sends; a chat on a number the company put out of use is refused here too, since nothing can
+ * be sent on it. The worker checks the number, the window and the template once more, since each can
+ * change while the message waits. The message is sent by the worker, never here: the command writes the
  * queued row and `messaging.message.requested`, and the thread no longer waits for a reply.
  */
 export const sendWhatsAppMessage = defineCommand({
@@ -64,6 +65,18 @@ export async function queueWhatsAppMessage(
   if (await threadOptedOut(ctx, thread.id)) {
     throw new DomainError('conflict', `thread ${thread.id} has opted out`, {
       reason: 'whatsapp_opted_out',
+    });
+  }
+
+  const ec = schema.entityChannels;
+  const [number] = await ctx.tx
+    .select({ isActive: ec.isActive })
+    .from(ec)
+    .where(eq(ec.id, thread.channelId))
+    .limit(1);
+  if (number?.isActive !== true) {
+    throw new DomainError('conflict', `the number of thread ${thread.id} is out of use`, {
+      reason: 'whatsapp_number_out_of_use',
     });
   }
 

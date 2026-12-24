@@ -125,6 +125,7 @@ describe('why a visit’s waiting message may no longer go', () => {
     state: 'confirmed',
     startsAt: new Date('2026-12-03T05:00:00Z'),
     with: 'Field Engineer One',
+    stands: true,
     replaced: false,
     firstTime: new Date('2026-12-03T05:00:00Z'),
   };
@@ -138,13 +139,14 @@ describe('why a visit’s waiting message may no longer go', () => {
     for (const state of ['proposed', 'cancelled', 'done']) {
       expect(why({ state })).toBe('visit_changed');
     }
+    expect(why({ stands: false })).toBe('visit_changed');
     expect(why({ startsAt: new Date('2026-12-03T06:00:00Z') })).toBe('visit_changed');
     expect(why({ with: 'Field Engineer Two' })).toBe('visit_changed');
     expect(visitMessageRefusal(name, values, null, before)).toBe('visit_changed');
     expect(why({}, visit.startsAt)).toBe('visit_time_passed');
   });
 
-  it('visit_cancelled: somebody comes at a time it names after all, or the first has come', () => {
+  it('visit_cancelled: what it says is no longer so, or the first time it names has come', () => {
     // Told the 2nd of a visit that has moved to the 3rd: the time told is what counts.
     const cancelled = {
       ...visit,
@@ -155,8 +157,8 @@ describe('why a visit’s waiting message may no longer go', () => {
       visitMessageRefusal('visit_cancelled', ['any day'], { ...cancelled, ...over }, new Date(now));
     expect(why('2026-12-02T04:59:59Z')).toBeNull();
     expect(why('2026-12-02T05:00:00Z')).toBe('visit_time_passed');
-    expect(why('2026-12-01T05:00:00Z', { replaced: true })).toBe('visit_changed');
-    expect(why('2026-12-02T05:00:00Z', { replaced: true })).toBe('visit_changed');
+    expect(why('2026-12-01T05:00:00Z', { stands: false })).toBe('visit_changed');
+    expect(why('2026-12-02T05:00:00Z', { stands: false })).toBe('visit_changed');
   });
 
   it('reads the stored values with their long numbers masked', () => {

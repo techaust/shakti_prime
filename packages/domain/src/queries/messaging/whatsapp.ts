@@ -550,6 +550,8 @@ export interface SendFactsRow {
   templateCategory: string | null;
   templateStatus: string | null;
   sentLastHour: number;
+  /** The company uses the number the chat is on. */
+  numberInUse: boolean;
   /** The company's own numbers, the only ones a message may name. */
   companyNumbers: string[];
   /** The WhatsApp number the company has in use, whose quality rating holds its offers. */
@@ -605,9 +607,28 @@ export async function readSendFacts(ctx: Ctx, messageId: string): Promise<SendFa
     templateCategory: (r.template_category as string | null) ?? null,
     templateStatus: (r.template_status as string | null) ?? null,
     sentLastHour: Number(r.sent_last_hour),
+    numberInUse: r.number_in_use === true,
     companyNumbers: numbers.map((n) => n.number_e164),
     whatsappNumber: numbers.find((n) => n.channel === 'whatsapp')?.number_e164 ?? null,
   };
+}
+
+/**
+ * The messages of a company that wait to be sent on a number it put out of use, by id after the
+ * one named (`app.whatsapp_waiting_out_of_use()`, `messaging.process`): none was handed to WhatsApp
+ * and none can be.
+ */
+export async function waitingOutOfUse(
+  ctx: Ctx,
+  input: { entityId: number; afterId: string | null; limit: number },
+): Promise<string[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select message_id from app.whatsapp_waiting_out_of_use(${input.entityId}::smallint,
+                                                           ${input.afterId}::uuid,
+                                                           ${input.limit}::integer)`)) as unknown as {
+    message_id: string;
+  }[];
+  return rows.map((r) => r.message_id);
 }
 
 /**

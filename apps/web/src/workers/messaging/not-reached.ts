@@ -29,9 +29,11 @@ export type NotReachedWhy = MessagingRefusal | 'failed' | null;
  * the customer (`whatsapp_quote_not_sent`, once a quote); one that failed shows so on its chat, as
  * every message does. A cancelled visit, in all three cases: whoever cancelled, or the project's
  * people, is told to call (`visit_cancel_not_told`, once for the visits of one act), but not when
- * somebody comes at that time after all, so there is nothing to call off. Undefined for any other message and for
- * a quote no person sent. A booking or a reminder that comes too late tells nobody: the visit is
- * under way or over, so there is nothing left to call about.
+ * somebody comes at that time after all, so there is nothing to call off. A booking or a reminder
+ * WhatsApp reports as not delivered once the cancellation of its visit went: the customer was then
+ * last told another day than the cancellation named, so the same people are told to call; else it
+ * tells nobody, nor does one that comes too late, since there is nothing left to call about.
+ * Undefined for any other message and for a quote no person sent.
  */
 export function notReachedNotice(
   message: NotReached,
@@ -56,6 +58,15 @@ export function notReachedNotice(
       projectId: milestone.subjectId,
       slotId: extras.visit.slotId,
       cancelledBy: milestone.requestedBy,
+    };
+  }
+  if (why === 'failed' && extras?.miscalled != null) {
+    return {
+      ...base,
+      event: 'projects.visit.cancel_not_told',
+      projectId: milestone.subjectId,
+      slotId: extras.miscalled.slotId,
+      cancelledBy: extras.miscalled.cancelledBy,
     };
   }
   return undefined;
