@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 11:09 UTC
+updated: 24-12-2026 11:16 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 915
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-leads.md
 wait_for: none
 done_when: review: vs-leads data and rights done
 note: Beside the print's fixes: start now. The second review of a Tier A slice, by data and not by eye: seat 4 looks at it as people at the same time, so write under a heading of your own and take in its commits. The slice's migration; loadLeadPage and every new read by each role that sees leads, of one company, another and both, against the tables asked directly; a lead given away, taken, merged, erased while it is open; the outcome taken back within ten seconds, by the wrong person, twice, after somebody else wrote, after the lead moved on; consent, do-not-disturb and the hours at the moment of the call and not of the page; an agent and a voice session on the same commands; what a chat's answer holds of a customer of another company. Then the plans at volume, once.
+
+lane: 938
+role: fix
+branch: feat/vs-projects
+run_file: docs/runs/phase7/vs-projects.md
+wait_for: none
+done_when: report: vs-projects fixes
+note: Beside the review of the leads. Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and S2 first.
