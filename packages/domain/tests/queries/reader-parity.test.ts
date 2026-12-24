@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   principalFor,
   STAGE_SEED,
@@ -81,7 +82,12 @@ import {
   loadPushBrowser,
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
-import { listUsers, listUserSessions } from '../../src/queries/admin/list-users';
+import {
+  countUsers,
+  listUsers,
+  listUserSessions,
+  readUser,
+} from '../../src/queries/admin/list-users';
 // F1 field app foundation.
 import { listMobileDevices } from '../../src/queries/field/devices';
 import { readFeatureFlags } from '../../src/queries/field/feature-flags';
@@ -470,9 +476,20 @@ const VISIT_CHAT = newId();
 /** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
 const labelled = { serialId: '', binId: '' };
 
+/** A person of company 1 whose sign-in the lock refused, for the reads of Admin › People. */
+let refusedPerson: string;
+
 beforeAll(async () => {
   const exec = await createTestPrincipal('executive');
   askData = await seedAskData(exec.id);
+  refusedPerson = (await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }])).id;
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into audit_logs (id, actor_principal_id, actor_kind, command, outcome, input_json)
+             values (${newId()}, ${refusedPerson}, 'user', 'auth.sign_in', 'denied',
+                     ${m.json({ detail: 'locked' })})`,
+  );
   const f = await stockFixture(exec.id);
   const serialNo = `RP-${f.tag}`;
   await asPrincipal({ ...exec, entityIds: [1] }, (context) =>
@@ -539,7 +556,9 @@ const NO_CLAIM = newId();
 const NO_CUSTOMER = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
-  listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
+  listUsers: (ctx) => listUsers(ctx, { limit: 20 }, new Date(NOW)),
+  countUsers: (ctx) => countUsers(ctx, {}, new Date(NOW)),
+  readUser: (ctx) => readUser(ctx, { userId: refusedPerson }, new Date(NOW)),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
   // F1: a person's phones and the feature flags.
   listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
@@ -995,6 +1014,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
+  // The people who need an administrator, read from the audit trail, leads and invitations.
+  peopleWhoNeedYou: (ctx) => listUsers(ctx, { limit: 20, view: 'needs_you' }, new Date(NOW)),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // J11: the CMC register's counts by state.
