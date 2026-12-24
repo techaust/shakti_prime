@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the early check's code is finished; the full security suite waits for an empty database |
-| Next step | `pnpm test:security` in full, first and alone, on an empty database; then the early check's report |
+| State | early check reported; no screen built |
+| Next step | the lead reads the early check, answers point 2 for the lead, and starts the screens' lane (`continue`) once `vs-shell` is there |
 
 ## Brief
 Part two of [vs-projects](vs-projects.md), moved here word for word from that file. The sections "Two slices, not one", "What both must wait for", "Rules for both parts" and "How this slice runs" stand in both files, so that each is read alone. A choice the drafter made is marked **(lead to confirm)**; the answers are the rows "projects" of `visual-borders.md` §2. A function that is new in the drawing is marked **NEW**.
@@ -141,6 +141,11 @@ As in [vs-projects](vs-projects.md#built-beside-you), which merges first.
 ### 23-12-2026, seat 7 (lane 774): early check
 The reads of both parts with their tests and plans, and the board's arithmetic. No screen, no `nav.ts` or `menu.ts`, no journey. No new command, table, policy or migration of its own.
 
+#### For the lead
+1. **A clash the merge did not show:** `app.privacy_export_records()` of `fu-leave-cancel`, as taken in at `99145b2d4`, was written from an older body and would have dropped what `main`'s 0451 (joined customers) added. 0456 here holds 0451's body with that branch's two leave lines. `fix/fu-leave-cancel` has since mended it the same way: at `90801604c` its 0456 is word for word this one.
+2. **A Field Engineer and an approval to send, a question:** the project's page offers them *Send* on their own project (vs-projects's band), while the queue holds only their papers and what they sent, as point 12 says. If they should send from the queue too, it is one condition in `approvals-queue.ts`.
+3. **The end of a project and leave:** `fu-visits-end`'s cancelling of the visits to come does not call `fu-leave-cancel`'s `visitPeopleChanged()`; the daily `settle_leave` tidies those leave lines within a day. The first review of `fu-leave-cancel` (`207f862cf`) names it too, so it belongs to that branch or its prep.
+
 #### What was taken in
 | Branch | At | What it brought |
 |---|---|---|
@@ -148,8 +153,8 @@ The reads of both parts with their tests and plans, and the board's arithmetic. 
 | `origin/feat/vs-projects` | `52f8cf856` | its 0446 and 0447 became 0453 and 0454 |
 | `origin/fix/fu-leave-cancel` | `99145b2d4`, once its `done` report was up | its 0446 and 0447 became 0455 and 0456 |
 
-- **For the lead, a clash the merge did not show:** `app.privacy_export_records()` of `fu-leave-cancel` was written from an older body and would have dropped what `main`'s 0451 (joined customers) added. 0456 here holds 0451's body with that branch's two leave lines. The other functions the taken migrations redefine do not clash. Whichever of the two branches merges first, the other needs the same.
-- `fix/fu-visit-cancelled` is not in: it shows no `done` report (looked at `800fccd47`). Its fields (telling the customer of a cancelled visit) are not touched.
+- `fix/fu-visit-cancelled` is not in: it shows no `done` report (looked at `800fccd47` before the full suite, `bdce78c41` after it). Its fields (telling the customer of a cancelled visit) are not touched.
+- `fix/fu-leave-cancel` has gone on since with its review's fixes (`403859339`, a migration of its own among them), not taken: they come with its next report.
 - "Number after 0460": `renumber-migrations.mjs` numbers after the last one and leaves no gap, so its numbers stand.
 - `main` moved to #475 meanwhile; it was not taken, as the note names what to take.
 
@@ -179,14 +184,14 @@ All "Yes": 2 and 5 (Tier A), 4 (two parts), 12 (one company at a time on the boa
 - **Each fails without its change.** The queue, one visit and the counts are new reads. Fourteen rules were taken out one at a time, and each time the test that names it failed: the own check, the own approval, the identity paper, the own projects (for a role that reads the whole company), a project on hold, an assistant as the reader; the kept time gone by, the dispatch, the step's clock, the moved visit's own time, the quarter of an hour, the leave's link, a visit gone by offered a time, the schedule's permission.
 
 #### Plans at volume
-`packages/domain/tests/spike/approvals-explain.ts`, `EXPLAIN (ANALYZE, BUFFERS)` under the policies on `app_user` and `app_reader`, the third run, over 10,000 projects in four companies (the table in [lists.md](../../04-architecture-appendix/lists.md#papers-and-approvals-and-the-visit-schedule)). The queue, both sides: 41 and 49 ms for an Executive over four companies, 26 and 28 for a Project Manager of two, 4 and 6 for a Field Engineer; whole reads 46, 32 and 17 ms. The counts of the schedule: 31 ms for four companies, 18 for two. Waiting for a visit 21 ms, one visit 16 to 30 ms whole, free times 27 ms, crews 7 ms, time away 4 ms. The only table read whole is the people's (1,506 rows, 0.1 ms). They were measured before the full suite, which then gets a database of its own.
+`packages/domain/tests/spike/approvals-explain.ts`, `EXPLAIN (ANALYZE, BUFFERS)` under the policies on `app_user` and `app_reader`, the third run, over 10,000 projects in four companies (the table in [lists.md](../../04-architecture-appendix/lists.md#papers-and-approvals-and-the-visit-schedule)). The queue, both sides: 41 and 49 ms for an Executive over four companies, 26 and 28 for a Project Manager of two, 4 and 6 for a Field Engineer; whole reads 46, 32 and 17 ms. The counts of the schedule: 31 ms for four companies, 18 for two. Waiting for a visit 21 ms, one visit 16 to 30 ms whole, free times 27 ms, crews 7 ms, time away 4 ms. The only table read whole is the people's (1,506 rows, 0.1 ms). They were measured before the full suite, which then had an empty database of its own.
 
 #### Checks
 - `pnpm typecheck` 12 of 12; `pnpm lint`, `pnpm format:check`, `pnpm copy-lint` clean; `pnpm db:generate` no change; `db:docs` and `machines:docs` no change.
 - Unit tests: contracts 382, domain 4,467, db 240, web 2,790 (1 skipped, as before), copy-lint 20, all passed.
 - `pnpm build` passed; `js-budget`: every page within its budget (137 pages).
 - Suite files alone: schedule 61, approvals-queue 22, with subsidy, reader-parity, phase4-sweep, field-notices and project-end-visits all passed.
-- `pnpm test:security` in full: waits for an empty database.
+- `pnpm test:security` in full, first and alone on an empty database, 23-12-2026 to 24-12-2026, on `4c3eeda53`: passed. db 3,910 tests in 119 files, domain 3,350 in 201, web 855 in 75; 3 more in web skipped, those that need the real reader of identity papers, as on `main`.
 
 #### Assumptions
 1. The queue holds approvals and checks of projects in progress only, at their current step; a paper waiting to be checked stands whatever became of its project.
@@ -195,11 +200,7 @@ All "Yes": 2 and 5 (Tier A), 4 (two parts), 12 (one company at a time on the boa
 4. The checks to sign off have no index by company: visual-borders §3 gives it (I3) to `home-work`. Without it they take 14 ms among 8,672 checks.
 5. Waiting for a visit names the first 100 of a company, as today; its count is of all.
 6. A visit that clashes with nothing is offered no other time; the offer looks seven days ahead.
-
-#### Questions for the lead
-1. **A Field Engineer and an approval to send.** The project's page offers them *Send* on their own project (vs-projects's band), while the queue holds only their papers and what they sent, as point 12 says. If they should send from the queue too, it is one condition in `approvals-queue.ts`.
-2. **An approval with the electricity company whose stage also lacks a paper:** Projects says "papers missing" first; the queue shows it as with the company. Both are true; the screens' lane keeps it so unless told otherwise.
-3. **The end of a project and leave:** `fu-visits-end`'s cancelling of the visits to come does not call `fu-leave-cancel`'s `visitPeopleChanged()`; the daily `settle_leave` tidies those leave lines within a day. Worth a line in whichever merges second.
+7. An approval with the electricity company whose stage also lacks a paper stands in the queue as with the company, while Projects says "papers missing" first. Both are true.
 
 #### For the screens' lane
 - `PaperToCheckDto` names no file: the page signs the copy through `documents.intake.view`, which records the opening once.
