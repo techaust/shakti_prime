@@ -46,7 +46,8 @@ import { homeClaimsToCheck, homeLeaveToDecide } from '../../src/queries/home/ans
 import { HOME_WAITING_READS } from '../../src/queries/home/kinds';
 import { homePeople } from '../../src/queries/home/people';
 import { homeLateProjects, homeOwnVisits, homeVisits } from '../../src/queries/home/projects';
-import type { HomeCtx } from '../../src/queries/home/waiting';
+import { homeToday, type HomeCtx } from '../../src/queries/home/waiting';
+import { scheduleBoard } from '../../src/queries/projects/schedule-board';
 import { homeWeek } from '../../src/queries/home/week';
 import {
   DAY,
@@ -884,11 +885,18 @@ describe('homeLateProjects', () => {
 describe('visits', () => {
   it('puts the company’s visits of the day on one lane, done, to come and missed', async () => {
     const v = await read(d.people.general_manager, (c) => homeVisits(c, NOW));
-    expect(v).toMatchObject({ entityId: E, done: 1, toCome: 1, late: 1 });
+    expect(v).toMatchObject({ entityId: E, done: 1, toCome: 1, late: 1, proposed: 1 });
+    // As many as the schedule shows of the day, the times not confirmed among them.
+    const board = await read(d.people.project_manager, (c) =>
+      scheduleBoard(c, { entityId: E, firstDay: homeToday(NOW).day, days: 1 }),
+    );
+    expect(v.lane.marks.map((m) => m.id)).toHaveLength(board.slots.length);
+    expect(new Set(v.lane.marks.map((m) => m.id))).toEqual(new Set(board.slots.map((s) => s.id)));
     expect(v.lane.marks.map((m) => [m.id, m.opens, m.tone])).toEqual([
       [d.visits.missed, d.projects.stepDone, 'late'],
       [d.visits.done, d.projects.fresh, 'done'],
       [d.visits.toCome, d.projects.visitToday, 'to_come'],
+      [d.visits.proposed, d.projects.late, 'proposed'],
     ]);
     expect(v.lane.marks[2]).toMatchObject({
       name: `Home farmer ${d.tag}`,

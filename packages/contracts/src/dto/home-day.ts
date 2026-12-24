@@ -206,7 +206,7 @@ export const HOME_LANES = ['callbacks', 'quotes', 'visits', 'left', 'to_leave'] 
 export const HomeLaneKeySchema = z.enum(HOME_LANES);
 export type HomeLaneKey = z.infer<typeof HomeLaneKeySchema>;
 
-export const HomeMarkToneSchema = z.enum(['done', 'to_come', 'late']);
+export const HomeMarkToneSchema = z.enum(['done', 'to_come', 'late', 'proposed']);
 export type HomeMarkTone = z.infer<typeof HomeMarkToneSchema>;
 
 /**
@@ -281,9 +281,16 @@ export const HomeQuotesTodayDto = z
   .strict();
 export type HomeQuotesTodayDto = z.infer<typeof HomeQuotesTodayDto>;
 
-/** A company's visits of the day. */
+/** A company's visits of the day, as its schedule shows them; `proposed` ones nobody confirmed yet. */
 export const HomeVisitsDto = z
-  .object({ entityId: EntityIdSchema, lane: HomeLaneDto, done: count, toCome: count, late: count })
+  .object({
+    entityId: EntityIdSchema,
+    lane: HomeLaneDto,
+    done: count,
+    toCome: count,
+    late: count,
+    proposed: count,
+  })
   .strict();
 export type HomeVisitsDto = z.infer<typeof HomeVisitsDto>;
 

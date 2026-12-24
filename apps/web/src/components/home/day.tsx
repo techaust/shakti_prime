@@ -32,7 +32,7 @@ import { FailedPart } from './home-part';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
 import { homeWords } from './words';
 
-const STATE = { done: 'done', to_come: 'next', late: 'late' } as const;
+const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
 /** The menu screen that opens a lane's records, and the whole of what the line has no room for. */
 const LANES = {
@@ -125,11 +125,11 @@ export async function HomeDay({
       state: STATE[m.tone],
       stateText: t(lane === 'to_leave' && m.tone === 'late' ? 'tone.stopped' : `tone.${m.tone}`),
       timeText:
-        from === undefined
+        m.allDay || (from === undefined && m.endsAt === null)
           ? t('times.allDay')
-          : to === undefined
+          : m.endsAt === null
             ? t('times.at', { from: formatTime(m.startsAt) })
-            : t('times.span', { from: formatTime(m.startsAt), to: formatTime(m.endsAt ?? '') }),
+            : t('times.span', { from: words.time(m.startsAt), to: words.time(m.endsAt) }),
       ...(from === undefined ? {} : { from }),
       ...(to === undefined || from === undefined || to <= from ? {} : { to }),
       ...(href === undefined ? {} : { href }),

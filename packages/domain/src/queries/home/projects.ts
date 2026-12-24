@@ -9,6 +9,7 @@ import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import { addDays, istMidnight } from '../../projects/schedule';
 import { stepClock } from '../../projects/sla';
+import { LONGEST_VISIT_MS } from '../projects/schedule-board';
 import { lane, MARK, readLane, type LaneRow } from './lanes';
 import {
   at,
@@ -155,6 +156,7 @@ export async function homeLateProjects(
 interface VisitRow extends LaneRow {
   project_id: string;
   ends_at: Date | string;
+  proposed: boolean;
   who: string | null;
   step_key: string | null;
   step_title: string | null;
@@ -163,6 +165,7 @@ interface VisitRow extends LaneRow {
 /** A visit as the line needs it, over the alias `v`: a step's, or a stage's of the subsidy. */
 const VISIT = sql`
   v.id, v.project_id, v.starts_at, v.ends_at, v.state = 'done' as done,
+  v.state = 'proposed' as proposed,
   coalesce(p.display_name, c.name) as who, coalesce(m.key, v.subsidy_stage) as step_key,
   m.title as step_title`;
 const VISIT_JOINS = sql`
@@ -185,7 +188,13 @@ async function visitMarks(
     opens: r.project_id,
     startsAt: isoOf(r.starts_at),
     endsAt: isoOf(r.ends_at),
-    tone: r.done ? 'done' : new Date(r.ends_at) <= now ? 'late' : 'to_come',
+    tone: r.done
+      ? 'done'
+      : r.proposed
+        ? 'proposed'
+        : new Date(r.ends_at) <= now
+          ? 'late'
+          : 'to_come',
     name: customers.get(r.project_id)?.name ?? null,
     place: customers.get(r.project_id)?.place ?? null,
     who: r.who,
@@ -193,15 +202,17 @@ async function visitMarks(
   }));
 }
 
-/** The booked and done visits of a company that start on a day. */
+/** A company's visits on a day, as its schedule shows them: none cancelled, and the proposed too. */
 const visitsOfDaySql = (entityId: number, from: Date, to: Date): SQL => sql`
   from schedule_slots v
- where v.entity_id = ${entityId} and v.state in ('confirmed', 'done')
-   and v.starts_at >= ${at(from)} and v.starts_at < ${at(to)}`;
+ where v.entity_id = ${entityId} and v.state <> 'cancelled'
+   and v.starts_at >= ${at(new Date(from.getTime() - LONGEST_VISIT_MS))}
+   and v.starts_at < ${at(to)} and v.ends_at > ${at(from)}`;
 
 /**
  * A company's visits of the day (`projects.read` for the company): how many are done, still to
- * come, and over with nothing recorded, and the marks of the first of them.
+ * come, not confirmed, and over with nothing recorded, and the marks of the first of them. It counts
+ * what `scheduleBoard()` shows of the day, which its lane opens.
  */
 export async function homeVisits(ctx: HomeCtx, now: Date = new Date()): Promise<HomeVisitsDto> {
   const entityId = oneCompany(ctx);
@@ -215,14 +226,21 @@ export async function homeVisits(ctx: HomeCtx, now: Date = new Date()): Promise<
   const [n] = (await ctx.tx.execute(sql`
     select (count(*) filter (where v.state = 'done'))::int as done,
            (count(*) filter (where v.state = 'confirmed' and v.ends_at > ${at(now)}))::int as to_come,
-           (count(*) filter (where v.state = 'confirmed' and v.ends_at <= ${at(now)}))::int as late
-      ${ofDay}`)) as unknown as { done: number; to_come: number; late: number }[];
+           (count(*) filter (where v.state = 'confirmed' and v.ends_at <= ${at(now)}))::int as late,
+           (count(*) filter (where v.state = 'proposed'))::int as proposed
+      ${ofDay}`)) as unknown as {
+    done: number;
+    to_come: number;
+    late: number;
+    proposed: number;
+  }[];
   return HomeVisitsDto.parse({
     entityId,
     lane: lane('visits', entityId, await visitMarks(ctx, day.rows, now), day.total),
     done: n?.done ?? 0,
     toCome: n?.to_come ?? 0,
     late: n?.late ?? 0,
+    proposed: n?.proposed ?? 0,
   });
 }
 

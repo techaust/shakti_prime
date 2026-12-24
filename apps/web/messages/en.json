@@ -1619,6 +1619,7 @@
       "tone": {
         "done": "Done",
         "to_come": "To come",
+        "proposed": "Not confirmed yet",
         "stopped": "Cannot leave",
         "late": "Late"
       },

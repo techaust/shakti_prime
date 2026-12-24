@@ -73,9 +73,7 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
           },
     );
   }
-  return [...merged.values()]
-    .filter((lane) => lane.marks.length > 0)
-    .map(shortened);
+  return [...merged.values()].filter((lane) => lane.marks.length > 0).map(shortened);
 }
 
 /** What is done goes first when there is no room, then what comes last. */
