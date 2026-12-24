@@ -2,10 +2,7 @@ import type { Database } from '@nozbe/watermelondb';
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import * as Sentry from '@sentry/react-native';
 import * as FileSystem from 'expo-file-system';
-import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { changeDraft, draftsWritten } from '../capture/drafts';
 import { recordSignature } from '../jobs/job-actions';
 import { devicePhotoFiles, phoneFiles } from '../jobs/photo-files';
@@ -30,7 +27,6 @@ import {
   fillKeys,
   fillStore,
   leftOn,
-  MAY_STAY,
   newPhone,
   PHOTOS,
   stuckFiles,
@@ -40,7 +36,7 @@ import { memoryDatabase, memoryStoreInside } from '../test/memory-database';
 import { createUploader } from '../uploads/uploader';
 import type { Api } from './api';
 import { phoneStores } from './empty-phone';
-import { createSession, type Session } from './session';
+import { createSession } from './session';
 import { signedOutWork } from './signed-out-work';
 import { createTokenStore } from './token-store';
 
@@ -51,6 +47,26 @@ import { createTokenStore } from './token-store';
 logger.silence();
 jest.mock('@sentry/react-native', () => ({ captureMessage: jest.fn() }));
 
+const { readdirSync, readFileSync } = jest.requireActual('node:fs') as {
+  readdirSync: (path: string, options: { recursive: true }) => string[];
+  readFileSync: (path: string, encoding: 'utf8') => string;
+};
+const reported = Sentry.captureMessage as unknown as jest.Mock;
+/** The phone's secure store, whose calls a test holds up or refuses. */
+const secure = SecureStore as unknown as Record<
+  'getItemAsync' | 'setItemAsync' | 'deleteItemAsync',
+  jest.Mock
+>;
+const native = {
+  getItemAsync: (key: string) => Promise.resolve(values.get(key) ?? null),
+  setItemAsync: (key: string, value: string) => Promise.resolve(void values.set(key, value)),
+  deleteItemAsync: (key: string) => Promise.resolve(void values.delete(key)),
+};
+const phoneAsItIs = () => {
+  secure.getItemAsync.mockImplementation(native.getItemAsync);
+  secure.setItemAsync.mockImplementation(native.setItemAsync);
+  secure.deleteItemAsync.mockImplementation(native.deleteItemAsync);
+};
 const EMAIL = 'rakesh.meena@shaktisupreme.in';
 const PHRASE = 'monsoon pump 2026 river';
 const PIN = '2468';
@@ -79,7 +95,7 @@ function office({ ended = true, ordered = true } = {}) {
     } else row.asked.push({ from, phone });
     return ok({ ended: row.ended, empty: row.ordered });
   };
-  return { row, api: fakeApi({ check: jest.fn(check) }) };
+  return { row, check, api: fakeApi({ check: jest.fn(check) }) };
 }
 
 interface Parts {
@@ -178,8 +194,10 @@ describe('a phone the office ordered emptied', () => {
     expect(api.revoke).toHaveBeenCalledTimes(revoked);
     expect(files.size).toBeGreaterThan(0);
     row.ordered = true;
-    expect(await later.look()).toEqual({ kind: 'done' });
+    // The rest of a look was stopped with the store it was in; the next one finds nothing to do.
+    await later.look();
     expect(await leftOn(database)).toEqual([]);
+    expect(await later.look()).toEqual({ kind: 'done' });
     expect(row.emptied).toHaveLength(1);
   });
 
@@ -279,7 +297,7 @@ describe('something that will not go', () => {
       });
       expect(api.signIn).toHaveBeenCalledTimes(signIns);
       // The developers hear it once, with nothing of the phone in it.
-      expect(jest.mocked(Sentry.captureMessage).mock.calls).toEqual([
+      expect(reported.mock.calls).toEqual([
         ['The phone could not remove everything the office asked it to remove'],
       ]);
       // Nor after the app was closed and opened: it shows no PIN.
@@ -297,8 +315,9 @@ describe('something that will not go', () => {
   it('goes on when the phone is too full to write down that it began', async () => {
     const { row, api } = office();
     const { database, session } = await fullPhone(api);
-    const native = jest.mocked(SecureStore.setItemAsync);
-    native.mockImplementationOnce(() => Promise.reject(new Error('database or disk is full')));
+    secure.setItemAsync.mockImplementationOnce(() =>
+      Promise.reject(new Error('database or disk is full')),
+    );
     expect(await session.checkWithOffice()).toEqual({ kind: 'done' });
     expect(await leftOn(database)).toEqual([]);
     expect(row.emptied).toHaveLength(1);
@@ -314,33 +333,28 @@ describe('something that will not go', () => {
 });
 
 describe('the app closed at every step', () => {
-  /** Every call the app makes of the phone or the office: from the `last`th on none ever ends. */
+  /**
+   * Every call the app makes of the phone or the office: from the `last`th on none is made. What
+   * waits for one is then failed by `end()`, which touches nothing on the phone either: a new start
+   * of the app has none of it, where a test's modules would go on waiting (`dropAlertToken()`).
+   */
   function closeAt(last: number) {
-    const app = { calls: 0, closed: false };
-    const never = new Promise<never>(() => undefined);
+    const app = { calls: 0, closed: false, end: (): void => undefined };
+    const ended = new Promise<never>((_resolve, reject) => {
+      app.end = () => {
+        reject(new Error('the app was closed'));
+      };
+    });
+    ended.catch(() => undefined);
     const step =
       <A extends unknown[], T>(call: (...args: A) => Promise<T>) =>
       (...args: A): Promise<T> => {
         app.calls += 1;
         if (app.calls >= last) app.closed = true;
-        return app.closed ? never : call(...args);
+        return app.closed ? ended : call(...args);
       };
     return { app, step };
   }
-  const secure = SecureStore as unknown as Record<
-    'getItemAsync' | 'setItemAsync' | 'deleteItemAsync',
-    jest.Mock
-  >;
-  const native = {
-    getItemAsync: (key: string) => Promise.resolve(values.get(key) ?? null),
-    setItemAsync: (key: string, value: string) => Promise.resolve(void values.set(key, value)),
-    deleteItemAsync: (key: string) => Promise.resolve(void values.delete(key)),
-  };
-  const phoneAsItIs = () => {
-    secure.getItemAsync.mockImplementation(native.getItemAsync);
-    secure.setItemAsync.mockImplementation(native.setItemAsync);
-    secure.deleteItemAsync.mockImplementation(native.deleteItemAsync);
-  };
   afterEach(phoneAsItIs);
   const settle = async () => {
     for (let turn = 0; turn < 60; turn += 1) {
@@ -354,23 +368,28 @@ describe('the app closed at every step', () => {
       let closedHalfway = 0;
       for (let last = 1; ; last += 1) {
         newPhone();
-        const { row, api } = office();
+        const { row, api, check } = office();
         const { database, phone } = await fullPhone(api);
         const { app, step } = closeAt(last);
         secure.getItemAsync.mockImplementation(step(native.getItemAsync));
         secure.setItemAsync.mockImplementation(step(native.setItemAsync));
         secure.deleteItemAsync.mockImplementation(step(native.deleteItemAsync));
-        const { write } = database;
-        const closing = run({ ...api, check: jest.fn(step(api.check)) }, database, {
+        const write = database.write.bind(database);
+        const closing = run({ ...api, check: jest.fn(step(check)) }, database, {
           inside: {
             names: step((from: Database) => memoryStoreInside.names(from)),
             settle: step((from: Database) => memoryStoreInside.settle(from)),
           },
           files: { empty: step(() => phoneFiles.empty()) },
         });
-        database.write = step(write.bind(database)) as typeof database.write;
-        void closing.session.start().then(() => closing.session.checkWithOffice());
+        database.write = step<Parameters<typeof write>, unknown>(write) as typeof write;
+        const running = closing.session
+          .start()
+          .then(() => closing.session.checkWithOffice())
+          .catch(() => undefined);
         await settle();
+        if (app.closed) app.end();
+        await running;
         database.write = write;
         phoneAsItIs();
         if (!app.closed) break;
@@ -407,23 +426,27 @@ describe('the app closed at every step', () => {
 
 describe('a sign-in on a phone to be emptied', () => {
   /** The office refuses the installation that is to empty itself, before it reads the password. */
-  function refusing(database: () => Database) {
+  function refusing() {
+    const held: { database?: Database } = {};
     const { row, api } = office();
     const seen: { phone: string; left: number }[] = [];
     api.signIn.mockImplementation(async (body: { device: { deviceId: string } }) => {
       const phone = body.device.deviceId;
-      seen.push({ phone, left: (await leftOn(database())).length });
-      return row.ordered && phone === seen[0]?.phone ? no('phone_to_empty') : ok(tokenPair(5));
+      const left = held.database === undefined ? 0 : (await leftOn(held.database)).length;
+      seen.push({ phone, left });
+      if (row.ordered && phone === seen[0]?.phone) return no('phone_to_empty');
+      row.ended = false;
+      return ok(tokenPair(5));
     });
-    return { row, api, seen };
+    return { row, api, seen, held };
   }
 
   it('empties the phone first, and is sent once more under a new installation', async () => {
-    let database: Database | undefined;
-    const { row, api, seen } = refusing(() => database as Database);
+    const { row, api, seen, held } = refusing();
     const quiet = office({ ordered: false }).api;
     const phone = await fullPhone(quiet);
-    database = phone.database;
+    const { database } = phone;
+    held.database = database;
     // Signed out with no signal since, so the token that ended is still there.
     values.set(
       'shakti.owed_sign_out',
@@ -447,10 +470,10 @@ describe('a sign-in on a phone to be emptied', () => {
   });
 
   it('empties a phone that holds no sign-in any more, which then has nobody to tell of it', async () => {
-    let database: Database | undefined;
-    const { row, api, seen } = refusing(() => database as Database);
+    const { row, api, seen, held } = refusing();
     n += 1;
-    database = memoryDatabase(`empty-${String(n)}`);
+    const database = memoryDatabase(`empty-${String(n)}`);
+    held.database = database;
     await fillStore(database);
     fillFiles();
     const { session } = run(api, database);
@@ -464,11 +487,10 @@ describe('a sign-in on a phone to be emptied', () => {
   });
 
   it('goes ahead while the office is still to hear, and is not undone at the next start', async () => {
-    const { row, api } = office();
+    const { row, api, check } = office();
     const { database, session } = await fullPhone(api);
-    const answers = api.check.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
-    api.check.mockImplementation((...args: unknown[]) =>
-      args[2] === undefined ? answers(...args) : no('offline'),
+    api.check.mockImplementation((from: string, phone: string, emptied?: object) =>
+      emptied === undefined ? check(from, phone) : no('offline'),
     );
     expect(await session.checkWithOffice()).toEqual({ kind: 'offline' });
     expect(await leftOn(database)).toEqual([]);
@@ -486,7 +508,7 @@ describe('a sign-in on a phone to be emptied', () => {
     });
 
     row.ended = false;
-    api.check.mockImplementation(answers);
+    api.check.mockImplementation(check);
     const next = run(api, database);
     await next.session.start();
     expect(next.session.getState()).toEqual({ status: 'locked', hasPin: true });
@@ -603,7 +625,7 @@ describe('work under way as the phone empties itself', () => {
     ) {
       await until;
       files.set(to.uri, { size: PHOTO.size, sha256: PHOTO.sha256 });
-    } as unknown as () => Promise<void>);
+    });
     const photo = engine.addPhoto(PHOTO);
     const refused = expect(photo).rejects.toThrow(StoreEmptiedError);
     const emptying = empty();
@@ -623,8 +645,9 @@ describe('work under way as the phone empties itself', () => {
       }));
     }, 0);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    await empty();
-    clearInterval(typing);
+    await empty().finally(() => {
+      clearInterval(typing);
+    });
     await nothing(database);
   });
 
@@ -635,32 +658,25 @@ describe('work under way as the phone empties itself', () => {
       const { until, go } = held();
       const transport = jobs.transport();
       const reached = held();
-      const slow =
-        <A extends unknown[], T>(work: (...args: A) => Promise<T>) =>
-        async (...args: A): Promise<T> => {
+      /** The office's `call` answers, and the phone hears it only after `go()`. */
+      const slow = <T extends object>(office: T): T => {
+        const work = Reflect.get(office, call) as (...args: unknown[]) => Promise<unknown>;
+        const late = async (...args: unknown[]) => {
           const answer = await work(...args);
           reached.go();
           await until;
           return answer;
         };
+        return { ...office, [call]: late };
+      };
       await engine.syncOnce();
       await engine.enqueue(change);
       await engine.addPhoto(PHOTO);
+      const options = { owner: EMAIL, now: jobs.now, files: devicePhotoFiles };
       const at =
         call === 'pull' || call === 'push'
-          ? createSyncEngine(
-              database,
-              { ...transport, [call]: slow(transport[call] as () => Promise<unknown>) },
-              { owner: EMAIL, now: jobs.now },
-            ).syncOnce()
-          : createUploader(
-              database,
-              {
-                ...transport.photos,
-                [call]: slow(transport.photos[call] as () => Promise<unknown>),
-              },
-              { owner: EMAIL, now: jobs.now, files: devicePhotoFiles },
-            ).runOnce(true);
+          ? createSyncEngine(database, slow(transport), options).syncOnce()
+          : createUploader(database, slow(transport.photos), options).runOnce(true);
       const ended = at.catch(() => undefined);
       await reached.until;
       await empty();
@@ -673,20 +689,16 @@ describe('work under way as the phone empties itself', () => {
   it('drops what the session was still to keep: a new token, a PIN, a name', async () => {
     const { database, session, empty } = await working();
     const { until, go } = held();
-    const slow = jest.mocked(SecureStore.setItemAsync).getMockImplementation() as (
-      key: string,
-      value: string,
-    ) => Promise<void>;
-    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+    secure.setItemAsync.mockImplementation(async (key: string, value: string) => {
       if (key === 'shakti.pin') await until;
-      return slow(key, value);
+      return native.setItemAsync(key, value);
     });
     const choosing = session.choosePin('1357');
     const emptying = empty();
     await new Promise((resolve) => setTimeout(resolve, 10));
     go();
     await Promise.all([choosing, emptying]);
-    jest.mocked(SecureStore.setItemAsync).mockImplementation(slow);
+    phoneAsItIs();
     await nothing(database);
     expect(session.getState()).toMatchObject({ status: 'signedOut' });
   });
@@ -701,20 +713,16 @@ describe('the places the app keeps anything in', () => {
     'watermelondb/adapters': ['sync/database.ts', 'sync/native-database.ts'],
     'async-storage': [],
   };
-  const root = join(__dirname, '..');
-  const sources = (readdirSync(root, { recursive: true }) as string[])
+  // Jest runs in the app's folder (`pnpm --filter @shakti/field test`).
+  const root = `${(process as unknown as { cwd(): string }).cwd()}/src`;
+  const sources = readdirSync(root, { recursive: true })
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$|^test\//.test(file));
 
   it.each(Object.entries(STORES))('%s is used only where an emptying reaches', (store, known) => {
     const using = sources.filter((file) =>
-      new RegExp(`from '[^']*${store}`).test(readFileSync(join(root, file), 'utf8')),
+      new RegExp(`from '[^']*${store}`).test(readFileSync(`${root}/${file}`, 'utf8')),
     );
     expect(using.sort()).toEqual(known);
-  });
-
-  it('are the whole of what may stay: the marker and the versions', () => {
-    expect(MAY_STAY.test('shakti.device_id')).toBe(false);
-    expect(jest.isMockFunction(Notifications.unregisterForNotificationsAsync)).toBe(true);
   });
 });

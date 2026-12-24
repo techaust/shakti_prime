@@ -147,12 +147,15 @@ describe('a phone ordered emptied, whatever screen it shows', () => {
   it(
     'the update screen',
     async () => {
-      const { database, row, order } = phone();
+      const { api, database, row, order } = phone();
+      api.refresh = jest.fn(() => no('offline'));
       await signedIn(database);
       await tokenStore.saveMinimum({ version: '9.9.9', known: true });
       order();
       row.signal = false;
       const wake = await start();
+      // Below the oldest version the office serves, as the phone last heard.
+      await fireEvent.changeText(await screen.findByLabelText(t('unlock.pin')), '2468');
       await screen.findByText(t('update.title'));
       row.signal = true;
       await wake();
@@ -212,9 +215,11 @@ describe('a sign-in while the order stands', () => {
         .spyOn(database, 'unsafeResetDatabase')
         .mockImplementation(() => Promise.reject(new Error('disk I/O error')));
       const first = await tokenStore.deviceId();
-      api.signIn = jest.fn((body: { device: { deviceId: string } }) =>
-        body.device.deviceId === first ? no('phone_to_empty') : ok(tokenPair(5)),
-      );
+      api.signIn = jest.fn((body: { device: { deviceId: string } }) => {
+        if (body.device.deviceId === first) return no('phone_to_empty');
+        Object.assign(row, { ended: false, empty: false });
+        return ok(tokenPair(5));
+      });
       const submit = async () => {
         await fireEvent.changeText(screen.getByLabelText(t('signIn.email')), 'a@shakti.test');
         await fireEvent.changeText(screen.getByLabelText(t('signIn.password')), 'monsoon pump');

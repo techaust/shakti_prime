@@ -95,6 +95,8 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   let last = Promise.resolve();
   let changed = false;
   let forgotten = false;
+  /** Asked anew after a wait, which the compiler takes `forgotten` to outlast unchanged. */
+  const isForgotten = () => forgotten;
   /** Whether the person is on the list of who has drafts here (`draft-people.ts`). */
   let noted = false;
   let unkept = false;
@@ -134,11 +136,13 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
         if (!noted) await store.write(() => noteDraftsOf(database, owner, now()));
         noted = true;
         // The phone was emptied meanwhile (`forgetAllDrafts`): nothing is kept of anyone.
-        if (forgotten) break;
+        if (isForgotten()) break;
         await database.localStorage.set(draftsKey(owner), Object.fromEntries(drafts));
       }
       setUnkept(false);
     } catch {
+      // Stopped by the phone being emptied: there is nothing to keep any more.
+      if (isForgotten()) return;
       // The phone's store refused (it is full): the draft stays for as long as the app is open,
       // the screens say so, and it is tried again soon and as the person leaves the app.
       setUnkept(true);

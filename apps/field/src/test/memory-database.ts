@@ -20,6 +20,9 @@ export function memoryDatabase(name: string): Database {
   );
 }
 
+/** Loki's own schema version, which SQLite keeps outside its tables (`pragma user_version`). */
+const LOKI_VERSION = '_loki_schema_version';
+
 interface MemoryStore {
   collections: { name: string; data: Record<string, unknown>[] }[];
 }
@@ -32,7 +35,10 @@ export async function rawRows(
   await database.adapter.unsafeExecute({
     loki: (store) => {
       for (const { name, data } of (store as unknown as MemoryStore).collections) {
-        rows.set(name, [...data]);
+        rows.set(
+          name,
+          data.filter((row) => row.key !== LOKI_VERSION),
+        );
       }
     },
   });

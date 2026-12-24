@@ -199,10 +199,11 @@ function createOffice(
       emptied?: { changes: number; photos: number },
     ): ApiResult<{ ended: boolean; empty: boolean }> {
       const row = rows.get(phone);
-      const own = row !== undefined && signInOf(token) === row.number;
       if (emptied !== undefined) onEmptied(emptied);
+      if (row === undefined) return { ok: true, data: { ended: false, empty: false } };
+      const own = signInOf(token) === row.number;
       if (own && emptied !== undefined) row.toEmpty = false;
-      return { ok: true, data: { ended: own && row.ended, empty: row?.toEmpty === true } };
+      return { ok: true, data: { ended: own && row.ended, empty: row.toEmpty } };
     },
     signIn(phone: string): ApiResult<MobileTokenResponse> {
       if (rows.get(phone)?.toEmpty === true) return { ok: false, reason: 'phone_to_empty' };
@@ -332,7 +333,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     },
     async empty() {
       const alive = inLife(life);
-      if (!office.everOrdered(kept.get('shakti.device_id') ?? '')) {
+      // An earlier try can have removed the installation's id; what the phone goes on from names it.
+      const begun = JSON.parse(kept.get('shakti.emptying') ?? '{}') as { deviceId?: string };
+      if (!office.everOrdered(begun.deviceId ?? '')) {
         broken('emptied though the office ordered nothing');
       }
       await clock.wait(upTo(300)).then(alive);

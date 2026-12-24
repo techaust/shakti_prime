@@ -49,6 +49,8 @@ async function typePin(): Promise<void> {
 
 /** Opens the app of a person signed in on this phone and types their PIN. */
 export async function openApp() {
+  // A sign-in forgets the one before it.
+  await tokenStore.forgetEndedSignIn();
   await tokenStore.saveRefreshToken('r'.repeat(43));
   await tokenStore.saveUserId(PERSON);
   await tokenStore.savePin(PIN);
