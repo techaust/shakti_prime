@@ -7,6 +7,7 @@ import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import { approvalsHref } from './approvals-links';
 import type { ProjectView } from './project-list';
+import { addressOf } from './visit-links';
 
 /** Where on a project's page an address opens, and the view of the list its way back returns to. */
 export interface ProjectPlace {
@@ -14,13 +15,8 @@ export interface ProjectPlace {
   from?: ProjectView | undefined;
 }
 
-function withPlace(path: string, { tab, from }: ProjectPlace): Route {
-  const params = new URLSearchParams();
-  if (tab !== undefined) params.set('tab', tab);
-  if (from !== undefined) params.set('from', from);
-  const query = params.toString();
-  return query === '' ? path : `${path}?${query}`;
-}
+const withPlace = (path: string, { tab, from }: ProjectPlace): Route =>
+  addressOf(path, { tab, from });
 
 /** The project page of one project. */
 export function projectHref(entityId: number, projectId: string, place: ProjectPlace = {}): Route {

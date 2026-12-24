@@ -19,17 +19,6 @@ export interface ScheduleAddress {
   map?: boolean | undefined;
 }
 
-/** The address of a view of the schedule. */
-export function scheduleHref({ entityId, tab, day, who, map }: ScheduleAddress): Route {
-  const q = new URLSearchParams({ company: String(entityId), tab });
-  if (tab === 'day' || tab === 'week') {
-    q.set('day', day);
-    if (who !== undefined) q.set('who', who);
-    if (map === true) q.set('map', '1');
-  }
-  return `/projects/schedule?${q.toString()}` as Route;
-}
-
 /** A place on the board as an address carries it: who goes, and when it starts, in India's time. */
 export interface VisitPlace {
   /** `e:` or `c:` and the id of the engineer or the crew. */
@@ -47,6 +36,16 @@ export function addressOf(
   for (const [name, value] of Object.entries(params)) if (value !== undefined) q.set(name, value);
   const query = q.size === 0 ? '' : `?${q.toString()}`;
   return `${path}${query}` as Route;
+}
+
+/** The address of a view of the schedule. */
+export function scheduleHref({ entityId, tab, day, who, map }: ScheduleAddress): Route {
+  const dated = tab === 'day' || tab === 'week';
+  return addressOf('/projects/schedule', {
+    company: String(entityId),
+    tab,
+    ...(dated ? { day, who, map: map === true ? '1' : undefined } : {}),
+  });
 }
 
 /** Book a visit: for a project when one is named, at a place when one was dropped on. */
