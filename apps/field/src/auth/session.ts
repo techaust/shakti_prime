@@ -957,6 +957,8 @@ export function createSession(
       const since = backgroundSince;
       backgroundSince = undefined;
       if (since === undefined || now() - since < LOCK_AFTER_BACKGROUND_MS) return;
+      // Its sign-in ended already: the sign-in screen comes next, never the unlock.
+      if (leaving) return;
       // SR1-M1: a code screen left open locks too; the unlock asks for the code again. So does an
       // app still opening when it was left: its PIN was typed before the five minutes.
       if (state.status !== 'ready' && state.status !== 'codeDue' && !opening()) return;
