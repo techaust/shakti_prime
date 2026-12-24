@@ -39,7 +39,7 @@ create or replace function app.platform_only_permissions() returns text[]
                -- Approved leave on the visit schedule
                'projects.unavailability.process',
                -- The sign-in of a person who left
-               'hr.sign_ins.close']::text[]
+               'hr.signins.close']::text[]
 $$;
 --> statement-breakpoint
 
@@ -291,8 +291,8 @@ declare
   v_status text;
   v_sessions integer;
 begin
-  if app.user_id() is null or not app.has_perm('hr.sign_ins.close:entity') then
-    raise exception 'hr.sign_ins.close is required' using errcode = '42501';
+  if app.user_id() is null or not app.has_perm('hr.signins.close:entity') then
+    raise exception 'hr.signins.close is required' using errcode = '42501';
   end if;
   if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     raise exception 'the company is outside the request' using errcode = '42501';

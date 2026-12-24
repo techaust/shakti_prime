@@ -54,7 +54,7 @@ export async function runCloseLeftSignIns(options: LeftSignInsOptions = {}): Pro
       logger.log('warn', 'principal_cache.invalidate_failed', { requestId, entityId });
     }
   }
-  logger.log('info', 'hr.sign_ins.close_run', { requestId, closed, kept });
+  logger.log('info', 'hr.signins.close_run', { requestId, closed, kept });
   return closed;
 }
 

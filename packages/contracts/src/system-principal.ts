@@ -148,7 +148,7 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // The sign-in of a person who left, closed the day after their last day where the setting says
     // so (`hr.sign_in.close_left`): one definer finds the people from the staff lists itself, never
     // closes the last Executive's, and takes no person's name from the caller.
-    { key: 'hr.sign_ins.close', scope: 'all' },
+    { key: 'hr.signins.close', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

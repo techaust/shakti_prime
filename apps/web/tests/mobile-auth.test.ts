@@ -14,7 +14,6 @@ import {
   createTestExecutive,
   createTestPrincipal,
   createTestUser,
-  principalFor,
   testTag,
 } from '@shakti/db/testing';
 import {

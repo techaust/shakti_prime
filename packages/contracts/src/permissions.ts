@@ -268,7 +268,7 @@ export const PERMISSION_KEYS = [
   // Closing the sign-in of a person who left (docs/03-roadmap-appendix/phase5.md §6.4): held only
   // by the platform's worker principal, which closes it through one narrow definer that finds the
   // people itself, nothing more.
-  'hr.sign_ins.close',
+  'hr.signins.close',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -413,7 +413,7 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   // Approved leave on the visit schedule.
   'projects.unavailability.process',
   // The sign-in of a person who left.
-  'hr.sign_ins.close',
+  'hr.signins.close',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -651,7 +651,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   // Approved leave on the visit schedule.
   'projects.unavailability.process': ['all'],
   // The sign-in of a person who left.
-  'hr.sign_ins.close': ['all'],
+  'hr.signins.close': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-146 types, 67 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+147 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -144,6 +144,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | `POST /api/v1/workers/outbox/hr.leave.approved` (QStash URL group `evt-hr.leave.approved`) |
 | [`hr.leave.changed`](#hrleavechanged) | HR cancelled approved leave, all of it or its last days: the request and the person on the staff. | `hr.leave.withdraw` | `POST /api/v1/workers/outbox/hr.leave.changed` (QStash URL group `evt-hr.leave.changed`) |
 | [`hr.employee.sign_in_changed`](#hremployeesign_in_changed) | The sign-in on a person's staff record was linked, changed or taken away. | `hr.employee.update` | `POST /api/v1/workers/outbox/hr.employee.sign_in_changed` (QStash URL group `evt-hr.employee.sign_in_changed`) |
+| [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
 
 ### projects
 
@@ -182,9 +183,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`admin.user.invited`](#adminuserinvited) | A person was invited with a role; the server action then mails the link to set a password. | `admin.user.invite` | none |
-| [`admin.user.suspended`](#adminusersuspended) | A person was suspended and signed out everywhere. | `admin.user.suspend` | none |
+| [`admin.user.suspended`](#adminusersuspended) | The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere. | `admin.user.suspend`, `hr.sign_in.close_left` | none |
 | [`admin.user.two_factor_reset`](#adminusertwo_factor_reset) | A person's lost authenticator app was removed and they were signed out everywhere. | `admin.user.two_factor.reset` | none |
-| [`admin.user.reactivated`](#adminuserreactivated) | A suspended person may sign in again. | `admin.user.reactivate` | none |
+| [`admin.user.reactivated`](#adminuserreactivated) | A closed sign-in was opened again: the person may sign in, or use their invitation. | `admin.user.reactivate` | none |
 | [`admin.user.roles_changed`](#adminuserroles_changed) | A person's roles in the request's companies were replaced and they were signed out everywhere. | `admin.user.role.set` | none |
 | [`admin.team.created`](#adminteamcreated) | A team was made in a company, with nobody in it yet. | `admin.team.create` | none |
 | [`admin.team.renamed`](#adminteamrenamed) | A team was given another name, which everything that names it shows at once. | `admin.team.rename` | none |
@@ -494,6 +495,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `employeeId` | id |
 
 ### hr.employee.sign_in_changed
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
+### hr.employee.left
 
 | Field | Type |
 |---|---|

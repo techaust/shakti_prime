@@ -7002,7 +7002,7 @@
       "help_feedback_read": "Read the feedback people send from the help panel",
       "agents_briefing_write": "Write the morning briefing",
       "projects_unavailability_process": "Show approved leave as time away on the visit schedule",
-      "hr_sign_ins_close": "Close the sign-in of a person who has left"
+      "hr_signins_close": "Close the sign-in of a person who has left"
     },
     "empty": "There are no roles to show.",
     "locked": {
