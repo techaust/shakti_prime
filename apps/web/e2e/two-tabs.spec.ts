@@ -182,7 +182,7 @@ test.describe('two tabs in two companies', () => {
 
 test.describe('the help panel over two companies', () => {
   // Not the person of `help.spec.ts`: each may send only so much feedback a day.
-  test.use(signedInAs('gm'));
+  test.use(signedInAs('executive'));
 
   test('feedback written for one company is not sent to the other, and stays in its box', async ({
     page,
