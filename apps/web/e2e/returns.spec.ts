@@ -146,7 +146,7 @@ test.describe('returns and leftover stock', () => {
         page.getByRole('heading', { level: 1, name: `Leftovers of ${RETURNS_JOURNEY.customer}` }),
       ).toBeVisible();
       await (await hydrated(page.getByLabel(/^How much is left over/))).fill('4');
-      await expect(page.getByText('Only 3 went out and are not back yet.')).toBeVisible();
+      await expect(page.getByText('Only 3 of this delivery can still come back.')).toBeVisible();
       await page.getByLabel(/^How much is left over/).fill('1');
       await expectNoAxeViolations(page);
       await page.getByRole('button', { name: 'Log leftovers' }).click();
@@ -195,7 +195,12 @@ test.describe('returns and leftover stock', () => {
         )
       ).click();
       await expect(page.getByRole('heading', { level: 1, name: /^Goods back to / })).toBeVisible();
-      await (await hydrated(page.getByLabel(/^How much goes back/))).fill('2');
+      const much = await hydrated(page.getByLabel(/^How much goes back/));
+      await much.fill('9999');
+      await expect(
+        page.getByText(/^Only [\d.]+ of this receipt can still go back\.$/),
+      ).toBeVisible();
+      await much.fill('2');
       await page.getByLabel('Why does it go back?').fill('Wrong gauge supplied');
       await expectNoAxeViolations(page);
       await page.getByRole('button', { name: 'Record the return' }).click();

@@ -232,7 +232,7 @@ They go by `surplus_pool_hub_item_idx`, `surplus_pool_suggest_idx` and `surplus_
 - Journeys: `returns.spec` (8) and `warranty.spec` (5) in each of the three projects, with refusals beside their boxes, a question before unsaved work is lost, a save with no signal, where the keyboard goes after each step, and axe on every page and dialog.
 
 #### Checks
-On 3ba71c518, the last commit with code but the journeys' own, each through the lock:
+On 969169e51, the last commit with code (what follows it is this report and vs-stock's), each through the lock:
 
 | Check | Result |
 |---|---|
@@ -242,7 +242,7 @@ On 3ba71c518, the last commit with code but the journeys' own, each through the 
 | `pnpm db:docs`, `machines:docs` | nothing left to commit |
 | Security suite and dbverify by `integrate.sh`, on its own database | INTEGRATION PARTIAL, both rc=0: db 3,904 in 120 files, domain 3,426 in 209, web 878 passed, 3 skipped in 81 |
 | `pnpm --filter web build`, `js-budget` | passed; all 139 pages within their limits |
-| Document links | one finding, `main`'s own: `fu-label-files.md` names `docs/status-23-12` |
+| Document links | none of mine; two are of run files already written: `fu-label-files.md`, and `vs-stock.md`, which quotes it |
 | Lighthouse | not run: CI runs it |
 
 **The final checks found one fault of mine, now mended:** the event of a product found was sent from a helper, so the catalogue named one command where two send it. Both send it themselves now, and `docs/data/events.md` names both.

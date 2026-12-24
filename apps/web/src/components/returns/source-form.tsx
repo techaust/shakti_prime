@@ -212,7 +212,10 @@ export function SourceForm({
           helper={t('most', { qty: most })}
           error={
             qty.kind === 'wrong' && (tried || qty.why === 'over')
-              ? t(qty.why === 'over' ? 'over' : 'noNumber', { qty: most })
+              ? t(
+                  qty.why !== 'over' ? 'noNumber' : purpose === 'supplier' ? 'overReceipt' : 'over',
+                  { qty: most },
+                )
               : undefined
           }
         >
