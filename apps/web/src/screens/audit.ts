@@ -221,6 +221,9 @@ const ACTIONS = {
   'platform.probe.run': 'deliveryCheck',
   'admin.user.invite': 'userInvite',
   'admin.user.role.set': 'userRoles',
+  'admin.team.create': 'teamCreate',
+  'admin.team.rename': 'teamRename',
+  'admin.team.archive': 'teamArchive',
   'admin.role.permissions.set': 'rolePermissions',
   'admin.user.suspend': 'userSuspend',
   'admin.user.reactivate': 'userReactivate',
@@ -616,6 +619,9 @@ const EVENT_NAMES = {
   'admin.user.two_factor_reset': 'twoFactorReset',
   'admin.user.reactivated': 'userReactivated',
   'admin.user.roles_changed': 'userRolesChanged',
+  'admin.team.created': 'teamCreated',
+  'admin.team.renamed': 'teamRenamed',
+  'admin.team.archived': 'teamArchived',
   'admin.role.permissions_changed': 'rolePermissionsChanged',
   'imports.job.committed': 'importCommitted',
   'imports.job.failed': 'importFailed',
@@ -787,7 +793,7 @@ export type ChangeValue =
       density: string;
     }
   | { kind: 'endReason'; value: string }
-  | { kind: 'roles'; roles: { entityId: number; roleKey: string }[] }
+  | { kind: 'roles'; roles: { entityId: number; roleKey: string; team: string | null }[] }
   | { kind: 'grants'; grants: { permission: string; scope: string }[] }
   | { kind: 'date'; iso: string }
   | { kind: 'percent'; value: string }
@@ -1305,6 +1311,8 @@ const FIELD_KINDS = [
   ['movedSites', 'number'],
   ['movedRelationships', 'number'],
   ['movedLeads', 'number'],
+  ['movedCustomers', 'number'],
+  ['movedInboxItems', 'number'],
   ['movedTasks', 'number'],
   ['movedTags', 'number'],
   ['movedConsents', 'number'],
@@ -1891,7 +1899,13 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
       kind: 'roles',
       roles: value.flatMap((r) =>
         isRecord(r) && typeof r.entityId === 'number' && typeof r.roleKey === 'string'
-          ? [{ entityId: r.entityId, roleKey: r.roleKey }]
+          ? [
+              {
+                entityId: r.entityId,
+                roleKey: r.roleKey,
+                team: typeof r.teamName === 'string' ? r.teamName : null,
+              },
+            ]
           : [],
       ),
     };

@@ -3,14 +3,14 @@
 import type { Theme } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 import { saveContrast, saveTheme } from '../actions/profile';
 import { settle } from './screens/settle';
 import type { ErrorKey } from '../i18n/types';
 import { THEMES } from '../screens/theme-values';
 import { FailureMessage } from './screens/failure';
 import { useCommand } from './screens/use-command';
-import { applyContrast, rememberOnThisDevice } from './theme-sync';
+import { applyContrast, rememberOnThisDevice, showsHighContrast } from './theme-sync';
 
 /**
  * The theme choice behind the switch on the profile screen and the profile menu: the screen
@@ -30,7 +30,6 @@ export function useThemeChoice(
   error: ErrorKey | undefined;
   reference: string | undefined;
 } {
-  const errors = useTranslations('errors');
   const { setTheme } = useTheme();
   const [chosen, setChosen] = useState<Theme>(saved);
   const [error, setError] = useState<ErrorKey | undefined>();
@@ -53,10 +52,9 @@ export function useThemeChoice(
       setChosen(before);
       setTheme(before);
       rememberOnThisDevice(before);
-      const known: ErrorKey = errors.has(result.error) ? result.error : 'internal';
-      setError(known);
+      setError(result.error);
       setReference(result.reference);
-      onError?.(known, result.reference);
+      onError?.(result.error, result.reference);
     });
   }
 
@@ -66,8 +64,6 @@ export function useThemeChoice(
 /** System, Light or Dark (docs/08-design-system.md §7). The screen switches at once; the profile keeps it. */
 export function ThemeSwitch({ saved }: { saved: Theme }) {
   const t = useTranslations('theme');
-  const errors = useTranslations('errors');
-  const app = useTranslations('app');
   const { chosen, choose, error, reference } = useThemeChoice(saved);
 
   return (
@@ -93,12 +89,9 @@ export function ThemeSwitch({ saved }: { saved: Theme }) {
           </label>
         ))}
       </div>
-      {error !== undefined && (
-        <p role="alert" className="text-danger text-sm">
-          {errors(error)}
-          {reference !== undefined && ` ${app('reference', { reference })}`}
-        </p>
-      )}
+      <FailureMessage
+        failure={error === undefined ? undefined : { error, reference, attempt: 0 }}
+      />
     </fieldset>
   );
 }
@@ -117,14 +110,18 @@ export function useForgetThemeOnThisDevice(): () => void {
 }
 
 /**
- * Higher contrast (docs/08-design-system.md §2.1): darker text and stronger outlines for phones used outdoors.
- * It switches at once and is saved on the person's profile, so it follows them to every device;
- * a refused save puts the previous setting back and says why, with the reference when there is one.
+ * The stronger contrast (docs/08-design-system.md §2.1): darker text and stronger outlines for
+ * phones used outdoors. It switches at once and is saved on the person's profile, so it follows
+ * them to every device; a refused save puts the previous setting back and says why.
  */
-export function ContrastSwitch({ saved }: { saved: boolean }) {
-  const t = useTranslations('theme');
+export function useContrastChoice(
+  /** What the profile keeps; undefined to start from what the screen shows. */
+  saved: boolean | undefined,
+  /** As `useThemeChoice`'s: for the person's menu, which shows a toast. */
+  onError?: (key: ErrorKey, reference?: string) => void,
+) {
   const save = useCommand(saveContrast);
-  const [confirmed, setConfirmed] = useState(saved);
+  const [confirmed, setConfirmed] = useState(saved ?? showsHighContrast);
   const [requested, setRequested] = useState<boolean | undefined>();
   const [seenFailure, setSeenFailure] = useState(0);
   const failure = save.failure?.attempt ?? 0;
@@ -144,13 +141,30 @@ export function ContrastSwitch({ saved }: { saved: boolean }) {
     applyContrast(high);
   }, [high]);
 
+  const say = useEffectEvent(() => {
+    if (save.failure === undefined) return;
+    onError?.(save.failure.error as ErrorKey, save.failure.reference);
+  });
+  useEffect(() => {
+    if (failure > 0) say();
+  }, [failure]);
+
   function choose(next: boolean) {
+    if (save.pending) return;
     setRequested(next);
     save.run({ contrast: next ? 'high' : 'standard' }, (result) => {
       setConfirmed(result.contrast === 'high');
       setRequested(undefined);
     });
   }
+
+  return { high, choose, pending: save.pending, failure: save.failure };
+}
+
+/** The stronger contrast as a switch on the profile screen. */
+export function ContrastSwitch({ saved }: { saved: boolean }) {
+  const t = useTranslations('theme');
+  const { high, choose, pending, failure } = useContrastChoice(saved);
 
   return (
     <div className="flex flex-col gap-2">
@@ -169,9 +183,9 @@ export function ContrastSwitch({ saved }: { saved: boolean }) {
           role="switch"
           aria-checked={high}
           aria-describedby="high-contrast-hint"
-          aria-busy={save.pending}
+          aria-busy={pending}
           onClick={() => {
-            if (!save.pending) choose(!high);
+            choose(!high);
           }}
           className="bg-surface-3 border-border-strong aria-checked:bg-accent aria-checked:border-accent focus-visible:outline-focus relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-(--motion-fast) ease-out before:absolute before:-inset-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
@@ -181,7 +195,7 @@ export function ContrastSwitch({ saved }: { saved: boolean }) {
           />
         </button>
       </div>
-      <FailureMessage failure={save.failure} />
+      <FailureMessage failure={failure} />
     </div>
   );
 }

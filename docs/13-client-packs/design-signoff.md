@@ -18,8 +18,8 @@ The design system is written down in the design guide and shown live on the syst
 
 ## 2. How to open the pages
 1. Sign in, then open **Design preview** from the menu.
-2. The theme switch on the **Your profile** page (from the profile menu) offers **System**, **Light** and **Dark**. System follows the device; Light and Dark fix the choice for this person on every device they use. Below it, **Higher contrast** turns on the high-contrast variant for phones used in sunlight, also kept on the person's profile.
-3. Do every check below in **Light**, then again in **Dark**. On the phone, also check **System** with the phone's own dark mode turned on and off: the screen should change without a reload and without a white flash.
+2. The menu under your name, at the foot of the side menu (on a phone, press **Menu** first), offers **As the device**, **Light** and **Dark**. As the device follows the device; Light and Dark fix the choice for this person on every device they use. Below them, **Stronger contrast** turns on the high-contrast variant for phones used in sunlight, also kept on the person's profile.
+3. Do every check below in **Light**, then again in **Dark**. On the phone, also check **As the device** with the phone's own dark mode turned on and off: the screen should change without a reload and without a white flash.
 
 ## 3. Checklist
 
@@ -43,7 +43,7 @@ Tick each line in both themes. Write any concern in the notes column; a concern 
 | 9 | Stock colours make sense: healthy (green), low (amber), out of stock (red), reserved (blue) | | | |
 | 10 | Status is never shown by colour alone: every badge also has a word | | | |
 | 11 | The four small company dots can be told apart, and are used only as small markers | | | |
-| 11a | With **Higher contrast** turned on (Your profile), text, borders and the focus outline are stronger, and the pages still look finished | | | |
+| 11a | With **Stronger contrast** turned on (the menu under your name), text, borders and the focus outline are stronger, and the pages still look finished | | | |
 
 ### 3.3 Text
 | # | Check | Light | Dark | Notes |
@@ -82,7 +82,7 @@ Tick each line in both themes. Write any concern in the notes column; a concern 
 | 31 | On the phone, the menu opens as a panel from the side and closes cleanly | | | |
 | 32 | On the phone, tables turn into readable cards | | | |
 | 33 | The phone pages are usable in bright sunlight | | | |
-| 34 | On desktop, the side menu (240 wide) can shrink to icons to give more room | | | |
+| 34 | On desktop, the side menu (232 wide) can shrink to icons to give more room | | | |
 
 ### 3.7 Words on screen
 The writing rules are in the design guide (its section 11). Check the words on the Design preview page and on these screens, each opened from the menu: the sign-in and forgotten-password pages, Home, Leads (the list, the board, New lead and Walk-in customer), Calling, Quotes (the list, the builder and a quote), Duplicates, the Agent Inbox and Agents, Your profile, Team members, Activity log, Companies, Price lists, Catalogue (items and kits), Customers (the list and a customer's page), Imports, Tax rates, Pipelines, Roles and Integration health.
