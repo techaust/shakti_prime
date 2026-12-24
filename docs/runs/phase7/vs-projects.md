@@ -287,6 +287,10 @@ Then `report: vs-projects fixes` with your scores and the list of pictures; seat
 
 **Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; the three migrations after `main`'s last, their journal times too, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); typecheck, lint, unit tests, build. `/projects` stands at its limit: measure first, and take the two looks out of `filter-toggle.tsx` as the reviewer says; no limit rises. The suites and journeys run on GitHub: no database is waited for but for the tests of these points. The report lists the pictures that are new or changed. `report: vs-projects ready`; no further look but the lead's.
 
+### 25-12-2026, the lead: this lane goes on at seat 10
+
+Seat 15's account waits for its usage limit. If its agent comes back, it stops here: seat 10 has the branch.
+
 ## Review
 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
