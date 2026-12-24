@@ -214,6 +214,10 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 - Journeys on a database made new, desktop light, desktop dark and phone: `privacy.spec.ts` 52 passed, none at a second try, and 52 again after the change of words; `leads` and `chief-briefing` in desktop light 33 passed.
 - Pictures opened, each at computer width in light and dark or at phone width: before erasing with an open order and its list open, the choices refused and all made, the last question (with choices, with an order, with neither), erased, what waits, the order still open, what was left erased, the answer, the General Manager's view.
 
+### 24-12-2026, the lead: two faults found on this branch by its neighbour
+
+From `fix/fu-joined-retention`, which stands on this branch: `agent-refusals.test.ts` fails nineteen times, since `privacy.request.erase` needs `seen` and `packages/domain/tests/security/command-inputs.ts` does not give it; and `listPrivacyItems` (`actions/privacy.ts`) is missing from `several-company-reads.ts`. Both belong to this fix round, before its report.
+
 ## Review
 
 ### Review 2 (seat 15, lane 836)
