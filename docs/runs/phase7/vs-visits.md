@@ -401,6 +401,24 @@ Scores on a phone: the day, the week, one visit, crews and time away 9, check a 
 
 **The weight of `/projects`** was 192.7 kB over a limit of 192. Part of it was this slice's: one address brought the whole of `screens/approvals.ts` with it. The addresses now stand apart (`approvals-links.ts`), the steps editor's key too (`step-key.ts`), and one function builds them. It measures 192.0 kB and passes, **with nothing to spare**: the next thing added there needs room made. No limit was raised.
 
+**The security suite**, `pnpm test:security` on the empty database, first and alone, on `d9830bf9e`:
+
+| Workspace | Result |
+|---|---|
+| db | 3,969 passed |
+| domain | 3,741 passed, 6 failed in two files; the run stopped there, before web |
+| web, started by itself afterwards on the same database (`7b18b43cc`) | 940 passed, 3 skipped |
+
+The six were expected values that the two branches' tests met over, and no product code changed for them:
+- `projects.test.ts`, one cause for five: this slice names the file's engineers `00 projects field_engineer`, and the projects' new case still expected the old name; the four cases after it need what it leaves behind.
+- `document-collection.test.ts`: *Ask again* no longer asks a customer for site photos, which the engineer adds (the projects' new rule).
+
+Both files and `approvals-queue.test.ts` then passed on the used database, 94 of 94. The whole suite in one green run is **not** shown yet, and is due on the tree after the next merge.
+
+**Other checks on this tree:** typecheck (web, domain), lint of the folders changed, format, build, and 3,585 web unit tests passed, 1 skipped. Every page is within its weight. The other workspaces' unit tests, the copy lint and the document checks ran on `6b6756e5a`, before the last changes to web and to two tests.
+
+**Still to take in:** `main` with #488 (`63a819c69`), which holds fu-visit-cancelled finished under 0472 and 0473, and the end of `feat/vs-projects`, whose report is not there yet.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
