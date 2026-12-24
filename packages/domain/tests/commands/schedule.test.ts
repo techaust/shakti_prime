@@ -1050,6 +1050,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       await run<ScheduleSlotDto>(manager, proposeSlot, {
         ...input,
         overrideReason: 'the leave was approved in error',
+        seenAway: [{ personId: engineer.id, kind: 'leave' }],
       }),
     ).toMatchObject({ conflicts: [expect.objectContaining({ kind: 'unavailable' })] });
   });
@@ -1228,6 +1229,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const booked = await run<ScheduleSlotDto>(manager, proposeSlot, {
       ...first,
       overrideReason: 'they come back for the visit',
+      seenAway: [{ personId: helper.id, kind: 'leave' }],
     });
     expect(await toldOf(helper)).toBe(1);
     expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
@@ -1336,6 +1338,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     await run(manager, saveCrew, {
       ...joining([lead, helper], crew.id),
       overrideReason: 'they come back for the visit',
+      seenAway: [{ personId: helper.id, kind: 'leave' }],
     });
     expect((await auditOf(crew.id, 'projects.crew.save')).at(-1)?.after).toMatchObject({
       overrideReason: 'they come back for the visit',
@@ -1441,6 +1444,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
         startsAt: at(from, day),
         endsAt: at(to, day),
         overrideReason: 'the customer asked for it',
+        seenAway: [{ personId: helper.id, kind: 'leave' }],
       });
     // Moved ahead for the same person, onto a day of the leave.
     await move('10:00', '11:00');
@@ -1660,6 +1664,124 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     // The daily run takes it off.
     await settle();
     expect(await awayRows(running)).toBe(0);
+  });
+
+  describe('a reason given for another clash', () => {
+    /** The clashes a save was refused for, as `kind` alone, or undefined when it was saved. */
+    const refusedFor = async (command: AnyCommand, input: unknown) => {
+      const refused = await failure(manager, command, input);
+      if (refused.code === undefined) return undefined;
+      expect(refused.code).toBe('conflict');
+      return (refused.details?.conflicts as { kind: string; unavailabilityKind: string | null }[])
+        .map((c) => c.unavailabilityKind ?? c.kind)
+        .sort();
+    };
+
+    it('carries no visit over leave nobody was told of: each save asks again, naming it', async () => {
+      const helper = await person('accounts');
+      const [busy, moving] = [await makeProject(), await makeProject()];
+      const reason = { overrideReason: 'both jobs are short' };
+      const told = { ...reason, seenAway: [{ personId: helper.id, kind: 'leave' }] };
+      const booked = await run<ScheduleSlotDto>(
+        manager,
+        proposeSlot,
+        visit(moving, { engineerId: helper.id }, '16:00', '17:00'),
+      );
+      await run(manager, proposeSlot, visit(busy, { engineerId: helper.id }, '10:00', '11:00'));
+      await approvedLeave(helper, '2097-03-10', '2097-03-11');
+      const both = ['double_booking', 'leave'];
+
+      // Booked anew, proposed or at once.
+      const input = visit(await makeProject(), { engineerId: helper.id }, '10:00', '11:00');
+      for (const command of [proposeSlot, bookVisit]) {
+        expect(await refusedFor(command, { ...input, ...reason })).toEqual(both);
+      }
+      await expect(run(manager, bookVisit, { ...input, ...told })).resolves.toMatchObject({
+        state: 'confirmed',
+        overrideReason: reason.overrideReason,
+      });
+      // Moved onto that hour, and booked where it stands.
+      const place = {
+        entityId: E,
+        slotId: booked.id,
+        engineerId: helper.id,
+        crewId: null,
+        startsAt: at('10:00'),
+        endsAt: at('11:00'),
+      };
+      expect(await refusedFor(moveSlot, { ...place, ...reason })).toContain('leave');
+      await expect(run(manager, moveSlot, { ...place, ...told })).resolves.toBeDefined();
+      const ref = { entityId: E, slotId: booked.id };
+      expect(await refusedFor(confirmSlot, { ...ref, ...reason })).toContain('leave');
+      await expect(run(manager, confirmSlot, { ...ref, ...told })).resolves.toMatchObject({
+        state: 'confirmed',
+      });
+      // What was named with it stays on the trail.
+      expect((await auditOf(booked.id, 'projects.slot.confirm')).at(-1)?.after).toMatchObject({
+        overrideReason: reason.overrideReason,
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ personId: helper.id, unavailabilityKind: 'leave' }),
+        ]) as unknown,
+      });
+    });
+
+    it('nor another person, nor leave when training was named, nor another company’s time away', async () => {
+      const both = await person('accounts', [E, OTHER]);
+      const other = await person('accounts');
+      const project = await makeProject();
+      await approvedLeave(both, '2097-03-10', '2097-03-10', OTHER);
+      const input = {
+        ...visit(project, { engineerId: both.id }, '10:00', '11:00'),
+        overrideReason: 'they come in for an hour',
+      };
+      for (const seenAway of [
+        [],
+        [{ personId: other.id, kind: null }],
+        [{ personId: both.id, kind: 'training' }],
+        // The scheduler is not told that another company's is leave, so the form cannot have been.
+        [{ personId: both.id, kind: 'leave' }],
+      ]) {
+        expect(await refusedFor(proposeSlot, { ...input, seenAway })).toEqual(['unavailable']);
+      }
+      await expect(
+        run(manager, proposeSlot, { ...input, seenAway: [{ personId: both.id, kind: null }] }),
+      ).resolves.toMatchObject({ state: 'proposed' });
+    });
+
+    it('brings nobody into a crew over leave nobody was told of', async () => {
+      const [lead, busy, away] = [
+        await person('field_engineer'),
+        await person('field_engineer'),
+        await person('accounts'),
+      ];
+      const crew = {
+        entityId: E,
+        name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+        leadId: lead.id,
+        memberIds: [lead.id],
+      };
+      const { id: crewId } = await run<CrewDto>(manager, saveCrew, crew);
+      await run(manager, proposeSlot, visit(await makeProject(), { crewId }, '10:00', '11:00'));
+      await run(
+        manager,
+        proposeSlot,
+        visit(await makeProject(), { engineerId: busy.id }, '10:00', '11:00'),
+      );
+      await approvedLeave(away, '2097-03-10', '2097-03-10');
+      const change = {
+        ...crew,
+        crewId,
+        memberIds: [lead.id, busy.id, away.id],
+        overrideReason: 'the first job ends early',
+      };
+      expect(await refusedFor(saveCrew, change)).toEqual(['double_booking', 'leave']);
+      await expect(
+        run<CrewDto>(manager, saveCrew, {
+          ...change,
+          seenAway: [{ personId: away.id, kind: 'leave' }],
+        }),
+      ).resolves.toMatchObject({ memberIds: [lead.id, busy.id, away.id].sort() });
+    });
   });
 
   describe('leave under way', () => {

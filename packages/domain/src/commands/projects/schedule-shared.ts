@@ -3,6 +3,7 @@ import {
   ScheduleSlotDto,
   SUBSIDY_STAGES,
   type ScheduleConflictDto,
+  type SeenAway,
   SubsidyVisitStageSchema,
   type SubsidyVisitStage,
   type UnavailabilityDto,
@@ -547,16 +548,25 @@ export async function checkVisit(
 /**
  * Saving over conflicts (question 6 (a)): a person may, with a reason, which the visit keeps and
  * the audit trail records with the conflicts named; an agent never may, so the Orchestrator only
- * proposes free times. Answers the reason to keep: null when there is no conflict.
+ * proposes free times. The reason covers the time away the form had named (`seenAway`): any other,
+ * such as leave the save alone finds, is named and asked about again. Every time away is held to
+ * it, not leave alone, since another company's is told without its kind. Answers the reason to
+ * keep: null when there is no conflict.
  */
 export function overrideFor(
   ctx: CommandContext,
   conflicts: readonly ScheduleConflictDto[],
-  overrideReason: string | null,
+  given: { overrideReason: string | null; seenAway: readonly SeenAway[] },
   reason: 'schedule_conflict' | 'crew_schedule_conflict' = 'schedule_conflict',
 ): string | null {
   if (conflicts.length === 0) return null;
-  if (overrideReason === null || !isPerson(ctx.principal)) {
+  const { overrideReason, seenAway } = given;
+  const unseen = conflicts.some(
+    (c) =>
+      c.kind === 'unavailable' &&
+      !seenAway.some((s) => s.personId === c.personId && s.kind === c.unavailabilityKind),
+  );
+  if (overrideReason === null || unseen || !isPerson(ctx.principal)) {
     throw new DomainError('conflict', 'the save clashes with another booking', {
       reason,
       conflicts,
