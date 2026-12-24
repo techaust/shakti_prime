@@ -1,8 +1,10 @@
 import type { Account360Dto, AccountLoanRowDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { ErasureWaitsLine } from '../privacy/erasure-waits-line';
 import { AccountScreen } from './account-screen';
 
 // What a customer's page says to whoever reads no lead: neither its leads nor its quotes, which it
@@ -15,7 +17,7 @@ const ID = '01990000-0000-7000-8000-00000000d101';
 function page(
   readsLeads: boolean,
   loan: Partial<AccountLoanRowDto> = {},
-  erasureWaits = false,
+  notice?: ReactNode,
 ): string {
   const view = {
     account: {
@@ -33,7 +35,6 @@ function page(
     ownerName: null,
     canEdit: false,
     readsLeads,
-    erasureWaits,
     quotes: [],
     orders: [],
     ordersWithoutPrices: [],
@@ -61,7 +62,7 @@ function page(
   ];
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <AccountScreen initial={view} companies={{ 1: 'A company' }} loans={loans} />
+      <AccountScreen initial={view} companies={{ 1: 'A company' }} loans={loans} notice={notice} />
     </NextIntlClientProvider>,
   );
 }
@@ -85,11 +86,13 @@ describe('a customer’s page', () => {
     expect(html).toContain(words.account.readOnly);
   });
 
-  it('says that nothing new is written about a person whose erasure waits for an order', () => {
+  it('says before anything else that an erasure of one of its people waits for an order', () => {
     const { title, detail } = en.privacy.customerWaits;
     expect(page(true)).not.toContain(title);
-    expect(page(true, {}, true)).toContain(title);
-    expect(page(false, {}, true)).toContain(detail);
+    const html = page(false, {}, <ErasureWaitsLine />);
+    expect(html).toContain(detail);
+    expect(html.indexOf(title)).toBeGreaterThan(-1);
+    expect(html.indexOf(title)).toBeLessThan(html.indexOf(words.account.company));
   });
 
   it('says a loan’s lender and state, and its amount only when it is given', () => {

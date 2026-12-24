@@ -193,6 +193,11 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Journey paper.pdf')).toHaveCount(0);
     await expect(page.getByText('Mentions this person')).toBeVisible();
     await expect(
+      page.getByText('If you keep this, the other people on this customer can get it', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(
       page.getByText(`Other people on the same customer: ${j.sharedOther}.`),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);

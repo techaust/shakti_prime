@@ -15022,7 +15022,7 @@
       "choose": "Choose for: {what}",
       "named": "Mentions this person",
       "hasGstin": "Has a GSTIN, which may be this person's",
-      "keepNamed": "It mentions this person. If you keep it, the other people on this customer can get it when they ask for a copy of their records.",
+      "keepNamed": "If you keep this, the other people on this customer can get it when they ask for a copy of their records.",
       "hidden": "You can't open this record. An Executive who can open it needs to choose.",
       "hiddenIn": "You can't open this record. An Executive who also works in {company} needs to choose.",
       "onlyUploader": "Only the person who uploaded this file can see it. Ask them whose it is, then choose.",
