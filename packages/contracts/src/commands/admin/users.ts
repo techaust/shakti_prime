@@ -9,7 +9,11 @@ export const EntityRoleInput = z
   .object({
     entityId: EntityIdSchema,
     roleKey: StaffRoleKeySchema,
-    teamId: IdSchema.optional(),
+    /**
+     * The team in that company; null for none. Left out, a person keeps the team they are in there
+     * and a new person has none, so a change of role alone never drops a team.
+     */
+    teamId: IdSchema.nullable().optional(),
   })
   .strict();
 export type EntityRoleInput = z.infer<typeof EntityRoleInput>;

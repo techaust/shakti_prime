@@ -11,6 +11,7 @@ vi.mock('../../actions/agents', () => ({
   completeRoutedWork: vi.fn(),
   dismissSuggestion: vi.fn(),
   listInbox: vi.fn(),
+  recheckAnsweredMessages: vi.fn(),
   rejectSuggestion: vi.fn(),
 }));
 
@@ -63,17 +64,21 @@ function render(item: InboxItemDto): string {
 }
 
 describe('a drafted reply on the Agent Inbox', () => {
-  const sentAt = '2026-11-30T06:00:00.000Z';
+  const asked = {
+    threadId: '01990000-0000-7000-8000-00000000d005',
+    sentAt: '2026-11-30T06:00:00.000Z',
+    wroteAgainAt: null,
+  };
 
   it('shows the message it answers as plain text, whatever the customer typed', () => {
-    const html = render(reply({ body: 'Price? <img src=x onerror=alert(1)>', sentAt }));
+    const html = render(reply({ ...asked, body: 'Price? <img src=x onerror=alert(1)>' }));
     expect(html).toContain(en.agents.inbox.answers);
     expect(html).toContain('Price? &lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img');
   });
 
   it('says so when it was a picture or a file, and shows nothing of a chat not theirs', () => {
-    expect(render(reply({ body: null, sentAt }))).toContain(en.agents.inbox.answersFile);
+    expect(render(reply({ ...asked, body: null }))).toContain(en.agents.inbox.answersFile);
     expect(render(reply(null))).not.toContain(en.agents.inbox.answers);
   });
 });

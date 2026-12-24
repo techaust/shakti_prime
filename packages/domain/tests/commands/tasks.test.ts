@@ -164,7 +164,8 @@ describe('crm.task.create', () => {
   it('a GM gives a task to anyone active who works on leads in the company', async () => {
     const lead = await leadOf(gm);
     const made = await task(gm, lead, { assigneeId: otherTeamConverter, kind: 'nurture' });
-    expect(made).toMatchObject({ assigneeId: otherTeamConverter, teamId: otherTeamId });
+    // The task stands with its lead, which is the GM's and so in no team.
+    expect(made).toMatchObject({ assigneeId: otherTeamConverter, teamId: null });
     await expect(task(gm, lead, { assigneeId: suspended })).rejects.toMatchObject(
       reason('assignee_not_eligible'),
     );

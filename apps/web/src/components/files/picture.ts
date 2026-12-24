@@ -1,5 +1,5 @@
 import type { ActionResult } from '../../actions/result';
-import { settle } from '../screens/settle';
+import { answerLost, settle } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
 
 /**
@@ -87,8 +87,7 @@ export function createPicture(
     if (mine !== turn) return;
     if (!result.ok) {
       const { error, reference } = result;
-      // The server never fails without a reference: this is `settle()`'s word for a lost answer.
-      if (error === 'internal' && reference === undefined) {
+      if (answerLost(result)) {
         change({ step: 'failed', lost: true, mayBeDocument: false });
         return;
       }

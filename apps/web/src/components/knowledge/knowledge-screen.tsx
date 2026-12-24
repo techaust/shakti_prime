@@ -26,7 +26,7 @@ import {
   searchKnowledge,
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
-import { FailureMessage } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 // The dialogs load when they are opened, so the screen ships only the search and the list.
@@ -305,8 +305,11 @@ function mergeFirstPage(
 
 /** Why a file could not be read, in the catalogue's words. */
 function ReasonText({ reason }: { reason: NonNullable<KnowledgeFileDto['errorReason']> }) {
-  const errors = useTranslations('errors');
-  return <p className="text-sm">{errors(reason)}</p>;
+  return (
+    <p className="text-sm">
+      <ErrorFact reason={reason} />
+    </p>
+  );
 }
 
 /** The staff search: a question, then the passages found with the file each comes from. */

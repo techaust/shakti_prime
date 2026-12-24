@@ -27,6 +27,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listSizingPumps } from '../../src/queries/catalogue/list-sizing-pumps';
+import { loadAccount360 } from '../../src/queries/crm/customers';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop } from '../../src/sizing';
 
@@ -477,10 +478,11 @@ function reviewTasks(opportunityId: string) {
         assignee_id: string;
         team_id: string | null;
         state: string;
+        routed_reason: string | null;
         due_at: Date;
         created_by: string;
       }[]
-    >`select id, assignee_id, team_id, state, due_at, created_by from tasks
+    >`select id, assignee_id, team_id, state, routed_reason, due_at, created_by from tasks
         where opportunity_id = ${opportunityId} and kind = 'review' order by created_at, id`,
   );
 }
@@ -535,6 +537,23 @@ async function outOfBoundsSizingBy(opportunityId: string, createdBy: string): Pr
   return id;
 }
 
+/**
+ * The person the rule gives a review no team lead can do: the General Manager of company 1 who has
+ * served longest, whoever other suites left there.
+ */
+async function firstManager(): Promise<string> {
+  const [row] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select uer.user_id as id from user_entity_roles uer
+        join roles r on r.id = uer.role_id and r.key = 'general_manager'
+        join principals p on p.id = uer.user_id and p.kind = 'user'
+        join users u on u.id = uer.user_id and u.status = 'active'
+       where uer.entity_id = 1 order by uer.created_at, uer.user_id limit 1`,
+  );
+  if (!row) throw new Error('no General Manager in company 1');
+  return row.id;
+}
+
 /** A person with `roleKey` on `team` in company 1, and their principal. */
 async function teamMember(
   roleKey: 'tele_caller_cc' | 'sales_team_lead',
@@ -549,8 +568,27 @@ describe('crm.sizing.record on the timeline and for review', () => {
   let reviewTeamId: string;
   let reviewCaller: Principal;
   let teamLeadId: string;
+  let managerId: string;
+
+  /** The one review of the lead went to the manager, on the lead's team, and says why. */
+  const wentToTheManager = async (opportunityId: string) => {
+    const [lead] = await asMigrator(
+      (m) => m<{ team_id: string | null }[]>`
+        select team_id from opportunities where id = ${opportunityId}`,
+    );
+    expect(await reviewTasks(opportunityId)).toMatchObject([
+      {
+        assignee_id: managerId,
+        team_id: lead?.team_id,
+        state: 'open',
+        routed_reason: 'no_team_lead',
+      },
+    ]);
+  };
 
   beforeAll(async () => {
+    await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
+    managerId = await firstManager();
     reviewTeamId = await createTestTeam(1, 'sizing review team');
     // The person who records the sizing (own scope) and the team lead who reviews it.
     const member = await createTestUser([
@@ -586,6 +624,7 @@ describe('crm.sizing.record on the timeline and for review', () => {
       assignee_id: teamLeadId,
       team_id: reviewTeamId,
       state: 'open',
+      routed_reason: null,
       created_by: reviewCaller.id,
     });
     expect(task?.due_at.toISOString()).toBe(first.createdAt);
@@ -625,11 +664,139 @@ describe('crm.sizing.record on the timeline and for review', () => {
     expect(await reviewTasks(id)).toHaveLength(1);
   });
 
-  it('opens none for a lead whose team has no team lead', async () => {
+  it('goes to a General Manager when the lead’s team has no team lead, once', async () => {
     const id = await newLead();
     const dto = SizingDto.parse(await run(caller, recordSizing, deepPumpSizing(id)));
     expect(dto.inBounds).toBe(false);
-    expect(await reviewTasks(id)).toEqual([]);
+    await wentToTheManager(id);
+    // The manager's open review stands for the next sizing too.
+    await run(caller, recordSizing, deepPumpSizing(id));
+    await wentToTheManager(id);
+    expect(await timeline(id, 'task_created')).toHaveLength(1);
+  });
+
+  it('says that nobody is there to review, at the save and on the customer until one is', async () => {
+    const id = await newLead();
+    const recorder = await createTestPrincipal('executive');
+    const rollback = new Error('rollback');
+    // Everyone else who could review suspended for the length of one transaction, never kept: in a
+    // request for every company, since a person who works in several is changed only in such a one.
+    const work = asPrincipal(recorder, async (context) => {
+      const record = async (input: RecordSizingInput) =>
+        SizingDto.parse(await runCommand(recordSizing, { context, audit, outbox }, input));
+      const unreviewed = async () => {
+        const [o] = (await context.tx.execute(
+          sql`select account_id from opportunities where id = ${id}`,
+        )) as unknown as { account_id: string }[];
+        const page = await loadAccount360(context, { accountId: o?.account_id, entityId: 1 });
+        return page.leads.find((l) => l.id === id)?.unreviewedSizings;
+      };
+      await context.tx.execute(sql`
+        update users u set status = 'suspended'
+         where u.id <> ${recorder.id} and u.status = 'active'
+           and exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                        where uer.user_id = u.id and uer.entity_id = 1
+                          and r.key in ('general_manager', 'executive'))`);
+      const alone = await record(deepPumpSizing(id));
+      // The recorder holds no role row here, and the lead's team has no team lead.
+      expect(alone).toMatchObject({ inBounds: false, nobodyToReview: 'nobody' });
+      expect(await latestSizing(context, { entityId: 1, opportunityId: id })).toEqual(alone);
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'nobody' }]);
+      // Within limits: nothing to review, and the page stops saying it.
+      const within = await record(pumpSizing(id, pumpId));
+      expect(within).not.toHaveProperty('nobodyToReview');
+      expect(await unreviewed()).toEqual([]);
+      // Outside them again, now with a General Manager there: somebody is asked.
+      await record(deepPumpSizing(id));
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'nobody' }]);
+      await context.tx.execute(sql`update users set status = 'active' where id = ${managerId}`);
+      // Until the size is worked out again, the page says that somebody can review it by now.
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'someone_now' }]);
+      expect(await record(deepPumpSizing(id))).not.toHaveProperty('nobodyToReview');
+      expect(await unreviewed()).toEqual([]);
+      throw rollback;
+    });
+    await expect(work).rejects.toBe(rollback);
+  });
+
+  it('goes to an Executive when the company has no General Manager, and to nobody when only the recorder is left', async () => {
+    const id = await newLead(reviewCaller);
+    await asMigrator((m) => m`update opportunities set team_id = null where id = ${id}`);
+    const sizingId = await outOfBoundsSizingBy(id, reviewCaller.id);
+    const executive = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const rollback = new Error('rollback');
+    // Every manager of the company suspended for the length of one transaction, never kept: the
+    // definer reads its caller from the settings, so it is called with the caller's.
+    const ask = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update users u set status = 'suspended' where u.id <> ${executive.id}
+                   and exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                                where uer.user_id = u.id and uer.entity_id = 1
+                                  and r.key in ('general_manager', 'executive'))`;
+        await tx`select set_config('app.user_id', ${reviewCaller.id}, true),
+                        set_config('app.role', 'tele_caller_cc', true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', 'crm.lead.write:own', true)`;
+        const review = () =>
+          tx`select assignee_id, team_id, opened, routed_reason
+               from app.open_sizing_review(${sizingId}, ${newId()}, now())`;
+        expect([...(await review())]).toEqual([
+          { assignee_id: executive.id, team_id: null, opened: true, routed_reason: 'no_team_lead' },
+        ]);
+        await tx`update users set status = 'suspended' where id = ${executive.id}`;
+        expect([...(await review())]).toEqual([]);
+        throw rollback;
+      }),
+    );
+    await expect(ask).rejects.toBe(rollback);
+  });
+
+  it('says why nobody reviews it by what would help, and nothing to whoever cannot read the lead', async () => {
+    const id = await newLead(reviewCaller);
+    const empty = await createTestTeam(1, 'sizing team without a lead');
+    const led = await createTestTeam(1, 'sizing team with its lead');
+    const lead = await teamMember('sales_team_lead', led);
+    const executive = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const sizingBy = new Map<string, string>();
+    for (const recorder of [reviewCaller, lead, executive]) {
+      sizingBy.set(recorder.id, await outOfBoundsSizingBy(id, recorder.id));
+    }
+    const rollback = new Error('rollback');
+    const ask = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update users u set status = 'suspended'
+                  where u.id not in (${executive.id}, ${lead.id})
+                    and exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                                 where uer.user_id = u.id and uer.entity_id = 1
+                                   and r.key in ('general_manager', 'executive', 'sales_team_lead'))`;
+        await tx`select set_config('app.user_id', ${executive.id}, true),
+                        set_config('app.role', 'executive', true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', 'crm.lead.read:entity', true)`;
+        const why = async (team: string | null, recorder: string) => {
+          await tx`update opportunities set team_id = ${team} where id = ${id}`;
+          const [row] = await tx<{ why: string | null }[]>`
+            select app.sizing_review_gap(${sizingBy.get(recorder) ?? ''}) as why`;
+          return row?.why;
+        };
+        expect(await why(null, reviewCaller.id)).toBe('someone_now');
+        // The only Executive sized a lead with no team; a team lead is in the company.
+        expect(await why(null, executive.id)).toBe('no_team');
+        expect(await why(empty, executive.id)).toBe('only_recorder');
+        expect(await why(led, executive.id)).toBe('someone_now');
+        expect(await why(led, lead.id)).toBe('someone_now');
+        await tx`update users set status = 'suspended' where id = ${executive.id}`;
+        expect(await why(led, lead.id)).toBe('only_recorder');
+        expect(await why(empty, reviewCaller.id)).toBe('nobody');
+        await tx`select set_config('app.permissions', 'crm.lead.read:own', true)`;
+        expect(await why(empty, reviewCaller.id)).toBeNull();
+        await tx`select set_config('app.permissions', 'crm.lead.read:entity', true),
+                        set_config('app.entity_ids', '{2}', true)`;
+        expect(await why(empty, reviewCaller.id)).toBeNull();
+        throw rollback;
+      }),
+    );
+    await expect(ask).rejects.toBe(rollback);
   });
 
   it('lets a caller open a review only for their own sizing that is out of bounds', async () => {
@@ -666,20 +833,20 @@ describe('crm.sizing.record on the timeline and for review', () => {
     await expect(open(reviewCaller, dto.id)).rejects.toMatchObject(notTheCallers(dto.id));
   });
 
-  it('records an out-of-bounds sizing of a lead with no team and opens no review', async () => {
+  it('goes to a General Manager for a lead with no team', async () => {
     const id = await newLead(reviewCaller);
     await asMigrator((m) => m`update opportunities set team_id = null where id = ${id}`);
     await run(reviewCaller, recordSizing, deepPumpSizing(id));
-    expect(await reviewTasks(id)).toEqual([]);
+    await wentToTheManager(id);
   });
 
-  it('opens none when the team’s only team lead is not active', async () => {
+  it('goes to a General Manager when the team’s only team lead is not active', async () => {
     const team = await createTestTeam(1, 'sizing team with a suspended lead');
     await teamMember('sales_team_lead', team, { status: 'suspended' });
     const member = await teamMember('tele_caller_cc', team);
     const id = await newLead(member);
     await run(member, recordSizing, deepPumpSizing(id));
-    expect(await reviewTasks(id)).toEqual([]);
+    await wentToTheManager(id);
   });
 
   it('never asks the recorder to review their own sizing', async () => {
@@ -688,7 +855,7 @@ describe('crm.sizing.record on the timeline and for review', () => {
     const lead = await teamMember('sales_team_lead', team);
     const id = await newLead(await teamMember('tele_caller_cc', team));
     await run(lead, recordSizing, deepPumpSizing(id));
-    expect(await reviewTasks(id)).toEqual([]);
+    await wentToTheManager(id);
   });
 
   it('asks the other team lead when the longest-serving one recorded the sizing', async () => {

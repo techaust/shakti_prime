@@ -190,10 +190,14 @@ test.describe('the wrong-password email’s button', () => {
     await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
     await waitForBotCheck(page);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL((url) => url.pathname === '/settings/profile');
+    await page.waitForURL(
+      (url) => url.pathname === '/settings/profile' && url.hash === '#change-password',
+    );
     await expect(page.getByRole('heading', { name: 'Change your password' })).toBeVisible();
     // Signed in already, the same button goes straight there.
     await page.goto(`${pathname}${search}`);
-    await page.waitForURL((url) => url.pathname === '/settings/profile');
+    await page.waitForURL(
+      (url) => url.pathname === '/settings/profile' && url.hash === '#change-password',
+    );
   });
 });

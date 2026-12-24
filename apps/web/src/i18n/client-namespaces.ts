@@ -51,6 +51,9 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    'teams',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
@@ -67,8 +70,8 @@ export const CLIENT_SCOPES = {
     'sizing',
   ],
   '/catalogue': ['catalogue', 'common'],
-  // U1 vendors and supplier quotes.
-  '/procurement': ['common', 'files', 'procurement', 'scan'],
+  // U1 vendors and supplier quotes; the question before an order is left unsaved.
+  '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
@@ -89,8 +92,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words.
-  '/expenses': ['expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -183,15 +186,18 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['targets'],
+  '/targets': ['common', 'targets'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;

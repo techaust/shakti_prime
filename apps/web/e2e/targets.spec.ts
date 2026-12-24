@@ -150,15 +150,15 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
   });
 });
 
-test.describe('a caller with no target', () => {
+test.describe('a caller in no team', () => {
   test.use(signedInAs('snapshotCaller'));
 
-  test('is told in plain words that none is set', async ({ page }) => {
+  test('is told in plain words why none is set, and who can help', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Your targets', level: 2 })).toBeVisible();
     await expect(
       page.getByText(
-        'No target is set for you yet. Your team lead sets your targets, and they show here with your progress.',
+        'No target can be set for you until you are in a team. Ask an Executive to add you to one.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
