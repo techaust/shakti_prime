@@ -668,3 +668,6 @@ All tried on the database, unless it says read.
 - No screen, picture, wording, dark theme or phone width, which are seat 2's; no server action through a signed-in session, and no file's short-lived address.
 - No typecheck, lint, unit test, build, page budget or security suite of my own.
 - The packs for the electricity company, the handover kit and the job cost sheet: their file rules are read, not tried.
+
+### 24-12-2026 (UTC), seat 14 (lane 1006): check of the fixes
+In progress. On the database, so far: D1 to D6 hold with two people at once.
