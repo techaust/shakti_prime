@@ -60,7 +60,8 @@ function useCodeForm(send: (previous: FormState, form: FormData) => Promise<Form
     {},
   );
   const feedback = useFormFeedback(state, '#code');
-  const wrong = state.error === 'code_incorrect' || state.error === 'backup_code_incorrect';
+  const refused = state.error;
+  const wrong = refused === 'code_incorrect' || refused === 'backup_code_incorrect';
   return {
     form: {
       ref: feedback.formRef,
@@ -70,7 +71,7 @@ function useCodeForm(send: (previous: FormState, form: FormData) => Promise<Form
     pending,
     wrong,
     errorId: feedback.errorId,
-    error: wrong ? sayError(state.error) : undefined,
+    error: wrong ? sayError(refused) : undefined,
     notice: wrong ? null : (
       <FormNotice
         id={feedback.errorId}
