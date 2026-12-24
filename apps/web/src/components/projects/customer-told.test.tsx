@@ -88,7 +88,9 @@ async function answerWith(reason: string, submit: string): Promise<void> {
   const box = document.querySelector('textarea');
   if (box === null) throw new Error('no reason to give');
   await acted(() => {
-    box.value = reason;
+    // The browser's own setter, so that a box React holds hears of it as of a key pressed.
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(box, reason);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await click(button(submit, dialog()));
 }
