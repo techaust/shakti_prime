@@ -5,9 +5,9 @@
 | Branch | `fix/fu-erase-own` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026; the screen and the journeys by seat 8, Opus 5.6 at high, 24-12-2026 |
-| State | the fix round: review 2 mended (seat 8, 24-12-2026); the whole suite and the journeys to run, review 1 to come |
-| Next step | a fresh database for the whole suite; the first review's findings |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026; the screen, the journeys and the fix round by seat 8, Opus 5.6 at high, 24-12-2026 |
+| State | the fix round: review 2 mended and checked (seat 8, 24-12-2026); review 1 to come |
+| Next step | the first review's findings, then the prep (the Linux baselines) |
 
 ## Brief
 A person asks for their data to be erased. When theirs is the only person on the customer, everything goes. When others are on it, `app.erase_privacy_subject()` erases the person's own record and number and leaves the customer. What was only theirs then stays: a note with their name and number, a bill in their name, an upload never filed, and with a full record their identity papers. The next person's copy of their data lists them, the last four digits of an Aadhaar number among them. Seat 7 tried it on 23-12-2026 (`fu-joined-customers.md`, lane 718, finding N2, with N3). It is so on `main` too, for two people typed into one customer, with no join.
@@ -194,6 +194,7 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 - A press on *Keep* or *Erase* that failed after an earlier one was saved went back to what the page was read with, not to what was saved: the last question could have counted it wrong. It now goes back to the last choice saved (a case, seen to fail).
 - The case's page stood at 189.5 of 189 kB with all this. No limit is raised: what a case says of itself is now drawn on the server (`case-facts.tsx`), as what an erasure tells already was (`erasure-told.tsx`), and the list of choices loads for an erasure in hand alone. It now loads 185.8 kB.
 - The pictures showed three faults of words: *(On the customer …* with a capital inside brackets, an open order's rule said three times in one question, and a customer's name twice in its own row. Mended, and the pictures taken and opened again.
+- The two faults the lead sent (its note below) are mended, with a third beside them: `command-inputs.ts` gave `privacy.request.item.choose` a `recordId`, and the command takes `recordIds`. `listPrivacyItems` stands in `several-company-reads.ts` under a reason of its own: a definer answers which records are asked about, for a grant over whole companies; a role with only a team's customers would see a teammate's record named as one they may not open, and would miss the names of the other people. No other list or fixture gives either command an input without `seen` or `recordIds`.
 - `main` brought `tasks.routed_reason`; the list of point 1 (`PRIVACY_SHARED`) stopped the suite until it had its place there, as a code. None of `main`'s migrations to 0460 redefines a function of this slice, and none of this slice's functions asks for a team.
 
 **Decisions the findings did not settle**
@@ -211,6 +212,9 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 **Checks**
 - On the merge of `main` at `bbf2ef661` (migrations 0461 and 0462): `pnpm typecheck` of every workspace, lint of every folder touched, `format:check`, `copy-lint`, `db:generate` with no change, `db:docs`, `machines:docs`, build and page budget; web's `components/privacy`, `screens` and the case's page 713 passed.
 - Before that merge, on the slot's database with the functions put in by hand: `shared-erasure`, `joined-erasure`, `privacy`, `privacy-coverage` 141 passed; db `privacy-items`, `privacy-shared`, `privacy-coverage`, `grants`, `enum-sync` green but for the column above, mended since; domain's state machines 2,150 passed.
+- `pnpm test:security` on `b0bdea438`, on a database of its own (54333: all six addresses pointed there; it holds 237 cases and 1,392 users of the suites, and the journeys' database got no row after 10:35 UTC, seven minutes before the suite began): db 3,923 passed; domain 3,503 passed and 20 failed, 19 in `agent-refusals` and 1 in `several-company-reads`, both of them the faults above; it stopped there, before web.
+- After they were mended, on the same database: the whole `tests/security` folder of domain (9 files) 262 passed, and the web part 904 passed, 3 skipped. Only test files changed between, so the other files of domain were not run again.
+- Unit tests of every workspace, none from the cache: web 3,168 passed and 1 skipped, domain 4,440, contracts 382, db 242, ui 253, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20.
 - Journeys on a database made new, desktop light, desktop dark and phone: `privacy.spec.ts` 52 passed, none at a second try, and 52 again after the change of words; `leads` and `chief-briefing` in desktop light 33 passed.
 - Pictures opened, each at computer width in light and dark or at phone width: before erasing with an open order and its list open, the choices refused and all made, the last question (with choices, with an order, with neither), erased, what waits, the order still open, what was left erased, the answer, the General Manager's view.
 
