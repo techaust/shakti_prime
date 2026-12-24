@@ -408,6 +408,7 @@ describe('workshop defaults', () => {
       retention: {
         unqualifiedLeadMonths: 24,
         importReconciliationDays: 30,
+        unusedFileDays: 60,
         importFileOpenDays: 7,
         webhookPayloadDays: 30,
         webhookRowDays: 90,

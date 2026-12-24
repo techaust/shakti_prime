@@ -165,7 +165,7 @@ describe('files.printed_keys.record', () => {
     resumeKey,
   });
 
-  it('is the worker’s alone, and keeps where a run stopped', async () => {
+  it('is the worker’s alone, never for a company outside the request, and keeps where a run stopped', async () => {
     const key = `1/quote_pdf/${newId()}.pdf`;
     await expect(run(executive, recordPrintedKeys, input(key))).rejects.toMatchObject({
       code: 'forbidden',

@@ -128,12 +128,10 @@ async function sweepPrintedKeys(
     pool: 'app_user',
   });
   const unnamed = (keys: readonly string[]) =>
-    executeQuery(
-      principal,
-      scope,
-      (ctx) => printedKeysUnnamed(ctx, entityId, store.bucket, keys),
-      { name: 'files.printed_keys.unnamed', pool: 'app_user' },
-    );
+    executeQuery(principal, scope, (ctx) => printedKeysUnnamed(ctx, entityId, store.bucket, keys), {
+      name: 'files.printed_keys.unnamed',
+      pool: 'app_user',
+    });
   const oldest = startedAt.getTime() - PRINTED_KEY_MIN_AGE_MS;
   let folder = folderAt(resumed);
   let last = resumed;
@@ -245,7 +243,7 @@ export async function sweepUnnamed(deps: UnnamedSweepDeps): Promise<UnnamedSweep
     const { principal, scope } = turnOf(entityId);
     const before = new Date(started - UNUSED_AFTER_MS).toISOString();
     try {
-      for (let more = true; more && !filesSpent(); ) {
+      for (let more = true; more && !filesSpent();) {
         const step = await executeCommand(principal, scope, retireUnusedFiles, {
           entityId,
           before,
