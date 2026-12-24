@@ -5,9 +5,9 @@
 | Branch | `fix/fu-joined-retention` on GitHub, from `main`; the build takes `main` again once both slices it needs are there |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026 |
-| State | the review's fixes done, 24-12-2026 (lane 959) |
-| Next step | seat 7 looks again; then the prep takes `main` (#489 and later), moves the two migrations after its last, and `fix/fu-erase-own` merges first |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026; the last mends by seat 16 (lane 1060), Opus 5.6 at high, 24-12-2026 |
+| State | the last mends N1 to N5 done and checked, 24-12-2026 (seat 16, lane 1060); not yet ready for `main` |
+| Next step | the same lane, once `report: fu-erase-own ready` stands: that branch, then `main`, taken in; the two migrations after the last; `report: fu-joined-retention ready` |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -367,6 +367,74 @@ My version of R5 stands in commit `9e060497a`: `app.agent_words_gone()`, `app.re
 **N1 to N5 now, N2 and N3 too, though both are older:** a customer who rang or wrote today is never blanked tonight. N3: the inbound call keeps which number of whose it was (`contact_phone_id`, when one person has it; when several have it, each of them counts as in contact), and the test goes through the real command, not SQL. N2: a message on a number counts for every customer who has that number, whatever became of the duplicate card. N1 in the shared list that both ways of emptying use, so a chat photo is no special case.
 
 **Then this branch is made ready, by the same lane.** It stands on `fix/fu-erase-own`, whose last mends are being made (`report: fu-erase-own ready`): take that in when it is there, then `origin/main` (with #489 to #491) by a merge commit; migrations after its last, journal times too, `pnpm db:generate` finding nothing, `pnpm db:docs`; every function redefined compared with the text that stands after those merges. Typecheck, lint, unit tests, build; the whole suites run on GitHub. `report: fu-joined-retention ready`; no further look but the lead's. `fix/fu-erase-assistants` stands on this.
+
+### 24-12-2026, the builder: the last mends, N1 to N5
+Slice builder, Opus 5.6 at high, seat 16 (lane 1060), in the worktree on the cloud VM (Postgres 54331, new and empty at the start). I did not build this slice before. No skill loaded, no server started, nothing left running. **Part 2, ready for `main`, waits:** `report: fu-erase-own ready` does not stand on `origin/fix/fu-erase-own` yet, so neither that branch nor `main` is taken in, and this is not the `ready` report.
+
+**Not run, or not proven**
+- **0477's last text has not run from empty.** The database was migrated with the text as I found it; my text was put on it by hand, with the recorded hash. At the end every function of 0477 there equalled the file, comments aside. A fresh database is the proof, and part 2 needs one.
+- The whole domain and web suites, `pnpm build`, `js-budget`, `copy-lint` and the whole lint: with part 2. Journeys: no screen or word of the app changed. The secret scan: no docker here.
+- One whole run of `packages/db` had one failure, mended since (below); that file alone was run again, not the whole.
+
+| | What was done | The test, and that it failed before | The other way round |
+|---|---|---|---|
+| N1 | `anonymise_stale_leads()` makes one list of every file it empties, papers and chat photos, those whose bytes went before among them; the statement on the name and the one on the last digits both go by it | "the last digits of a photo in a chat, whose bytes the media job removed before", through the real `messaging.media.expire`: failed | A photo with its bytes still there keeps its digits until the sweep; the photo of a customer who stays keeps them |
+| N2 | `app.retention_chats()`: the chats tied to the customers and every chat on a number of theirs, in any company, whoever's it is. The contact list and the clean-up's hold both ask it. Only the chats tied to them are emptied, as before | Two customers with one number and a card dismissed long ago; a customer of a sister company; a sister company where nobody has the number: failed, all by the real `messaging.inbound.record`. Two people of one customer, and a person put away, passed before | A customer whose number is the same digits without the country's goes the same night; the others go once the message is old |
+| N3 | The call to the menu names the number (`contact_phone_id`) when one person of the company has it. Everyone else with the number, in any company, has the day of their number's row moved (`app.number_rang()`), which already counted. A missed call does the same for those it does not name | The same five cases for a call to the menu, and for a missed call, by the real `calls.inbound_call.record`; and what the call names in each: 9 of the 10 contact cases failed, the tenth being a missed call of two people of one customer | As N2. And the call's own provider id leaves with the customer it names, not another's |
+| N4 | The clean-up also holds the customers' `documents` rows, `skip locked` | "a paper being taken off", by the real command held open on a second connection: failed (the clean-up waited 10 s at the delete and the customer was counted as failed) | Taken back, they go the same night; a customer beside them with nothing running is not held up |
+| N5 | The two lines of DATABASE, and the others the mends touch: `stale_leads`, `anonymise_stale_leads`, the two call definers, `provider_calls`; SECURITY's `calls.process`; `phase2.md`; FIN-2 of the workshop pack; two schema comments. `import_rows` is among the list's `ignores`, and the register's search now finds a table by `created_id`, so it cannot be forgotten again | The register's own test | – |
+
+**Beyond the letter of the mends**
+- **The numbers and the chats by number are held too**, since they are sources now: a call or a message being recorded as the clean-up arrives keeps the group for the night (three cases, two connections; all failed before). A call that comes while the clean-up holds the customer waits, and is then recorded naming nobody, rather than refused by its foreign key.
+- **Each rule taken out alone, 15 of them,** and a test seen to fail each time.
+- One new case in the list's own test: a message in a chat tied to them whose number is no longer theirs.
+
+**Who sees more: nobody.** What reads a call's `contact_phone_id`: the call's policy goes by its lead, and a call to the menu has none, so no person or assistant reads it; the call bar and `accountIds` still come from `app.inbound_call_customers()`, unchanged; the dial, DND and consent checks read the number from the lead, never from a call; the person's copy takes only calls with a written result; the erasure's lists join the lead. A sister company's customer is never named on the call, only its number's day moves, and no screen shows that day.
+
+**Definers changed:** `record_inbound_call()` (one more argument, the number, so the old one is dropped; from 0196), `record_missed_call()` (one statement added; from 0457) and `anonymise_stale_leads()`. Each keeps its permission, company check, refusals, grants and empty `search_path`. `retention_chats()` and `number_rang()` are new, no definers, and run by no request role. Both call definers now stand in `shared-writes.ts`, and the clean-up in the Phase 4 sweep, since it now names `documents` itself, where every kind of caller without the permission is tried against it.
+
+**Tests touched:** five calls of `record_inbound_call()` in `packages/db/tests/security/inbound-calls.test.ts` pass the number; the case "a call with their number and no lead" lost its SQL and is the real command alone; `age()` also moves back the chats on the customers' numbers. No assertion was changed.
+
+**Plans at volume**, in a transaction taken back: 40,000 customers, 40,000 chats (4,000 of them nobody's), papers and calls, 80,000 messages, 120,000 audit rows, 2,000 live joins, while another lane worked.
+
+| Statement, for a group of three | Reads by | Time |
+|---|---|---|
+| The chats of the customers and of their numbers | `whatsapp_threads_account_idx`; `contact_phones_contact_e164_unique`, then `whatsapp_threads_wa_idx` | 0.14 ms |
+| The messages of those chats | the chat and time index of the filled partition; sequential on partitions of 0 to 29 rows | 0.08 ms |
+| The hold of the papers; of the numbers | `documents_account_idx`; `contact_phones_contact_e164_unique` | 0.06; 0.04 ms |
+| The calls' ids | `provider_calls_opportunity_started_idx` or `provider_calls_contact_phone_idx` | 1.7 ms with its triggers |
+| The last digits | the files' ids | 0.05 ms |
+| Everyone else with a number that rang | `contact_phones_e164_idx` | 0.9 ms with its triggers |
+
+| The job | Now | With the functions as I found them |
+|---|---|---|
+| The look over 250 never joined; 250 groups of three | 0.30 to 0.35 s; 0.91 s | 0.28 to 0.31 s; 0.85 to 0.88 s |
+| Their batch: 250 leads; 750 leads, 500 joined | 3.8 s; 9.4 s | 4.2 s; 10.9 s |
+
+The second column ran after the first in the same transaction, so read it as "no slower", not "faster". A step of the largest kind takes about 10.3 s of the 20 left to the last one. The batch by itself is close to the lead's 10 s, with the old text as well.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Domain, 18 files: retention, erasure, privacy, calls, dial, documents, chats, media, merges | 527 passed (527) |
+| `packages/db`, whole | 3984 passed, **1 failed** (3985): the Phase 4 sweep asked for the clean-up on its list. Added; that file, 71 passed (71) |
+| Web, 9 files: inbound calls, the clean-up, sweeps, chats, privacy | 176 passed (176) |
+| Whole typecheck; lint of `packages/db` and `packages/domain`; `format:check`; `db:generate` | clean; clean; clean; no changes |
+| Unit tests: contracts, db, domain | 382; 249; 4469 |
+| `check-doc-links.py` | 1 broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s |
+
+**For the lead: left, and not mine to decide**
+- **A chat that is nobody's keeps the number and the words when its customers go.** Now that a message there keeps them, they go only once it is 24 months silent; the chat itself then stays, since nothing ties it to them. Older; the owner's decision of 24-12-2026 reads as if it should go with the last of them.
+- **The media job itself still leaves the last digits** on the photos of customers who stay and of chats that are nobody's. The brief says not to touch that job.
+- **The audit row of an inbound call keeps the provider's id of the call** (`callSid` in its input) after the customer is gone, though the call's own row loses it. Older, for the erasure as well.
+
+#### For fix/fu-erase-own, from the last mends
+- **N1:** an erasure needs the same for a chat photo or a paper whose bytes went before it: take `lastFour` from every file it empties that is deleted and not `bytes_pending`.
+- **N3:** a call to the menu may now name the erased person's number and has no lead. The erasure's lists join the lead, so they pass it by: the foreign key clears its number, and its `provider_call_sid` stays. `anonymise_stale_leads()` shows the statement. The copy of a person's records does not list such a call either.
+- Nothing of the erasure's own functions is changed here.
+
+#### For fix/fu-erase-assistants, from the last mends
+It holds this slice's two migrations as they were, renamed. 0477 was edited in place, so its database must be made new after it takes this branch in. The list of chats that count (`app.retention_chats()`) is wider than the chats that are emptied (`v_threads`): the words it clears belong to the second.
 
 ## Review
 ### Review by data (seat 7)
