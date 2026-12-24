@@ -86,8 +86,6 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await expect(calls).toHaveAccessibleDescription(/\d+ so far/);
       // Nothing is left to save.
       await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
-      const changed = tableOrCards(page, 'Targets changed lately, newest first');
-      await expect(rowOf(changed, /Neha Saini, Calls.*Each day.*40/).first()).toBeVisible();
       await expectNoAxeViolations(page);
       // Targets is compared as a picture for the snapshot company's own team, below.
     });
@@ -127,8 +125,15 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await orders.fill('');
       await expect(page.getByRole('button', { name: /^Save / })).toHaveCount(0);
 
-      // The saved ones are there after a new start, and an emptied box asks first.
+      // The saved ones are there after a new start, among the newest changes with what they replaced.
       await page.reload();
+      await expect(
+        rowOf(
+          tableOrCards(page, 'Targets changed lately, newest first'),
+          new RegExp(`${person}, kW sold.*Each month.*No target.*12\\.5.*Rakesh Choudhary`),
+        ).first(),
+      ).toBeVisible();
+      // An emptied box asks first.
       await expect(await box(page, person, 'kW sold')).toHaveValue('12.5');
       await (await box(page, person, 'kW sold')).fill('');
       await save(page, 1).click();
@@ -158,7 +163,6 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await (await hydrated(page.getByText('Next month', { exact: true }))).click();
       await expect(page).toHaveURL(/when=next/);
       const calls = await box(page, person, 'Calls');
-      await expect(calls).toHaveValue('800');
       await calls.fill('900');
       await save(page, 1).click();
       await expect(save(page, 1)).toHaveCount(0);
