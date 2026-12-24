@@ -107,6 +107,7 @@ On `a33cc766c`, the final code:
 | `pnpm typecheck --force` | 12 of 12 tasks, none from the cache |
 | ESLint on `packages/domain`, `packages/contracts`, `apps/web/src`, `apps/web/tests`, `apps/tally-connector` | clean |
 | `format:check`, `copy-lint` | clean |
+| `check-doc-links.py` | one missing link, `fu-label-files.md` to `docs/status-23-12`, which is `main`'s and not this slice's |
 | Unit tests | contracts 382; domain 4,440; web 3,334 and 1 skipped; connector 151 and 1 skipped |
 | `pnpm build`, `js-budget` | pass; every page within its budget (138 pages) |
 | On Postgres, the test files touched | domain, 8 files: 141 passed; web `actions.test.ts`: 48 passed |
@@ -115,7 +116,7 @@ On `a33cc766c`, the final code:
 
 Journeys on a new database, computer light, computer dark and phone, pictures not compared: teams, mail, admin, hr and handover 112 passed, 54 skipped (emails are light only); schedule, visits and project-visits 40 passed. They ran on the builds of `71e66730d` and `ef70fd250`, before the last merge.
 
-Plans: no query changed; a count of leads is only left out when its reader may not see them all. They are being measured.
+Plans: no query changed; a count of leads is only left out when its reader may not see them all. Measured with `tests/spike/teams-explain.ts` as an Executive, who gets every count (40 teams, 600 people and 1,500 leads added and rolled back): 12 statements, `EXPLAIN (ANALYZE)` between 0.05 and 34.7 ms each. The planner knows nothing of rows never committed, so the plans are those of small tables.
 
 **Runs that failed, and how each was settled**
 
