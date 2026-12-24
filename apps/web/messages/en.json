@@ -10995,7 +10995,8 @@
         "closed": "Settled",
         "rejected": "Turned down"
       },
-      "findClaim": "Customer, serial or claim number"
+      "findClaim": "Customer, serial or claim number",
+      "hintClaim": "Name, serial, number"
     },
     "empty": {
       "with_us": {
@@ -15567,7 +15568,9 @@
       "reused": "Used on a dispatch",
       "scrapped": "Written off",
       "findReturn": "Customer, serial or return number",
-      "findLeftover": "Customer, item or serial number"
+      "hintReturn": "Name, serial, number",
+      "findLeftover": "Customer, item or serial number",
+      "hintLeftover": "Name, item, serial"
     },
     "empty": {
       "to_do": {

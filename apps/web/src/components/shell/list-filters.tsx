@@ -22,6 +22,8 @@ export interface ListSearch {
   param: string;
   /** What it finds, as its name and in the empty box: "Find an order". */
   label: string;
+  /** What stands in the empty box when the label is too long for it. */
+  hint?: string;
   /** The least number of letters the list's search takes. */
   least: number;
 }
@@ -138,7 +140,7 @@ export function ListFilters({
               type="search"
               value={typed}
               aria-label={search.label}
-              placeholder={search.label}
+              placeholder={search.hint ?? search.label}
               aria-describedby={short ? note : undefined}
               onChange={(event) => {
                 setTyped(event.target.value);

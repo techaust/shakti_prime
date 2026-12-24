@@ -178,6 +178,7 @@ export default async function ReturnsPage({
         search={{
           param: 'q',
           label: t(ask.view === 'leftovers' ? 'filters.findLeftover' : 'filters.findReturn'),
+          hint: t(ask.view === 'leftovers' ? 'filters.hintLeftover' : 'filters.hintReturn'),
           least: 1,
         }}
         filters={await filterRow({

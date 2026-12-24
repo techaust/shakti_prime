@@ -215,7 +215,7 @@ async function Filters({
   return (
     <ListFilters
       label={t('label')}
-      search={{ param: 'q', label: t('findClaim'), least: 1 }}
+      search={{ param: 'q', label: t('findClaim'), hint: t('hintClaim'), least: 1 }}
       filters={filters}
     />
   );
