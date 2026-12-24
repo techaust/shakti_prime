@@ -12,7 +12,7 @@ import { listDuplicates } from '../../../actions/duplicates';
 import { listLeadHolders } from '../../../actions/leads-list';
 import { CustomersList } from '../../../components/customers/customers-list';
 import { CountedCustomersTabs, CustomersTabs } from '../../../components/customers/customers-tabs';
-import { PairsList } from '../../../components/customers/views';
+import { PairsPart } from '../../../components/duplicates/pairs-part';
 import { FailureMessage } from '../../../components/screens/failure';
 import { SavedFilters } from '../../../components/screens/saved-filters';
 import { ListFilters } from '../../../components/shell/list-filters';
@@ -175,7 +175,7 @@ async function Customers({
 async function Pairs({ companies }: { companies: Record<number, string> | undefined }) {
   const page = await listDuplicates({ limit: 25 });
   return page.ok ? (
-    <PairsList initial={page.data} companies={companies} />
+    <PairsPart initial={page.data} companies={companies} />
   ) : (
     <FailureMessage failure={firstFailure(page)} />
   );
