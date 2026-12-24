@@ -6,7 +6,8 @@ import type {
   QuoteTotalsDto,
   SupplyKind,
 } from '@shakti/contracts';
-import { LineTaxes, SalesLines, SalesTotals } from '../sales-builder/lines';
+import { LineTaxes, SalesLines } from '../sales-builder/lines';
+import { SalesTotals } from '../sales-builder/totals';
 
 /**
  * A quote's lines and its totals apart, for a screen that lays them out itself, as the Agent Inbox

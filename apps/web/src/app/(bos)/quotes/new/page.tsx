@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { quoteSuggestion } from '../../../../actions/agents';
 import { listSalespeople } from '../../../../actions/orders';
 import { listQuoteLeads, loadQuoteForm } from '../../../../actions/quotes';
-import { QuoteBuilder } from '../../../../components/quotes/quote-builder';
+import { QuoteForm } from '../../../../components/quotes/quote-form';
 import { QuoteLeads } from '../../../../components/quotes/quote-leads';
 import { ListFailed } from '../../../../components/sales-lists/list-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';
@@ -132,7 +132,7 @@ export default async function NewQuotePage({
   const { customerName, pipelineName, tierName } = form.data;
   const company = companies[entityId] ?? '';
   return (
-    <QuoteBuilder
+    <QuoteForm
       builder={form.data}
       setsLists={can('pricing.write', 'all')}
       page={{

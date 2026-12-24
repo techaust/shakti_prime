@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { dealerOrderCredit, listOrderDealers, loadOrderForm } from '../../../../actions/orders';
-import { OrderBuilder } from '../../../../components/orders/order-builder';
+import { OrderForm } from '../../../../components/orders/order-form';
 import { OrderDealers } from '../../../../components/orders/order-dealers';
 import { ListFailed } from '../../../../components/sales-lists/list-failed';
 import { ListFilters } from '../../../../components/shell/list-filters';
@@ -99,7 +99,7 @@ export default async function NewOrderPage({
   const { customerName, tierName } = form.data;
   const company = companies[entityId] ?? '';
   return (
-    <OrderBuilder
+    <OrderForm
       builder={form.data}
       credit={credit.ok ? credit.data : null}
       setsLists={can('pricing.write', 'all')}

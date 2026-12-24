@@ -6,18 +6,16 @@ import type {
   QuoteTotalsDto,
   SupplyKind,
 } from '@shakti/contracts';
-import type { CardField } from '@shakti/ui';
-import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import { formatRupees } from '../../screens/format';
 import { AvailabilityValue, availabilityByPosition } from '../inventory/availability';
+import { SalesTotals } from './totals';
 
 /**
- * The lines of a quote or an order as the server priced and taxed them, for both records and both
- * builders: every amount comes from the document or its preview, and nothing is added up here
+ * The lines of a quote or an order as the server priced and taxed them, for both
+ * records: every amount comes from the document or its preview, and nothing is added up here
  * (AGENTS.md §11). A line's amount is before GST, so the amounts add up to "Before GST" beneath.
  */
 export function SalesLines({
@@ -115,51 +113,6 @@ export function LineTaxes({ lines }: { lines: readonly QuoteLineDto[] }) {
       />
     </Fold>
   );
-}
-
-/** What the amounts of a quote or an order add up to, as the server worked it out. */
-export function SalesTotals({
-  totals,
-  supplyKind,
-  more = [],
-}: {
-  totals: QuoteTotalsDto;
-  supplyKind: SupplyKind;
-  /** What stands under the total: until when it holds. */
-  more?: readonly CardField[];
-}) {
-  const t = useTranslations('quotes.lines');
-  const amount = (id: string, label: string, value: string): CardField => ({
-    id,
-    label,
-    value: formatRupees(value),
-    numeric: true,
-  });
-  return (
-    <Facts
-      items={[
-        amount('subtotal', t('beforeGst'), totals.subtotal),
-        ...(supplyKind === 'intra'
-          ? [amount('cgst', t('cgst'), totals.cgst), amount('sgst', t('sgst'), totals.sgst)]
-          : [amount('igst', t('igst'), totals.igst)]),
-        ...(Number(totals.roundOff) === 0
-          ? []
-          : [amount('roundOff', t('roundOff'), totals.roundOff)]),
-        {
-          id: 'total',
-          label: t('total'),
-          value: <BigAmount>{formatRupees(totals.grandTotal)}</BigAmount>,
-          numeric: true,
-        },
-        ...more,
-      ]}
-    />
-  );
-}
-
-/** The one amount a person looks for. */
-export function BigAmount({ children }: { children: ReactNode }) {
-  return <span className="text-h2 font-semibold">{children}</span>;
 }
 
 /** The items, what they add up to under one line, and the tax of each behind its name. */

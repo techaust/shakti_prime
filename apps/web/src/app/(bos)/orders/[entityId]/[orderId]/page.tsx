@@ -37,19 +37,21 @@ import type { ActionResult } from '../../../../../actions/result';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
-import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
-import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
-import { ReservationsPanel } from '../../../../../components/inventory/reservations-panel';
-import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { ItemsToPack } from '../../../../../components/orders/items-to-pack';
 import { LoanLink } from '../../../../../components/orders/loan-link';
 import { OrderAside } from '../../../../../components/orders/order-aside';
 import { OrderHistory } from '../../../../../components/orders/order-history';
-import { OrderPapers } from '../../../../../components/orders/order-papers';
+import {
+  OrderLoanPanel,
+  OrderPapers,
+  OrderPaymentsPanel,
+  OrderRemindersPanel,
+  ReservationsPanel,
+  StartProject,
+} from '../../../../../components/orders/order-parts';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { OrderTabs } from '../../../../../components/orders/order-tabs';
 import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
-import { StartProject } from '../../../../../components/projects/start-project';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { LinesWithTotals } from '../../../../../components/sales-builder/lines';
 import { ListFailed } from '../../../../../components/sales-lists/list-failed';

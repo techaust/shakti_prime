@@ -35,7 +35,7 @@ import {
   type DraftLine,
 } from './draft-lines';
 import { LineEditor, LineHeadings, quantityId } from './line-editor';
-import { SalesTotals } from './lines';
+import { SalesTotals } from './totals';
 import { runningTotal, type RunningTotal } from './running-total';
 
 /** What the server answers for the lines: the document it would make of them now. */
