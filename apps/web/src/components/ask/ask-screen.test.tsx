@@ -5,7 +5,7 @@ import type {
   AskMessageDto,
   AskStreamEvent,
 } from '@shakti/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
 import { AskScreen } from './ask-screen';
@@ -115,6 +115,8 @@ const choose = (title: string) =>
 
 let route: ReturnType<typeof heldAction>;
 
+// An answer's own part loads when one is shown; here it is there at once.
+beforeAll(() => import('./ask-turn'));
 beforeEach(() => {
   route = heldAction();
   vi.stubGlobal('fetch', route.action);

@@ -6,6 +6,7 @@ import type {
   VoiceRoomMessage,
 } from '@shakti/contracts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VOICE_END_REASONS } from '@shakti/contracts';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
 import type { VoiceConnection, VoiceRoom } from './room';
@@ -648,7 +649,8 @@ describe('what waits for the person in a Command talk (VC1)', () => {
     await settled();
     expect(voice.readVoiceCommands).toHaveBeenCalledWith({ groupId: 'g1' });
     expect(page()).toContain(callback);
-    await room.say({ type: 'ended', reason: 'time_up' });
+    const [timeUp] = VOICE_END_REASONS;
+    await room.say({ type: 'ended', reason: timeUp });
     await settled();
     expect(page()).toContain(words.ended.time_up);
     expect(page()).toContain(callback);

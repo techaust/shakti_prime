@@ -67,6 +67,7 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/expenses',
   'components/files',
   'components/finance',
+  'components/form-error.tsx',
   'components/form.tsx',
   'components/help',
   'components/home',
