@@ -29,9 +29,10 @@ import { parseQueryInput } from '../parse-input';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
- * Leave before it is asked for: the working days it takes and what is then left. It asks and
- * refuses what `hr.leave.request` does and counts with the same function, so what is shown is what
- * is stored; only a span with no working day is answered with 0 instead of being refused.
+ * Leave before it is asked for: the working days it takes and what is then left. It refuses whom,
+ * dates and kinds `hr.leave.request` refuses and counts with the same function, so what is shown is
+ * what is stored. A span with no working day is answered with 0; that, and leave the person already
+ * has on one of the days, the command refuses when it is sent.
  */
 export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<LeavePreviewDto> {
   const input = parseQueryInput(LeavePreviewInput, rawInput, 'hr.leave.preview');
