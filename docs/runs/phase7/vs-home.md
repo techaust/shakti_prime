@@ -551,6 +551,10 @@ Run `51622027675`, every suite and journey on its own empty database. **Three th
 
 The db and domain suites have not failed. **The journeys:** all others are pictures that are new or drawn on the old frame, and the second tries that follow from them (a journey in order finds what its first try left). The lead makes Home's pictures on GitHub once `main` is in: #489 is merged and #490 (the shared rows) follows, so take `main` in when #490 is there, mend the three, and report `vs-home fixes`. No database is needed for that.
 
+### 25-12-2026, the lead: #490 is on `main`
+
+The shared rows, with their review's mends, are on `main` (`feat/vs-kit-rows` is gone). Take `origin/main` in now, mend the three points of GitHub's run, and report `vs-home fixes` with the list of pictures. No database is needed for it: the lead runs everything on GitHub once the report stands.
+
 ## Review
 
 ### 24-12-2026, seat 17
