@@ -1,15 +1,7 @@
 seat: 1
 max_agents: 2
-updated: 24-12-2026 07:09 UTC
+updated: 24-12-2026 07:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 882
-role: review
-branch: fix/fu-missing-papers
-run_file: docs/runs/phase7/fu-missing-papers.md
-wait_for: none
-done_when: review: fu-missing-papers done
-note: First in line and short: it stands ready on the merge line. app.documents_missing() by data: every role, company and relation, with a project named, of another company, of another customer, none named, null; what each caller of it (the step's guard, the subsidy's triggers, the request, the queue, the assistant) then does; nothing that worked before is refused. The outbox's nudge: it ends, also when a claim never empties, and two at once. The helper withoutIds(): each look still fails when the figure is there.
 
 lane: 879
 role: review
