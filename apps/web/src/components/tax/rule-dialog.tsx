@@ -89,7 +89,7 @@ export function RuleDialog({
     }
     ask(
       {
-        segment: formText(data, 'segment') as Segment,
+        segment: formText(data, 'segment'),
         goodsSharePct,
         servicesSharePct,
         goodsRatePct,

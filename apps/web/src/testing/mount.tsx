@@ -15,10 +15,10 @@ import en from '../../messages/en.json';
 Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList;
 
 // Nor does it tell when a box changes size, which none does here.
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+globalThis.ResizeObserver = class {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 };
 
 let root: Root | undefined;
@@ -106,10 +106,17 @@ export async function choose(box: HTMLSelectElement, value: string) {
 }
 
 /** The control with this id. */
-export function field<T extends HTMLElement = HTMLInputElement>(id: string): T {
+export function field(id: string): HTMLInputElement {
   const found = document.getElementById(id);
-  if (found === null) throw new Error(`no field "${id}"`);
-  return found as T;
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no field "${id}"`);
+  return found;
+}
+
+/** The choice with this id. */
+export function select(id: string): HTMLSelectElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLSelectElement)) throw new Error(`no choice "${id}"`);
+  return found;
 }
 
 /** The button with exactly these words, inside `within` or the whole page. */

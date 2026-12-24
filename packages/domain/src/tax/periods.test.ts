@@ -49,9 +49,7 @@ function takeBack(rows: P[], from: string, free: (p: P) => boolean = everything)
   const { goesOn, joined } = planTakeBack(rows, taken, same, free);
   return rows
     .filter((r) => r.id !== taken.id && r.id !== joined?.id)
-    .map((r) =>
-      goesOn !== null && r.id === goesOn.period.id ? { ...r, effectiveTo: goesOn.effectiveTo } : r,
-    );
+    .map((r) => (r.id === goesOn?.period.id ? { ...r, effectiveTo: goesOn.effectiveTo } : r));
 }
 
 const said = (rows: P[] | null) =>

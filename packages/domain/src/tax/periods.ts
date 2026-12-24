@@ -94,8 +94,7 @@ export function planTakeBack<T extends TaxPeriod>(
   if (before === undefined) return { goesOn: null, joined: null };
   const next = nextAfter(others, before.effectiveFrom);
   const joined =
-    next !== undefined &&
-    next.effectiveFrom === taken.effectiveTo &&
+    next?.effectiveFrom === taken.effectiveTo &&
     next.plannedTo === before.plannedTo &&
     sameTerms(before, next) &&
     free(next)

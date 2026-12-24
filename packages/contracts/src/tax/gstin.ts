@@ -8,8 +8,8 @@ const CHARACTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
  */
 export function gstinCheckCharacter(first14: string): string {
   let sum = 0;
-  for (const [index, character] of [...first14].entries()) {
-    const value = CHARACTERS.indexOf(character) * (index % 2 === 0 ? 1 : 2);
+  for (let index = 0; index < first14.length; index += 1) {
+    const value = CHARACTERS.indexOf(first14.charAt(index)) * (index % 2 === 0 ? 1 : 2);
     sum += Math.floor(value / 36) + (value % 36);
   }
   return CHARACTERS.charAt((36 - (sum % 36)) % 36);

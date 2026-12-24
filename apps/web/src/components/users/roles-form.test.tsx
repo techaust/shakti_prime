@@ -2,12 +2,13 @@
 import { TeamOptionsDto, UserDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { button, choose, click, field, mount, settled, unmount } from '../../testing/mount';
+import { button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
 import { PersonQuestion } from './person-question';
 import { RolesForm } from './roles-form';
 
 const countOpenLeads = vi.hoisted(() => vi.fn());
-vi.mock('../../actions/teams', () => ({ countOpenLeads, listTeamOptions: vi.fn() }));
+const listTeamOptions = vi.hoisted(() => vi.fn());
+vi.mock('../../actions/teams', () => ({ countOpenLeads, listTeamOptions }));
 vi.mock('../../actions/admin', () => ({
   setUserRoles: vi.fn(),
   reactivateUser: vi.fn(),
@@ -52,6 +53,13 @@ afterEach(async () => {
 
 describe('taking a person’s access to a company away (M2)', () => {
   it('says how many open leads stay with them there, and opens Move all leads for that company', async () => {
+    const teamOptions = TeamOptionsDto.parse({
+      teams: [],
+      rolesNeedingTeam: [],
+      rolesNeedingTarget: [],
+    });
+    // The page asks for the teams again as somebody comes back to it.
+    listTeamOptions.mockResolvedValue({ ok: true, data: teamOptions });
     listCallerProfiles.mockResolvedValue({ ok: true, data: [] });
     countOpenLeads.mockResolvedValue({ ok: true, data: [{ entityId: 2, openLeads: 3 }] });
     await mount(
@@ -62,19 +70,15 @@ describe('taking a person’s access to a company away (M2)', () => {
           { id: 2, name: 'Shakti Motor Pumps' },
         ]}
         roleKeys={['accounts']}
-        teamOptions={TeamOptionsDto.parse({
-          teams: [],
-          rolesNeedingTeam: [],
-          rolesNeedingTarget: [],
-        })}
+        teamOptions={teamOptions}
       />,
     );
     await settled();
     expect(text()).not.toContain('open leads in this company stay with them');
     // A company without leads has nothing to say.
-    await choose(field('change-role-1'), '');
+    await choose(select('change-role-1'), '');
     expect(text()).not.toContain('stay with them');
-    await choose(field('change-role-2'), '');
+    await choose(select('change-role-2'), '');
     expect(text()).toContain('Their 3 open leads in this company stay with them');
     await click(button('Move all leads'));
     await vi.waitFor(async () => {
@@ -82,7 +86,7 @@ describe('taking a person’s access to a company away (M2)', () => {
       expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Asha Devi');
     });
     // The form under it is not sent by the dialog, and the choice is kept.
-    expect(field<HTMLSelectElement>('change-role-2').value).toBe('');
+    expect(select('change-role-2').value).toBe('');
   });
 });
 

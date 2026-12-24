@@ -92,12 +92,11 @@ describe('the GST rates', () => {
   it('offer Take back on one nobody has used alone, and say what goes on in its place', async () => {
     await show();
     // Once in the table and once in the cards of a phone.
-    const offered = [...document.querySelectorAll('button')].filter(
-      (b) => b.textContent === 'Take back',
-    );
-    expect(offered).toHaveLength(2);
+    expect(
+      [...document.querySelectorAll('button')].filter((b) => b.textContent === 'Take back'),
+    ).toHaveLength(2);
     actions.takeBackTaxRate.mockResolvedValue({ ok: true, data: { id: id(3), goesOnId: id(2) } });
-    await open(offered[0] as HTMLButtonElement);
+    await open(button('Take back'));
     expect(text()).toContain('Take back GST 18 % for HSN 8413?');
     expect(text()).toContain('From 01-04-2027, the 12 % before it goes on until it is changed.');
     // A reason is asked for first.
@@ -117,10 +116,7 @@ describe('the GST rates', () => {
 
   it('say that nothing applies from the day of the only rate of a code', async () => {
     await show([rate(4, { takeBack: { goesOnId: null, goesOnLastDay: null } })]);
-    const [offered] = [...document.querySelectorAll('button')].filter(
-      (b) => b.textContent === 'Take back',
-    );
-    await open(offered as HTMLButtonElement);
+    await open(button('Take back'));
     expect(text()).toContain('Nothing else applies from 01-04-2026');
   });
 });
@@ -152,7 +148,9 @@ describe('adding a rate', () => {
     await fill('01-01-2027', '31-12-2026');
     await click(button('Save rate'));
     expect(field('rate-to').getAttribute('aria-invalid')).toBe('true');
-    expect(field('rate-to-error').textContent).toContain("can't be before the first day");
+    expect(document.getElementById('rate-to-error')?.textContent).toContain(
+      "can't be before the first day",
+    );
     expect(actions.setTaxRate).not.toHaveBeenCalled();
   });
 

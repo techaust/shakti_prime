@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { button, click, field, mount, settled, unmount } from '../../testing/mount';
+import { button, click, mount, settled, unmount } from '../../testing/mount';
 import { MessageForm } from './message-form';
 
 const setWhatsAppMilestone = vi.hoisted(() => vi.fn());
@@ -47,6 +47,8 @@ describe('a message that never had a template (M7)', () => {
   it('asks for a template, or to be switched off, while it is to go out', async () => {
     await click(button('Save'));
     expect(setWhatsAppMilestone).not.toHaveBeenCalled();
-    expect(field('message-template-error').textContent).toBe(en.whatsappTemplates.noTemplate);
+    expect(document.getElementById('message-template-error')?.textContent).toBe(
+      en.whatsappTemplates.noTemplate,
+    );
   });
 });

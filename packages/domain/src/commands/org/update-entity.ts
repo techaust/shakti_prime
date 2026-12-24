@@ -34,10 +34,10 @@ const EDITABLE = [
 
 type Changed = (typeof EDITABLE)[number] | 'bankDetails';
 
-/** The parts that differ between two accounts; every part where one of them is not known. */
+/** The parts that differ between two accounts: every one where one of them is not there. */
 function changedParts(before: BankDetails | null, after: BankDetails | null): string[] {
   return (Object.keys(BANK_PARTS) as (keyof BankDetails)[])
-    .filter((part) => before === null || after === null || before[part] !== after[part])
+    .filter((part) => before?.[part] !== after?.[part])
     .map((part) => BANK_PARTS[part]);
 }
 
