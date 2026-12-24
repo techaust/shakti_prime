@@ -592,7 +592,7 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 | `nav.ts` | our icons and no groups; their notes; the catalogue by `anyOf`; Teams with our Settings icon |
 | `docs/08-design-system.md` | our rows, with their third view of `/design` and their rule on classes no token makes |
 | `reader-parity.test.ts` | the readers of both |
-| `copy-lint.config.json` | the union of both lists of button keys; ours held nothing theirs lacked |
+| `copy-lint.config.json` | theirs: its list of button keys holds all of ours |
 
 **What no conflict showed.**
 - Teams has its line in the settings, "Teams: Who leads which callers", beside Team members, for the Executive alone (`menu.test.ts`: 24 screens in place of 23), with words for the search.
