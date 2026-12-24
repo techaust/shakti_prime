@@ -522,4 +522,54 @@ Judged at `f5aab2da7` against `main` at `1bc9bb991^2`. `origin/main` (`454de48a4
 **Not run:** the workflow on GitHub; jq 1.8.1; an install of the files in findings 1 and 6 (only their lockfiles); the attack on the definitions, which is the first review's; lint, typecheck, the other suites and the journeys (I cannot sign in here, and no spec of theirs covers this file). Whether Dependabot itself writes the message of finding 1 was not tried; `pnpm update` does.
 
 ### 24-12-2026, seat 6 (lane 794): the check of the fixes of both reviews
-**In progress.** One high finding so far: a new package with a command called `node`, in any package's entry, merges with no label and then runs in place of the install scripts that `allowBuilds` lets run (`pnpm install --frozen-lockfile` with scripts, as CI runs it).
+Opus 5.6 at high, on `9df9500eb` (`main` at `4ca005c5c`, held whole).
+
+**Not yet to the owner's label: one way past the guard is left, and closing it takes one more line in the definitions, with its tests.** A change of the lockfile alone can still bring in a new package whose program then runs, without a label, while the checks install their packages, and what runs there can make every check pass. The fixes of the two reviews themselves hold, and nothing here is worse than `main`, which does not judge the lockfile at all.
+
+**What the label would say yes to, once this is closed:** from then on a pull request waits for the owner when its lockfile brings something other than plain packages of the public registry, or a new program that our checks could run by mistake. **What still merges with no label:** ordinary updates, Dependabot's groups among them, a new package without a program of its own inside another package's entry, and a new package that a `package.json` names openly.
+
+| # | Severity | Where | What is wrong | Seen |
+|---|---|---|---|---|
+| 1 | **High** | `automerge.yml:355` (`hasBin` counts as plain); `docs/07-security.md:624` | A new package anywhere in the lockfile can run in place of the install scripts we allow | Confirmed: pnpm with scripts on, and both looks |
+| 2 | Low | `automerge.yml:326` to `331` | A peer with no command is listed too, so a harmless addition waits | Confirmed |
+
+**1. The commands of any package stand on the path of the install scripts.** pnpm puts the commands of every package in the lockfile into `node_modules/.pnpm/node_modules/.bin`, and those of a package's dependencies into its own `.bin`. Both come before the machine's programs when it runs an install script that `allowBuilds` lets run. CI runs `pnpm install --frozen-lockfile` with scripts; the trials of the fix round ran with `--ignore-scripts`, so they could not see it.
+- **The lockfile:** only `pnpm-lock.yaml` changes, by an entry `newcomer@1.0.0` (its sha512 integrity, `hasBin: true`), its snapshot, and one line `newcomer: 1.0.0` under the dependencies of any package. The made-up `newcomer` has a command called `node`.
+- **What pnpm did:** exit 0. The allowed package's `node install.js` ran the newcomer's `node` instead, and the package's own script never ran. The same with a command called `sh`, under `optionalDependencies`, and with a package that is itself called `node`. Our four allowed packages (`esbuild`, `@swc/core`, `unrs-resolver`, `@parcel/watcher`) all start their script with `node`.
+- **Both looks:** `merge` with no label and `merge` for a push after it, also on a copy of the repository's own lockfile with the line under `unrs-resolver`, `prettier` or `semver`.
+- **When:** with an empty store always, which a changed lockfile should give in CI, since the action's cache goes by the lockfile's hash (known, not tried). With the store of an earlier install only where the newcomer stands under the allowed package itself, or that package changes too.
+- **So two sentences are untrue:** SECURITY §8, that such a package "runs if something asks for it by name, and its install script is held by `allowBuilds`"; and the report's, that "the lockfile alone can no longer put a new command on the path of our scripts".
+- **Fix:** take `"hasBin"` out of the plain fields and list it by the package's name alone: `elif $kind == "hasBin" then ["\($of | capture("\\A(?<package>\($name))@").package) has commands", true]`. A bump stays ordinary, since the name is there already. Tried on a scratch copy: every form above waits and takes the label off, and of 400 random lockfiles none came through. pnpm puts nothing there for a package without `hasBin`. The cost over 54 real changes of the lockfile: two more wait, a major bump of `expo` and one commit that added seven packages; no Dependabot group does. 29 of the 521 cases then need new words or another answer, because their made-up package has a command. Correct SECURITY §8 with it.
+- **Another way, for the lead to weigh:** set the four `allowBuilds` entries to `false`. In the trial nothing of a newcomer ran then. Whether our tools work without those scripts I did not try, and `pnpm-workspace.yaml` is not this slice's.
+
+**2. Peers without a command.** "`livekit-client` brings `@types/dom-mediacapture-record`" makes a real commit of 17-11-2026 (`8764f6c15`) wait, though that package has no command and pnpm adds nothing to a `.bin` for it. Fix, if 1 is touched anyway: list a pair only where the peer's entry has `hasBin`, in any spelling. Otherwise leave it: it only costs a label.
+
+**The findings of both reviews, again with the real pnpm and both looks**
+
+| Finding | Answer |
+|---|---|
+| Seat 4's 1, a brought peer | **Fixed.** 3,400 random lockfiles, half with install scripts on: pnpm took 3,284, a command of a package that is no direct dependency came into a workspace `.bin` in 801, and the guard named each. By hand: both sections, brackets, `optional: false`, an alias, another version of a direct one, a peer of a peer, peers on one line |
+| Seat 4's 2, `@jsr` | **Fixed:** entry, capitals and alias wait. pnpm asked `npm.jsr.io` for it (it had no way out), and no other host for `@gh`, `@github`, `@npm` and `@pnpm` |
+| Seat 4's 3, pnpm's own document | **Fixed:** a program at another version, a package beside, a dependency of `pnpm` and a config dependency wait |
+| Seat 3's 1, texts of several lines | **Fixed:** 51 packages with odd deprecations and `engines`, each written by pnpm, alone and together: all ordinary |
+| Seat 3's 2, the label after a clean merge | **Fixed as far as the lead bounds it:** it stays where `main` brings the same file, and goes when a link comes with the merge |
+| Seat 3's 3, the time limits | **Fixed:** the slowest case took 3.3 seconds of its 60 |
+
+**The same family, what else decides which command runs.** Nothing more found: `os`, `cpu`, `libc`, `engines` and `optional` only leave a package out; `bundledDependencies`, `transitivePeerDependencies` and packages called `eslint…` or `@types/…` bring no command into a workspace `.bin`; another package's integrity is refused, also with that package in the store; a direct dependency that the `package.json` lacks, or one given twice, is refused. `pnpm run` and `pnpm exec` do not have the hidden `.bin` on their path, only install scripts do. A package that something asks for by its name still runs, as SECURITY says.
+
+**Ordinary bumps.** Written by pnpm and merged with no label, before and after one: a patch, a minor, `pnpm update`, a group over three packages, a peer's suffix, a bump of a brought peer, platform packages, a dedupe, a new transitive package, an alias, an unchanged link, an unchanged override, a dependency taken out. The repository has no patched entries. Of the 54 real lockfile commits whose parent this clone holds, 21 are Dependabot's: 20 merge, as on `main` (the single bumps judged as the owner's pull requests), and the other is the major bump of `expo-router`, which waits for a person anyway.
+
+**What it cannot read.** 39 forms: only a name in single quotes, which means the same, merges. Windows line ends, a byte-order mark, UTF-16, a file cut anywhere, anchors, tags, merge keys, a second document, a name given twice, double quotes, escapes, comments and conflict marks all wait and take the label off. An answer of GitHub cut short, empty or of another kind waits; a failed read or a file GitHub will not hand over is left to the next look, with the label on. Over 1 MiB it is read from the blob and judged alike.
+
+**jq 1.7 here, 1.8.1 on the runner.** I could not run 1.8.1. What could differ: an unmatched group in `capture` (the definitions treat both answers alike), the newer regular-expression library (the recursive bracket pattern), text with a NUL or broken UTF-8, and the state of `foreach`. The unit tests run these definitions, so the pull request's first CI run shows it: read that run before the label.
+
+**My views, not answers**
+- **To decide, by the lead:** take the wider reading. I saw the label go although the pushed lockfile was byte for byte the approved one and `main` had changed only a document. It can be a follow-up.
+- **The owner's question 1:** the label with a line in DECISIONS seems enough, since the owner gives it after reading this.
+- **The owner's question 2:** the first half is not acceptable as it stands (finding 1), and is once that is closed. The second half can stay as it is, since the `package.json` shows the new name; with the fix most such additions with a command would wait anyway, though a lockfile that leaves `hasBin` out gets by for a direct dependency.
+
+**How it was tried.** The step and its definitions were read out of the workflow file and run unchanged, with a stand-in `gh` over real git repositories that only writes down each write. The stand-in can fail: on `main`'s version a link and a deleted lockfile merge, before and after the label. pnpm 12.10.1 ran in a network namespace with loopback only, against a stand-in registry, with made-up packages that only write a line to a file. The slice's tests: 521 passed, in 2 minutes; seven faults planted one at a time, each seen to fail (2, 15, 2, 3, 1, 8 and 125 cases), and put back. `CHECKS_PATH`, `PACKAGE_KEYS`, `EVAL_PATHS` and `APPROVED_COMMIT` equal `main`'s.
+
+**Only read:** the five documents' sentences, the builder's 71 faults. **Not checked:** GitHub itself, the real registries, jq 1.8.1, an install of our real packages with a newcomer or with `allowBuilds` off, `pnpm/action-setup`, Windows, lint and typecheck (no code changed here). The slice has no journeys.
+
+**Verdict: not yet to the owner's label.** After finding 1 is closed with its tests, a short look at that one change is enough, and then it may go.
