@@ -1,15 +1,7 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 13:35 UTC
+updated: 24-12-2026 15:02 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 943
-role: build
-branch: fix/fu-lead-asker
-run_file: docs/runs/phase7/fu-lead-asker.md
-wait_for: none
-done_when: report: fu-lead-asker done
-note: The early check is approved; the lead's word stands at the end of the report. Go on to done.
 
 lane: 944
 role: fix
