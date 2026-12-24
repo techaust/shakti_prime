@@ -36,7 +36,7 @@
       "Type": "String",
       "Default": "shakti-prime-app-production",
       "AllowedPattern": "^shakti-prime-app-production$",
-      "Description": "The execution role of production's Amplify app (infra/aws/app.yaml), which may list the copies for the jobs check. Preview's role never may: preview runs demo data and load seeds."
+      "Description": "The execution role of production's Amplify app (infra/aws/app.yaml), which may list the copies for the jobs check. No other role may."
     },
     "ReadOnlyUserName": {
       "Type": "String",

@@ -61,8 +61,8 @@ const OBJECTS = { 'Fn::Sub': '${FilesBucket.Arn}/*' };
 const BUCKET = { 'Fn::GetAtt': ['FilesBucket', 'Arn'] };
 
 describe('the file storage template', () => {
-  it('makes one stack per Amplify environment: production or preview', () => {
-    expect(template.Parameters.EnvironmentName?.AllowedValues).toEqual(['production', 'preview']);
+  it('makes the one environment's stack, production, and takes no other name', () => {
+    expect(template.Parameters.EnvironmentName?.AllowedValues).toEqual(['production']);
     expect(bucket.BucketName).toEqual({ 'Fn::Sub': 'shakti-prime-${EnvironmentName}-files' });
     expect(template.Resources.FilesBucket?.DeletionPolicy).toBe('Retain');
   });
@@ -106,13 +106,7 @@ describe('the file storage template', () => {
   it('lets the environment’s own site upload and download with exactly the headers the store signs', () => {
     const [rule] = (bucket.CorsConfiguration as { CorsRules: Record<string, unknown>[] }).CorsRules;
     expect(rule?.AllowedMethods).toEqual(['PUT', 'GET']);
-    // Both environments live on the group's domain (new-deployment §2).
-    expect(rule?.AllowedOrigins).toEqual([
-      { 'Fn::If': ['IsProduction', 'https://shaktiprime.com', 'https://preview.shaktiprime.com'] },
-    ]);
-    expect(template.Conditions.IsProduction).toEqual({
-      'Fn::Equals': [{ Ref: 'EnvironmentName' }, 'production'],
-    });
+    expect(rule?.AllowedOrigins).toEqual(['https://shaktiprime.com']);
     expect([...((rule?.AllowedHeaders as string[] | undefined) ?? [])].sort()).toEqual(
       ['content-type', ...BOUND_AMZ_HEADERS].sort(),
     );
@@ -171,11 +165,12 @@ describe('the file storage template', () => {
     expect(role?.Default).toBe('');
     const pattern = new RegExp(role?.AllowedPattern ?? '^$');
     expect(pattern.test('')).toBe(true);
-    expect(pattern.test('arn:aws:iam::123456789012:role/shakti-prime-app-preview')).toBe(true);
+    expect(pattern.test('arn:aws:iam::123456789012:role/shakti-prime-app-production')).toBe(true);
     for (const other of [
       'arn:aws:iam::123456789012:role/shakti-prime-github-deploy',
-      'arn:aws:iam::123456789012:user/shakti-prime-app-preview',
-      'arn:aws:iam::123456789012:role/shakti-prime-app-preview-x',
+      'arn:aws:iam::123456789012:user/shakti-prime-app-production',
+      'arn:aws:iam::123456789012:role/shakti-prime-app-production-x',
+      'arn:aws:iam::123456789012:role/shakti-prime-app-preview',
       '*',
     ]) {
       expect(pattern.test(other)).toBe(false);
@@ -287,18 +282,18 @@ describe('the app stack', () => {
     Resource: '*',
   };
 
-  it('makes one stack per Amplify environment, named after it', () => {
-    expect(app.Parameters.EnvironmentName?.AllowedValues).toEqual(['production', 'preview']);
+  it('makes the one environment's stack, named after it', () => {
+    expect(app.Parameters.EnvironmentName?.AllowedValues).toEqual(['production']);
     expect(executionRole.RoleName).toEqual({ 'Fn::Sub': 'shakti-prime-app-${EnvironmentName}' });
     const secret = resourceOf(app, 'AppSecret', 'AWS::SecretsManager::Secret');
     expect(secret.Name).toEqual({ 'Fn::Sub': 'shakti-prime/${EnvironmentName}/app' });
     expect(app.Resources.AppSecret?.DeletionPolicy).toBe('Retain');
-    // Each stack takes its own environment's files bucket.
     expect(JSON.stringify((app as unknown as { Rules: unknown }).Rules)).toContain(
       'shakti-prime-production-files',
     );
     const bucket = new RegExp(app.Parameters.FilesBucketName?.AllowedPattern ?? '^$');
-    expect(bucket.test('shakti-prime-preview-files')).toBe(true);
+    expect(bucket.test('shakti-prime-production-files')).toBe(true);
+    expect(bucket.test('shakti-prime-preview-files')).toBe(false);
     expect(bucket.test('shakti-prime-staging-files')).toBe(false);
   });
 

@@ -4,7 +4,7 @@
   "Metadata": {
     "Notes": [
       "Region: ap-south-1 (Mumbai), beside the database.",
-      "The browser uploads from the environment's address: https://shaktiprime.com for production, https://preview.shaktiprime.com for preview (docs/03-roadmap-appendix/new-deployment.md §2).",
+      "The browser uploads from the site's address, https://shaktiprime.com (docs/03-roadmap-appendix/new-deployment.md §2).",
       "Order: create this stack with AppExecutionRoleArn empty, then the environment's app stack (infra/aws/app.yaml) with this stack's outputs, then update this stack with the app stack's ExecutionRoleArn. A policy cannot name a role before it exists.",
       "ReadOnlyUserName stays empty until a read-only IAM user exists; with it empty, no permission is given to any user."
     ]
@@ -13,8 +13,7 @@
     "EnvironmentName": {
       "Type": "String",
       "AllowedValues": [
-        "production",
-        "preview"
+        "production"
       ],
       "Description": "The Amplify environment this stack serves."
     },
@@ -26,19 +25,11 @@
     "AppExecutionRoleArn": {
       "Type": "String",
       "Default": "",
-      "AllowedPattern": "^(arn:aws:iam::[0-9]{12}:role/shakti-prime-app-(production|preview))?$",
+      "AllowedPattern": "^(arn:aws:iam::[0-9]{12}:role/shakti-prime-app-production)?$",
       "Description": "The ARN of the environment's execution role, the app stack's output ExecutionRoleArn; empty until that stack exists."
     }
   },
   "Conditions": {
-    "IsProduction": {
-      "Fn::Equals": [
-        {
-          "Ref": "EnvironmentName"
-        },
-        "production"
-      ]
-    },
     "HasAppRole": {
       "Fn::Not": [
         {
@@ -173,13 +164,7 @@
                 "GET"
               ],
               "AllowedOrigins": [
-                {
-                  "Fn::If": [
-                    "IsProduction",
-                    "https://shaktiprime.com",
-                    "https://preview.shaktiprime.com"
-                  ]
-                }
+                "https://shaktiprime.com"
               ],
               "AllowedHeaders": [
                 "content-type",

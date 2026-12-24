@@ -1,14 +1,14 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Shakti Prime BOS on AWS Amplify, for one Amplify environment: the environment's execution role (the app's only AWS identity), its Secrets Manager secret, and, in production's stack, the role the release workflow deploys with through GitHub's OpenID Connect (docs/03-roadmap-appendix/new-deployment.md §3.7; ADR 0022, ADR 0023). No IAM user or access key is made. One stack per environment. Written in YAML's JSON form.",
+  "Description": "Shakti Prime BOS on AWS Amplify, for its one environment, production: the environment's execution role (the app's only AWS identity), its Secrets Manager secret, and the role the release workflow deploys with through GitHub's OpenID Connect (docs/03-roadmap-appendix/new-deployment.md §3.7; ADR 0022, ADR 0023). No IAM user or access key is made. One stack. Written in YAML's JSON form.",
   "Metadata": {
     "Notes": [
       "Region: ap-south-1 (Mumbai), beside the database and SES's identity shaktiprime.com.",
       "Order: the environment's files stack (infra/aws/files.yaml) first, whose outputs this stack takes; then this stack; then the files stack again with this stack's ExecutionRoleArn.",
       "In Amplify, the environment's execution role is ExecutionRoleArn, in the permissions mode full. BOS_SECRETS_ARN, a plain variable of the environment, is SecretArn.",
       "The secret is made empty: the owner sets its value with tools/secrets/, never in a template, a parameter or a command line. An instance refuses to start until it holds a value.",
-      "Production's stack alone makes the deploy role; its ARN is the variable AWS_DEPLOY_ROLE_ARN of the GitHub environment production. An account holds one GitHub OpenID Connect provider: name it in GitHubOidcProviderArn when it exists already.",
-      "The deploy role's actions and Amplify's ARN forms follow AWS's Service Authorization Reference for amplifygen3 (read 19-12-2026). The trial (ND5) confirms each action against CloudTrail before the first release, and also the log group the execution role writes, which is a reading of AWS's pages, not of that reference.",
+      "The stack makes the deploy role; its ARN is the variable AWS_DEPLOY_ROLE_ARN of the GitHub environment production. An account holds one GitHub OpenID Connect provider: name it in GitHubOidcProviderArn when it exists already.",
+      "The deploy role's actions and Amplify's ARN forms follow AWS's Service Authorization Reference for amplifygen3 (read 19-12-2026). Each action is confirmed against CloudTrail at the first release, and also the log group the execution role writes, which is a reading of AWS's pages, not of that reference.",
       "amplifygen3:CreateSourceUpload and GetSourceUpload take no resource type, so their one statement's resource is *: the only wildcard resource in either role."
     ]
   },
@@ -16,8 +16,7 @@
     "EnvironmentName": {
       "Type": "String",
       "AllowedValues": [
-        "production",
-        "preview"
+        "production"
       ],
       "Description": "The Amplify environment this stack serves."
     },
@@ -25,11 +24,11 @@
       "Type": "String",
       "Default": "shakti-prime",
       "AllowedPattern": "^[A-Za-z0-9-]{1,255}$",
-      "Description": "The name of the Amplify app (shakti-prime; the trial's is shakti-prime-trial). Amplify's ARNs name the app by its name."
+      "Description": "The name of the Amplify app (shakti-prime). Amplify's ARNs name the app by its name."
     },
     "FilesBucketName": {
       "Type": "String",
-      "AllowedPattern": "^shakti-prime-(production|preview)-files$",
+      "AllowedPattern": "^shakti-prime-production-files$",
       "Description": "The environment's files stack output FilesBucket."
     },
     "FilesKmsKeyArn": {
@@ -46,7 +45,7 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^(arn:aws:iam::[0-9]{12}:oidc-provider/token\\.actions\\.githubusercontent\\.com)?$",
-      "Description": "The account's GitHub OpenID Connect provider, when it exists already; empty for production's stack to make it. Unused in preview's stack."
+      "Description": "The account's GitHub OpenID Connect provider, when it exists already; empty for this stack to make it."
     }
   },
   "Rules": {
@@ -70,29 +69,6 @@
             ]
           },
           "AssertDescription": "Production's stack takes production's files bucket."
-        }
-      ]
-    },
-    "PreviewFiles": {
-      "RuleCondition": {
-        "Fn::Equals": [
-          {
-            "Ref": "EnvironmentName"
-          },
-          "preview"
-        ]
-      },
-      "Assertions": [
-        {
-          "Assert": {
-            "Fn::Equals": [
-              {
-                "Ref": "FilesBucketName"
-              },
-              "shakti-prime-preview-files"
-            ]
-          },
-          "AssertDescription": "Preview's stack takes preview's files bucket."
         }
       ]
     }

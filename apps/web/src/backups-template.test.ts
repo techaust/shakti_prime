@@ -294,7 +294,7 @@ describe('the production backup template', () => {
       }),
     ]);
     expect(template.Parameters.AppExecutionRoleName?.Default).toBe('shakti-prime-app-production');
-    // Production's role alone: preview's app, which runs demo data and load seeds, lists nothing.
+    // Production's role alone.
     expect(template.Parameters.AppExecutionRoleName?.AllowedPattern).toBe(
       '^shakti-prime-app-production$',
     );
