@@ -1,4 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { pagesReadyWhenOpened } from './ready';
 import { standInForTurnstile } from './turnstile';
 import { storageStatePath, type ProjectName, type SignedInRole } from './users';
 
@@ -11,7 +12,15 @@ export { snap } from './snap';
  * A run against an environment with real Turnstile keys (staging, through E2E_BASE_URL) sets
  * E2E_REAL_TURNSTILE=1 and keeps Cloudflare's own widget.
  */
-export const test = base.extend({
+export const test = base.extend<object, object>({
+  // Every page is ready for a person once `goto` or `reload` answers (ready.ts).
+  browser: [
+    async ({ browser }, provide) => {
+      pagesReadyWhenOpened(browser);
+      await provide(browser);
+    },
+    { scope: 'worker' },
+  ],
   context: async ({ context }, provide) => {
     if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(context);
     await provide(context);
