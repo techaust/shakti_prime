@@ -232,7 +232,7 @@ They go by `surplus_pool_hub_item_idx`, `surplus_pool_suggest_idx` and `surplus_
 - Journeys: `returns.spec` (8) and `warranty.spec` (5) in each of the three projects, with refusals beside their boxes, a question before unsaved work is lost, a save with no signal, where the keyboard goes after each step, and axe on every page and dialog.
 
 #### Checks
-On 969169e51, the last commit with code (what follows it is this report and vs-stock's), each through the lock:
+On 969169e51, each through the lock. After it came one sentence of the form (03cd1b124: too much of a receipt said *went out*, the words of a delivery), with its folder's lint, the web's typecheck, copy-lint, the unit tests beside it, the build and the page weights run again:
 
 | Check | Result |
 |---|---|
