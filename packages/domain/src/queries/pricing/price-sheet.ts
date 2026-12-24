@@ -115,8 +115,8 @@ export function priceSheetCountsQuery(input: Filter, lists: Lists): SQL {
 }
 
 /**
- * The prices other people than `principalId` set last on a list, the newest first, each with who
- * set it and when. What the list copied from the one before it as it was made is no one's price.
+ * The prices other people than `principalId` set last on a list, one for each item or kit, the
+ * newest first, each with who set it and when. What the list copied from the one before it as it was made is no one's price.
  */
 export function pricesSetByOthers(ctx: Pick<Ctx, 'tx'>, priceListId: string, principalId: string) {
   const log = schema.priceChangeLog;
@@ -143,6 +143,11 @@ export function pricesSetByOthers(ctx: Pick<Ctx, 'tx'>, priceListId: string, pri
         eq(pl.id, priceListId),
         ne(log.changedBy, principalId),
         ne(log.createdAt, pl.createdAt),
+        sql`not exists (
+          select 1 from price_change_log later
+           where later.price_list_item_id = ${log.priceListItemId}
+             and later.changed_by <> ${principalId}
+             and (later.created_at, later.id) > (${log.createdAt}, ${log.id}))`,
       ),
     )
     .orderBy(desc(log.createdAt), desc(log.id))

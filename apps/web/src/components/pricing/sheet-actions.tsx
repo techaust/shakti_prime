@@ -31,7 +31,8 @@ const setByOthersIn = ({ asRead }: CommandFailure) =>
 
 /** Whether these few hold each price set since `asked`: else more were set than they show. */
 const showsEach = (now: SetByOthers, asked: DraftAsRead | undefined): boolean =>
-  now.length < PRICES_BY_OTHERS_SHOWN || now.some(({ id }) => id === asked?.setByOthers[0]?.id);
+  now.length < PRICES_BY_OTHERS_SHOWN ||
+  now.some(({ id }) => asked?.setByOthers.some((read) => read.id === id) === true);
 
 /** A refusal of the question as it stands now, not of the last time it was asked. */
 const failureSince = (failure: CommandFailure | undefined, attempt: number) =>

@@ -145,7 +145,8 @@ describe('pricing.list.approve', () => {
     expect(told).toMatchObject({
       changed: ['setByOthers'],
       by: byOther,
-      now: { setByOthers: [{ price: '900.00' }, { price: '1000.00' }] },
+      // The price it replaced is left out: a slip and its mend are one price.
+      now: { setByOthers: [{ name: pump.name, price: '900.00' }] },
     });
     expect(told.now).toEqual(await pageOf(reader, list.id));
     expect(await stateOf(list.id)).toBeNull();
@@ -179,7 +180,7 @@ describe('pricing.list.approve', () => {
   it('shows no more than the last few, the newest first', async () => {
     const list = await draft(40);
     for (let n = 1; n <= PRICES_BY_OTHERS_SHOWN + 2; n += 1) {
-      await price(other, list.id, `${String(1000 + n)}.00`);
+      await price(other, list.id, `${String(1000 + n)}.00`, await newItem('cable'));
     }
     const { setByOthers } = await pageOf(reader, list.id);
     expect(setByOthers.map((p) => p.price)).toEqual([

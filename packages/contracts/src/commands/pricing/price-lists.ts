@@ -28,7 +28,7 @@ export const PRICES_BY_OTHERS_SHOWN = 5;
 
 /**
  * What a draft's page showed whoever approves it: how many items and kits it leaves without a
- * price, and the prices other people set last, the newest first. One set since is one they have not
+ * price, and the prices other people set last, one for each item or kit, the newest first. One set since is one they have not
  * read; the prices they typed themselves are no news to them.
  */
 export const DraftAsRead = z.object({
