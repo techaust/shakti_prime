@@ -47,17 +47,11 @@ const inEachDay = async <T>(
 /** One read once in each company of a section, the companies left out where it is not theirs. */
 async function eachWhereAllowed<T>(
   section: DaySection,
-  name: string,
-  read: (context: Parameters<typeof homeWeek>[0], now: Date) => Promise<T>,
+  run: (...args: [...Parameters<Parameters<typeof inEach<T>>[1]>, now: Date]) => Promise<T>,
 ): Promise<T[]> {
   const now = (await testNow()) ?? new Date();
   return inEach(section, async (principal, scope) => {
-    const answer = await executeQuery(
-      principal,
-      scope,
-      (context) => whereAllowed(() => read(context, now)),
-      { name },
-    );
+    const answer = await whereAllowed(() => run(principal, scope, now));
     return answer === undefined ? [] : [answer];
   });
 }
@@ -166,22 +160,30 @@ export async function homeDayLanes(): Promise<ActionResult<HomeDayLanes>> {
 /** This week beside last, per company of the General Manager. */
 export async function homeWeeks(): Promise<ActionResult<HomeWeekDto[]>> {
   return toResult('homeWeeks', () =>
-    eachWhereAllowed('manager', 'homeWeeks', (context, now) => homeWeek(context, now)),
+    eachWhereAllowed('manager', (principal, scope, now) =>
+      executeQuery(principal, scope, (context) => homeWeek(context, now), { name: 'homeWeeks' }),
+    ),
   );
 }
 
 /** Who is at work today, per company of the General Manager. */
 export async function homePeopleToday(): Promise<ActionResult<HomePeopleDto[]>> {
   return toResult('homePeopleToday', () =>
-    eachWhereAllowed('manager', 'homePeopleToday', (context, now) => homePeople(context, {}, now)),
+    eachWhereAllowed('manager', (principal, scope, now) =>
+      executeQuery(principal, scope, (context) => homePeople(context, {}, now), {
+        name: 'homePeopleToday',
+      }),
+    ),
   );
 }
 
 /** Orders confirmed by day, this month and last, per company of the Executive. */
 export async function homeOrdersMonth(): Promise<ActionResult<HomeOrdersByDayDto[]>> {
   return toResult('homeOrdersMonth', () =>
-    eachWhereAllowed('executive', 'homeOrdersMonth', (context, now) =>
-      homeOrdersByDay(context, now),
+    eachWhereAllowed('executive', (principal, scope, now) =>
+      executeQuery(principal, scope, (context) => homeOrdersByDay(context, now), {
+        name: 'homeOrdersMonth',
+      }),
     ),
   );
 }
@@ -189,15 +191,24 @@ export async function homeOrdersMonth(): Promise<ActionResult<HomeOrdersByDayDto
 /** Money past its date, per company of the Executive. */
 export async function homePastDues(): Promise<ActionResult<HomePastDueDto[]>> {
   return toResult('homePastDues', () =>
-    eachWhereAllowed('executive', 'homePastDues', (context, now) => homePastDue(context, {}, now)),
+    eachWhereAllowed('executive', (principal, scope, now) =>
+      executeQuery(principal, scope, (context) => homePastDue(context, {}, now), {
+        name: 'homePastDues',
+      }),
+    ),
   );
 }
 
 /** The projects past their days, per company of the Executive. */
 export async function homeProjectsLate(): Promise<ActionResult<HomeWaitingDto[]>> {
   return toResult('homeProjectsLate', () =>
-    eachWhereAllowed('executive', 'homeProjectsLate', (context, now) =>
-      HOME_WAITING_READS.projects_late(context, {}, now),
+    eachWhereAllowed('executive', (principal, scope, now) =>
+      executeQuery(
+        principal,
+        scope,
+        (context) => HOME_WAITING_READS.projects_late(context, {}, now),
+        { name: 'homeProjectsLate' },
+      ),
     ),
   );
 }
@@ -206,8 +217,10 @@ export async function homeProjectsLate(): Promise<ActionResult<HomeWaitingDto[]>
 export async function homeTeamQueues(): Promise<ActionResult<TeamQueueDto[]>> {
   return toResult('homeTeamQueues', async () =>
     (
-      await eachWhereAllowed('lead', 'homeTeamQueues', (context, now) =>
-        listTeamQueues(context, {}, now),
+      await eachWhereAllowed('lead', (principal, scope, now) =>
+        executeQuery(principal, scope, (context) => listTeamQueues(context, {}, now), {
+          name: 'homeTeamQueues',
+        }),
       )
     ).flat(),
   );
@@ -216,8 +229,10 @@ export async function homeTeamQueues(): Promise<ActionResult<TeamQueueDto[]>> {
 /** What Converting asks of the converter next, in Converting's own order. */
 export async function homeSteps(): Promise<ActionResult<ConvertingBoardDto[]>> {
   return toResult('homeSteps', () =>
-    eachWhereAllowed('converter', 'homeSteps', (context, now) =>
-      loadConvertingBoard(context, {}, now),
+    eachWhereAllowed('converter', (principal, scope, now) =>
+      executeQuery(principal, scope, (context) => loadConvertingBoard(context, {}, now), {
+        name: 'homeSteps',
+      }),
     ),
   );
 }

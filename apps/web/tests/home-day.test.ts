@@ -5,10 +5,11 @@ import {
   closeDb,
   homeDayClock,
   removeHomeDay,
+  roleId,
   seedHomeDay,
   type HomeDayData,
 } from '@shakti/db/testing';
-import type { HomeWaitingKind, Principal, StaffRoleKey } from '@shakti/contracts';
+import { newId, type HomeWaitingKind, type Principal, type StaffRoleKey } from '@shakti/contracts';
 import {
   executeQuery,
   getLeaveScreen,
@@ -311,18 +312,35 @@ describe('a figure shows the number its list holds', () => {
     expect(counts?.waiting).toBe(queue.items.length);
   });
 
-  it('the calls due of a team lead are those of the queues each line opens', async () => {
+  it('the late calls of a team lead are those of the queue each line opens', async () => {
     const lead = d.people.sales_team_lead;
-    const queues = await inCompany(lead, E, (c) => listTeamQueues(c, {}, NOW));
-    const own = queues.find((q) => q.callerId === d.people.tele_caller_cc.id);
-    expect(own).toBeDefined();
     const callerId = d.people.tele_caller_cc.id;
-    const queue = await inCompany(lead, E, (c) =>
-      listCallQueue(c, { callerId, entityId: E, limit: 50 }, NOW),
-    );
-    expect(own?.waiting).toBe(queue.items.length);
-    // Callbacks that are due stand first in the queue, with the hour they were due.
-    expect(own?.due).toBe(queue.items.filter((i) => i.dueAt !== null).length);
+    // A team is read from its people's accounts, which the fixture's principals do not have.
+    await asMigrator(async (m) => {
+      await m`insert into users (id, name, email, status, two_factor_enabled)
+              values (${callerId}, 'home day caller', ${`${callerId}@shakti.test`}, 'active', false)`;
+      await m`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
+              values (${newId()}, ${callerId}, ${E}, ${roleId('tele_caller_cc')}, ${d.team})`;
+    });
+    try {
+      const queues = await inCompany(lead, E, (c) => listTeamQueues(c, {}, NOW));
+      expect(queues.map((q) => q.callerId)).toEqual([callerId]);
+      const queue = await inCompany(lead, E, (c) =>
+        listCallQueue(c, { callerId, entityId: E, limit: 50 }, NOW),
+      );
+      expect(queue.nextCursor).toBeNull();
+      const [own] = queues;
+      expect(own?.waiting).toBe(queue.items.length);
+      // Callbacks past their time stand first in the queue, with the hour they were due.
+      expect(own?.due).toBeGreaterThan(0);
+      expect(own?.due).toBe(queue.items.filter((i) => i.dueAt !== null).length);
+      expect(own?.late).toBe(queue.items.filter((i) => i.reason === 'first_call_late').length);
+    } finally {
+      await asMigrator(async (m) => {
+        await m`delete from user_entity_roles where user_id = ${callerId}`;
+        await m`delete from users where id = ${callerId}`;
+      });
+    }
   });
 
   it('purchase orders late and to approve are the rows of their report', async () => {
@@ -337,7 +355,8 @@ describe('a figure shows the number its list holds', () => {
     };
     as([E, d.people.executive]);
     const toApprove = await lineOf('purchase_orders_to_approve');
-    expect(toApprove?.count).toBeGreaterThanOrEqual(3);
+    // The small and the large draft; a reorder the system wrote is an alert, not an order to approve.
+    expect(toApprove?.count).toBeGreaterThanOrEqual(2);
     expect(await rowsOf(d.people.executive, 'awaiting_approval')).toBe(toApprove?.count);
     as([E, d.people.general_manager]);
     const late = await lineOf('purchase_orders_late');

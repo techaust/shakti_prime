@@ -60,7 +60,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await page.goto('/home');
       // The title counts the late calls in the team, or says "Today" when none is.
       await expect(
-        page.getByRole('heading', { name: /due in your team$|^Today$/, level: 1 }),
+        page.getByRole('heading', { name: /^\d+ late calls? in your team$|^Today$/, level: 1 }),
       ).toBeVisible();
       await expect(
         page.getByRole('heading', { name: 'Callers', level: 2, exact: true }),
@@ -95,7 +95,11 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       });
 
       // The week and the month are one click away.
-      await (await hydrated(page.getByRole('radio', { name: 'This week' }))).click();
+      await hydrated(page.getByRole('radio', { name: 'This week' }));
+      await page
+        .getByRole('group', { name: 'Period' })
+        .getByText('This week', { exact: true })
+        .click();
       await expect(page).toHaveURL(/period=week/);
       await expect(tableOrCards(page, 'Callers of your team, This week').first()).toBeVisible();
     });
