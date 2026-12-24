@@ -164,6 +164,7 @@ describe('what a form of a project saves is what its boxes show', () => {
           rejectionReason: null,
         }}
         papers={{ list: [], href: '/projects' }}
+        enterLoad={undefined}
         connection=""
         subtitle=""
         today={TODAY}
@@ -295,5 +296,52 @@ describe('a form saved as a whole sends what it was opened on', () => {
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       `${meanwhile.byYourself} Changed: ${people.manager}. Added: Mohan. Taken off: ${meanwhile.aPerson}. ${meanwhile.notSaved}`,
     );
+  });
+});
+
+describe('the load the feasibility’s papers are sent with', () => {
+  const { send, answer } = en.projects;
+  const gate = { id: id(2), gate: 'feasibility', state: 'pending', rejectionReason: null } as const;
+
+  it('is asked for before they are sent', async () => {
+    await mount(
+      <SendForm
+        project={project}
+        gate={gate}
+        papers={{ list: [], href: '/projects' as Route }}
+        enterLoad={'/projects/1/details' as Route}
+        connection=""
+        subtitle=""
+        today={TODAY}
+        back={back}
+      />,
+    );
+    expect(document.body.textContent).toContain(send.loadMissing);
+    expect(document.querySelector('a[href="/projects/1/details"]')?.textContent).toBe(
+      send.enterLoad,
+    );
+    await click(button(send.save));
+    await settled();
+    expect(actions.submitSubsidyGate).not.toHaveBeenCalled();
+  });
+
+  it('without one, the answer can only be that they came back, and the page says why', async () => {
+    await mount(
+      <AnswerForm
+        project={project}
+        gate={gate}
+        own={false}
+        load={null}
+        papers={{ missing: '', href: '/projects' as Route }}
+        sent=""
+        today={TODAY}
+        back={back}
+      />,
+    );
+    expect(document.body.textContent).toContain(answer.loadless);
+    expect(document.body.textContent).toContain(answer.approvedLoadless);
+    const [approved, returned] = document.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect([approved?.disabled, approved?.checked]).toEqual([true, false]);
+    expect([returned?.disabled, returned?.checked]).toEqual([false, true]);
   });
 });

@@ -119,7 +119,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
        order by s.project_id, s.position
     ),
     apps as materialized (
-      select a.id, a.project_id, a.state, a.state_changed_at
+      select a.id, a.project_id, a.state, a.state_changed_at, a.sanctioned_load_kw
         from subsidy_applications a
        where a.project_id in (select p.id from p where p.flow = 'surya_ghar')
     ),
@@ -127,8 +127,10 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
       select s.project_id,
              json_agg(json_build_array(
                s.id, s.milestone_id, s.subsidy_stage, s.state, s.starts_at, s.ends_at,
-               coalesce(s.engineer_id, s.crew_id))) as rows
+               coalesce(s.engineer_id, s.crew_id),
+               coalesce(st.state <> 'open', false))) as rows
         from schedule_slots s
+        left join steps st on st.id = s.milestone_id
        where s.project_id in (select p.id from p) and s.state <> 'cancelled'
          -- Those to come, and those of the step or stage the project stands at.
          and (s.ends_at > now()
@@ -193,6 +195,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
            h.id::text as step_id, h.key as step_key, h.title as step_title,
            h.position as step_position,
            a.state as stage, a.state_changed_at as stage_changed_at,
+           (a.state = 'feasibility' and a.sanctioned_load_kw is null) as load_missing,
            g.state as gate_state, g.state_changed_at as gate_changed_at, g.submitted_at,
            g.submitted_by::text as submitted_by, g.handed_in_on::text as handed_in_on,
            g.rejection_reason,
@@ -245,6 +248,7 @@ interface RawFacts {
   step_position: number | null;
   stage: SubsidyStage | null;
   stage_changed_at: Time | null;
+  load_missing: boolean | null;
   gate_state: SubsidyGateState | null;
   gate_changed_at: Time | null;
   submitted_at: Time | null;
@@ -263,7 +267,7 @@ interface RawFacts {
   send_outcome: DocumentRequestSendOutcome | null;
   missing: DocumentRequirementKey[] | null;
   goods: ProjectGoods | null;
-  /** Id, step, stage, state, start, end, and the engineer or the crew. */
+  /** Id, step, stage, state, start, end, the engineer or the crew, and whether its step is closed. */
   visits:
     | [
         string,
@@ -273,6 +277,7 @@ interface RawFacts {
         string,
         string,
         string,
+        boolean,
       ][]
     | null;
 }
@@ -302,6 +307,12 @@ function placeOf(row: RawFacts): { place: ProjectStepPlaceDto; position: number 
 }
 
 type Names = ReadonlyMap<string, string>;
+
+/** Whether a rooftop's stage is behind the one it stands at. */
+const stagePassed = (stage: string | null, here: SubsidyStage | null): boolean =>
+  stage !== null &&
+  here !== null &&
+  (ROOFTOP_STAGES as string[]).indexOf(stage) < (ROOFTOP_STAGES as string[]).indexOf(here);
 
 function toFacts(row: RawFacts, names: Names): ProjectFacts {
   const nameOf = (id: string | null) => (id === null ? null : (names.get(id) ?? null));
@@ -351,14 +362,18 @@ function toFacts(row: RawFacts, names: Names): ProjectFacts {
         : { count: row.to_file, since: at(row.to_file_since) },
     missingPapers: row.missing ?? [],
     askedToday: row.asked_at === null ? null : { at: at(row.asked_at), outcome: row.send_outcome },
-    visits: (row.visits ?? []).map(([id, milestone, stage, state, startsAt, endsAt, who]) => ({
-      id,
-      who: nameOf(who),
-      startsAt: at(startsAt),
-      endsAt: at(endsAt),
-      state,
-      forStep: milestone === null ? stage === row.stage : milestone === row.step_id,
-    })),
+    loadMissing: row.load_missing === true,
+    visits: (row.visits ?? []).map(
+      ([id, milestone, stage, state, startsAt, endsAt, who, closed]) => ({
+        id,
+        who: nameOf(who),
+        startsAt: at(startsAt),
+        endsAt: at(endsAt),
+        state,
+        forStep: milestone === null ? stage === row.stage : milestone === row.step_id,
+        stepOver: milestone === null ? stagePassed(stage, row.stage) : closed,
+      }),
+    ),
     goods: row.goods,
   };
 }

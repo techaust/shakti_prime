@@ -27,9 +27,7 @@ const PAPERS: ProjectPapersDto = {
   neededLater: [{ requirementKey: 'commissioning_report', stepKey: 'installation' }],
   filed: [],
   filedUnseen: [],
-  askedAt: null,
-  askedToday: false,
-  askOutcome: null,
+  asks: {},
   toFile: 0,
   mayFile: true,
   surveyOpen: true,
@@ -50,6 +48,50 @@ function tab(over: Partial<ProjectPapersDto> = {}, { canAsk = true, writes = tru
     </NextIntlClientProvider>,
   );
 }
+
+describe('asking the customer', () => {
+  const LATER: ProjectPapersDto['neededLater'] = [
+    { requirementKey: 'agreement', stepKey: 'agreement' },
+  ];
+  /** The button's words for a rooftop's stage: "Ask on WhatsApp for Step 5: Agreement". */
+  const ask = (number: number, step: string) =>
+    words.askFor.replace(
+      '{step}',
+      en.projects.steps.at.replace('{number}', String(number)).replace('{step}', step),
+    );
+  const { stages } = en.subsidy;
+  const survey = ask(1, stages.survey);
+  const agreement = ask(5, stages.agreement);
+  const installation = ask(7, stages.installation);
+
+  it('offers the ask for a step only while one of its papers is the customer’s', () => {
+    const page = tab({ neededLater: [...LATER, ...PAPERS.neededLater] });
+    expect(page).toContain(survey);
+    expect(page).toContain(agreement);
+    expect(page).not.toContain(installation);
+    const photos = tab({ neededNow: PAPERS.neededNow.slice(1) });
+    expect(photos).not.toContain(survey);
+    expect(photos).toContain(words.file);
+  });
+
+  it('keeps the last ask of a later step beside it, and offers no second one that day', () => {
+    const asks = {
+      agreement: { askedAt: '2026-12-24T05:00:00.000Z', askedToday: true, outcome: 'queued' },
+    } as const;
+    const page = tab({ neededLater: LATER, asks });
+    expect(page).toContain(
+      `${words.asked.replace('{date}', '24-12-2026')} ${en.documents.ask.outcome.queued} ${words.askTomorrow}`,
+    );
+    expect(page).not.toContain(agreement);
+    expect(page).toContain(survey);
+    const yesterday = tab({
+      neededLater: LATER,
+      asks: { agreement: { ...asks.agreement, askedToday: false } },
+    });
+    expect(yesterday).toContain(words.asked.replace('{date}', '24-12-2026'));
+    expect(yesterday).toContain(agreement);
+  });
+});
 
 describe('who files a project’s papers', () => {
   it('whoever may file them gets the buttons, and no line sends them to a manager', () => {

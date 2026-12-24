@@ -15,6 +15,12 @@ const PAPERS_NAMED = 2;
 const listed = (names: readonly string[]) =>
   new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(names);
 
+/** Somebody's own words, ended, so that they do not run into the sentence after them. */
+const ended = (words: string) => {
+  const said = words.trim();
+  return /[.!?…]$/.test(said) ? said : `${said}.`;
+};
+
 /**
  * What a project waits for in words, from the one rule (`projectWaiting()`): short for a line of
  * the lists, and in a sentence for the band of the project's page. It has no script of its own, so
@@ -36,6 +42,14 @@ export function useWaitingWords() {
       : stepName({ key: step.key, title: step.title });
   };
   const papers = (row: Row) => row.waiting.papers.map((key) => docs(key));
+  /** What an ask names: the customer's papers, and those it leaves out. */
+  const askWords = ({ waiting }: Row) => ({
+    papers: waiting.fromCustomer.map((key) => docs(key)).join(', '),
+    notAsked: waiting.papers
+      .filter((key) => !waiting.fromCustomer.includes(key))
+      .map((key) => docs(key))
+      .join(', '),
+  });
   const visitWords = (key: 'line' | 'detail', visit: WaitingVisitDto) => {
     const values = {
       day: formatDate(visit.startsAt),
@@ -132,16 +146,18 @@ export function useWaitingWords() {
     const since = waiting.since === null ? '' : formatDate(waiting.since);
     switch (waiting.kind) {
       case 'on_hold':
-        return [t('detail.on_hold', { date: since, reason: waiting.reason ?? '' })];
+        return [t('detail.on_hold', { date: since, reason: ended(waiting.reason ?? '') })];
       case 'approval_returned':
         return [
-          waiting.reason === null ? undefined : t('detail.quoted', { reason: waiting.reason }),
+          waiting.reason === null
+            ? undefined
+            : t('detail.quoted', { reason: ended(waiting.reason) }),
         ];
       case 'check_returned':
         return [
           waiting.reason === null
             ? undefined
-            : t('detail.check_returned', { reason: waiting.reason }),
+            : t('detail.check_returned', { reason: ended(waiting.reason) }),
         ];
       case 'check_to_sign':
         if (waiting.own) return [t('detail.check_to_sign_own', { date: since })];
@@ -209,7 +225,7 @@ export function useWaitingWords() {
     return waiting.turn === 'ours' ? t('who.manager') : undefined;
   }
 
-  return { badge, line, title, detail, who, placeName, papers };
+  return { badge, line, title, detail, who, placeName, askWords };
 }
 
 /** The words of `useWaitingWords()`, for the parts it is handed to. */

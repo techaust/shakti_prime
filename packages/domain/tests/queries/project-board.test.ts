@@ -726,7 +726,7 @@ describe('a project’s papers', () => {
       sensitive: true,
       lastFour: [{ kind: 'aadhaar', lastFour: '4321' }],
     });
-    expect(read).toMatchObject({ filedUnseen: [], askedAt: null, askedToday: false, toFile: 0 });
+    expect(read).toMatchObject({ filedUnseen: [], asks: {}, toFile: 0 });
   });
 
   it('an identity paper is said to be filed, and no more, without documents.sensitive.read', async () => {
@@ -756,8 +756,19 @@ describe('a project’s papers', () => {
   it('today’s ask and what waits to be filed; nothing is needed once a project has ended', async () => {
     expect(await papers(manager, ours.asked)).toMatchObject({
       stepKey: 'agreement',
-      askedToday: true,
-      askOutcome: 'queued',
+      asks: { agreement: { askedToday: true, outcome: 'queued' } },
+    });
+    // An ask for the papers of a step to come is kept beside that step, one for a step without
+    // missing papers is not.
+    const early = await project({ flow: 'surya_ghar', stage: 'survey', since: 4 });
+    await askFor(early, 'agreement', ['agreement'], 'no_consent');
+    await askFor(early, 'load_enhancement', ['agreement'], 'queued');
+    expect((await papers(manager, early)).asks).toEqual({
+      agreement: {
+        askedAt: expect.any(String) as string,
+        askedToday: true,
+        outcome: 'no_consent',
+      },
     });
     expect((await papers(manager, ours.toFile)).toFile).toBe(2);
     expect(await papers(manager, cancelled)).toMatchObject({
@@ -863,6 +874,90 @@ describe('who files a project’s papers', () => {
     } finally {
       await asMigrator((m) => m`delete from surveys where id = ${survey}`);
     }
+  });
+});
+
+describe('what is over asks nothing, and what is not here is not said to be', () => {
+  it('a visit kept for a step done or a stage passed; one for a step to come still asks', async () => {
+    const pump = await project({ steps: ['survey', 'install', 'handover'], done: 1 });
+    await visitTo(pump, daysAgo(1), 'done');
+    const survey = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from project_milestones where project_id = ${pump.id} and state = 'done'`,
+    );
+    await visitTo({ ...pump, step: survey[0]?.id }, inDays(2), 'proposed');
+    const rooftop = await project({ flow: 'surya_ghar', stage: 'installation', since: 3 });
+    await paper(rooftop, 'commissioning_report');
+    await visitTo(rooftop, daysAgo(1), 'done', 'installation');
+    await visitTo(rooftop, inDays(2), 'proposed', 'survey');
+    for (const p of [pump, rooftop]) {
+      const row = await waitOf(manager, p);
+      expect(row?.waiting.kind).toBe('step_ready');
+      // The visit itself is not hidden.
+      expect(row?.nextVisit).toMatchObject({ state: 'proposed' });
+    }
+    await visitTo(rooftop, inDays(3), 'proposed', 'net_metering');
+    expect((await waitOf(manager, rooftop))?.waiting.kind).toBe('visit_to_confirm');
+    await visitTo({ ...pump, step: pump.step }, inDays(3), 'proposed');
+    expect((await waitOf(manager, pump))?.waiting.kind).toBe('visit_to_confirm');
+  });
+
+  it('an order partly delivered still waits for its goods; the whole of it has arrived', async () => {
+    const p = await project({ steps: ['dispatch', 'install'] });
+    const dispatch = newId();
+    const orderIs = (state: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update sales_orders set state = ${state} where id = ${p.order}`;
+        }),
+      );
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into dispatches (id, entity_id, from_warehouse_id, dispatch_no, kind, sales_order_id, state,
+                   consignment_value, departed_at, delivered_at, arrival_photo_file_id, created_by)
+          values (${dispatch}, ${E}, ${newId()}, 990100, 'delivery', ${p.order}, 'delivered', 1,
+                  now(), now(), ${newId()}, ${manager.id})`;
+      }),
+    );
+    try {
+      await orderIs('partially_dispatched');
+      expect((await waitOf(manager, p))?.waiting).toMatchObject({
+        kind: 'goods',
+        goods: 'waiting',
+      });
+      await orderIs('dispatched');
+      expect((await waitOf(manager, p))?.waiting.kind).not.toBe('goods');
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from dispatches where id = ${dispatch}`;
+        }),
+      );
+    }
+  });
+
+  it('the feasibility asks for the load before its papers are sent', async () => {
+    const p = await project({ flow: 'surya_ghar', stage: 'feasibility', since: 3 });
+    expect((await waitOf(manager, p))?.waiting).toMatchObject({
+      kind: 'papers_missing',
+      action: 'file_missing',
+      fromCustomer: [],
+    });
+    await paper(p, 'sanctioned_load_letter');
+    expect((await waitOf(manager, p))?.waiting).toMatchObject({
+      kind: 'load_missing',
+      action: 'enter_load',
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_applications set sanctioned_load_kw = 5 where project_id = ${p.id}`;
+      }),
+    );
+    expect((await waitOf(manager, p))?.waiting.kind).toBe('approval_to_send');
   });
 });
 

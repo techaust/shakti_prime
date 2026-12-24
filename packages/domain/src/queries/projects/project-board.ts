@@ -41,7 +41,7 @@ import {
  * 2 to 6): Needs attention, Going on with those on hold, By step, Finished and Maintenance
  * contracts. The order of the first three follows what each project waits for, which the rule works
  * out from the records, so one read brings every project in progress or on hold, and the rows, the
- * counts and the lanes all come from it (tests/spike/projects-explain.ts). Row security decides the
+ * counts and the lanes all come from it (tests/spike/project-board-explain.ts). Row security decides the
  * projects; a reader of their own projects only is led by those, named by id.
  */
 

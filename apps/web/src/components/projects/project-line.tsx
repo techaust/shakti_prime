@@ -31,7 +31,7 @@ export function ProjectLine({
   if (project.flow === 'standard') {
     const now = project.milestones.find((m) => m.state === 'open')?.id;
     steps = project.milestones.map((m) => {
-      const state = m.id === now ? 'now' : m.state === 'open' ? 'next' : 'done';
+      const state = m.id === now ? 'now' : m.state === 'done' ? 'done' : 'next';
       return {
         id: m.id,
         name: stepName(m),
@@ -48,7 +48,9 @@ export function ProjectLine({
       return {
         id: key,
         name: stages(key),
-        state,
+        // Never the tick of a step that was done: the kit's line has no mark of its own for one
+        // that is not needed, so it keeps its number, and its words say so.
+        state: skipped ? 'next' : state,
         stateText: skipped ? t('skipped') : t(state),
         ...(skipped
           ? { detail: t('skipped') }
@@ -65,7 +67,9 @@ export function ProjectLine({
       steps={steps}
       progressText={
         at < 0
-          ? t(steps[0]?.state === 'done' ? 'allDone' : 'notStarted', { total: steps.length })
+          ? t(steps.some((step) => step.state === 'done') ? 'allDone' : 'notStarted', {
+              total: steps.length,
+            })
           : t('progress', { number: at + 1, total: steps.length, step: steps[at]?.name ?? '' })
       }
       nextText={at >= 0 && next !== undefined ? t('following', { step: next.name }) : undefined}

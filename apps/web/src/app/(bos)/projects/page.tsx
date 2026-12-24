@@ -48,6 +48,8 @@ interface Shown {
   query: Query;
   address: ProjectsAddress;
   readsCompany: boolean;
+  /** Writes projects, and renews contracts: the counts of what is to do are marked for them. */
+  acts: Readonly<Record<'projects' | 'contracts', boolean>>;
   board: ReturnType<typeof loadProjectBoard>;
   boardInput: ProjectBoardInput;
   /** Company names by id, when the list holds more than one company's projects. */
@@ -74,6 +76,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const view = address.view ?? (can('projects.write', 'own') && !counted ? 'attention' : 'going');
   if (!visibleViews(readsCompany).includes(view)) notFound();
 
+  const acts = {
+    projects: can('projects.write', 'own'),
+    contracts: can('projects.write', 'entity'),
+  };
   const boardInput: ProjectBoardInput =
     view === 'attention' || view === 'going'
       ? { view, ...filters, ...step }
@@ -86,6 +92,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     query,
     address,
     readsCompany,
+    acts,
     board: loadProjectBoard(boardInput),
     boardInput,
     companies: chosen && filters.entityId === undefined ? own : undefined,
@@ -118,7 +125,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         ) : undefined
       }
       tabs={
-        <Suspense fallback={<ViewTabs view={view} readsCompany={readsCompany} query={query} />}>
+        <Suspense
+          fallback={<ViewTabs view={view} readsCompany={readsCompany} acts={acts} query={query} />}
+        >
           <CountedTabs {...shown} />
         </Suspense>
       }
@@ -140,12 +149,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   );
 }
 
-async function CountedTabs({ view, query, readsCompany, board }: Shown) {
+async function CountedTabs({ view, query, readsCompany, acts, board }: Shown) {
   const read = await board;
   return (
     <ViewTabs
       view={view}
       readsCompany={readsCompany}
+      acts={acts}
       query={query}
       counts={read.ok ? read.data.counts : undefined}
     />

@@ -19,7 +19,7 @@ import {
   tierId,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import { ownProjectIds } from '../../src/queries/projects/list-projects';
+import { ownProjectIds, ownProjectIdsQuery } from '../../src/queries/projects/list-projects';
 import {
   boardPeopleQuery,
   finishedCountQuery,
@@ -313,6 +313,9 @@ async function main(): Promise<void> {
   await explain('the facts of one project (the band)', manager, () =>
     projectFactsQuery({ ...one, projectId: sample.id }, manager.id),
   );
+  await explain('the ids of a Field Engineer’s own projects', engineer, (ctx) =>
+    ownProjectIdsQuery(ctx, 1).getSQL(),
+  );
   const active = await asMigrator(
     (m) => m<{ id: string }[]>`select id::text from projects where state = 'active'`,
   );
@@ -326,6 +329,12 @@ async function main(): Promise<void> {
     `app.projects_goods() of ${String(active.length)} projects`,
     executive,
     () => sql`select * from app.projects_goods(${ids}::uuid[])`,
+  );
+  await explain(
+    'the customers of a page (app.project_customers)',
+    engineer,
+    () =>
+      sql`select * from app.project_customers(${uuids(active.slice(0, 50).map((r) => r.id))}::uuid[])`,
   );
   await explain('Finished, a page, four companies', executive, () =>
     finishedProjectsQuery(four, undefined, 50),

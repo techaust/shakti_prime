@@ -9,7 +9,7 @@ import {
   type DocumentRequirementKey,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { istDay } from '../../projects/schedule';
 import { lastFourByDocument } from '../documents/documents';
@@ -184,15 +184,21 @@ export async function readProjectPapers(
     .filter((key, at, all) => !seen.has(key) && !missing.has(key) && all.indexOf(key) === at);
 
   const r = schema.documentRequests;
-  const [ask] =
-    current === null
+  // The last ask of the current step and of each later one still missing a paper.
+  const askedOf = [...new Set(needed.map((n) => n.stepKey))];
+  const asks =
+    askedOf.length === 0
       ? []
       : await ctx.tx
-          .select({ at: r.requestedAt, on: r.requestedOn, outcome: r.sendOutcome })
+          .selectDistinctOn([r.stepKey], {
+            stepKey: r.stepKey,
+            at: r.requestedAt,
+            on: r.requestedOn,
+            outcome: r.sendOutcome,
+          })
           .from(r)
-          .where(and(eq(r.projectId, project.id), eq(r.stepKey, current)))
-          .orderBy(desc(r.requestedOn))
-          .limit(1);
+          .where(and(eq(r.projectId, project.id), inArray(r.stepKey, askedOf)))
+          .orderBy(r.stepKey, desc(r.requestedOn));
   const s = schema.surveys;
   const [survey] = await ctx.tx
     .select({ state: s.state })
@@ -224,9 +230,16 @@ export async function readProjectPapers(
       lastFour: lastFour.get(row.id) ?? [],
     })),
     filedUnseen,
-    askedAt: ask?.at.toISOString() ?? null,
-    askedToday: ask?.on === istDay(now),
-    askOutcome: ask?.outcome ?? null,
+    asks: Object.fromEntries(
+      asks.map((ask) => [
+        ask.stepKey,
+        {
+          askedAt: ask.at.toISOString(),
+          askedToday: ask.on === istDay(now),
+          outcome: ask.outcome,
+        },
+      ]),
+    ),
     toFile: waiting?.n ?? 0,
     mayFile: await mayFilePapers(ctx, project),
     // As `activeProject()` takes a survey and its photos: an active project's, not sent in yet.

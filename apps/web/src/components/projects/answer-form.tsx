@@ -46,7 +46,7 @@ export function AnswerForm({
   gate: Pick<SubsidyGateDto, 'id' | 'gate'>;
   /** The viewer sent these papers, so somebody else records an approval. */
   own: boolean;
-  /** The load the papers were sent with. */
+  /** The load the papers were sent with; null when they went without one. */
   load: string | null;
   /** The papers of this step not filed yet, such as their letter, and where they are filed. */
   papers: { missing: string; href: Route };
@@ -60,6 +60,8 @@ export function AnswerForm({
   const sentWords = useTranslations('projects.send');
   const portal = gate.gate === 'portal_registration';
   const asksLoad = gate.gate === 'feasibility';
+  // An approval fixes the load the papers were sent with: with none, they first come back.
+  const loadless = asksLoad && load === null;
   const form = useProjectForm<{
     answer: Answer;
     day: string | undefined;
@@ -67,7 +69,7 @@ export function AnswerForm({
     reason: string;
   }>(
     {
-      answer: own ? 'returned' : 'approved',
+      answer: own || loadless ? 'returned' : 'approved',
       day: today,
       load: '',
       reason: '',
@@ -93,7 +95,7 @@ export function AnswerForm({
     if (values.day > today) return 'future';
     if (!asksLoad) return undefined;
     if (!LOAD.test(values.load.trim())) return 'load';
-    return load !== null && Number(values.load) !== Number(load) ? 'loadDiffers' : undefined;
+    return Number(values.load) !== Number(load) ? 'loadDiffers' : undefined;
   }
 
   function save() {
@@ -150,6 +152,9 @@ export function AnswerForm({
           save();
         }}
       >
+        {loadless ? (
+          <NoticeBand tone="failed" title={t('loadless')} detail={t('loadlessDetail')} />
+        ) : null}
         <RadioField<Answer>
           legend={t(portal ? 'questionPortal' : 'question')}
           name="answer"
@@ -162,8 +167,12 @@ export function AnswerForm({
             {
               value: 'approved',
               label: t('approved'),
-              detail: own ? t('approvedOwn') : t(`next.${gate.gate}`),
-              disabled: own,
+              detail: own
+                ? t('approvedOwn')
+                : loadless
+                  ? t('approvedLoadless')
+                  : t(`next.${gate.gate}`),
+              disabled: own || loadless,
             },
             { value: 'returned', label: t('returned'), detail: t('returnedDetail') },
           ]}
@@ -201,7 +210,7 @@ export function AnswerForm({
               <Field
                 id="answer-load"
                 label={t('load')}
-                helper={load === null ? t('loadHelper') : t('loadSentWith', { load: sentWith })}
+                helper={t('loadSentWith', { load: sentWith })}
                 error={said('load') ?? said('loadDiffers') ?? fieldError('sanctionedLoadKw')}
               >
                 <Input

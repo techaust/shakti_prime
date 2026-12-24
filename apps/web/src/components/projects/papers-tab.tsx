@@ -86,20 +86,45 @@ export function PapersTab({
   }
 
   /** Ask for every paper a step still needs from the customer, in one message. */
-  const ask = (stepKey: string, keys: readonly Requirement[]) => (
-    <AskPapers
-      size="sm"
-      variant="secondary"
-      label={t('askFor', { step: place(stepKey) ?? '' })}
-      asked={{
-        entityId: papers.entityId,
-        projectId: papers.projectId,
-        stepKey,
-        customer,
-        papers: keys.map((key) => docs(key)).join(', '),
-      }}
-    />
-  );
+  const ask = (stepKey: string, list: ProjectPapersDto['neededNow']) => {
+    const names = (customers: boolean) =>
+      list
+        .filter((need) => (PAPER_GIVERS[need.requirementKey] === 'customer') === customers)
+        .map((need) => docs(need.requirementKey))
+        .join(', ');
+    // A paper the customer does not give is never asked of them.
+    if (!canAsk || names(true) === '' || papers.asks[stepKey]?.askedToday === true) return null;
+    return (
+      <AskPapers
+        size="sm"
+        variant="secondary"
+        label={t('askFor', { step: place(stepKey) ?? '' })}
+        asked={{
+          entityId: papers.entityId,
+          projectId: papers.projectId,
+          stepKey,
+          customer,
+          papers: names(true),
+          notAsked: names(false),
+        }}
+      />
+    );
+  };
+  /** When a step's papers were last asked for, and what came of it. */
+  const lastAsk = (stepKey: string) => {
+    const last = papers.asks[stepKey];
+    return last === undefined ? null : (
+      <p className="text-text-muted" data-dynamic>
+        {[
+          t('asked', { date: formatDate(last.askedAt) }),
+          outcomes(last.outcome ?? 'sending'),
+          last.askedToday ? t('askTomorrow') : undefined,
+        ]
+          .filter((words) => words !== undefined)
+          .join(' ')}
+      </p>
+    );
+  };
   const fileButton = (key: Requirement | null, label: string, name?: string) => (
     <Button
       size="sm"
@@ -164,23 +189,8 @@ export function PapersTab({
             <div className="w-full min-w-0">
               <TodoList label={t('now')}>{needed(papers.neededNow, false, true)}</TodoList>
             </div>
-            {papers.askedAt === null ? null : (
-              <p className="text-text-muted" data-dynamic>
-                {[
-                  t('asked', { date: formatDate(papers.askedAt) }),
-                  outcomes(papers.askOutcome ?? 'sending'),
-                  papers.askedToday ? t('askTomorrow') : undefined,
-                ]
-                  .filter((words) => words !== undefined)
-                  .join(' ')}
-              </p>
-            )}
-            {canAsk && !papers.askedToday && papers.stepKey !== null
-              ? ask(
-                  papers.stepKey,
-                  papers.neededNow.map((need) => need.requirementKey),
-                )
-              : null}
+            {papers.stepKey === null ? null : lastAsk(papers.stepKey)}
+            {papers.stepKey === null ? null : ask(papers.stepKey, papers.neededNow)}
           </div>
         )}
       </Section>
@@ -216,12 +226,8 @@ export function PapersTab({
                       {needed(list, true, false)}
                     </TodoList>
                   </div>
-                  {canAsk
-                    ? ask(
-                        stepKey,
-                        list.map((need) => need.requirementKey),
-                      )
-                    : null}
+                  {lastAsk(stepKey)}
+                  {ask(stepKey, list)}
                 </div>
               );
             })}

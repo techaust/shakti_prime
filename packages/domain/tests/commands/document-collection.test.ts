@@ -48,11 +48,8 @@ import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/tran
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
-import {
-  listDocumentQueue,
-  readProjectDocumentAsks,
-  waitingDocumentCounts,
-} from '../../src/queries/documents/queue';
+import { listDocumentQueue, waitingDocumentCounts } from '../../src/queries/documents/queue';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
 
 const E = 3;
 const OTHER = 4;
@@ -340,7 +337,9 @@ describe('documents.request.create', () => {
       projectId: customer.projectId,
       accountId: customer.accountId,
       stepKey: 'survey',
-      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+      requirementKeys: ['electricity_bill', 'identity_proof'],
+      // The photos are taken by our own team, so the customer is not asked for them.
+      leftOut: ['site_photos'],
       sendOutcome: null,
       closedAt: null,
     });
@@ -353,7 +352,7 @@ describe('documents.request.create', () => {
         type: 'documents.request.created',
         payload_json: expect.objectContaining({
           projectId: customer.projectId,
-          requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+          requirementKeys: ['electricity_bill', 'identity_proof'],
         }) as unknown,
       },
     ]);
@@ -377,9 +376,17 @@ describe('documents.request.create', () => {
         stepKey: 'survey',
       });
     await filePaper(customer, 'electricity_bill');
-    await filePaper(customer, 'site_photo', 'site_photos');
-    expect((await ask()).requirementKeys).toEqual(['identity_proof']);
+    expect(await ask()).toMatchObject({
+      requirementKeys: ['identity_proof'],
+      leftOut: ['site_photos'],
+    });
     await filePaper(customer, 'identity_proof');
+    // Only the photos are missing, which are not the customer's to give.
+    expect(await refusal(ask())).toMatchObject({
+      code: 'conflict',
+      reason: 'document_request_not_customers',
+    });
+    await filePaper(customer, 'site_photo', 'site_photos');
     expect(await refusal(ask())).toMatchObject({
       code: 'conflict',
       reason: 'document_request_nothing_missing',
@@ -564,7 +571,7 @@ describe('a customer’s WhatsApp document', () => {
       document_id: null,
     });
     const at = await takeIn(await mediaOn(customer.threadId ?? ''));
-    expect(await classify(at, { kind: 'site_photo', confidence: 0.85 })).toMatchObject({
+    expect(await classify(at, { kind: 'electricity_bill', confidence: 0.85 })).toMatchObject({
       state: 'ready',
     });
     expect(await documentsOf(customer.accountId)).toHaveLength(1);
@@ -849,7 +856,7 @@ describe('documents waiting for a person', () => {
     expect(queue.items.find((i) => i.intakeId === intakeId)).toMatchObject({
       projectId: customer.projectId,
       stepKey: 'survey',
-      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+      requirementKeys: ['electricity_bill', 'identity_proof'],
       suggestedKind: 'site_photo',
       confidence: 0.4,
       reviewReason: 'low_confidence',
@@ -860,15 +867,22 @@ describe('documents waiting for a person', () => {
     // An engineer on none of the projects sees none of them.
     const theirs = await asPrincipal(engineer, (ctx) => listDocumentQueue(ctx, { entityId: E }));
     expect(theirs.items.find((i) => i.intakeId === intakeId)).toBeUndefined();
-    // The project's tab counts it and shows the step's ask.
-    const asks = await asPrincipal(manager, (ctx) =>
-      readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),
+    // The project's papers count it, name what the step still lacks and say it was asked for today.
+    await asMigrator(
+      (m) => m`insert into project_milestones (id, entity_id, project_id, position, key, state)
+               values (${newId()}, ${E}, ${customer.projectId}, 1, 'survey', 'open')`,
     );
-    expect(asks.waiting).toBe(1);
-    expect(asks.steps.find((s) => s.stepKey === 'survey')).toMatchObject({
-      missing: ['electricity_bill', 'identity_proof', 'site_photos'],
-      lastAsk: { sendOutcome: 'queued' },
-    });
+    const papers = await asPrincipal(manager, (ctx) =>
+      readProjectPapers(ctx, { entityId: E, projectId: customer.projectId }),
+    );
+    expect(papers.toFile).toBe(1);
+    expect(papers.stepKey).toBe('survey');
+    expect(papers.neededNow.map((n) => n.requirementKey).sort()).toEqual([
+      'electricity_bill',
+      'identity_proof',
+      'site_photos',
+    ]);
+    expect(papers.asks).toMatchObject({ survey: { askedToday: true, outcome: 'queued' } });
   });
 
   it('page documents taken in the same microsecond across a page boundary, each once', async () => {

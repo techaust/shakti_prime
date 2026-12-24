@@ -12,8 +12,10 @@ export interface PapersAsked {
   stepKey: string;
   /** Null for a customer since anonymised. */
   customer: string | null;
-  /** The papers of the step not filed yet, by name. */
+  /** The papers of the step not filed yet that the customer gives, by name. */
   papers: string;
+  /** Those somebody else gives, which the message leaves out; empty when there are none. */
+  notAsked: string;
 }
 
 /**
@@ -42,7 +44,12 @@ export function AskPapers({
         stepKey: asked.stepKey,
       })}
       title={t('title', { name })}
-      detail={t('detail', { name, papers: asked.papers })}
+      detail={[
+        t('detail', { name, papers: asked.papers }),
+        asked.notAsked === '' ? undefined : t('notAsked', { papers: asked.notAsked }),
+      ]
+        .filter((words) => words !== undefined)
+        .join(' ')}
       confirmLabel={t('confirm')}
       done={t('done')}
     >

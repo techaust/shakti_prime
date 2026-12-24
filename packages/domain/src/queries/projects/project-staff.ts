@@ -26,7 +26,7 @@ const ENGINEER_ROLE = 'field_engineer';
 /**
  * The company's people by name, engineers first, each with the active projects of the company they
  * run or are on, and whether they are away at any time from `day` 00:00 to 24:00 in India (null
- * when no day is given). Unexecuted, so its plan can be read (tests/spike/projects-explain.ts).
+ * when no day is given). Unexecuted, so its plan can be read (tests/spike/project-board-explain.ts).
  */
 export function projectStaffQuery(input: {
   entityId: number;

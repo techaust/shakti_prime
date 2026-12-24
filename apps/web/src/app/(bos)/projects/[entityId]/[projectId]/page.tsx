@@ -46,6 +46,7 @@ import { Page } from '../../../../../components/shell/page';
 import { companyNames } from '../../../../../screens/access';
 import { PROJECT_ORDER_CANCELLED_REASON } from '../../../../../screens/contract-values';
 import { customerHref } from '../../../../../screens/customers';
+import { PAPER_GIVERS } from '../../../../../screens/document-values';
 import { formatCount, formatDate } from '../../../../../screens/format';
 import { openProject, projectTitle, type ProjectParams } from '../../../../../screens/open-project';
 import { orderHref } from '../../../../../screens/orders';
@@ -327,8 +328,18 @@ async function ProjectTabs({
   from,
   papers,
   row,
+  rights,
 }: Shown & { tabs: readonly ProjectTab[]; tab: ProjectTab }) {
   const t = await getTranslations('projects.tabs');
+  // Marked for whoever can do something there; for everybody else it is a plain count.
+  const mine: Partial<Record<ProjectTab, boolean>> = {
+    papers:
+      papers !== undefined &&
+      (papers.mayFile ||
+        (rights.writes &&
+          papers.neededNow.some((need) => PAPER_GIVERS[need.requirementKey] === 'customer'))),
+    checks: row?.waiting.action !== null,
+  };
   const waits: Partial<Record<ProjectTab, number>> = {
     papers: papers === undefined ? 0 : papers.neededNow.length + papers.toFile,
     checks: row?.waiting.kind === 'check_to_sign' || row?.waiting.kind === 'check_returned' ? 1 : 0,
@@ -345,7 +356,9 @@ async function ProjectTabs({
               ? {}
               : {
                   count: formatCount(count),
-                  urgentText: t(key === 'checks' ? 'checksWait' : 'papersWait', { count }),
+                  ...(mine[key] === true
+                    ? { urgentText: t(key === 'checks' ? 'checksWait' : 'papersWait', { count }) }
+                    : {}),
                 })}
             asChild
           >
