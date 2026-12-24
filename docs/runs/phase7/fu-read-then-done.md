@@ -391,14 +391,14 @@ assertAsRead(ctx, { seen, now, dto, by: { id, at }, reason? }): Promise<void>
 - New conflicts against today's branches, by a trial merge: `result.ts` with `vs-people`, `vs-people-hr` and `vs-stock`, `use-command.ts` with the first two (one more field beside theirs: keep both); `question.tsx`, the design system and `en.json` with `fu-early-press`. The others show none beyond what they have with `main` already.
 - `design-more.png` of the three projects needs new Linux pictures (one shelf more). The seat does not run Docker.
 
-**Tests added:** contracts 10; domain 40 without a database and 12 on real Postgres, with the change saved before the press and still open during it, a role without the rates, the audit row, the key sent again; web 11 for the hook and 1 for the answer; kit 2; one journey in three projects (focus, name and description, typed text kept, axe, 320 and 430 px at normal and double text).
+**Tests added:** contracts 9; domain 40 without a database and 12 on real Postgres, with the change saved before the press and still open during it, a role without the rates, the audit row, the key sent again; web 10 for the hook and 1 for the answer; kit 2; one journey in three projects (focus, name and description, typed text kept, axe, 320 and 430 px at normal and double text).
 
 **The audit input, looked at again** for the ten: `pricing.list.approve` records only the list's id, so "no price in the trail" stands; the credit release holds reason and ids, `dispatch.ready` no quantity, `slot.confirm` no time. With `seen` in the input the trail will hold what the person had read, but for what `auditInput` leaves out.
 
 **Decided here, for the lead to overrule:** the notice takes the focus and is no alert as well, so it is read once, and a hurried Enter confirms nothing; after a refusal the next press agrees to what the notice says; `seen` that does not fit the DTO is `validation_failed`, a record that does not fit is `internal`, both without a value in the message; text that reads as a number is compared as one, so a clause `1.10` needs a letter before it in its DTO.
 
 **Checks**
-- **Fresh database needed.** The full `pnpm test:security` was green on 3bcc45786, before `main` at f5185a817 was merged: db 3,963, domain 3,642, web 908 with 3 skipped. It was the first full run of a database that only this slice's own test file had used before.
+- **Fresh database needed.** The full `pnpm test:security` was green on 3bcc45786, before `main` at f5185a817 was merged: db 3,963, domain 3,642, web 908 with 3 skipped. It was the first full run of a database that this slice's own test file and one start of the suite, stopped after 43 seconds, had used before.
 - **On the merged code it is not green.** It ran again on the same database, used by then by that run and by the journeys' seed: db 1 test failed and 1 file stopped (3,940 passed, 22 skipped), domain 13 failed (3,634 passed), the web part not run. I hold each for a leftover. That is a judgement and not shown by a clean run: CI has to show it before the merge.
 
 | File | Failed | Why I hold it for a leftover |
