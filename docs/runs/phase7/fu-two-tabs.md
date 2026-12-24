@@ -146,13 +146,13 @@ Also on the branch, not part of the early check: the server and stylesheet part 
 3. **The two finds outside this slice belong here after all, since both are about two places at once:** the form for a person's roles gets the fingerprint the role editor has, so that a second save says what changed meanwhile; and a download opened after the sign-in ended leads to the sign-in page and back, never to an empty page.
 4. Report `done` with the journeys, and the pictures that change.
 
-### 24-12-2026, seat 19 (cloud worktree, lane 902): the frame's part, waiting for the three suites and the browser
+### 24-12-2026, seat 19 (cloud worktree, lane 902): the frame's part, seen in the browser, waiting for the three suites
 
 `main` (at #485) and `feat/vs-shell`'s newest are taken in. The contrast migration is now `0472_contrast_until_chosen`, after `0471_fu_team_day_rls`; it is the same migration as the one the lead read as 0455.
 
 #### Point 1: a tab hears of the company chosen in another one
 - **Hearing:** `company-tabs.ts` tells and listens (`BroadcastChannel`); a tab also looks when it comes back to the front, when Back brings a page as it stood, and when a save is refused for the company. A message only says "look": the answer is asked of the server (`companyInView()` in `actions/company.ts`, which does not extend the sign-in), since the cookie is the truth and no script can read it.
-- **Nothing in hand:** the tab loads its page again in the company now chosen, with the filters that still make sense there (`addressAfterSwitch()`). It is loaded and not only drawn again, because a list or a form would keep what it holds of the company left. It never names two companies. Where the address stays the same the person comes back to where they were reading (`reading-place.ts`).
+- **Nothing in hand:** the tab loads its page again in the company now chosen, with the filters that still make sense there (`addressAfterSwitch()`). It is loaded and not only drawn again, because a list or a form would keep what it holds of the company left. It never names two companies. Where the address stays the same the person comes back to where they were reading, also on a list that comes a moment after the page (`reading-place.ts`).
 - **Work in hand:** the tab stays and asks "Another tab now shows Shakti Motor Pumps". **Go on here** (it has the focus; Escape means the same) puts this tab's company back for every tab (`stayInCompany()`, a company the person holds a role in only) and leaves the page as it is. **Change this tab** goes through `askBeforeLeaving()`, so a guarded page asks its own question first and "Keep editing" loses nothing.
 - **What counts as work in hand** (`work-in-hand.ts`): what a screen guards; a field that holds something else than when the person came to it, also where the form no longer shows it; an open dialog; a live talk (`keepTab()` in `voice-screen.tsx`). A search or a filter does not count when the page's address holds it, since the page opens with it again; one the address does not hold does count, as an item looked for in a form. In doubt it asks. So a form no area guards yet is safe here too.
 - **A question and not a band on the page:** most forms stand in a dialog, and over an open dialog nothing outside it can be pressed, so a band would show the two ways and let nobody take them.
@@ -187,17 +187,26 @@ The build first put 37 pages over their JavaScript budget. No budget was raised 
 - The guard for a link with no signal comes just after the page: a signal lost in that moment gives the browser's own page.
 - What a person has chosen by buttons alone, outside a dialog and on a page that guards nothing, is not seen as work in hand.
 
+#### What a tab loses that moves by itself
+Kept: the address with its filters, the place on the page, and everything typed, ticked, chosen in a field, guarded or in an open dialog, since then it asks and does not move. Lost, in a second window as in a tab at the back:
+- rows added by "Show more", and sections opened or closed, as after any reload;
+- a filter that names a person or a record of the company left, as with a switch in the tab itself;
+- a choice made by buttons alone, outside a dialog, on a page that guards nothing.
+
+#### The question, looked at
+Light and dark, at 1280, 400 and 320 px, each also with text at twice its size: nothing is cut or moves sideways; with twice the text on a phone the question scrolls inside itself. "Change this tab" is in the danger colour, as "Leave" is in the page's own question, since what is not saved does not come back. By keyboard: the focus is on "Go on here", Tab stays inside, and afterwards the focus is back in the box with the cursor where it was. A Space and three letters pressed as it appeared went into the box and answered nothing. A screen reader is told an alert dialog with its title and its whole sentence, and the page behind is hidden from it.
+
 #### Pictures that change
-None is expected: no page looks different as it opens. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
+None is expected, and none is new: no page looks different as it opens. The seed now leaves the contrast unchosen, which looks the same on a device that asks for nothing. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
 
 #### Checks
-Run in the cloud worktree, through the lock. The three suites as a whole and every journey are still to run.
+Run in the cloud worktree, through the lock, on a480d7b11 unless a line says otherwise. The three suites as a whole and the pictures are still to run.
 
 | Check | Result |
 |---|---|
 | Typecheck, all 12 workspaces | passed before the last changes; `web` again on the last code, `@shakti/domain` after its own last change |
 | Lint of the folders changed | clean, `apps/web/e2e` included; the whole repository in one run: not run |
-| Unit tests, `web` | 3,512 passed, 1 skipped |
+| Unit tests, `web` | 3,523 passed, 1 skipped |
 | Unit tests, contracts, domain, db, tokens, ui | 382, 4,455, 249, 219 and 253 passed, before the last changes to the roles' command |
 | Postgres, domain: `admin-users`, `company-of-a-write` | 423 passed |
 | Postgres, domain: `teams` with those two | 443 passed, before the last type change in the roles' command |
@@ -207,7 +216,16 @@ Run in the cloud worktree, through the lock. The three suites as a whole and eve
 | `copy-lint`, `format:check` | passed |
 | Document links | one bad link, in `fu-label-files.md`, on `main` before this slice |
 | `pnpm test:security` as a whole, on this head | not run |
-| Journeys (`two-tabs`, `profile`, `teams`, `leave-guard`) and pictures | written and lint-clean, never run |
+| `two-tabs` (11 journeys), computer and phone, no second try | all passed; the reading place six times over as well |
+| `profile`, `teams`, `leave-guard`, computer and phone | passed on ddfc3b804, before the last change to the reading place |
+| `session`, `salary-sheet`, `roles`, `calling`, `ask`, `voice`, `voice-command`, computer | passed on ddfc3b804 |
+| `purchase-orders`, computer | passed in the whole run; on ddfc3b804 two failed, sending and receiving an order, which a database allows once: to be seen again on a fresh one |
+| Every journey, computer, without comparing pictures | on 9badd0d3a: 695 passed, 12 skipped, 6 failed. The six were this slice's own new journeys, mended since |
+| `two-tabs` with the listener off | 8 journeys fail as they should: no question, no move. A ninth failed on the daily cap for feedback, which the runs had used up |
+| "Waits until the person has stopped typing", with the wait and the first moment off | fails as it should: a letter and a space of the name are lost |
+| Pictures | not compared |
+
+What the browser found, mended since: the question took a key meant for the form; an item looked for in a form did not count as work; the reading place was lost while a list was still coming; the seed gave everybody a chosen contrast; the feedback journeys shared one person's daily cap with `help.spec.ts` and are now the Executive's.
 
 #### Skills
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
