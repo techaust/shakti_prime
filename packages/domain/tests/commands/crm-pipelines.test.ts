@@ -800,6 +800,14 @@ describe('effectiveDispositions', () => {
       expect(pumps.dispositions.map((d) => d.label)).toEqual(['Company wide']);
       // Another company still gets the group list.
       expect(await read(4, 'dealer_wholesale')).toMatchObject({ entityId: null, segment: null });
+      // As the settings show them: the company's list for every business line, and the shared one,
+      // neither with a row of a narrower list.
+      const settings = (entityId: number | null) =>
+        asPrincipal(execThree, (context) => effectiveDispositions(context, entityId, null));
+      expect((await settings(3)).dispositions.map((d) => d.label)).toEqual(['Company wide']);
+      const shared = await settings(null);
+      expect(shared).toMatchObject({ entityId: null, segment: null });
+      expect(shared.dispositions).toEqual(group.dispositions);
     } finally {
       for (const segment of [null, 'dealer_wholesale'] as const) {
         await run(execThree, setDispositions, { entityId: 3, segment, dispositions: [] });

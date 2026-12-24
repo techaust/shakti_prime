@@ -1,36 +1,30 @@
 'use server';
 
 import {
-  ArchiveStageInput,
   ConfigScopeInput,
   CreateReferralPartnerInput,
-  CreateStageInput,
   ListReferralPartnersInput,
-  ReorderStagesInput,
   SetCommissionRuleInput,
   SetDispositionsInput,
+  SavePipelineInput,
   SetReferralPartnerInput,
   SetScoreRulesInput,
-  UpdatePipelineInput,
-  UpdateStageInput,
+  hasGrant,
   type CommissionRuleDto,
   type CommissionRuleRowDto,
   type DispositionListDto,
   type LeadSourceDto,
-  type PipelineSettingsDto,
+  type OpportunityState,
   type PipelineSettingsViewDto,
   type ReferralPartnerDto,
   type ReferralPartnerPageDto,
   type ReferralPartnerRowDto,
   type ScoreRuleDto,
   type ScoreRuleListDto,
-  type StageSettingsDto,
-  type StageSettingsListDto,
 } from '@shakti/contracts';
 import {
-  archiveStage as archiveStageCommand,
   createReferralPartner as createReferralPartnerCommand,
-  createStage as createStageCommand,
+  effectiveDispositions,
   executeCommand,
   executeQuery,
   listCodedReferralPartners as listCodedReferralPartnersQuery,
@@ -40,47 +34,134 @@ import {
   listPipelineSettings,
   listReferralPartners as listReferralPartnersQuery,
   listScoreRules as listScoreRulesQuery,
-  reorderStages as reorderStagesCommand,
+  openLeadsByStage,
+  requestCoversAllCompanies,
+  savePipeline as savePipelineCommand,
   setCommissionRule as setCommissionRuleCommand,
   setDispositions as setDispositionsCommand,
   setReferralPartner as setReferralPartnerCommand,
   setScoreRules as setScoreRulesCommand,
-  updatePipeline as updatePipelineCommand,
-  updateStage as updateStageCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
 
 /**
- * The pipelines settings page (docs/03-roadmap-appendix/phase1.md §6.6). Thin wrappers (docs/06-api.md §4):
- * parse → request context → command or query → DTO. A group-wide change is made in the request
- * the person is viewing; the command refuses it unless that request acts for every company.
+ * The settings of the sales work: pipelines and stages, call results and scores, referral partners
+ * (docs/03-roadmap-appendix/phase1.md §6.6). Thin wrappers (docs/06-api.md §4): parse → request
+ * context → command or query → DTO. A change to what every company shares is made in the request the
+ * person is viewing; the command refuses it unless that request acts for every company, which
+ * `coversAll` tells the page, so that it offers nothing that would be refused.
  */
 
-/** The pipelines with their stages, and the lead sources a score rule may name. */
-export async function pipelineSettings(): Promise<
-  ActionResult<{ pipelines: PipelineSettingsViewDto[]; sources: LeadSourceDto[] }>
-> {
-  return toResult('pipelineSettings', async () => {
+export interface PipelinesView {
+  pipelines: PipelineSettingsViewDto[];
+  /** Leads by stage id, a stage with none left out; null for a person who may not read leads. */
+  leads: Record<string, number> | null;
+  coversAll: boolean;
+}
+
+/** The pipelines with the leads each stage holds, of the companies in view. */
+function readPipelines(
+  name: string,
+  states: readonly OpportunityState[],
+): Promise<ActionResult<PipelinesView>> {
+  return toResult(name, async () => {
     const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    const readsLeads = hasGrant(principal.permissions, 'crm.lead.read', 'own');
+    return executeQuery(
+      principal,
+      { requestId },
+      async (context) => {
+        const pipelines = await listPipelineSettings(context);
+        const pipelineIds = pipelines.map((p) => p.pipeline.id);
+        const held = readsLeads
+          ? await openLeadsByStage(context, { pipelineIds, states })
+          : undefined;
+        const leads: Record<string, number> = {};
+        for (const { stageId, leads: count } of held ?? []) {
+          leads[stageId] = (leads[stageId] ?? 0) + count;
+        }
+        return {
+          pipelines,
+          leads: held === undefined ? null : leads,
+          coversAll: await requestCoversAllCompanies(context),
+        };
+      },
+      { name },
+    );
+  });
+}
+
+/** Settings › Pipelines and stages: every pipeline with its open leads. */
+export async function pipelineSettings(): Promise<ActionResult<PipelinesView>> {
+  return readPipelines('pipelineSettings', ['open']);
+}
+
+/**
+ * The same for the page that changes a pipeline. It counts the leads to follow up later too, since
+ * a stage that holds one cannot be removed either.
+ */
+export async function pipelinesToChange(): Promise<ActionResult<PipelinesView>> {
+  return readPipelines('pipelinesToChange', ['open', 'nurture']);
+}
+
+export interface ScoreView {
+  rules: ScoreRuleDto[];
+  /** Every lead source, whose names the rules use. */
+  sources: LeadSourceDto[];
+  coversAll: boolean;
+}
+
+export interface CallResultsView extends ScoreView {
+  /** The list callers of this company and business line get, with the scope it was set for. */
+  applied: DispositionListDto;
+}
+
+/** Settings › Call results and scores, for one company or all, and one business line or every one. */
+export async function callResults(rawInput: unknown): Promise<ActionResult<CallResultsView>> {
+  return toResult('callResults', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ConfigScopeInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { requestId },
       async (context) => ({
-        pipelines: await listPipelineSettings(context),
+        applied: await effectiveDispositions(context, input.entityId, input.segment),
+        rules: await listScoreRulesQuery(context, input),
         sources: await listLeadSources(context),
+        coversAll: await requestCoversAllCompanies(context),
       }),
-      { name: 'pipelineSettings' },
+      { name: 'callResults' },
     );
   });
 }
 
-/** The call outcomes of one scope. */
+/** The score rules set for exactly one company and business line, for the page that changes them. */
+export async function scoreRules(rawInput: unknown): Promise<ActionResult<ScoreView>> {
+  return toResult('scoreRules', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ConfigScopeInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      async (context) => ({
+        rules: await listScoreRulesQuery(context, input),
+        sources: await listLeadSources(context),
+        coversAll: await requestCoversAllCompanies(context),
+      }),
+      { name: 'scoreRules' },
+    );
+  });
+}
+
+/** The call results of exactly one scope, for the page that changes them. */
 export async function listDispositions(
   rawInput: unknown,
-): Promise<ActionResult<DispositionListDto>> {
+): Promise<ActionResult<DispositionListDto & { coversAll: boolean }>> {
   return toResult('listDispositions', async () => {
     const principal = await signedIn();
     const input = parseInput(ConfigScopeInput, rawInput);
@@ -88,27 +169,11 @@ export async function listDispositions(
     return executeQuery(
       principal,
       { requestId },
-      (context) => listDispositionsQuery(context, input),
-      {
-        name: 'listDispositions',
-      },
-    );
-  });
-}
-
-/** The score rules of one scope. */
-export async function listScoreRules(rawInput: unknown): Promise<ActionResult<ScoreRuleDto[]>> {
-  return toResult('listScoreRules', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ConfigScopeInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => listScoreRulesQuery(context, input),
-      {
-        name: 'listScoreRules',
-      },
+      async (context) => ({
+        ...(await listDispositionsQuery(context, input)),
+        coversAll: await requestCoversAllCompanies(context),
+      }),
+      { name: 'listDispositions' },
     );
   });
 }
@@ -144,14 +209,25 @@ export async function listCodedReferralPartners(): Promise<ActionResult<Referral
   });
 }
 
+export interface CommissionView {
+  rules: CommissionRuleRowDto[];
+  coversAll: boolean;
+}
+
 /** The live commission rules, the default's and each partner's. */
-export async function listCommissionRules(): Promise<ActionResult<CommissionRuleRowDto[]>> {
+export async function listCommissionRules(): Promise<ActionResult<CommissionView>> {
   return toResult('listCommissionRules', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listCommissionRulesQuery(context), {
-      name: 'listCommissionRules',
-    });
+    return executeQuery(
+      principal,
+      { requestId },
+      async (context) => ({
+        rules: await listCommissionRulesQuery(context),
+        coversAll: await requestCoversAllCompanies(context),
+      }),
+      { name: 'listCommissionRules' },
+    );
   });
 }
 
@@ -176,66 +252,15 @@ async function settingsCommand<I, O>(
   });
 }
 
-export async function updatePipeline(
+/** Saves a pipeline and all its stages at once, as the person left the form. */
+export async function savePipeline(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<PipelineSettingsDto>> {
+): Promise<ActionResult<PipelineSettingsViewDto>> {
   return settingsCommand(
-    'updatePipeline',
-    UpdatePipelineInput,
-    updatePipelineCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-export async function createStage(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<StageSettingsDto>> {
-  return settingsCommand(
-    'createStage',
-    CreateStageInput,
-    createStageCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-export async function updateStage(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<StageSettingsDto>> {
-  return settingsCommand(
-    'updateStage',
-    UpdateStageInput,
-    updateStageCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-export async function reorderStages(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<StageSettingsListDto>> {
-  return settingsCommand(
-    'reorderStages',
-    ReorderStagesInput,
-    reorderStagesCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-export async function archiveStage(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<StageSettingsDto>> {
-  return settingsCommand(
-    'archiveStage',
-    ArchiveStageInput,
-    archiveStageCommand,
+    'savePipeline',
+    SavePipelineInput,
+    savePipelineCommand,
     rawInput,
     idempotencyKey,
   );

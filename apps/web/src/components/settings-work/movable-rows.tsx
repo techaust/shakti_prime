@@ -1,0 +1,170 @@
+'use client';
+
+import { Button, cn } from '@shakti/ui';
+import { CloseIcon } from '@shakti/ui/icons';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+/** A row's place on the page: its name box, or one of its buttons. */
+type Place = 'box' | 'up' | 'down';
+export const rowPlace = (prefix: string, rowId: string, place: Place) =>
+  `${prefix}-${rowId}-${place}`;
+
+/**
+ * Rows a person names, orders and takes out: the stages of a pipeline, the steps of a project, the
+ * items of a checklist. The name has the whole line on a phone, and Move up, Move down and Remove
+ * stand under it, each wide enough for a thumb. The focus follows the row that moved, on the same
+ * button, and each change is said for a screen reader. Nothing is saved here.
+ */
+export function MovableRows<T extends { rowId: string; name: string }>({
+  prefix,
+  label,
+  rows,
+  box,
+  beside,
+  under,
+  fixed,
+  addId,
+  onMove,
+  onRemove,
+}: {
+  /** Names the rows' places, one to a page: "stage". */
+  prefix: string;
+  /** What the list holds, for screen readers. */
+  label: string;
+  rows: readonly T[];
+  /** The name's `Field`; its box has the id `rowPlace(prefix, row.rowId, 'box')`. */
+  box: (row: T, index: number) => ReactNode;
+  /** A second control on the name's line, such as the kind of answer; under it on a phone. */
+  beside?: (row: T, index: number) => ReactNode;
+  /** What else the row says or holds, on a line of its own. */
+  under?: (row: T, index: number) => ReactNode;
+  /** Whether the row cannot be taken out; the page says why in `under`. */
+  fixed?: (row: T, index: number) => boolean;
+  /** The button that adds a row, which takes the focus when the last one has gone. */
+  addId: string;
+  onMove: (index: number, by: -1 | 1) => void;
+  onRemove: (index: number) => void;
+}) {
+  const t = useTranslations('settingsWork');
+  const [said, setSaid] = useState('');
+  const focusNext = useRef<string | undefined>(undefined);
+  // Once the rows stand in their new order: the browser lets the focus go with a row that moved.
+  useEffect(() => {
+    const id = focusNext.current;
+    if (id === undefined) return;
+    focusNext.current = undefined;
+    document.getElementById(id)?.focus();
+  }, [rows]);
+
+  const nameOf = (row: T) => (row.name.trim() === '' ? t('thisRow') : row.name.trim());
+
+  function move(row: T, index: number, by: -1 | 1) {
+    const to = index + by;
+    if (to < 0 || to >= rows.length) return;
+    focusNext.current = rowPlace(prefix, row.rowId, by === 1 ? 'down' : 'up');
+    setSaid(t('moved', { name: nameOf(row), position: to + 1, count: rows.length }));
+    onMove(index, by);
+  }
+
+  function remove(row: T, index: number) {
+    const next = rows[index + 1] ?? rows[index - 1];
+    focusNext.current = next === undefined ? addId : rowPlace(prefix, next.rowId, 'box');
+    setSaid(t('takenOut', { name: nameOf(row) }));
+    onRemove(index);
+  }
+
+  return (
+    <>
+      <ol aria-label={label} className="border-border flex flex-col border-t">
+        {rows.map((row, index) => {
+          const name = nameOf(row);
+          return (
+            <li
+              key={row.rowId}
+              className={cn(
+                'border-border grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 border-b py-2.5 sm:gap-x-3',
+                beside !== undefined && 'md:grid-cols-[1.25rem_minmax(0,3fr)_minmax(0,2fr)_auto]',
+              )}
+            >
+              <span
+                aria-hidden
+                className="text-text-muted h-control max-md:h-control-phone flex items-center tabular-nums"
+              >
+                {index + 1}
+              </span>
+              <div className="min-w-0 max-md:col-span-2">{box(row, index)}</div>
+              {beside === undefined ? null : (
+                <div className="min-w-0 max-md:col-start-2">{beside(row, index)}</div>
+              )}
+              {under === undefined ? null : (
+                <div
+                  className={cn(
+                    'min-w-0 max-md:col-start-2 md:col-start-2 md:row-start-2',
+                    beside === undefined
+                      ? 'max-md:min-h-control-phone max-md:flex max-md:items-center md:col-span-2'
+                      : 'max-md:row-start-3 max-md:col-span-2 md:col-span-3',
+                  )}
+                >
+                  {under(row, index)}
+                </div>
+              )}
+              <div
+                role="group"
+                aria-label={t('rowActions', { name })}
+                className="flex items-center max-md:col-start-3 max-md:row-start-2 md:row-start-1 md:-col-start-2"
+              >
+                <Button
+                  id={rowPlace(prefix, row.rowId, 'up')}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('moveUp', { name })}
+                  title={t('moveUpShort')}
+                  aria-disabled={index === 0 || undefined}
+                  onClick={() => {
+                    move(row, index, -1);
+                  }}
+                >
+                  <ArrowUp aria-hidden />
+                </Button>
+                <Button
+                  id={rowPlace(prefix, row.rowId, 'down')}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('moveDown', { name })}
+                  title={t('moveDownShort')}
+                  aria-disabled={index === rows.length - 1 || undefined}
+                  onClick={() => {
+                    move(row, index, 1);
+                  }}
+                >
+                  <ArrowDown aria-hidden />
+                </Button>
+                {fixed?.(row, index) === true ? (
+                  // Keeps the arrows of every row under each other.
+                  <span aria-hidden className="size-control max-md:size-control-phone" />
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('remove', { name })}
+                    title={t('removeShort')}
+                    onClick={() => {
+                      remove(row, index);
+                    }}
+                  >
+                    <CloseIcon aria-hidden />
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+    </>
+  );
+}

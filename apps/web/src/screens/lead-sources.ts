@@ -3,7 +3,10 @@
 // contracts, values from `contract-values`.
 
 import type {
+  ConsentChannel,
+  ConsentPurpose,
   IngestFieldTarget,
+  IngestKeyDto,
   IngestSourceDto,
   IngestSourceProvider,
   LeadQualificationDto,
@@ -82,6 +85,103 @@ export function fieldMapOf(rows: readonly MapRow[]): Record<string, IngestFieldT
 export function mapIsComplete(map: Readonly<Record<string, IngestFieldTarget>>): boolean {
   const targets = new Set(Object.values(map));
   return targets.has('phone') && (targets.has('fullName') || targets.has('firstName'));
+}
+
+/** How a source stands, in the order a person mends it. */
+export type SourceState = 'unmatched' | 'pageMissing' | 'keyOff' | 'connected';
+
+/**
+ * Whether a source's leads really arrive: its questions name the person, a Facebook form's Page is
+ * connected, and a website has a key that is on, its own or one that is for no website.
+ */
+export function sourceState(
+  source: Pick<IngestSourceDto, 'id' | 'provider' | 'fieldMap' | 'pageTokenSet'>,
+  keys: readonly Pick<IngestKeyDto, 'sourceId' | 'revokedAt'>[],
+): SourceState {
+  if (!mapIsComplete(source.fieldMap)) return 'unmatched';
+  if (source.provider === 'meta_leadgen' && !source.pageTokenSet) return 'pageMissing';
+  if (source.provider === 'website') {
+    const on = keys.some(
+      (k) => k.revokedAt === null && (k.sourceId === source.id || k.sourceId === null),
+    );
+    if (!on) return 'keyOff';
+  }
+  return 'connected';
+}
+
+/** A source as its form holds it, saved whole (`crm.source.set`). */
+export interface SourceDraft {
+  provider: IngestSourceProvider;
+  externalId: string;
+  name: string;
+  pipelineId: string;
+  rows: MapRow[];
+  /** The question that asks for consent; empty when the form asks for none. */
+  consentKey: string;
+  textVersion: string;
+  channels: ConsentChannel[];
+  purpose: ConsentPurpose;
+  /** A new Page access key, never one that is saved. */
+  pageToken: string;
+}
+
+/** The form of a source as it was read, or of a new one. */
+export function sourceDraft(source: IngestSourceDto | undefined, firstLine: string): SourceDraft {
+  return {
+    provider: source?.provider ?? 'meta_leadgen',
+    externalId: source?.externalId ?? '',
+    name: source?.name ?? '',
+    pipelineId: source?.pipelineId ?? firstLine,
+    rows: mapRows(source),
+    consentKey: source?.consent?.questionKey ?? '',
+    textVersion: source?.consent?.textVersion ?? '',
+    channels: source?.consent?.channels ?? ['call'],
+    purpose: source?.consent?.purpose ?? 'service',
+    pageToken: '',
+  };
+}
+
+/** How many things of a source differ: each box, and each question that is new or matched anew. */
+export function sourceChanges(saved: SourceDraft, now: SourceDraft): number {
+  const boxes = [
+    'provider',
+    'externalId',
+    'name',
+    'pipelineId',
+    'consentKey',
+    'textVersion',
+    'purpose',
+    'pageToken',
+  ] as const;
+  const targets = new Map(saved.rows.map((r) => [r.key, r.target]));
+  return (
+    boxes.filter((box) => saved[box] !== now[box]).length +
+    now.rows.filter((r) => targets.get(r.key) !== r.target).length +
+    ([...saved.channels].sort().join() === [...now.channels].sort().join() ? 0 : 1)
+  );
+}
+
+/** The `crm.source.set` input a form makes. */
+export function sourceInput(entityId: number, sourceId: string | undefined, d: SourceDraft) {
+  return {
+    entityId,
+    ...(sourceId === undefined ? {} : { sourceId }),
+    provider: d.provider,
+    externalId: d.externalId,
+    name: d.name,
+    pipelineId: d.pipelineId,
+    fieldMap: fieldMapOf(d.rows),
+    consent:
+      d.consentKey === ''
+        ? null
+        : {
+            questionKey: d.consentKey,
+            textVersion: d.textVersion,
+            channels: d.channels,
+            purpose: d.purpose,
+          },
+    ...(d.provider === 'meta_leadgen' && d.pageToken !== '' ? { pageToken: d.pageToken } : {}),
+  };
 }
 
 /** What a form's external id is called on screen, by its kind of source. */
