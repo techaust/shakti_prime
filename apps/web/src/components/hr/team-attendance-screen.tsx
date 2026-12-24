@@ -174,7 +174,10 @@ export function TeamAttendanceScreen({
         r.accuracyM === null
           ? t('team.noPlaceSent')
           : r.distanceM === null
-            ? ''
+            ? // Nothing to measure from: a job with no place set is said, never a distance.
+              r.noJobSite
+              ? t('team.noJobSite')
+              : ''
             : t('team.metres', { count: r.distanceM }),
     },
     {

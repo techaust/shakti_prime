@@ -24,7 +24,10 @@ export const CheckInRequest = z
     geo: GeoPointSchema.optional(),
     /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,
-    /** A site check-in: the customer site of the visit, and its project the person is on. */
+    /**
+     * A site check-in: its project, and the customer site of the visit. Left out only where the
+     * project's site is not entered yet, which the server looks up for itself.
+     */
     siteId: IdSchema.optional(),
     projectId: IdSchema.optional(),
   })
@@ -32,11 +35,11 @@ export const CheckInRequest = z
   .refine(
     (v) =>
       v.type.startsWith('site_')
-        ? v.siteId !== undefined && v.projectId !== undefined
+        ? v.projectId !== undefined
         : v.siteId === undefined && v.projectId === undefined,
     {
-      error: 'a site check-in names the project and site of the visit; an office one names neither',
-      path: ['siteId'],
+      error: 'a site check-in names the project of the visit; an office one no project and no site',
+      path: ['projectId'],
     },
   );
 export type CheckInRequest = z.infer<typeof CheckInRequest>;

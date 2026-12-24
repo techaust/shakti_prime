@@ -25,8 +25,8 @@ import { assertConfigScope } from '../crm/config-scope';
  * hubs, and each person records their own check-ins from the field app (offline, pushed later) or
  * the web. A check-in is measured against the nearest office or hub, or a site check-in against
  * the visit's site, and is always recorded: outside the geofence, with a fix less precise than it,
- * or with no position at all (the phone's location was off), it is marked for review (HR2's,
- * Phase 5). The selfie is never compared with anything. People only.
+ * with no position at all (the phone's location was off), or at a job whose site is not entered yet,
+ * it is marked for review (HR2's, Phase 5). The selfie is never compared with anything. People only.
  */
 
 type SiteRow = typeof schema.attendanceSites.$inferSelect;
@@ -162,51 +162,125 @@ async function officePlaces(ctx: CommandContext, entityId: number): Promise<GeoP
   }));
 }
 
+/** What a site check-in names: its project, and the project's site when it has one. */
+interface Visit {
+  projectId: string;
+  siteId: string | null;
+}
+
+/** A visit's site as a place to measure from: none where its map point is not known. */
+function sitePlace(
+  id: string | null,
+  lat: number | null,
+  lng: number | null,
+): GeoPlace | undefined {
+  return id === null || lat === null || lng === null
+    ? undefined
+    : { id, lat, lng, radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres };
+}
+
 /**
- * The visit's site of a project the caller is assigned to, as a place: refused unless the person
- * is on the project and the site is the project's. A site with no coordinates is no place, so the
- * check-in is marked for review.
+ * The site of a visit to a project the caller is assigned to, as a place, or the reason it is
+ * refused: the person is not on the project, the site is not the project's, or the site is left
+ * out though the project has one, which is looked up here and never taken from the phone. A
+ * project whose site is not entered, or a site with no coordinates, is no place, so the check-in is
+ * marked for review.
  */
 async function visitPlace(
   ctx: CommandContext,
   entityId: number,
-  projectId: string,
-  siteId: string,
-): Promise<GeoPlace[]> {
-  const a = schema.projectAssignments;
+  { projectId, siteId }: Visit,
+): Promise<{ place: GeoPlace | undefined } | { refused: DomainError }> {
+  const missing = new DomainError('not_found', `project ${projectId} is no visit of the caller's`, {
+    reason: 'attendance_visit_missing',
+  });
+  const [a, p] = [schema.projectAssignments, schema.projects];
   const [assigned] = await ctx.tx
-    .select({ id: a.id })
+    .select({ siteId: p.siteId })
     .from(a)
+    .innerJoin(p, and(eq(p.id, a.projectId), eq(p.entityId, a.entityId)))
     .where(
       and(eq(a.projectId, projectId), eq(a.entityId, entityId), eq(a.personId, ctx.principal.id)),
     )
     .limit(1);
-  const sites = assigned
-    ? ((await ctx.tx.execute(sql`
-        select s.id, s.lat::float8 as lat, s.lng::float8 as lng
-          from app.sync_project_sites(array[${projectId}]::uuid[]) s
-         where s.id = ${siteId}`)) as unknown as {
-        id: string;
-        lat: number | null;
-        lng: number | null;
-      }[])
-    : [];
-  const site = sites[0];
-  if (site === undefined) {
-    throw new DomainError('not_found', `site ${siteId} is not a visit of the caller's`, {
-      reason: 'attendance_visit_missing',
-    });
+  if (assigned === undefined) return { refused: missing };
+  if (siteId === null) {
+    return assigned.siteId === null
+      ? { place: undefined }
+      : {
+          refused: new DomainError('validation_failed', `project ${projectId} has a site`, {
+            reason: 'attendance_site_left_out',
+          }),
+        };
   }
-  return site.lat === null || site.lng === null
-    ? []
-    : [
-        {
-          id: site.id,
-          lat: site.lat,
-          lng: site.lng,
-          radiusM: WORKSHOP_DEFAULTS.attendance.geofenceMetres,
-        },
-      ];
+  if (assigned.siteId !== siteId) return { refused: missing };
+  const [site] = (await ctx.tx.execute(sql`
+    select s.id, s.lat::float8 as lat, s.lng::float8 as lng
+      from app.sync_project_sites(array[${projectId}]::uuid[]) s
+     where s.id = ${siteId}`)) as unknown as {
+    id: string;
+    lat: number | null;
+    lng: number | null;
+  }[];
+  return site === undefined
+    ? { refused: missing }
+    : { place: sitePlace(site.id, site.lat, site.lng) };
+}
+
+/**
+ * The caller's own check-in at the project that a check-out at `at` is of, while they are in there
+ * (`app.attendance_open_visit()`), with the place of the site it names. It is theirs whatever became
+ * of the project or their place on it. One of a person at a time, so that of two check-outs sent
+ * at once from two phones the second finds the first.
+ */
+async function openVisit(
+  ctx: CommandContext,
+  entityId: number,
+  { projectId, siteId }: Visit,
+  at: string,
+): Promise<{ place: GeoPlace | undefined; madeAt: Date } | undefined> {
+  const [row] = (await ctx.tx.execute(sql`
+    select v.site_id, v.made_at, v.lat::float8 as lat, v.lng::float8 as lng
+      from app.attendance_open_visit(${entityId}::smallint, ${projectId}::uuid,
+                                     ${at}::timestamptz) v`)) as unknown as {
+    site_id: string | null;
+    made_at: string | Date;
+    lat: number | null;
+    lng: number | null;
+  }[];
+  return row === undefined || row.site_id !== siteId
+    ? undefined
+    : { place: sitePlace(row.site_id, row.lat, row.lng), madeAt: new Date(row.made_at) };
+}
+
+/**
+ * Where a site check-in is measured from. A check-in needs the person on the project. A check-out
+ * is also taken as the end of their own check-in there; one dated before it, by a clock put back,
+ * is `misdated`, for review.
+ */
+async function measuredFrom(
+  ctx: CommandContext,
+  entityId: number,
+  visit: Visit,
+  { type, at }: Pick<CheckInInput, 'type' | 'at'>,
+): Promise<{ places: GeoPlace[]; misdated: boolean }> {
+  const out = type === 'site_out';
+  if (out) {
+    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(
+      ${`check-out:${ctx.principal.id}:${visit.projectId}`}, 0))`);
+  }
+  const placesOf = (place: GeoPlace | undefined) => (place === undefined ? [] : [place]);
+  const found = await visitPlace(ctx, entityId, visit);
+  if (!('refused' in found)) return { places: placesOf(found.place), misdated: false };
+  if (!out) throw found.refused;
+  const open = await openVisit(ctx, entityId, visit, at);
+  if (open !== undefined) {
+    return { places: placesOf(open.place), misdated: new Date(at) < open.madeAt };
+  }
+  if (found.refused.code !== 'not_found') throw found.refused;
+  throw new DomainError('not_found', `the caller is not in at project ${visit.projectId}`, {
+    reason: 'attendance_not_checked_in',
+  });
 }
 
 /**
@@ -272,15 +346,15 @@ export const checkIn = defineCommand({
       'attendance_selfie',
       'attendance_selfie_missing',
     );
-    // The contract names both of a site check-in's visit, or neither for an office one.
-    const visit =
-      input.projectId !== undefined && input.siteId !== undefined
-        ? { projectId: input.projectId, siteId: input.siteId }
-        : null;
-    const places =
+    // The contract names a site check-in's project, and an office one's never.
+    const visit: Visit | null =
+      input.projectId === undefined
+        ? null
+        : { projectId: input.projectId, siteId: input.siteId ?? null };
+    const { places, misdated } =
       visit === null
-        ? await officePlaces(ctx, input.entityId)
-        : await visitPlace(ctx, input.entityId, visit.projectId, visit.siteId);
+        ? { places: await officePlaces(ctx, input.entityId), misdated: false }
+        : await measuredFrom(ctx, input.entityId, visit, input);
     const outcome = measureCheckIn(input.geo, places);
     // A time later than the office's own clock allows (a phone's clock set wrong) is for review.
     const ahead = new Date(input.at).getTime() > ctx.now.getTime() + CHECK_IN_CLOCK_AHEAD_MS;
@@ -300,7 +374,7 @@ export const checkIn = defineCommand({
         customerSiteId: visit?.siteId ?? null,
         distanceM: outcome.distanceM,
         withinGeofence: outcome.withinGeofence,
-        needsReview: outcome.needsReview || ahead,
+        needsReview: outcome.needsReview || ahead || misdated,
         selfieFileId: input.selfieFileId,
         createdBy: ctx.principal.id,
       })
@@ -318,6 +392,15 @@ export const checkIn = defineCommand({
         distanceMetres: row.distanceM,
       },
     });
+    if (row.type === 'site_in' && row.projectId !== null && row.customerSiteId === null) {
+      ctx.emit({
+        type: 'projects.project.site_missing',
+        entityId: row.entityId,
+        aggregateType: 'project',
+        aggregateId: row.projectId,
+        payload: { checkInId: row.id },
+      });
+    }
     return toAttendanceEventDto(row);
   },
 });

@@ -50,9 +50,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
-    // J1's cancelled order; J11: the project whose maintenance contract has a year starting, or
+    // J1's cancelled order; a project whose site is not entered; J11: the project whose maintenance contract has a year starting, or
     // ends; F5: the project of a visit, a turned-down quality check or dispatched material.
     case 'project_order_cancelled':
+    case 'project_site_missing':
     case 'cmc_year_due':
     case 'cmc_ending':
     case 'visit_assigned':

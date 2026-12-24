@@ -58,6 +58,8 @@ export const API_ERROR_REASONS = [
   'attendance_selfie_missing',
   'attendance_selfie_used',
   'attendance_visit_missing',
+  'attendance_site_left_out',
+  'attendance_not_checked_in',
   'expense_receipt_missing',
   'expense_day_to_come',
   'expense_receipt_used',

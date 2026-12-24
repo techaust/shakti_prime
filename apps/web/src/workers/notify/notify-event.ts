@@ -96,6 +96,8 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
       };
     case 'projects.project.order_cancelled':
       return { ...base, event: 'projects.project.order_cancelled', projectId: event.aggregateId };
+    case 'projects.project.site_missing':
+      return { ...base, event: 'projects.project.site_missing', projectId: event.aggregateId };
     // AU1: an agent acted on its own; an agent went back to asking for approval.
     case 'agents.action.executed':
       return {

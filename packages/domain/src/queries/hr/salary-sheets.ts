@@ -168,6 +168,7 @@ export async function salarySheetMonth(
         // Only the day's marks read it, and the sheet shows none of them but a day off worked.
         withinGeofence: true,
         noPlace: false,
+        noJobSite: false,
         review: (f.decision ?? null) as CheckInReviewDecision | null,
       });
       checkIns.set(f.employee_id, list);

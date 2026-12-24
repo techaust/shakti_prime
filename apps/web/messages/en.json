@@ -825,6 +825,8 @@
     "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
     "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
     "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
+    "attendance_site_left_out": "This job has a site now, so check in there. Refresh the page to see it, then check in again.",
+    "attendance_not_checked_in": "You are not checked in at this job, or you have already checked out of it, so this check-out was not recorded.",
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
@@ -3521,6 +3523,7 @@
       "projectCompleted": "Project completed",
       "projectCancelled": "Project cancelled",
       "projectOrderCancelled": "A project's order was cancelled",
+      "projectSiteMissing": "Someone checked in at a project with no site",
       "leaveApproved": "Leave approved",
       "reservationFilled": "Stock set aside for waiting orders",
       "reservationExtended": "Stock hold extended",
@@ -8156,6 +8159,7 @@
       "enquiry_attached": "A customer of your lead in nurture asked again",
       "loan_rejected": "A lender turned down a loan for your customer",
       "project_order_cancelled": "The order of your project was cancelled",
+      "project_site_missing": "Someone checked in at a project with no site",
       "reservation_expiring": "Stock held for an order is released soon",
       "payments_not_planned": "An order's payments could not be planned",
       "reorder_drafted": "Stock is low: a purchase order was drafted",
@@ -8408,6 +8412,10 @@
     "project_order_cancelled": {
       "title": "A project's order was cancelled",
       "body": "Work on the project was already recorded, so it was left open for you to close. Tap to open the project."
+    },
+    "project_site_missing": {
+      "title": "A project has no site",
+      "body": "Someone checked in there, and we could not tell how far from the site they were, because the project has none. Tap to open the project."
     },
     "reservation_expiring": {
       "title": "Held stock is released soon",
@@ -11427,7 +11435,8 @@
         "regularised": "Corrected",
         "outside_geofence": "Away from the office",
         "worked_on_day_off": "Worked on a day off",
-        "no_place": "No place was sent"
+        "no_place": "No place was sent",
+        "no_job_site": "No place is set for this job"
       },
       "requestState": {
         "requested": "Waiting for a decision",
@@ -11521,7 +11530,7 @@
         "chooseLabel": "Choose the company, day and month",
         "you": "{name} (you)",
         "reviewTitle": "Check-ins to review",
-        "reviewIntro": "These check-ins were away from the office, or the phone could not place them well. A check-in counts once it is accepted. Only HR and the Executive see the photos.",
+        "reviewIntro": "These check-ins were away from the office, the phone could not place them well, or no place is set for the job. A check-in counts once it is accepted. Only HR and the Executive see the photos.",
         "reviewCaption": "Check-ins waiting for review, oldest first",
         "nothingToReview": "No check-ins are waiting for review.",
         "atSite": "A site visit",
@@ -11552,7 +11561,8 @@
         "monthCaption": "Each person's month, by name",
         "nobody": "There is nobody to show here.",
         "nextPage": "Next page",
-        "noPlaceSent": "No place was sent"
+        "noPlaceSent": "No place was sent",
+        "noJobSite": "No place is set for this job"
       },
       "reject": {
         "checkInsTitle": "Reject {name}'s check-in",
