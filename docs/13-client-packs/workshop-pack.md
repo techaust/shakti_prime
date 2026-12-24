@@ -85,7 +85,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 **CRM-1 · Pipeline stages per segment** — Sales head, Owner
 - *Context:* each segment (Farmer Pumps, Residential Rooftop, Commercial EPC, Dealer and Wholesale) has its own pipeline. Stages drive the board, reports and targets.
 - *Options:* keep the same six stages for all four; or give each segment its own stages (for example "Site survey booked" for rooftop, "Sample order" for dealers).
-- *Today:* all four pipelines have New, Contacted, Qualified, Quoted, Won and Lost. Executives can change stages in Settings › Pipelines.
+- *Today:* all four pipelines have New, Contacted, Qualified, Quoted, Won and Lost. Executives can change stages in Settings › Pipelines and stages.
 - *Bring:* the stages each team uses today, in order.
 
 **CRM-2 · Required details before a lead can move stage** — Sales head
@@ -97,7 +97,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 **CRM-3 · Lead priority rules** — Sales head
 - *Context:* the calling queue is ordered by a lead score, callbacks due and response time. The score starts from simple rules.
 - *Options:* weight by source (for example walk-in and missed call first), by segment, by district, by pump size or system size, by age of the lead.
-- *Today:* no priority rules are set, so every lead starts at the same score and the queue orders by callbacks due, then the score and the lead's age. Executives add rules in Settings › Pipelines.
+- *Today:* no priority rules are set, so every lead starts at the same score and the queue orders by callbacks due, then the score and the lead's age. Executives add rules in Settings › Call results and scores.
 
 **CRM-4 · The current CRM and sheets** — Sales head
 - *Context:* the move from the current CRM and sheets needs to know what they hold and in what format.
@@ -106,7 +106,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 **CRM-5 · Referral partner commissions** — Owner
 - *Context:* referral partners get a code; leads with the code are credited to them, and commission is recorded once the sale is confirmed.
 - *Options:* a fixed amount per sale, a percentage of order value, or a rate per kW or per HP; paid on order, on payment received, or on installation.
-- *Today:* partners have codes, and an Executive can enter commission rules on Settings › Pipelines (none is entered); when an order of a credited lead is confirmed, the commission is recorded by the partner's rule in force that day, and nothing is recorded while there is no rule.
+- *Today:* partners have codes, and an Executive can enter commission rules on Settings › Referral partners (none is entered); when an order of a credited lead is confirmed, the commission is recorded by the partner's rule in force that day, and nothing is recorded while there is no rule.
 
 **CRM-6 · Loan partners and banks** — Owner, Accounts
 - *Context:* customer loans (bank or scheme loans, including the PM Surya Ghar loan route) are tracked from applied to sanctioned to disbursed, and can hold a payment step or a dispatch until the money arrives.
@@ -122,7 +122,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 **CALL-1 · Call outcomes (dispositions) per segment** — Sales head
 - *Context:* the caller presses one number key to record how a call went. The list must be short (nine at most) and the same for every caller in a segment.
 - *Options:* a common list, for example Interested, Call back later, Not reachable, Switched off, Wrong number, Not interested, Already bought, Qualified; or a list per segment.
-- *Today:* the example list above is in use for the whole group, with the next step each outcome sets; an Executive changes it in Settings › Pipelines.
+- *Today:* the example list above is in use for the whole group, with the next step each outcome sets; an Executive changes it in Settings › Call results and scores.
 - *Bring:* the outcomes callers write in the sheets today.
 
 **CALL-2 · Call scripts** — Sales head
