@@ -476,3 +476,13 @@ The sign-ins of the set-up are in every count. The five failures of the used dat
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the release of a credit hold (tried: the debt grew from ₹40,000 to ₹9,00,000 meanwhile), an order cancelled that somebody has just confirmed.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
 ## Review
+
+### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
+
+**Being written: the verdict comes at the end of the look.** So far, read and run on a database of its own (54332):
+
+**What the prep has to join** (bodies compared text by text, `main` at `63a819c69`)
+1. `main` has not redefined anything these two migrations redefine: `app.dealer_credit_position()` is still 0326's and `app.order_dispatch_payment_gate()` still 0268's. The position's body moved unchanged into `app.dealer_credit_figures()`; the gate differs only in who may ask.
+2. **`feat/vs-stock` redefines the same gate** (`0477_vs_stock_accounts_hold.sql`) with the old caller rule, and git shows no conflict. See the finding below.
+3. `feat/vs-prices` and `feat/vs-home-work` carry this slice's 0461 word for word under other numbers. One of them is enough.
+4. Numbers 0461 and 0462 are taken on `main`, which stands at 0473: both files move after it, with journal times after `main`'s.
