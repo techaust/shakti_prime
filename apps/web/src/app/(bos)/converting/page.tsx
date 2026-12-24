@@ -9,14 +9,12 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { memberOf, memberTeamInput } from '../../../screens/calling';
 import { isInTeam } from '../../../screens/in-team';
 import { boardInput, converterHref } from '../../../screens/converting';
-import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('converting'), (await getTranslations('converting'))('pageTitle'));
@@ -60,17 +58,13 @@ export default async function ConvertingPage({
   const common = await getTranslations('common');
   const canTeam = can('calls.log', 'team');
   const team = canTeam && query.view === 'team';
-  const ownerParam = typeof query.owner === 'string' ? query.owner : undefined;
-  const ownerId =
-    canTeam && ownerParam !== undefined && UUID.test(ownerParam) && ownerParam !== principal.id
-      ? ownerParam
-      : undefined;
-  const entityId = ownerId === undefined ? undefined : companyParam(query.company);
+  const member = canTeam ? memberOf(query.owner, query.company, principal.id) : undefined;
+  const { callerId: ownerId, entityId } = member ?? {};
+  const companies = principal.entityIds.length > 1 ? companyNames(access) : undefined;
   const actions = canTeam ? <ViewSwitch current={team ? 'team' : 'mine'} /> : undefined;
 
   if (team) {
     const rows = await listTeamQueues({});
-    const names = companyNames(access);
     return (
       <Page title={t('title')} description={t('teamIntro')} actions={actions}>
         {rows.ok ? (
@@ -90,7 +84,7 @@ export default async function ConvertingPage({
                   <span className="flex min-w-0 flex-col">
                     <span className="font-medium">{row.callerName}</span>
                     <span className="text-text-muted text-sm">
-                      {principal.entityIds.length > 1 ? `${names[row.entityId] ?? ''} · ` : ''}
+                      {companies === undefined ? '' : `${companies[row.entityId] ?? ''} · `}
                       {t('teamWaiting', { count: row.waiting })}
                     </span>
                   </span>
@@ -115,13 +109,20 @@ export default async function ConvertingPage({
 
   const [board, members] = await Promise.all([
     loadConvertingBoard(boardInput({ ownerId, entityId })),
-    ownerId === undefined ? undefined : listTeamQueues({}),
+    member === undefined ? undefined : listTeamQueues(memberTeamInput(member)),
   ]);
   const ownerName =
     members?.ok === true ? members.data.find((m) => m.callerId === ownerId)?.callerName : undefined;
+  const company = entityId === undefined ? undefined : companies?.[entityId];
   return (
     <Page
-      title={ownerName === undefined ? t('title') : t('viewing', { name: ownerName })}
+      title={
+        ownerName === undefined
+          ? t('title')
+          : company === undefined
+            ? t('viewing', { name: ownerName })
+            : t('viewingIn', { name: ownerName, company })
+      }
       description={t('intro')}
       actions={
         ownerId === undefined ? (
@@ -137,6 +138,7 @@ export default async function ConvertingPage({
         <ConvertingScreen
           initialBoard={board.data}
           canWrite={can('crm.lead.write', 'own')}
+          companies={companies}
           {...(ownerId === undefined ? {} : { ownerId })}
           {...(entityId === undefined ? {} : { entityId })}
         />
