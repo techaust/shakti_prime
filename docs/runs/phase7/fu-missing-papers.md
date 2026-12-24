@@ -5,8 +5,8 @@
 | Branch | `fix/fu-missing-papers` on GitHub, from `main` once fu-test-suites, fu-messaging-controls and fu-calling-lead are on it (the last two change `channels.spec.ts`) |
 | Tier | A: a definer decides who reads what (the lead confirms it). Point 1 is small and may go alone if the lead wants the checks elsewhere |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 19 (lane 779), Opus 5.6 at high |
-| State | points 1 to 3 built; the security suites and the channels journeys are the lead's to run before `done` |
-| Next step | the suites' results, then the report's last lines |
+| State | done: points 1 to 3 and the lead's last test fault, built and checked |
+| Next step | the lead's review and integration |
 
 ## Brief
 Point 1 was found by fu-test-suites (`fix/fu-test-suites` at `23084d5c5`, "For the lead", 2). Its lines are those of `main` `04af8a9dd` unless another branch is named.
@@ -179,5 +179,38 @@ Approved: the definer and its proof stand; go straight on. Point 3 whole, with t
 ### 24-12-2026, the lead: one more test fault, for this slice
 
 Six files of `packages/domain/tests/commands` write rows out with their random ids and refuse a bare run of digits, which an id can hold: `warranty.test.ts:572` (seen to fail: the id ended in 12000) and `dispatch.test.ts:1388` (seen: 01a2a500), and by reading `purchase-orders.test.ts`, `project-qc-costs.test.ts`, `inventory-report-export.test.ts`, `dcr-loan-gates.test.ts`. Take the ids out before the look, as `packages/db/tests/security/handover-cmc.test.ts` does; one helper for all, beside that one or in its place. Each still fails when the amount itself is in the text.
+
+### 24-12-2026, seat 19 (lane 823, cloud): the suites, and the lead's last test fault
+
+**Every run on `44b3ae394` passed,** each on a fresh database of its own, as CI has it:
+
+| Run | Result |
+|---|---|
+| `test:security`, `@shakti/db` | 3,924 passed in 120 files |
+| `test:security`, `@shakti/domain` | 3,302 passed in 201 files, `tax.test.ts` among them |
+| `test:security`, `web` | 859 passed, 3 skipped, in 77 files |
+| `channels.spec.ts` and `handover.spec.ts` in the Linux image, pictures compared | desktop-light 35 passed; desktop-dark 33 passed, 2 skipped; phone 33 passed, 2 skipped |
+
+**Ids that hold the figure a test looks for:** `withoutIds()` (`packages/db/src/testing/without-ids.ts`, exported from `@shakti/db/testing`) writes each id as `<id>` and leaves everything else. The 15 looks for a figure in the six files the lead named use it, and `handover-cmc.test.ts` in place of a pattern of its own. No figure or word looked for changed. Its own 7 cases hold that a figure as a number, as text, in a sentence, against an id or as a key is still found.
+
+**The seven changed files, each a run of its own** on a fresh database, the db file first, on `4d02c3964`: `handover-cmc` 15 passed; `warranty` 15, `dispatch` 34, `purchase-orders` 49, `project-qc-costs` 17, `inventory-report-export` 6, `dcr-loan-gates` 26.
+
+**Each look still fails when the amount is in the text.** With one figure at a time added to what the helper returns, all 16 looks failed, each at its own line:
+
+| File | Figure and the line that failed |
+|---|---|
+| `warranty` | 16250 `:396`, 12000 `:573` |
+| `dispatch` | 22000 `:952`, 3000.00 `:958`, 67200 `:1293`, 500.00 `:1389` |
+| `purchase-orders` | 1000 `:208` and `:1370`, 1180 `:524`, 20000 `:696` |
+| `project-qc-costs` | 1200 `:517` |
+| `inventory-report-export` | 18000 `:161`, 36000 `:176` |
+| `dcr-loan-gates` | 150000 `:333`, 1234 `:478` |
+| `handover-cmc` | 4821 `:700` |
+
+**The other checks after `44b3ae394`:** typecheck of `@shakti/db` and `@shakti/domain` passed; the `@shakti/db` unit tests, 247 passed in 19 files; eslint clean on `packages/db/src/testing`, `handover-cmc.test.ts` and `packages/domain/tests/commands`; `format:check` clean.
+
+**Not run again:** the full security suites, the journeys, the build and the whole typecheck and lint. After `44b3ae394` only tests, the test helper with its export, and this file changed. The whole typecheck (12 of 12) and the build last passed on `3ddc335d7`.
+
+**The same fault, by reading, in files the lead did not name** (left alone): `procurement.test.ts:407`, `:451`; `documents.test.ts:143`; `salary-sheets.test.ts:419`; `privacy-coverage.test.ts:376`; `attendance-review.test.ts:516`; `queries/warranty.test.ts:98`; `queries/no-order-amounts.test.ts:167`. `packages/domain/tests/security/ask-cost.test.ts:72` has a `withoutIds` of its own from `main`, for text only; it works, and can take the shared one when that file is next changed.
 
 ## Review
