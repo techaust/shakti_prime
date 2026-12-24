@@ -189,30 +189,30 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 
 | Read | p50 `app_user` | p50 `app_reader` | The dearest statement |
 |---|---|---|---|
-| `homeGoodsIn` (M14) | 10.0 ms | 9.8 ms | 1.1 ms, 60 orders by `purchase_orders_entity_state_idx` |
-| `listDispatchWork`, ready | 75.3 | 74.0 | the area's; about 48 ms of it planning the policies |
-| `listRunningLow` (M15) | 25.0 | 23.3 | the area's; 17.1 ms, 800 rules |
-| `listCountWork` (M16) | 7.3 | 6.2 | 1.1 ms |
-| `homeDispatchesToSend` | 51.1 | 49.2 | 40 ready; about 28 ms planning the policies |
-| `homeCountsToCheck` | 17.1 | 18.5 | 9.8 ms, the review's 400 lines |
-| `homeClaimsAtSupplier` | 3.3 | 3.3 | `warranty_claims_list_idx` |
-| `readInventoryHome`, two figures | 20.8 | 20.2 | the area's; 5,000 items |
-| `homeSchedule` | 13.6 | 12.6 | 1.2 ms, seven statements |
-| `homeVisitsToBook` | 26.1 | 25.7 | 8.2 and 6.4 ms, the queue and its count |
-| `homeChecksToSign` (M17) | 10.5 | 10.1 | 1.9 ms: the 450 projects under way, then `qc_inspections_project_idx` |
-| `homeApprovalsToSend`, `homePapersToFile` | 11.0, 12.0 | 10.2, 10.1 | 2.3, 2.8 ms |
-| `readProjectBoard`, the stages | 87.1 | 81.9 | the area's; 46.4 ms |
-| `homeJob` | 22.4 | 22.4 | 1.3 ms; fifteen statements, ten of them one a step for its checklist (`getProjectQc()`) |
-| `homeTallyUnmatched`, `homeTallyHeld` | 3.5, 2.9 | 3.8, 2.6 | `tally_vouchers_queue_idx`, `tally_snapshots_held_idx` |
-| `homeClaimsToPay` | 7.1 | 7.4 | 1,940 claims by `expense_claims_state_idx` |
-| `homeWhoToAsk` (M19) | 29.1 | 29.7 | 18.2 ms, the area's statement, 1,299 payments by `payment_milestones_open_due_idx` |
-| `homeMoneyWork` (M20, M21) | 17.4 | 16.4 | 8.5 ms, the receipts and today's reminders (3.9 ms with I4) |
-| `homeDealersOverLimit` (M22) | 16.3 | 13.9 | 8.0 ms, 300 dealers in one call |
-| `homeLeaveAsked` (M23) | 7.8 | 6.8 | 0.5 ms, all 1,805 leaves of the company |
-| `homeAttendanceToDecide` | 12.4 | 12.4 | 4.2 ms, `attendance_events_review_queue_idx` |
-| `homeRolesOf` | 2.6 | 2.5 | |
+| `homeGoodsIn` (M14) | 9.5 ms | 8.7 ms | 1.1 ms, 60 orders by `purchase_orders_entity_state_idx` |
+| `listDispatchWork`, ready | 67.8 | 68.4 | the area's; about 47 ms of it planning the policies |
+| `listRunningLow` (M15) | 21.7 | 21.9 | the area's; 16.7 ms, 800 rules |
+| `listCountWork` (M16) | 5.9 | 6.2 | 1.2 ms |
+| `homeDispatchesToSend` | 49.5 | 50.0 | 40 ready; about 29 ms planning the policies |
+| `homeCountsToCheck` | 16.9 | 16.8 | 9.7 ms, the review's 400 lines |
+| `homeClaimsAtSupplier` | 3.1 | 3.3 | `warranty_claims_list_idx` |
+| `readInventoryHome`, two figures | 21.3 | 19.8 | the area's; 5,000 items |
+| `homeSchedule` | 13.5 | 11.7 | 1.3 ms, seven statements |
+| `homeVisitsToBook` | 24.0 | 23.2 | 8.1 and 6.3 ms, the queue and its count |
+| `homeChecksToSign` (M17) | 9.4 | 9.7 | 1.7 ms: the 450 projects under way, then `qc_inspections_project_idx` |
+| `homeApprovalsToSend`, `homePapersToFile` | 9.5, 10.4 | 9.6, 10.2 | 2.4, 2.7 ms |
+| `readProjectBoard`, the stages | 84.3 | 74.6 | the area's; 45.2 ms |
+| `homeJob` | 17.9 | 17.3 | 1.3 ms; fifteen statements, ten of them one a step for its checklist (`getProjectQc()`) |
+| `homeTallyUnmatched`, `homeTallyHeld` | 2.6, 1.9 | 2.6, 1.8 | `tally_vouchers_queue_idx`, `tally_snapshots_held_idx` |
+| `homeClaimsToPay` | 6.6 | 6.3 | 1,940 claims by `expense_claims_state_idx` |
+| `homeWhoToAsk` (M19) | 25.4 | 25.2 | 17.6 ms, the area's statement, 1,299 payments by `payment_milestones_open_due_idx` |
+| `homeMoneyWork` (M20, M21) | 14.4 | 14.7 | 7.3 ms, the receipts and today's reminders |
+| `homeDealersOverLimit` (M22) | 14.5 | 13.6 | 6.5 ms, 300 dealers in one call |
+| `homeLeaveAsked` (M23) | 6.6 | 6.3 | 0.5 ms, all 1,805 leaves of the company |
+| `homeAttendanceToDecide` | 10.8 | 9.8 | 3.7 ms, `attendance_events_review_queue_idx` |
+| `homeRolesOf` | 1.9 | 1.9 | |
 
-**The indexes: none made (lead to confirm), as `vs-home` did with I1 and I2.** With I3 the checks' statement falls from 1.9 to 1.0 ms and the read stays the same (10.5 and 11.5 ms). With I4 the reminders' statement falls from 8.5 to 3.9 ms, the read from 17.4 to 11.5 ms. Without I4 the day's reminders are found through `payment_reminders_milestone_day_unique`, whose second column the day is, over all companies, so this statement grows with their history; at two years it does not need it. M23 needs no index by days.
+**The indexes: none made (lead to confirm), as `vs-home` did with I1 and I2.** With I3 the checks' statement falls from 1.7 to 1.0 ms and the read stays the same (9.4 and 9.2 ms). With I4 the statement with the reminders falls from 7.3 to 3.6 ms, the read from 14.4 to 9.6 ms. Without I4 the day's reminders are found through `payment_reminders_milestone_day_unique`, whose second column the day is, over all companies, so this statement grows with their history; at two years it does not need it. M23 needs no index by days.
 
 **Assumptions**
 - *Goods coming in* are the orders sent and not whole, Buying's *Due in*; one approved and not sent is work for whoever sends it, and is late among the late ones only. A receipt that was reversed is not on the day's line.

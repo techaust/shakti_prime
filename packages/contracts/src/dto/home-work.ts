@@ -72,7 +72,10 @@ export const HomeScheduledVisitDto = z
     name: z.string().nullable(),
     place: z.string().nullable(),
     step: HomeStepDto,
-    /** The schedule marks it: a person is on two visits, away, or has no time to travel. */
+    /**
+     * The schedule marks it: a person is on two visits, away, or has no time to travel. A visit that
+     * is done never is.
+     */
     clashes: z.boolean(),
   })
   .strict();

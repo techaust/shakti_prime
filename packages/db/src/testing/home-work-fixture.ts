@@ -29,7 +29,7 @@ export async function seedHomeWork(d: HomeDayData) {
     projects: named('noVisit', 'approval', 'returned', 'sent'),
     applications: named('approval', 'returned', 'sent'),
     gates: named('approval', 'returned', 'sent'),
-    visits: named('clash', 'single'),
+    visits: named('clash', 'single', 'doneClash'),
     customer: named('account', 'order'),
     away: newId(),
     checklist: newId(),
@@ -224,13 +224,20 @@ export async function seedHomeWork(d: HomeDayData) {
         values (${w.visits.clash}, ${E}, ${d.projects.fresh},
                 (select id from project_milestones where project_id = ${d.projects.fresh} and state = 'open' limit 1),
                 ${p.field_engineer.id}, ${t(2 * HOUR)}, ${t(4 * HOUR)}, 'confirmed', ${by}, ${t(-DAY)}, ${by}, ${by})`;
-      // Two visits at once of the other engineer, with nothing else near them: one clash each.
+      // A visit at once with one the other engineer has already.
       await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at, state,
                                            proposed_by, confirmed_at, confirmed_by, created_by)
         values (${w.visits.single}, ${E}, ${d.projects.stepDone},
                 (select id from project_milestones where project_id = ${d.projects.stepDone} and state = 'open' limit 1),
                 ${d.otherEngineer.id}, ${t(-150 * MINUTE)}, ${t(-90 * MINUTE)}, 'confirmed', ${by}, ${t(-DAY)}, ${by},
                 ${by})`;
+      // Done, at the end of the same time: it clashes with nothing any more.
+      await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at, state,
+                                           proposed_by, confirmed_at, confirmed_by, done_at, done_by, created_by)
+        values (${w.visits.doneClash}, ${E}, ${d.projects.fresh},
+                (select id from project_milestones where project_id = ${d.projects.fresh} and state = 'open' limit 1),
+                ${d.otherEngineer.id}, ${t(-100 * MINUTE)}, ${t(-70 * MINUTE)}, 'done', ${by}, ${t(-DAY)}, ${by},
+                ${t(-70 * MINUTE)}, ${by}, ${by})`;
       await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
         values (${w.away}, ${E}, ${d.otherEngineer.id}, ${t(DAY - 2 * HOUR)}, ${t(DAY + 6 * HOUR)}, 'other',
                 'A private reason', ${by})`;

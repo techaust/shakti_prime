@@ -48,7 +48,8 @@ export async function homeSchedule(
       name: s.customerName,
       place: s.village,
       step: { key: s.stepKey, title: s.stepTitle },
-      clashes: s.conflicts.length > 0,
+      // What is done clashes with nothing any more, as on the schedule.
+      clashes: s.conflicts.length > 0 && s.state !== 'done',
     },
   }));
   const lanes = board.rows.flatMap((row) => {

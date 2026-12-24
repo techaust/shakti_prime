@@ -224,7 +224,7 @@ describe('one company at a time', () => {
       code: 'forbidden',
     });
     const theirs = await read(twin.both, (c) => homeSchedule(c, {}, NOW), OTHER);
-    expect(theirs).toMatchObject({ entityId: OTHER, visits: 6 });
+    expect(theirs).toMatchObject({ entityId: OTHER, visits: 7 });
   });
 });
 
@@ -464,7 +464,9 @@ describe('the Project Manager’s day', () => {
       expect(mine.day).toBe(day(which === 'today' ? 0 : 1));
       expect(mine.visits).toBe(board.slots.length);
       // The schedule's band: the clashes that somebody can still do something about.
-      const open = board.slots.filter((s) => s.conflicts.length > 0 && new Date(s.endsAt) > NOW);
+      const open = board.slots.filter(
+        (s) => s.conflicts.length > 0 && s.state !== 'done' && new Date(s.endsAt) > NOW,
+      );
       expect(mine.clashing).toBe(open.length);
       expect(mine.clashing).toBe(which === 'today' ? 3 : 2);
       expect(mine.moreLanes).toBe(0);
@@ -487,6 +489,7 @@ describe('the Project Manager’s day', () => {
     expect(other?.visits.map((v) => [v.id, v.clashes])).toEqual([
       [d.visits.missed, true],
       [w.visits.single, true],
+      [w.visits.doneClash, false],
     ]);
     const tomorrow = await read(me(), (c) => homeSchedule(c, { day: 'tomorrow' }, NOW));
     const away = tomorrow.lanes.find((l) => l.person.id === d.otherEngineer.id);
