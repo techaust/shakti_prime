@@ -107,7 +107,7 @@ export async function PeopleToday() {
   const link =
     others.length > 0 ? undefined : (
       <Link
-        href={teamAttendanceHref({ company: company.entityId, date: day, month: day.slice(0, 7) })}
+        href={teamAttendanceHref({ company: String(company.entityId), view: 'day', date: day })}
       >
         {t('link')}
       </Link>

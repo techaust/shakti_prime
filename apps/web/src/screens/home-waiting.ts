@@ -140,7 +140,8 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     icon: PeopleIcon,
     late: true,
     screen: 'hr-attendance-team',
-    row: (r, day) => teamAttendanceHref({ company: r.entityId, date: day, month: day.slice(0, 7) }),
+    row: (r, day) =>
+      teamAttendanceHref({ company: String(r.entityId), view: 'day', date: day }),
     button: 'open',
   },
   leads_new: { icon: CallIcon, late: false, screen: 'customers', row: customer, button: 'open' },
@@ -218,9 +219,9 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     icon: ExpensesIcon,
     late: false,
     screen: 'finance-expenses',
-    row: (r) => expenseClaimsHref(r.entityId, 'waiting'),
+    row: (r) => expenseClaimsHref(String(r.entityId), { tab: 'waiting' }),
     button: 'check',
-    list: { one: (entityId) => expenseClaimsHref(entityId, 'waiting') },
+    list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'waiting' }) },
   },
   chats_waiting: {
     icon: MessagesIcon,
