@@ -366,6 +366,20 @@ By the builder's own eyes, from opened pictures beside the drawing: each page in
 3. The design system's line on icons allows Move up, Move down and Remove without their word in rows ordered by hand.
 4. The parts missing in the frame and the kit, above. The first two would bring most of these screens closer to the drawing.
 
+### 24-12-2026, the lead: the review of the settings of the work
+
+A sharp review. **All fourteen are mended in one round,** 1 first, 13 and 14 too:
+
+1. **Findings 1 and 14 are one rule:** a form or a move sends what it was opened on, and the command refuses a difference with a sentence that says who changed what; a move of a paper sends the order alone, never a rule. For `crm.disposition.set`, `crm.score_rule.set`, `projects.template.publish`, `projects.checklist.publish` and `documents.requirement.set`, as `crm.pipeline.save` does it. `fix/fu-read-then-done` looks for the same everywhere: if it has a helper by then, use it.
+2. **Finding 2:** Qualified moved is allowed, but never without a word. The form says how many leads leave the callers' queue and that new ones will not come into it, at the row and again in the question; `help` too.
+3. **Finding 3:** as the reviewer says; the key nobody holds is named in the list ("made on …, never copied") with *Turn off* beside it.
+4. **Finding 4:** a shown key counts as unsaved work until *I have copied it* is pressed.
+5. **Finding 5:** the sentence, and the open screens read the list of results again when one is refused, so the caller needs no refresh of the page; what they pressed is not saved on another result.
+6. **Finding 7:** a new row takes a free code; "call result" everywhere.
+7. **Finding 8:** as the reviewer says. **Finding 13:** the lock by company and business line, with the test of 25 tries.
+
+Then `report: vs-settings-work fixes` with your scores and the list of pictures; the same reviewer looks again.
+
 ## Review
 
 24-12-2026, seat 2 (lane 913), Opus 5.6 at high. Branch at `e67ec7bfc`, read against `feat/vs-shell`. Nothing but this section was changed.
