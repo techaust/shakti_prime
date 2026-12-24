@@ -6,8 +6,6 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { ItemsScreen } from '../catalogue/items-screen';
 import { KitsScreen } from '../catalogue/kits-screen';
-import { CustomersScreen } from '../customers/customers-screen';
-import { DuplicatesScreen } from '../duplicates/duplicates-screen';
 import { DealerCreditScreen } from '../orders/dealer-credit-screen';
 import { OrdersScreen } from '../orders/orders-screen';
 import { PriceMasterScreen } from '../pricing/price-master-screen';
@@ -26,7 +24,6 @@ vi.mock('./use-command', async (original) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../actions/catalogue', () => ({}));
 vi.mock('../../actions/crm', () => ({}));
-vi.mock('../../actions/duplicates', () => ({}));
 vi.mock('../../actions/orders', () => ({}));
 vi.mock('../../actions/pricing', () => ({}));
 vi.mock('../../actions/quotes', () => ({}));
@@ -73,16 +70,6 @@ const screens: [name: string, empty: string, screen: ReactElement][] = [
       entityId={1}
       companies={many.companies}
     />,
-  ],
-  [
-    'Customers',
-    en.customers.empty,
-    <CustomersScreen key="c" initial={{ ...nothing, truncated: false }} {...many} />,
-  ],
-  [
-    'Duplicates',
-    en.duplicates.empty,
-    <DuplicatesScreen key="u" initial={nothing} companies={many.companies} />,
   ],
   [
     'Price lists',

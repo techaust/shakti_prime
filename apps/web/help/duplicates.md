@@ -1,13 +1,15 @@
-# Duplicates
+# May be the same
 
-Customers and leads that may have been entered twice. Each pair shows why it looks like a duplicate.
+Customers and leads that may have been entered twice. Each pair says what the two have in common.
 
 ## What you can do
 
-- **Merge** two records that are the same. The calls, notes, leads and history of both are kept on one.
-- Mark a pair **Not the same** when they are different people or businesses.
+- Press **Compare** to see the two side by side, with what differs on top.
+- Choose the one to keep and press **Join them**. The calls, notes, leads and history of both are then on that one.
+- Press **Not the same** when they are different people or businesses.
 
 ## Good to know
 
-- New possible duplicates are found every night, and when a lead is added.
-- Check the phone number, the village and the name before merging.
+- New pairs are found every night, and when a lead is added.
+- Two customers you joined can be separated again, on the kept customer's page under **People and places**. Two leads cannot.
+- A pair you called **Not the same** is not asked about again.
