@@ -185,7 +185,6 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
   ingest_lead_write: { rule: 'platform', reason: CUSTOMER },
-  printed_keys_record: { rule: 'platform', reason: RETENTION },
   purge_import_rows: { rule: 'platform', reason: RETENTION },
   record_import_files_deleted: { rule: 'platform', reason: RETENTION },
   record_import_identity_check: { rule: 'platform', reason: RETENTION },

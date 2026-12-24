@@ -218,7 +218,6 @@ const ACTIONS = {
   'files.package_label.expire': 'packageLabelsExpired',
   'files.unused.retire': 'unusedFilesRetired',
   'files.unused.record_deleted': 'unusedFilesDeleted',
-  'files.printed_keys.record': 'printedKeysRemoved',
   'print.proof.request': 'printProofRequest',
   'integrations.dlq.replay': 'deadLetterReplay',
   'platform.probe.run': 'deliveryCheck',

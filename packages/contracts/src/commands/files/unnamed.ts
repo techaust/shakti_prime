@@ -6,12 +6,11 @@ import { RetiredFileDueDto } from '../print/print';
 import { FileKeySchema } from './uploads';
 
 // What the hourly files sweep deletes because no record names it (docs/05-database.md §7): the
-// photos and signatures people took for a record that never came, and the bytes of printed papers
-// whose file was never recorded.
+// photos and signatures people took for a record that never came.
 
 /**
  * A legal hold on a company's files: on for the company or, with no company, for the whole group,
- * the two deletions here stop until it is off again (`app.files_held()`). Unlike every other flag,
+ * the deletion here stops until it is off again (`app.files_held()`). Unlike every other flag,
  * a company's own row that is off never lifts the group's. Switched with `admin.flag.set`.
  */
 export const FILES_LEGAL_HOLD_FLAG: FeatureFlagKey = 'files.legal_hold';
@@ -72,27 +71,3 @@ export const UnusedFilesDeletedDto = z
   .object({ deleted: z.number().int().min(0).max(UNUSED_FILES_SWEEP_LIMIT) })
   .strict();
 export type UnusedFilesDeletedDto = z.infer<typeof UnusedFilesDeletedDto>;
-
-/** The most keys of printed papers looked up at once. */
-export const PRINTED_KEYS_MAX = 1000;
-
-/**
- * `files.printed_keys.record` (the files sweep, `files.process`): one company's run over the keys of
- * its printed papers: when it began, the keys no file named that it removed, those the store
- * refused, and the last key it looked at when it stopped before the end (null at the end).
- */
-export const RecordPrintedKeysInput = z
-  .object({
-    entityId: EntityIdSchema,
-    startedAt: z.iso.datetime(),
-    removed: z.number().int().min(0),
-    failed: z.number().int().min(0),
-    resumeKey: FileKeySchema.nullable(),
-  })
-  .strict();
-export type RecordPrintedKeysInput = z.infer<typeof RecordPrintedKeysInput>;
-
-export const RecordPrintedKeysDto = z
-  .object({ removed: z.number().int().min(0), failed: z.number().int().min(0) })
-  .strict();
-export type RecordPrintedKeysDto = z.infer<typeof RecordPrintedKeysDto>;

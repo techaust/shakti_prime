@@ -193,36 +193,3 @@ export async function unusedFilesDue(
                                 ${limit}::integer)`);
   return rows.map((row) => UnusedFileDueDto.parse(row));
 }
-
-/**
- * Of the keys found under one company's folders of printed papers in the store, those no file row
- * names, whatever its state (`app.printed_keys_unnamed()`): none under a legal hold, and never a key
- * of another folder or shape.
- */
-export async function printedKeysUnnamed(
-  ctx: Pick<RequestContext, 'tx'>,
-  entityId: number,
-  bucket: string,
-  keys: readonly string[],
-): Promise<Set<string>> {
-  if (keys.length === 0) return new Set();
-  // The keys travel as one JSON array, so no key's characters can change the statement.
-  const rows = (await ctx.tx.execute(sql`
-    select k from app.printed_keys_unnamed(
-                    ${entityId}::smallint, ${bucket}::text,
-                    array(select pg_catalog.jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) as k`)) as unknown as {
-    k: string;
-  }[];
-  return new Set(rows.map((row) => row.k));
-}
-
-/** The key a company's next look at its printed papers goes on after; null from the first folder. */
-export async function printedKeysResume(
-  ctx: Pick<RequestContext, 'tx'>,
-  entityId: number,
-): Promise<string | null> {
-  const [row] = (await ctx.tx.execute(
-    sql`select app.printed_keys_resume(${entityId}::smallint) as key`,
-  )) as unknown as { key: string | null }[];
-  return row?.key ?? null;
-}

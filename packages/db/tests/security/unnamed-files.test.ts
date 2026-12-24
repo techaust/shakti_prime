@@ -2,7 +2,6 @@ import {
   FILE_PURPOSES,
   FILES_LEGAL_HOLD_FLAG,
   newId,
-  RENDERED_FILE_PURPOSES,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   TAKEN_FOR_A_RECORD_PURPOSES,
   type FilePurpose,
@@ -27,12 +26,11 @@ import {
 } from '../../src/testing/index';
 
 // What the hourly files sweep deletes because nothing names it (docs/05-database.md §7), as the
-// database holds it: the photos and signatures no record names, and the keys of printed papers no
-// file row names.
+// database holds it: the photos and signatures no record names.
 
 const SHA = 'd'.repeat(64);
 const REFUSED = { cause: { code: '42501' } };
-const JOBS = ['field-files-unused', 'printed-files-unnamed'];
+const JOBS = ['field-files-unused'];
 const worker = (...entityIds: number[]) =>
   principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
 
@@ -382,102 +380,11 @@ describe('a record that comes after its photo was dropped', () => {
   });
 });
 
-describe('the keys of printed papers no file row names', () => {
-  const key = (purpose: string, id = newId(), entityId = 1) =>
-    `${String(entityId)}/${purpose}/${id}.pdf`;
-  const unnamed = (who: Principal, entityId: number, keys: string[]) =>
-    asPrincipal(who, async ({ tx }) =>
-      (
-        (await tx.execute(
-          sql`select k from app.printed_keys_unnamed(${entityId}::smallint, ${bucket},
-                array(select jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) as k`,
-        )) as unknown as { k: string }[]
-      )
-        .map((r) => r.k)
-        .sort(),
-    );
-
-  it('are the printed purposes’ own, of the company, in the shape the worker writes', async () => {
-    const own = RENDERED_FILE_PURPOSES.map((purpose) => key(purpose));
-    const printed = new Set<string>(RENDERED_FILE_PURPOSES);
-    const others = [
-      ...FILE_PURPOSES.filter((p) => !printed.has(p)).map((purpose) => key(purpose)),
-      key('quote_pdf', newId(), 2),
-      `11/quote_pdf/${newId()}.pdf`,
-      `1/quote_pdf/${newId()}.png`,
-      `1/quote_pdf/${newId()}-checked.pdf`,
-      `1/quote_pdf/deep/${newId()}.pdf`,
-      '1/quote_pdf/notes.pdf',
-      'manifest.json',
-    ];
-    expect(await unnamed(worker(1), 1, [...own, ...others])).toEqual([...own].sort());
-  });
-
-  it('are never one a row names, whatever its state, store or company', async () => {
-    const id = newId();
-    const rows: string[] = [];
-    for (const status of ['pending', 'ready', 'rejected']) {
-      rows.push(`1/quote_pdf/${await file('quote_pdf', { status })}.pdf`);
-    }
-    const deleted = await file('print_proof', { status: 'rejected' });
-    await asMigrator((m) => m`update files set deleted_at = now() where id = ${deleted}`);
-    rows.push(`1/print_proof/${deleted}.pdf`);
-    // Kept in another store under another key, with the id this one carries.
-    const elsewhere = await file('quote_pdf', { store: 'elsewhere', key: 'moved' });
-    rows.push(`1/quote_pdf/${elsewhere}.pdf`);
-    await file('quote_pdf', { scan: { originalKey: key('quote_pdf', id) } });
-    rows.push(key('quote_pdf', id));
-    expect(await unnamed(worker(1), 1, rows)).toEqual([]);
-  });
-
-  it('are none under a legal hold', async () => {
-    const lost = key('challan_pdf');
-    await hold(1);
-    expect(await unnamed(worker(1), 1, [lost])).toEqual([]);
-    await noHold();
-    expect(await unnamed(worker(1), 1, [lost])).toEqual([lost]);
-  });
-
-  it('are looked at from where the last run stopped', async () => {
-    const resume = () =>
-      asPrincipal(worker(1), async ({ tx }) => {
-        const [row] = (await tx.execute(
-          sql`select app.printed_keys_resume(1::smallint) as key`,
-        )) as unknown as { key: string | null }[];
-        return row?.key;
-      });
-    const record = (resumeKey: string | null, failed = 0) =>
-      asPrincipal(worker(1), ({ tx }) =>
-        tx.execute(
-          sql`select app.printed_keys_record(1::smallint, clock_timestamp(), 2, ${failed}, ${resumeKey})`,
-        ),
-      );
-    expect(await resume()).toBeNull();
-    const at = key('label_sheet');
-    await record(at, 1);
-    expect(await resume()).toBe(at);
-    await record(null);
-    expect(await resume()).toBeNull();
-    await expect(record(key('label_sheet', newId(), 2))).rejects.toMatchObject({
-      cause: { code: '23514' },
-    });
-    await expect(record(null, -1)).rejects.toMatchObject({ cause: { code: '23514' } });
-  });
-
-  it('come at most a thousand at a time', async () => {
-    const many = Array.from({ length: 1001 }, () => key('quote_pdf'));
-    await expect(unnamed(worker(1), 1, many)).rejects.toMatchObject({ cause: { code: '22023' } });
-  });
-});
-
 describe('the definers', () => {
   const SIGNATURES = {
     'app.unused_files_retire(smallint, timestamptz, integer)': sql`select * from app.unused_files_retire(1::smallint, now(), 10)`,
     'app.unused_files_due(text, timestamptz, integer)': sql`select * from app.unused_files_due('local', now(), 10)`,
     'app.unused_files_gone(smallint, uuid[], timestamptz)': sql`select app.unused_files_gone(1::smallint, '{}'::uuid[], now())`,
-    'app.printed_keys_unnamed(smallint, text, text[])': sql`select app.printed_keys_unnamed(1::smallint, 'local', '{}'::text[])`,
-    'app.printed_keys_resume(smallint)': sql`select app.printed_keys_resume(1::smallint)`,
-    'app.printed_keys_record(smallint, timestamptz, integer, integer, text)': sql`select app.printed_keys_record(1::smallint, now(), 0, 0, null)`,
   };
 
   it.each(Object.entries(SIGNATURES))('%s is the worker’s alone', async (signature, call) => {

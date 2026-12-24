@@ -928,7 +928,6 @@ export {
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
 export { expirePackageLabels } from './commands/files/expire-package-labels';
-export { recordPrintedKeys } from './commands/files/record-printed-keys';
 export { recordUnusedFilesDeleted, retireUnusedFiles } from './commands/files/unused-files';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
@@ -937,8 +936,6 @@ export {
   getStoredFile,
   listCompanyFiles,
   packageLabelsDue,
-  printedKeysResume,
-  printedKeysUnnamed,
   retiredFilesDue,
   unusedFilesDue,
   staleUploadCompanies,

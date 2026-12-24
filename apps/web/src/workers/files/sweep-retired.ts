@@ -90,7 +90,7 @@ export const noCounts = (): SweepCounts => ({
 });
 
 /** The one company a turn acts for, as the worker. */
-export interface Turn {
+interface Turn {
   entityId: number;
   principal: Principal;
   scope: { entityIds: number[]; requestId: string };

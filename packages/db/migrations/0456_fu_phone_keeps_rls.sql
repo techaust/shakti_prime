@@ -1,17 +1,14 @@
--- The office keeps no file nobody names (docs/05-database.md §6.10 and §7). Two sweeps of the hourly
--- files job, both the worker's (files.process, a platform-only grant), for the companies of its
--- request alone; no person reaches a definer here.
+-- The office keeps no photo nobody names (docs/05-database.md §6.10 and §7): a step of the hourly
+-- files job, the worker's (files.process, a platform-only grant), for the companies of its request
+-- alone; no person reaches a definer here.
 --
---   * A photo or a signature that a person took for a record and that no record names, 60 days after
---     it came: "Remove this photo" acts on the phone alone, so what had already gone stays behind.
---     It is first refused (`file_unused`), so a record that comes later is refused too and never
---     names bytes that are going, and its bytes go at a later run.
---   * The bytes of a printed paper whose file was never recorded: the render worker stores a PDF
---     before it records it, so when every try to record it fails the bytes stay under a key no row
---     names.
+-- A photo or a signature that a person took for a record and that no record names goes 60 days after
+-- it came: "Remove this photo" acts on the phone alone, so what had already gone stays behind. It is
+-- first refused (`file_unused`), so a record that comes later is refused too and never names bytes
+-- that are going, and its bytes go at a later run.
 --
--- Neither deletion can be undone, so the rules stand here whole, whatever the caller passes. A legal
--- hold stops both.
+-- The deletion cannot be undone, so the rules stand here whole, whatever the caller passes. A legal
+-- hold stops it.
 
 -- 0. Is a legal hold on for the company? The flag `files.legal_hold` (`admin.flag.set`, an
 --    Executive's, audited), on for the company or for the whole group: unlike every other flag, a
@@ -283,93 +280,3 @@ create trigger refuse_unused_file before insert or update of photo_file_ids on q
 --> statement-breakpoint
 create trigger refuse_unused_file before insert or update of arrival_photo_file_id on dispatches
   for each row execute function app.refuse_unused_file('arrival_photo_file_id');
---> statement-breakpoint
-
--- 6. Of the keys the job found under a company's folders of printed papers, those no file row names:
---    no row of any company, whatever its state, holds the key, was made from it or has the id the key
---    carries. A key of any other shape, company or purpose is never answered, and none under a hold.
-create or replace function app.printed_keys_unnamed(p_entity smallint, p_bucket text, p_keys text[])
-  returns setof text
-  language plpgsql stable security definer set search_path = '' as $$
-begin
-  perform app.require_files_process(p_entity);
-  if coalesce(pg_catalog.cardinality(p_keys), 0) > 1000 then
-    raise exception 'at most 1,000 keys at a time' using errcode = '22023';
-  end if;
-  if p_bucket is null or app.files_held(p_entity) then
-    return;
-  end if;
-  return query
-    select k.key
-      from (select u.key,
-                   pg_catalog.substring(
-                     u.key,
-                     '^' || p_entity::text || '/(?:quote_pdf|print_proof|label_sheet|package_label_sheet'
-                     || '|purchase_order_pdf|proforma_pdf|role_guide|challan_pdf|handover_kit_pdf'
-                     || '|discom_pack_pdf)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[.]pdf$'
-                   )::uuid as id
-              from pg_catalog.unnest(coalesce(p_keys, '{}'::text[])) as u(key)) k
-     where k.id is not null
-       and not exists (select 1 from public.files f where f.id = k.id)
-       and not exists (select 1 from public.files f where f.bucket = p_bucket and f.key = k.key)
-       and not exists (select 1 from public.files f
-                        where f.bucket = p_bucket and f.scan_result ->> 'originalKey' = k.key);
-end
-$$;
---> statement-breakpoint
-revoke execute on function app.printed_keys_unnamed(smallint, text, text[]) from public, readonly_reporter;
---> statement-breakpoint
-grant execute on function app.printed_keys_unnamed(smallint, text, text[]) to app_user;
---> statement-breakpoint
-
--- 7. Where a company's next look at those keys starts: after the last key of the latest run, when it
---    stopped before the end; null for the first folder.
-create or replace function app.printed_keys_resume(p_entity smallint) returns text
-  language plpgsql stable security definer set search_path = '' as $$
-begin
-  perform app.require_files_process(p_entity);
-  return (select r.resume_key
-            from public.retention_runs r
-           where r.job = 'printed-files-unnamed' and r.entity_id = p_entity
-           order by r.started_at desc, r.id desc
-           limit 1);
-end
-$$;
---> statement-breakpoint
-revoke execute on function app.printed_keys_resume(smallint) from public, readonly_reporter;
---> statement-breakpoint
-grant execute on function app.printed_keys_resume(smallint) to app_user;
---> statement-breakpoint
-
--- 8. The record of one company's run over them: one row of retention_runs (job
---    `printed-files-unnamed`, the keys removed, those the store refused as its error, and where it
---    stopped).
-create or replace function app.printed_keys_record(p_entity smallint, p_started timestamptz,
-                                                   p_removed integer, p_failed integer,
-                                                   p_resume_key text)
-  returns void
-  language plpgsql volatile security definer set search_path = '' as $$
-begin
-  perform app.require_files_process(p_entity);
-  if coalesce(p_removed, -1) < 0 or coalesce(p_failed, -1) < 0 then
-    raise exception 'counts are 0 or more' using errcode = 'check_violation';
-  end if;
-  if p_resume_key is not null
-     and not pg_catalog.starts_with(p_resume_key, p_entity::text || '/') then
-    raise exception 'a run stops in its company''s folder' using errcode = 'check_violation';
-  end if;
-  insert into public.retention_runs (id, job, started_at, finished_at, rows_affected, error,
-                                     entity_id, resume_key)
-  values (app.uuid_v7(), 'printed-files-unnamed',
-          least(coalesce(p_started, pg_catalog.clock_timestamp()), pg_catalog.clock_timestamp()),
-          pg_catalog.clock_timestamp(), p_removed,
-          case when p_failed = 0 then null
-               else 'the store refused ' || p_failed::text
-                    || case when p_failed = 1 then ' key' else ' keys' end end,
-          p_entity, p_resume_key);
-end
-$$;
---> statement-breakpoint
-revoke execute on function app.printed_keys_record(smallint, timestamptz, integer, integer, text) from public, readonly_reporter;
---> statement-breakpoint
-grant execute on function app.printed_keys_record(smallint, timestamptz, integer, integer, text) to app_user;

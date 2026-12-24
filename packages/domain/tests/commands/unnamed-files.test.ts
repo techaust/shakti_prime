@@ -15,10 +15,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { setFeatureFlag } from '../../src/commands/admin/set-feature-flag';
-import { recordPrintedKeys } from '../../src/commands/files/record-printed-keys';
 import { recordUnusedFilesDeleted, retireUnusedFiles } from '../../src/commands/files/unused-files';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { printedKeysResume, unusedFilesDue } from '../../src/queries/files/file-queries';
+import { unusedFilesDue } from '../../src/queries/files/file-queries';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // The commands of the sweep of what nothing names (docs/05-database.md §7), on real Postgres: who
@@ -36,10 +35,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   bucket = `unused-${newId()}`;
-  await asMigrator(
-    (m) =>
-      m`delete from retention_runs where job in ('field-files-unused', 'printed-files-unnamed')`,
-  );
+  await asMigrator((m) => m`delete from retention_runs where job = 'field-files-unused'`);
 });
 afterAll(closeDb);
 
@@ -153,32 +149,5 @@ describe('files.unused.retire and files.unused.record_deleted', () => {
     );
     const days = [...(row?.body ?? '').matchAll(/now\(\) - interval '(\d+) days'/g)];
     expect(days.map((d) => Number(d[1]))).toEqual([DAYS]);
-  });
-});
-
-describe('files.printed_keys.record', () => {
-  const input = (resumeKey: string | null, entityId = 1) => ({
-    entityId,
-    startedAt: new Date().toISOString(),
-    removed: 2,
-    failed: 1,
-    resumeKey,
-  });
-
-  it('is the worker’s alone, never for a company outside the request, and keeps where a run stopped', async () => {
-    const key = `1/quote_pdf/${newId()}.pdf`;
-    await expect(run(executive, recordPrintedKeys, input(key))).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    await expect(run(worker, recordPrintedKeys, input(null, 2))).rejects.toMatchObject({
-      code: 'forbidden',
-    });
-    expect(await run(worker, recordPrintedKeys, input(key))).toEqual({ removed: 2, failed: 1 });
-    expect(await asPrincipal(worker, (ctx) => printedKeysResume(ctx, 1))).toBe(key);
-    const rows = await asMigrator(
-      (m) => m<{ rows: number; error: string }[]>`
-        select rows_affected as rows, error from retention_runs where job = 'printed-files-unnamed'`,
-    );
-    expect(rows).toEqual([{ rows: 2, error: 'the store refused 1 key' }]);
   });
 });
