@@ -231,22 +231,26 @@ export function EarlierFigures({
               primary: true,
               cell: (row) =>
                 row.kind === 'terms' ? (
-                  t('one.termsLine', {
-                    limit:
-                      row.entry.creditLimit === null
-                        ? t('notSet')
-                        : formatRupees(row.entry.creditLimit),
-                    days:
-                      row.entry.creditDays === null
-                        ? t('one.noDays')
-                        : t('one.daysLine', { count: row.entry.creditDays }),
-                  })
+                  <span className="md:whitespace-nowrap">
+                    {t('one.termsLine', {
+                      limit:
+                        row.entry.creditLimit === null
+                          ? t('notSet')
+                          : formatRupees(row.entry.creditLimit),
+                      days:
+                        row.entry.creditDays === null
+                          ? t('one.noDays')
+                          : t('one.daysLine', { count: row.entry.creditDays }),
+                    })}
+                  </span>
                 ) : (
                   <>
-                    {t('one.duesLine', {
-                      amount: formatRupees(row.entry.outstanding),
-                      date: formatDate(row.entry.asOf),
-                    })}
+                    <span className="md:whitespace-nowrap">
+                      {t('one.duesLine', {
+                        amount: formatRupees(row.entry.outstanding),
+                        date: formatDate(row.entry.asOf),
+                      })}
+                    </span>
                     {row.entry.oldestUnpaidInvoiceNo === null ? null : (
                       <span className="text-text-muted text-body-dense block font-normal">
                         {t('one.duesInvoice', {

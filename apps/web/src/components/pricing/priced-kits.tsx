@@ -35,6 +35,7 @@ export function PricedKits({
       header: t('columns.kit'),
       sortable: true,
       primary: true,
+      className: 'md:min-w-48',
       cell: (r) => (
         <RecordLink
           href={recordHref(PRICES, 'kits', r.kitId)}

@@ -80,9 +80,9 @@ test.describe('as an Executive', () => {
     await snap(page, 'price-list-in-use');
 
     await openItem(page, '/price-master', CABLE);
-    await expect(rowOf(dataGrid(page, 'Price on each price list'), QUOTE_TIER)).toContainText(
-      '₹85.50',
-    );
+    await expect(
+      rowOf(dataGrid(page, 'Price on each price list'), new RegExp(`^${QUOTE_TIER}`)),
+    ).toContainText('₹85.50');
     await expectNoAxeViolations(page);
     await snap(page, 'price-master-item');
   });

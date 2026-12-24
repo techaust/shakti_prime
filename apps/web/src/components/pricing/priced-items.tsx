@@ -35,6 +35,7 @@ export function PricedItems({
       header: t('columns.name'),
       sortable: true,
       primary: true,
+      className: 'md:min-w-48',
       cell: (r) => (
         <RecordLink
           href={recordHref(PRICES, 'items', r.itemId)}

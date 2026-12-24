@@ -27,6 +27,7 @@ export function KeptItems({ first, input }: { first: ItemPageDto; input: ListIte
       header: t('columns.name'),
       sortable: true,
       primary: true,
+      className: 'md:min-w-48',
       cell: (r) => (
         <RecordLink
           href={recordHref(CATALOGUE, 'items', r.id)}
