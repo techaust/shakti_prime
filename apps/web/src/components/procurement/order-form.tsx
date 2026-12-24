@@ -16,7 +16,14 @@ import { SuggestBox } from '@shakti/ui/suggest-box';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+  type ComponentProps,
+} from 'react';
 import { getVendor, listVendors } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
 import { formatDate, formatRupees } from '../../screens/format';
@@ -34,7 +41,6 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
-import type { PageProps } from '../shell/page';
 
 /** A company the person may write the order for, and whether they enter supplier rates in it. */
 export interface OrderCompany {
@@ -96,7 +102,7 @@ export function OrderForm({
 }: {
   title: string;
   description?: string | undefined;
-  back: NonNullable<PageProps['back']>;
+  back: NonNullable<ComponentProps<typeof FormPage>['back']>;
   /** The order's company; none while the person has still to choose it. */
   entityId?: number | undefined;
   /** The companies to choose from, when the top bar shows more than one; none on a draft. */
