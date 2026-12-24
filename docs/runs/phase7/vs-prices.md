@@ -356,3 +356,6 @@ What keeps each from 10:
 **Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`. `web-design-guidelines` and `writing-guidelines` only fetch their rules from a site outside the registries, which a builder may not reach, so they were not applied.
 
 ## Review
+
+### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high: work in progress
+Sound so far: `app.dealer_credit_positions()` equals `app.dealer_credit_position()` in some 9,500 random dealer positions of my own (13 seeds, two synced companies, shared names and GSTINs, tombstoned and linked vouchers), and is refused as the old one is on both pools. Being checked: typing a list down with a lost answer, a replayed key, a closed tab, two people, an approval meanwhile and a paste. Confirmed already: a name that wraps on a phone runs into the line under it (`catalogue/record-link.tsx`, the negative margin); `listPriceChanges()` and `countUnpriced()` do not refuse the customised Inventory Manager; the price changes no longer say which version of a list, so a draft's price reads as a change made.
