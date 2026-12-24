@@ -176,7 +176,15 @@ export const WhatsAppThread = forwardRef<
     found?.decidable === true && !found.visitEnded && thread.windowOpen ? found : undefined;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
+    <div
+      className={`flex min-w-0 flex-col gap-4 ${
+        // What a phone shows between its two bars, less the way back to the list.
+        startsAtEnd
+          ? 'max-md:min-h-[calc(100dvh-var(--spacing-topbar)-var(--spacing-phone-bar)-6rem)]'
+          : ''
+      }`}
+      aria-busy={pending}
+    >
       <div className="border-border flex min-w-0 items-start justify-between gap-3 border-b pb-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <Heading className={`min-w-0 break-words ${level === 2 ? 'text-h2' : 'text-h3'}`}>

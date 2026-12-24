@@ -24,6 +24,7 @@ test.describe('with no signal', () => {
     await context.setOffline(true);
     await last.click();
     await expect(band(page)).toHaveCount(1);
+    await expect(band(page)).toBeInViewport();
     await expect(wentWrong(page)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await context.setOffline(false);
@@ -41,11 +42,13 @@ test.describe('with no signal', () => {
     const name = await page.getByRole('heading', { level: 1 }).innerText();
     await context.setOffline(true);
     await expect(band(page)).toHaveCount(1);
+    await expect(band(page)).toBeInViewport();
     // The next lead cannot be read, so this one stays.
     await page.keyboard.press('n');
     await expect(leadHeading(page, name)).toBeVisible();
     await expect(outcomeButton(page, 'Interested')).toBeVisible();
     await expect(band(page)).toHaveCount(1);
+    await expect(band(page)).toBeInViewport();
     await expect(wentWrong(page)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await context.setOffline(false);
