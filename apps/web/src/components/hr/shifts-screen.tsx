@@ -1,7 +1,7 @@
 'use client';
 
 import type { ShiftDto, ShiftListDto, ShiftPeopleDto } from '@shakti/contracts';
-import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
+import { Button, cn, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -236,9 +236,11 @@ export function ShiftsScreen({
                 header: t('columns.people'),
                 cell: (shift) => (
                   <span
-                    className={
-                      workedBy(shift) === undefined ? 'text-text-muted' : 'whitespace-nowrap'
-                    }
+                    className={cn(
+                      workedBy(shift) === undefined && 'text-text-muted',
+                      // With one company it can say whose people they are, which may wrap.
+                      only === undefined && 'whitespace-nowrap',
+                    )}
                   >
                     {peopleText(shift)}
                   </span>
