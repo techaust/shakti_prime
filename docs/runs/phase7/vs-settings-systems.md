@@ -242,7 +242,19 @@ The command stands in the shared lists too (`command-inputs`, `shared-write-comm
 No plan asks for an index, so there is no migration.
 
 **Checks**
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, the whole repository | 12 of 12 tasks pass |
+| eslint, the folders touched | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| Unit tests | contracts 383, domain 4,428, web 2,826 (1 skipped), ui 253, copy-lint 20: all pass |
+| `pnpm build`, `js-budget` | built; every page within its budget (137 pages) |
+| `pnpm test:security`, in full, first run | db 3,898 pass; domain 3,333 pass, 1 fails; web did not start, since the run stops at a failure |
+| `pnpm test:security`, in full, second run | db 3,897 pass, 1 fails; domain and web did not start. Being looked at |
+
+The first run's failure is `dealer-orders-without-prices.test.ts` ("the form without prices..."), a file of `main` this slice does not change. It looks for the digits `8642` anywhere in the answer, ids included, and found them; run alone it passes (30 of 30).
+
+The suite takes 20 to 35 minutes and waits its turn at the heavy-command lock, which `vs-shell` shares.
 
 **Not run:** the journeys and the pictures. This lane has no screen, but the new names change the words in journeys and pictures of others, whose baselines need making again at integration.
 
