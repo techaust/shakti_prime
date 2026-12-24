@@ -577,3 +577,39 @@ Reviewer: Opus 5.6 at high. Read at `14636e1c6`; the code reviewed is the early 
 For whom: the owner, on the one day when the copy is the only way back. Left behind each time: an ended clean start, no mark, 0 rows, and a copy without the rows.
 A copy of a scratch database that was itself restored from an earlier copy passes `copy-other-project` for the same reason (*read*): a restore keeps the companies' `created_at`, so "no two databases share these times" (`copy.ts`, `companiesIn`) does not hold.
 *Smallest fix:* `checkCopy` already streams the whole archive to nowhere. Count the rows of each `COPY … FROM stdin` block in that stream, and refuse unless every table has exactly the number that `countIn` finds, again inside the emptying. For changes that add no row, read each table's `n_tup_ins + n_tup_upd + n_tup_del` before the copy is asked for and again with the tables held.
+
+**H2, high. After a clean start nothing in the database says so, so one mark set by hand empties the group's real work** (`run.ts`, the last transaction; `database-marks.ts`, `readDatabaseMarks`).
+What keeps the tool off a live database is one comment that a person sets by hand, in the one right place. *Tried:* a clean start, then 500 customers, the go-live step forgotten, the pre-launch mark set again by hand (somebody wants the demo data once more): the run went through, 0 rows left. *Tried too:* the go-live words on the schema `app`, or on a table, in place of `public`, with the pre-launch mark still there: both went through. (On the database itself they replace the pre-launch mark, and the run is refused.)
+It takes two slips, a shut site, a fresh copy and the number typed. The copy then lives for a day, and the files, which the tool asks the owner to empty, have no copy at all.
+*Smallest fix:* the last transaction writes a trace of its own in the place of the go-live mark, for example `shakti: started fresh on <date>`. Any words there already refuse, so no reader changes, and the owner's own words still replace it. Beside it, any comment on any schema of `APP_SCHEMAS` counts as a mark of go-live: no migration writes one, which the repository test holds. **For the lead to confirm,** since "the tool never sets a mark" was meant for the pre-launch one.
+
+**M1, medium. A mark of go-live set during a run does not stop it, and then nobody can end it** (`run.ts`, `empty`; `database.ts`, `phaseIn`).
+*Tried:* (a) a colleague sets it while the emptying's transaction is open: the marks were read at its start, so the emptying is kept beside a mark of go-live; (b) the owner sets it after the seed, thinking it is over. Both times the run stops and says "Nothing may empty this database" and, below it, "Start again to end it". Every later run refuses with `live` and "Nothing was changed", with no word of the run that is still open. Left behind: the note, both logins barred, 0 rows, for good.
+*Fix:* read the marks once more as the last statement before the emptying commits; and where the note and a mark of go-live stand together, a refusal of its own that says which to take off and then to start again.
+
+**M2, medium. The tool does not check that its own migrations are the ones this database has** (`run.ts`; `known.ts`, `migrationTexts`).
+Started from another worktree or a branch ahead of the release, it empties production and builds it from migrations that no release carried; once the mark is off there is no second run. *Tried:* a database whose record of migrations holds a hash that no file here has went through. A checkout that is *behind* is mostly caught as `stranger`; one that is *ahead* never is.
+*Fix:* with the rights, compare `drizzle.__drizzle_migrations` with the journal's hashes in both directions (`migrationHash`, `readJournal`) and refuse on any difference; say the commit it runs from.
+
+**M3, medium. A tunnel to the hosted database counts as this computer** (`address.ts`, `cleanStartTarget`).
+*Tried with the functions alone:* `postgres.<ref>` at `localhost:5432/postgres` is `kind: local`. The run then asks a site of this computer whether it is shut, takes a copy from a local folder and checks no certificate, while the group's site may serve. The marks and the typed name still stand, but the name to type is `127.0.0.1:5432/postgres`, which says nothing.
+*Fix:* a local run refuses a login with a dot in it and a database called `postgres`; the bench and any rehearsal have databases of their own names. That also keeps it off a developer's own working database.
+
+**M4, medium. The files go before the database is known to be good** (in the builder's `585b5c659`, which answers the lead's point 3; *read*).
+`filesGone()` asks the owner to empty the store before `work.problems()` runs for the first time. The files are the one thing here with no copy. If the check then says `not-first-day`, or the owner wants the copy put back, the papers are already gone.
+*Fix:* run the check of the first day once before the files are asked for, and again in the last transaction. Say in the question which store is meant by its whole name: `…-backups`, which holds the way back, stands beside `…-files` in the console, and its lock is GOVERNANCE, which an administrator can pass.
+
+**M5, medium. The way back is not written, ends by itself after a day, and has a trap beside it** (*read*; `infra/aws/backups.yaml` lines 124 to 165, DATABASE §10, INCIDENTS §9).
+1. A copy put back after the emptying leaves the note, the barred logins and no pre-launch mark; the tool says `records-came-back`, "Ask the lead developer", and no document says what the lead does.
+2. The copy is locked for one day and then removed. The note names it, also to a person who ends the run two days later, and nothing says that it is gone by then.
+3. Supabase's own daily backups go back 7 days. For a week after the clean start that list holds days of the test time, and INCIDENTS names it as a way back: one of them put back over the group's real work brings the made-up data, with the pre-launch mark and without the mark of go-live. They cannot be struck out as the S3 copies can.
+
+*Fix:* a "way back" of a few lines in the clean start's section (put the copy back, let the logins in, take the note off, which mark to set) and one case of it in the rehearsal; the time until which the copy is kept, said at the question and at the end; the moment of the clean start written into the record and into INCIDENTS: "never put back a day before it".
+
+**M6, medium, for the part that empties. One transaction that drops everything needs about twice the locks the server plans for.**
+*Tried* on the whole migrated schema, rolled back: 242 locks once the tables are held, 11,313 after the drop, against 64 × 100 = 6,400 planned for (`max_locks_per_transaction` × `max_connections`). It passed here in 0.6 s, alone, on spare shared memory. A smaller hosted server may answer "out of shared memory": the run fails closed, but it fails on the day, every time.
+*Fix:* read both settings with the rights and refuse below what the drop needs, or have the owner raise the setting before; measure on the hosted plan with the look. Two more facts from the same trial: `pg_trgm`, `btree_gist` and `vector` stand in `public` and go with it, and the 9 scheduled jobs stay and run on the emptied database.
+
+**M7, medium, another door. `?host=` sends the demo data and the test suites elsewhere** (`apps/web/scripts/demo-data-target.ts`; `packages/db/src/connection.ts`, `isLocalDatabase`; `packages/db/src/testing/local-database.ts`).
+*Tried with the functions alone:* `postgres://…@127.0.0.1:54332/postgres?host=db.example.com` is `local` for all three, and the driver's own options say `db.example.com`, without TLS. The clean start refuses this form (`readAddress`). Older than this slice, which rewrites the demo loader's guard next.
+*Fix:* move `readAddress` to `project-address.ts` and use it in all three.
