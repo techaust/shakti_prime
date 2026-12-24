@@ -187,6 +187,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The group’s own rows, or the company’s settings: people, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
     calls: {
       'apps/web/src/actions/admin.ts': [
+        'countUsers countUsers',
         'getRoleGrants getRoleGrants',
         'inviteUser.facts invitationFacts',
         'listAuditLog queryAudit',
@@ -194,6 +195,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listRoles listRoles',
         'listUserSessions listUserSessions',
         'listUsers listUsers',
+        'readUser readUser',
       ],
       'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
       'apps/web/src/actions/catalogue.ts': [
