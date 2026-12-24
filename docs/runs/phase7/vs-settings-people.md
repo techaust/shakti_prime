@@ -541,6 +541,10 @@ No new list or search was added, so there is no new `EXPLAIN`: the page's read o
 
 Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. Money and My people are in pull request #492 (`feat/vs-people`, 04:00): take that branch in once more, then report `vs-settings-people last mends` with the list of pictures.
 
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51679484279`: every suite, the build, lint and the unit tests passed; the journeys failed on pictures alone. Take `origin/feat/vs-people` in (its pictures are final: pull request #492), run nothing more here, and report `vs-settings-people last mends`: the lead makes the seven new pictures and opens the pull request.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
