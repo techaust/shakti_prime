@@ -436,10 +436,10 @@ On **7ad670d47** unless a commit is named; each heavy one through the lock.
 
 | Check | Result |
 |---|---|
-| Typecheck, whole | clean on 91260b77c; `web` alone again after the certificate's form, the only code that changed since |
-| Lint, one package per command, `web` in four parts | clean on the same commit, in every part; the two folders of the certificate's form again |
+| Typecheck, whole | clean, all 12 packages, nothing from the cache |
+| Lint, one package per command, `web` in four parts | clean in every part, on 16e2a38c6; what changed after it (one unit test, the two folders of the certificate's form) linted again, clean |
 | Format, copy lint, generated documents, documents' links | clean; nothing to generate; one broken link, not this slice's (*Open*) |
-| Unit tests | contracts 382, ui 256 (both on 91260b77c); db 249; domain 4,466; web 3,632 passed, 1 skipped |
+| Unit tests | contracts 382, ui 256 (both on 16e2a38c6); db 249; domain 4,466; web 3,632 passed, 1 skipped |
 | Security suite whole, on the integration script's own database | on 91260b77c: db 3,975 and domain 3,832 passed, web 987 passed, 3 skipped, **1 failed by chance** (*Open*); `dbverify` clean. The script therefore ended INTEGRATION FAILED |
 | The web part whole again | **988 passed, 3 skipped**, all green, on the slot's own Postgres. A run before it, on a scratch database, had one red case: that database has a stand-in for `pg_cron` without the column `tests/jobs-check.test.ts` writes; the palette's case passed in both |
 | Build and page weights | clean; 140 of 140 pages |
