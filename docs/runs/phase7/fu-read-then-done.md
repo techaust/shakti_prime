@@ -731,8 +731,9 @@ For the first three `seen` stays optional for good, and the list says so. The pl
 - **Seen to fail:** with the check made to pass everything, all of them. With a turn of its own or a second read taken out, the case of that command: the terms, the three of a return, the caller's profile, both of the tax rates, the number, the item's vendors and the milestone.
 
 #### Checks
-Each through the lock, on `775be0597`:
+Each through the lock. The code is that of `775be0597`; only this file changed after it.
 
-- Green: typecheck; the unit tests (domain 4,550, web 3,656 and 1 skipped, contracts 392, `packages/db` 249, the kit 275); `format:check`; `copy-lint`; the whole lint.
-- **Not run yet:** the build and `js-budget` (waiting at the lock), and the whole `pnpm test:security`, which waits for a fresh database. The suites this lane touched passed one by one on a used one.
-- **Not run:** the journeys; no screen changes here.
+- **The full `pnpm test:security`,** once, as the first and only thing on a new database (no table in `public` before it), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84. 3 of web are skipped, as on `main`: they need the real text reader.
+- **Green too:** typecheck; the unit tests (domain 4,550, web 3,656 and 1 skipped, contracts 392, `packages/db` 249, the kit 275); the whole lint; `format:check`; `copy-lint`; the build; `js-budget`, 139 pages within limits that are not changed.
+- **Not run:** the journeys (no screen changes here), and this branch together with any other than `main` at `23547e136`.
+- No list or search is new, so there is no `EXPLAIN`.
