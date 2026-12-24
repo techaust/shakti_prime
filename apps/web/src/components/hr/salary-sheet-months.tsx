@@ -136,21 +136,19 @@ export async function EarlierMonths({
               m.current === null ? (
                 <StatusBadge tone="warning">{t('notMade')}</StatusBadge>
               ) : (
-                t('version', { version: m.current.version })
+                t('versionOf', {
+                  version: m.current.version,
+                  date: formatDate(m.current.madeAt),
+                })
               ),
           },
           {
             id: 'people',
+            hideOnPhone: true,
             header: t('people'),
             align: 'end',
             numeric: true,
             cell: (m) => (m.current === null ? '' : formatCount(m.current.peopleCount)),
-          },
-          {
-            id: 'lastMade',
-            header: t('lastMade'),
-            numeric: true,
-            cell: (m) => (m.current === null ? '' : formatDate(m.current.madeAt)),
           },
         ]}
         rows={months}

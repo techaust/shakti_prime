@@ -1,7 +1,8 @@
-import type { SalarySheetMonthDto, SalarySheetMonthPageDto } from '@shakti/contracts';
+import type { SalarySheetMonthPageDto } from '@shakti/contracts';
 import { EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import type { ActionResult } from '../../../../actions/result';
 import { checkSalarySheetMonth, listSalarySheets } from '../../../../actions/salary-sheets';
 import { EarlierMonths, MonthDue } from '../../../../components/hr/salary-sheet-months';
 import { GrowList } from '../../../../components/screens/grow-list';
@@ -10,7 +11,7 @@ import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
-import { readGrown, stepsParam } from '../../../../screens/grown-list';
+import { stepsParam } from '../../../../screens/grown-list';
 import { moneyCompany } from '../../../../screens/money-company';
 import { firstFailure } from '../../../../screens/result';
 import { salarySheetsHref } from '../../../../screens/salary-sheets';
@@ -22,6 +23,20 @@ export async function generateMetadata(): Promise<Metadata> {
     navRequires('hr-salary-sheets'),
     (await getTranslations('salarySheet'))('title'),
   );
+}
+
+/** A year of months, the newest first, and a year more for each further step. */
+async function readMonths(
+  entityId: number,
+  steps: number,
+): Promise<ActionResult<SalarySheetMonthPageDto>> {
+  let page = await listSalarySheets({ entityId });
+  for (let step = 1; step < steps && page.ok && page.data.nextCursor !== null; step += 1) {
+    const { items, nextCursor } = page.data;
+    page = await listSalarySheets({ entityId, cursor: nextCursor });
+    if (page.ok) page.data.items.unshift(...items);
+  }
+  return page;
 }
 
 /**
@@ -40,10 +55,7 @@ export default async function SalarySheetsPage({
   const { entityId, choice } = company;
   const steps = stepsParam(query.show);
   const t = await getTranslations('salarySheet');
-  const sheets = await readGrown<SalarySheetMonthDto, SalarySheetMonthPageDto>(
-    steps,
-    ({ cursor }) => listSalarySheets({ entityId, cursor: cursor ?? null }),
-  );
+  const sheets = await readMonths(entityId, steps);
   const [due, ...earlier] = sheets.ok ? sheets.data.items : [];
   const check =
     due === undefined ? undefined : await checkSalarySheetMonth({ entityId, month: due.month });

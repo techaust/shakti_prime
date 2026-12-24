@@ -178,8 +178,7 @@ describe('the salary sheets of a company', () => {
     expect(html).toContain('href="/hr/salary-sheets/2026-11"');
     expect(html).toContain('Check the month');
     expect(html).toContain('Earlier months');
-    expect(html).toContain('Version 1');
-    expect(html).toContain('02-11-2026');
+    expect(html).toContain('Version 1, 02-11-2026');
     expect(html).toContain('Open September 2026');
   });
 
@@ -192,11 +191,32 @@ describe('the salary sheets of a company', () => {
       ok(check({ currentVersion: 1, changedCount: 1 })),
     );
     const html = await list({ company: '3' });
-    expect(actions.listSalarySheets).toHaveBeenCalledWith({ entityId: 3, cursor: null });
+    expect(actions.listSalarySheets).toHaveBeenCalledWith({ entityId: 3 });
     expect(html).toContain(`/hr/salary-sheets/2026-11/file?company=3&sheet=${current.id}`);
     expect(html).toContain('1 person has changed since it was made');
     expect(html).toContain('href="/hr/salary-sheets/2026-11?company=3"');
     expect(html).not.toContain('Earlier months');
+  });
+
+  it('shows a year of months, and a year more when asked', async () => {
+    const year = (of: number) =>
+      Array.from({ length: 12 }, (_, i) => ({
+        month: `${String(of)}-${String(12 - i).padStart(2, '0')}`,
+        current: null,
+      }));
+    actions.listSalarySheets.mockImplementation(({ cursor }: { cursor?: string }) =>
+      cursor === undefined
+        ? ok({ items: year(2025), nextCursor: 'a' })
+        : ok({ items: year(2024), nextCursor: null }),
+    );
+    const first = await list();
+    expect(actions.listSalarySheets).toHaveBeenCalledTimes(1);
+    expect(first).toContain('January 2025');
+    expect(first).toContain('href="/hr/salary-sheets?show=2"');
+    const both = await list({ show: '2' });
+    expect(both.indexOf('January 2025')).toBeLessThan(both.indexOf('December 2024'));
+    expect(both).toContain('January 2024');
+    expect(both).not.toContain('show=3');
   });
 
   it('says so with no month yet and when the read failed', async () => {

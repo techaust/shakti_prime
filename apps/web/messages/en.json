@@ -16265,7 +16265,6 @@
     "month": "Month",
     "sheet": "Sheet",
     "people": "People",
-    "lastMade": "Last made",
     "line": "{company}, {count, plural, one {# person} other {# people}}.",
     "lineAlone": "{company}.",
     "runningTitle": "{month} is not over yet",
