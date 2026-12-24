@@ -1,7 +1,15 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 12:54 UTC
+updated: 24-12-2026 13:42 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 964
+role: review
+branch: feat/vs-kit-rows
+run_file: docs/runs/phase7/vs-kit-rows.md
+wait_for: None
+done_when: review: vs-kit-rows done
+note: Moved here from seat 15, whose account rests: start now, before everything else, since every area waits for it. The shared parts are reported done, and the menu is taken in. every page that uses a changed part, not only /design. Is anything lost that a card showed; the keyboard, a screen reader's words, twice the text, 320 px, a list of three hundred rows, one that is loading or empty. Findings the same hour, please.
 
 lane: 824
 role: build

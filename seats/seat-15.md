@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 12:41 UTC
+updated: 24-12-2026 13:42 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 915
-role: review
-branch: feat/vs-kit-rows
-run_file: docs/runs/phase7/vs-kit-rows.md
-wait_for: report: vs-kit-rows done
-done_when: review: vs-kit-rows done
-note: Projects is built with great care, thank you. This opens the moment the shared parts are reported done, and comes before everything else, since every area waits for it: every page that uses a changed part, not only /design. Is anything lost that a card showed; the keyboard, a screen reader's words, twice the text, 320 px, a list of three hundred rows, one that is loading or empty. Findings the same hour, please.
 
 lane: 916
 role: review
