@@ -254,7 +254,7 @@ In `field-jobs.test.ts` two older cases now share one helper for what a survey s
 | `outbox.test.ts` | 20 passed |
 | `documents.test.ts`, first on the fresh database | 67 passed |
 | `field-jobs.test.ts`, after it | 19 passed |
-| `@shakti/db` security suite, whole, after those and the probes | running |
+| `@shakti/db` security suite, whole, after those and the probes | 3,936 passed in 121 files (5 min 2 s) |
 | `format:check` | one file fails, not of this lane: below |
 
 **For the lead: `format:check` fails on the merge line.** `apps/web/src/app/(bos)/imports/[entityId]/[jobId]/page.tsx:94` is one line too long, from the merge `383f010c4` of `fix/fu-stock-lists` into `fix/fu-calls-lists`. The tip of `fix/fu-calls-lists` (`49d0be684`) has the same line, so its own CI would stop there too. The three files of this lane are formatted. Prettier's own rewrite of that line mends it; it is product code, so it was not changed here.
