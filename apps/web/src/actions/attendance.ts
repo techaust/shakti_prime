@@ -17,6 +17,7 @@ import {
   type CheckInReviewsDto,
   type CheckInsToReviewDto,
   type MyAttendanceMonthDto,
+  type RegularisationDecidedDto,
   type RegularisationDto,
   type RegularisationListDto,
   type TeamAttendanceDayDto,
@@ -83,7 +84,7 @@ export async function requestRegularisation(
 export async function approveRegularisation(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<RegularisationDto>> {
+): Promise<ActionResult<RegularisationDecidedDto>> {
   return attendanceCommand(
     'approveRegularisation',
     RegularisationIdInput,
@@ -96,7 +97,7 @@ export async function approveRegularisation(
 export async function rejectRegularisation(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<RegularisationDto>> {
+): Promise<ActionResult<RegularisationDecidedDto>> {
   return attendanceCommand(
     'rejectRegularisation',
     RejectRegularisationInput,

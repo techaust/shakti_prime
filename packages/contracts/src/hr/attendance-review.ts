@@ -110,6 +110,14 @@ export const RegularisationDto = z
 export type RegularisationDto = z.infer<typeof RegularisationDto>;
 
 /**
+ * The answer of `hr.regularisation.approve` and `hr.regularisation.reject`: the request as decided,
+ * without the note its approver wrote, since the answer is kept for a repeated press: the words
+ * stand on the request alone.
+ */
+export const RegularisationDecidedDto = RegularisationDto.omit({ decisionNote: true }).strict();
+export type RegularisationDecidedDto = z.infer<typeof RegularisationDecidedDto>;
+
+/**
  * `hr.attendance.review`: one decision on up to `CHECK_IN_REVIEW_MAX` check-ins waiting for
  * review, with a note, which a rejection always carries.
  */

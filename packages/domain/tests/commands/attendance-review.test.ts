@@ -244,7 +244,15 @@ describe('a day changes only once approved', () => {
       id: first.id,
       note: 'You were not in that day',
     });
-    expect(rejected).toMatchObject({ state: 'rejected', decisionNote: 'You were not in that day' });
+    // The answer is kept for a repeated press, so the approver's note is not in it: the words stand
+    // on the request alone.
+    expect(rejected.state).toBe('rejected');
+    expect(JSON.stringify(rejected)).not.toMatch(/decisionNote|not in that day/);
+    const [kept] = await asMigrator(
+      (m) => m<{ note: string | null }[]>`
+        select decision_note as note from regularisations where id = ${first.id}`,
+    );
+    expect(kept?.note).toBe('You were not in that day');
     expect((await dayOf(lead.principal, asker, date)).status).toBe('absent');
     const second = await run<RegularisationDto>(
       asker.principal,
@@ -255,6 +263,7 @@ describe('a day changes only once approved', () => {
       id: second.id,
     });
     expect(approved.state).toBe('approved');
+    expect(approved).not.toHaveProperty('decisionNote');
     const day = await dayOf(asker.principal, asker, date);
     expect(day.status).toBe('present');
     expect(day.marks).toEqual(['regularised']);

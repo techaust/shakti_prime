@@ -2,6 +2,7 @@ import {
   DomainError,
   hasGrant,
   newId,
+  RegularisationDecidedDto,
   RegularisationDto,
   RegularisationIdInput,
   RejectRegularisationInput,
@@ -309,6 +310,10 @@ async function decide(
   return row;
 }
 
+/** The request as decided, without the approver's note (`RegularisationDecidedDto`). */
+const decidedAnswer = (row: RegularisationRow): RegularisationDecidedDto =>
+  RegularisationDecidedDto.strip().parse(toDto(row));
+
 /** `hr.regularisation.approve`: the day takes the request's times from now on. */
 export const approveRegularisation = defineCommand({
   name: 'hr.regularisation.approve',
@@ -316,10 +321,10 @@ export const approveRegularisation = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: RegularisationIdInput,
-  output: RegularisationDto,
+  output: RegularisationDecidedDto,
   auditFields: AUDIT_FIELDS,
   async handler(ctx, input) {
-    return toDto(await decide(ctx, await findRequest(ctx, input.id), 'approve', null));
+    return decidedAnswer(await decide(ctx, await findRequest(ctx, input.id), 'approve', null));
   },
 });
 
@@ -330,10 +335,10 @@ export const rejectRegularisation = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: RejectRegularisationInput,
-  output: RegularisationDto,
+  output: RegularisationDecidedDto,
   auditFields: AUDIT_FIELDS,
   async handler(ctx, input) {
-    return toDto(await decide(ctx, await findRequest(ctx, input.id), 'reject', input.note));
+    return decidedAnswer(await decide(ctx, await findRequest(ctx, input.id), 'reject', input.note));
   },
 });
 
