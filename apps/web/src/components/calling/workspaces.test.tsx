@@ -358,8 +358,16 @@ let readFor = 0;
 const clockNow = performance.now.bind(performance);
 /** The question about a result for a customer nobody called, which stands outside the page. */
 const asked = () => document.querySelector('[role="alertdialog"]');
+/** The same, once its code is here, which comes when it is first asked. */
+async function question(): Promise<Element | null> {
+  for (let tries = 0; asked() === null && tries < 50; tries += 1) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+  }
+  return asked();
+}
 /** Answers it, by the words of its button, once a person has read it (or `after` so long). */
 async function answer(words: string, after = 1_000): Promise<void> {
+  await question();
   readFor += after;
   const found = [...(asked()?.querySelectorAll('button') ?? [])].find(
     (b) => b.textContent === words,
@@ -502,7 +510,7 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await start();
     await toOutcomes();
     await choose();
-    expect(asked()?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
+    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
     await answer(NOT_CALLED.keep);
     await sendNow();
     expect(calls('logCall')).toHaveLength(0);
@@ -895,7 +903,7 @@ describe('Calling, one call after another', () => {
     await choose();
     expect(heading()).toContain(NAMES.b);
     await choose();
-    expect(asked()?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.b));
+    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.b));
     // A third press of the same finger, on the question that has just come, leaves it standing.
     await answer(NOT_CALLED.save, 0);
     expect(asked()).not.toBeNull();

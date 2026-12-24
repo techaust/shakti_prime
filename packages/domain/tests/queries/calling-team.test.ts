@@ -138,6 +138,33 @@ describe('loadCallingTeamAcross', () => {
     }
   });
 
+  it('puts whoever is at work before those away, where nobody is behind', async () => {
+    const team = await createTestTeam(1, 'calling team at work');
+    const lead = await createTestPrincipal('sales_team_lead', [1], { teamId: team });
+    const [away, atWork, called] = await Promise.all(
+      ['Aaa Away', 'Aab At Work', 'Aac Called'].map((name) => person(1, team, name)),
+    );
+    await asMigrator(
+      (m) => m`insert into caller_profiles (id, user_id, entity_id, presence)
+               values (${newId()}, ${away?.id ?? ''}, 1, 'away'),
+                      (${newId()}, ${atWork?.id ?? ''}, 1, 'present')`,
+    );
+    // Nobody recorded a presence for the third, who made a call today.
+    const theirs = await leadOf(called ?? quiet, 1);
+    await asMigrator(
+      (m) => m`insert into calls (id, entity_id, opportunity_id, caller_id, direction, number_series,
+                                  disposition_id, attempt_no, started_at)
+               select ${newId()}, 1, ${theirs}, ${called?.id ?? ''}, 'outbound', 'manual', d.id, 1, ${NOW}
+                 from call_dispositions d where d.next_action = 'retry' and d.archived_at is null limit 1`,
+    );
+    const { people } = await load(lead);
+    expect(people.map((p) => [p.callerName, p.presence, p.due + p.late])).toEqual([
+      ['Aab At Work', 'present', 0],
+      ['Aac Called', 'present', 0],
+      ['Aaa Away', 'away', 0],
+    ]);
+  });
+
   it('narrows to one company, and shows another team’s lead nothing of this one', async () => {
     const one = await load(leadOfTwo, { entityId: 2 });
     expect(one.people.map((p) => p.callerName)).toEqual(['Aadya Abroad']);

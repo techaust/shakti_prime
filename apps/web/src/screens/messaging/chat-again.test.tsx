@@ -26,7 +26,7 @@ vi.mock('../../actions/agents', () => ({
 vi.mock('../../actions/files', () => ({}));
 vi.mock('../../actions/concierge', () => ({ loadConciergeDraft: vi.fn() }));
 vi.mock('../../actions/visits', () => ({
-  loadThreadVisitOffers: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
+  loadThreadVisitOffers: vi.fn(() => Promise.resolve({ ok: true, data: { offers: [] } })),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
