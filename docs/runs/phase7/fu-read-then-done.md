@@ -652,7 +652,8 @@ Opus 5.6 at high. Each row is done with its test on two connections (`tests/held
 | `messaging.message.send` | done | the chat's newest message; a template's name and values too |
 | `calls.call.dial` | done | the last four digits the page showed, in place of the number's id, which no page holds |
 | `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: `feat/vs-projects` | |
-| `projects.subsidy.gate.approve`, `documents.request.create` | to do | |
+| `projects.subsidy.gate.approve` | done | which sending of the papers was read (the load is frozen while they are out) |
+| `documents.request.create` | done | the documents missing, as the page showed them |
 | `crm.score_rule.set`, `crm.disposition.set`, `crm.stage.reorder`, `crm.stage.update`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`, `projects.template.publish`, `projects.checklist.publish` | mended by the area: `feat/vs-settings-work` | |
 | `crm.commission_rule.set` | to do | |
 | `agents.config.set` | mended by the area: `feat/vs-settings-systems` (`agents.settings.save`) | |

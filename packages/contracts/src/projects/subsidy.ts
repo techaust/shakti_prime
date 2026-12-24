@@ -127,9 +127,19 @@ export const UpdateSubsidyApplicationInput = z
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
 
-/** A gate of a company: submit, resubmit or approve it. */
+/** A gate of a company: submit or resubmit it. */
 export const SubsidyGateInput = z.object({ entityId: EntityIdSchema, gateId: IdSchema }).strict();
 export type SubsidyGateInput = z.input<typeof SubsidyGateInput>;
+
+/** Which sending of a gate's papers the page showed: they can be returned, changed and sent again. */
+export const SubsidyGateAsRead = z.object({ submittedAt: z.iso.datetime().nullable() });
+export type SubsidyGateAsRead = z.infer<typeof SubsidyGateAsRead>;
+
+/** `projects.subsidy.gate.approve`: the gate as its papers were read. */
+export const ApproveSubsidyGateInput = SubsidyGateInput.extend({
+  seen: SubsidyGateAsRead.strict().optional(),
+}).strict();
+export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
 
 /** `projects.subsidy_gate.reject`: the portal or the DISCOM returned the gate, with its reason. */
 export const RejectSubsidyGateInput = z

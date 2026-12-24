@@ -1,13 +1,16 @@
 import {
+  ApproveSubsidyGateInput,
   DomainError,
   RejectSubsidyGateInput,
   SubsidyFlowDto,
+  SubsidyGateAsRead,
   SubsidyGateInput,
   type SubsidyGateKey,
   type SubsidyGateState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
@@ -217,18 +220,28 @@ export const resubmitSubsidyGate = defineCommand({
  * `projects.gate.approve` who did not submit the gate (`subsidy_gate_own_submission`). The project
  * moves past the gated stage in the same change, by the stage's own command (registration,
  * feasibility, which locks the sanctioned load, or the net meter); if that move is refused (the
- * sanctioned load not recorded), nothing is approved.
+ * sanctioned load not recorded), nothing is approved. Papers returned and sent again since the page
+ * was read (`seen`) are read first: another load may have gone with them.
  */
 export const approveSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.approve',
   permission: 'projects.gate.approve',
   minScope: 'entity',
   peopleOnly: true,
-  input: SubsidyGateInput,
+  input: ApproveSubsidyGateInput,
   output: SubsidyFlowDto,
   auditFields: [...GATE_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-  async handler(ctx, input) {
+  async handler(ctx, { seen, ...input }) {
+    if (seen !== undefined) {
+      const { gate: read } = await lockGate(ctx, input.entityId, input.gateId);
+      await assertAsRead(ctx, {
+        seen,
+        now: { submittedAt: read.submittedAt?.toISOString() ?? null },
+        dto: SubsidyGateAsRead,
+        by: { id: read.submittedBy, at: read.submittedAt },
+      });
+    }
     const moved = await moveGate(ctx, input, 'approve');
     const gate = moved.gate.gate as SubsidyGateKey;
     ctx.emit({

@@ -26,6 +26,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { assignProject } from '../../src/commands/projects/assign-project';
 import { createProject, draftProject } from '../../src/commands/projects/create-project';
@@ -69,6 +70,7 @@ import {
   listSubsidyQueue,
   readSubsidyFlow,
 } from '../../src/queries/projects/subsidy';
+import { expectHeldToPage } from '../held-to-page';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -698,6 +700,47 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       'projects.subsidy.gate_approved',
       'projects.subsidy.stage_moved',
     ]);
+  });
+});
+
+describe('papers sent again since they were read (AGENTS.md §5)', () => {
+  it('are not approved unread: the approval is of the sending the page showed', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    await run(manager, assignProject, {
+      entityId: E,
+      projectId,
+      ownerId: manager.id,
+      assigneeIds: [engineer.id],
+    });
+    await fileSurvey(order);
+    await run(engineer, updateSubsidyApplication, { entityId: E, projectId, ...APPLICATION });
+    await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
+    const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
+    const gate = { entityId: E, gateId };
+    const returned = () =>
+      run(gm, rejectSubsidyGate, { ...gate, reason: 'The bill is of another meter' });
+    const again = { by: manager, command: resubmitSubsidyGate, input: gate };
+    await run(manager, submitSubsidyGate, gate);
+    await returned();
+
+    const { told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => {
+        const flow = await readSubsidyFlow(ctx.tx, E, projectId);
+        const shown = flow.gates.find((g) => g.id === gateId);
+        return { submittedAt: shown?.submittedAt ?? null };
+      },
+      first: again,
+      second: async () => {
+        await returned();
+        return again;
+      },
+      press: (seen) => executeCommand(gm, {}, approveSubsidyGate, { ...gate, seen }),
+      record: () => asMigrator((m) => m`select * from subsidy_gates where id = ${gateId}`),
+    });
+    expect(told).toMatchObject({ changed: ['submittedAt'], by: { kind: 'person' } });
+    expect(answer.stage).toBe('feasibility');
   });
 });
 
