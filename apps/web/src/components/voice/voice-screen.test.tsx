@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import type {
-  VoiceCommandDto,
-  VoiceDraft,
-  VoicePageMessage,
-  VoiceRoomMessage,
+import {
+  VOICE_END_REASONS,
+  type VoiceCommandDto,
+  type VoiceDraft,
+  type VoicePageMessage,
+  type VoiceRoomMessage,
 } from '@shakti/contracts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VOICE_END_REASONS } from '@shakti/contracts';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
 import type { VoiceConnection, VoiceRoom } from './room';
