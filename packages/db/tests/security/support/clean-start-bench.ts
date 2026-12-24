@@ -159,7 +159,8 @@ async function clearLeftovers(cluster: postgres.Sql): Promise<void> {
     select datname as name from pg_database where datname ~ '^clean_start_[0-9a-f]{10}$'`;
   const roles = await cluster<{ name: string }[]>`
     select rolname as name from pg_roles where rolname ~ '^cs_(app|auth)_[0-9a-f]{10}$'`;
-  for (const { name } of roles) await cluster.unsafe(`grant ${name} to current_user with inherit true`);
+  for (const { name } of roles)
+    await cluster.unsafe(`grant ${name} to current_user with inherit true`);
   for (const { name } of databases) await cluster.unsafe(`drop database ${name} with (force)`);
   for (const { name } of roles) await cluster.unsafe(`drop role ${name}`);
 }
