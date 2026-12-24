@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-people` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026; the review by seat 20 (lane 910) and the fixes by seat 1 (lane 921), in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed and the review's findings mended, 24-12-2026 |
-| Next step | once `vs-shell` and `vs-people` are on `main`, the prep with the Linux pictures |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026; the review by seat 20 (lane 910) and the fixes by seat 1 (lane 921), the check by seat 7 (lane 971) and the last mends by seat 18 (lane 986), in the cloud, Opus 5.6 at high, 24-12-2026 |
+| State | built, reviewed, checked and the last mends in, with `main`, `feat/vs-kit-rows` and `feat/vs-people`, 24-12-2026 |
+| Next step | once `vs-people` is on `main`, the prep with the Linux pictures |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).
@@ -450,7 +450,77 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 144 rounds and one winner each time. **N1 to N4 now:** *Do not stop* puts back exactly what stood before the stop, the rule that was coming included, and says so by its amount and month; a rule replaced before it began is never named as gone when it came back. N2 to N4 by the reviewer's fixes, and the two dates that still break come right with the shared rows. Then take `main` in (the menu; `feat/vs-kit-rows` when it is there, else its branch) and `origin/feat/vs-people` as it stands, choose what stands where on a phone, run the suites once and give the list of pictures. `report: vs-settings-people last mends`; it merges behind My people, no further look but the lead's.
 
 ### Last mends, 24-12-2026, seat 18 (lane 986), in the cloud, Opus 5.6 at high
-**In progress, needs a fresh database** (54331; mine was made and used by the suites). N1 to N5 are mended with their tests; `main` (#487 to #489), `feat/vs-kit-rows` and `feat/vs-people` are in; the phone places are chosen. The suites ran and each Postgres guard was seen failing when taken out. **Left, on the fresh database:** the journeys (`settings-hr`, `hr`, `attendance`, `incentives` and `my-work` in three projects, `shell` in one), then the looks at 400 and 320 px, then this entry in full. The app is built from this commit.
+**N1 to N5 are mended, `main`, `feat/vs-kit-rows` and `feat/vs-people` are in, and what stands where on a phone is chosen.** No migration of this slice's own. One new command, which the lead may want to read first. No skill was loaded: the brief names none.
+
+**The mends**
+
+| | What stands now | The test that fails without it |
+|---|---|---|
+| N1 | *Do not stop* puts back exactly what stood before the stop: the rule its month went by and each that was still to come, each from its own month (`rulesBeforeStop()` in `packages/domain/src/hr/incentive-rule-standing.ts`). The message names each by its month and amount. The page shows a rule put back once, since its first month, and never names it as replaced (`incentiveRulesToRead()`) | `incentive-rule-standing.test.ts` (28, 200 made-up histories among them); `incentives.test.ts`, which reads what the month's close would pay before and after; the rule's journey |
+| N2 | Two who change one rule in the same moment: the second reads *Someone else changed this rule …*, not a sentence of another page | `incentives.test.ts` |
+| N3 | At 320 px and twice the text neither page passes the side: the days off take one column where two do not fit, and a rule's two buttons wrap | the journeys of the shift's form and of the rule. With the old layout put back in the browser the two pages run 31 and 20 px past the side again, the check's own numbers |
+| N4 | `hr.holiday.set` carries `expectedUpdatedAt` (nothing for a day read as no holiday) and `hr.incentive.rule.archive` carries `expectedVersion`. A save, a rename, a removal or a stop over another person's change is refused, says so and reads the page again. Removing a holiday already gone is no error | `hr.test.ts` (8 same-moment rounds, one winner each), `incentives.test.ts`, `setting-actions.test.tsx`, journey *a day another person names meanwhile …* |
+| N5 | One sentence in the catalogue (`errors.hr_setting_changed_press_again`) and its one place (`setting-use.tsx`), so mended as allowed | `setting-actions.test.tsx` |
+
+Each guard was taken out once and its test seen to fail, the Postgres ones on the database: seven there, each with only its own test failing.
+
+**The new command: `hr.incentive.rule.resume`** (`packages/domain/src/commands/hr/incentives-rules.ts`)
+- **Why publish could not do it.** A stop is a version over the ones before it. When a rule was still to come, two versions or more must go back, all of them or none, and one of them can itself be a stop. Publish writes one rule, takes no stop, and works by what a form sends. This command takes only the company, the role, the work counted and the version of the stop, and reads the rest itself, so no rate comes from the browser.
+- **Permission:** `hr.incentive.manage` for every company, people only: the same as publish and stop.
+- **Tests:** denied without the permission, another company, an agent; the happy path; two at the same moment, one winner; a version that is not the newest, or no stop. Its input is in the list of every command's inputs.
+- **Audit:** one row for each version put back, with the role, the work counted, the version, the month and the number of levels, never a rate. The log calls it *Incentive rule's stop taken back*.
+
+**What stands where on a phone**
+- **Shifts:** the people at the right of the name, the hours on a line of their own, the days off with their name.
+- **Kinds of leave:** *Paid* or *Unpaid* at the right.
+- **Holidays:** the day and whose it is in the line under the name, both without a label. The day is not at the right, since a figure there sends the buttons under the row at full width, and a year of holidays is long: at 400 px the coming ones now keep their buttons beside them.
+- **Dates:** `DayOff` is gone and `keepDates()` holds the dates of the list, the *Next* line, the form and the *Remove* question.
+- **Seen in the built app:** five lists, four forms and the *Remove* question at 400 and 320 px, at the usual and twice the text, light and dark, 80 views; and four lists at 1280. No sideways scroll, no date over two lines, axe without a finding. I looked at 40 of the 80 by eye, each size in one of the two themes; the rest were measured only.
+
+**Found by the journeys, and mended:** the fix round's change to `use-leave-guard.tsx` asked for the question's code once more as a press gave up, so `leave-guard.spec.ts` failed twice of two. It asks once for each press now, with a unit test. The build and those journeys were run again after it.
+
+**Merged, in this order**
+
+| Commit taken | Merge commit |
+|---|---|
+| `origin/main` 63a819c69 (the menu #487, #488) | 9acaee84f |
+| `origin/feat/vs-kit-rows` 5fe19eb62 | 1ee2edfee |
+| `origin/feat/vs-people` 3452ae395 | 1162b856a |
+| `origin/main` 50bb35da5 (vs-print #489) | 50147258b |
+
+- `packages/db/migrations` is `main`'s, file for file. This branch's three leave migrations, and vs-people's four, were the same word for word as `main`'s 0466 to 0469 and gave way. `pnpm db:generate` reports no changes.
+- The calendar is vs-people's, as ordered.
+- **For vs-people:** four of its page tests look for a date as plain text (`hr/people-pages`, `my-work/page`, `finance/reconciliation/page`, `finance/stock-valuation/page`). They fail once `vs-kit-rows` is in, which holds dates in one piece. I changed only the words they expect, as vs-kit-rows did in its own; vs-people will meet the same four.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Whole typecheck | 12 of 12, again after the last change |
+| Whole lint | passed on the merge; the files changed after it linted again, clean |
+| `format:check`, copy-lint | clean |
+| Document links | one bad link, in `fu-label-files.md`, not this slice's |
+| All unit tests | @UNIT@ |
+| Build and page limits | 154 pages within their limits; no limit rises, and five fall against vs-people's |
+| `pnpm test:security --continue`, once, fresh database | `db` 3,970 passed. `domain` 3,802 passed, 2 failed: a wrong cast in a new test and a reader exported among the queries, both this slice's, mended, their files run again and passed. `web` 987 passed, 1 failed, 3 skipped: the open point below |
+| Journeys, another fresh database, pictures not compared | desktop-light 108 passed, 10 skipped, the guard's one mended and its file then 29 passed; desktop-dark 50 passed; phone 50 passed. `settings-hr`, `hr`, `attendance`, `incentives` and `my-work` in all three, `shell` and `leave-guard` in light. No second try |
+
+The whole security suite was not run a second time after the two mends. No new list or search was added, so there is no new `EXPLAIN`: the page's read of the rules is the one there was, now shared with the commands.
+
+**Pictures, for the prep.** I made none.
+- **To make, 21:** `settings-shifts-row`, `settings-leave-kind-row`, `settings-holiday-form`, `settings-office-form`, `settings-office-question`, `settings-incentive-rule` and `settings-incentive-form` of `settings-hr.spec.ts`, in each project:
+  - desktop-light: the seven
+  - desktop-dark: the seven
+  - phone: the seven
+- **Removed, 15:** `hr.spec.ts/holiday-add-dialog`, `hr-shifts` and `hr-leave-types`, `attendance.spec.ts/attendance-office-dialog` and `incentives.spec.ts/incentive-rule-publish`, each in all three projects.
+- **To change for this slice's own work:** none.
+- **From the branches taken in, not this slice's:** My people's and Money's pictures stand as vs-people left them, drawn before the menu and the new rows. My people's own prep makes them, `my-work-overview` and `my-work-claims-empty` (no picture in any project) and the phone's `stock-valuation-record` among them. This branch then takes that work with `main`.
+
+**Open points**
+1. **The palette's search test on `main` fails by chance**, 2 of 6 runs here (`apps/web/tests/actions.test.ts`, *search the palette for a stock reader …*). It searches six random letters and expects no customer, but the search also finds names that differ from what was typed, by sound as it seems, and other tests leave customers with random names. Not this slice's. A search text that sounds like no name would end it.
+2. **The calendar at 320 px and twice the text** (vs-people's `month-calendar.tsx`): the two month buttons stand 16 px outside their box at the left, though inside the page, and the weekdays and numbers lie over each other. The heading's `min-w-36` is wider than the box; `min-w-[min(100%,9rem)]` in `MonthSteps` should bring the buttons back. Not changed here, since the calendar was to be taken as it stands.
+3. `tally-record-questions.test.tsx` (vs-money's) failed once in the first whole run and passed every time since.
+4. *Unused days do not carry over* still stands in nearly every row of Kinds of leave, as the check says.
 
 ## Review
 
