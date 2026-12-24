@@ -3,7 +3,9 @@
     "name": "Shakti Prime",
     "tagline": "One place to run Shakti's leads, sales, stock, projects and payments.",
     "staffSignIn": "Staff sign in",
-    "reference": "Reference: {reference}"
+    "reference": "Reference: {reference}",
+    "noSignal": "You have no signal.",
+    "noSignalDetail": "This page stays as it is. Press the link again once you are back online."
   },
   "landing": {
     "metaTitle": "Shakti Prime · Every lead, quote and order, in one place",
