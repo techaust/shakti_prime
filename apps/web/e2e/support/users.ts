@@ -185,6 +185,49 @@ export const SIGNED_IN_ROLES = [
     entityIds: [4],
     twoFactor: true,
   },
+  // The homes of the work (home-work.spec.ts, HOME_WORK_JOURNEY), on the same day.
+  {
+    key: 'homeStore',
+    name: 'Dinesh Prajapat',
+    roleKey: 'store_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeStores',
+    name: 'Savita Choudhary',
+    roleKey: 'inventory_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeProjects',
+    name: 'Harsh Vardhan',
+    roleKey: 'project_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeEngineer',
+    name: 'Suresh Gurjar',
+    roleKey: 'field_engineer',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeAccounts',
+    name: 'Anil Bansal',
+    roleKey: 'accounts',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeHr',
+    name: 'Ritu Khandelwal',
+    roleKey: 'hr_admin',
+    entityIds: [4],
+    twoFactor: false,
+  },
   {
     key: 'homeQuiet',
     name: 'Suman Kanwar',
@@ -1855,4 +1898,29 @@ export const HOME_JOURNEY = {
   },
   briefing:
     'One dealer order is held for credit and two leads came in without an owner. The cable for two orders is late.',
+} as const;
+
+/**
+ * The homes of the work (`e2e/home-work.spec.ts`), seeded by `e2e/setup/home-work.ts` into the day
+ * and the company of `HOME_JOURNEY`: the records the specs look for by name.
+ */
+export const HOME_WORK_JOURNEY = {
+  vendor: 'Rajdhani Fittings',
+  store: {
+    late: 'Vimla Kanwar',
+    next: 'Gopal Lal Bairwa',
+    quote: 'Rameshwar Saini',
+    collects: 'Dinesh Pareek',
+  },
+  stores: { oldest: 'Balveer Traders' },
+  projects: {
+    engineers: { second: 'Mukesh Bairwa', third: 'Vikram Solanki' },
+    clash: 'Bhagwan Das',
+    tomorrow: 'Mangi Lal',
+    noVisit: 'Sharda Kumari',
+    subsidy: 'Om Prakash Verma',
+  },
+  engineer: { name: 'Suresh Gurjar', job: 'Hanuman Prasad' },
+  accounts: { dealer: 'Kothari Pumps' },
+  hr: { asks: 'Aman Rathi', alsoAsks: 'Farzana Khan', notIn: 'Vikram Solanki' },
 } as const;
