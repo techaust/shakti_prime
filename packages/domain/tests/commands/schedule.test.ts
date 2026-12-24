@@ -6,12 +6,14 @@ import {
   type DraftProjectDto,
   type Principal,
   type ScheduleSlotDto,
+  type SyncChange,
   type UnavailabilityDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
+  asPrincipalOn,
   closeDb,
   createTestTeam,
   createTestUser,
@@ -21,6 +23,7 @@ import {
   stageId,
   tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -39,12 +42,18 @@ import {
   moveSlot,
   proposeSlot,
 } from '../../src/commands/projects/schedule-slots';
+import { busyFacts, leaveMeeting } from '../../src/commands/projects/schedule-shared';
 import {
   recordUnavailability,
   removeUnavailability,
 } from '../../src/commands/projects/schedule-unavailability';
-import { recordLeaveUnavailability } from '../../src/commands/projects/leave-unavailability';
+import {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from '../../src/commands/projects/leave-unavailability';
 import { bookVisit } from '../../src/commands/projects/visit-book';
+import { withdrawLeave } from '../../src/commands/hr/leave';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { projectVisits, visitContact } from '../../src/queries/projects/project-visits';
 import {
@@ -82,8 +91,8 @@ let manager: Principal;
 let otherManager: Principal;
 const orchestrator = (entityIds: number[] = [E]): Principal =>
   principalFor('agent:orchestrator', entityIds, { id: AGENT_PRINCIPAL_IDS['agent:orchestrator'] });
-const workers = (): Principal => ({
-  ...principalFor('system:workers', [E]),
+const workers = (entityId = E): Principal => ({
+  ...principalFor('system:workers', [entityId]),
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
@@ -102,6 +111,7 @@ async function removeRows(): Promise<void> {
       await tx`delete from crews where name like 'schedule suite%'`;
       await tx`delete from unavailability where note like 'schedule suite%'
                  or leave_request_id::text like ${`${P}%`}`;
+      await tx`delete from leave_balances where leave_request_id::text like ${`${P}%`}`;
       await tx`delete from leave_requests where id::text like ${`${P}%`}`;
       await tx`delete from employees where id::text like ${`${P}%`}`;
       await tx`delete from leave_types where id::text like ${`${P}%`}`;
@@ -124,19 +134,43 @@ async function removeRows(): Promise<void> {
   );
 }
 
+/** The people this run made. */
+const people: string[] = [];
+
+/**
+ * Takes this file's people out of their companies, never the people themselves, whom the audit
+ * trail names: the board and the slot finder read the first 200 engineers of a company, so those a
+ * run left would crowd the next run's out. At the end the run's own, by id; in the set-up those a
+ * stopped run left, whom their name and a role in company 2 alone tell from the people of the
+ * security suite of the same name (`packages/db/tests/security/schedule.test.ts`), all of whom
+ * hold a role in company 1.
+ */
+async function removeRoles(): Promise<void> {
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where user_id = any(${people})
+               or user_id in (select u.id from users u
+                               where u.name in ('schedule suite project_manager',
+                                                'schedule suite field_engineer')
+                                 and not exists (select 1 from user_entity_roles o
+                                                  where o.user_id = u.id and o.entity_id <> ${E}))`,
+  );
+}
+
 async function person(
-  role: 'project_manager' | 'field_engineer',
+  role: 'project_manager' | 'field_engineer' | 'accounts',
   entities: number[] = [E],
 ): Promise<Principal> {
   const user = await createTestUser(
     entities.map((entityId) => ({ entityId, roleKey: role })),
     { name: `schedule suite ${role}` },
   );
+  people.push(user.id);
   return principalFor(role, [entities[0] ?? E], { id: user.id });
 }
 
 beforeAll(async () => {
   await removeRows();
+  await removeRoles();
   for (const e of [E, OTHER]) teams.set(e, await createTestTeam(e, 'schedule suite team'));
   manager = await person('project_manager');
   otherManager = await person('project_manager', [OTHER]);
@@ -152,6 +186,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeRows();
+  await removeRoles();
   await closeDb();
 });
 
@@ -915,22 +950,43 @@ describe('projects.unavailability.record and .remove', () => {
 });
 
 describe('approved leave on the board (projects.unavailability.record_leave)', () => {
-  /** An approved leave of `who` in company 2, as HR1 leaves it, written with the migrator. */
-  async function approvedLeave(who: Principal, from: string, to: string): Promise<string> {
+  /** An approved leave of `who` in company 2, or the one named, as HR1 leaves it, by the migrator. */
+  async function approvedLeave(
+    who: Principal,
+    from: string,
+    to: string,
+    entityId = E,
+  ): Promise<string> {
     const [employee, type, leave] = [nextId(), nextId(), nextId()];
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
-          values (${employee}, ${E}, ${who.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
+          values (${employee}, ${entityId}, ${who.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
         await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
-          values (${type}, ${E}, ${`schedule suite ${inLetters(type.slice(-4))}`}, 12, false, true, ${manager.id})`;
+          values (${type}, ${entityId}, ${`schedule suite ${inLetters(type.slice(-4))}`}, 12, false, true, ${manager.id})`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
                    days, state, requested_by, decided_by, decided_at)
-          values (${leave}, ${E}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
+          values (${leave}, ${entityId}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
                   ${manager.id}, now())`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                   leave_request_id, created_by)
+          values (${nextId()}, ${entityId}, ${employee}, ${type}, 'use', -2, ${leave}, ${manager.id})`;
       }),
     );
     return leave;
+  }
+
+  /** HR cancels the leave after `lastDayKept`, or whole, as `hr.leave.withdraw` does. */
+  async function cancelLeave(leave: string, lastDayKept: string | null = null): Promise<void> {
+    const user = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }], {
+      name: 'schedule suite hr',
+    });
+    await run(principalFor('hr_admin', [E], { id: user.id }), withdrawLeave, {
+      id: leave,
+      lastDayKept,
+      seenToDate: '2097-03-11',
+      reason: 'The plans changed',
+    });
   }
 
   it('shows a visit already booked on those days as a clash and moves nothing', async () => {
@@ -950,7 +1006,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
     expect(
       await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave }),
-    ).toEqual({ recorded: 1 });
+    ).toEqual({ recorded: 1, removed: 0 });
 
     const after = await board();
     const shown = after.slots.find((x) => x.id === booked.id);
@@ -1020,6 +1076,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       await run<ScheduleSlotDto>(manager, proposeSlot, {
         ...input,
         overrideReason: 'the leave was approved in error',
+        seenAway: [{ personId: engineer.id, kind: 'leave' }],
       }),
     ).toMatchObject({ conflicts: [expect.objectContaining({ kind: 'unavailable' })] });
   });
@@ -1058,6 +1115,913 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       listUnavailability(ctx, { entityId: OTHER }),
     );
     expect(listed.items.filter((i) => i.personId === engineer.id)).toEqual([]);
+  });
+
+  it('the clash and the free times follow a cancelled leave, and a visit stays where it is', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    const record = () =>
+      run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    await record();
+    const shown = async () =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+        )
+      ).slots.find((x) => x.id === booked.id);
+    /** Whether the 11th, on both sides of its midnight in India, is free for the engineer. */
+    const free = async (startsAt: string, endsAt: string) =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          checkScheduleVisit(ctx, {
+            entityId: E,
+            projectId: project.projectId,
+            engineerId: engineer.id,
+            startsAt,
+            endsAt,
+          }),
+        )
+      ).conflicts.length === 0;
+    const lastHourOf10 = ['2097-03-10T17:30:00.000Z', '2097-03-10T18:30:00.000Z'] as const;
+    const firstHourOf11 = ['2097-03-10T18:30:00.000Z', '2097-03-10T19:30:00.000Z'] as const;
+    expect((await shown())?.conflicts).toHaveLength(1);
+    expect([await free(...lastHourOf10), await free(...firstHourOf11)]).toEqual([false, false]);
+
+    // The leave now ends on the 10th: its last hour stays blocked, the 11th's first is free.
+    await cancelLeave(leave, '2097-03-10');
+    expect(await record()).toEqual({ recorded: 1, removed: 1 });
+    expect((await shown())?.conflicts).toHaveLength(1);
+    expect([await free(...lastHourOf10), await free(...firstHourOf11)]).toEqual([false, true]);
+  });
+
+  /** Gives a person another role in company 2, as `admin.user.role.set` leaves it, or none. */
+  const setRole = (who: Principal, roleKey: string | null) =>
+    asMigrator((m) =>
+      roleKey === null
+        ? m`delete from user_entity_roles where user_id = ${who.id} and entity_id = ${E}`
+        : m`update user_entity_roles
+               set role_id = (select id from roles where key = ${roleKey})
+             where user_id = ${who.id} and entity_id = ${E}`,
+    );
+  const followPerson = (who: Principal) =>
+    run<{ recorded: number; removed: number }>(workers(), recordPersonLeaveUnavailability, {
+      entityId: E,
+      personId: who.id,
+    });
+  const settle = () =>
+    run<{ recorded: number; removed: number }>(workers(), settleLeaveUnavailability, {
+      entityId: E,
+    });
+  const awayRows = async (leave: string) =>
+    (
+      await asMigrator(
+        (m) => m<{ id: string }[]>`select id from unavailability where leave_request_id = ${leave}`,
+      )
+    ).length;
+  /** The people named by the visit-people events the last commands wrote about `who`. */
+  const toldOf = async (who: Principal) =>
+    (
+      await asMigrator(
+        (m) => m<{ entity_id: number }[]>`
+          select entity_id from outbox_events
+           where type = 'projects.visit_people.changed' and aggregate_id = ${who.id}`,
+      )
+    ).length;
+
+  it('an engineer who changes role keeps the clash until the visit is somebody else’s', async () => {
+    const engineer = await person('field_engineer');
+    const next = await person('field_engineer');
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    // A Field Engineer's visit raises nothing: the leave is on the board either way.
+    expect(await toldOf(engineer)).toBe(0);
+    const clash = async () =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+        )
+      ).slots.find((x) => x.id === booked.id)?.conflicts;
+
+    await setRole(engineer, 'accounts');
+    expect(await followPerson(engineer)).toEqual({ recorded: 0, removed: 0 });
+    expect(await clash()).toEqual([expect.objectContaining({ personId: engineer.id })]);
+    // Off the company altogether, the visit is still booked for them, and so is the clash.
+    await setRole(engineer, null);
+    expect(await followPerson(engineer)).toEqual({ recorded: 0, removed: 0 });
+    await settle();
+    expect(await awayRows(leave)).toBe(1);
+
+    // Given to somebody else, the visit has no clash, and the leave comes off the board.
+    await run(manager, moveSlot, {
+      entityId: E,
+      slotId: booked.id,
+      engineerId: next.id,
+      crewId: null,
+      startsAt: booked.startsAt,
+      endsAt: booked.endsAt,
+      overrideReason: null,
+    });
+    expect(await toldOf(engineer)).toBe(1);
+    expect(await toldOf(next)).toBe(0);
+    expect(await clash()).toEqual([]);
+    expect(await followPerson(engineer)).toEqual({ recorded: 0, removed: 1 });
+    expect(await awayRows(leave)).toBe(0);
+  });
+
+  it('a visit alone puts a person’s leave on the board, and its cancellation takes it off', async () => {
+    const helper = await person('accounts');
+    const project = await makeProject();
+    const leave = await approvedLeave(helper, '2097-03-10', '2097-03-11');
+    expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 0 });
+    const first = visit(project, { engineerId: helper.id }, '10:00', '11:00');
+    // The save names the leave before the board holds it; the board's own check does not, since it
+    // would let whoever books visits look a person's leave up day by day.
+    expect(await failure(manager, proposeSlot, first)).toMatchObject({
+      reason: 'schedule_conflict',
+      details: { conflicts: [{ kind: 'unavailable', personId: helper.id }] },
+    });
+    const booked = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...first,
+      overrideReason: 'they come back for the visit',
+      seenAway: [{ personId: helper.id, kind: 'leave' }],
+    });
+    expect(await toldOf(helper)).toBe(1);
+    expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
+    // Another company's schedule holds nothing of it.
+    expect(
+      await run(workers(OTHER), recordPersonLeaveUnavailability, {
+        entityId: OTHER,
+        personId: helper.id,
+      }),
+    ).toEqual({ recorded: 0, removed: 0 });
+    await run(manager, cancelSlot, { entityId: E, slotId: booked.id, reason: 'given up' });
+    expect(await toldOf(helper)).toBe(2);
+    expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 1 });
+    expect(await awayRows(leave)).toBe(0);
+  });
+
+  it('a visit that has passed holds no leave: the daily run takes it off, and no other', async () => {
+    const [past, ahead, engineer] = [
+      await person('field_engineer'),
+      await person('field_engineer'),
+      await person('field_engineer'),
+    ];
+    const leaves: string[] = [];
+    const slots: string[] = [];
+    for (const who of [past, ahead, engineer]) {
+      const project = await makeProject();
+      const slot = await run<ScheduleSlotDto>(
+        manager,
+        proposeSlot,
+        visit(project, { engineerId: who.id }, '10:00', '11:00'),
+      );
+      slots.push(slot.id);
+      const leave = await approvedLeave(who, '2097-03-10', '2097-03-11');
+      leaves.push(leave);
+      await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    }
+    await setRole(past, 'accounts');
+    await setRole(ahead, 'accounts');
+    // Written past the visit's own guard, which lets no visit begin in the past.
+    const endsAt = (slot: string | undefined, end: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update schedule_slots
+                      set starts_at = now() + ${end}::interval - interval '12 hours',
+                          ends_at = now() + ${end}::interval
+                    where id = ${slot ?? ''}`;
+        }),
+      );
+    // Twelve hours long, the longest a visit may be: one with a minute left, one just over.
+    await endsAt(slots[0], '1 minute');
+    await endsAt(slots[1], '1 minute');
+    await endsAt(slots[2], '-1 minute');
+    await settle();
+    expect(await Promise.all(leaves.map(awayRows))).toEqual([1, 1, 1]);
+    await endsAt(slots[0], '-1 minute');
+    expect(await settle()).toEqual({ recorded: 0, removed: 1 });
+    expect(await Promise.all(leaves.map(awayRows))).toEqual([0, 1, 1]);
+    expect(await settle()).toEqual({ recorded: 0, removed: 0 });
+  });
+
+  it('a person who joins a crew brings their leave to its visits, and an archived crew keeps it while it has one', async () => {
+    const [lead, helper] = [await person('field_engineer'), await person('accounts')];
+    const joining = (members: Principal[], crewId: string | null, archived = false) => ({
+      entityId: E,
+      crewId,
+      name: `schedule suite ${lead.id.slice(-6)}`,
+      leadId: lead.id,
+      memberIds: members.map((x) => x.id),
+      archived,
+      overrideReason: null,
+    });
+    const crewOf = (members: Principal[], crewId: string | null, archived = false) =>
+      run<CrewDto>(manager, saveCrew, joining(members, crewId, archived));
+    const crew = await crewOf([lead], null);
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { crewId: crew.id }, '10:00', '11:00'),
+    );
+    const leave = await approvedLeave(helper, '2097-03-10', '2097-03-11');
+    const clash = async () =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+        )
+      ).slots.find((x) => x.id === booked.id)?.conflicts;
+
+    // The save names the leave itself, before its event has put it on the board.
+    const refused = await failure(manager, saveCrew, joining([lead, helper], crew.id));
+    expect(refused).toMatchObject({ code: 'conflict', reason: 'crew_schedule_conflict' });
+    expect(refused.details?.conflicts).toEqual([
+      {
+        kind: 'unavailable',
+        personId: helper.id,
+        slotId: null,
+        projectNo: null,
+        unavailabilityId: null,
+        unavailabilityKind: 'leave',
+        neededMin: null,
+        gapMin: null,
+      },
+    ]);
+    expect(await toldOf(helper)).toBe(0);
+    await run(manager, saveCrew, {
+      ...joining([lead, helper], crew.id),
+      overrideReason: 'they come back for the visit',
+      seenAway: [{ personId: helper.id, kind: 'leave' }],
+    });
+    expect((await auditOf(crew.id, 'projects.crew.save')).at(-1)?.after).toMatchObject({
+      overrideReason: 'they come back for the visit',
+      conflicts: [{ kind: 'unavailable', personId: helper.id }],
+    });
+    expect(await toldOf(helper)).toBe(1);
+    expect(await clash()).toEqual([]);
+    expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
+    expect(await clash()).toEqual([
+      expect.objectContaining({ kind: 'unavailable', personId: helper.id }),
+    ]);
+
+    await crewOf([lead, helper], crew.id, true);
+    expect(await toldOf(helper)).toBe(2);
+    expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 0 });
+    await run(manager, cancelSlot, { entityId: E, slotId: booked.id, reason: 'the crew is gone' });
+    expect(await toldOf(helper)).toBe(3);
+    expect(await followPerson(helper)).toEqual({ recorded: 0, removed: 1 });
+    expect(await awayRows(leave)).toBe(0);
+  });
+
+  it('a person who joins a crew is named for the leave that meets its visits, and for no other', async () => {
+    const lead = await person('field_engineer');
+    const [near, past, waits, elsewhere, stranger] = [
+      await person('accounts'),
+      await person('accounts'),
+      await person('accounts'),
+      await person('accounts', [E, OTHER]),
+      await person('accounts'),
+    ];
+    const crew = {
+      entityId: E,
+      name: `schedule suite ${lead.id.slice(-6)}`,
+      leadId: lead.id,
+      memberIds: [lead.id],
+    };
+    const { id: crewId } = await run<CrewDto>(manager, saveCrew, crew);
+    const project = await makeProject();
+    await run(manager, proposeSlot, visit(project, { crewId }, '10:00', '11:00'));
+    await approvedLeave(near, '2097-03-11', '2097-03-12');
+    await approvedLeave(past, '2020-03-02', '2020-03-03');
+    const asked = await approvedLeave(waits, '2097-03-10', '2097-03-10');
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update leave_requests set state = 'requested', decided_by = null, decided_at = null
+                  where id = ${asked}`;
+      }),
+    );
+    await approvedLeave(stranger, '2097-03-10', '2097-03-10');
+    // Leave the day after, leave gone by and leave still waiting say nothing of a visit's day.
+    await expect(
+      run(manager, saveCrew, {
+        ...crew,
+        crewId,
+        memberIds: [lead.id, near.id, past.id, waits.id],
+      }),
+    ).resolves.toBeDefined();
+    // Leave another company approved is named, without its kind.
+    await approvedLeave(elsewhere, '2097-03-10', '2097-03-10', OTHER);
+    const refused = await failure(manager, saveCrew, {
+      ...crew,
+      crewId,
+      memberIds: [lead.id, elsewhere.id],
+    });
+    expect(refused.details?.conflicts).toEqual([
+      expect.objectContaining({
+        kind: 'unavailable',
+        personId: elsewhere.id,
+        unavailabilityKind: null,
+      }),
+    ]);
+  });
+
+  it('a visit moved to another day tells of whoever is on it, also after its day has passed', async () => {
+    const helper = await person('accounts');
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: helper.id }, '10:00', '11:00'),
+    );
+    const leave = await approvedLeave(helper, '2097-03-10', '2097-03-11');
+    expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
+    // Its day passes, and the daily run takes the leave off.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots
+                    set starts_at = now() - interval '26 hours', ends_at = now() - interval '25 hours'
+                  where id = ${booked.id}`;
+      }),
+    );
+    await settle();
+    expect(await awayRows(leave)).toBe(0);
+    const told = await toldOf(helper);
+    const move = (from: string, to: string, day?: string) =>
+      run(manager, moveSlot, {
+        entityId: E,
+        slotId: booked.id,
+        engineerId: helper.id,
+        crewId: null,
+        startsAt: at(from, day),
+        endsAt: at(to, day),
+        overrideReason: 'the customer asked for it',
+        seenAway: [{ personId: helper.id, kind: 'leave' }],
+      });
+    // Moved ahead for the same person, onto a day of the leave.
+    await move('10:00', '11:00');
+    expect(await toldOf(helper)).toBe(told + 1);
+    expect(await followPerson(helper)).toEqual({ recorded: 1, removed: 0 });
+    const board = await asPrincipal(manager, (ctx) =>
+      scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+    );
+    expect(board.slots.find((x) => x.id === booked.id)?.conflicts).toEqual([
+      expect.objectContaining({ kind: 'unavailable', personId: helper.id }),
+    ]);
+    // Later the same day, which the daily run may already have settled, and another day.
+    await move('15:00', '16:00');
+    await move('15:00', '16:00', '2097-03-12');
+    expect(await toldOf(helper)).toBe(told + 3);
+    // Saved again where it stands, it tells nothing.
+    await move('15:00', '16:00', '2097-03-12');
+    expect(await toldOf(helper)).toBe(told + 3);
+  });
+
+  it('the end of a project tells of the people on the visits it cancels, by name and in a crew', async () => {
+    const [helper, mate, lead] = [
+      await person('accounts'),
+      await person('accounts'),
+      await person('field_engineer'),
+    ];
+    const crew = await run<CrewDto>(manager, saveCrew, {
+      entityId: E,
+      name: `schedule suite ${lead.id.slice(-6)}`,
+      leadId: lead.id,
+      memberIds: [lead.id, mate.id],
+    });
+    const project = await makeProject();
+    await run(manager, proposeSlot, visit(project, { engineerId: helper.id }, '10:00', '11:00'));
+    await run(manager, proposeSlot, visit(project, { crewId: crew.id }, '12:00', '13:00'));
+    const leaves = [
+      await approvedLeave(helper, '2097-03-10', '2097-03-11'),
+      await approvedLeave(mate, '2097-03-20', '2097-03-21'),
+    ];
+    // The crew leaves the board; its visit alone keeps its people there.
+    await run(manager, saveCrew, {
+      entityId: E,
+      crewId: crew.id,
+      name: `schedule suite ${lead.id.slice(-6)}`,
+      leadId: lead.id,
+      memberIds: [lead.id, mate.id],
+      archived: true,
+    });
+    for (const who of [helper, mate]) await followPerson(who);
+    expect(await Promise.all(leaves.map(awayRows))).toEqual([1, 1]);
+    const told = [await toldOf(helper), await toldOf(mate), await toldOf(lead)];
+
+    await run(manager, cancelProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+      seenVisits: { toCome: 2, told: 0 },
+    });
+    expect([await toldOf(helper), await toldOf(mate), await toldOf(lead)]).toEqual([
+      (told[0] ?? 0) + 1,
+      (told[1] ?? 0) + 1,
+      told[2],
+    ]);
+    for (const who of [helper, mate]) await followPerson(who);
+    expect(await Promise.all(leaves.map(awayRows))).toEqual([0, 0]);
+  });
+
+  it('the end of a project takes its people’s leave off by itself, but not for a visit gone by, one of another company or a second end', async () => {
+    const [gone, past, busy] = [
+      await person('accounts'),
+      await person('accounts'),
+      await person('accounts', [E, OTHER]),
+    ];
+    const project = await makeProject();
+    const elsewhere = await makeProject(HERE, OTHER);
+    await run(manager, proposeSlot, visit(project, { engineerId: gone.id }, '10:00', '11:00'));
+    const over = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: past.id }, '12:00', '13:00'),
+    );
+    await run(manager, proposeSlot, visit(project, { engineerId: busy.id }, '14:00', '15:00'));
+    await run(
+      otherManager,
+      proposeSlot,
+      visit(elsewhere, { engineerId: busy.id }, '17:00', '18:00'),
+    );
+    const people = [gone, past, busy];
+    const leaves: string[] = [];
+    for (const who of people) {
+      leaves.push(await approvedLeave(who, '2097-03-10', '2097-03-11'));
+      await followPerson(who);
+    }
+    const rows = () => Promise.all(leaves.map(awayRows));
+    const told = () => Promise.all(people.map(toldOf));
+    expect(await rows()).toEqual([1, 1, 1]);
+    // Its time comes and goes, and the daily run has not been since.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots
+                    set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'
+                  where id = ${over.id}`;
+      }),
+    );
+    const before = await told();
+    const end = (toCome: number) => ({
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+      seenVisits: { toCome, told: 0 },
+    });
+    /** The worker, for each person an event since `from` names, and never the daily run. */
+    const work = async (from: number[]) => {
+      const now = await told();
+      for (const [i, who] of people.entries()) {
+        if (now[i] !== from[i]) await followPerson(who);
+      }
+    };
+
+    await run(manager, cancelProject, end(2));
+    expect(await told()).toEqual(before.map((n, i) => (i === 1 ? n : n + 1)));
+    await work(before);
+    // The visit gone by was not cancelled, and the other company's still holds the leave.
+    expect(await rows()).toEqual([0, 1, 1]);
+
+    const after = await told();
+    // Refused as a project already ended, not for the visits the question named.
+    const again = await failure(manager, cancelProject, end(0));
+    expect(again.code).toBe('conflict');
+    expect(again.reason).not.toBe('project_visits_changed');
+    expect(await told()).toEqual(after);
+    expect(await rows()).toEqual([0, 1, 1]);
+  });
+
+  it('leave of a company the person goes on no visits for is named where they do go on them', async () => {
+    // On the staff of company 1 with an Accounts role there, and a Field Engineer in company 2.
+    const user = await createTestUser(
+      [
+        { entityId: OTHER, roleKey: 'accounts' },
+        { entityId: E, roleKey: 'field_engineer' },
+      ],
+      { name: 'schedule suite two roles' },
+    );
+    const both = principalFor('field_engineer', [E], { id: user.id });
+    const leave = await approvedLeave(both, '2097-03-10', '2097-03-11', OTHER);
+    expect(
+      await run(workers(OTHER), recordLeaveUnavailability, {
+        entityId: OTHER,
+        leaveRequestId: leave,
+      }),
+    ).toEqual({ recorded: 1, removed: 0 });
+    const project = await makeProject();
+    expect(
+      await failure(
+        manager,
+        proposeSlot,
+        visit(project, { engineerId: both.id }, '10:00', '11:00'),
+      ),
+    ).toMatchObject({
+      reason: 'schedule_conflict',
+      details: { conflicts: [{ kind: 'unavailable', unavailabilityKind: null }] },
+    });
+  });
+
+  it('whoever books visits is told leave from today on, never leave gone by', async () => {
+    const engineer = await person('field_engineer');
+    const [today] = await asMigrator(
+      (m) => m<{ day: string; before: string; start: Date }[]>`
+        select to_char(d, 'YYYY-MM-DD') as day, to_char(d - 3, 'YYYY-MM-DD') as before,
+               d::timestamp at time zone 'Asia/Kolkata' as start
+          from (select (now() at time zone 'Asia/Kolkata')::date as d) as x`,
+    );
+    if (!today) throw new Error('no day');
+    const over = await approvedLeave(engineer, '2021-03-01', '2021-03-02');
+    // Under way for three days: only today and what follows is told.
+    const running = nextId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                 days, state, requested_by, decided_by, decided_at)
+               select ${running}, entity_id, employee_id, leave_type_id, ${today.before}, ${today.day}, 2,
+                      'approved', requested_by, decided_by, now()
+                 from leave_requests where id = ${over}`,
+    );
+    for (const leaveRequestId of [over, running])
+      await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId });
+    const told = async (who: Principal) =>
+      (await asPrincipal(who, (ctx) =>
+        ctx.tx.execute(
+          sql`select leave_request_id::text as leave, starts_at from unavailability
+               where person_id = ${engineer.id} and leave_request_id is not null`,
+        ),
+      )) as unknown as { leave: string; starts_at: Date | string }[];
+    expect((await told(manager)).map((r) => [r.leave, new Date(r.starts_at)])).toEqual([
+      [running, today.start],
+    ]);
+    // The day after, before the daily run has come: the row stands, and no scheduler reads it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update unavailability set starts_at = starts_at - interval '1 day',
+                        ends_at = ends_at - interval '1 day'
+                  where leave_request_id = ${running}`;
+        await tx`update leave_requests set to_date = to_date - 1 where id = ${running}`;
+      }),
+    );
+    expect(await told(manager)).toEqual([]);
+    const busy = await asPrincipal(manager, (ctx) =>
+      ctx.tx.execute(
+        sql`select kind from app.schedule_busy(${`{${engineer.id}}`}::uuid[],
+              now() - interval '5 days', now() + interval '5 days')`,
+      ),
+    );
+    expect(busy).toHaveLength(0);
+    // The daily run takes it off.
+    await settle();
+    expect(await awayRows(running)).toBe(0);
+  });
+
+  describe('a reason given for another clash', () => {
+    /** The clashes a save was refused for, as `kind` alone, or undefined when it was saved. */
+    const refusedFor = async (command: AnyCommand, input: unknown) => {
+      const refused = await failure(manager, command, input);
+      if (refused.code === undefined) return undefined;
+      expect(refused).toMatchObject({
+        code: 'conflict',
+        reason: command === saveCrew ? 'crew_schedule_conflict_unseen' : 'schedule_conflict_unseen',
+      });
+      return (refused.details?.conflicts as { kind: string; unavailabilityKind: string | null }[])
+        .map((c) => c.unavailabilityKind ?? c.kind)
+        .sort();
+    };
+
+    it('carries no visit over leave nobody was told of: each save asks again, naming it', async () => {
+      const helper = await person('accounts');
+      const [busy, moving] = [await makeProject(), await makeProject()];
+      const reason = { overrideReason: 'both jobs are short' };
+      const told = { ...reason, seenAway: [{ personId: helper.id, kind: 'leave' }] };
+      const booked = await run<ScheduleSlotDto>(
+        manager,
+        proposeSlot,
+        visit(moving, { engineerId: helper.id }, '16:00', '17:00'),
+      );
+      await run(manager, proposeSlot, visit(busy, { engineerId: helper.id }, '10:00', '11:00'));
+      await approvedLeave(helper, '2097-03-10', '2097-03-11');
+      const both = ['double_booking', 'leave'];
+
+      // Booked anew, proposed or at once.
+      const input = visit(await makeProject(), { engineerId: helper.id }, '10:00', '11:00');
+      for (const command of [proposeSlot, bookVisit]) {
+        expect(await refusedFor(command, { ...input, ...reason })).toEqual(both);
+      }
+      await expect(run(manager, bookVisit, { ...input, ...told })).resolves.toMatchObject({
+        state: 'confirmed',
+        overrideReason: reason.overrideReason,
+      });
+      // Moved onto that hour, and booked where it stands.
+      const place = {
+        entityId: E,
+        slotId: booked.id,
+        engineerId: helper.id,
+        crewId: null,
+        startsAt: at('10:00'),
+        endsAt: at('11:00'),
+      };
+      expect(await refusedFor(moveSlot, { ...place, ...reason })).toContain('leave');
+      await expect(run(manager, moveSlot, { ...place, ...told })).resolves.toBeDefined();
+      const ref = { entityId: E, slotId: booked.id };
+      expect(await refusedFor(confirmSlot, { ...ref, ...reason })).toContain('leave');
+      await expect(run(manager, confirmSlot, { ...ref, ...told })).resolves.toMatchObject({
+        state: 'confirmed',
+      });
+      // What was named with it stays on the trail.
+      expect((await auditOf(booked.id, 'projects.slot.confirm')).at(-1)?.after).toMatchObject({
+        overrideReason: reason.overrideReason,
+        conflicts: expect.arrayContaining([
+          expect.objectContaining({ personId: helper.id, unavailabilityKind: 'leave' }),
+        ]) as unknown,
+      });
+    });
+
+    it('nor another person, nor leave when training was named, nor another company’s time away', async () => {
+      const both = await person('accounts', [E, OTHER]);
+      const other = await person('accounts');
+      const project = await makeProject();
+      await approvedLeave(both, '2097-03-10', '2097-03-10', OTHER);
+      const input = {
+        ...visit(project, { engineerId: both.id }, '10:00', '11:00'),
+        overrideReason: 'they come in for an hour',
+      };
+      for (const seenAway of [
+        [],
+        [{ personId: other.id, kind: null }],
+        [{ personId: both.id, kind: 'training' }],
+        // The scheduler is not told that another company's is leave, so the form cannot have been.
+        [{ personId: both.id, kind: 'leave' }],
+      ]) {
+        expect(await refusedFor(proposeSlot, { ...input, seenAway })).toEqual(['unavailable']);
+      }
+      await expect(
+        run(manager, proposeSlot, { ...input, seenAway: [{ personId: both.id, kind: null }] }),
+      ).resolves.toMatchObject({ state: 'proposed' });
+    });
+
+    it('brings nobody into a crew over leave nobody was told of', async () => {
+      const [lead, busy, away] = [
+        await person('field_engineer'),
+        await person('field_engineer'),
+        await person('accounts'),
+      ];
+      const crew = {
+        entityId: E,
+        name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+        leadId: lead.id,
+        memberIds: [lead.id],
+      };
+      const { id: crewId } = await run<CrewDto>(manager, saveCrew, crew);
+      await run(manager, proposeSlot, visit(await makeProject(), { crewId }, '10:00', '11:00'));
+      await run(
+        manager,
+        proposeSlot,
+        visit(await makeProject(), { engineerId: busy.id }, '10:00', '11:00'),
+      );
+      await approvedLeave(away, '2097-03-10', '2097-03-10');
+      const change = {
+        ...crew,
+        crewId,
+        memberIds: [lead.id, busy.id, away.id],
+        overrideReason: 'the first job ends early',
+      };
+      expect(await refusedFor(saveCrew, change)).toEqual(['double_booking', 'leave']);
+      await expect(
+        run<CrewDto>(manager, saveCrew, {
+          ...change,
+          seenAway: [{ personId: away.id, kind: 'leave' }],
+        }),
+      ).resolves.toMatchObject({ memberIds: [lead.id, busy.id, away.id].sort() });
+    });
+  });
+
+  describe('leave under way', () => {
+    /**
+     * Approved leave of `who` from three days ago to `last` days from today, on the schedule since
+     * before it began, so that its row holds the first day; with `onSchedule` false, not on it yet.
+     */
+    async function underWay(who: Principal, last = 2, onSchedule = true) {
+      const [days] = await asMigrator(
+        (m) => m<
+          { first: string; last: string; began: Date; today: Date; over: Date; now: Date }[]
+        >`
+          select to_char(d - 3, 'YYYY-MM-DD') as first, to_char(d + ${last}::int, 'YYYY-MM-DD') as last,
+                 (d - 3)::timestamp at time zone 'Asia/Kolkata' as began,
+                 d::timestamp at time zone 'Asia/Kolkata' as today,
+                 (d + ${last}::int + 1)::timestamp at time zone 'Asia/Kolkata' as over, now() as now
+            from (select (now() at time zone 'Asia/Kolkata')::date as d) as x`,
+      );
+      if (!days) throw new Error('no day');
+      const leave = await approvedLeave(who, days.first, days.last);
+      const row = nextId();
+      if (onSchedule) {
+        await asMigrator(
+          (m) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
+                   leave_request_id, created_by)
+                 values (${row}, ${E}, ${who.id}, ${days.began}, ${days.over}, 'leave', ${leave},
+                         ${manager.id})`,
+        );
+      }
+      return { ...days, leave, row };
+    }
+    const hours = (from: Date, n: number) => new Date(from.getTime() + n * 3_600_000);
+    const busy = (who: Principal, from: Date, to: Date, pool: 'app_user' | 'app_reader') =>
+      asPrincipalOn(manager, pool, async (ctx) =>
+        (await busyFacts(ctx.tx, [who.id], from, to)).away.map((a) => [a.startsAt, a.kind]),
+      );
+    /** What the save of a visit from `from` to `to` finds that the schedule does not hold. */
+    const met = (who: Principal, from: Date, to: Date) =>
+      asPrincipal(manager, async (ctx) =>
+        (await leaveMeeting(ctx.tx, { entityId: E, startsAt: from, endsAt: to }, [who.id])).map(
+          (a) => a.kind,
+        ),
+      );
+
+    it('its row gives a scheduler no day gone by, on either pool; the person, HR and who approves read its first day', async () => {
+      const engineer = await person('field_engineer');
+      const { leave, row, first, began, today } = await underWay(engineer);
+      const rows = (who: Principal, pool: 'app_user' | 'app_reader') =>
+        asPrincipalOn(who, pool, async (ctx) => {
+          const found = (await ctx.tx.execute(
+            sql`select starts_at from unavailability where id = ${row}`,
+          )) as unknown as { starts_at: Date | string }[];
+          return found.map((r) => new Date(r.starts_at));
+        });
+      const firstDay = async (who: Principal) =>
+        asPrincipal(who, async (ctx) => {
+          const found = (await ctx.tx.execute(
+            sql`select from_date::text as first from leave_requests where id = ${leave}`,
+          )) as unknown as { first: string }[];
+          return found.map((r) => r.first);
+        });
+      for (const pool of ['app_user', 'app_reader'] as const) {
+        const told = await rows(manager, pool);
+        expect(told.filter((startsAt) => startsAt < today)).toEqual([]);
+        expect(await rows(engineer, pool)).toEqual([began]);
+      }
+      expect(await firstDay(engineer)).toEqual([first]);
+      for (const role of ['hr_admin', 'general_manager', 'executive'] as const) {
+        const user = await createTestUser([{ entityId: E, roleKey: role }], {
+          name: 'schedule suite reader',
+        });
+        const who = principalFor(role, [E], { id: user.id });
+        expect({ role, first: await firstDay(who) }).toEqual({ role, first: [first] });
+      }
+      expect(await firstDay(manager)).toEqual([]);
+    });
+
+    it('Time away lists it from today, once, also a scheduler’s own, and nobody takes it off', async () => {
+      const engineer = await person('field_engineer');
+      const both = await person('project_manager');
+      for (const who of [engineer, both]) {
+        const { row, today, over } = await underWay(who);
+        for (const reader of [manager, both]) {
+          const { items } = await asPrincipal(reader, (ctx) =>
+            listUnavailability(ctx, { entityId: E }),
+          );
+          expect(items.filter((i) => i.personId === who.id)).toEqual([
+            expect.objectContaining({
+              id: row,
+              startsAt: today.toISOString(),
+              endsAt: over.toISOString(),
+              kind: 'leave',
+              note: null,
+              approvedLeave: true,
+            }),
+          ]);
+          const starts = items.map((i) => i.startsAt);
+          expect(starts).toEqual([...starts].sort());
+        }
+        expect(
+          await failure(manager, removeUnavailability, { entityId: E, unavailabilityId: row }),
+        ).toMatchObject({ code: 'validation_failed', reason: 'unavailability_approved_leave' });
+      }
+    });
+
+    it('busy times start it today', async () => {
+      const engineer = await person('field_engineer');
+      const { today, now } = await underWay(engineer);
+      for (const pool of ['app_user', 'app_reader'] as const) {
+        expect(await busy(engineer, hours(now, -120), hours(now, 120), pool)).toEqual([
+          [today, 'leave'],
+        ]);
+      }
+    });
+
+    it('busy times asked about days gone by say nothing of it, day by day', async () => {
+      const engineer = await person('field_engineer');
+      const { today } = await underWay(engineer);
+      const answers: unknown[] = [];
+      for (let day = -5; day < 0; day += 1) {
+        const from = hours(today, day * 24);
+        answers.push(...(await busy(engineer, from, hours(from, 24), 'app_user')));
+      }
+      expect(answers).toEqual([]);
+      expect(await busy(engineer, today, hours(today, 24), 'app_user')).toEqual([[today, 'leave']]);
+      // Time away recorded by hand is told as it stands.
+      await asMigrator(
+        (
+          m,
+        ) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
+               values (${nextId()}, ${E}, ${engineer.id}, ${hours(today, -48)}, ${hours(today, -24)},
+                       'training', 'schedule suite', ${manager.id})`,
+      );
+      expect(await busy(engineer, hours(today, -48), hours(today, -24), 'app_user')).toEqual([
+        [hours(today, -48), 'training'],
+      ]);
+    });
+
+    it('a save finds it for a visit from today on, never for a time gone by', async () => {
+      const helper = await person('accounts');
+      const { today } = await underWay(helper, 2, false);
+      const answers: unknown[] = [];
+      for (let half = -10; half < 0; half += 1) {
+        const from = hours(today, half * 12);
+        answers.push(...(await met(helper, from, hours(from, 12))));
+      }
+      expect(answers).toEqual([]);
+      expect(await met(helper, today, hours(today, 12))).toEqual(['leave']);
+    });
+
+    it('a save over midnight finds no leave that ended the day before', async () => {
+      const helper = await person('accounts');
+      const { today } = await underWay(helper, -1, false);
+      expect(await met(helper, hours(today, -4), hours(today, 2))).toEqual([]);
+      // Leave that goes on is met by the same visit.
+      const other = await person('accounts');
+      await underWay(other, 0, false);
+      expect(await met(other, hours(today, -4), hours(today, 2))).toEqual(['leave']);
+    });
+  });
+
+  it('a cancellation beside a booking: the visit is checked against one truth', async () => {
+    for (const cancelledFirst of [true, false]) {
+      const engineer = await person('field_engineer');
+      const project = await makeProject();
+      const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+      const record = () =>
+        run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+      await record();
+      await cancelLeave(leave);
+      const book = () =>
+        run<ScheduleSlotDto>(
+          manager,
+          proposeSlot,
+          visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+        );
+      // Both wait for the engineer's schedule, held here, and are served in the order they came.
+      const results = await asMigrator(async (m) => {
+        await m`begin`;
+        const started: Promise<unknown>[] = [];
+        try {
+          await m`select pg_advisory_xact_lock(hashtextextended(${`schedule:${engineer.id}`}, 0))`;
+          for (const action of cancelledFirst ? [record, book] : [book, record]) {
+            const next = action();
+            next.catch(() => undefined);
+            started.push(next);
+            let held = 0;
+            for (let i = 0; i < 150 && held < started.length; i += 1) {
+              await new Promise((done) => setTimeout(done, 20));
+              await m`select pg_stat_clear_snapshot()`;
+              const [row] = await m<{ n: number }[]>`
+                select count(*)::int as n from pg_stat_activity
+                 where datname = current_database() and wait_event_type = 'Lock'`;
+              held = row?.n ?? 0;
+            }
+            expect(held).toBe(started.length);
+          }
+        } finally {
+          await m`commit`;
+        }
+        return Promise.allSettled(started);
+      });
+      const outcomes = results.map((r) =>
+        r.status === 'fulfilled'
+          ? 'done'
+          : (r.reason as { details?: { reason?: unknown } }).details?.reason,
+      );
+      // Served first, the booking still meets the leave and is refused for a reason to be given.
+      expect(outcomes).toEqual(cancelledFirst ? ['done', 'done'] : ['schedule_conflict', 'done']);
+      if (!cancelledFirst) await expect(book()).resolves.toMatchObject({ state: 'proposed' });
+    }
   });
 
   it('blocks from midnight in India, on both sides of 18:30 UTC, and not a minute more', async () => {
@@ -1144,6 +2108,13 @@ describe('the board, the queue and the slot finder', () => {
   it('lists a project in progress whose current step waits for a visit, until one is proposed', async () => {
     const engineer = await person('field_engineer');
     const project = await makeProject();
+    // The queue lists the 100 longest unchanged, so the project comes first whatever others wait.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set updated_at = '2000-01-01' where id = ${project.projectId}`;
+      }),
+    );
     const queued = async () =>
       (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }))).items.filter(
         (i) => i.projectId === project.projectId,
@@ -1650,8 +2621,21 @@ describe('a visit on the engineer’s phone', () => {
       }),
     );
     const cursorKey = new Uint8Array(32);
-    const pull = (since?: string) =>
-      asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
+    // A whole round: the visits come after the company's reference data, every item in use, which on
+    // a database used before fills more than one page.
+    const pull = async (since?: string): Promise<SyncPullOutcome> => {
+      const page = (cursor?: string) =>
+        asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since: cursor }));
+      let pulled = await page(since);
+      const changes: SyncChange[] = [];
+      while (pulled.kind === 'changes') {
+        changes.push(...pulled.response.changes);
+        if (!pulled.response.hasMore)
+          return { ...pulled, response: { ...pulled.response, changes } };
+        pulled = await page(pulled.response.nextCursor);
+      }
+      return pulled;
+    };
     const visitsIn = (pulled: SyncPullOutcome) => {
       if (pulled.kind !== 'changes') return pulled.kind;
       return pulled.response.changes

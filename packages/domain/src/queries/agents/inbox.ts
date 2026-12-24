@@ -10,6 +10,8 @@ import {
   type InboxAnsweredMessageDto,
   type InboxCountDto,
   type InboxPageDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
@@ -22,6 +24,8 @@ import {
   templateLabelKey,
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
@@ -114,6 +118,64 @@ export function inboxPageQuery(
  */
 export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
   const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(input, [await readInbox(ctx, input)]);
+}
+
+/**
+ * The inbox of a whole request (`/inbox`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it holds their teams' items of each.
+ */
+export async function listInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<InboxPageDto> {
+  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  return inboxPage(
+    input,
+    await readAcrossCompanies(principal, inboxGrants(), undefined, read, (ctx) =>
+      readInbox(ctx, input),
+    ),
+  );
+}
+
+/**
+ * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
+ * (`decidable()`), and those of the customer and the chat its card names. The list and its count
+ * go by the same ones.
+ */
+const inboxGrants = (): readonly PermissionKey[] => [
+  'agents.inbox.act',
+  'crm.account.read',
+  'crm.lead.read',
+  ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
+    type.requirements.map((r) => r.permission),
+  ),
+];
+
+const INBOX_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type InboxInput = z.output<typeof ListInboxInput>;
+
+interface ListedItems {
+  rows: { place: RowPlace; item: InboxItemDto }[];
+  more: boolean;
+}
+
+function inboxPage(input: InboxInput, parts: readonly ListedItems[]): InboxPageDto {
+  const { rows, more } = mergeParts(INBOX_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of open items after the cursor, in order. */
+async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
   checkInbox(ctx);
   const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
   if (after !== undefined && !PG_TIME.test(after.t)) {
@@ -121,7 +183,6 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
   }
   const rows = await inboxPageQuery(ctx, input, after);
   const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   const typed = page.map((r) => ({
     row: r,
     type:
@@ -191,8 +252,9 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
       })),
   );
   return {
-    items: typed.map(({ row: r, type, proposed }) => {
-      return InboxItemDto.parse({
+    rows: typed.map(({ row: r, type, proposed }) => ({
+      place: { value: r.createdText, id: r.item.id },
+      item: InboxItemDto.parse({
         id: r.item.id,
         entityId: r.item.entityId,
         kind: r.item.kind,
@@ -215,12 +277,9 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         note: r.item.note,
         consentChannel: r.item.consentChannel,
         createdAt: r.item.createdAt.toISOString(),
-      });
-    }),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.createdText, id: last.item.id })
-        : null,
+      }),
+    })),
+    more: rows.length > input.limit,
   };
 }
 
@@ -371,4 +430,18 @@ export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
   checkInbox(ctx);
   const [row] = await inboxCountQuery(ctx);
   return { open: row?.open ?? 0 };
+}
+
+/** The same count for a whole request: a team reader's is the sum of their companies' counts. */
+export async function countInboxAcross(
+  principal: Principal,
+  read: CompanyRead,
+): Promise<InboxCountDto> {
+  const counts = await readAcrossCompanies(principal, inboxGrants(), undefined, read, countInbox);
+  return {
+    open: Math.min(
+      counts.reduce((sum, c) => sum + c.open, 0),
+      INBOX_COUNT_LIMIT,
+    ),
+  };
 }

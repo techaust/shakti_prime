@@ -5,10 +5,11 @@ import {
   ItemDetailDto,
   ItemDto,
   newId,
+  RestoreItemInput,
   UpdateItemInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
@@ -90,11 +91,22 @@ const ITEM_CONSTRAINT_REASONS = {
 } as const;
 
 /** An item that is still in the catalogue, locked for the change, or `catalogue_item_missing`. */
-async function lockLiveItem(ctx: CommandContext, itemId: string): Promise<ItemRow> {
+async function lockLiveItem(
+  ctx: CommandContext,
+  itemId: string,
+  options: { undoneToo?: boolean } = {},
+): Promise<ItemRow> {
+  const i = schema.items;
+  const live = isNull(i.archivedAt);
   const [row] = await ctx.tx
     .select()
-    .from(schema.items)
-    .where(and(eq(schema.items.id, itemId), isNull(schema.items.archivedAt)))
+    .from(i)
+    .where(
+      and(
+        eq(i.id, itemId),
+        options.undoneToo === true ? or(live, isNotNull(i.archivedByImport)) : live,
+      ),
+    )
     .limit(1)
     .for('update');
   if (!row) {
@@ -230,7 +242,9 @@ export const updateItem = defineCommand({
 
 /**
  * `catalogue.item.archive`: the item leaves the catalogue and can no longer be priced, put in a
- * kit or quoted. An item inside a kit still sold answers `item_in_kit`: the kit changes first.
+ * kit or quoted. An item inside a kit still sold answers `item_in_kit`: the kit changes first. An
+ * item the undo of an import took out of sale may be taken out by a person as well: it is then the
+ * person's word, and no later file brings it back.
  */
 export const archiveItem = defineCommand({
   name: 'catalogue.item.archive',
@@ -241,7 +255,7 @@ export const archiveItem = defineCommand({
   auditFields: ['isActive'],
   async handler(ctx, input) {
     await assertCatalogueGroupScope(ctx);
-    const before = await lockLiveItem(ctx, input.itemId);
+    const before = await lockLiveItem(ctx, input.itemId, { undoneToo: true });
     const [inKit] = await ctx.tx
       .select({ id: schema.kits.id })
       .from(schema.kitComponents)
@@ -255,7 +269,12 @@ export const archiveItem = defineCommand({
     }
     const [row] = await ctx.tx
       .update(schema.items)
-      .set({ isActive: false, archivedAt: ctx.now, updatedBy: ctx.principal.id })
+      .set({
+        isActive: false,
+        archivedAt: ctx.now,
+        archivedByImport: null,
+        updatedBy: ctx.principal.id,
+      })
       .where(eq(schema.items.id, input.itemId))
       .returning();
     if (!row) throw new DomainError('internal', 'item archive returned no row');
@@ -272,6 +291,60 @@ export const archiveItem = defineCommand({
       aggregateType: 'item',
       aggregateId: row.id,
       payload: { category: row.category },
+    });
+    return toItemDto(row);
+  },
+});
+
+/**
+ * `catalogue.item.restore`: an item the undo of an items file took out of sale is sold again, its
+ * code found in a file sent after it. Only an import runs it, for one of its rows, and only on such
+ * an item: one a person took out of sale stays out (`catalogue_item_missing`), and no screen brings
+ * an item back. The item keeps its id, its prices and its details; the row's own changes follow
+ * through `catalogue.item.update`, which announces them.
+ */
+export const restoreItem = defineCommand({
+  name: 'catalogue.item.restore',
+  permission: 'catalogue.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: RestoreItemInput,
+  output: ItemDto,
+  auditFields: ['isActive'],
+  async handler(ctx, input) {
+    await assertCatalogueGroupScope(ctx);
+    const i = schema.items;
+    const [before] = await ctx.tx
+      .select({ id: i.id, isActive: i.isActive, undoneBy: i.archivedByImport })
+      .from(i)
+      .where(eq(i.id, input.itemId))
+      .limit(1)
+      .for('update');
+    if (before === undefined || before.undoneBy === null) {
+      throw new DomainError('not_found', `no undo took item ${input.itemId} out of sale`, {
+        reason: 'catalogue_item_missing',
+      });
+    }
+    if (ctx.inImportBatch !== true) {
+      throw new DomainError('forbidden', 'an item comes back only through an import of its code');
+    }
+    const [row] = await ctx.tx
+      .update(i)
+      .set({
+        isActive: true,
+        archivedAt: null,
+        archivedByImport: null,
+        updatedBy: ctx.principal.id,
+      })
+      .where(eq(i.id, input.itemId))
+      .returning();
+    if (!row) throw new DomainError('internal', 'item restore returned no row');
+    ctx.audit({
+      aggregateType: 'item',
+      aggregateId: row.id,
+      entityId: null,
+      before: { isActive: before.isActive },
+      after: { isActive: true },
     });
     return toItemDto(row);
   },
