@@ -383,3 +383,16 @@ Nothing of the brief is open but the questions above and the pictures.
 
 
 ## Review
+
+### 24-12-2026, seat 11 (lane 884): in progress
+Findings confirmed so far with a throwaway test through the real commands and workers on 54332, WhatsApp stood in for. The full entry replaces this one.
+
+| Severity | Finding |
+|---|---|
+| medium | **The wrong day.** A visit the customer was told of is moved, and cancelled before the new time reached them (the move's message still waits, or the booking template is paused). They hear only that nobody comes on the new day, and go on expecting the old one |
+| medium | A cancellation that waits past the visit's time is still sent |
+| medium | The company's number is out of use: the question says "The customer is told on WhatsApp.", the message never goes, and nobody is told to call |
+| medium | WhatsApp refuses the send at once (`failed`): nobody is told to call, though the help says that a notification comes |
+| low | Two visits at one time: the project's end names the same day twice in one message; cancelled by hand before the worker ran, the customer gets two identical messages |
+| low | Whoever cancelled has left the company before the event is handled: nobody is told to call |
+| low | An erased customer: somebody is told to call a customer whose number is gone |
