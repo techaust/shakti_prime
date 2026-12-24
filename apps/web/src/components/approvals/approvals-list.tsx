@@ -139,7 +139,7 @@ export function ApprovalsList({
       );
     }
     const href = actionHref(row, filters);
-    if (href === undefined || row.action === 'ask') return null;
+    if (href === undefined) return null;
     const label = t(`button.${row.action}`);
     return (
       <Button asChild size="sm" variant="secondary">

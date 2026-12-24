@@ -65,11 +65,13 @@ export function PaperForm({
   const { entityId, intakeId } = paper;
   const choices = paperChoices(paper);
   const first = choices[0];
-  const form = usePageForm({
-    pick: first?.why === 'suggested' ? first.kind : undefined,
-    other: '',
-    counts: '',
-  } as { pick: DocumentKind | typeof ANOTHER | undefined; other: string; counts: string });
+  const form = usePageForm<{
+    pick: DocumentKind | typeof ANOTHER | undefined;
+    /** The kind chosen from the full list. */
+    other: string;
+    /** What it counts for, chosen where more than one paper takes its kind. */
+    counts: string;
+  }>({ pick: first?.why === 'suggested' ? first.kind : undefined, other: '', counts: '' });
   const { values, set } = form;
   const [missing, setMissing] = useState(false);
   const file = useCommand(fileWaitingDocument);

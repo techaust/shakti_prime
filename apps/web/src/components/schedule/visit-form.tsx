@@ -111,7 +111,15 @@ export function VisitForm({
   beside,
 }: VisitFormProps) {
   const t = useTranslations('schedule.form');
-  const form = usePageForm({
+  const form = usePageForm<{
+    /** A free time's key, or another; none when the free times read hold none. */
+    pick: string | undefined;
+    who: string;
+    day: string;
+    start: string;
+    length: number;
+    reason: string;
+  }>({
     pick: plan === undefined ? firstFree.map(freeKey)[0] : OTHER,
     who: plan?.who ?? '',
     day: plan?.day ?? today,
