@@ -3,8 +3,10 @@ import {
   ScheduleSlotDto,
   SUBSIDY_STAGES,
   type ScheduleConflictDto,
+  type SeenAway,
   SubsidyVisitStageSchema,
   type SubsidyVisitStage,
+  type UnavailabilityDto,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
@@ -498,6 +500,38 @@ export async function leaveMeeting(
 }
 
 /**
+ * The company's approved leave under way since before today, as the list of time away shows it: each
+ * from today on (`app.leave_under_way()`). Its row, which holds the day the leave began, is read by
+ * the person alone.
+ */
+export async function leaveUnderWay(tx: RequestTx, entityId: number): Promise<UnavailabilityDto[]> {
+  const rows = (await tx.execute(
+    sql`select away_id::text as id, person_id::text as person_id, starts_at, ends_at,
+               created_by::text as created_by, created_at
+          from app.leave_under_way(${entityId}::smallint)`,
+  )) as unknown as {
+    id: string;
+    person_id: string;
+    starts_at: Date | string;
+    ends_at: Date | string;
+    created_by: string;
+    created_at: Date | string;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    entityId,
+    personId: r.person_id,
+    startsAt: new Date(r.starts_at).toISOString(),
+    endsAt: new Date(r.ends_at).toISOString(),
+    kind: 'leave',
+    note: null,
+    approvedLeave: true,
+    createdBy: r.created_by,
+    createdAt: new Date(r.created_at).toISOString(),
+  }));
+}
+
+/**
  * The conflicts of a visit about to be saved and its travel from the visit before, with every
  * person on it held until the transaction ends. The engineer must be a person of the company and
  * the crew one still on the board. Leave is named whether or not the schedule holds it yet.
@@ -514,22 +548,35 @@ export async function checkVisit(
 /**
  * Saving over conflicts (question 6 (a)): a person may, with a reason, which the visit keeps and
  * the audit trail records with the conflicts named; an agent never may, so the Orchestrator only
- * proposes free times. Answers the reason to keep: null when there is no conflict.
+ * proposes free times. The reason covers the time away the form had named (`seenAway`): any other,
+ * such as leave the save alone finds, is named and asked about again. Every time away is held to
+ * it, not leave alone, since another company's is told without its kind. Answers the reason to
+ * keep: null when there is no conflict.
  */
 export function overrideFor(
   ctx: CommandContext,
   conflicts: readonly ScheduleConflictDto[],
-  overrideReason: string | null,
+  given: { overrideReason: string | null; seenAway: readonly SeenAway[] },
   reason: 'schedule_conflict' | 'crew_schedule_conflict' = 'schedule_conflict',
 ): string | null {
   if (conflicts.length === 0) return null;
-  if (overrideReason === null || !isPerson(ctx.principal)) {
-    throw new DomainError('conflict', 'the save clashes with another booking', {
-      reason,
+  const { overrideReason, seenAway } = given;
+  const unseen = conflicts.some(
+    (c) =>
+      c.kind === 'unavailable' &&
+      !seenAway.some((s) => s.personId === c.personId && s.kind === c.unavailabilityKind),
+  );
+  if (overrideReason !== null && isPerson(ctx.principal)) {
+    if (!unseen) return overrideReason;
+    throw new DomainError('conflict', 'the reason was given before all the time away was named', {
+      reason: `${reason}_unseen`,
       conflicts,
     });
   }
-  return overrideReason;
+  throw new DomainError('conflict', 'the save clashes with another booking', {
+    reason,
+    conflicts,
+  });
 }
 
 /** What the audit row records of a visit's time and conflicts. */
