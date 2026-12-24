@@ -37,8 +37,8 @@ const ReportedFault = z.string().trim().min(3).max(1000);
 const Reason = z.string().trim().min(3).max(300);
 
 /**
- * `inventory.warranty.raise`: a claim on a customer (from Account 360), or on a serial found by
- * scan or search (from the serial's page), whose customer the claim takes.
+ * `inventory.warranty.raise`: a claim on a customer whose product is not known yet, or on a serial
+ * delivered to one, whose customer the claim takes and whose warranty is judged in the same step.
  */
 export const RaiseWarrantyClaimInput = z
   .object({
@@ -109,17 +109,28 @@ export const SupplierCreditSchema = MoneySchema.refine((v) => Number(v) > 0, {
 
 /**
  * `inventory.warranty.settle` (`procurement.grn.write`): the supplier's credit, recorded on the
- * claim's restricted costs. A supplier's replacement serial is received into stock through the
- * goods receipt's `receipt` reason, which this settlement takes once U2 has opened it.
+ * claim's restricted costs; or the product they sent in its place, by its serial number, received
+ * from them by a goods receipt after the faulty one was sent. The receipt put it into stock: the
+ * claim only names it.
  */
-export const SettleWarrantyClaimInput = z
-  .object({
-    entityId: EntityIdSchema,
-    claimId: IdSchema,
-    settlement: z.literal('credit'),
-    creditAmount: SupplierCreditSchema,
-  })
-  .strict();
+export const SettleWarrantyClaimInput = z.discriminatedUnion('settlement', [
+  z
+    .object({
+      entityId: EntityIdSchema,
+      claimId: IdSchema,
+      settlement: z.literal('credit'),
+      creditAmount: SupplierCreditSchema,
+    })
+    .strict(),
+  z
+    .object({
+      entityId: EntityIdSchema,
+      claimId: IdSchema,
+      settlement: z.literal('replacement'),
+      supplierSerialNo: SerialNo,
+    })
+    .strict(),
+]);
 export type SettleWarrantyClaimInput = z.input<typeof SettleWarrantyClaimInput>;
 
 /** What a claim command answers: the claim's number and where it now stands, never a cost. */

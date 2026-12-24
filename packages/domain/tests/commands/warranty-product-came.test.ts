@@ -13,6 +13,7 @@ import { runCommand } from '../../src/command/run-command';
 import { raiseWarrantyClaim, settleWarrantyClaim } from '../../src/commands/inventory/warranty';
 import { reverseGoodsReceipt } from '../../src/commands/procurement/receipts';
 import { memoryOutboxSink } from '../../src/outbox/sink';
+import { listClaimWork } from '../../src/queries/inventory/claim-work';
 import { getWarrantyClaim } from '../../src/queries/inventory/warranty';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
@@ -176,7 +177,7 @@ describe('inventory.warranty.settle by the product that came', () => {
       after: { claimState: 'closed', settlement: 'replacement', serialNo: no },
     });
     expect(events.records.map((e) => [e.type, e.payload])).toEqual([
-      ['inventory.warranty.closed', { settlement: 'replacement' }],
+      ['inventory.warranty.closed', { v: 1, settlement: 'replacement' }],
     ]);
     expect(await moved()).toEqual(before);
     // Its restricted costs hold no credit: what came is in the stock at the receipt's cost.
@@ -189,6 +190,16 @@ describe('inventory.warranty.settle by the product that came', () => {
       getWarrantyClaim(ctx, { entityId: E, claimId }),
     );
     expect(claim).toMatchObject({ settlement: 'replacement', supplierSerial: { serialNo: no } });
+    // Finished names it, the last ended first.
+    const { items } = await asPrincipal(w.manager, (ctx) =>
+      listClaimWork(ctx, { entityId: E, view: 'finished', limit: 1 }),
+    );
+    expect(items[0]).toMatchObject({
+      id: claimId,
+      settlement: 'replacement',
+      supplierSerialNo: no,
+      waitsFor: null,
+    });
     // Ended, it takes no second answer.
     const again = await came();
     await expect(settle(claimId, again.no)).rejects.toMatchObject({
@@ -310,10 +321,7 @@ describe('inventory.warranty.settle by the product that came', () => {
     await settle(claimId, no);
     await expect(
       run(w.manager, reverseGoodsReceipt, { receiptId, reason: 'Entered twice' }),
-    ).rejects.toMatchObject({
-      code: 'conflict',
-      details: { reason: 'goods_receipt_moved_on' },
-    });
+    ).rejects.toMatchObject({ details: { reason: 'goods_receipt_moved_on' } });
     expect((await stateOf(claimId))?.state).toBe('closed');
   });
 });

@@ -148,7 +148,13 @@ describe('leftover stock under a live count', () => {
     expect(await listed(store, item)).toEqual(SEEN);
   });
 
-  it('still goes out with a dispatch the counter picks, and is written off by who may', async () => {
+  it('still goes out with a dispatch a counter picks, and is written off by who may', async () => {
+    // A role the Executive has given both: it counts, and it picks.
+    const picker: Principal = {
+      ...store,
+      permissions: [...store.permissions, { key: 'inventory.dispatch.write', scope: 'entity' }],
+    };
+    expect(await listed(picker, item)).toEqual(SEEN);
     await gain(w, w.s.binA, item, '4', '50.00');
     const { orderId } = await confirmedOrder(w, [{ itemId: item, qty: '2', total: '200.00' }]);
     const draft = await draftDispatch(w, orderId);
@@ -156,7 +162,7 @@ describe('leftover stock under a live count', () => {
     const [lot] = await lotsOf(item);
     await startCount();
     // The page was open before the count began: the lot it names is still found by the command.
-    await run(store, reuseSurplus, {
+    await run(picker, reuseSurplus, {
       entityId: E,
       dispatchId: draft,
       lineId: line?.id,

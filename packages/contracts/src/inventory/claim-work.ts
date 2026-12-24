@@ -67,6 +67,8 @@ export const ClaimWorkRowDto = z
     vendorName: z.string().nullable(),
     supplierRmaRef: z.string().nullable(),
     settlement: WarrantySettlementSchema.nullable(),
+    /** The product the vendor sent in its place, when one ended the claim. */
+    supplierSerialNo: z.string().nullable(),
     rejectedReason: z.string().nullable(),
     /** Null once it is finished. */
     waitsFor: ClaimWaitSchema.nullable(),

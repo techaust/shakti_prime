@@ -469,11 +469,6 @@ describe('the ledger steps: replace, the failed serial back, the supplier return
       serialId: failed,
       reportedFault: 'The pump trips at start',
     });
-    await run(manager, identifyWarrantySerial, {
-      entityId: 1,
-      claimId: claim.id,
-      serialId: failed,
-    });
     return { claim, failedNo };
   }
 

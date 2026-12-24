@@ -26,7 +26,6 @@ import { NAME_SIMILARITY } from '../name-match';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { seesOrdersWithoutPrices } from '../sales/orders-without-prices';
 import { containsPattern, dispatchNumber, matchesBySimilarity } from '../search-text';
-import { leftoversSeen } from './leftovers';
 import {
   assertStockReader,
   DISPATCH_LINE_LEFT,
@@ -183,7 +182,6 @@ export async function readReturnTabs(ctx: Ctx, rawInput: unknown): Promise<Retur
            (select count(*)::int from (
               select 1 from surplus_pool p
                where p.entity_id = any(${companies}) and p.state = 'available'
-                 and ${leftoversSeen(ctx.principal)}
                limit ${TAB_COUNT_LIMIT}) x) as leftovers`)) as unknown as ReturnTabsDto[];
   return ReturnTabsDto.parse(row);
 }

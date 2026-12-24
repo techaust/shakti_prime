@@ -49,7 +49,6 @@ import {
 import { adjustStock, transferStock } from '../../src/commands/inventory/stock';
 import { logSurplus } from '../../src/commands/inventory/surplus';
 import {
-  identifyWarrantySerial,
   raiseWarrantyClaim,
   raiseWarrantyRma,
   replaceWarranty,
@@ -448,11 +447,6 @@ beforeAll(async () => {
       reportedFault: 'The pump trips at start',
     })
   ).id;
-  await act(manager, identifyWarrantySerial, {
-    entityId: E,
-    claimId: ids.claim,
-    serialId: ids.failedSerial,
-  });
   await act(manager, replaceWarranty, {
     entityId: E,
     claimId: ids.claim,

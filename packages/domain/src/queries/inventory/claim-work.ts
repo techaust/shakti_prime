@@ -98,7 +98,7 @@ export async function listClaimWork(
            a.name as "customerName", cs.village, i.name as "itemName", s.serial_no as "serialNo",
            c.reported_fault as "reportedFault", v.name as "vendorName",
            c.supplier_rma_ref as "supplierRmaRef", c.settlement,
-           c.rejected_reason as "rejectedReason", c.sort_at as since,
+           came.serial_no as "supplierSerialNo", c.rejected_reason as "rejectedReason", c.sort_at as since,
            ${microsecondText(sql`c.sort_at`)} as "sortKey"
       from page c
       left join accounts a on a.id = c.account_id
@@ -106,6 +106,7 @@ export async function listClaimWork(
       left join items i on i.id = c.item_id
       left join serials s on s.id = c.serial_id
       left join vendors v on v.id = c.vendor_id
+      left join serials came on came.id = c.supplier_serial_id
      order by ${finished ? sql`c.sort_at desc, c.id desc` : sql`c.sort_at, c.id`}`)) as unknown as ClaimRow[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
@@ -125,6 +126,7 @@ export async function listClaimWork(
         vendorName: r.vendorName,
         supplierRmaRef: r.supplierRmaRef,
         settlement: r.settlement,
+        supplierSerialNo: r.supplierSerialNo,
         rejectedReason: r.rejectedReason,
         waitsFor: WAITS[r.state],
         since: since.toISOString(),

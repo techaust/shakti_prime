@@ -29,7 +29,6 @@ import {
   readyDispatch,
 } from '../../src/commands/inventory/dispatch';
 import {
-  identifyWarrantySerial,
   raiseWarrantyClaim,
   raiseWarrantyRma,
   replaceWarranty,
@@ -751,7 +750,6 @@ describe('the writers', () => {
       reportedFault: 'The pump trips at start',
     });
     claimId = claim.id;
-    await run(manager, identifyWarrantySerial, { entityId: E, claimId, serialId: failed.id });
     const replacementNo = `JP-${f.tag}-2`;
     await gain(pumpItem, '1', '9000.00', replacementNo);
     await run(manager, replaceWarranty, {
@@ -798,11 +796,6 @@ describe('the writers', () => {
       entityId: E,
       serialId: failed,
       reportedFault: 'No water flow',
-    });
-    await run(manager, identifyWarrantySerial, {
-      entityId: E,
-      claimId: claim.id,
-      serialId: failed,
     });
     await gain(item, '1', '6000.00', `JB-${f.tag}-2`);
     await run(manager, replaceWarranty, {

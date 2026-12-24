@@ -115,7 +115,6 @@ const serialId = async (n: number) => (await serialOf(pump, noOf(n))).id;
 async function sentToVendor(n: number, replacement: number): Promise<string> {
   const w = worldOf(ONE);
   const claimId = await raised(ONE, 'Runs and then stops', await serialId(n));
-  await step(identifyWarrantySerial, ONE, claimId, { serialId: await serialId(n) });
   await step(replaceWarranty, ONE, claimId, {
     fromBinId: w.s.binB,
     replacementSerialNo: noOf(replacement),
@@ -173,10 +172,8 @@ beforeAll(async () => {
 
   // With us, the oldest first: which product, a replacement to give, the faulty one still here.
   ids.found = await raised(ONE, 'Trips the breaker', await serialId(2));
-  await step(identifyWarrantySerial, ONE, ids.found, { serialId: await serialId(2) });
   ids.unknown = await raised(ONE, 'No water at all');
   ids.replaced = await raised(ONE, 'Hums and gives little water', await serialId(3));
-  await step(identifyWarrantySerial, ONE, ids.replaced, { serialId: await serialId(3) });
   await step(replaceWarranty, ONE, ids.replaced, {
     fromBinId: w.s.binB,
     replacementSerialNo: noOf(20),

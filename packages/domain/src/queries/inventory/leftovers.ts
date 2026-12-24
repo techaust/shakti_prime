@@ -4,18 +4,17 @@ import {
   ListLeftoversInput,
   type LeftoverRowDto,
   type LeftoverUseDto,
-  type Principal,
   type SurplusSourceKind,
   type SurplusState,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 import { assertStockReader, dispatchOrders } from './returns';
-import { companiesOf, companyArray, countsBlind, hiddenHubsOf, idArray } from './work-scope';
+import { companiesOf, companyArray, hiddenHubsOf, idArray } from './work-scope';
 
 /**
  * The Leftovers tab (vs-returns), for a person who reads the company's stock: where each lot came
@@ -26,13 +25,6 @@ import { companiesOf, companyArray, countsBlind, hiddenHubsOf, idArray } from '.
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const TimeCursor = z.tuple([CursorTimeSchema, z.uuid()]);
-
-/** A live count of the lot's bin over the alias `p` hides it from this person, as it does the bin's balance. */
-export function leftoversSeen(principal: Principal): SQL {
-  return countsBlind(principal)
-    ? sql`not app.stock_count_hidden(p.entity_id, p.bin_id, p.item_id)`
-    : sql`true`;
-}
 
 interface LotRow {
   id: string;
@@ -115,7 +107,6 @@ export async function listLeftovers(ctx: Ctx, rawInput: unknown): Promise<Leftov
     with page as materialized (
       select p.* from surplus_pool p
        where p.entity_id = any(${companyArray(companies)}) and p.state = ${input.state}
-         and ${leftoversSeen(ctx.principal)}
          ${input.hubId === undefined ? sql`` : sql`and p.warehouse_id = ${input.hubId}`}
          ${input.itemId === undefined ? sql`` : sql`and p.item_id = ${input.itemId}`}
          ${after === undefined ? sql`` : sql`and (p.created_at, p.id) > (${cursorTime(after[0])}, ${after[1]}::uuid)`}
