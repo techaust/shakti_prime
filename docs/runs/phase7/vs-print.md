@@ -354,4 +354,8 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 **Questions for the lead:** seat 3's four stand, and this seat adds one.
 5. A proforma with nothing due still shows the bank account and the UPI ID, so that a customer may pay early. Is that wanted, or should the box show them only when something is asked for?
 
+### 24-12-2026, the lead's answers to the five questions
+
+1. The first stands: a paper that was sent is never printed again with other figures. 2. Read: it stays as it is. 3 and 4. Yes, the day: "Cancelled on 24-12-2026", on the challan and on the purchase order, from what the record already holds; it goes with the fixes of the review. No reason on either, since the driver and the vendor read them. 5. Wanted: the bank account and the UPI ID stand on every proforma, under words that ask for nothing when nothing is due.
+
 ## Review
